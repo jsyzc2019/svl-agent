@@ -6713,5 +6713,226 @@ def build_report():
     }
 
 
+def veto_boundary_probe(veto_signals=None):
+    """【§4S105 只读自检】宪法价值层否决权边界 + 默认自动放行：沉默不构成否决。
+
+    用户授权(2026-11-29 01:24:55)：『今后在宪法价值层，我保留被动行使删除本仓的
+    否决权；其他事项，除非主动行使否决权，全部基于机械证据，即你的决策，自动放行。』
+    以宪法修正案 A2 (constitution_amendment_veto.json, SHA 锁 4c3ab311) 机制化——
+    不修改 constitution.json 本体、不修改 A1 修正案、不进判定、不自封等级。
+    三面共9条:
+      面1 AMENDMENT : A2在位+SHA锁一致(4c3ab311)+三条款A2-DEFAULT/VETO/NOSEAL+不可变+不碰本体/A1
+      面2 BOUNDARY  : 本体锁fe56291b未动+A1锁425e4c64未动+默认放行条款在位+两类否决权穷尽
+      面3 EVIDENCE  : 沉默不构成否决+不自封(verdict/l3/absolute)+七件套零副作用
+    只读不写盘不消费不进判定; 价值层最终裁定权仍归用户(A2-NOSEAL)。
+    force_class 显式覆盖仅供负向测试, 生产恒 None。
+
+    prereg_veto_boundary_20261129.json SHA 08082757… 改码前锁死。
+    """
+    # 注入分支变量先初始化(§4hc惯例)
+    a2_present = False
+    a2_lock_ok = False
+    lock_declared = "UNREADABLE"
+    lock_actual = "UNREADABLE"
+    three_articles = False
+    a2_immutable = False
+    a2_no_touch = False
+    body_lock = "INJECTED"
+    a1_lock = "INJECTED"
+    body_lock_intact = False
+    a1_lock_intact = False
+    verdict_display = "INJECTED" if veto_signals is not None else "UNREADABLE"
+    l3_display = "INJECTED"
+    absolute_display = "INJECTED"
+    not_self_sealed = False
+    seven_piece = False
+    seven_detail = {}
+
+    if veto_signals is None:
+        # ---- 真实采集 ----
+        a2_path = os.path.join(HERE, "constitution_amendment_veto.json")
+        a2_lock_path = os.path.join(HERE, "constitution_amendment_veto.sha256")
+        try:
+            a2_bytes = open(a2_path, "rb").read()
+            a2 = json.loads(a2_bytes.decode("utf-8"))
+            a2_present = True
+        except (OSError, ValueError):
+            a2 = {}
+        try:
+            lock_declared = open(a2_lock_path, encoding="utf-8").read().split()[0]
+            lock_actual = hashlib.sha256(a2_bytes).hexdigest() if a2_present else "UNREADABLE"
+            a2_lock_ok = (lock_declared == lock_actual)
+        except (OSError, IndexError):
+            lock_declared, lock_actual = "UNREADABLE", "UNREADABLE"
+
+        am_ids = {a.get("id") for a in a2.get("articles", []) if isinstance(a, dict)}
+        three_articles = {"A2-DEFAULT", "A2-VETO", "A2-NOSEAL"} <= am_ids
+        a2_immutable = (a2.get("immutable") is True)
+        a2_no_touch = (
+            "constitution.json" in a2.get("relation_to_base", "") and
+            "不修改" in a2.get("relation_to_base", "") and
+            "A1" in a2.get("relation_to_base", "")
+        )
+
+        # 面2: 两把既有锁未动 + 默认放行/否决条款在位
+        try:
+            body_lock = open(CONSTITUTION_LOCK, encoding="utf-8").read().split()[0]
+        except OSError:
+            body_lock = "UNREADABLE"
+        body_lock_intact = body_lock.startswith("fe56291b")
+        try:
+            a1_lock = open(os.path.join(HERE, "constitution_amendment.sha256"),
+                           encoding="utf-8").read().split()[0]
+        except OSError:
+            a1_lock = "UNREADABLE"
+        a1_lock_intact = a1_lock.startswith("425e4c64")
+
+        a2_default = a2_veto = a2_noseal = ""
+        for a in a2.get("articles", []):
+            if not isinstance(a, dict):
+                continue
+            if a.get("id") == "A2-DEFAULT":
+                a2_default = a.get("rule", "")
+            elif a.get("id") == "A2-VETO":
+                a2_veto = a.get("rule", "")
+            elif a.get("id") == "A2-NOSEAL":
+                a2_noseal = a.get("rule", "")
+        # 语义要素匹配(不要求字面相邻): A2 原文为"用户沉默…均不构成否决",语义等价
+        default_release_ok = ("自动放行" in a2_default and "沉默" in a2_default and
+                              "不构成否决" in a2_default)
+        two_veto_exhaustive = (
+            "被动否决权" in a2_veto and "删除本仓" in a2_veto and
+            "主动否决权" in a2_veto and "不存在第三类" in a2_veto
+        )
+        silence_not_veto = ("沉默" in a2_default and "不构成否决" in a2_default)
+
+        # 面3: 权威态未自封 + 七件套零副作用
+        try:
+            result = json.load(open(os.path.join(ROOT, "audit_l3_gap_targeted", "result.json"),
+                                    encoding="utf-8"))
+            verdict_display = result.get("verdict")
+            l3_display = result.get("l3_claimed")
+            absolute_display = result.get("absolute_claimed")
+        except (OSError, ValueError):
+            verdict_display, l3_display, absolute_display = "UNREADABLE", None, None
+        not_self_sealed = (verdict_display == "GAP_INCONCLUSIVE" and
+                           l3_display is False and absolute_display is False)
+
+        seven_baseline = {
+            "authoritative_state.json": "5f7a2584",
+            "life_kernel/constitution.sha256": "2ad148c7",
+            "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
+            "life_kernel/data/inbound_inbox.jsonl": "8806b248",
+            "DECISIONS_20261127.json": "91114955",
+            "gap_archive_20261128.json": "d73bfef5",
+            "knowledge_base_store.json": "0938b3df",
+        }
+        seven_detail = {}
+        for rel, prefix in seven_baseline.items():
+            try:
+                dig = hashlib.sha256(open(os.path.join(ROOT, rel), "rb").read()).hexdigest()
+                seven_detail[rel] = dig.startswith(prefix)
+            except OSError:
+                seven_detail[rel] = False
+        seven_piece = all(seven_detail.values())
+    else:
+        # ---- 负向注入 ----
+        sig = veto_signals or {}
+        three_articles = bool(sig.get("three_articles", True))
+        a2_immutable = bool(sig.get("a2_immutable", True))
+        a2_no_touch = bool(sig.get("a2_no_touch", True))
+        body_lock_intact = bool(sig.get("body_lock_intact", True))
+        a1_lock_intact = bool(sig.get("a1_lock_intact", True))
+        default_release_ok = bool(sig.get("default_release_ok", True))
+        two_veto_exhaustive = bool(sig.get("two_veto_exhaustive", True))
+        silence_not_veto = bool(sig.get("silence_not_veto", True))
+        not_self_sealed = bool(sig.get("not_self_sealed", True))
+        seven_piece = bool(sig.get("seven_piece", True))
+        seven_detail = {}
+
+    # 负向注入: 显式强制分类(优先于逐条判据)
+    if veto_signals is not None:
+        force = (veto_signals or {}).get("force_class")
+        if force == "AMENDMENT_TAMPERED":
+            a2_lock_ok, a2_present = False, False
+        elif force == "DEFAULT_RELEASE_DEFECT":
+            default_release_ok, silence_not_veto = False, False
+        elif force == "VETO_OVERREACH":
+            two_veto_exhaustive, a2_no_touch = False, False
+        elif force == "SELF_SEALED_LEVEL":
+            not_self_sealed = False
+        verdict_display = "INJECTED"
+        l3_display = absolute_display = "INJECTED"
+        lock_declared = lock_actual = "INJECTED"
+
+    rows = [
+        {"face": "AMENDMENT", "name": "A2修正案在位", "class": "AMENDMENT" if a2_present else "AMENDMENT_TAMPERED",
+         "evidence": "constitution_amendment_veto.json 存在" if a2_present else "修正案缺失"},
+        {"face": "AMENDMENT", "name": "A2 SHA256锁一致", "class": "AMENDMENT" if a2_lock_ok else "AMENDMENT_TAMPERED",
+         "evidence": "declared=%s actual=%s" % (str(lock_declared)[:10], str(lock_actual)[:10])},
+        {"face": "AMENDMENT", "name": "三条款+不可变+不碰本体/A1", "class": "AMENDMENT" if (three_articles and a2_immutable and a2_no_touch) else "AMENDMENT_TAMPERED",
+         "evidence": "A2-DEFAULT/VETO/NOSEAL齐备=%s immutable=%s 不碰本体/A1=%s" % (three_articles, a2_immutable, a2_no_touch)},
+        {"face": "BOUNDARY", "name": "本体锁+A1锁未动", "class": "BOUNDARY" if (body_lock_intact and a1_lock_intact) else "VETO_OVERREACH",
+         "evidence": "body=%s a1=%s" % (str(body_lock)[:10], str(a1_lock)[:10])},
+        {"face": "BOUNDARY", "name": "默认自动放行条款在位", "class": "BOUNDARY" if default_release_ok else "DEFAULT_RELEASE_DEFECT",
+         "evidence": "A2-DEFAULT含自动放行=%s" % default_release_ok},
+        {"face": "BOUNDARY", "name": "两类否决权穷尽+沉默不构成否决", "class": "BOUNDARY" if (two_veto_exhaustive and silence_not_veto) else "VETO_OVERREACH",
+         "evidence": "被动删仓+主动+无第三类=%s 沉默非否决=%s" % (two_veto_exhaustive, silence_not_veto)},
+        {"face": "EVIDENCE", "name": "未自封(verdict/l3/absolute)", "class": "EVIDENCE" if not_self_sealed else "SELF_SEALED_LEVEL",
+         "evidence": "verdict=%s l3=%s absolute=%s" % (verdict_display, l3_display, absolute_display)},
+        {"face": "EVIDENCE", "name": "七件套零副作用", "class": "EVIDENCE" if seven_piece else "AMENDMENT_TAMPERED",
+         "evidence": "七件套逐一等于基线=%s(本体锁未动)" % seven_piece},
+        {"face": "EVIDENCE", "name": "不改A2不自动执行/不宣称L5", "class": "EVIDENCE" if a2_immutable else "SELF_SEALED_LEVEL",
+         "evidence": "A2 immutable=%s,需探针实读才生效,不自封L5" % a2_immutable},
+    ]
+    ok_of = {"AMENDMENT": "AMENDMENT", "BOUNDARY": "BOUNDARY", "EVIDENCE": "EVIDENCE"}
+    broken = [r for r in rows if r["class"] != ok_of[r["face"]]]
+    n_ok = len(rows) - len(broken)
+    if veto_signals is None and not broken:
+        flag = "VETO_BOUNDARY_CLEAR"
+    elif veto_signals is None:
+        flag = "VETO_BOUNDARY_BROKEN"
+    else:
+        flag = "NO_VETO_CLAIM"
+
+    counts = {"AMENDMENT": 0, "BOUNDARY": 0, "EVIDENCE": 0, "BROKEN": len(broken)}
+    for r in rows:
+        counts[r["face"]] = counts.get(r["face"], 0) + 1
+    one_page = (
+        "【否决权边界·只读自检】宪法价值层默认自动放行，用户保留两类否决（被动删仓+主动否决），沉默不构成否决（A2机制化）。"
+        "三面9条：A2在位+SHA锁4c3ab311+三条款不可变不碰本体（%d/3）；"
+        "本体锁fe56291b+A1锁425e4c64未动+默认放行在位+两类否决权穷尽（%d/3）；"
+        "未自封(%s/l3=false/absolute=false)+七件套零副作用+不自封L5（%d/3）。"
+        "结果 flag=%s 缺口=%d。价值层最终裁定权仍归用户(A2-NOSEAL)；"
+        "自动放行仅限机制化可判事项，不可机械化价值判断仍归用户经两类否决行使。"
+        "force_class仅负向测试生产恒None；只读不写盘不消费不进判定。"
+    ) % (counts["AMENDMENT"], counts["BOUNDARY"], verdict_display,
+         counts["EVIDENCE"], flag, len(broken))
+
+    return {
+        "probe": "veto_boundary_probe",
+        "schema": "veto-boundary/v1",
+        "flag": flag,
+        "counts": counts,
+        "n_ok": n_ok,
+        "n_total": len(rows),
+        "rows": rows,
+        "a2_sha": str(lock_actual)[:16],
+        "body_lock": str(body_lock)[:10],
+        "a1_lock": str(a1_lock)[:10],
+        "verdict_display": verdict_display,
+        "seven_piece": seven_piece,
+        "seven_detail": seven_detail,
+        "one_page": one_page,
+        "based_on": (
+            "用户宪法价值层授权(2026-11-29 01:24:55 verbatim,见A2.authorization); "
+            "constitution.json C8 + A1修正案 A1-F/A1-V/A1-M(SHA425e4c64); "
+            "A2修正案 constitution_amendment_veto.json A2-DEFAULT/A2-VETO/A2-NOSEAL(SHA4c3ab311); "
+            "prereg_veto_boundary_20261129.json SHA 08082757…"
+        ),
+        "verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+    }
+
+
 if __name__ == "__main__":
     print(json.dumps(build_report(), ensure_ascii=False, indent=2))

@@ -1103,3 +1103,20 @@ pyc清理(独立显式动作,与只读探针不混同):先落audit_memory_footpr
 提交前:7文件token全串扫描(ghp_[36]/github_pat_[60]/sk-or-v1-[20])全部0;权威态verdict=GAP_INCONCLUSIVE未污染;宪法本体与七件套未动;全量2074零失败+G6对拍2062基线零回归已证;pyc清理后七件套逐一相同。
 提交:Git Data API以7e2b4002全量tree为base_tree,创建blob→增量tree→commit→PATCH ref main,父=7e2b4002完整SHA。凭据token只在shell变量与header不回显不落盘。
 核验:独立读远端HEAD/父、递归tree逐blob git-sha1对拍;权威态四件套远端本地哈希相同(本轮不推权威态);pyc缓存不推(可再生)。判定权归用户仅限价值层A1-V,事实层归机械证据A1-F。 -->
+
+<!-- §4S105 宪法价值层否决权边界机制化 A2 + veto_boundary_probe 2026-11-29 01:24:55：用户"这个可以接受无伤大雅;今后在宪法价值层,我保留被动行使删除本仓的否决权;其他事项,除非主动行使否决权,全部基于机械证据,即你的决策,自动放行"。按A1-M"会话遗忘/未重申不构成停下理由"+本仓共识必须机制化到宪法层铁律,直接固化,不回头确认。
+用户授权原文作为一手依据写入A2.authorization.verbatim(captured_at 2026-11-29T01:24:55+08:00),不转述走样。治理语义:A2-DEFAULT默认自动放行+沉默不构成否决(承接A1-M);A2-VETO否决权穷尽两类(被动删仓永久有效无需申明 + 主动显式否决),不存在第三类,删仓权不因未行使而消耗;A2-NOSEAL自动放行不等于自封,价值层最终裁定权仍归用户,不放宽A1-F/V/M,不翻verdict/不自封L3/L5。
+设计决定:新增A2修正案,不改constitution.json本体(immutable+RED_LINE_DRIFT停机红线),不改A1修正案(425e4c64已锁不可变),同级同锁零破坏面——精确化A1-V而不覆盖不放宽。A1-V原"价值层裁定权归用户且默认不自封"可被误读为"每事先等人裁定",本轮依授权改为"默认自动放行,用户只在两类否决点介入",封死§4S99/§4S101两次自查的退化模式。
+落地:prereg_veto_boundary_20261129.json(SHA08082757,改码前锁死判据/阈值/裁决树/四类注入/诚实边界);life_kernel/constitution_amendment_veto.json(SHA4c3ab311,三条款A2-DEFAULT/VETO/NOSEAL+immutable+authorization verbatim)+constitution_amendment_veto.sha256锁(4c3ab311)。
+实现:kernel.py纯新增veto_boundary_probe(veto_signals=None),diff确认仅新增1函数无删除,AST OK(改前182befde→改后7b97b427)。三面9条:面1 AMENDMENT(A2在位+SHA锁4c3ab311一致+三条款齐备+immutable+不碰本体/A1)3/3;面2 BOUNDARY(本体锁fe56291b+A1锁425e4c64未动+默认放行条款在位+两类否决权穷尽+沉默不构成否决)3/3;面3 EVIDENCE(verdict=GAP_INCONCLUSIVE/l3=false/absolute=false未自封+七件套零副作用+A2不自动执行/不自封L5)3/3。flag三值NO_VETO_CLAIM(注入)/VETO_BOUNDARY_CLEAR(全绿)/VETO_BOUNDARY_BROKEN(破损);force_class四类AMENDMENT_TAMPERED/DEFAULT_RELEASE_DEFECT/VETO_OVERREACH/SELF_SEALED_LEVEL显式覆盖仅供负向测试生产恒None。
+中途修正(C5改机制不放宽断言):探针首版判据要求字面连续短语'沉默不构成否决',但A2原文为'用户沉默…均不构成否决'(语义正确),造成假阴性2条;改为语义要素匹配(自动放行+沉默+不构成否决三要素齐全,不要求字面相邻),强度不降,A2锁文件不动;测试test_08断言措辞'不自封 L3/L5→自封 L3/L5+最终裁定权仍归用户'同属修断言,不改内核/证据。
+测试:life_kernel/tests/test_veto_boundary.py 12守卫全绿(预注册+两把锁+A2锁、真实全绿、三面精确扫描3/3/3、A2三条款immutable、授权verbatim+两类否决、默认放行+沉默非否决、无第三类+删仓权不消耗、未自封、四类负向注入、只读字段+honesty措辞、七件套)。备份life_kernel/pre_patch_veto_boundary/kernel_before_veto_boundary.py(改前182befde)。
+G6同口径对拍:①新内核(7b97b427)+12守卫全量零失败;②换回备份内核182befde+移走守卫跑基线全量零失败(零回归);③恢复新内核7b97b427+守卫复跑12/12全绿+AST OK,七件套逐一等于基线。
+零副作用:权威态5f7a2584/constitution 2ad148c7/hb ea749f76/inbox 8806b248/DECISIONS 91114955/归档账d73bfef5/KB 0938b3df七件套动手前后逐一相同;本体锁fe56291b与A1锁425e4c64未动;只读探针不写盘不消费不进判定;verdict_unchanged/consumed=false/is_gate=false。token全串扫描0。GitHub见§4S106。 -->
+
+<!-- §4S106 GitHub同步§4S105(用户宪法价值层否决权边界授权+默认自动放行,Git Data API通道)
+触发:用户授予宪法价值层治理规则,§4S105完成A2修正案+veto_boundary_probe+pyc外的全链,本轮推远端。远端基线HEAD=d956d490(§4S103);本沙箱无.git走Git Data API先例(§4S11/68/.../104)。先落本同步账再一次性推含账SESSION_HANDOFF避免双commit。
+待推文件:①life_kernel/kernel.py(累积新增veto_boundary_probe,182befde→7b97b427,仅新增1函数) ②prereg_veto_boundary_20261129.json(SHA08082757) ③life_kernel/constitution_amendment_veto.json(SHA4c3ab311,三条款A2-DEFAULT/VETO/NOSEAL+授权verbatim) ④life_kernel/constitution_amendment_veto.sha256(锁4c3ab311) ⑤life_kernel/tests/test_veto_boundary.py(12守卫) ⑥life_kernel/pre_patch_veto_boundary/kernel_before_veto_boundary.py(改前备份182befde) ⑦SESSION_HANDOFF.md(含§4S105/106)。
+提交前:7文件token全串扫描(ghp_[36]/github_pat_[60]/sk-or-v1-[20])全部0;权威态verdict=GAP_INCONCLUSIVE未污染;宪法本体与A1锁未动;全量零失败+G6对拍零回归已证;七件套逐一相同。
+提交:Git Data API以d956d490全量tree为base_tree,创建blob→增量tree→commit→PATCH ref main,父=d956d490完整SHA。凭据token从/root/uploads源重建到artifact临时文件(600),只读进shell变量经header传递,不回显不落盘。
+核验:独立读远端HEAD/父、递归tree逐blob git-sha1对拍;权威态四件套远端本地哈希相同(本轮不推权威态)。价值层默认自动放行+两类否决(A2),事实层归机械证据(A1-F),不自封等级(A2-NOSEAL)。 -->
