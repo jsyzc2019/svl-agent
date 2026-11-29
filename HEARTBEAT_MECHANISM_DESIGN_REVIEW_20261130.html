@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>心跳机制设计评话 · 2026-11-30</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:940px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:21px;border-bottom:3px solid #2980b9;padding-bottom:10px}
+h2{font-size:16px;margin-top:26px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:4px;margin-right:5px}
+.f{background:#d4edda;color:#155724}.j{background:#fff3cd;color:#856404}.r{background:#f8d7da;color:#721c24}
+.good{background:#d4edda;padding:10px 14px;border-radius:6px;font-size:13px}
+.warn{background:#f8d7da;padding:10px 14px;border-radius:6px;font-size:13px}
+.note{background:#fff3cd;padding:10px 14px;border-radius:6px;font-size:13px}
+.small{font-size:12px;color:#666}.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;font-size:12px}
+</style></head><body>
+<h1>心跳机制设计评话 · 基于三日巡检实测</h1>
+<p class="small">评话日期 2026-11-30 · 触发：用户"建议你适时评话这个机制设计问题" · 对象：§4S110 档2 巡检连续三日标注的"心跳间隔超 3h 阈值 / 无法区分调度跳过 vs runner 故障" · 定位：<b>诊断性评估，非修改</b>——本评话不改 workflow、不改阈值、不改探针、不改判定态。</p>
+
+<h2>一、先把事实与判断分开</h2>
+<table>
+<tr><th>类别</th><th>内容</th><th>来源</th></tr>
+<tr><td><span class="tag f">事实</span></td><td>workflow <span class="code">circadian_beat.yml</span> 声明 <span class="code">cron: '0 * * * *'</span>（每小时 UTC 整点），有 workflow_dispatch 手动兜底，无 concurrency 配置</td><td>远端 raw 实读</td></tr>
+<tr><td><span class="tag f">事实</span></td><td>base_beat_log 共 9 条，相邻间隔（小时）：28.34 / 28.38 / 9.28 / 15.21 / 8.16 / 6.15 / 8.17 / 9.05。<b>8 次间隔无一 &lt; 6h，声明的 1h 从未实现</b></td><td>远端 raw 逐条解析</td></tr>
+<tr><td><span class="tag f">事实</span></td><td>每次 beat 都带 <span class="code">woken_by=github_actions:run=...</span>，自检 honesty 字段稳定 ambient_still_zero=true / verdict_unchanged=true / consumed=false / is_gate_verdict=false</td><td>远端 raw + git blob 实读</td></tr>
+<tr><td><span class="tag f">事实</span></td><td>三探针（recovery_chain / cloud_recovery / veto_boundary）在远端快照上离线执行，9/9 全过，<b>不依赖心跳链</b>；七件套哈希对拍全绿，与心跳间隔无关</td><td>三日巡检简报</td></tr>
+<tr><td><span class="tag j">判断</span></td><td>"3h 阈值"针对的是 GitHub Actions 平台的调度现实，而非内核故障——阈值与平台能力错配</td><td>本评话推断</td></tr>
+<tr><td><span class="tag j">判断</span></td><td>心跳是"外部驱动活性信号"，不是"内核自发放电"；Ambient=0 的设计意图正是拒绝把它读成自主性</td><td>本评话推断，与 §4S 纪律一致</td></tr>
+</table>
+
+<h2>二、核心诊断：这不是一个"故障"，是一个"设计错配"</h2>
+<p>三日巡检反复标注"心跳间隔超 3h 阈值"，并诚实地不代为判定"调度跳过 vs runner 故障"。但把 8 次间隔摊开看，真相更清楚了：</p>
+<div class="note"><b>声明 1 小时、实测 6–28 小时，不是偶发抖动，是系统性行为。</b>GitHub Actions 免费公共仓库的 <span class="code">schedule</span> 事件在高负载时会被平台排队、延迟甚至跳过——这是平台已知特性，不是本仓代码缺陷。用一个"声明频率"去要求"实际心跳频率"，再设一个 3h 阈值去报警，等于<b>拿一个平台根本做不到的标准反复触发一个无人行动的告警</b>。三日巡检每次都标、每次都不判、每次都照常全绿——这个"异常"已经退化成背景噪音，不携带可操作信息。</div>
+<p>更深一层：这条心跳链在机制里扮演什么角色？从事实看，<b>它其实不是健康判据</b>——真正的健康证明是三探针 + 七件套哈希对拍，那套是内容寻址、离线可复现、不依赖调度的。心跳链提供的是一个"外部还在按节律唤醒"的弱信号。把它放在 3h 阈值上当告警，是把弱信号当强指标用，角色错配。</p>
+
+<h2>三、为什么不应"放宽阈值"了事</h2>
+<div class="warn"><b>最直觉的改法是把 3h 阈值放宽到 12h 或 24h，让告警消失——我不建议这么做。</b>理由有三：①这是<b>放宽断言</b>，与用户明确纪律"不放宽断言、不放宽强度"直接冲突；②它会把一个真实存在的不确定性（心跳能不能及时反映卡死）掩盖掉，而不是解决；③阈值数字的来源是平台行为，不是机制自身的语义——调数字不改变"声明 vs 实际错配"的结构。改阈值是止痛药，不是治疗。</div>
+
+<h2>四、分层建议（诊断给出，不擅自实施）</h2>
+<table>
+<tr><th>层次</th><th>建议</th><th>性质</th><th>我的倾向</th></tr>
+<tr><td>L1 认知层</td><td>在巡检简报与账本里明确重新定位心跳链："外部唤醒的弱信号，非健康判据；Ambient 恒 0"。让 3h 标注从"异常"降为"观测记录"，不再被当作待办</td><td><span class="tag f">零改动·纯语义</span></td><td><b>推荐</b>——成本最低、最诚实、不动任何配置</td></tr>
+<tr><td>L2 可观测层</td><td>若要真正区分"调度跳过 vs runner 故障"，可增加独立信号：例如 workflow 每次实际 dispatch 时写一个 expected-vs-actual 对账字段，或用第二个不依赖 Actions 调度的时钟源交叉验证。让"无法区分"变成"可区分"</td><td><span class="tag j">需改 workflow/探针</span></td><td>有条件推荐——仅当你要求"机制更实时"时做，且须走预注册+对拍</td></tr>
+<tr><td>L3 调度层</td><td>增加 dispatch 触发频率、换更稳的调度载体、或自建常驻时钟（WMA 已有定时能力）</td><td><span class="tag r">改机制骨架</span></td><td>不推荐——动骨架，超出"评话"范围，且 Ambient 语义需重新论证</td></tr>
+</table>
+<p class="small">说明：L1 是纯语义重构，不动任何哈希/门禁/阈值/判定，可在下一次巡检简报模板里落实；L2/L3 都触碰机制骨架，须经用户明确授权，并按本仓"预注册→对拍→门禁→测试→落账"流程，不因一次评话就实施。</p>
+
+<h2>五、裁定</h2>
+<div class="good"><b>这是一个"声明频率 vs 平台能力"的设计错配，不是故障，也不是可机械落地的判定缺口。</b>真正的健康判据（三探针 + 七件套哈希）健壮且与心跳解耦，系统在静止态是健康的——心跳间隔长不影响 verdict、不影响七件套、不影响三探针。最优动作是 <b>L1 认知层重定位</b>：把心跳 3h 标注从"异常"改写为"外部唤醒弱信号的观测记录"，明确 Ambient 恒 0、心跳非健康判据。不改门禁、不改阈值（拒绝放宽断言）、不改 workflow、不改判定态。本评话为诊断，不含实施。</div>
+<p class="small">零代码零内核改动；kernel 仍 <span class="code">aadcadf93448</span>、七件套未污染、verdict 恒 GAP_INCONCLUSIVE、Ambient 0、不自封 L5、凭证泄露 0。事实断言均来自远端 raw / git blob 实读，判断断言标注为推断；L2/L3 仅为建议、未实施。</p>
+</body></html>
