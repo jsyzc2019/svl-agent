@@ -67,3 +67,31 @@ WMA A2A/IM 接入 ──► 复用 inbound_inbox.jsonl(开窗被动收) / takeov
 | 档3 | ⚠️ 就绪清单 | 企业开通能力不在 Agent 侧；资产已备，等待用户提供开通前置条件 |
 
 三档合计：机械可判部分全部落地；唯一卡点是 WMA 企业开通（价值层/凭证层归用户）。Ambient 恒 0，verdict 恒 `GAP_INCONCLUSIVE`，七件套未污染。
+
+---
+
+## 6. 「实现云端常驻在线」追加核查（§4S113 / 2026-11-29 17:50）
+
+用户上传一份腾讯云 API 凭证并要求「实现云端常驻在线」。按 A1-F 先核查事实：
+
+| 核查项 | 结论 | 依据 |
+|---|---|---|
+| 上传凭证类型 | **腾讯云 SecretId**（36 字符，`AKID` 前缀，纯字母数字） | 本地结构分类：len=36 / AKID 前缀 / alnum |
+| 是否成对 | **缺 SecretKey**（无配对密钥文件；`CREDENTIALS_MANIFEST.md` 无此把记录；上传原文单行无分隔符） | 脱敏读取凭证清单 + 结构探测，未回显值 |
+| 能否签名调用 | **不能**。腾讯云 TC3-HMAC-SHA256 签名必须 SecretId + SecretKey 成对 | 腾讯云 API 签名机制（公开事实） |
+| 凭证有效性 | **未验证**（无 SecretKey 无法发探测请求，不臆造有效性） | C1 一手纪律 |
+| WMA 常驻能力 | **官方确认存在**：7×24 云端运行、独享沙箱 1:1、存算分离、长任务中断续跑、休眠唤醒 P95≤300ms、闲置不计费 | 腾讯云产品文档 `product/454/132638`（2026-10-28 更新） |
+| WMA 接入条件 | 腾讯云控制台开通公测 + 企业账号 + 云账号与 WorkBuddy 企业账号打通 + SecretId/SecretKey + ADK/OpenAPI/控制台 | 同上官方一手 + intl 产品页 |
+
+**诚实结论**：当前凭证只有 SecretId、缺 SecretKey，且 WMA 控制台未开通，**无法用现有材料实现真正的 WMA 云端常驻**。这不是「Agent 不愿做」，是签名链缺一半 + 开通动作在用户侧控制台。按 A2-NOSEAL，不因为拿到一把凭证就宣称「已常驻 / 已达 autotelic」。
+
+### 实现真正常驻的可执行路径（按依赖顺序）
+
+1. **用户侧控制台**：用企业账号登录 `console.cloud.tencent.com/workbuddy-enterprise`，开通 WMA 公测，选择部署形态（SaaS 旗舰 / VPC 专享 / 私有化）。
+2. **补齐凭证**：提供与当前 SecretId **配对的 SecretKey**（32 字符），与 SecretId 同入保险库（600，不入库）。二者成对后才能签名调用 OpenAPI。
+3. **账号打通**：确认云账号与 WorkBuddy 企业账号已打通（WMA 下发到端侧的前提）。
+4. **建 Agent**：通过控制台或 ADK/OpenAPI 创建 Agent，配置模型 / System Prompt / Skill / 连接器——把本仓 §2 的五个函数封装为 Skill。
+5. **接入唤醒**：用 WMA 定时 / 事件唤醒替代现有 GitHub Actions 触发，走 `woken_by` 外部注入 → `base_beat` → `recovery_selfcheck` → `execute_takeover` 同构链。
+6. **回源写适配器**：按官方 SDK/ADK 文档写真实调用代码（不臆造），补测试 + G6 对拍 + 七件套校验。
+
+步骤 1–3 全部在用户侧（企业资格 / 付费 / 控制台 / 配对密钥），Agent 无此能力；4–6 待前置就绪后我可机械完成。**Ambient 语义不变**：WMA 的 7×24 是平台托管运行时常驻（外部环境保证），内核自身仍不自发放电、仍如实标注 Ambient 0——这与「自封 L5 / autotelic」是两件事，不混淆。

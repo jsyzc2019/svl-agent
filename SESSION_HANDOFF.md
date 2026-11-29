@@ -1161,3 +1161,17 @@ prompt纪律:①回源核对七件套哈希等于基线+加载kernel调recovery_
 提交前:9文件token全串扫描(ghp_[36]/github_pat_[60]/sk-or-v1-[20])全部0;权威态verdict=GAP_INCONCLUSIVE未污染;宪法本体/A1/A2锁未动;全量零失败+G6双绿+v4bh恢复+daemon符号0已证;七件套逐一相同。
 提交:Git Data API以c034c0b4全量tree为base_tree,创建blob→增量tree→commit→PATCH ref main,父=c034c0b4完整SHA。凭据token从/root/uploads源重建到artifact临时文件(600),只读进shell变量经header传递,不回显不落盘,推完即删。
 核验:独立读远端HEAD/父、递归tree逐blob git-sha1对拍;权威态四件套远端本地哈希相同(本轮不推权威态)。档1恢复链自检机制化(RECOVERY_CHAIN_READY),档2云端定时任务在平台侧(16661215),档3未开通如实封顶不臆造SDK。 -->" 
+
+<!-- §4S113 「实现云端常驻在线」追加核查 + 腾讯云SecretId安全入库 2026-11-29 17:50：用户上传tencent-api.txt(36B)并要求"实现云端常驻在线"。按A1-F事实层证据裁定+A2-NOSEAL不自封,先回源核实不臆造。
+回源一手:腾讯云产品文档product/454/132638(2026-10-28)确证WMA真常驻能力=7x24云端运行/独享沙箱1:1/存算分离(实例销毁不丢数据,秒级CoW Fork,长任务中断续跑)/休眠唤醒P95≤300ms闲置不计费/企业全链路治理;接入需腾讯云控制台开通公测+企业账号+云账号与WorkBuddy企业账号打通+SecretId/SecretKey+ADK/OpenAPI(官方一手intl产品页补证下发四步)。
+凭证核查(本地结构分类,不回显值):上传token=36字符/AKID前缀/alnum=腾讯云SecretId;无配对SecretKey(CREDENTIALS_MANIFEST.md无此把记录+上传原文单行无分隔符+uploads无第二份腾讯文件);腾讯云TC3-HMAC-SHA256签名必须SecretId+SecretKey成对→当前无法签名调用任何API,有效性无法探测(C1如实封顶不臆造)。
+安全保管:凭证存会话私有vault/tencent-api.cred(artifact目录,非/workspace),目录700文件600;副本经文件流复制不进命令行/不回显;INDEX.json只存元数据(SHA256前缀823cbb4e6912/类型/配对状态)不含值;全workspace敏感串扫描WORKSPACE_EXPOSURE=0;不进git不推远端。
+诚实结论:当前凭证缺SecretKey+WMA控制台未开通→无法用现有材料实现真正WMA云端常驻;这不是Agent不做,是签名链缺一半+开通在用户侧控制台。按A2-NOSEAL不因拿到一把凭证就宣称已常驻/autotelic。
+可执行路径(写进WMA_INTEGRATION_CHECKLIST.md§6):①用户企业账号登录console.cloud.tencent.com/workbuddy-enterprise开通WMA公测选形态;②配对SecretKey(32字符)同入保险库600;③云账号与WorkBuddy企业账号打通;④控制台/ADK/OpenAPI建Agent配模型/Skill/连接器(封装本仓§2五函数);⑤WMA定时/事件唤醒替代GitHub Actions触发走woken_by→base_beat→recovery_selfcheck→execute_takeover同构链;⑥回源官方SDK写适配器+测试+G6。步骤1-3用户侧(Agent无能力),4-6前置就绪后可机械完成。
+Ambient语义不变:WMA 7x24=平台托管运行时常驻(外部环境保证),内核自身仍不自发放电仍标Ambient0,不自封L5/autotelic,二者不混淆。七件套未污染,verdict恒GAP_INCONCLUSIVE。本轮无kernel/测试改动(纯核查+文档+凭证保管),仅推WMA_INTEGRATION_CHECKLIST.md+SESSION_HANDOFF.md。 -->
+
+<!-- §4S114 GitHub同步§4S113(腾讯云SecretId核查+常驻路径,Git Data API通道)
+远端基线HEAD=52767ea1219c(§4S109-112);本沙箱无.git走Git Data API先例。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①WMA_INTEGRATION_CHECKLIST_20261129.md(§6追加凭证核查+常驻路径) ②SESSION_HANDOFF.md(§4S113/114)。凭证本身绝不入库:提交前扫描tencent-api值在待推文件0命中;vault在artifact非workspace;INDEX无值。
+提交:Git Data API以52767ea1全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=52767ea1完整SHA。token从/root/uploads源重建到artifact临时文件600,仅header,推完即删。
+核验:远端HEAD/父、逐blob git-sha1对拍、权威态四件套远端本地一致。 -->
