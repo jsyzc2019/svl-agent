@@ -1180,3 +1180,18 @@ Ambient语义不变:WMA 7x24=平台托管运行时常驻(外部环境保证),内
 
 <!-- §4S116 GitHub同步§4S115(时间耦合测试夹具修复)
 远端基线HEAD=06ec72cb(§4S114);以完整SHA为父走Git Data API。待推:①life_kernel/tests/test_staleness_signal.py(3处夹具改相对NOW锚点) ②SESSION_HANDOFF.md(§4S115/116)。提交前token扫描凭证值0命中;内核/七件套未动;全量100%无FAILED。核验远端HEAD/父、逐blob对拍、权威态四件套一致。凭证不入库。 -->
+
+<!-- §4S117 云端常驻载体真实创建(WMA Managed Agent+定时任务) 2026-11-29 18:06：用户"我已开通,这是你的配对,安全保管"+此前"请实现云端常驻在线"/"授权推进1/2/3"=三次主动正向授权,按A2-DEFAULT自动放行不停确认。
+配对凭证入库:CSV双列SecretId(36,AKID,sha12 7ccc25ce)/SecretKey(32,sha12 b70d046ef11d),分别存vault/tencent-secretid.cred,tencent-secretkey.cred(目录700文件600);新SecretId与上把(823cbb4e)不同;INDEX.json仅元数据无值;workspace+artifact全串扫描LEAK_HITS=0。
+回源A1-F不盲信声明:TC3-HMAC-SHA256只读探测workbuddyenterprise.tencentcloudapi.com(Version2026-07-09)——DescribeBuiltinModelList HTTP200 TotalCount20+RequestId(签名错返AuthFailure)=凭证有效/WMA已开通;DescribeAgentList+DescribeScheduledTaskList HTTP200 TotalCount0=账号空态。
+执行前锁prereg_wma_alwayson_20261129.json(SHA90b9715a,授权verbatim三句/探测事实/两API参数/system_prompt/硬边界/成本披露/裁决树)。
+创建:CreateAgent svl-kernel-sentinel(首用svl-life-kernel-sentinel 23字符触InvalidParameter.AgentNameLength,缩至19字符成功)→AgentId 01M8KC9XCTGW305AJMW4B3CG77;CreateScheduledTask svl-sentinel-heartbeat cron'0 0 */6 * * *'→TaskId 2126981044670009344/TaskKey be5b7e43-9cc8-4623-a7b1-df22940b3d07 Status ACTIVE NextRun 2026-11-30T00:00:34+08:00。均HTTP200+业务ID+RequestId。
+回读核验:DescribeAgentList TotalCount1(svl-kernel-sentinel)+DescribeScheduledTaskList TotalCount1,HTTP200+RequestId=云端真实存在非仅回执。
+边界:Manifest system_prompt承载纪律(Ambient0/不自封L5/autotelic/不改权威态/不自建云资源/prompt不含不用凭证);凭证仅本地vault经header不回显不落仓不入账;资源ID非凭证入账便于管理;可逆DeleteScheduledTask+DeleteAgent完整回滚;成本披露WMA闲置不计费+定时任务4次/天消耗积分(量小非零)用户可按A2-VETO主动否决删除。
+诚实:平台托管运行时常驻+被动值守哨兵,Ambient仍0内核不自发放电,不宣称L5/autotelic/完整内核云端运行。七件套动手前后逐一相同,verdict恒GAP_INCONCLUSIVE。清单WMA_INTEGRATION_CHECKLIST.md§7记录。GitHub见§4S118。 -->
+
+<!-- §4S118 GitHub同步§4S117(云端常驻载体创建,Git Data API通道)
+远端基线HEAD=5be0893a392b943d115346f6784e9a06bc360202(§4S115-116);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①WMA_INTEGRATION_CHECKLIST_20261129.md(§7云端常驻载体) ②prereg_wma_alwayson_20261129.json(SHA90b9715a) ③SESSION_HANDOFF.md(§4S117/118)。凭证不入库:提交前扫描三把凭证值在待推文件0命中;探测/创建脚本在artifact非workspace;vault在artifact。资源ID非凭证可入账。
+提交:Git Data API以5be0893a全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=5be0893a完整SHA(勿用短SHA,历史422)。token从/root/uploads源重建到artifact临时600,仅header,推完即删。
+核验:远端HEAD/父、逐blob git-sha1对拍(大tree IncompleteRead则单blob接口或C4封顶)、权威态四件套远端本地一致。 -->

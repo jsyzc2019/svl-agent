@@ -95,3 +95,34 @@ WMA A2A/IM 接入 ──► 复用 inbound_inbox.jsonl(开窗被动收) / takeov
 6. **回源写适配器**：按官方 SDK/ADK 文档写真实调用代码（不臆造），补测试 + G6 对拍 + 七件套校验。
 
 步骤 1–3 全部在用户侧（企业资格 / 付费 / 控制台 / 配对密钥），Agent 无此能力；4–6 待前置就绪后我可机械完成。**Ambient 语义不变**：WMA 的 7×24 是平台托管运行时常驻（外部环境保证），内核自身仍不自发放电、仍如实标注 Ambient 0——这与「自封 L5 / autotelic」是两件事，不混淆。
+
+
+---
+
+## 7. 云端常驻载体真实创建（§4S117 / 2026-11-29 18:06）
+
+用户补齐配对凭证并声明已开通。按 A1-F 先用 TC3 只读接口核实事实（不盲信声明）：
+
+| 探测项 | 证据 | 结论 |
+|---|---|---|
+| 凭证签名 | `DescribeBuiltinModelList` HTTP 200 + RequestId（签名错会返 `AuthFailure.*`） | **有效** |
+| WMA 开通 | 同上 TotalCount=20（auto/hy4std/hy4flash…） | **已开通** |
+| 初始资源 | `DescribeAgentList` / `DescribeScheduledTaskList` HTTP 200 TotalCount=0 | 账号空态 |
+
+据此按 A2-DEFAULT（用户三次正向授权：实现常驻 / 推进1/2/3 / 已开通给配对）落地真实云端常驻载体，执行前锁定 `prereg_wma_alwayson_20261129.json`（SHA `90b9715a`）。
+
+| 资源 | 名称 | 云端 ID | 状态 |
+|---|---|---|---|
+| Managed Agent | `svl-kernel-sentinel` | `01M8KC9XCTGW305AJMW4B3CG77` | 创建成功（HTTP 200） |
+| Scheduled Task | `svl-sentinel-heartbeat` | TaskId `2126981044670009344` / TaskKey `be5b7e43-9cc8-4623-a7b1-df22940b3d07` | ACTIVE，首次 2026-11-30T00:00:34+08:00，每6小时（cron 整点） |
+
+回读核验：`DescribeAgentList` TotalCount=1（svl-kernel-sentinel）、`DescribeScheduledTaskList` TotalCount=1，均 HTTP 200 + RequestId——云端真实存在，非仅创建回执。
+
+**执行的边界（不可突破）**：
+- Manifest system_prompt 承载本仓纪律：Ambient 恒 0、不自封 L5/autotelic、不改权威态、不自建云资源、**prompt 内不含也不使用任何凭证**。
+- 凭证仅本地 vault（目录 700 / 文件 600）、仅经 TC3 Authorization header 传递；workspace + artifact 全串扫描 `LEAK_HITS=0`，凭证不入 git/账本/报告。
+- 资源 ID 非凭证，入账仅用于管理/回滚。
+- **可逆**：`DeleteScheduledTask(TaskId)` + `DeleteAgent(AgentId)` 可完整回滚。
+- **成本如实告知**：WMA 闲置不计费；定时任务约 4 次/天，每次会话消耗积分（量小但非零）。按 A2-VETO，用户可主动否决并要求删除。
+
+**诚实结论**：这是平台托管运行时常驻（外部环境保证）+ 被动值守哨兵，Ambient 仍 0、内核自身仍不自发放电、不宣称已达 L5/autotelic、不宣称完整内核已在云端运行。创建过程中一次失败（AgentName 23 字符超 20 限制，`InvalidParameter.AgentNameLength`）为参数校验，缩短为 19 字符后成功，未产生错误资源。

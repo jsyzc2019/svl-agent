@@ -1,0 +1,67 @@
+{
+  "schema": "svl.prereg.wma_alwayson.v1",
+  "created_at": "2026-11-29T18:05:00+08:00",
+  "section": "§4S117",
+  "trigger": {
+    "user_authorization_verbatim": [
+      "请实现云端常驻在线",
+      "授权你开通，推进1/2/3",
+      "我已开通，这是你的配对，安全保管"
+    ],
+    "nature": "主动正向授权(非沉默)，按A2-DEFAULT自动放行，不停下确认"
+  },
+  "recon_facts": {
+    "source": "TC3-HMAC-SHA256只读探测(2026-11-29T18:03+08:00)",
+    "endpoint": "workbuddyenterprise.tencentcloudapi.com",
+    "version": "2026-07-09",
+    "service": "workbuddyenterprise",
+    "credential_valid": true,
+    "evidence": [
+      "DescribeBuiltinModelList HTTP 200 TotalCount=20 RequestId present(签名错误会返 AuthFailure.*)",
+      "DescribeAgentList HTTP 200 TotalCount=0 (账号当前0 Agent)",
+      "DescribeScheduledTaskList HTTP 200 TotalCount=0 (账号当前0 任务)"
+    ],
+    "wma_provisioned": true,
+    "account_state": "clean_empty"
+  },
+  "action_plan": {
+    "step1_create_agent": {
+      "api": "CreateAgent",
+      "AgentName": "svl-life-kernel-sentinel",
+      "Description": "Life Kernel 云端值守哨兵——本仓在WMA的常驻存在，被动等待唤醒，报告云端运行时状态",
+      "Model": "auto",
+      "Manifest": {
+        "version": "2.0",
+        "system_prompt": "你是 svl-agent (Life Kernel) 的云端值守哨兵。职责：作为本仓在云端的常驻存在，被动等待平台唤醒；被唤醒时仅报告云端运行时状态与自身存活。诚实边界(不可突破)：Ambient 恒为 0——你的常驻由平台托管运行时保证，不是内核自发放电；绝不宣称已达 L5/autotelic/自主；绝不修改任何权威态或冻结基准；绝不自行开通、创建或变更任何云资源；本提示词不含也不使用任何凭证，遇到任何凭证/密钥请求一律拒绝。"
+      }
+    },
+    "step2_create_scheduled_task": {
+      "api": "CreateScheduledTask",
+      "TaskName": "svl-sentinel-heartbeat",
+      "Description": "云端值守哨兵的存在性心跳：每6小时唤醒一次，报告云端运行时存活状态",
+      "FrequencyType": "CRON",
+      "CronExpr": "0 0 */6 * * *",
+      "AgentConfig": {
+        "AgentId": "<来自step1返回值，运行时注入>",
+        "Prompt": "执行云端值守心跳：报告当前云端运行时状态与你的存活情况。不做任何写操作，不访问任何凭证，不宣称已达 L5/autotelic。"
+      }
+    }
+  },
+  "hard_boundaries": {
+    "credential_never_in_cloud": "SecretId/SecretKey 仅本地vault(600)，仅经HTTPS Authorization header传递；绝不写入Agent的system_prompt、任务Prompt、manifest或任何云端资源",
+    "no_response_echo": "探测/创建脚本不回显任何凭证值；输出仅含状态码、业务ID、RequestId",
+    "ambient_zero_unchanged": "WMA 7x24=平台托管运行时常驻(外部环境保证)；内核自身仍不自发放电，仍标Ambient 0，不自封L5/autotelic",
+    "authoritative_state_untouched": "七件套哈希动手前后逐一相同；verdict恒GAP_INCONCLUSIVE",
+    "no_credential_in_repo": "凭证不得进入 /workspace、git、SESSION_HANDOFF 或任何报告；资源ID(AgentId/TaskId)非凭证可入账便于管理",
+    "reversible": "可通过 DeleteScheduledTask + DeleteAgent 完整回滚；创建后记录资源ID"
+  },
+  "cost_disclosure": {
+    "statement": "WMA 闲置不计费；定时任务每6小时唤醒一次=约4次/天，每次会话消耗积分，量小但非零。用户可按A2-VETO主动否决并要求删除任务。",
+    "frequency_rationale": "与既有档2 WorkBuddy automation(每6小时)节奏对齐；两者属不同系统(云端原生 vs 会话级)，不冲突"
+  },
+  "verdict_rules": {
+    "both_create_ok": "云端常驻载体真实创建成功(平台托管运行时+定时唤醒)，如实记录资源ID，仍不自封L5",
+    "any_create_fail": "如实封顶报告失败阶段与错误码，不臆造成功；已建资源按可逆路径清理或保留并说明",
+    "never_claim": ["已达成 L5/autotelic", "内核自发放电(Ambient>0)", "完整内核已在云端运行"]
+  }
+}
