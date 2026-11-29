@@ -1298,3 +1298,13 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=ed6ec49da72ca3436a6fc61139a213b3bc0c9c2c;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①CNCC2026_MEMORY_CHALLENGES_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S134/135)。凭证不入库:提交前扫描札记敏感前缀0命中。
 提交:Git Data API以ed6ec49d全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=ed6ec49d完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
+
+<!-- §4S136 用户指定微信文章阅读札记(纯研究零代码) 2026-11-29 21:00：用户『请阅读https://mp.weixin.qq.com/s/f9gy2Jl4cEIHJAGn4EJemw』。WebFetch取全文=公众号「老许的OPC超级个体之路」原创《一个人的内核团队:Claude写内核、信息流省钱,今天HN两条帖子把OPC讲透了》(2026-11-26 21:57湖北),转述两条HN帖(均11-25发):①thesnarkitecht让Claude写GPU内核,四台Mac从10tok/s等15分钟→96tok/s(低上下文四机合计)/≈50tok/s等15秒(高上下文)约9.6倍,模型锁ERNIE5.5flash/硬件锁四台Mac/hermes实测tok/s验收,核心=任务足够窄+验收足够客观;②HeyCube(Inxpanse冯立武,免费beta)拉取改推送治常驻Agent空转,命中率/漏报率/延迟三项官方未公布。作者反方视角诚实(样本小无复现/无人审计/维护累积;推送改变信息优先级)。
+结构对照(方法层不声称能力):窄任务+客观验收↔纯新增单函数探针+三面9条+数值判据(缺口A首轮无假阴性因判据基于数值阈值);无第三方复现↔G6三段对拍(换回改前内核测试全失败证明依赖真实机制);无人审计↔AST自证+逐blob对拍+权威态四件套;维护累积↔纯新增不改生产路径+前向不retroactive;单一tok/s验收↔V10单一指标≠目标达成(反方自承未测精度/显存/长上下文=V10活体);多一层信息流=多故障点↔零出域/零依赖/凭证seal;经验存Skill↔SESSION_HANDOFF落账+条文V1-V11+可执行探针(功能同构非文件格式)。
+诚实裁定:来源S3二手转述(原帖2分0评论/无代码/无复现/9.6倍self-reported四机总吞吐)按KB-RSI07折价不入编号表;无新可机械落地缺口——三个核心洞见本仓已更严覆盖,唯一看似相关的心跳空转审计不成立(本仓心跳=确定性Actions免费额度+事件触发非token轮询,造探针=KB-META01/§76禁造玩具牙);文章反方视角属V10/G6外部背书非新机制,不新增条文或探针。
+零副作用:纯研究零代码零内核改动,kernel仍aadcadf93448/七件套全同/verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5。札记OPC_HN_KERNEL_FEED_READNOTE_20261129.html凭证扫描0命中。GitHub见§4S137。 -->
+
+<!-- §4S137 GitHub同步§4S136(文章阅读札记,Git Data API通道)
+远端基线HEAD=b6cc3c3a77652a6e70e5713d5092bbc3fb0e4561;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①OPC_HN_KERNEL_FEED_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S136/137)。凭证不入库:提交前扫描札记敏感前缀0命中。
+提交:Git Data API以b6cc3c3a全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=b6cc3c3a完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>OPC 内核团队 + 信息流省钱 · 阅读札记</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:920px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:22px;border-bottom:3px solid #c0392b;padding-bottom:10px}
+h2{font-size:16px;margin-top:28px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.ok{color:#c0392b;font-weight:700}.small{font-size:12px;color:#666}
+.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;border-radius:3px;font-size:12px}
+blockquote{border-left:3px solid #ccc;margin:10px 0;padding:4px 14px;color:#555;font-size:13px}
+.x{color:#888}
+</style>
+</head>
+<body>
+<h1>一个人的内核团队 / 信息流省钱 · 阅读札记</h1>
+<p class="small">2026-11-29 · 来源：公众号「老许的OPC超级个体之路」（超级个体实验室），原创，2026-11-26 21:57 湖北 · 转述两条 HN 帖子（均为 11-25 发）· 二手 S3，非一手论文</p>
+
+<h2>一、文章骨架</h2>
+<p>作者以两条 Hacker News 帖子为引，论证 OPC（One Person Company）的两头——<b>杠杆变长</b>与<b>成本下降</b>。</p>
+<table>
+<tr><th>帖子</th><th>核心事实</th><th>作者提炼</th></tr>
+<tr><td>① thesnarkitecht：让 Claude 写 GPU 内核</td><td>四台 Mac + hermes agent：改造前 <b>10 tok/s、等 15 分钟</b>；改造后低上下文 <b>96 tok/s</b>（四机合计）、高上下文 <b>≈50 tok/s、等 15 秒</b>，约 <b>9.6 倍</b>。模型锁死 ERNIE 5.5 flash preview，硬件锁死四台 Mac，用 hermes 实测 tok/s 验收。</td><td>起作用的不是 Claude 本身，而是<b>「任务足够窄 + 验收足够客观」</b>——「换成任何一个编码 Agent，这个任务切法都成立」。</td></tr>
+<tr><td>② HeyCube（Inxpanse 创始人 Fengli Wu，免费 beta）：常驻 Agent 信息流</td><td>把「拉取」改成「推送」：全天候读信息源、过滤匹配内容，只把结果推给 Agent，不为空结果付费。例：每天查 24 次竞品博客，一周真更新 3 次，21 次空跑全省。</td><td>「杠杆要长，账要算得清」；常驻 Agent 的隐形账单来自空转。</td></tr>
+</table>
+<p><b>作者自陈的反方视角（文章最诚实的部分）：</b></p>
+<ul>
+<li>内核帖：<b>样本太小</b>（2 分 0 评论、无第三方复现、代码未放、96 tok/s 是四机总吞吐、无显存与精度对比）；<b>没人审计</b>（数值正确性无保证，长上下文与边界输入未知）；<b>维护累积</b>（模型换代大概率推倒重写）。</li>
+<li>信息流帖：<b>命中率 / 漏报率 / 延迟</b>三项官方均未公布，产品仍 beta；开放探索型任务不适合外包信息入口；多一层信息流 = 多一个故障点且改变信息优先级；成本已控好的团队省下的钱未必抵得上新增依赖。</li>
+</ul>
+<blockquote>三个落地动作：① 找出最慢链路，记模型/硬件/上下文长度/tok/s 四个数，让编码 Agent 针对固定组合特化，用同一组输入对比数值一致性与速度；② 盘点常驻 Agent 定时任务，高频空转试推送模式，前后账单对比；③ 把经验存成 Skill。</blockquote>
+
+<h2>二、与本仓的结构同构（方法层，不声称能力）</h2>
+<table>
+<tr><th>文章主张</th><th>本仓对应</th><th>判定</th></tr>
+<tr><td>「任务切窄 + 验收客观」是杠杆来源，而非某个工具牛</td><td>纯新增单函数探针 + 三面 9 条 + <span class="code">flag/counts/rows</span> 数值判据；缺口 A 首轮无假阴性，正因为判据基于数值阈值而非语义短语匹配</td><td class="ok">方法层同构</td></tr>
+<tr><td>反方①「样本太小、无第三方复现」</td><td>G6 三段对拍：换回改前内核后新测试全失败，证明测试依赖真实机制而非空跑</td><td class="ok">本仓更严</td></tr>
+<tr><td>反方②「没人审计，数值正确性无保证」</td><td>AST 只读自证、逐 blob git-sha1 对拍、权威态四件套远端本地一致</td><td class="ok">本仓更严</td></tr>
+<tr><td>反方③「维护累积，换代重写」</td><td>纯新增不改生产路径；纪律条文前向不 retroactive</td><td class="ok">方法层同构</td></tr>
+<tr><td>只用 <span class="code">tok/s</span> 单一指标验收「能用」</td><td><b>V10（单一指标达标 ≠ 目标达成）</b>：指标是代理量，不是目标本身。文章反方自承没测精度/显存/长上下文，正是 V10 的活体注解</td><td class="ok">本仓更严</td></tr>
+<tr><td>「拉取改推送」省空转钱</td><td>本仓感知链 = 云端报回 → 会话拉日志 → 本地对拍；心跳 = 确定性 GitHub Actions + 事件触发，<b>非 token 计费轮询</b></td><td class="x">成本模型不同，痛点不成立</td></tr>
+<tr><td>命中率/漏报率/延迟三项未公布</td><td>本仓纪律：无客观验收数字不采信；self-reported 按 KB-RSI07 折价</td><td class="ok">本仓更严</td></tr>
+<tr><td>「多一层信息流 = 多一个故障点」</td><td>本仓零出域 / 零依赖 / 凭证 seal（仓库公开可读故不注入云端）</td><td class="ok">方法层同构</td></tr>
+<tr><td>「把经验存成 Skill」</td><td>本仓外化形态为 <span class="code">SESSION_HANDOFF.md</span> 落账 + 纪律条文 V1–V11 + 可执行探针，非 Skill 文件格式但功能同构（可复用、可回放）</td><td class="ok">方法层同构</td></tr>
+</table>
+
+<h2>三、诚实边界与裁定</h2>
+<p><b>来源层级：S3 二手转述。</b>作者转述两条 HN 帖子，原帖 2 分 0 评论、无代码、无第三方复现；9.6 倍是 self-reported 四机总吞吐、无精度与显存对比。按 <span class="code">KB-RSI07</span> 不采信为独立验证，无 arXiv 编号、不入编号表。文章的价值在方法论，不在数字。</p>
+<p><b>裁定：无新的可机械落地缺口。</b></p>
+<ul>
+<li>文章三个核心洞见（窄任务 + 客观验收 / 反方审计视角 / 经验外化）本仓已以更严形态在纪律层覆盖：V10、G6 对拍、AST 自证、纯新增前向纪律、落账制度。</li>
+<li>唯一看似相关的「心跳空转审计」也不成立：本仓心跳是确定性 Actions（免费额度）+ 事件触发，不是 token 计费轮询；为它造探针收益极小，正是 <span class="code">KB-META01</span> / §76 明令的「不为宏大叙事造玩具牙」。</li>
+<li>文章反方视角本身是本仓 V10 / G6 纪律的通俗外部背书，属佐证而非新机制。不因它新增任何条文或探针。</li>
+</ul>
+<p><b>零副作用：</b>纯研究、零代码、零内核改动。kernel 仍 <span class="code">aadcadf93448</span>、七件套全同、verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 仍 0、不自封 L5。</p>
+<p class="small">与 §4S134（CNCC 记忆十大挑战札记）同格式处置：结构化对照 + 诚实来源分级 + 裁定不擅动。</p>
+</body>
+</html>
