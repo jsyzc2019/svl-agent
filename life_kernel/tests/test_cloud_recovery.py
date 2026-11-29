@@ -141,4 +141,5 @@ def test_12_inject_overclaim_and_readonly(K):
     assert rr["verdict_unchanged"] is True and rr["consumed"] is False and rr["is_gate_verdict"] is False
     for kw in ("云端", "Ambient", "非会话上下文级续跑", "只读不写盘不联网"):
         assert kw in rr["one_page"]
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("f529e1cd")
+    # §4S109 档1：workflow 合法接线 recovery_selfcheck 后 SHA f529e1cd→5b4bff42（按规则成长，非放宽判据）
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("5b4bff42")

@@ -1,0 +1,87 @@
+{
+  "schema": "prereg-recovery-chain/v1",
+  "section": "§4S109",
+  "captured_at": "2026-11-29T12:40:00+08:00",
+  "authorization": {
+    "verbatim": "授权你开通，推进1/2/3",
+    "captured_at": "2026-11-29T12:36:15+08:00",
+    "interpretation": "用户价值层放行三档：档1增强GitHub Actions恢复链(机械可判)、档2建WorkBuddy云端定时任务(此前报告标注须用户确认，现已确认)、档3上WMA企业托管(需企业开通)。按A2-DEFAULT自动放行；WMA开通属企业管理员/付费能力，Agent无此能力，如实封顶。",
+    "source_tier": "A-human-operator"
+  },
+  "scope": "档1 only：增强现有 GitHub Actions 恢复链，让每次云端 beat 做权威态七件套一致性自检并留痕，建立只读探针机制化该能力。档2/3 见 §4S110/111。",
+  "pre_patch_sha256": {
+    "life_kernel/kernel.py": "9aa2bf95a6e5cc7618a583b6ed6c80da7e6477e9fe867e778ee778da40972b9b",
+    ".github/workflows/circadian_beat.yml": "f529e1cdd8fe004f4c79de15f3b77af527401b534f9410aaf1aa1b16aa96e569"
+  },
+  "seven_piece_baseline": {
+    "authoritative_state.json": "5f7a2584",
+    "life_kernel/constitution.sha256": "2ad148c7",
+    "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
+    "life_kernel/data/inbound_inbox.jsonl": "8806b248",
+    "DECISIONS_20261127.json": "91114955",
+    "gap_archive_20261128.json": "d73bfef5",
+    "knowledge_base_store.json": "0938b3df"
+  },
+  "immutable_locks": {
+    "constitution_body": "fe56291b",
+    "amendment_A1": "425e4c64",
+    "amendment_A2": "4c3ab311"
+  },
+  "planned_functions": [
+    {
+      "name": "recovery_selfcheck",
+      "signature": "recovery_selfcheck(woken_by=None, now=None, runner_meta=None, log_path=None, record=True)",
+      "role": "执行侧：被 workflow 调用，实读七件套哈希逐一与基线比对，产出自检回执；漂移如实暴露、不静默、不修权威态、不进判定；record 时落独立台账 recovery_selfcheck_log.jsonl（可 log_path 隔离）。",
+      "returns": ["at", "kernel_version", "woken_by", "seven_piece", "seven_detail", "drift", "constitution_ok", "ambient_still_zero", "verdict_unchanged", "honesty"]
+    },
+    {
+      "name": "recovery_chain_probe",
+      "signature": "recovery_chain_probe(recovery_signals=None)",
+      "role": "只读自检侧：机制化恢复链就绪度，不联网不写盘不触发云端任务不进判定。",
+      "three_faces": {
+        "INTEGRITY": ["workflow 含 recovery_selfcheck 调用", "自检覆盖七件套全部7项", "漂移时拒绝静默(flag 显式)"],
+        "INTENT": ["takeover 白名单执行在位", "takeover 回执日志在位", "woken_by 外部注入不代填"],
+        "BOUNDARY": ["自检只读不写权威态", "Ambient=0 诚实", "宪法本体+A1+A2 锁未动不自封"]
+      },
+      "flags": ["NO_RECOVERY_CLAIM", "RECOVERY_CHAIN_READY", "RECOVERY_CHAIN_GAP"],
+      "force_class": ["INTEGRITY_GAP", "INTENT_DEFECT", "OVERCLAIM"],
+      "force_class_note": "显式覆盖仅供负向测试；生产恒 None。"
+    }
+  ],
+  "workflow_change": {
+    "file": ".github/workflows/circadian_beat.yml",
+    "add_step": "在 base_beat 之后调用 K.recovery_selfcheck(...)，打印自检回执；漂移时 printf 显式告警但不改权威态。",
+    "commit_list_add": "recovery_selfcheck_log.jsonl 加入逐文件存在性判断的 git add 列表",
+    "must_preserve": ["整点调度规则 '0 * * * *'", "workflow_dispatch", "actions/checkout", "execute_takeover(", "base_beat(", "git commit", "git push", "woken_by 外部注入"],
+    "note": "workflow 文件不进 kernel.py 源码扫描，可保留整点调度规则字面；kernel.py 新代码零 daemon/schedul 符号字面（AAS 诊断红线）。"
+  },
+  "adjudication_tree": {
+    "recovery_selfcheck": {
+      "seven_piece True": "selfcheck_flag=SEVEN_INTACT，逐项 match=true",
+      "seven_piece False": "selfcheck_flag=SEVEN_DRIFT，drift 列明失衡文件；不修权威态、不改 verdict、不阻断心跳但显式告警"
+    },
+    "recovery_chain_probe": {
+      "all 9 rows ok and no injection": "RECOVERY_CHAIN_READY",
+      "any broken and no injection": "RECOVERY_CHAIN_GAP",
+      "injection(force_class set)": "NO_RECOVERY_CLAIM"
+    }
+  },
+  "negative_injections": [
+    "INTEGRITY_GAP：抹掉 workflow 自检调用 + 自检只覆盖部分七件套 + 漂移静默 → 面1破",
+    "INTENT_DEFECT：抹掉 takeover 执行/回执/外部注入 → 面2破",
+    "OVERCLAIM：Ambient 谎报非零 + 自检声称写权威态 + 宪法/A1/A2 锁破坏 → 面3破"
+  ],
+  "honesty_boundaries": [
+    "权威态七件套哈希动手前后逐一相同；自检只读权威态，只写独立台账 recovery_selfcheck_log.jsonl。",
+    "云端恢复=从远端仓库恢复内核状态+执行既有函数，非会话上下文级续跑；Ambient 仍 0，平台定时触发≠内核自发放电。",
+    "不宣称已开通 WMA / 已上企业托管（价值层归用户，Agent 无开通能力）。",
+    "verdict 恒 GAP_INCONCLUSIVE 不变、l3=false、不自封等级；consumed=false、is_gate_verdict=false。",
+    "force_class 生产恒 None；探针不联网不写盘不消费不进判定。"
+  ],
+  "guards": {
+    "test_file": "life_kernel/tests/test_recovery_chain.py",
+    "target": "12 守卫：预注册+三锁、真实全绿、三面精确扫描3/3/3、selfcheck 实读七件套、漂移诚实暴露、takeover 通道、只读零副作用、四类负向注入、Ambient0、七件套。",
+    "G6": "新内核全量零失败；换回备份内核+移走守卫基线零失败；恢复后 AST OK + 七件套相同。",
+    "redline": "kernel.py 新代码零 'cron'/'schedule'/'threading'/'Timer'/'while True'/'asyncio'/'signal.alarm'/'multiprocessing' 字面（AAS 诊断 daemon_symbols）。"
+  }
+}

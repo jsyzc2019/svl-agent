@@ -76,6 +76,17 @@ jobs:
                            ensure_ascii=False, indent=2))
           if beat.get('error'):
               sys.exit('base_beat refused: %s' % beat['error'])
+
+          # §4S109 档1：每次心跳后做权威态七件套一致性自检并落独立台账。
+          # 只读权威态、只写 recovery_selfcheck_log.jsonl（不属七件套，不污染）；
+          # 漂移显式告警但不改权威态/不阻断心跳/不进判定；Ambient 仍 0。
+          sc = K.recovery_selfcheck(woken_by=woken_by, now=now,
+                                    runner_meta=runner_meta, record=True)
+          print(json.dumps({'selfcheck_flag': sc['selfcheck_flag'],
+                            'seven_piece': sc['seven_piece'],
+                            'drift': sc['drift']}, ensure_ascii=False))
+          if not sc['seven_piece']:
+              print('WARNING: authoritative seven-piece DRIFT detected: %s' % sc['drift'])
           PY
 
       - name: Commit beat ledger back to shared repository
@@ -85,7 +96,7 @@ jobs:
           # 只暂存存在的台账：git add 对不存在的路径会整体失败（曾因无 pending 时
           # takeover_exec_log 不存在导致三文件 add 全失败、|| true 掩盖=真实丢账 bug）。
           # 逐文件存在性判断，逐个 add，避免一个缺失连累其余。
-          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl; do
+          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl; do
             if [ -f "life_kernel/data/$f" ]; then
               git add -- "life_kernel/data/$f"
             fi

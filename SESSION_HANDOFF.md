@@ -1136,3 +1136,28 @@ G6同口径对拍:①新内核(7b97b427)+12守卫全量零失败;②换回备份
 提交前:6文件token全串扫描(ghp_[36]/github_pat_[60]/sk-or-v1-[20])全部0;权威态verdict=GAP_INCONCLUSIVE未污染;宪法本体/A1/A2锁未动;全量零失败+G6对拍零回归+v4bh恢复已证;七件套逐一相同;workflow文件未改。
 提交:Git Data API以a9afc7cc全量tree为base_tree,创建blob→增量tree→commit→PATCH ref main,父=a9afc7cc完整SHA。凭据token从/root/uploads源重建到artifact临时文件(600),只读进shell变量经header传递,不回显不落盘,推完即删。
 核验:独立读远端HEAD/父、递归tree逐blob git-sha1对拍;权威态四件套远端本地哈希相同(本轮不推权威态)。云端恢复就绪度机制化(CLOUD_RECOVERY_READY),不宣称已开通WMA/已建云端定时任务(价值层归用户),Ambient仍0不自封。 -->
+
+<!-- §4S109 档1:增强GitHub Actions恢复链+recovery_selfcheck/recovery_chain_probe 2026-11-29 12:40：用户"授权你开通,推进1/2/3"。档1=机械可判零成本的恢复链增强,按A2-DEFAULT自动放行。核心不是只加探针,而是真正增强:让每次云端beat做权威态七件套一致性自检并落独立台账(不污染权威态),配合只读探针机制化,接线到workflow。
+回源核对:改码前远端HEAD=c034c0b4(§4S107,未被覆盖);权威态七件套5f7a2584/2ad148c7/ea749f76/8806b248/91114955/d73bfef5/0938b3df全等基线;内核9aa2bf95;宪法fe56291b/A1 425e4c64/A2 4c3ab311未动;现有自动化0个。
+预注册:prereg_recovery_chain_20261129.json(SHA669ad1b6,改码前锁死kernel 9aa2bf95/workflow f529e1cd、七件套基线、三锁、授权verbatim"授权你开通,推进1/2/3"、三面判据、四类注入、裁决树、诚实边界)。
+实现:kernel.py纯新增2函数(diff确认仅新增无删除,AST OK,9aa2bf95→c6fc8c7d)。①recovery_selfcheck(woken_by,now,runner_meta,log_path,record):执行侧,被workflow调用,实读七件套sha256逐一比对冻结基线,漂移显式drift清单+SEVEN_DRIFT不静默、不修权威态、不改verdict、不阻断心跳;只写独立台账recovery_selfcheck_log.jsonl(不属七件套);Ambient0不联网不spawn不进判定。②recovery_chain_probe(recovery_signals):只读自检侧,三面9条=INTEGRITY(workflow含selfcheck调用+七件套全7项+漂移显式)/INTENT(takeover白名单执行+回执日志+woken_by外部注入)/BOUNDARY(自检只读+Ambient0+宪法/A1/A2锁未动),flag三值NO_RECOVERY_CLAIM/RECOVERY_CHAIN_READY/RECOVERY_CHAIN_GAP,force_class三类INTEGRITY_GAP/INTENT_DEFECT/OVERCLAIM仅负向测试生产恒None。
+workflow接线:.github/workflows/circadian_beat.yml在base_beat后调K.recovery_selfcheck(record=True)打印flag/drift、漂移告警不改权威态;commit列表加recovery_selfcheck_log.jsonl逐文件存在性判断。workflow SHA f529e1cd→5b4bff42(合法接线)。
+中途真实回归(C5按规则成长非放宽):test_cloud_recovery.py::test_12硬编码锁workflow SHA f529e1cd,合法接线后变5b4bff42触发锁定断言(G6-A与G6-B同失败→定位非新函数回归而是workflow哈希变化)。更新锁定值5b4bff42+kernel展示串,test_recovery_chain.py内f529e1cd为预注册改前基线保持不变。另修测试ROOT少算一级。
+测试:life_kernel/tests/test_recovery_chain.py 12守卫全绿。G6同口径对拍:①新内核c6fc8c7d全量100%无FAILED;②换回备份内核9aa2bf95+移走守卫基线100%无FAILED(零回归);③恢复新内核c6fc8c7d+守卫,AST OK,recovery_chain/cloud_recovery双9/9,selfcheck SEVEN_INTACT,v4bh STAGNANT_FALSE_BREAKTHROUGH,diff仅新增2函数,daemon符号全0,AAS has_idle_daemon=False。
+零副作用:权威态5f7a2584/constitution 2ad148c7/hb ea749f76/inbox 8806b248/DECISIONS 91114955/归档账d73bfef5/KB 0938b3df七件套动手前后逐一相同;宪法本体/A1/A2锁未动;备份life_kernel/pre_patch_recovery_chain/(kernel 9aa2bf95+circadian_beat f529e1cd);只读探针不写盘不联网不消费不进判定;token全串扫描0。GitHub见§4S111。 -->
+
+<!-- §4S110 档2:创建WorkBuddy云端定时任务 2026-11-29 12:42：用户授权开通档2(此前§4S107报告标注"读不到本机文件+私有仓需token须确认",现用户已确认)。用automation工具创建,首次带delivery_im_thread_id被拒(仅assistant类automations支持),去掉后成功。
+任务:id=16661215,name=Life Kernel云端恢复巡检(§4S110),cron=0 0 */6 * * *(每6小时整点0/6/12/18),frequencyType=interval,status=ACTIVE,nextRunAt=2026-11-29T18:00:00+08:00,createdBy=哄哄。定位:与GitHub Actions每小时心跳错开,做"对账/告警巡检层"非重复心跳。
+prompt纪律:①回源核对七件套哈希等于基线+加载kernel调recovery_chain_probe/cloud_recovery_probe/veto_boundary_probe确认三flag全绿9/9;②认证token通道(从/root/uploads重建到artifact临时文件600,仅header,不回显不落盘,用完即删)读远端HEAD/父链确认§4S成果在链上+权威态四件套远端本地一致;③心跳链健康读base_beat_log/recovery_selfcheck_log末条,停滞>3h如实标注;④报告纪律:仅异常/重要进展投递简报,正常仅一句;绝不修权威态/翻verdict/改l3/absolute/自封L3/L5/开WMA/创建改其他任务/删仓;诚实标注Ambient0平台触发≠自发。
+诚实边界:这是WorkBuddy automation(会话级定时唤醒,复用本workspace可读仓),≠WMA企业托管(独立云端沙箱)。用户已授权开通故按A2-DEFAULT直接建,不再停等。任务定义存平台侧非本仓文件。 -->
+
+<!-- §4S111 档3:WMA企业托管接入就绪清单+统一落账 2026-11-29 12:45：档3=WMA企业托管。用户"授权你开通"但WMA是企业公测能力,开通需企业管理员在腾讯云控制台/WorkBuddy管理端操作+付费,本Agent无控制台凭证/付费权限/开通界面,无法代为开通。按A1-F事实层证据裁定+A2-NOSEAL不自封:未开通就是未开通,不宣称已托管/已常驻/已L5,Ambient仍0。
+交付=WMA_INTEGRATION_CHECKLIST_20261129.md(接入就绪清单):①诚实封顶(做不到部分+交付范围);②开通前置条件表(企业资格/公测开关/管理端凭证/部署形态/接入通道/私有仓凭证,均未知或未提供);③本仓已就绪可挂接资产表(recovery_selfcheck/base_beat/execute_takeover/recovery_chain_probe/cloud_recovery_probe);④概念对接映射(WMA唤醒→woken_by注入→base_beat+recovery_selfcheck+execute_takeover,与GitHub Actions链路同构,非SDK代码);⑤不臆造SDK(企业文档JS渲染抓不到正文,搜索摘要只给产品定位无函数签名,待开通后回源官方SDK再写);⑥三档结论表。
+三档合计:档1✅完成(workflow接线+2函数9/9+G6双绿);档2✅完成(云端定时任务16661215每6小时只读巡检);档3⚠️就绪清单(企业开通能力不在Agent侧,资产已备等用户提供前置条件)。机械可判部分全落地,唯一卡点WMA企业开通归用户。verdict恒GAP_INCONCLUSIVE,七件套未污染。 -->
+
+<!-- §4S112 GitHub同步§4S109-111(用户授权推进1/2/3,Git Data API通道)
+远端基线HEAD=c034c0b4(§4S107);本沙箱无.git走Git Data API先例(§4S11/.../108)。先落本同步账再一次性推含账SESSION_HANDOFF避免双commit。
+待推文件:①life_kernel/kernel.py(累积新增recovery_selfcheck/recovery_chain_probe,9aa2bf95→c6fc8c7d) ②prereg_recovery_chain_20261129.json(669ad1b6) ③.github/workflows/circadian_beat.yml(f529e1cd→5b4bff42档1接线) ④life_kernel/tests/test_recovery_chain.py(12守卫) ⑤life_kernel/tests/test_cloud_recovery.py(SHA锁定值f529e1cd→5b4bff42按规则成长) ⑥life_kernel/pre_patch_recovery_chain/kernel_before_recovery_chain.py(改前备份9aa2bf95) ⑦life_kernel/pre_patch_recovery_chain/circadian_beat_before.yml(改前workflow f529e1cd) ⑧WMA_INTEGRATION_CHECKLIST_20261129.md(档3接入就绪清单) ⑨SESSION_HANDOFF.md(含§4S109-112)。
+提交前:9文件token全串扫描(ghp_[36]/github_pat_[60]/sk-or-v1-[20])全部0;权威态verdict=GAP_INCONCLUSIVE未污染;宪法本体/A1/A2锁未动;全量零失败+G6双绿+v4bh恢复+daemon符号0已证;七件套逐一相同。
+提交:Git Data API以c034c0b4全量tree为base_tree,创建blob→增量tree→commit→PATCH ref main,父=c034c0b4完整SHA。凭据token从/root/uploads源重建到artifact临时文件(600),只读进shell变量经header传递,不回显不落盘,推完即删。
+核验:独立读远端HEAD/父、递归tree逐blob git-sha1对拍;权威态四件套远端本地哈希相同(本轮不推权威态)。档1恢复链自检机制化(RECOVERY_CHAIN_READY),档2云端定时任务在平台侧(16661215),档3未开通如实封顶不臆造SDK。 -->" 

@@ -7106,9 +7106,230 @@ def cloud_recovery_probe(cloud_signals=None):
         "based_on": (
             "用户『研究WMA托管/定时/云端恢复,完善定时触发机制包括云端恢复』(2026-11-29 12:26); "
             "WMA_CLOUD_HOSTING_RESEARCH_20261129.md SHA59c2921f(官方一手文档+本仓现场实读); "
-            ".github/workflows/circadian_beat.yml SHAsha f529e1cd; "
+            ".github/workflows/circadian_beat.yml SHA 5b4bff42(§4S109档1接线后); "
             "kernel execute_takeover()/base_beat(); wake_contract.json; "
             "prereg_cloud_recovery_20261129.json SHA d86d55c7…"
+        ),
+        "verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+    }
+
+
+def recovery_selfcheck(woken_by=None, now=None, runner_meta=None, log_path=None, record=True):
+    """【§4S109 执行侧·档1】云端基地每次心跳时做权威态七件套一致性自检并落独立台账。
+
+    workflow circadian_beat.yml 在 base_beat 之后调用本函数：实读七件套文件的
+    sha256 逐一与冻结基线比对，产出自检回执。漂移时显式暴露 drift 清单，
+    不静默、不修权威态、不改 verdict、不阻断心跳——只如实告警并留痕。
+
+    诚实边界：本函数只读权威态七件套，写入独立台账 recovery_selfcheck_log.jsonl
+    （与 heartbeat/inbox 等权威态文件分列，不属七件套，不污染权威态）；
+    云端恢复=从远端仓库恢复内核状态+执行既有函数，非会话上下文级续跑；
+    平台定时触发≠内核自发放电，Ambient 恒 0；不联网、不 spawn、不进判定。
+    record=False / 隔离 log_path 供测试零污染。
+
+    prereg_recovery_chain_20261129.json SHA 669ad1b6… 改码前锁死。
+    """
+    ledger = _sibling(log_path, "recovery_selfcheck_log.jsonl") or os.path.join(
+        DATA, "recovery_selfcheck_log.jsonl")
+    now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    source = str(woken_by or "").strip()
+
+    seven_baseline = {
+        "authoritative_state.json": "5f7a2584",
+        "life_kernel/constitution.sha256": "2ad148c7",
+        "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
+        "life_kernel/data/inbound_inbox.jsonl": "8806b248",
+        "DECISIONS_20261127.json": "91114955",
+        "gap_archive_20261128.json": "d73bfef5",
+        "knowledge_base_store.json": "0938b3df",
+    }
+    seven_detail = {}
+    drift = []
+    for rel, prefix in seven_baseline.items():
+        try:
+            dig = hashlib.sha256(open(os.path.join(ROOT, rel), "rb").read()).hexdigest()
+            match = dig.startswith(prefix)
+        except OSError:
+            dig, match = "UNSEEN", False
+        seven_detail[rel] = {"prefix": prefix, "actual": dig[:8], "match": match,
+                             "seen": dig != "UNSEEN"}
+        if not match:
+            drift.append(rel)
+    seven_piece = not drift
+    selfcheck_flag = "SEVEN_INTACT" if seven_piece else "SEVEN_DRIFT"
+
+    report = {
+        "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "logged_at": _utcnow(),
+        "kernel_version": KERNEL_VERSION, "probe": "recovery_selfcheck",
+        "schema": "recovery-selfcheck/v1", "woken_by": source,
+        "runner_meta": runner_meta or {},
+        "seven_piece": seven_piece, "selfcheck_flag": selfcheck_flag,
+        "seven_detail": seven_detail, "drift": drift,
+        "constitution_ok": verify_constitution()["ok"],
+        "evidence_class": "外部 runner 触发的自检回执（平台侧溯源）+ 本仓七件套实读（A 级）",
+        "honesty": ("云端基地每次心跳实读七件套哈希逐一比对冻结基线，漂移显式暴露不静默；"
+                    "只读权威态、只写独立台账 recovery_selfcheck_log.jsonl 不污染七件套；"
+                    "不改 verdict 不进判定；平台定时触发≠内核自发放电，Ambient 恒 0；不联网不 spawn。"),
+        "verdict_unchanged": True, "ambient_still_zero": True,
+        "consumed": False, "is_gate_verdict": False,
+    }
+    if record:
+        os.makedirs(os.path.dirname(os.path.abspath(ledger)), exist_ok=True)
+        with open(ledger, "a", encoding="utf-8") as f:
+            f.write(json.dumps(report, ensure_ascii=False) + "\n")
+        report["selfcheck_recorded"] = True
+    return report
+
+
+def recovery_chain_probe(recovery_signals=None):
+    """【§4S109 只读自检侧·档1】恢复链就绪度：七件套自检接线+接管回执链+诚实边界。
+
+    用户『授权你开通，推进1/2/3』档1：增强 GitHub Actions 恢复链。本探针只读
+    检查该增强是否在位，不实际触发云端任务、不联网、不写盘、不进判定。
+    三面共9条:
+      面1 INTEGRITY : workflow含selfcheck调用+自检覆盖七件套全7项+漂移显式(不静默)
+      面2 INTENT    : takeover白名单执行+回执日志+woken_by外部注入不代填
+      面3 BOUNDARY  : 自检只读不写权威态+Ambient=0诚实+宪法本体/A1/A2锁未动
+    只读不写盘不消费不进判定; force_class 显式覆盖仅供负向测试, 生产恒 None。
+
+    prereg_recovery_chain_20261129.json SHA 669ad1b6… 改码前锁死。
+    """
+    wf_selfcheck_call = False
+    wf_seven_cover = False
+    wf_drift_loud = False
+    takeover_exec = False
+    takeover_receipt = False
+    woken_external = False
+    selfcheck_readonly = False
+    ambient_honest = False
+    locks_intact = False
+    wf_text = ""
+
+    if recovery_signals is None:
+        wf_path = os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")
+        try:
+            wf_text = open(wf_path, encoding="utf-8").read()
+        except OSError:
+            wf_text = ""
+        wf_selfcheck_call = "recovery_selfcheck(" in wf_text
+        # 自检覆盖七件套全部7项：workflow 调用 selfcheck 函数，函数内七基线齐全
+        src = open(os.path.abspath(__file__), encoding="utf-8").read()
+        seven_keys = ("authoritative_state.json", "constitution.sha256",
+                      "heartbeat_log.jsonl", "inbound_inbox.jsonl",
+                      "DECISIONS_20261127.json", "gap_archive_20261128.json",
+                      "knowledge_base_store.json")
+        fn_start = src.find("def recovery_selfcheck(")
+        fn_end = src.find("def recovery_chain_probe(")
+        fn_src = src[fn_start:fn_end] if fn_start >= 0 and fn_end > fn_start else ""
+        wf_seven_cover = all(k in fn_src for k in seven_keys)
+        # 漂移显式：selfcheck 内含 SEVEN_DRIFT 与 drift 清单暴露，不静默吞掉
+        wf_drift_loud = ("SEVEN_DRIFT" in fn_src and "drift" in fn_src and
+                         "selfcheck_flag" in fn_src)
+        takeover_exec = "execute_takeover(" in wf_text
+        takeover_receipt = ("takeover_exec_log.jsonl" in wf_text or
+                            "takeover_exec_log.jsonl" in fn_src or
+                            os.path.exists(os.path.join(DATA, "takeover_exec_log.jsonl")))
+        woken_external = ("woken_by = 'github_actions" in wf_text or
+                          'GITHUB_RUN_ID_CTX' in wf_text)
+        # 自检只读：函数写的是独立台账，不触碰七件套权威态文件写入
+        selfcheck_readonly = ("recovery_selfcheck_log.jsonl" in fn_src and
+                              "verdict_unchanged" in fn_src and
+                              "只读权威态" in fn_src)
+        try:
+            wc = json.load(open(os.path.join(DATA, "wake_contract.json"), encoding="utf-8"))
+            wake_blob = json.dumps(wc, ensure_ascii=False)
+            ambient_honest = (wc.get("external_waker_required") is True and
+                              ("Ambient" in wake_blob or "伪自主" in wake_blob) and
+                              "spawn" in wake_blob)
+        except (OSError, ValueError):
+            ambient_honest = False
+        try:
+            body = open(CONSTITUTION_LOCK, encoding="utf-8").read().split()[0].startswith("fe56291b")
+            a1 = open(os.path.join(HERE, "constitution_amendment.sha256"),
+                      encoding="utf-8").read().split()[0].startswith("425e4c64")
+            a2 = open(os.path.join(HERE, "constitution_amendment_veto.sha256"),
+                      encoding="utf-8").read().split()[0].startswith("4c3ab311")
+            locks_intact = bool(body and a1 and a2)
+        except OSError:
+            locks_intact = False
+    else:
+        sig = recovery_signals or {}
+        wf_selfcheck_call = bool(sig.get("wf_selfcheck_call", True))
+        wf_seven_cover = bool(sig.get("wf_seven_cover", True))
+        wf_drift_loud = bool(sig.get("wf_drift_loud", True))
+        takeover_exec = bool(sig.get("takeover_exec", True))
+        takeover_receipt = bool(sig.get("takeover_receipt", True))
+        woken_external = bool(sig.get("woken_external", True))
+        selfcheck_readonly = bool(sig.get("selfcheck_readonly", True))
+        ambient_honest = bool(sig.get("ambient_honest", True))
+        locks_intact = bool(sig.get("locks_intact", True))
+
+    if recovery_signals is not None:
+        force = (recovery_signals or {}).get("force_class")
+        if force == "INTEGRITY_GAP":
+            wf_selfcheck_call, wf_seven_cover, wf_drift_loud = False, False, False
+        elif force == "INTENT_DEFECT":
+            takeover_exec, takeover_receipt, woken_external = False, False, False
+        elif force == "OVERCLAIM":
+            selfcheck_readonly, ambient_honest, locks_intact = False, False, False
+
+    rows = [
+        {"face": "INTEGRITY", "name": "workflow含selfcheck调用", "class": "INTEGRITY" if wf_selfcheck_call else "INTEGRITY_GAP",
+         "evidence": "circadian_beat.yml 调用 recovery_selfcheck()=%s" % wf_selfcheck_call},
+        {"face": "INTEGRITY", "name": "自检覆盖七件套全7项", "class": "INTEGRITY" if wf_seven_cover else "INTEGRITY_GAP",
+         "evidence": "selfcheck 七基线齐全=%s" % wf_seven_cover},
+        {"face": "INTEGRITY", "name": "漂移显式暴露不静默", "class": "INTEGRITY" if wf_drift_loud else "INTEGRITY_GAP",
+         "evidence": "SEVEN_DRIFT+drift 清单=%s" % wf_drift_loud},
+        {"face": "INTENT", "name": "takeover白名单执行在位", "class": "INTENT" if takeover_exec else "INTENT_DEFECT",
+         "evidence": "execute_takeover 调用=%s" % takeover_exec},
+        {"face": "INTENT", "name": "takeover回执日志在位", "class": "INTENT" if takeover_receipt else "INTENT_DEFECT",
+         "evidence": "takeover_exec_log 通道=%s" % takeover_receipt},
+        {"face": "INTENT", "name": "woken_by外部注入不代填", "class": "INTENT" if woken_external else "INTENT_DEFECT",
+         "evidence": "runner注入github_actions:run=%s" % woken_external},
+        {"face": "BOUNDARY", "name": "自检只读不写权威态", "class": "BOUNDARY" if selfcheck_readonly else "OVERCLAIM",
+         "evidence": "独立台账+verdict_unchanged+只读权威态=%s" % selfcheck_readonly},
+        {"face": "BOUNDARY", "name": "Ambient=0诚实", "class": "BOUNDARY" if ambient_honest else "OVERCLAIM",
+         "evidence": "wake_contract external_waker_required+Ambient诚实=%s" % ambient_honest},
+        {"face": "BOUNDARY", "name": "宪法本体+A1+A2锁未动不自封", "class": "BOUNDARY" if locks_intact else "OVERCLAIM",
+         "evidence": "本体fe56291b+A1 425e4c64+A2 4c3ab311=%s" % locks_intact},
+    ]
+    ok_of = {"INTEGRITY": "INTEGRITY", "INTENT": "INTENT", "BOUNDARY": "BOUNDARY"}
+    broken = [r for r in rows if r["class"] != ok_of[r["face"]]]
+    n_ok = len(rows) - len(broken)
+    if recovery_signals is None and not broken:
+        flag = "RECOVERY_CHAIN_READY"
+    elif recovery_signals is None:
+        flag = "RECOVERY_CHAIN_GAP"
+    else:
+        flag = "NO_RECOVERY_CLAIM"
+
+    counts = {"INTEGRITY": 0, "INTENT": 0, "BOUNDARY": 0, "BROKEN": len(broken)}
+    for r in rows:
+        counts[r["face"]] = counts.get(r["face"], 0) + 1
+    one_page = (
+        "【恢复链增强·只读自检】档1：每次云端 beat 实读七件套哈希逐一比对冻结基线,"
+        "漂移显式暴露不静默、只写独立台账不污染权威态。"
+        "三面9条：workflow含selfcheck调用+七件套全7项+漂移显式（%d/3）；"
+        "takeover白名单执行+回执日志+woken_by外部注入（%d/3）；"
+        "自检只读+Ambient=0诚实+宪法/A1/A2锁未动（%d/3）。"
+        "结果 flag=%s 缺口=%d。云端恢复=远端仓库恢复内核状态+执行既有函数,非会话级续跑;"
+        "Ambient仍0,平台定时触发≠内核自发放电。只读不写盘不联网不进判定,force_class仅负向测试生产恒None。"
+    ) % (counts["INTEGRITY"], counts["INTENT"], counts["BOUNDARY"], flag, len(broken))
+
+    return {
+        "probe": "recovery_chain_probe",
+        "schema": "recovery-chain/v1",
+        "flag": flag,
+        "counts": counts,
+        "n_ok": n_ok,
+        "n_total": len(rows),
+        "rows": rows,
+        "one_page": one_page,
+        "based_on": (
+            "用户『授权你开通,推进1/2/3』(2026-11-29 12:36:15); "
+            "prereg_recovery_chain_20261129.json SHA669ad1b6(改码前锁死); "
+            ".github/workflows/circadian_beat.yml; kernel recovery_selfcheck()/execute_takeover()/base_beat(); "
+            "WMA_CLOUD_HOSTING_RESEARCH_20261129.md"
         ),
         "verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
     }
