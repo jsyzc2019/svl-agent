@@ -1,0 +1,144 @@
+"""§4S107 cloud_recovery_probe 12 守卫测试。
+
+云端定时触发+恢复就绪度只读自检：本仓 GitHub Actions 每小时实链在位与诚实边界。
+纯只读，不联网、不触发云端任务、不进判定、不自封等级。
+"""
+import os
+import sys
+import json
+import hashlib
+import importlib.util
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, os.pardir, os.pardir))
+
+
+def _load_kernel():
+    p = os.path.join(ROOT, "life_kernel", "kernel.py")
+    s = importlib.util.spec_from_file_location("k_cr", p)
+    k = importlib.util.module_from_spec(s)
+    sys.modules["k_cr"] = k
+    s.loader.exec_module(k)
+    return k
+
+
+def _sha(p):
+    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+
+
+@pytest.fixture(scope="module")
+def K():
+    return _load_kernel()
+
+
+# ---- 1. 预注册 + 两把锁 ----
+def test_01_prereg_and_locks(K):
+    assert _sha(os.path.join(ROOT, "prereg_cloud_recovery_20261129.json")).startswith("d86d55c7")
+    body = os.path.join(ROOT, "life_kernel", "constitution.json")
+    assert _sha(body).startswith("fe56291b")
+    a2lock = os.path.join(ROOT, "life_kernel", "constitution_amendment_veto.sha256")
+    assert open(a2lock, encoding="utf-8").read().split()[0].startswith("4c3ab311")
+
+
+# ---- 2. 真实结果 ----
+def test_02_real_all_ready(K):
+    r = K.cloud_recovery_probe()
+    assert r["flag"] == "CLOUD_RECOVERY_READY"
+    assert r["n_ok"] == 9 and r["n_total"] == 9
+    assert r["counts"]["BROKEN"] == 0
+
+
+def test_03_three_faces_exact_scan(K):
+    r = K.cloud_recovery_probe()
+    faces = {}
+    for row in r["rows"]:
+        faces.setdefault(row["face"], []).append(row["class"])
+    assert set(faces) == {"WORKFLOW", "RECOVERY", "BOUNDARY"}
+    assert [len(faces[x]) for x in ("WORKFLOW", "RECOVERY", "BOUNDARY")] == [3, 3, 3]
+    assert all(c == "WORKFLOW" for c in faces["WORKFLOW"])
+    assert all(c == "RECOVERY" for c in faces["RECOVERY"])
+    assert all(c == "BOUNDARY" for c in faces["BOUNDARY"])
+
+
+# ---- 3. workflow 实读 ----
+def test_04_workflow_cron_and_calls(K):
+    wf = open(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml"), encoding="utf-8").read()
+    assert "cron: '0 * * * *'" in wf or 'cron: "0 * * * *"' in wf
+    assert "workflow_dispatch:" in wf
+    for call in ("execute_takeover(", "base_beat(", "git commit", "git push", "actions/checkout"):
+        assert call in wf
+
+
+def test_05_woken_by_external_not_forged(K):
+    wf = open(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml"), encoding="utf-8").read()
+    assert "github_actions:run=" in wf
+    assert "GITHUB_RUN_ID_CTX" in wf  # 平台注入，非内核代填
+
+
+# ---- 4. 面2 恢复链 + 七件套 ----
+def test_06_checkout_state_source(K):
+    r = K.cloud_recovery_probe()
+    row = next(x for x in r["rows"] if x["name"] == "checkout远端恢复状态源")
+    assert row["class"] == "RECOVERY"
+    assert r["seven_piece"] is True
+
+
+def test_07_seven_piece_zero_pollution(K):
+    r = K.cloud_recovery_probe()
+    assert all(r["seven_detail"].values())
+    expected = {
+        "authoritative_state.json": "5f7a2584",
+        "life_kernel/constitution.sha256": "2ad148c7",
+        "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
+        "life_kernel/data/inbound_inbox.jsonl": "8806b248",
+        "DECISIONS_20261127.json": "91114955",
+        "gap_archive_20261128.json": "d73bfef5",
+        "knowledge_base_store.json": "0938b3df",
+    }
+    for rel, prefix in expected.items():
+        assert _sha(os.path.join(ROOT, rel)).startswith(prefix), rel
+
+
+# ---- 5. 面3 诚实边界 ----
+def test_08_ambient_honest_and_report(K):
+    wc = json.load(open(os.path.join(ROOT, "life_kernel", "data", "wake_contract.json"), encoding="utf-8"))
+    assert wc.get("external_waker_required") is True
+    blob = json.dumps(wc, ensure_ascii=False)
+    assert "Ambient" in blob or "伪自主" in blob
+    rp = open(os.path.join(ROOT, "WMA_CLOUD_HOSTING_RESEARCH_20261129.md"), encoding="utf-8").read()
+    for kw in ("需开通", "企业", "会话", "Ambient"):
+        assert kw in rp
+
+
+def test_09_no_overclaim_wma(K):
+    rp = open(os.path.join(ROOT, "WMA_CLOUD_HOSTING_RESEARCH_20261129.md"), encoding="utf-8").read()
+    assert "不宣称已开通 WMA" in rp
+    assert "非会话" in rp or "非会话级续跑" in rp
+
+
+# ---- 6. 三类负向注入 ----
+def test_10_inject_workflow_gap(K):
+    r = K.cloud_recovery_probe({"force_class": "WORKFLOW_GAP"})
+    assert r["flag"] == "NO_CLOUD_CLAIM"
+    broken = [x for x in r["rows"] if x["class"] != x["face"]]
+    assert any(x["face"] == "WORKFLOW" for x in broken)
+    assert r["n_ok"] < r["n_total"]
+
+
+def test_11_inject_recovery_defect(K):
+    r = K.cloud_recovery_probe({"force_class": "RECOVERY_DEFECT"})
+    broken = [x for x in r["rows"] if x["class"] == "RECOVERY_DEFECT"]
+    assert len(broken) >= 1 and any(x["face"] == "RECOVERY" for x in broken)
+
+
+def test_12_inject_overclaim_and_readonly(K):
+    r = K.cloud_recovery_probe({"force_class": "OVERCLAIM"})
+    broken = [x for x in r["rows"] if x["class"] == "OVERCLAIM"]
+    assert len(broken) >= 1 and any(x["face"] == "BOUNDARY" for x in broken)
+    rr = K.cloud_recovery_probe()
+    assert rr["verdict_unchanged"] is True and rr["consumed"] is False and rr["is_gate_verdict"] is False
+    for kw in ("云端", "Ambient", "非会话上下文级续跑", "只读不写盘不联网"):
+        assert kw in rr["one_page"]
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("f529e1cd")

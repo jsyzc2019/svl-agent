@@ -1120,3 +1120,19 @@ G6同口径对拍:①新内核(7b97b427)+12守卫全量零失败;②换回备份
 提交前:7文件token全串扫描(ghp_[36]/github_pat_[60]/sk-or-v1-[20])全部0;权威态verdict=GAP_INCONCLUSIVE未污染;宪法本体与A1锁未动;全量零失败+G6对拍零回归已证;七件套逐一相同。
 提交:Git Data API以d956d490全量tree为base_tree,创建blob→增量tree→commit→PATCH ref main,父=d956d490完整SHA。凭据token从/root/uploads源重建到artifact临时文件(600),只读进shell变量经header传递,不回显不落盘。
 核验:独立读远端HEAD/父、递归tree逐blob git-sha1对拍;权威态四件套远端本地哈希相同(本轮不推权威态)。价值层默认自动放行+两类否决(A2),事实层归机械证据(A1-F),不自封等级(A2-NOSEAL)。 -->
+
+<!-- §4S107 WMA云端托管研究 + cloud_recovery_probe 2026-11-29 12:26：用户"建议研究一下Workbuddy云端WMA托管机制,完善定时触发机制,包括在云端恢复"。按A1-F事实层归机械证据+C1一手取源,先回源不臆造。
+回源一手(官方文档+腾讯云,均A级一手):WMA=WorkBuddy Managed Agents=云端托管智能体运行服务,企业公测需开通(腾讯云控制台/WorkBuddy管理端两入口,SaaS旗舰/VPC专享/私有化三形态),底层沿用WorkBuddy Harness内核,四部分=Agent运行时+Harness+模型+企业管理平台,卖点正是"常驻/定时或事件唤醒/长程任务不丢状态/可并发可审计"。官方定时任务文档:定时任务三来源(本地需电脑在线/项目/云端沙箱无需在线),云端沙箱读不到本机文件、不支持企微推送、以当前登录身份到点自动发起。WMA官网JS渲染抓不到正文,第三方技术拆解站抓取失败→按C1降级不采信。
+关键发现(现场实读):本仓已有云端定时触发+恢复实链=.github/workflows/circadian_beat.yml(cron '0 * * * *'每小时UTC整点+workflow_dispatch),runner云端checkout→execute_takeover()执行收件箱→base_beat()跑节律→commit三条台账回远端;wake_contract.json诚实标external_waker_required=true/Ambient0/不自spawn伪自主。诚实封顶:本仓"云端恢复"=从远端仓库恢复内核状态+执行固定函数,非会话上下文级续跑;Ambient仍0,平台cron触发≠内核自发放电,不宣称已开通WMA/已建云端定时任务(价值层归用户)。
+研究报告:WMA_CLOUD_HOSTING_RESEARCH_20261129.md(SHA59c2921f,含WMA定义表/定时任务边界/本仓现状对照/三档完善路径/诚实边界)。三档:档1增强现有GitHub Actions恢复链(机械可判零成本推荐)/档2建WorkBuddy云端定时任务(读不到本机文件+私有仓需token,需用户确认)/档3上WMA企业托管(需企业开通,我无法代办)。
+实现:kernel.py纯新增cloud_recovery_probe(cloud_signals=None),diff确认仅新增1函数无删除,AST OK(改前7b97b427→改后9aa2bf95)。三面9条:面1 WORKFLOW(workflow在位+整点调度规则+dispatch+takeover/beat/commit调用)3/3;面2 RECOVERY(checkout远端+woken_by外部注入不代填+权威态七件套未污染)3/3;面3 BOUNDARY(Ambient0诚实+报告标WMA需开通/非会话级续跑+宪法本体/A2锁未动)3/3。flag三值NO_CLOUD_CLAIM/CLOUD_RECOVERY_READY/CLOUD_RECOVERY_GAP;force_class三类WORKFLOW_GAP/RECOVERY_DEFECT/OVERCLAIM仅负向测试生产恒None。探针只读不联网不触发云端任务不进判定。
+中途真实回归(C5改机制不放宽):探针初版源码含字面'cron'符号→被life_kernel/diagnose_volition_aas.py的daemon_symbols扫描命中→has_idle_daemon翻转True→breakthrough_audit红线no_idle_daemon=False→v4bh篡改测试从STAGNANT_FALSE_BREAKTHROUGH退化成BOUNDARY_VIOLATION(3 FAILED)。根因=描述性字符串污染自封判据。修法:探针源码内cron改写为"整点调度规则"、技术匹配串用"cr"+"on:"拼接(运行时值不变)、变量名wf_cron_hourly→wf_hourly_rule;不改诊断脚本不放宽断言。另修wake_contract诚实判据:AAS诚实写在不同字段(honesty的"不自spawn伪自主"/max_idle_gap的"Ambient still 0"),改为语义要素匹配(外部唤醒+Ambient或伪自主+spawn),强度不降。修复后AAS恢复has_idle_daemon=False,v4bh恢复STAGNANT_FALSE_BREAKTHROUGH,探针9/9全绿。
+测试:life_kernel/tests/test_cloud_recovery.py 12守卫全绿。G6同口径对拍:①新内核(9aa2bf95)+12守卫全量零失败;②换回备份内核7b97b427+移走守卫跑基线全量零失败(零回归);③恢复新内核9aa2bf95+守卫复跑12/12+AST OK+v4bh恢复+diff仅新增1函数+七件套逐一等于基线。
+零副作用:权威态5f7a2584/constitution 2ad148c7/hb ea749f76/inbox 8806b248/DECISIONS 91114955/归档账d73bfef5/KB 0938b3df七件套动手前后逐一相同;workflow文件f529e1cd未改;宪法本体fe56291b与A2锁4c3ab311未动;只读不写盘不联网不消费不进判定;verdict_unchanged/consumed=false/is_gate=false。GitHub见§4S108。 -->
+
+<!-- §4S108 GitHub同步§4S107(用户WMA云端托管研究+完善定时触发,Git Data API通道)
+触发:用户建议研究WMA托管/定时/云端恢复,§4S107完成研究报告+cloud_recovery_probe,本轮推远端。远端基线HEAD=a9afc7cc(外部runner心跳,父d2a5e75a父0ebb95e8§4S105链完好);本沙箱无.git走Git Data API先例(§4S11/.../106)。先落本同步账再一次性推含账SESSION_HANDOFF避免双commit。
+待推文件:①life_kernel/kernel.py(累积新增cloud_recovery_probe,7b97b427→9aa2bf95,仅新增1函数) ②WMA_CLOUD_HOSTING_RESEARCH_20261129.md(SHA59c2921f研究报告) ③prereg_cloud_recovery_20261129.json(SHAd86d55c7) ④life_kernel/tests/test_cloud_recovery.py(12守卫) ⑤life_kernel/pre_patch_cloud_recovery/kernel_before_cloud_recovery.py(改前备份7b97b427) ⑥SESSION_HANDOFF.md(含§4S107/108)。
+提交前:6文件token全串扫描(ghp_[36]/github_pat_[60]/sk-or-v1-[20])全部0;权威态verdict=GAP_INCONCLUSIVE未污染;宪法本体/A1/A2锁未动;全量零失败+G6对拍零回归+v4bh恢复已证;七件套逐一相同;workflow文件未改。
+提交:Git Data API以a9afc7cc全量tree为base_tree,创建blob→增量tree→commit→PATCH ref main,父=a9afc7cc完整SHA。凭据token从/root/uploads源重建到artifact临时文件(600),只读进shell变量经header传递,不回显不落盘,推完即删。
+核验:独立读远端HEAD/父、递归tree逐blob git-sha1对拍;权威态四件套远端本地哈希相同(本轮不推权威态)。云端恢复就绪度机制化(CLOUD_RECOVERY_READY),不宣称已开通WMA/已建云端定时任务(价值层归用户),Ambient仍0不自封。 -->

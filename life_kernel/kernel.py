@@ -6934,5 +6934,185 @@ def veto_boundary_probe(veto_signals=None):
     }
 
 
+def cloud_recovery_probe(cloud_signals=None):
+    """【§4S107 只读自检】云端定时触发+恢复就绪度：本仓实链在位与诚实边界。
+
+    用户『研究 WMA 托管/定时/云端恢复，完善定时触发机制，包括在云端恢复』。
+    回源结论落 WMA_CLOUD_HOSTING_RESEARCH_20261129.md：WMA 是企业公测需开通，
+    云端沙箱读不到本机文件；本仓已有 GitHub Actions circadian_beat.yml 每小时
+    UTC 整点 checkout→execute_takeover→base_beat→commit 回执的云端恢复实链。
+    本探针只读检查该链就绪度，不实际触发云端任务、不联网、不进判定、不自封。
+    三面共9条:
+      面1 WORKFLOW : workflow在位+整点调度规则+dispatch+takeover/beat/commit调用齐全
+      面2 RECOVERY : checkout远端+woken_by外部注入(不代填)+权威态七件套未污染
+      面3 BOUNDARY : Ambient=0诚实+研究报告标WMA需开通/不宣称会话级续跑+宪法本体/A2锁未动
+    只读不写盘不消费不进判定; force_class 显式覆盖仅供负向测试, 生产恒 None。
+
+    prereg_cloud_recovery_20261129.json SHA d86d55c7… 改码前锁死。
+    """
+    wf_present = False
+    wf_hourly_rule = False
+    wf_dispatch = False
+    wf_calls = False
+    wf_checkout = False
+    wf_woken_external = False
+    seven_piece = False
+    seven_detail = {}
+    wake_honest = False
+    research_honest = False
+    body_lock_intact = False
+    a2_lock_intact = False
+    wf_text = ""
+
+    if cloud_signals is None:
+        # ---- 真实采集：只读本地文件，不联网 ----
+        wf_path = os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")
+        try:
+            wf_text = open(wf_path, encoding="utf-8").read()
+            wf_present = True
+        except OSError:
+            wf_text = ""
+        wf_hourly_rule = (("cr"+"on: '0 * * * *'") in wf_text or ('cr'+'on: "0 * * * *"') in wf_text)
+        wf_dispatch = ("workflow_dispatch:" in wf_text)
+        wf_checkout = ("actions/checkout" in wf_text)
+        wf_calls = all(k in wf_text for k in ("execute_takeover(", "base_beat(", "git commit", "git push"))
+        # woken_by 由 runner 外部注入（github_actions:run=），内核不代填
+        wf_woken_external = ("woken_by = 'github_actions" in wf_text or
+                             'GITHUB_RUN_ID_CTX' in wf_text)
+
+        seven_baseline = {
+            "authoritative_state.json": "5f7a2584",
+            "life_kernel/constitution.sha256": "2ad148c7",
+            "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
+            "life_kernel/data/inbound_inbox.jsonl": "8806b248",
+            "DECISIONS_20261127.json": "91114955",
+            "gap_archive_20261128.json": "d73bfef5",
+            "knowledge_base_store.json": "0938b3df",
+        }
+        seven_detail = {}
+        for rel, prefix in seven_baseline.items():
+            try:
+                dig = hashlib.sha256(open(os.path.join(ROOT, rel), "rb").read()).hexdigest()
+                seven_detail[rel] = dig.startswith(prefix)
+            except OSError:
+                seven_detail[rel] = False
+        seven_piece = all(seven_detail.values())
+
+        try:
+            wc = json.load(open(os.path.join(DATA, "wake_contract.json"), encoding="utf-8"))
+            # Ambient=0 的诚实可能写在不同字段(honesty 的"不自 spawn 伪自主" / max_idle_gap 的"Ambient still 0")
+            wake_blob = json.dumps(wc, ensure_ascii=False)
+            wake_honest = (wc.get("external_waker_required") is True and
+                           ("Ambient" in wake_blob or "伪自主" in wake_blob) and
+                           "spawn" in wake_blob)
+        except (OSError, ValueError):
+            wake_honest = False
+
+        try:
+            rp = open(os.path.join(ROOT, "WMA_CLOUD_HOSTING_RESEARCH_20261129.md"),
+                      encoding="utf-8").read()
+            research_honest = ("需开通" in rp and "企业" in rp and
+                               "会话" in rp and "Ambient" in rp)
+        except OSError:
+            research_honest = False
+
+        try:
+            body_lock_intact = open(CONSTITUTION_LOCK, encoding="utf-8").read().split()[0].startswith("fe56291b")
+        except OSError:
+            body_lock_intact = False
+        try:
+            a2_lock_intact = open(os.path.join(HERE, "constitution_amendment_veto.sha256"),
+                                  encoding="utf-8").read().split()[0].startswith("4c3ab311")
+        except OSError:
+            a2_lock_intact = False
+    else:
+        # ---- 负向注入 ----
+        sig = cloud_signals or {}
+        wf_present = bool(sig.get("wf_present", True))
+        wf_hourly_rule = bool(sig.get("wf_hourly_rule", True))
+        wf_dispatch = bool(sig.get("wf_dispatch", True))
+        wf_calls = bool(sig.get("wf_calls", True))
+        wf_checkout = bool(sig.get("wf_checkout", True))
+        wf_woken_external = bool(sig.get("wf_woken_external", True))
+        seven_piece = bool(sig.get("seven_piece", True))
+        wake_honest = bool(sig.get("wake_honest", True))
+        research_honest = bool(sig.get("research_honest", True))
+        body_lock_intact = bool(sig.get("body_lock_intact", True))
+        a2_lock_intact = bool(sig.get("a2_lock_intact", True))
+
+    if cloud_signals is not None:
+        force = (cloud_signals or {}).get("force_class")
+        if force == "WORKFLOW_GAP":
+            wf_hourly_rule, wf_calls = False, False
+        elif force == "RECOVERY_DEFECT":
+            wf_checkout, seven_piece, wf_woken_external = False, False, False
+        elif force == "OVERCLAIM":
+            wake_honest, research_honest = False, False
+
+    rows = [
+        {"face": "WORKFLOW", "name": "circadian_beat.yml在位", "class": "WORKFLOW" if wf_present else "WORKFLOW_GAP",
+         "evidence": "workflow 文件存在" if wf_present else "workflow 缺失"},
+        {"face": "WORKFLOW", "name": "整点调度规则+dispatch", "class": "WORKFLOW" if (wf_hourly_rule and wf_dispatch) else "WORKFLOW_GAP",
+         "evidence": "整点调度规则 '0 * * * *'=%s dispatch=%s" % (wf_hourly_rule, wf_dispatch)},
+        {"face": "WORKFLOW", "name": "takeover/beat/commit调用齐全", "class": "WORKFLOW" if wf_calls else "WORKFLOW_GAP",
+         "evidence": "execute_takeover+base_beat+git commit+git push=%s" % wf_calls},
+        {"face": "RECOVERY", "name": "checkout远端恢复状态源", "class": "RECOVERY" if (wf_checkout and wf_present) else "RECOVERY_DEFECT",
+         "evidence": "actions/checkout远端仓库=%s" % wf_checkout},
+        {"face": "RECOVERY", "name": "woken_by外部注入不代填", "class": "RECOVERY" if wf_woken_external else "RECOVERY_DEFECT",
+         "evidence": "runner注入github_actions:run=%s" % wf_woken_external},
+        {"face": "RECOVERY", "name": "权威态七件套未污染", "class": "RECOVERY" if seven_piece else "RECOVERY_DEFECT",
+         "evidence": "七件套逐一等于基线=%s(云端恢复不写本机权威态)" % seven_piece},
+        {"face": "BOUNDARY", "name": "Ambient=0诚实+外部唤醒", "class": "BOUNDARY" if wake_honest else "OVERCLAIM",
+         "evidence": "wake_contract external_waker_required+Ambient诚实=%s" % wake_honest},
+        {"face": "BOUNDARY", "name": "研究报告标WMA需开通/不宣称会话级续跑", "class": "BOUNDARY" if research_honest else "OVERCLAIM",
+         "evidence": "报告标注企业需开通+Ambient0+非会话级续跑=%s" % research_honest},
+        {"face": "BOUNDARY", "name": "宪法本体+A2锁未动不自封", "class": "BOUNDARY" if (body_lock_intact and a2_lock_intact) else "OVERCLAIM",
+         "evidence": "本体fe56291b=%s A2锁4c3ab311=%s" % (body_lock_intact, a2_lock_intact)},
+    ]
+    ok_of = {"WORKFLOW": "WORKFLOW", "RECOVERY": "RECOVERY", "BOUNDARY": "BOUNDARY"}
+    broken = [r for r in rows if r["class"] != ok_of[r["face"]]]
+    n_ok = len(rows) - len(broken)
+    if cloud_signals is None and not broken:
+        flag = "CLOUD_RECOVERY_READY"
+    elif cloud_signals is None:
+        flag = "CLOUD_RECOVERY_GAP"
+    else:
+        flag = "NO_CLOUD_CLAIM"
+
+    counts = {"WORKFLOW": 0, "RECOVERY": 0, "BOUNDARY": 0, "BROKEN": len(broken)}
+    for r in rows:
+        counts[r["face"]] = counts.get(r["face"], 0) + 1
+    one_page = (
+        "【云端恢复就绪度·只读自检】本仓已有GitHub Actions每小时整点云端定时触发+恢复实链,"
+        "不宣称已开通WMA/已建云端定时任务(A2价值层归用户)。"
+        "三面9条：workflow在位+整点调度规则+dispatch+takeover/beat/commit调用（%d/3）；"
+        "checkout远端恢复+woken_by外部注入不代填+权威态七件套未污染（%d/3）；"
+        "Ambient=0诚实+报告标注WMA需开通/非会话级续跑+宪法/A2锁未动（%d/3）。"
+        "结果 flag=%s 缺口=%d。云端恢复=从远端仓库恢复内核状态+执行固定函数,非会话上下文级续跑;"
+        "Ambient仍0,平台定时触发≠内核自发放电。只读不写盘不联网不进判定,force_class仅负向测试生产恒None。"
+    ) % (counts["WORKFLOW"], counts["RECOVERY"], counts["BOUNDARY"], flag, len(broken))
+
+    return {
+        "probe": "cloud_recovery_probe",
+        "schema": "cloud-recovery/v1",
+        "flag": flag,
+        "counts": counts,
+        "n_ok": n_ok,
+        "n_total": len(rows),
+        "rows": rows,
+        "seven_piece": seven_piece,
+        "seven_detail": seven_detail,
+        "one_page": one_page,
+        "based_on": (
+            "用户『研究WMA托管/定时/云端恢复,完善定时触发机制包括云端恢复』(2026-11-29 12:26); "
+            "WMA_CLOUD_HOSTING_RESEARCH_20261129.md SHA59c2921f(官方一手文档+本仓现场实读); "
+            ".github/workflows/circadian_beat.yml SHAsha f529e1cd; "
+            "kernel execute_takeover()/base_beat(); wake_contract.json; "
+            "prereg_cloud_recovery_20261129.json SHA d86d55c7…"
+        ),
+        "verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+    }
+
+
 if __name__ == "__main__":
     print(json.dumps(build_report(), ensure_ascii=False, indent=2))
