@@ -1,0 +1,62 @@
+{
+  "id": "prereg_sync_ledger_overwrite_guard_20261130",
+  "created_at": "2026-11-30T07:25:50+08:00",
+  "locked_before_code": true,
+  "authorization": {
+    "verbatim": "授权你",
+    "context": "用户在分类治疗(§4S169/170,治本暂缓待病根唯一确定)之后放行治本。本次先做只读取证,病根唯一确定:LOG_LOST 两条(run 45943557778/46095065825)的删除者不是 GHA runner(bot),而是主会话(jsyzc2019)在'§4S4–§4S12 补同步'(5951e7df,+0/-1)和'§4S26-§4S64 全量同步'(007c3a6d59,+0/-1,父=写入commit 1399b7cf)中用本地 tarball 旧快照的 base_beat_log.jsonl 覆盖了 runner 并发写入的行。故原预案'改 workflow rebase/push 段'对象错误、治不了此病;治本对象转向主会话同步侧。",
+    "scope": "新增一个只读守卫探针,检测'用本地台账快照覆盖远端台账会丢哪些 run 行'(would_lose),让病根机制在主会话同步前机械可检出。纯新增放 svagent/ 不进 kernel;不改 workflow/权威态/门禁/阈值/判定;verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。"
+  },
+  "root_cause_forensics": {
+    "method": "GitHub API 只读取证(commits?path=base_beat_log.jsonl + 逐 commit patch + 作者核对),token 仅内存 header 不回显",
+    "writer": "life-kernel-base[bot] 经 circadian_beat.yml 提交 +1/-0",
+    "overwriter": "jsyzc2019(主会话) 经全量同步提交 +0/-1,非 runner",
+    "lost_runs": ["45943557778", "46095065825"],
+    "overwrite_commits": {
+      "5951e7df": {"parent": "5c98c65c", "removed_run": "45943557778", "message": "§4S4–§4S12 补同步"},
+      "007c3a6d59": {"parent": "1399b7cf(写入commit)", "removed_run": "46095065825", "message": "§4S26-§4S64 全量同步"}
+    },
+    "mechanism": "主会话 tarball 快照的 base_beat_log.jsonl 陈旧(mtime 2026-11-28 07:32,本地仅4行),Git Data API 全量 tree 同步时把该旧 blob 写回,覆盖 runner 期间追加的新行=写后丢失",
+    "why_original_plan_wrong": "原预案改 workflow 的 'git pull --rebase || true'+git push 段,治的是 runner 侧写失败;取证证明 runner 写入成功(+1 commit 在远端),删除发生在主会话同步侧,改 workflow 治不到病根"
+  },
+  "guard_rules": {
+    "G0": "从本地台账文本与远端台账文本各用正则 run=(\\d+) 提取 run id 集合",
+    "G1": "would_lose = remote_ids - local_ids → 用本地覆盖远端会丢失的 run 行(病根信号)",
+    "G2": "local_only = local_ids - remote_ids → 本地有远端无(可能是本地新增或其他来源)",
+    "G3": "commmon = local ∩ remote；覆盖安全当且仅当 would_lose 为空",
+    "G4": "flag=SYNC_OVERWRITE_GUARD_OK 当且仅当 远端非空 且 would_lose 为空；否则 SYNC_OVERWRITE_WOULD_LOSE；远端空→SYNC_GUARD_INCOMPLETE",
+    "G5": "优先级 INCOMPLETE > WOULD_LOSE > OK；计数守恒；只读不写盘",
+    "G6": "verdict_unchanged/ambient_still_zero 恒 True；consumed=False；is_gate_verdict=False"
+  },
+  "expected_result_locked": {
+    "note": "基于预注册时取证固化的真实样本手工精算,锁存后不得迎合实现而改",
+    "sample": "本地旧快照4行 run_ids=[45520646785,45759372757,45974067856,46051863629] vs 远端最新9行 run_ids=[45520646785,45759372757,45974067856,46051863629,46132952191,46174214866,46205687908,46242704582,46289993552]",
+    "would_lose_ids": ["46132952191", "46174214866", "46205687908", "46242704582", "46289993552"],
+    "would_lose_count": 5,
+    "local_only_ids": [],
+    "common_count": 4,
+    "flag": "SYNC_OVERWRITE_WOULD_LOSE",
+    "key_verdict": "守卫探针在同步前机械检出'本地4行覆盖远端9行会丢5行'=病根复现,把此前静默的覆盖风险变可检出;此探针只证覆盖风险可检出,不自动改同步行为"
+  },
+  "treatment_plan": {
+    "rootCause": "主会话同步侧用旧快照覆盖 runner 台账",
+    "treatment": "①只读守卫探针(本次):同步前检出 would_lose;②同步纪律(写入 handoff):主会话 Git Data API 全量 tree 同步时,对 life_kernel/data/*.jsonl runner 独占台账,必须以远端 HEAD blob 为 base、禁止用本地 tarball 旧快照覆盖,同步前跑守卫探针 would_lose 必须为空;③不改 workflow(对象错误)、不补写历史丢失的 2 行(避免二次篡改台账)",
+    "risk": "探针只读零风险;同步纪律为流程约束非代码;不自动写盘、不进判定"
+  },
+  "honesty_boundaries": [
+    "守卫探针只判'本地覆盖远端会不会丢行',不判 runner 写入成功与否(那是L2/L3探针)",
+    "捕获的病根链基于 GitHub API 只读取证;覆盖 commit 作者=jsyzc2019、parent=写入commit 为逐字证据",
+    "本地4行/远端9行为取证时点固化样本;真实同步应取当下远端 blob 重新提取,不拿旧样本当实况",
+    "探针按 KB-RSI07 折价:只证覆盖风险可机械检出,不证同步缺陷已修复;同步纪律须人工/流程落实",
+    "不补写历史丢失的 2 条 run 行——补写会二次篡改台账,且无原始 payload 可完整重建",
+    "verdict 恒 GAP_INCONCLUSIVE、Ambient 0、不自封 L5、不进判定、不改阈值"
+  ],
+  "test_plan": [
+    "live 精算:would_lose=5/common=4/flag=SYNC_OVERWRITE_WOULD_LOSE,守恒",
+    "负向:本地=远端(4=4)→flag=OK,would_lose=0",
+    "负向:本地是远端超集→flag=OK",
+    "边界:远端空→INCOMPLETE",
+    "边界:本地空远端非空→would_lose=全部",
+    "全量pytest无回归;kernel哈希前后不变"
+  ]
+}

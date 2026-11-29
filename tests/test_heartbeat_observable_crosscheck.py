@@ -155,3 +155,71 @@ def test_l3_boundary_fields():
 
 def test_l3_lazy_import():
     assert callable(svagent.classify_ledger_loss)
+
+
+# ============================================================
+# 同步覆盖守卫测试（prereg 5622d2a9…）
+# ============================================================
+from svagent.heartbeat_observable_crosscheck import (
+    check_sync_ledger_overwrite_guard, sync_overwrite_guard_live_regression,
+)
+
+
+def _ledger(*run_ids):
+    return "\n".join('{"woken_by": "github_actions:run=%s:utc=x"}' % r for r in run_ids)
+
+
+def test_guard_live_would_lose_5():
+    # 取证固化样本:本地4行覆盖远端9行 → 丢5行,命中预注册锁存
+    d = sync_overwrite_guard_live_regression()
+    assert d["flag"] == "SYNC_OVERWRITE_WOULD_LOSE"
+    assert d["counts"]["WOULD_LOSE"] == 5
+    assert d["counts"]["COMMON"] == 4
+    assert d["would_lose_ids"] == ["46132952191", "46174214866", "46205687908",
+                                    "46242704582", "46289993552"]
+    assert d["local_only_ids"] == []
+
+
+def test_guard_equal_safe():
+    # 本地=远端 → 覆盖安全
+    v = check_sync_ledger_overwrite_guard(_ledger("1", "2"), _ledger("1", "2"))
+    assert v.flag == "SYNC_OVERWRITE_GUARD_OK"
+    assert v.counts["WOULD_LOSE"] == 0
+
+
+def test_guard_local_superset_safe():
+    # 本地是远端超集 → 不丢远端行
+    v = check_sync_ledger_overwrite_guard(_ledger("1", "2", "3"), _ledger("1", "2"))
+    assert v.flag == "SYNC_OVERWRITE_GUARD_OK"
+    assert v.counts["WOULD_LOSE"] == 0
+    assert v.local_only_ids == ("3",)
+
+
+def test_guard_empty_remote_incomplete():
+    v = check_sync_ledger_overwrite_guard(_ledger("1"), "")
+    assert v.flag == "SYNC_GUARD_INCOMPLETE"
+
+
+def test_guard_empty_local_loses_all():
+    v = check_sync_ledger_overwrite_guard("", _ledger("1", "2", "3"))
+    assert v.flag == "SYNC_OVERWRITE_WOULD_LOSE"
+    assert v.counts["WOULD_LOSE"] == 3
+
+
+def test_guard_conservation():
+    v = check_sync_ledger_overwrite_guard(_ledger("1", "2", "4"), _ledger("2", "3", "4"))
+    # common={2,4}, would_lose={3}, local_only={1}
+    assert v.common_ids == ("2", "4")
+    assert v.would_lose_ids == ("3",)
+    assert v.local_only_ids == ("1",)
+
+
+def test_guard_boundary_fields():
+    v = check_sync_ledger_overwrite_guard(_ledger("1"), _ledger("1", "2"))
+    assert v.verdict_unchanged is True and v.ambient_still_zero is True
+    assert v.consumed is False and v.is_gate_verdict is False
+
+
+def test_guard_lazy_import():
+    assert callable(svagent.check_sync_ledger_overwrite_guard)
+    assert callable(svagent.sync_overwrite_guard_live_regression)

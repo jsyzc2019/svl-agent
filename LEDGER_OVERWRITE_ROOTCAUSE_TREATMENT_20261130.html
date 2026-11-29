@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>台账写后丢失 · 病根取证与治本 · 2026-11-30</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:1000px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:21px;border-bottom:3px solid #c0392b;padding-bottom:10px}
+h2{font-size:16px;margin-top:26px;color:#2c3e50;border-left:4px solid #c0392b;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:4px;margin-right:5px}
+.bad{background:#f8d7da;color:#721c24}.good{background:#d4edda;color:#155724}.no{background:#e9ecef;color:#495057}
+.goodbox{background:#d4edda;padding:10px 14px;border-radius:6px;font-size:13px}
+.warnbox{background:#f8d7da;padding:10px 14px;border-radius:6px;font-size:13px}
+.notebox{background:#fff3cd;padding:10px 14px;border-radius:6px;font-size:13px}
+.small{font-size:12px;color:#666}.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;font-size:12px}
+</style></head><body>
+<h1>台账写后丢失 · 病根取证与对症治本</h1>
+<p class="small">2026-11-30 · 用户授权「授权你」（放行上一轮暂缓的 LOG_LOST 治本）· 预注册 <span class="code">5622d2a9</span>（实现前锁存，SHA 复核未变）· 只读取证 + 零副作用只读守卫探针 · 不进判定、不改 workflow/权威态/门禁/阈值</p>
+
+<h2>一、结论先行：原治本预案被取证推翻</h2>
+<div class="warnbox">
+上一轮分类治疗（§4S169/170）把 LOG_LOST 定性为「写后丢失、病根未唯一确定」，治本预案设为「病根确定后改 workflow 的 <span class="code">git pull --rebase || true</span> + <span class="code">git push</span> 段」。本轮只读取证<strong>坐实病根，同时证明该预案对象错误</strong>：runner 写入是成功的（远端有 <span class="code">+1/-0</span> commit），删除发生在<strong>主会话同步侧</strong>。机械执行原预案会治错对象。按「分类治疗」纪律，治本对象随诊断修正为同步侧，不浪费一次高风险云端机制写操作。
+</div>
+
+<h2>二、只读取证链（GitHub API，token 仅内存 header 不回显）</h2>
+<p>对 <span class="code">life_kernel/data/base_beat_log.jsonl</span> 拉全量修改 commit（13 条）并逐条核 patch 与作者，锁定两条丢失 run 的写入—删除对照：</p>
+<table>
+<tr><th>环节</th><th>commit</th><th>作者</th><th>动作</th><th>message / 父</th></tr>
+<tr><td>写入 45943557778</td><td><span class="code">966542e9</span></td><td><span class="tag good">life-kernel-base[bot]</span></td><td><span class="code">+1/-0</span></td><td>Base beat §4ba run 45943557778</td></tr>
+<tr><td>删除 45943557778</td><td><span class="code">5951e7df</span></td><td><span class="tag bad">jsyzc2019（主会话）</span></td><td><span class="code">+0/-1</span></td><td>§4S4–§4S12 补同步</td></tr>
+<tr><td>写入 46095065825</td><td><span class="code">1399b7cf</span></td><td><span class="tag good">life-kernel-base[bot]</span></td><td><span class="code">+1/-0</span></td><td>Base beat §4ba run 46095065825</td></tr>
+<tr><td>删除 46095065825</td><td><span class="code">007c3a6d59</span></td><td><span class="tag bad">jsyzc2019（主会话）</span></td><td><span class="code">+0/-1</span></td><td>§4S26-§4S64 全量同步 · 父=<span class="code">1399b7cf</span>（写入commit）</td></tr>
+</table>
+<p><strong>决定性证据</strong>：删除 commit 的父就是写入 commit（<span class="code">007c3a6d59</span> 父=<span class="code">1399b7cf</span>），且作者是主会话账号而非 runner bot。删除 patch 精确匹配 <span class="code">-{"...run=46095065825..."}</span> 一行。最终远端日志 9 行中确无这两条。</p>
+<p><strong>病根机制</strong>：主会话工作区是 tarball 快照（无 <span class="code">.git</span>），其 <span class="code">base_beat_log.jsonl</span> 陈旧（mtime 2026-11-28 07:32，本地仅 4 行）。Git Data API 全量 tree 同步时把该旧 blob 写回，覆盖 runner 期间追加的新行 = 写后丢失。这与 §4S148 记录的「三处历史日志差异 mtime 早于本轮一天多」同源。</p>
+
+<h2>三、对症治本（分两层）</h2>
+<table>
+<tr><th>层</th><th>对象</th><th>措施</th><th>状态</th></tr>
+<tr><td>① 可观测（本次）</td><td>主会话同步侧覆盖风险</td><td>新增只读守卫探针 <span class="code">check_sync_ledger_overwrite_guard()</span>：提取本地/远端台账 run id 集合，算 <span class="code">would_lose = remote − local</span>，同步前机械检出「旧快照覆盖会丢哪些行」</td><td><span class="tag good">已落地</span></td></tr>
+<tr><td>② 流程纪律（写入交接文件）</td><td>主会话同步动作</td><td>对 <span class="code">life_kernel/data/*.jsonl</span> runner 独占台账，Git Data API 全量同步必须以远端 HEAD blob 为 base，禁止用本地 tarball 旧快照覆盖；同步前跑守卫，<span class="code">would_lose</span> 必须为空</td><td><span class="tag good">本次落账</span></td></tr>
+<tr><td>③ 原预案（workflow rebase/push）</td><td>runner 侧写失败</td><td>不改——病根不在 runner；改它治不到病，徒增高风险云端机制写操作</td><td><span class="tag no">作废</span></td></tr>
+<tr><td>④ 补写历史丢失 2 行</td><td>台账完整性</td><td>不做——无原始 payload 可完整重建，补写=二次篡改台账</td><td><span class="tag no">不做</span></td></tr>
+</table>
+<div class="goodbox"><strong>分类治疗的实质兑现</strong>：真病在同步侧就治同步侧，诊断改了治本对象就跟着改，不一刀切照旧预案猛改 workflow。守卫把此前静默的覆盖风险变成同步前可检出；流程纪律从根上杜绝旧快照覆盖。</div>
+
+<h2>四、守卫探针实测（对齐预注册锁存预期）</h2>
+<p>取证固化样本：本地 4 行 <span class="code">[45520646785, 45759372757, 45974067856, 46051863629]</span> vs 远端 9 行（多 <span class="code">46132952191 / 46174214866 / 46205687908 / 46242704582 / 46289993552</span>）。实测逐项命中预注册：</p>
+<table>
+<tr><th>字段</th><th>锁存预期</th><th>实测</th></tr>
+<tr><td>flag</td><td>SYNC_OVERWRITE_WOULD_LOSE</td><td class="code">SYNC_OVERWRITE_WOULD_LOSE ✓</td></tr>
+<tr><td>would_lose</td><td>5（上述五条）</td><td>5 ✓</td></tr>
+<tr><td>common</td><td>4</td><td>4 ✓</td></tr>
+<tr><td>local_only</td><td>0</td><td>0 ✓</td></tr>
+</table>
+<p>纯新增函数放 <span class="code">svagent/heartbeat_observable_crosscheck.py</span>（延续台账主题），不进 kernel；<span class="code">svagent/__init__.py</span> 加 2 条惰性导入。8 项守卫测试 + 既有 16 项全绿，<strong>全量 2177 passed</strong> 无回归。预注册 SHA 实现前后均 <span class="code">5622d2a9…</span>，未事后调参。</p>
+
+<h2>五、诚实边界</h2>
+<div class="notebox">
+<li>守卫只判「本地覆盖远端会不会丢行」，不判 runner 写入成功与否（那是 L2/L3 探针的职责）。</li>
+<li>病根链基于 GitHub API 只读取证；删除作者=<span class="code">jsyzc2019</span>、父=写入 commit 为逐字证据，非推断。</li>
+<li>本地 4 行 / 远端 9 行是取证时点固化样本；真实同步须取当下远端 blob 重算，不拿旧样本当实况。</li>
+<li>按 KB-RSI07 折价：守卫只证覆盖风险<strong>可机械检出</strong>，不证同步缺陷已修复——流程纪律须在后续同步中落实才生效。</li>
+<li>不补写历史丢失的 2 条 run 行——无原始 payload 可完整重建，补写会二次篡改台账。</li>
+<li>verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。</li>
+</div>
+
+<h2>六、裁定</h2>
+<p>只读取证坐实 LOG_LOST 病根在主会话同步侧（旧快照覆盖 runner 写入），原 workflow 预案对象错误故作废。对症治本两层落地：只读守卫探针（检出覆盖会丢哪些行）+ 同步流程纪律（runner 台账以远端为 base、禁旧快照覆盖、同步前跑守卫）。不补写历史台账、不改 workflow/权威态/门禁/阈值/判定。无新可判定缺口。</p>
+<p class="small">落账 §4S171/172 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 5622d2a9 · 全量 2177 passed</p>
+</body></html>

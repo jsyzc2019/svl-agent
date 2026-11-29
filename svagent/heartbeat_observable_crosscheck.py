@@ -295,3 +295,105 @@ def classify_ledger_loss(commit_messages, heartbeat_log, platform_runs):
         log_lost_ids=tuple(sorted(log_lost)), log_only_ids=tuple(sorted(log_only)),
         first_run_ids=tuple(sorted(first_run)), one_page=one_page,
     )
+
+
+# ============================================================
+# 同步覆盖守卫（§4S171+，prereg 5622d2a9… 锁存）
+# 病根取证坐实:LOG_LOST 是主会话全量同步用本地 tarball 旧快照覆盖
+# runner 并发写入的台账行;删除者是主会话(jsyzc2019)而非 runner(bot)。
+# 原预案改 workflow rebase/push 段对象错误,治本转向同步侧。
+# 本探针:检测"用本地台账覆盖远端台账会丢哪些 run 行"(would_lose),
+# 把此前静默的覆盖风险变可检出。纯只读,不改同步行为。
+# ============================================================
+_A4 = {
+    "would_lose": "本地台账是远端旧快照:用本地覆盖远端会丢失的run行(病根信号)",
+    "local_only": "本地有而远端无的run行(本地新增或其它来源)",
+    "common": "本地与远端都有的run行",
+    "ok": "覆盖安全:would_lose为空,本地覆盖远端不丢runner行",
+    "incomplete": "远端台账为空——无基线,守卫不完整",
+    "one_page4": "SYNC_GUARD:local=%d/remote=%d/common=%d/would_lose=%d/local_only=%d/flag=%s",
+}
+
+
+@dataclass(frozen=True)
+class SyncOverwriteGuardVerdict:
+    flag: str
+    counts: dict
+    would_lose_ids: tuple
+    local_only_ids: tuple
+    common_ids: tuple
+    one_page: str
+    verdict_unchanged: bool = True
+    ambient_still_zero: bool = True
+    consumed: bool = False
+    is_gate_verdict: bool = False
+
+
+def check_sync_ledger_overwrite_guard(local_ledger_text, remote_ledger_text):
+    """同步前守卫:检测用本地台账快照覆盖远端台账会丢哪些 run 行。
+
+    local_ledger_text: 本地 tarball 快照的台账全文(str)。
+    remote_ledger_text: 远端 HEAD 的台账全文(str, git blob 完整内容)。
+    两份文本由外部抓取后显式传入;本函数纯本地计算,不联网不写盘。
+    只判覆盖风险,不自动改同步行为、不补写台账、不进判定。
+    """
+    local_ids = set(_ANCHOR_RE.findall(str(local_ledger_text or "")))
+    remote_ids = set(_ANCHOR_RE.findall(str(remote_ledger_text or "")))
+
+    would_lose = remote_ids - local_ids        # 用本地覆盖远端会丢的行
+    local_only = local_ids - remote_ids        # 本地有远端无
+    common = local_ids & remote_ids
+
+    counts = {
+        "LOCAL": len(local_ids), "REMOTE": len(remote_ids),
+        "COMMON": len(common), "WOULD_LOSE": len(would_lose),
+        "LOCAL_ONLY": len(local_only),
+    }
+    # 优先级 INCOMPLETE > WOULD_LOSE > OK
+    if not remote_ids:
+        flag = "SYNC_GUARD_INCOMPLETE"
+    elif would_lose:
+        flag = "SYNC_OVERWRITE_WOULD_LOSE"
+    else:
+        flag = "SYNC_OVERWRITE_GUARD_OK"
+
+    one_page = _A4["one_page4"] % (
+        len(local_ids), len(remote_ids), len(common),
+        len(would_lose), len(local_only), flag,
+    )
+    return SyncOverwriteGuardVerdict(
+        flag=flag, counts=counts,
+        would_lose_ids=tuple(sorted(would_lose)),
+        local_only_ids=tuple(sorted(local_only)),
+        common_ids=tuple(sorted(common)),
+        one_page=one_page,
+    )
+
+
+# 取证固化样本:本地旧快照4行 vs 远端最新9行(预注册锁存,无外部依赖可复现)
+_LOCAL_LEDGER_SAMPLE = "\n".join(
+    '{"woken_by": "github_actions:run=%s:utc=x"}' % rid
+    for rid in ["45520646785", "45759372757", "45974067856", "46051863629"]
+)
+_REMOTE_LEDGER_SAMPLE = "\n".join(
+    '{"woken_by": "github_actions:run=%s:utc=x"}' % rid
+    for rid in ["45520646785", "45759372757", "45974067856", "46051863629",
+                "46132952191", "46174214866", "46205687908", "46242704582",
+                "46289993552"]
+)
+
+
+def sync_overwrite_guard_live_regression():
+    v = check_sync_ledger_overwrite_guard(_LOCAL_LEDGER_SAMPLE, _REMOTE_LEDGER_SAMPLE)
+    return {
+        "flag": v.flag,
+        "counts": dict(v.counts),
+        "would_lose_ids": list(v.would_lose_ids),
+        "local_only_ids": list(v.local_only_ids),
+        "common_count": len(v.common_ids),
+        "verdict_unchanged": v.verdict_unchanged,
+        "ambient_still_zero": v.ambient_still_zero,
+        "consumed": v.consumed,
+        "is_gate_verdict": v.is_gate_verdict,
+        "one_page": v.one_page,
+    }
