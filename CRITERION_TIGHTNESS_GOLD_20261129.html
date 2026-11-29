@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>缺口A 判据精度审计落地报告</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:900px;margin:36px auto;color:#1a1a1a;line-height:1.7;padding:0 20px}
+h1{font-size:22px;border-bottom:3px solid #c0392b;padding-bottom:10px}
+h2{font-size:16px;margin-top:26px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left}
+th{background:#f4f6f7}
+.ok{color:#c0392b;font-weight:700}.tag{display:inline-block;background:#eef;font-size:12px;padding:2px 8px;border-radius:4px;margin-right:6px}
+.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;border-radius:3px;font-size:12px}
+.small{font-size:12px;color:#666}
+</style></head><body>
+<h1>缺口 A 落地：判据精度审计 <span class="code">criterion_tightness_probe</span></h1>
+<p class="small">2026-11-29 · JANUS Eq(3)→Eq(4) 转向的本仓结构同构 · 只读元审计，只诊断不改判据</p>
+<h2>一、授权与裁定</h2>
+<p>用户 <b>『缺口A比较紧迫些』</b>，在 JANUS 报告三缺口（A 判据精度审计 / B 信任域 / C 纪律V9）中裁定 A 最紧迫。缺口 A 原文要求：扫描各探针判据，标记"充分但非必要"的字面约束，报告哪些该从字面匹配升级为语义要素匹配，<b>不改任何现有判据，只诊断</b>。</p>
+<h2>二、决定性取证（kernel.py 源码 AST，客观可复验）</h2>
+<table><tr><th>指标</th><th>实测值</th><th>意义</th></tr>
+<tr><td>_probe 函数</td><td>38 个</td><td>扫描覆盖真实探针群（排除自身防自指）</td></tr>
+<tr><td>字面中文 in 匹配</td><td>50 处</td><td>"字面约束"大量存在</td></tr>
+<tr><td>空格变体对</td><td>2 组</td><td>"充分非必要"的客观指纹</td></tr>
+<tr><td>已语义升级探针</td><td>4 个</td><td>正确升级样本（AST自证/语义要素）</td></tr></table>
+<p>检出的真实变体对：</p>
+<table><tr><th>探针</th><th>行</th><th>写法 A</th><th>写法 B</th><th>诊断</th></tr>
+<tr><td>zero_egress_probe</td><td>7415</td><td class='code'>clone公开仓</td><td class='code'>clone 公开仓</td><td>SUFFICIENT_NOT_NECESSARY</td></tr><tr><td>zero_egress_probe</td><td>7447</td><td class='code'>不自封 L5</td><td class='code'>不自封L5</td><td>SUFFICIENT_NOT_NECESSARY</td></tr>
+</table>
+<h2>三、JANUS 同构（只借结构，不搬"保证"语气）</h2>
+<table><tr><th>JANUS</th><th>本仓</th></tr>
+<tr><td>Eq(3) 子空间正交 ΔW·M=0 —— 充分非必要，实践必然违约</td><td>字面短语匹配（固定空格/写法变体，易假阴性）</td></tr>
+<tr><td>Eq(4) 参数空间正交 —— 充要</td><td>语义要素匹配（AST 结构 / 多要素合取，§4S124/126 两次假阴性修正走的正是此路）</td></tr></table>
+<h2>四、三面 9 条自检结果</h2>
+<table><tr><th>面</th><th>判据</th><th>结果</th></tr><tr><td>AUDIT</td><td>扫描覆盖>=30探针</td><td><span class="ok">✔</span></td></tr><tr><td>AUDIT</td><td>字面中文in命中>=40</td><td><span class="ok">✔</span></td></tr><tr><td>AUDIT</td><td>检出空格变体对(充分非必要指纹)</td><td><span class="ok">✔</span></td></tr><tr><td>CLASSIFY</td><td>变体对分类为充分非必要</td><td><span class="ok">✔</span></td></tr><tr><td>CLASSIFY</td><td>语义升级探针被识别</td><td><span class="ok">✔</span></td></tr><tr><td>CLASSIFY</td><td>字面约束不误报DRIFT</td><td><span class="ok">✔</span></td></tr><tr><td>BOUNDARY</td><td>只读诊断不改判据</td><td><span class="ok">✔</span></td></tr><tr><td>BOUNDARY</td><td>不进判定不自封L5</td><td><span class="ok">✔</span></td></tr><tr><td>BOUNDARY</td><td>七件套恒等未污染</td><td><span class="ok">✔</span></td></tr></table>
+<p>flag = <span class="code">TIGHTNESS_AUDITED</span>，n_ok = 9/9，缺口 0。三类负向注入（AUDIT_GAP / MISCLASSIFY / OVERCLAIM）各打对应面，flag 恒 <span class="code">NO_TIGHTNESS_CLAIM</span>。</p>
+<h2>五、验收与零副作用</h2>
+<ul>
+<li>12 守卫测试 12/12 全绿；全量 500 测试无回归（488+12）</li>
+<li>G6 三段对拍：新内核全绿 / 换回改前内核测试全失败（证明依赖真实机制）/ 恢复后双绿 + AST OK</li>
+<li>纯新增 0 删除行（diff ^&lt; = 0）；kernel <span class="code">20e141c0→aadcadf93448</span> 规则成长</li>
+<li>七件套全同、三锁完好（fe56291b/425e4c64/4c3ab311）、daemon 符号前后均 12、凭证泄露 0</li>
+<li>远端同步 commit <span class="code">1aef8d6f</span>，父 <span class="code">2098e529</span>；逐 blob + 权威态四件套远端本地一致</li>
+</ul>
+<h2>六、诚实边界</h2>
+<p>本探针<b>只诊断不改判据、不声称修复、不搬 JANUS "保证"语气</b>。升级建议清单仅 2 条（zero_egress 的两组变体），供后续按规则成长时参考，本轮不动任何现有判据。Ambient 仍 0、不自封 L5、verdict 恒 <code>GAP_INCONCLUSIVE</code>、七件套未污染。</p>
+<p class="small">预注册 SHA a62cabf2（改码前锁死）· 交接账 §4S130/131 · JANUS_FACTCHECK_GOLD_20261129.html §五缺口A</p>
+</body></html>
