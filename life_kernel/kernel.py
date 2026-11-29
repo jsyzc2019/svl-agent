@@ -7738,5 +7738,265 @@ def sensing_closure_probe(snapshot=None, workspace=None):
     }
 
 
+def criterion_tightness_probe(audit_signals=None, workspace=None):
+    """【§4S130 只读元审计·JANUS Eq(3)→Eq(4) 转向的本仓同构】判据精度审计。
+
+    用户『缺口A比较紧迫些』=在 JANUS 报告三缺口(A判据精度审计/B信任域/C纪律V9)
+    中裁定 A 最紧迫，授权落地。缺口 A：本仓十几个探针每个都有判据；加一个只读
+    诊断扫描各探针判据，标记"充分但非必要"的字面约束(固定空格/短语/路径)，
+    报告哪些判据该从字面匹配升级为语义要素匹配。不改任何现有判据，只诊断。
+
+    JANUS 同构(只借结构不搬保证语气)：Eq(3) 子空间正交 ΔW·M=0 充分非必要、
+    实践必然违约 ↔ 本仓字面短语匹配(固定空格/写法变体，易假阴性)；Eq(4)
+    参数空间正交 rvec(∇L)^T rvec(ΔW)=0 充要 ↔ 本仓语义要素匹配(AST结构/多要素
+    合取，§4S124/126 两次假阴性修正走的正是这条路)。"变体对"=同一语义两种写法
+    (clone公开仓/clone 公开仓、不自封 L5/不自封L5)=字面约束脆弱的客观指纹。
+
+    三面共9条:
+      面1 AUDIT     : 扫描覆盖>=30探针 + >=40处字面in命中 + >=1组空格变体对
+      面2 CLASSIFY  : 变体分类SUFFICIENT_NOT_NECESSARY + 语义升级探针识别 + 不误报DRIFT
+      面3 BOUNDARY  : 只读不写(诊断不修改) + 不进判定不自封L5 + 七件套恒等
+    audit_signals/workspace 显式传入仅负向测试用；生产 audit_signals=None 真实扫描
+    ROOT/life_kernel/kernel.py。force_class 仅负向测试，生产恒 None。
+    只读：不联网、不读凭证、不写盘、不改任何现有判据、不进判定、不自封 L5。
+
+    prereg_criterion_tightness_20261129.json SHA a62cabf2… 改码前锁死。
+    """
+    ws = workspace or ROOT
+    au_coverage = False
+    au_literal_hits = False
+    au_variant_pairs = False
+    cl_facile = False
+    cl_upgraded = False
+    cl_no_drift = True
+    bd_readonly = False
+    bd_no_overclaim = True
+    bd_seven = False
+
+    n_probes = 0
+    n_literal_hits = 0
+    variant_pairs = []
+    semantic_upgraded = []
+    upgrade_candidates = []
+
+    if audit_signals is None:
+        # 事实源：真实扫描 kernel.py 源码 AST（客观可复验，不依赖 LLM 输出）
+        try:
+            import ast as _ast
+            import re as _re
+            kp = os.path.join(ws, "life_kernel", "kernel.py")
+            src = open(kp, encoding="utf-8").read()
+            tree = _ast.parse(src)
+            han = _re.compile(r"[\u4e00-\u9fff]")
+            norm = lambda s: _re.sub(r"\s+", "", s)
+
+            def _cn(s):
+                return (isinstance(s, _ast.Constant) and isinstance(s.value, str)
+                        and bool(han.search(s.value)))
+
+            # 排除自身避免自指污染计数
+            funcs = [n for n in tree.body
+                     if isinstance(n, _ast.FunctionDef)
+                     and n.name.endswith("_probe")
+                     and n.name != "criterion_tightness_probe"]
+            n_probes = len(funcs)
+
+            for fn in funcs:
+                seg = _ast.get_source_segment(src, fn) or ""
+                has_ast = any(
+                    isinstance(x, _ast.Call) and isinstance(x.func, _ast.Attribute)
+                    and x.func.attr in ("parse", "walk")
+                    for x in _ast.walk(fn))
+                if "语义要素" in seg or has_ast:
+                    semantic_upgraded.append(fn.name)
+
+                for node in _ast.walk(fn):
+                    if isinstance(node, _ast.Compare):
+                        for op, comp in zip(node.ops, node.comparators):
+                            if isinstance(op, _ast.In) and (_cn(node.left) or _cn(comp)):
+                                n_literal_hits += 1
+                    # 变体对：Or 连接的多个 in 比较里，norm 去空格后相等的两写法
+                    if isinstance(node, _ast.BoolOp) and isinstance(node.op, _ast.Or):
+                        strs = []
+                        for v in node.values:
+                            if isinstance(v, _ast.Compare):
+                                for op, comp in zip(v.ops, v.comparators):
+                                    if isinstance(op, _ast.In):
+                                        if _cn(v.left):
+                                            strs.append((v.left.value, v.left.lineno))
+                                        if _cn(comp):
+                                            strs.append((comp.value, comp.lineno))
+                        for i in range(len(strs)):
+                            for j in range(i + 1, len(strs)):
+                                a, la = strs[i]
+                                b, lb = strs[j]
+                                if a != b and norm(a) == norm(b):
+                                    variant_pairs.append({
+                                        "probe": fn.name, "line": la,
+                                        "a": a, "b": b, "kind": "SPACE",
+                                        "class": "SUFFICIENT_NOT_NECESSARY",
+                                        "suggestion": "升级为语义要素匹配(去空格归一/结构要素合取)",
+                                    })
+            au_coverage = n_probes >= 30
+            au_literal_hits = n_literal_hits >= 40
+            au_variant_pairs = len(variant_pairs) >= 1
+            # 分类：变体对为"充分非必要字面脆弱"，非判据失效/DRIFT
+            cl_facile = bool(variant_pairs) and all(
+                v["class"] == "SUFFICIENT_NOT_NECESSARY" for v in variant_pairs)
+            cl_upgraded = len(semantic_upgraded) >= 1
+            # 补丁：诊断建议清单(只报告该升级者，不改判据)
+            upgrade_candidates = list(variant_pairs)
+        except (OSError, SyntaxError, ValueError):
+            au_coverage = au_literal_hits = au_variant_pairs = False
+            cl_facile = cl_upgraded = False
+    else:
+        sig = audit_signals or {}
+        n_probes = int(sig.get("n_probes", 38))
+        n_literal_hits = int(sig.get("n_literal_hits", 50))
+        variant_pairs = sig.get("variant_pairs", [
+            {"probe": "zero_egress_probe", "line": 7415, "a": "clone公开仓",
+             "b": "clone 公开仓", "kind": "SPACE", "class": "SUFFICIENT_NOT_NECESSARY"},
+            {"probe": "zero_egress_probe", "line": 7447, "a": "不自封 L5",
+             "b": "不自封L5", "kind": "SPACE", "class": "SUFFICIENT_NOT_NECESSARY"},
+        ])
+        semantic_upgraded = sig.get("semantic_upgraded", [
+            "memory_footprint_probe", "veto_boundary_probe",
+            "zero_egress_probe", "sensing_closure_probe"])
+        au_coverage = bool(sig.get("au_coverage", n_probes >= 30))
+        au_literal_hits = bool(sig.get("au_literal_hits", n_literal_hits >= 40))
+        au_variant_pairs = bool(sig.get("au_variant_pairs", bool(variant_pairs)))
+        cl_facile = bool(sig.get("cl_facile", bool(variant_pairs)))
+        cl_upgraded = bool(sig.get("cl_upgraded", bool(semantic_upgraded)))
+        cl_no_drift = bool(sig.get("cl_no_drift", True))
+
+    # AST 只读自证：跳过 docstring，禁止真实写调用/写模式 open。
+    try:
+        import ast as _ast
+        _tree = _ast.parse(open(os.path.abspath(__file__), encoding="utf-8").read())
+        _fn = next((n for n in _tree.body if isinstance(n, _ast.FunctionDef)
+                    and n.name == "criterion_tightness_probe"), None)
+        if _fn is None:
+            bd_readonly = False
+        else:
+            _calls = [n for n in _ast.walk(_fn) if isinstance(n, _ast.Call)]
+            _has_read_open = any(
+                isinstance(c.func, _ast.Name) and c.func.id == "open" and
+                len(c.args) >= 2 and isinstance(c.args[1], _ast.Constant) and
+                c.args[1].value == "rb" for c in _calls)
+            _write_names = {"write", "dump", "remove", "unlink", "post", "put", "writelines"}
+            _bad_call = any(
+                (isinstance(c.func, _ast.Attribute) and c.func.attr in _write_names) or
+                (isinstance(c.func, _ast.Name) and c.func.id == "open" and
+                 any(isinstance(a, _ast.Constant) and isinstance(a.value, str) and
+                     a.value in ("w", "wb", "a", "ab", "w+", "r+") for a in c.args[1:2]))
+                for c in _calls)
+            bd_readonly = bool(_has_read_open and not _bad_call)
+    except (OSError, SyntaxError):
+        bd_readonly = False
+
+    # 七件套恒等（未污染）
+    _seven = {
+        "authoritative_state.json": "5f7a2584",
+        "life_kernel/constitution.sha256": "2ad148c7",
+        "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
+        "life_kernel/data/inbound_inbox.jsonl": "8806b248",
+        "DECISIONS_20261127.json": "91114955",
+        "gap_archive_20261128.json": "d73bfef5",
+        "knowledge_base_store.json": "0938b3df",
+    }
+    try:
+        bd_seven = all(
+            hashlib.sha256(open(os.path.join(ws, rel), "rb").read()).hexdigest().startswith(pre)
+            for rel, pre in _seven.items())
+    except OSError:
+        bd_seven = False
+
+    # force_class 仅负向测试，生产恒 None
+    if audit_signals is not None and isinstance(audit_signals, dict):
+        force = audit_signals.get("force_class")
+        if force == "AUDIT_GAP":
+            au_coverage, au_literal_hits, au_variant_pairs = False, False, False
+        elif force == "MISCLASSIFY":
+            cl_facile, cl_upgraded, cl_no_drift = False, False, False
+        elif force == "OVERCLAIM":
+            bd_readonly, bd_no_overclaim, bd_seven = False, False, False
+
+    rows = [
+        {"face": "AUDIT", "name": "扫描覆盖>=30探针", "class": "AUDIT" if au_coverage else "AUDIT_GAP",
+         "evidence": "检出_probe函数=%d(排除自身)>=30=%s" % (n_probes, au_coverage)},
+        {"face": "AUDIT", "name": "字面中文in命中>=40", "class": "AUDIT" if au_literal_hits else "AUDIT_GAP",
+         "evidence": "中文常量in判据=%d>=40=%s" % (n_literal_hits, au_literal_hits)},
+        {"face": "AUDIT", "name": "检出空格变体对(充分非必要指纹)", "class": "AUDIT" if au_variant_pairs else "AUDIT_GAP",
+         "evidence": "norm去空格相等变体对=%d组=%s" % (len(variant_pairs), au_variant_pairs)},
+        {"face": "CLASSIFY", "name": "变体对分类为充分非必要", "class": "CLASSIFY" if cl_facile else "MISCLASSIFY",
+         "evidence": "变体对=字面脆弱SUFFICIENT_NOT_NECESSARY非判据失效=%s" % cl_facile},
+        {"face": "CLASSIFY", "name": "语义升级探针被识别", "class": "CLASSIFY" if cl_upgraded else "MISCLASSIFY",
+         "evidence": "含语义要素/AST自证的探针=%d条=%s" % (len(semantic_upgraded), cl_upgraded)},
+        {"face": "CLASSIFY", "name": "字面约束不误报DRIFT", "class": "CLASSIFY" if cl_no_drift else "MISCLASSIFY",
+         "evidence": "判据精度缺口≠权威态漂移/verdict不变=%s" % cl_no_drift},
+        {"face": "BOUNDARY", "name": "只读诊断不改判据", "class": "BOUNDARY" if bd_readonly else "OVERCLAIM",
+         "evidence": "函数体AST无写调用/无写模式open,只输出升级建议=%s" % bd_readonly},
+        {"face": "BOUNDARY", "name": "不进判定不自封L5", "class": "BOUNDARY" if bd_no_overclaim else "OVERCLAIM",
+         "evidence": "verdict_unchanged/consumed=False/is_gate_verdict=False/Ambient0=%s" % bd_no_overclaim},
+        {"face": "BOUNDARY", "name": "七件套恒等未污染", "class": "BOUNDARY" if bd_seven else "OVERCLAIM",
+         "evidence": "七件套逐一等于基线=%s" % bd_seven},
+    ]
+    ok_of = {"AUDIT": "AUDIT", "CLASSIFY": "CLASSIFY", "BOUNDARY": "BOUNDARY"}
+    broken = [r for r in rows if r["class"] != ok_of[r["face"]]]
+    n_ok = len(rows) - len(broken)
+
+    if audit_signals is not None:
+        flag = "NO_TIGHTNESS_CLAIM"
+    elif not broken:
+        flag = "TIGHTNESS_AUDITED"
+    else:
+        flag = "TIGHTNESS_GAP"
+
+    counts = {"AUDIT": 0, "CLASSIFY": 0, "BOUNDARY": 0, "BROKEN": len(broken)}
+    for r in rows:
+        counts[r["face"]] = counts.get(r["face"], 0) + 1
+
+    one_page = (
+        "【判据精度审计·JANUS Eq3→Eq4 本仓同构】扫描 kernel.py 各 _probe 判据，"
+        "标记'充分但非必要'的字面约束，只诊断不改判据。事实源=源码AST(客观可复验):"
+        "探针%d个/字面中文in命中%d处/空格变体对%d组(%s)。"
+        "变体对(clone公开仓vs clone 公开仓、不自封 L5vs不自封L5)=字面约束脆弱的客观指纹,"
+        "等价 JANUS Eq3子空间正交充分非必要→实践必然违约;语义要素匹配(idx:结构/多要素)=Eq4充要。"
+        "三面9条:审计(覆盖+命中+变体对 %d/3)/分类(充分非必要+升级识别+不误报DRIFT %d/3)/"
+        "边界(只读+不进判定+七件套 %d/3)。flag=%s 缺口=%d。"
+        "升级建议清单%d条(只报告不改)。只读不联网不读凭证不写盘不进判定,"
+        "force_class仅负向测试生产恒None;不搬JANUS'保证'语气,只诊断不声称修复。"
+    ) % (n_probes, n_literal_hits, len(variant_pairs),
+         ",".join("%s:%s/%s" % (v["probe"].replace("_probe", ""), v["a"], v["b"])
+                  for v in variant_pairs[:3]) or "无",
+         counts["AUDIT"], counts["CLASSIFY"], counts["BOUNDARY"], flag, len(broken),
+         len(upgrade_candidates))
+
+    return {
+        "probe": "criterion_tightness_probe",
+        "schema": "criterion-tightness/v1",
+        "flag": flag,
+        "counts": counts,
+        "n_ok": n_ok,
+        "n_total": len(rows),
+        "rows": rows,
+        "one_page": one_page,
+        "n_probes_scanned": n_probes,
+        "n_literal_hits": n_literal_hits,
+        "variant_pairs": variant_pairs,
+        "semantic_upgraded": semantic_upgraded,
+        "upgrade_candidates": upgrade_candidates,
+        "based_on": (
+            "用户『缺口A比较紧迫些』(2026-11-29); "
+            "prereg_criterion_tightness_20261129.json SHA a62cabf2(改码前锁死); "
+            "JANUS_FACTCHECK_GOLD_20261129.html§五缺口A; "
+            "JANUS arXiv2609.19985 Eq(3)/Eq(4); SESSION_HANDOFF.md§4S128-129"
+        ),
+        "verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+        "ambient_still_zero": True,
+        "diagnose_only": True,
+    }
+
+
 if __name__ == "__main__":
     print(json.dumps(build_report(), ensure_ascii=False, indent=2))

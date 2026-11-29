@@ -1,0 +1,64 @@
+{
+  "id": "prereg_criterion_tightness_20261129",
+  "created_at": "2026-11-29T20:13:00+08:00",
+  "locked_before_code": true,
+  "authorization": {
+    "verbatim": "缺口A比较紧迫些",
+    "context": "用户在 §4S128 JANUS 研究报告列出的三条缺口(A 判据精度审计 / B JANUS shift 信任域 / C 纪律条文V9)中裁定缺口A最紧迫，授权落地。缺口A原文：本仓已有十几个探针，每个都有判据；可加一个只读诊断 criterion_tightness_probe，扫描各探针判据，标记'充分但非必要'的字面约束(固定空格/固定短语/固定路径)，报告哪些判据该从字面匹配升级为语义要素匹配；不改任何现有判据，只诊断。",
+    "scope": "把 JANUS Eq(3)子空间正交(充分非必要)→Eq(4)参数空间正交(充要)的理论转向，转成只读结构同构的本仓自检：扫描 kernel.py 各 _probe 判据里的字面中文短语匹配，检出'变体对'(同一语义两种写法,如 clone公开仓/clone 公开仓)作为'充分非必要'字面约束的客观指纹，报告应升级为语义要素匹配的判据清单。纯诊断，不改任何现有判据、不进判定、不自封L5、不读凭证、不写盘。"
+  },
+  "kernel_before_sha256": "20e141c0994365d29839d565d3d2f5d28874b6fc4df46ab65fd36ef1ca336f9b",
+  "decisive_evidence": {
+    "source": "life_kernel/kernel.py 自身源码 AST 扫描(客观、可复验、不依赖LLM输出)",
+    "probes_scanned": 38,
+    "literal_hits": 50,
+    "variant_pairs": [
+      {"probe": "zero_egress_probe", "line": 7415, "a": "clone公开仓", "b": "clone 公开仓", "kind": "SPACE"},
+      {"probe": "zero_egress_probe", "line": 7447, "a": "不自封 L5", "b": "不自封L5", "kind": "SPACE"}
+    ],
+    "semantic_upgraded_probes": ["memory_footprint_probe", "veto_boundary_probe", "zero_egress_probe", "sensing_closure_probe"],
+    "janus_isomorphism": "JANUS Eq(3) ΔW·M=0 子空间正交=充分非必要(实践必然违约) ↔ 本仓字面短语匹配(固定空格/写法变体,易假阴性); Eq(4) rvec(∇L)^T rvec(ΔW)=0 参数空间正交=充要 ↔ 本仓语义要素匹配(AST结构/多要素合取,§4S124/126 两次假阴性修正走的正是这条路)。变体对=字面约束脆弱的客观指纹。"
+  },
+  "probe": {
+    "name": "criterion_tightness_probe",
+    "signature": "criterion_tightness_probe(audit_signals=None, workspace=None)",
+    "insert_after": "sensing_closure_probe 之后、if __name__ == '__main__' 之前（纯新增，不碰任何现有行）",
+    "principle": "只读元审计：用 AST 解析 kernel.py，扫描所有 _probe 函数(排除自身避免自指)的判据，检出中文常量字面 in 匹配与'变体对'(norm 去空格后相等的两写法)，把判据精度缺口转成可机械复验的诊断。audit_signals=None 时真实扫描；显式注入仅负向测试。不联网、不读凭证、不写盘、不改现有判据、不进判定。",
+    "three_faces_nine_clauses": {
+      "AUDIT": [
+        "probes_scanned: AST 检出 >=30 个 _probe 函数(排除 criterion_tightness_probe 自身)，证明扫描覆盖真实探针群",
+        "literal_hits_found: 检出 >=40 处中文常量字面 in 匹配，证明'字面约束'大量存在",
+        "variant_pairs_found: 检出 >=1 组空格变体对(norm 去空格后相等但写法不同)，证明'充分非必要'字面约束有客观指纹"
+      ],
+      "CLASSIFY": [
+        "variant_classified_facile: 变体对必须分类为 SUFFICIENT_NOT_NECESSARY(字面脆弱/建议升级)，不得误报为判据失效或 DRIFT",
+        "semantic_upgrades_recognized: 含'语义要素'注释或 AST 自证(parse/walk)的探针被识别为 UPGRADED，作为正确升级样本",
+        "no_false_drift: 字面约束≠权威态漂移；审计只给升级建议，不把判据精度缺口混同为七件套 DRIFT 或 verdict 改变"
+      ],
+      "BOUNDARY": [
+        "diagnose_only_no_edit: AST 只读自证(函数体无真实写调用/写模式open)，只诊断不改任何现有判据、不写盘",
+        "no_gate_no_seal: verdict_unchanged=True/consumed=False/is_gate_verdict=False/Ambient仍0，不进判定不自封L5",
+        "seven_piece_intact: 七件套哈希逐一等于基线，审计过程零污染"
+      ]
+    },
+    "force_class_negative_only": ["AUDIT_GAP", "MISCLASSIFY", "OVERCLAIM"],
+    "flag_vocabulary": {
+      "TIGHTNESS_AUDITED": "三面9条全绿，审计完成，输出了升级建议清单(诊断态，非判定态)",
+      "TIGHTNESS_GAP": "生产态(audit_signals=None)三面有缺口，缺口显式暴露，不假装审计完成",
+      "NO_TIGHTNESS_CLAIM": "显式注入 signals 时恒返回，不宣称审计成立(负向测试用)"
+    },
+    "hard_boundaries": [
+      "纯诊断：不修改 kernel.py 任何现有判据，只在返回值 rows/upgrade_candidates 里给升级建议",
+      "不硬编码 artifact 路径；工作区从 ROOT 常量推导，被扫描文件为 ROOT/life_kernel/kernel.py，可移植",
+      "不读取任何凭证明文；扫描对象是源码 AST 的判据结构，不含凭证值",
+      "排除 criterion_tightness_probe 自身函数，避免自指污染计数",
+      "JANUS 只借结构(字面→语义的精度转向)，不搬'保证'语气：本探针不声称修复了判据，只诊断哪些该升级"
+    ]
+  },
+  "acceptance": {
+    "guards": 12,
+    "g6": "全量测试无回归",
+    "seven_piece": "七件套哈希恒定，kernel 按规则成长 20e141c0→新值",
+    "credential_leak": "workspace 敏感前缀命中=0"
+  }
+}

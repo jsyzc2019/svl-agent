@@ -1261,3 +1261,18 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 
 <!-- §4S129 GitHub同步§4S128(研究报告)
 远端基线HEAD=5e3a12e9bb3266123de148960c2a9ed906e5f436;待推:①JANUS_FACTCHECK_GOLD_20261129.html ②SESSION_HANDOFF.md(§4S128/129)。凭证不入库:提交前扫ghp_/AKID/sk- 0命中。Git Data API以5e3a12e9全量tree为base,blob→tree→commit→PATCH,父=5e3a12e9完整SHA。核验远端HEAD/父+逐blob对拍+权威态未动。 -->
+
+<!-- §4S130 缺口A落地：criterion_tightness_probe 判据精度审计(JANUS Eq3→Eq4本仓同构) 2026-11-29 20:20：用户『缺口A比较紧迫些』=在JANUS报告三缺口(A判据精度审计/B信任域/C纪律V9)中裁定A最紧迫,授权落地。按A1-F先一手取证再落地。
+决定性取证(kernel.py源码AST,客观可复验不依赖LLM):检出38个_probe函数/50处中文常量字面in匹配/2组空格变体对(zero_egress_probe 7415行clone公开仓vs clone 公开仓、7447行不自封 L5vs不自封L5)/4个已语义升级探针(memory_footprint/veto_boundary/zero_egress/sensing_closure)。变体对=同一语义两种写法=字面约束"充分非必要"的客观指纹,等价JANUS Eq3子空间正交充分非必要→实践必然违约;语义要素匹配(AST结构/多要素合取)=Eq4充要(§4S124/126两次假阴性修正走的正是这条路)。
+预注册:prereg_criterion_tightness_20261129.json(SHA a62cabf2,授权verbatim+改前kernel 20e141c0+三面9条判据+force_class三枚举+flag三词汇+硬边界含只诊断不改判据/排除自身防自指/不搬保证语气),先于改码锁死。改前内核20e141c0备份到life_kernel/pre_patch_criterion_tightness/kernel_before_criterion_tightness.py。
+纯新增:criterion_tightness_probe(audit_signals=None,workspace=None)插在sensing_closure_probe后/__main__前,不改任何现有行(diff ^<行=0)。三面9条(AUDIT覆盖30探针+40字面命中+1变体对;CLASSIFY变体分类SUFFICIENT_NOT_NECESSARY+语义升级识别+不误报DRIFT;BOUNDARY只读不写+不进判定不自封L5+七件套);audit_signals=None真实扫描ROOT/life_kernel/kernel.py,显式注入仅负向测试;force_class仅负向测试生产恒None;输出upgrade_candidates诊断建议(2条,只报告不改)。
+判据假阴性:本轮首跑9/9全绿,无假阴性——判据基于数值阈值(探针数/命中数/变体对数)而非语义短语匹配,不存在前两轮的字面假阴性。如实记录,不强造再修正(诚实)。
+验收:12守卫test_criterion_tightness.py 12/12全绿(G1预注册+三锁/G2真实全绿/G3三面3-3-3/G4-G6三面证据含真实变体对与升级样本/G7只读幂等零副作用/G8-G10三类负向注入各打对应面flag恒NO_TIGHTNESS_CLAIM/G11诚实边界诊断不modify不搬保证/G12七件套);全量500测试无回归(488+12);kernel 20e141c0→aadcadf93448(规则成长)。G6同口径对拍:①新内核aadcadf9全量500%无FAILED;②换回改前内核20e141c0+备份,新测试全FAILED(证明测试依赖真实新机制非空跑);③恢复新内核aadcadf9,AST OK,新测试12/12+全量500绿,diff仅新增2函数,daemon符号前后均12(历史基线未增)。
+零副作用:权威态5f7a2584/constitution 2ad148c7/hb ea749f76/inbox 8806b248/DECISIONS 91114955/归档账d73bfef5/KB 0938b3df七件套动手前后逐一相同;宪法本体/A1/A2锁fe56291b/425e4c64/4c3ab311未动;探针不联网不读凭证不写盘不进判定;workspace凭证泄露命中0。
+诚实:只诊断哪些判据该从字面升级为语义,不改任何现有判据、不声称修复、不搬JANUS'保证'语气(one_page显式写"只诊断不声称修复");JANUS只借结构同构不声称本仓获得抗遗忘能力;Ambient仍0不自封L5 verdict恒GAP_INCONCLUSIVE七件套未污染。GitHub见§4S131。 -->
+
+<!-- §4S131 GitHub同步§4S130(缺口A判据精度审计,Git Data API通道)
+远端基线HEAD=2098e52982529ede08e2c146795758726cde81f2(§4S128-129 JANUS报告已推,匿名ls-remote+API双确认);无.git走Git Data API先例。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①life_kernel/kernel.py(纯新增criterion_tightness_probe,20e141c0→aadcadf93448) ②prereg_criterion_tightness_20261129.json(SHA a62cabf2) ③life_kernel/pre_patch_criterion_tightness/kernel_before_criterion_tightness.py(改前备份20e141c0) ④life_kernel/tests/test_criterion_tightness.py(12守卫) ⑤SESSION_HANDOFF.md(§4S130/131)。凭证不入库:提交前扫描ghp_/AKID/sk- 0命中;备份/预注册无凭证值;vault在artifact非workspace。
+提交:Git Data API以2098e529全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=2098e529完整SHA(勿短SHA,历史422)。token从vault/github-pat.cred(600)仅header,不回显不落盘,推完即删临时脚本。
+核验:远端HEAD/父、逐blob git-sha1对拍、权威态四件套远端本地一致(本轮不推权威态)。 -->
