@@ -1175,3 +1175,8 @@ Ambient语义不变:WMA 7x24=平台托管运行时常驻(外部环境保证),内
 待推:①WMA_INTEGRATION_CHECKLIST_20261129.md(§6追加凭证核查+常驻路径) ②SESSION_HANDOFF.md(§4S113/114)。凭证本身绝不入库:提交前扫描tencent-api值在待推文件0命中;vault在artifact非workspace;INDEX无值。
 提交:Git Data API以52767ea1全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=52767ea1完整SHA。token从/root/uploads源重建到artifact临时文件600,仅header,推完即删。
 核验:远端HEAD/父、逐blob git-sha1对拍、权威态四件套远端本地一致。 -->
+
+<!-- §4S115 修复时间耦合测试夹具 test_staleness_signal 2026-11-29 18:05：§4S113推送后最终sanity发现test_staleness_signal.py::test_stale_days_boundary FAILED(assert 0==1)。诊断:测试顶部固定锚点NOW="2026-11-28T07:00:00Z",但3处夹具用datetime.now()(真实11-29)-timedelta生成数据,staleness_probe传now=NOW判定;two_days_ago相对NOW变成1天甚至负数,stale_days=1边界判不出STALE。根因=测试夹具时间耦合bug(真实时钟生成+固定锚点判定),随日期推移必然漂移,非内核回归非本轮引入(本轮只改清单+账,内核c6fc8c7d未动七件套全同)。按C5修机制不放宽断言:3处datetime.now()改为相对固定锚点NOW=strptime解析生成(40天/2天/99天语义不变),断言强度不变(2天<30 FRESH / 2天>=1 STALE)。staleness_probe内核判据age>=stale_days未动。复跑:该文件7/7全过,全量100%无FAILED,内核c6fc8c7d未动七件套全同。GitHub见§4S116。 -->
+
+<!-- §4S116 GitHub同步§4S115(时间耦合测试夹具修复)
+远端基线HEAD=06ec72cb(§4S114);以完整SHA为父走Git Data API。待推:①life_kernel/tests/test_staleness_signal.py(3处夹具改相对NOW锚点) ②SESSION_HANDOFF.md(§4S115/116)。提交前token扫描凭证值0命中;内核/七件套未动;全量100%无FAILED。核验远端HEAD/父、逐blob对拍、权威态四件套一致。凭证不入库。 -->

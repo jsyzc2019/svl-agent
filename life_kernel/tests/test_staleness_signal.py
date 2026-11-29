@@ -64,7 +64,8 @@ def test_signal_log_one_line_numbers_match_fields():
 def test_stale_injection_40_days_old():
     """造40天前的timestamp→该条STALE,不是恒FRESH。"""
     d, hb, ib = _tmp_paths()
-    old = (datetime.now(timezone.utc) - timedelta(days=40)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 相对固定锚点 NOW 生成，避免真实时钟漂移导致边界测试随日期失效（夹具自洽）
+    old = (datetime.strptime(NOW, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) - timedelta(days=40)).strftime("%Y-%m-%dT%H:%M:%SZ")
     _write(hb, [{"direction": "old thing", "timestamp": old}])
     _write(ib, [])
     r = K.staleness_probe(now=NOW, heartbeat_log=hb, inbox_log=ib)
@@ -94,7 +95,8 @@ def test_undated_not_counted_as_fresh():
 def test_stale_days_boundary():
     """stale_days=1 + 2天前条目→STALE;边界可注入,证明非硬编码30。"""
     d, hb, ib = _tmp_paths()
-    two_days_ago = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 相对固定锚点 NOW 生成：2天 < 30 → FRESH；2天 >= 1 → STALE（边界不随真实日期漂移）
+    two_days_ago = (datetime.strptime(NOW, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
     _write(hb, [{"direction": "x", "timestamp": two_days_ago}])
     _write(ib, [])
     r30 = K.staleness_probe(now=NOW, heartbeat_log=hb, inbox_log=ib, stale_days=30)
@@ -106,7 +108,7 @@ def test_stale_days_boundary():
 def test_no_item_silently_dropped():
     """每条都出现在per_item,STALE/UNDATED也在named_missing,不静默丢弃。"""
     d, hb, ib = _tmp_paths()
-    old = (datetime.now(timezone.utc) - timedelta(days=99)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    old = (datetime.strptime(NOW, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) - timedelta(days=99)).strftime("%Y-%m-%dT%H:%M:%SZ")
     _write(hb, [
         {"direction": "fresh", "timestamp": NOW},
         {"direction": "stale", "timestamp": old},
