@@ -1222,3 +1222,5 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 待推:①SESSION_HANDOFF.md(§4S121/122)。凭证不入库:提交前扫描ghp_/AKID/sk-/新配对SecretId在待推文件0命中;vault在artifact非workspace;上传区明文已删。资源ID非凭证可入账。token源=vault/github-pat.cred(600,上传区源已删)。
 提交:Git Data API以24e5e82b全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=24e5e82b完整SHA(勿用短SHA,历史422)。token仅header,推完即删临时脚本。
 核验:远端HEAD/父、逐blob对拍、权威态四件套远端本地一致。 -->
+
+<!-- §4S123 一致性补丁+同步(清单§9更新主辅裁定) 2026-11-29 18:36：§4S121/122推送后发现WMA_INTEGRATION_CHECKLIST.md §8.2仍写"暂不切换主辅",与§9.1实测(仓库公开可读→凭证零出域→prompt已升级)矛盾。为防止下次会话读到过时结论(判定权被交接淹没=退化),追加清单§9更新裁定并同步。待推:①WMA_INTEGRATION_CHECKLIST_20261129.md(§9) ②SESSION_HANDOFF.md(§4S123)。基线HEAD=117c85d4完整SHA,Git Data API增量blob→tree→commit→PATCH,父=117c85d4。凭证不入库:提交前扫描ghp_/AKID/sk- 0命中。核验远端HEAD/父、逐blob对拍。 -->

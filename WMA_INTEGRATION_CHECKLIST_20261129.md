@@ -162,3 +162,34 @@ WMA A2A/IM 接入 ──► 复用 inbound_inbox.jsonl(开窗被动收) / takeov
 ### 8.3 诚实边界
 
 选模已按原则执行并回读；主辅关系因"本仓权威态不在云端沙箱"这一硬事实暂不切换，升级路径与前置条件写死待授权。Ambient 仍 0、不自封 L5、verdict 恒 `GAP_INCONCLUSIVE`、七件套未污染。误触发日志无副作用（只读 prompt、无资源创建），如实记录。
+
+---
+
+## 9. 凭证零出域密封 + 主辅关系更新（§4S121 / 2026-11-29 18:34）
+
+> 触发：用户「我愿意，但你要妥善保管，至少做到无法显示查阅」——授权云端为主链，附加硬约束「凭证不可查阅」。本节结论**更新** §8.2 的「暂不切换主辅」。
+
+### 9.1 决定性事实（推翻 §8 的前置假设）
+
+§8.2 写死的升级前置是「向云端注入私有仓读凭证」。实测推翻了这个前置：
+
+| 探测 | 证据 | 结论 |
+|---|---|---|
+| 仓库可见性 | 匿名、禁用 credential helper 的 `git ls-remote https://github.com/jsyzc2019/svl-agent.git` 读到 HEAD `24e5e82b` | **仓库公开可读**，云端 clone 无需任何 token |
+| 连接器 | `DescribeConnectorList` TotalCount=0 | 无连接器 |
+| 凭证 API | 访问凭证仅只读 `DescribeUserAccessToken`（换发 OneID 短期 token，非自定义凭证注入）；凭证新建/绑定仅控制台人工 | 无 API 盲注入通道；明文塞 prompt/配置会被 `DescribeAgent` 回读 |
+
+**推论**：既然仓库公开可读，「凭证出域」既无必要又违反「无法显示查阅」。最优解 = 凭证零出域 + 删除所有明文 + 云端直接 clone 公开仓。用户经三选项裁定，选「零出域 + 删明文」。
+
+### 9.2 已执行
+
+- **凭证密封**：GitHub / DeepSeek / OpenRouter / 腾讯云共 7 份凭证明文副本从上传区删除，收拢进 vault（目录 `700` / 文件 `600`），`INDEX.json` 加 `credential_seal` 段并收紧 `600`。全盘（workspace + uploads + artifact，排除 vault）敏感前缀命中 **0**。上传区仅剩脱敏清单与会话文档。
+- **云端心跳升级**：`ModifyScheduledTask` 把 prompt 改为「权威态感知模式」——clone 公开仓（depth=1、只读）→ `sha256sum` 权威态文件 → 报告哈希；明文写死「禁止 push/commit / 禁止访问任何凭证 / 不自封 L5 / 确定性回写仍归 GitHub Actions」。HTTP 200，回读 `prompt==NEW`，5 项纪律守卫全 True。原文已留档，可一键回滚。
+
+### 9.3 诚实边界（不因升级而弱化）
+
+- **判定链**：云端心跳 = 读权威态**感知链**（LLM Agent，能拉仓、能报哈希、能发现异常）；GitHub Actions = 确定性**自检回写主链**。二者性质不同（推理器 ≠ 确定性执行器），不宣称云端自检等价 GitHub 的确定性自检。
+- 「云端为主」按用户意图落实为「云端具备读权威态能力并常驻感知」，而非「把确定性回写职责交给 LLM」——后者会降低可靠性，与意图相反。
+- clone + hash 实测触发（LogId `2126987250440572928`）两次轮询仍 RUNNING，按 C4 封顶如实记录，不反复轮询；不影响「仓库公开可读」与「prompt 升级回读确认」两项核心事实。
+- Ambient 仍 0、不自封 L5、`verdict` 恒 `GAP_INCONCLUSIVE`、七件套未污染（kernel `c6fc8c7d` / authoritative_state `5f7a2584` / constitution `fe56291b` / veto `4c3ab311`）。
+- 本轮无 kernel/测试改动（纯凭证保管 + 云端配置 + 文档）；远端 HEAD `117c85d4`（父 `24e5e82b`）。
