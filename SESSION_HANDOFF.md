@@ -1342,3 +1342,15 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=1706ccd548111867c9db3eae59ffddc54fa4e2e0;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①CLM_FACTCHECK_GOLD_20261129.html ②svagent/context_self_edit_integrity.py ③tests/test_context_self_edit_integrity.py ④svagent/__init__.py ⑤tests/test_evidence_chain.py ⑥ARXIV_ID_REGISTRY.md ⑦REPOSITORY_MAP.md ⑧audit_context_language_models/(manifest.json/prereg.json/prereg.sha256/gate_prereg.json/gate_prereg.sha256/result.json/paper_flat.txt/downloads/paper_fulltext.html) ⑨SESSION_HANDOFF.md(§4S142/143)。凭证不入库:提交前扫描全部待推文件敏感前缀0命中。
 提交:Git Data API以1706ccd5全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=1706ccd5完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
+
+<!-- §4S144 两篇文章处置(2026-11-29,用户"先纯文字后深读")
+①纯文字阅读:刘锋《AI攻克了数学难题,为何自然科学难题依然无解》(人工智能学家2026-11-27),S2纯观点评论无论文。核心:形式科学(封闭考场机器可判)vs自然科学(开放荒野实验裁决);三道坎=提出有价值问题/长链条试错/与客观现实吻合。与本仓V10(单一指标达标≠目标达成)、verification_boundary_honesty(绿灯只证明一件事)、KB-META01结构同构,裁定无新可落地缺口。用户指定"纯文字",仅对话裁定不另出HTML札记。
+②深读:Mind2Act World(arXiv:2611.26444v1,清华mmlab@SIGS+远行光年16机构),用户"深读"走完整精研流程。S1一手abs+HTML全文1,485,119B(SHA256 9dd2e56b…)+GitHub(Mind2Act/Mind2Act_World,MIT)+项目主页回源;12逐字锚点全命中(prereg分析前锁5242b05a);系统名为论文代号self-reported折1(KB-RSI07)。
+决定性机制:30任务×3难度×2场景=180配置/9系统/56,700回合;三视图Mind/Act/Mind2Act,最强Agent 52.7%/39.0%/12.0%,端到端最高3.6%,单项能力不迁移到组合;失败只追第一个不可挽回错误+21 failure codes+规则/LLM裁判/人工三层;Mind2Act得分最多比成功率高1.5分(早停无阶段分);随机化后VLA记忆消失;推理时钟暂停使定时任务Agent领先在真实部署不成立(9.2s请求>2.6s窗口)+成本账25.13美元/回合。
+独立拦截面差集:M1三视图拆分(component_attribution/V10部分覆盖)、M2观察性归因(failure_causal_identifiability§83判受控干预因果,正交,R2 trace/cooccurrence恰打折本机制)、M3随机化(transfer_holdout/backtest部分覆盖)、M4评测-部署口径(serving_signal_gate§62判信号可得性非时钟口径,全仓无paused-clock门禁)→M4独立拦截面,按KB-META01编译新门禁svagent/diagnostic_mode_honesty.py(gate_prereg实现前锁910d9c13),四维=组合能力拆分/观察性归因模式/评测-部署口径落差/部分进展证据。对论文本身判定ok/SELF_CONSISTENT(四维均诚实自曝),只判声明诚实不承诺真可部署(KB-META01/AUDIT03)。
+验收:新门禁14测试全绿;全量2153 passed;活体7/7;AST自审Compare内中文字面量0;kernel仍aadcadf93448/七件套全同/三锁完好/verdict GAP_INCONCLUSIVE/Ambient0/不自封L5。顺手修复上一轮CLM精研遗留schema缺口(audit_context_language_models/result.json补顶层verdict镜像ok,纯增量不改现有字段),6个全量测试回归归零;计数断言77→78(加注释不放松)。
+新增:audit_mind2act_world/(manifest/prereg+sha/gate_prereg+sha/全文+flat/result/报告);编号表arXiv:2611.26444;REPOSITORY_MAP门禁条目;报告MIND2ACT_FACTCHECK_GOLD_20261129.html。 -->
+
+<!-- §4S145 GitHub同步§4S144
+远端基线HEAD=8e7e6c1c1aeb792c17a63370df60d1c2b8057258;待推:①MIND2ACT_FACTCHECK_GOLD_20261129.html ②svagent/diagnostic_mode_honesty.py ③tests/test_diagnostic_mode_honesty.py ④svagent/__init__.py ⑤tests/test_evidence_chain.py ⑥ARXIV_ID_REGISTRY.md ⑦REPOSITORY_MAP.md ⑧audit_context_language_models/result.json(schema修复) ⑨audit_mind2act_world/(manifest/prereg/prereg.sha256/gate_prereg/gate_prereg.sha256/result/paper_flat/downloads/paper_fulltext.html) ⑩SESSION_HANDOFF.md(§4S144/145)。凭证不入库:提交前扫描全部待推文件敏感前缀0命中。
+提交:Git Data API以8e7e6c1c全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=8e7e6c1c完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->

@@ -175,6 +175,7 @@ core → verifiers → harness → handoff          L0 产物层：生成→判�
 | `svagent/async_delegation_lifecycle.py` | 11来源异步子Agent谱系 S10/S06/S02/S04/S03/S08（§69） | 后台委派生命周期：无解耦(同步阻塞)/不可引导(不可取消)/句柄随压缩丢失→downgrade；无完成通知(fire-and-forget)/部分/字面串→flag；全自洽→ok（只判机制声明自洽，不承诺委派真高效/完成真被通知；判外部异步系统声称，不判本仓） |
 | `svagent/memory_scope.py` | Memory Trap 论文 arXiv 2611.07554（§70） | 记忆作用域保持：写时broaden/读时不核情境/无适用边界→downgrade；良性漂移已发生/部分/字面串→flag；全自洽→ok（只判机制声明自洽，不承诺记忆真不过度泛化；判外部记忆系统声称，不判本仓） |
 | `svagent/context_self_edit_integrity.py` | Context Language Models arXiv:2609.37725v1（§4S142） | 自编辑上下文变更完整性：缓存旧状态复用冒充等价重算/效率奖励未门控成功组/注入跨轮持久未披露/识别风险即宣称已防御→downgrade；部分/字面串→flag；全自洽→ok（只判声明诚实，不承诺真防注入/缓存真等价；判外部自编辑上下文系统声称，不判本仓） |
+| `svagent/diagnostic_mode_honesty.py` | Mind2Act World arXiv:2611.26444v1（§4S144） | 诊断模式诚实性：单项能力冒组合能力/观察性归因模式未披露/评测-部署口径落差未披露(推理时钟暂停)/无部分进展证据→downgrade；部分/字面串→flag；全自洽→ok（只判声明诚实，不承诺真可部署/归因真准确；与 failure_causal_identifiability 受控干预因果正交；判外部诊断系统声称，不判本仓） |
 | `svagent/proof_boundary_honesty.py` | FlashProve 公众号文章+6一手载体（§71） | 可证明声明边界诚实性：来源证明冒充事实/信任根自定/形式化无边界→downgrade；未覆盖不披露/部分/字面串→flag；全自洽→ok（只判边界披露诚实，不承诺证明正确/系统有效；判外部可证明声明系统，不判本仓） |
 | `svagent/proactive_authorization.py` | Proactive AI 综述 PDF+项目主页（§72） | 主动介入授权正当性：目标冒充授权/无仲裁四关/形式冒充真实控制→downgrade；沉默与分级同意不披露/部分/字面串→flag；全自洽→ok（只判授权声明自洽，不承诺系统真校准；判外部主动 agent 声称，不判本仓） |
 | `svagent/interface_contract_honesty.py` | DeepSeek 全家桶 API 五来源（§73） | 接口契约边界诚实性：参数被忽略/别名改路由/基础风控冒完整合规→downgrade；工具免费冒零成本/部分/字面串→flag；全自洽→ok（只判控制边界声明诚实，不承诺服务端真按声明裁决；判外部 API 契约与客户端，不判本仓） |

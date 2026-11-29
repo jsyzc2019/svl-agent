@@ -17,6 +17,7 @@
 | Spotify 对话推荐 | `2609.30297` | — |
 | No Second Run | `2611.10719` | — |
 | Context Language Models | `2609.37725` | — |
+| Mind2Act World | `2611.26444` | —（诊断基准，S1 一手 abs+HTML 回源 §4S144） |
 | Singularity-Bench | `2611.16591` | ~~2609.11873~~（综述） |
 | Exo (Krentsel) | `2611.00463` | ~~2611.16591~~（Singularity-Bench） |
 | DGM 合集/survey | `2505.22954` | — |

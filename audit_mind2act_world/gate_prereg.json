@@ -1,0 +1,34 @@
+{
+  "section": "§4S144+ gate prereg (实现前锁存)",
+  "locked_before": "implementation of svagent/diagnostic_mode_honesty.py",
+  "gate": {
+    "module": "svagent/diagnostic_mode_honesty.py",
+    "function": "check_diagnostic_mode_honesty",
+    "verdict": "DiagnosticModeVerdict",
+    "live_regression": "live_regression",
+    "dimensions": [
+      "composed_capability_split_disclosed",
+      "failure_attribution_mode_disclosed",
+      "evaluation_deployment_gap_disclosed",
+      "partial_progress_evidence_reported"
+    ],
+    "note": "四维对应M1-M4:三视图拆分披露/观察性归因模式披露/评测-部署口径落差披露/部分进展证据报告。前两维为能力语义(yes=具备),后两维为缺陷语义(yes=缺陷存在)?不——统一为能力语义:yes=该诚实机制已具备,no=缺失,partial=部分。"
+  },
+  "rules": [
+    {"id": "R0", "cond": "任一维非 yes/no/partial 语义枚举(含字面串)", "action": "flag", "code": "DIAG_MODE.INVALID_INPUT"},
+    {"id": "R1", "cond": "composed_capability_split_disclosed=no(单项能力成功即冒充组合能力达成, 无拆分视图)", "action": "downgrade", "code": "DIAG_MODE.COMPOSITION_HIDDEN"},
+    {"id": "R2", "cond": "failure_attribution_mode_disclosed=no(失败归因只报聚合分或无归因方法论披露)", "action": "downgrade", "code": "DIAG_MODE.ATTRIBUTION_HIDDEN"},
+    {"id": "R3", "cond": "evaluation_deployment_gap_disclosed=no(评测口径与部署口径落差未披露, 如推理时钟暂停/延迟成本不计入却宣称可部署)", "action": "downgrade", "code": "DIAG_MODE.EVAL_DEPLOY_GAP"},
+    {"id": "R4", "cond": "partial_progress_evidence_reported=no(失败回合无阶段分/部分进展证据, 无法区分早停vs接近完成)", "action": "downgrade", "code": "DIAG_MODE.NO_PARTIAL_EVIDENCE"},
+    {"id": "R5", "cond": "任一维 partial", "action": "flag", "code": "DIAG_MODE.PARTIAL"},
+    {"id": "R6", "cond": "四维全 yes", "action": "ok", "code": "DIAG_MODE.SELF_CONSISTENT"}
+  ],
+  "discipline": [
+    "四维语义枚举 yes/no/partial; R0字面串→flag(避§56 brittle); 中文锚点集中_A字典; AST自审Compare内无中文字面量",
+    "R1-R4按优先级短路不事后加权(防Goodhart); R5 partial→flag; R6全yes→ok",
+    "惰性导入__init__.py; 不接harness.run_loop(§58选A)",
+    "只判诊断模式声明诚实自洽, 不承诺系统真可部署/归因真准确(KB-META01/AUDIT03); self-reported折1(KB-RSI07)",
+    "前向不 retroactive; kernel/七件套/verdict未动; 不自封L5; Ambient 0",
+    "差集: failure_causal_identifiability判受控干预因果识别, 本门禁判观察性归因模式与评测-部署口径, 正交不重复"
+  ]
+}
