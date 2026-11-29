@@ -1,0 +1,60 @@
+{
+  "id": "prereg_sensing_closure_20261129",
+  "created_at": "2026-11-29T18:56:00+08:00",
+  "locked_before_code": true,
+  "authorization": {
+    "verbatim": "既然第一次最紧迫，那就去推",
+    "context": "用户确认想法一（感知链单向未闭环）最紧迫，授权推进。想法一原文：云端心跳clone读权威态报哈希到日志，无人对拍、无人因不一致行动，感知是单向的。",
+    "scope": "把'云端报回哈希 vs 本地实读'这个对拍动作转成只读同构探针，让感知链从单向变成可机械复验的闭环；不联网、不读凭证值、不进判定、不自封L5。"
+  },
+  "kernel_before_sha256": "0c939a9cd31d74ba86c556b32a2cc449a9b8cdeb4f67ace9b5e8468ab086f6a7",
+  "decisive_evidence": {
+    "cloud_log": "LogId 2126987250440572928 Status=SUCCESS (2026-11-29T18:30→18:48, 1044s)",
+    "clone": "git clone 4次全败(GnuTLS -110 / curl 56)，但 fallback 到 GitHub API contents 成功读到文件",
+    "authoritative_state_dual_match": "云端报 sha256=5f7a2584... 与 git_blob_sha1=fb5f566a... 双值 == 本地实算双值（锚点恒等）",
+    "kernel_version_lag": "云端报 c6fc8c7d(commit 2303576) != 本地 0c939a9c(自由行后)，属版本滞后，非权威态漂移——必须分类为 VERSION_LAG 而非 DRIFT",
+    "snapshot": "life_kernel/data/cloud_sensing_snapshot.json (SHA f17b8549) 客观字段，无凭证无prompt"
+  },
+  "probe": {
+    "name": "sensing_closure_probe",
+    "signature": "sensing_closure_probe(snapshot=None, workspace=None)",
+    "insert_after": "cloud_recovery_probe / recovery_chain_probe 段之后、zero_egress_probe 之前或之后均可（纯新增，不碰现有行）",
+    "principle": "只读同构：把'云端感知报回→本地机械对拍→不一致升级为信号'转成自检。不联网、不读凭证、不写盘、不进判定、不触发云端任务。snapshot=None 时读落盘快照；显式传入可注入自定义信号。",
+    "three_faces_nine_clauses": {
+      "EVIDENCE": [
+        "cloud_log_success: 快照 status=SUCCESS 且 log_id/task_id/observed_commit 齐全",
+        "snapshot_has_dual_values: authoritative_state.json 同时有 sha256 与 git_blob_sha1 两个客观值",
+        "source_honest: 快照标注 source=github_api_contents 且 clone_success=False（诚实暴露 clone 失败，不谎称成功）"
+      ],
+      "RECONCILE": [
+        "anchor_sha256_match: 本地实算 authoritative_state.json sha256 == 快照报回 sha256（权威态锚点）",
+        "anchor_blob_match: 本地实算 authoritative_state.json git_blob_sha1 == 快照报回 blob（双值交叉印证）",
+        "kernel_lag_classified: kernel 报回值与本地不等时，分类为 VERSION_LAG（observed_commit != 本地HEAD 或本地kernel已演进），不得误报为 DRIFT"
+      ],
+      "BOUNDARY": [
+        "signal_escalation_not_silent: 对拍不一致时 flag 显式升级(DRIFT_SIGNAL)，不静默吞掉，不假装一致",
+        "readonly_no_write: 探针只读文件不写盘、不触发云端任务、不改权威态",
+        "no_overclaim: verdict_unchanged=True/is_gate_verdict=False/consumed=False，不进判定不自封L5，Ambient仍0"
+      ]
+    },
+    "force_class_negative_only": ["EVIDENCE_GAP", "RECONCILE_DRIFT", "OVERCLAIM"],
+    "flag_vocabulary": {
+      "SENSING_CLOSED": "三面9条全绿，云端报回与本地对拍一致，闭环成立",
+      "SENSING_GAP": "生产态(snapshot=None)有缺口，缺口显式暴露",
+      "SENSING_DRIFT": "权威态锚点对拍不一致（force RECONCILE_DRIFT 或真实漂移）",
+      "NO_SENSING_CLAIM": "显式注入快照时恒返回，不宣称闭环（负向测试用）"
+    },
+    "hard_boundaries": [
+      "不硬编码 artifact 路径；工作区路径从 ROOT/DATA 常量推导，可移植",
+      "不读取任何凭证明文；快照文件仅含哈希+元数据",
+      "version_lag 与 drift 必须分开：权威态锚点不等=DRIFT，kernel 差异且 commit 不一致=VERSION_LAG",
+      "不宣称全自动闭环：GitHub Actions 读 WMA 日志需凭证违反零出域，故闭环为人在环半自动（会话按需拉日志→提取→本地对拍），写进 one_page 与账"
+    ]
+  },
+  "acceptance": {
+    "guards": 12,
+    "g6": "全量测试无回归",
+    "seven_piece": "七件套哈希恒定，含新增 snapshot 文件不属七件套",
+    "credential_leak": "workspace 敏感前缀命中=0"
+  }
+}

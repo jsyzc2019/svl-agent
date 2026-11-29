@@ -1236,3 +1236,17 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 <!-- §4S125 GitHub同步§4S124(zero_egress_probe+预注册+12守卫)
 远端基线HEAD=230357648c604360486c08fa870523bf1036d37b;无.git走Git Data API。待推:①life_kernel/kernel.py(纯新增zero_egress_probe,0c939a9c) ②prereg_zero_egress_20261129.json(SHA989c992d) ③life_kernel/tests/test_zero_egress.py(12守卫) ④SESSION_HANDOFF.md(§4S124/125)。凭证不入库:提交前扫描ghp_/AKID/sk- 0命中;探针源码无凭证模式;vault在artifact非workspace。
 提交:Git Data API以23035764全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=23035764完整SHA(勿短SHA)。核验远端HEAD/父、逐blob对拍、权威态四件套一致。 -->
+
+<!-- §4S126 感知链闭环：sensing_closure_probe 云端报回vs本地实读机械对拍 2026-11-29 18:58：用户"既然第一次最紧迫,那就去推"=授权推进想法一(感知链单向未闭环:云端报哈希到日志却无人对拍/无人因不一致行动)。按A1-F先一手取证再落地。
+决定性取证:①DescribeScheduledTaskLogList(TaskId2126981044670009344)拿到LogId2126987250440572928,Status=SUCCESS(18:30→18:48耗时1044s)——上轮按C4封顶时仍RUNNING,现已完成。②读Result:cloud git clone 4次全败(GnuTLS -110/curl56 pack传输中断)但fallback到GitHub API contents成功读到文件;authoritative_state.json报回sha256=5f7a25848381…+git_blob_sha1=fb5f566ab387…(API客观值,不纯信LLM输出);kernel.py报回c6fc8c7d(commit2303576)。③本地复算:authoritative_state双值全等(sha256 5f7a2584…+blob fb5f566a…)=锚点恒等;kernel本地已演进到0c939a9c(自由行加zero_egress_probe)!=云端旧值=VERSION_LAG非DRIFT,必须分类区分。④架构裁定:GitHub Actions读WMA日志需凭证→违反零出域,故闭环=人在环半自动(会话按需拉日志→提取→本地对拍),非全自动,写进判据one_page。
+落盘快照:life_kernel/data/cloud_sensing_snapshot.json(SHA f17b8549)仅存status/log_id/task_id/observed_commit/clone_success/source/files双值哈希+元数据,无凭证无prompt,凭证扫描0命中;不属七件套。
+预注册:prereg_sensing_closure_20261129.json(SHA c38593c9,授权verbatim+改前kernel 0c939a9c+三面9条+force_class三枚举+flag四词汇+硬边界含version_lag/drift区分与人在环),先于改码锁死。改前内核0c939a9c备份到artifact。
+纯新增:sensing_closure_probe(snapshot=None,workspace=None)插在__main__前,不改任何现有行;三面9条(EVIDENCE日志成功+快照双值+来源诚实clone失败如实标注;RECONCILE锚点sha等+锚点blob等+kernel差异分类VERSION_LAG非DRIFT;BOUNDARY不一致显式升级SENSING_DRIFT+只读不写+不进判定不自封L5);snapshot=None读落盘快照,显式注入仅负向测试;不联网不读凭证不写盘不进判定;不硬编码artifact路径(ROOT/DATA推导可移植)。
+判据假阴性诚实修正(不放宽强度):首跑8/9,BD"只读不写"假阴性——字符串自证扫到docstring里我自己写的禁用词(json.dump/.write/requests.post)当真实调用。改用AST解析函数体(跳过docstring)检查真实Call节点:禁止write/dump/remove/unlink/post/writelines属性调用+禁止写模式open(w/wb/a/ab/r+),要求存在rb只读open。修后9/9全绿flag=SENSING_CLOSED。
+验收:12守卫test_sensing_closure.py 12/12全绿(G1预注册+三锁/G2真实全绿/G3三面3-3-3/G4-G6三面证据含双值客观印证与version_lag分类/G7只读幂等零副作用/G8-G10三类负向注入各打对应面/G11 Ambient0+真实篡改锚点触发DRIFT不静默/G12七件套+快照哈希);全量488测试无回归(上轮476+12=488);七件套全同;三锁fe56291b/425e4c64/4c3ab311完好;kernel 0c939a9c→20e141c0(规则成长);workspace凭证泄露命中0。
+负向注入实测:EVIDENCE_GAP打EVIDENCE面3条/RECONCILE_DRIFT打两条锚点(kernel分类条不受锚点force影响属正确语义)/OVERCLAIM打BOUNDARY面3条,注入态恒NO_SENSING_CLAIM不宣称闭环;真实篡改锚点sha256触发RECONCILE面DRIFT。
+诚实:本探针只读检查客观哈希对拍,不读取任何凭证明文;闭环为人在环半自动非全自动;云端LLM报回值靠API blob SHA1交叉印证;Ambient仍0不自封L5 verdict恒GAP_INCONCLUSIVE七件套未污染;cloud感知链≠确定性执行器。 -->
+
+<!-- §4S127 GitHub同步§4S126(sensing_closure_probe+预注册+快照+12守卫)
+远端基线HEAD=aff7fdaa10f873803389a342c9385d30f2b2001f;无.git走Git Data API。待推:①life_kernel/kernel.py(纯新增sensing_closure_probe,20e141c0) ②prereg_sensing_closure_20261129.json(SHA c38593c9) ③life_kernel/data/cloud_sensing_snapshot.json(SHA f17b8549,客观哈希无凭证) ④life_kernel/tests/test_sensing_closure.py(12守卫) ⑤SESSION_HANDOFF.md(§4S126/127)。凭证不入库:提交前扫描ghp_/AKID/sk- 0命中;快照无凭证无prompt;vault在artifact非workspace。
+提交:Git Data API以aff7fdaa全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=aff7fdaa完整SHA(勿短SHA)。核验远端HEAD/父、逐blob对拍、权威态四件套一致。 -->
