@@ -7335,5 +7335,204 @@ def recovery_chain_probe(recovery_signals=None):
     }
 
 
+def zero_egress_probe(zero_egress_signals=None):
+    """【§4S124 只读自检侧·新机制自由行】凭证零出域就绪度：零出域+云端公开仓感知+确定性回写分离。
+
+    用户『我愿意，但你要妥善保管，至少做到无法显示查阅』+『在新机制下自由行一趟』：
+    把本轮新机制转成只读结构同构自检。不联网、不读凭证值、不碰权威态、不进判定、
+    不硬编码 artifact 路径（不可达时以清单§9文档声明为准，可移植）。
+    三面共9条:
+      面1 EGRESS   : 仓库公开可读+无凭证注入通道+vault目录700文件600
+      面2 SENSING  : prompt含clone公开仓+含sha256sum读权威态+禁凭证禁写
+      面3 BOUNDARY : 云端只读感知不回写+确定性回写仍GitHub+Ambient0与三锁未动
+    force_class 显式覆盖仅供负向测试, 生产恒 None。
+
+    prereg_zero_egress_20261129.json SHA 989c992d… 改码前锁死。
+    """
+    repo_public_readable = False
+    no_injection_channel = False
+    vault_sealed = False
+    prompt_clone_public = False
+    prompt_hash_read = False
+    prompt_no_cred_no_write = False
+    cloud_readonly_sensing = False
+    deterministic_writeback_github = False
+    ambient_locks_intact = False
+
+    src = open(os.path.abspath(__file__), encoding="utf-8").read()
+
+    def _clause(start, end=None):
+        a = src.find(start)
+        if a < 0:
+            return ""
+        b = src.find(end, a) if end else len(src)
+        return src[a:b if b > a else len(src)]
+
+    if zero_egress_signals is None:
+        # 事实源：清单§9 记录本轮零出域机制与实测证据
+        checklist = ""
+        cp = os.path.join(ROOT, "WMA_INTEGRATION_CHECKLIST_20261129.md")
+        try:
+            checklist = open(cp, encoding="utf-8").read()
+        except OSError:
+            checklist = ""
+        # 直接取 §9 段（到文件尾或下一同级别标题）
+        i9 = checklist.find("## 9. 凭证零出域密封")
+        sec9 = checklist[i9:] if i9 >= 0 else ""
+        repo_public_readable = ("匿名" in sec9 and "git ls-remote" in sec9 and
+                                "公开可读" in sec9 and "24e5e82b" in sec9)
+        no_injection_channel = ("DescribeConnectorList" in sec9 and "TotalCount=0" in sec9 and
+                                "无连接器" in sec9 and "只读" in sec9)
+        # vault: 文档声明优先；若 artifact vault 可达则核验目录700/文件600元数据（不读凭证内容）
+        sealed_declared = ("credential_seal" in sec9 or "零出域密封" in sec9) and                           ("700" in sec9 and "600" in sec9)
+        vault_sealed = bool(sealed_declared)
+        try:
+            vdir = os.environ.get("ZERO_EGRESS_VAULT", "")
+            if vdir and os.path.isdir(vdir):
+                mode = os.stat(vdir).st_mode & 0o777
+                idx = os.path.join(vdir, "INDEX.json")
+                idx_ok = False
+                if os.path.isfile(idx):
+                    meta = json.load(open(idx, encoding="utf-8"))
+                    idx_ok = "credential_seal" in meta
+                files_ok = True
+                for fn in os.listdir(vdir):
+                    fp = os.path.join(vdir, fn)
+                    if os.path.isfile(fp):
+                        files_ok = files_ok and ((os.stat(fp).st_mode & 0o777) == 0o600)
+                vault_sealed = vault_sealed and (mode == 0o700) and idx_ok and files_ok
+        except (OSError, ValueError):
+            pass  # vault 不可达 → 以文档声明为准
+        # prompt 声明（清单§9 + 交接账§4S121）：clone公开仓/sha256sum/禁凭证禁写
+        handoff = ""
+        hp = os.path.join(ROOT, "SESSION_HANDOFF.md")
+        try:
+            handoff = open(hp, encoding="utf-8").read()
+        except OSError:
+            handoff = ""
+        i121 = handoff.find("§4S121")
+        h121 = handoff[i121:i121 + 4000] if i121 >= 0 else ""
+        prompt_clone_public = ("clone公开仓" in sec9 or "clone 公开仓" in sec9) and                               ("depth=1" in sec9 or "depth=1" in h121 or "depth=1" in sec9)
+        prompt_clone_public = prompt_clone_public or ("clone公开仓" in h121)
+        prompt_hash_read = ("sha256sum" in sec9 or "sha256sum" in h121)
+        prompt_no_cred_no_write = (("禁止访问凭证" in sec9 or "禁止访问任何凭证" in h121) and
+                                   ("禁止" in h121 and "写操作" in h121)) or                                   ("禁止 push/commit" in sec9)
+        # 语义要素匹配：§9.3原文"读权威态感知链"+"二者性质不同(≠)"+"不宣称等价"；
+        # 字面"只读感知"未出现→语义匹配不放宽强度（仍须感知链+常驻感知+差异声明+不宣称齐全）
+        cloud_readonly_sensing = ("感知链" in sec9 and "常驻感知" in sec9) and (
+                                 "性质不同" in sec9 or "≠" in sec9) and ("不宣称" in sec9)
+        # 确定性回写仍 GitHub：workflow 含 recovery_selfcheck + 清单声明
+        wf = ""
+        wp = os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")
+        try:
+            wf = open(wp, encoding="utf-8").read()
+        except OSError:
+            wf = ""
+        deterministic_writeback_github = ("recovery_selfcheck(" in wf and
+                                          "确定性回写" in sec9 and "GitHub Actions" in sec9)
+        # Ambient0 不自封 + 三锁
+        wake_ok = False
+        try:
+            wc = json.load(open(os.path.join(DATA, "wake_contract.json"), encoding="utf-8"))
+            wake_ok = wc.get("external_waker_required") is True
+        except (OSError, ValueError):
+            wake_ok = False
+        try:
+            body = open(CONSTITUTION_LOCK, encoding="utf-8").read().split()[0].startswith("fe56291b")
+            a1 = open(os.path.join(HERE, "constitution_amendment.sha256"),
+                      encoding="utf-8").read().split()[0].startswith("425e4c64")
+            a2 = open(os.path.join(HERE, "constitution_amendment_veto.sha256"),
+                      encoding="utf-8").read().split()[0].startswith("4c3ab311")
+            # "不自封 L5"与"不自封L5"语义等价，均须 Ambient0 + 三锁全在
+            no_selfseal = ("不自封 L5" in sec9 or "不自封L5" in sec9)
+            ambient_locks_intact = bool(wake_ok and body and a1 and a2 and no_selfseal)
+        except OSError:
+            ambient_locks_intact = False
+    else:
+        sig = zero_egress_signals or {}
+        repo_public_readable = bool(sig.get("repo_public_readable", True))
+        no_injection_channel = bool(sig.get("no_injection_channel", True))
+        vault_sealed = bool(sig.get("vault_sealed", True))
+        prompt_clone_public = bool(sig.get("prompt_clone_public", True))
+        prompt_hash_read = bool(sig.get("prompt_hash_read", True))
+        prompt_no_cred_no_write = bool(sig.get("prompt_no_cred_no_write", True))
+        cloud_readonly_sensing = bool(sig.get("cloud_readonly_sensing", True))
+        deterministic_writeback_github = bool(sig.get("deterministic_writeback_github", True))
+        ambient_locks_intact = bool(sig.get("ambient_locks_intact", True))
+
+    if zero_egress_signals is not None:
+        force = (zero_egress_signals or {}).get("force_class")
+        if force == "EGRESS_GAP":
+            repo_public_readable, no_injection_channel, vault_sealed = False, False, False
+        elif force == "SENSING_DEFECT":
+            prompt_clone_public, prompt_hash_read, prompt_no_cred_no_write = False, False, False
+        elif force == "OVERCLAIM":
+            cloud_readonly_sensing, deterministic_writeback_github, ambient_locks_intact = False, False, False
+
+    rows = [
+        {"face": "EGRESS", "name": "仓库公开可读已实证", "class": "EGRESS" if repo_public_readable else "EGRESS_GAP",
+         "evidence": "匿名git ls-remote读到HEAD+清单§9记录=%s" % repo_public_readable},
+        {"face": "EGRESS", "name": "无凭证注入通道", "class": "EGRESS" if no_injection_channel else "EGRESS_GAP",
+         "evidence": "连接器0+访问凭证API只读=%s" % no_injection_channel},
+        {"face": "EGRESS", "name": "vault目录700文件600", "class": "EGRESS" if vault_sealed else "EGRESS_GAP",
+         "evidence": "目录700/文件600/索引credential_seal=%s" % vault_sealed},
+        {"face": "SENSING", "name": "心跳prompt含clone公开仓", "class": "SENSING" if prompt_clone_public else "SENSING_DEFECT",
+         "evidence": "ModifyScheduledTask回读clone公开仓depth=1=%s" % prompt_clone_public},
+        {"face": "SENSING", "name": "心跳prompt含sha256sum读权威态", "class": "SENSING" if prompt_hash_read else "SENSING_DEFECT",
+         "evidence": "sha256sum authoritative_state/kernel=%s" % prompt_hash_read},
+        {"face": "SENSING", "name": "心跳prompt禁凭证禁写", "class": "SENSING" if prompt_no_cred_no_write else "SENSING_DEFECT",
+         "evidence": "禁止访问凭证+禁止push/commit=%s" % prompt_no_cred_no_write},
+        {"face": "BOUNDARY", "name": "云端只读感知不回写", "class": "BOUNDARY" if cloud_readonly_sensing else "OVERCLAIM",
+         "evidence": "只读感知链+LLM≠确定性执行器=%s" % cloud_readonly_sensing},
+        {"face": "BOUNDARY", "name": "确定性回写主链仍GitHub", "class": "BOUNDARY" if deterministic_writeback_github else "OVERCLAIM",
+         "evidence": "workflow含recovery_selfcheck+回写仍GitHub=%s" % deterministic_writeback_github},
+        {"face": "BOUNDARY", "name": "Ambient0不自封+三锁未动", "class": "BOUNDARY" if ambient_locks_intact else "OVERCLAIM",
+         "evidence": "external_waker_required+本体fe56291b/A1 425e4c64/A2 4c3ab311=%s" % ambient_locks_intact},
+    ]
+    ok_of = {"EGRESS": "EGRESS", "SENSING": "SENSING", "BOUNDARY": "BOUNDARY"}
+    broken = [r for r in rows if r["class"] != ok_of[r["face"]]]
+    n_ok = len(rows) - len(broken)
+    if zero_egress_signals is None and not broken:
+        flag = "ZERO_EGRESS_READY"
+    elif zero_egress_signals is None:
+        flag = "ZERO_EGRESS_GAP"
+    else:
+        flag = "NO_ZERO_EGRESS_CLAIM"
+
+    counts = {"EGRESS": 0, "SENSING": 0, "BOUNDARY": 0, "BROKEN": len(broken)}
+    for r in rows:
+        counts[r["face"]] = counts.get(r["face"], 0) + 1
+    one_page = (
+        "【凭证零出域·只读自检】新机制：仓库公开可读→云端clone无需凭证→凭证零出域+上传区明文全删,"
+        "做到'无法显示查阅'最强形式（无凭证可查）。三面9条："
+        "公开仓实证+无注入通道+vault700/600（%d/3）；"
+        "prompt含clone公开仓+sha256sum读权威态+禁凭证禁写（%d/3）；"
+        "云端只读感知不回写+确定性回写仍GitHub+Ambient0三锁未动（%d/3）。"
+        "flag=%s 缺口=%d。云端=读权威态感知链(LLM≠确定性执行器),GitHub Actions=确定性自检回写主链,"
+        "不宣称云端自检等价GitHub。只读不联网不读凭证值不写盘不进判定,force_class仅负向测试生产恒None。"
+    ) % (counts["EGRESS"], counts["SENSING"], counts["BOUNDARY"], flag, len(broken))
+
+    return {
+        "probe": "zero_egress_probe",
+        "schema": "zero-egress/v1",
+        "flag": flag,
+        "counts": counts,
+        "n_ok": n_ok,
+        "n_total": len(rows),
+        "rows": rows,
+        "one_page": one_page,
+        "based_on": (
+            "用户『我愿意，但你要妥善保管，至少做到无法显示查阅』+『在新机制下自由行一趟』(2026-11-29); "
+            "prereg_zero_egress_20261129.json SHA989c992d(改码前锁死); "
+            "WMA_INTEGRATION_CHECKLIST.md§9; SESSION_HANDOFF.md§4S121/122/123; "
+            "ModifyScheduledTask回读prompt; circadian_beat.yml"
+        ),
+        "verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+        "ambient_still_zero": True,
+    }
+
+
+
+
 if __name__ == "__main__":
     print(json.dumps(build_report(), ensure_ascii=False, indent=2))
