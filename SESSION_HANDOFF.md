@@ -1208,3 +1208,17 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 待推:①WMA_INTEGRATION_CHECKLIST_20261129.md(§8两原则机制化) ②SESSION_HANDOFF.md(§4S119/120)。凭证不入库:提交前扫描三把凭证值在待推文件0命中;临时脚本已清理;vault在artifact非workspace。资源ID非凭证。
 提交:Git Data API以85c77283全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=85c77283完整SHA。token从/root/uploads源重建到artifact临时600,仅header,推完即删。
 核验:远端HEAD/父、逐blob对拍(大tree IncompleteRead则单blob接口或C4封顶)、权威态四件套远端本地一致。 -->
+
+<!-- §4S121 凭证零出域密封 + 云端心跳升级为权威态感知 2026-11-29 18:34：用户"我愿意,但你要妥善保管,至少做到无法显示查阅"=授权云端为主链(上一轮写死前置:注入私有仓读凭证)+附加硬约束凭证不可查阅。按A1-F先实测再落地。
+决定性事实探测(全脱敏):①匿名禁credential helper的git ls-remote https://github.com/jsyzc2019/svl-agent.git HEAD=24e5e82b成功→仓库公开可读,云端clone无需任何token→凭证出域前提消失。②DescribeConnectorList HTTP200 TotalCount0(无连接器);访问凭证OpenAPI仅只读DescribeUserAccessToken(换发OneID短期token,非注入自定义凭证);凭证新建/绑定仅控制台人工操作→无可API盲注入通道,明文塞prompt/配置会被DescribeAgent回读违反约束。③WMA官方凭证机制(加密存储+网关换发短期令牌+Agent不持长期密钥)设计上符合不可查阅但不覆盖沙箱git clone私有仓用途。
+用户裁定:AskUserQuestion三选项,用户选"零出域+删明文(推荐)"=凭证不注入云端+删上传区明文+仅留vault+云端clone公开仓升主链。
+执行(零出域密封):github token收进vault/github-pat.cred(600)后删上传区两份明文;deepseek/openrouter各两份明文收进vault/deepseek-api.cred(sha12 80a357a35b54)/vault/openrouter-api.cred(sha12 47d88d9e3599)后删;tencent-api.txt+tencent-SecretKey.csv上传明文删(vault已有副本)。INDEX.json加credential_seal段(策略/各sha12/删除清单/时间)并收紧到600。vault目录700文件600。全盘(workspace+uploads+artifact排除vault)扫描ghp_/AKID/sk-前缀命中=0。上传区仅剩脱敏CREDENTIALS_MANIFEST.md(0明文命中)+会话文档。
+云端升级:DescribeScheduledTask读原prompt(63字符)确认无凭证;改前PRECHECK==OLD通过;ModifyScheduledTask把AgentConfig.Prompt改为权威态感知模式(clone公开仓depth=1+sha256sum authoritative_state.json/kernel.py+报告哈希+禁止写操作/禁止访问凭证/不自封L5/确定性回写仍GitHub Actions),保留AgentId/Model;HTTP200+RequestId,回读POSTCHECK==NEW,5守卫(禁止访问任何凭证/禁止push/权威态感知/只读感知/GitHub Actions)全True。可回滚:原文已留档,改回即恢复。
+实测C4封顶:TriggerScheduledTask(LogId2126987250440572928,OverridePrompt只读clone+hash探测)两次轮询(间隔70s+60s)仍RUNNING,与§4S119误触发同样现象,不反复轮询如实封顶;clone探测未完成不影响已拿到的核心事实(仓库公开可读+prompt升级回读确认)。
+诚实边界:Ambient仍0,不自封L5;云端判为读权威态感知链,GitHub Actions仍确定性自检回写主链(LLM Agent≠确定性执行器,两者性质不同,不宣称云端自检等价GitHub确定性);verdict恒GAP_INCONCLUSIVE;七件套动手前后一致(kernel c6fc8c7d/authoritative_state 5f7a2584/constitution fe56291b/veto 4c3ab311)。本轮无kernel/测试改动(纯凭证保管+云端配置+文档)。GitHub见§4S122。 -->
+
+<!-- §4S122 GitHub同步§4S121(凭证零出域密封+云端心跳升权威态感知,Git Data API通道)
+远端基线HEAD=24e5e82bca0d86792090f5e422e99b8186c908b3(§4S119-120);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①SESSION_HANDOFF.md(§4S121/122)。凭证不入库:提交前扫描ghp_/AKID/sk-/新配对SecretId在待推文件0命中;vault在artifact非workspace;上传区明文已删。资源ID非凭证可入账。token源=vault/github-pat.cred(600,上传区源已删)。
+提交:Git Data API以24e5e82b全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=24e5e82b完整SHA(勿用短SHA,历史422)。token仅header,推完即删临时脚本。
+核验:远端HEAD/父、逐blob对拍、权威态四件套远端本地一致。 -->
