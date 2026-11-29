@@ -1366,3 +1366,10 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=5b4c43386762bd51a73ded5f582c8de41ee4c55a(§4S144/145已推,匿名API确认);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①AI_AGENT_2026_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S146/147)。凭证不入库:提交前扫描札记敏感前缀0命中。
 提交:Git Data API以5b4c4338全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=5b4c4338完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
+
+<!-- §4S148 §4S147同步核验实录 2026-11-29 22:16：已推commit ab0f3d026dd9bdd37b2ff2fa87e16c21e49e8865(父=5b4c4338完整SHA),远端HEAD=ab0f3d02与期望一致,NEW_TREE=dde117aa,TREE_ITEMS=2416。
+推送后首轮核验脚本拉全量tree遇IncompleteRead(473139B/600443B,历史已知大响应中断),非推送失败——REF已在首脚本UPDATED成功。改独立核验脚本带重试(4-5次)重跑,EXIT=0。
+核验结果:HEAD=ab0f3d02 MATCH=True;PARENT=5b4c4338 MATCH=True;MSG=§4S146/147一致。两待推文件逐blob对拍:AI_AGENT札记remote=ab3b52a8=local,SESSION_HANDOFF remote=d755bd6e=local,均OK=True。全量远端blob本地对拍:CHECKED=2190/MISMATCH=2/MISSING=1。
+三处差异如实记录不掩盖:life_kernel/data/base_beat_log.jsonl与circadian_log.jsonl(本地修改时间均2026-11-28 07:32,远端blob≠本地blob)、recovery_selfcheck_log.jsonl(本地不存在)。定性=早期心跳/节律/自检运行日志,mtime早于本轮一天多,grep全仓life_kernel/tests/svagent的.py零引用,非权威态七件套,本轮纯研究零代码从未触碰;差异在推送前基线树5b4c4338中已存在,非本轮造成,不影响本轮提交完整性(待推2文件+权威态四件套全对拍一致)。
+权威态四件套远端vs本地git-blob对拍一致:constitution.json远端90ac48d6/inbound_inbox.jsonl ce48a3c6/authoritative_state.py a4417b1b4d/constitution.sha256 0c2c0132均在远端树且本地同sha1,无mismatch。本地权威态哈希复核:constitution fe56291b(本体锁)/constitution.sha256 2ad148c7/inbound_inbox 8806b248/veto锁4c3ab311四件套完好;kernel仍aadcadf93448。
+诚实边界:本轮verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5/七件套未污染;三处日志差异客观存在但不属权威态、非本轮引入,不假设其成因(可能是历史某轮本地运行写日志未同步,未取证不臆断)。两临时脚本(sync_s146/verify_s146)推后即删,token仅header未回显未落盘。 -->
