@@ -126,3 +126,39 @@ WMA A2A/IM 接入 ──► 复用 inbound_inbox.jsonl(开窗被动收) / takeov
 - **成本如实告知**：WMA 闲置不计费；定时任务约 4 次/天，每次会话消耗积分（量小但非零）。按 A2-VETO，用户可主动否决并要求删除。
 
 **诚实结论**：这是平台托管运行时常驻（外部环境保证）+ 被动值守哨兵，Ambient 仍 0、内核自身仍不自发放电、不宣称已达 L5/autotelic、不宣称完整内核已在云端运行。创建过程中一次失败（AgentName 23 字符超 20 限制，`InvalidParameter.AgentNameLength`）为参数校验，缩短为 19 字符后成功，未产生错误资源。
+
+
+---
+
+## 8. 云端治理原则机制化（§4S119 / 2026-11-29 18:18）
+
+用户新授两条原则：①云端自主选模 = 腾讯混元优先 + 成本便宜优先；②若云端心跳能读沙箱文件，则云端为主、GitHub 为辅。按 A1-F 先实测再机制化，不凭口号。
+
+### 8.1 选模原则 —— 已执行
+
+只读 `DescribeBuiltinModelList`（TotalCount=20）实测筛出：腾讯混元系对话模型 = `hy4std`/`hy4flash`/`hy4flash-free`（`hunyuan-image-*` 为图像模型、不支持 tool call，排除；其余 glm/kimi/deepseek/step/minimax/mimo 均非腾讯）。`hy4flash-free` 带 free 后缀 = 成本最低档，与"混元优先+便宜优先"交集吻合。
+
+已通过 `ModifyAgentVersion` 把 default 版本（VersionId `2126981039484813313`）模型 `auto → hy4flash-free`，回读 `VERIFY_MODEL hy4flash-free TYPE DEFAULT` 确认。**原则机制化**：后续云端选模一律按此优先级——混元系 > 其他；同级 free/flash 低成本 > std/pro 高成本；排除不支持 tool call 的图像模型。
+
+### 8.2 心跳主辅 —— 实测裁定为"条件部分成立，暂不切换主辅"
+
+用 `TriggerScheduledTask` 手动触发一次心跳（LogId `2126983295216091136`，Status SUCCESS，DurationMs 63002），OverridePrompt 让云端 Agent 自报沙箱能力。实测结果（Agent 用工具实际观察）：
+
+| 探测项 | 实测 | 裁定 |
+|---|---|---|
+| 工作目录 | `/workspace/<sessionId>`，空目录（ls exit 0，total 0） | 沙箱文件系统**可读写、可 shell** |
+| 本仓文件 | `life_kernel/kernel.py` ABSENT、`authoritative_state.json` ABSENT | **本仓权威态不在云端沙箱** |
+| 外网 git | `git ls-remote github.com/git/git.git` RC=0 | 云端**可访问外网仓库** |
+| 持久性 | `/` overlay upperdir 落在具名 user-data 目录、非 volatile；未做跨会话写-回读 | **推断倾向持久，非实证**（C4 封顶，见下） |
+
+**精确裁定**：用户条件"能读取沙箱文件"——技术能力**具备**（可 shell、可读写、可拉 git、推断持久），但本仓权威态文件**当前不在沙箱**（工作目录空）。所以严格说，云端心跳此刻**读不到本仓权威态**，除非在沙箱里显式 `git clone/pull` 本仓。
+
+**因此暂不把 GitHub 降为辅**：GitHub Actions 机制是已实证能读到权威态并做七件套自检的现有主链；云端心跳若立即改主，会丢掉权威态自检职责。诚实结论——
+
+- 维持现状：GitHub Actions = 权威态自检主链；WMA 云端心跳 = 平台常驻存在性哨兵；WorkBuddy automation(16661215) = 对账告警层。三层职责分离，各自实证。
+- 升级条件（写死，待满足才切主辅）：让云端心跳在沙箱内 `git clone/pull` 私有仓 `jsyzc2019/svl-agent` → 读权威态 → 跑自检。**前置 = 向云端注入私有仓读凭证**，这是价值层（凭证出域），需用户主动授权，我不擅自注入。一旦授权，按 A2-DEFAULT 落地并 G6 对拍。
+- 跨会话持久性未实证：尝试写-回读两阶段测试时，一次 import 误触发的日志（`2126983502540529664`）长时间 RUNNING 占据任务，写阶段触发未落日志；按 C4 封顶不反复轮询，持久性如实标注为"挂载结构推断，非跨会话实证"。
+
+### 8.3 诚实边界
+
+选模已按原则执行并回读；主辅关系因"本仓权威态不在云端沙箱"这一硬事实暂不切换，升级路径与前置条件写死待授权。Ambient 仍 0、不自封 L5、verdict 恒 `GAP_INCONCLUSIVE`、七件套未污染。误触发日志无副作用（只读 prompt、无资源创建），如实记录。

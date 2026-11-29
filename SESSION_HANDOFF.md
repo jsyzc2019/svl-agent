@@ -1195,3 +1195,16 @@ Ambient语义不变:WMA 7x24=平台托管运行时常驻(外部环境保证),内
 待推:①WMA_INTEGRATION_CHECKLIST_20261129.md(§7云端常驻载体) ②prereg_wma_alwayson_20261129.json(SHA90b9715a) ③SESSION_HANDOFF.md(§4S117/118)。凭证不入库:提交前扫描三把凭证值在待推文件0命中;探测/创建脚本在artifact非workspace;vault在artifact。资源ID非凭证可入账。
 提交:Git Data API以5be0893a全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=5be0893a完整SHA(勿用短SHA,历史422)。token从/root/uploads源重建到artifact临时600,仅header,推完即删。
 核验:远端HEAD/父、逐blob git-sha1对拍(大tree IncompleteRead则单blob接口或C4封顶)、权威态四件套远端本地一致。 -->
+
+<!-- §4S119 云端治理两原则机制化:选模(混元优先+便宜优先)已执行+心跳主辅实测裁定 2026-11-29 18:18：用户"云端自主选择模型原则为腾讯家混元优先成本便宜优先;此外如果心跳机制在云端能读取沙箱文件,建议云端为主Github为辅"。按A1-F先实测再机制化。
+选模:只读DescribeBuiltinModelList(TotalCount20)筛出混元系对话模型hy4std/hy4flash/hy4flash-free(hunyuan-image-*图像模型不支持tool call排除;其余glm/kimi/deepseek/step/minimax/mimo非腾讯)。hy4flash-free带free后缀成本最低=两原则交集。ModifyAgentVersion把default版本(VersionId2126981039484813313)Model auto→hy4flash-free,回读VERIFY_MODEL hy4flash-free TYPE DEFAULT确认。原则机制化:混元>其他,同级free/flash>std/pro,排除图像模型。
+心跳主辅实测:TriggerScheduledTask手动触发心跳(LogId2126983295216091136 Status SUCCESS DurationMs63002)OverridePrompt让云端Agent自报沙箱能力。结果:工作目录/workspace/<sessionId>空目录(可shell可读写ls exit0);本仓文件kernel.py/authoritative_state.json均ABSENT;外网git ls-remote github.com/git/git.git RC=0可达;持久性=overlay upperdir落具名user-data非volatile但无跨会话写回读实证。
+裁定:用户条件"能读沙箱文件"技术能力具备(可shell/读写/拉git/推断持久)但本仓权威态当前不在沙箱(工作目录空)→云端心跳此刻读不到权威态除非显式git clone私有仓。故暂不降GitHub为辅(GitHub Actions已实证能读权威态做七件套自检是现有主链,立即改主会丢自检职责)。维持三层职责分离:GitHub Actions=权威态自检主链/WMA云端心跳=平台常驻存在性哨兵/WorkBuddy automation16661215=对账告警层。升级条件写死:云端心跳沙箱内git clone/pull私有仓→读权威态→跑自检,前置=向云端注入私有仓读凭证(价值层凭证出域,需用户主动授权不擅自注入),授权后按A2-DEFAULT落地+G6。
+C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日志(2126983502540529664,因tc3_sandbox_probe.py顶层无__main__保护被import执行,只读prompt无副作用无资源创建)长时间RUNNING占据任务,写阶段触发未落日志;不反复轮询,持久性如实标注"挂载结构推断非跨会话实证"。所有临时TC3脚本已清理(不含凭证值)。
+诚实:选模已执行回读;主辅因硬事实暂不切换,升级路径待授权。Ambient0不自封L5 verdict恒GAP_INCONCLUSIVE七件套未污染。GitHub见§4S120。 -->
+
+<!-- §4S120 GitHub同步§4S119(选模原则执行+心跳主辅实测裁定)
+远端基线HEAD=85c77283e20d(§4S117-118);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①WMA_INTEGRATION_CHECKLIST_20261129.md(§8两原则机制化) ②SESSION_HANDOFF.md(§4S119/120)。凭证不入库:提交前扫描三把凭证值在待推文件0命中;临时脚本已清理;vault在artifact非workspace。资源ID非凭证。
+提交:Git Data API以85c77283全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=85c77283完整SHA。token从/root/uploads源重建到artifact临时600,仅header,推完即删。
+核验:远端HEAD/父、逐blob对拍(大tree IncompleteRead则单blob接口或C4封顶)、权威态四件套远端本地一致。 -->
