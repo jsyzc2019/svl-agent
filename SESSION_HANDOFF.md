@@ -1318,3 +1318,15 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=d135a19fe8661c52e2887713bc72dc54e9235c5b;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①MLS_BENCH_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S138/139)。凭证不入库:提交前扫描札记敏感前缀0命中。
 提交:Git Data API以d135a19f全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=d135a19f完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
+
+<!-- §4S140 用户指定两篇微信文章阅读札记(纯研究零代码) 2026-11-29 21:10：用户『请继续阅读 https://mp.weixin.qq.com/s/P9m32a4m-AM6aqARVeEjjw + https://mp.weixin.qq.com/s/p02pj5n-Fi2iN1Ob6F-MhQ』。
+篇一=公众号「深度学习与NLP」《RSI大突破,超过Qwen！RSI式闭环预训练技术公开》(2026-11-29)解读一手论文arXiv:2611.10719《No Second Run: Does RSI Stop at Frontier Pre-training?》(SII&Xinxu AI/GAIR-NLP,2026-11-07提交);已WebFetch回源arXiv abs+HTML一手坐实:RSI从后训练进前沿预训练,大循环拆三类六条小闭环(调试/潜力/经验到指标),递归发生在组织记忆;801-30B-A3B MoE从零11.8T tokens/3个月;130+代码版本/106超参/1053数据子集,约1月5项跨栈诊断,同1T预算22项均分47.78→51.96→56.83(数据与配方同变不可归因单一修复);26万PR→22万可执行任务→200万轨迹→保留110万(>100B tokens,防下载答案/篡改测试/读参考补丁);基座13项均分73.13(次Qwen3.5-35B-A3B76.67,高Qwen3-30B66.16),四项agentic58.43/KernelBench77.60;自我刹车=仅6.33B轻量SFT无RL、对手多完整后训练非同条件、单项目无多种子、模型是副产品方法论是主角、非AI脱离人类无限自升级。
+篇二=公众号「人工智能AI视界/磐创AI」《Claude-BugHunter:83个Skill,让AI找漏洞有证据、能复查》(2026-11-22)解读GitHub elementalsouls/Claude-BugHunter(Sachin Sharma),作者明确未运行实测;核心=triage-validation:未登录收"参数格式错误"不能推断无认证(可能先查格式再查身份,前层拦截≠后层缺失),约束"AI提出怀疑下一句问证据是什么";83Skill+15命令,681模式433有独立引用;诚实标注1.7万Star=关注度非成绩/示意记录非运行成绩/资料丰富≠判断正确/知识层可移植≠各环境同命令。
+结构对照(方法层不声称能力):篇一三类confound(配方同变/非同条件/无多种子)逐条命中本仓§91 rsi_claim_audit_honesty(product/process分离+循环可重复+同起点匹配预算消融+未选择任务评估+三类confound)=门禁先见之明的事后背书;组织记忆↔SESSION_HANDOFF落账+预注册+G6对拍账;人掌握修复批准权↔本仓价值层更激进(机械证据自动放行);可执行可验证轨迹↔criterion_origin_honesty。篇二具体错误信息撑不起结论↔verification_boundary_honesty(绿灯只证明一件事);证据是什么↔criterion_origin_honesty;不成立就修正结论↔V10+conclusion_evidence双轴;Star/示意记录非成绩↔KB-RSI07折价。
+诚实裁定:来源分级篇一S1一手(abs+HTML已回源,分数多篇二手交叉)/篇二S2文档研究(未运行实测);两篇均无新可机械落地缺口——confound三条恰好逐条命中本仓已编译门禁,属事后背书;用户仅要求继续阅读,KB-META01/§76禁造玩具牙,无独立拦截面不编译门禁不入编号表;两篇自我设限与本仓守界一致。
+零副作用:纯研究零代码零内核改动,kernel仍aadcadf93448/七件套全同/verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5。合并札记RSI_BUGHUNTER_READNOTE_20261129.html凭证扫描0命中。GitHub见§4S141。 -->
+
+<!-- §4S141 GitHub同步§4S140(两篇合并阅读札记,Git Data API通道)
+远端基线HEAD=cf133d3e9c5d57f97126e0604d2b47990885f8bd;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①RSI_BUGHUNTER_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S140/141)。凭证不入库:提交前扫描札记敏感前缀0命中。
+提交:Git Data API以cf133d3e全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=cf133d3e完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->

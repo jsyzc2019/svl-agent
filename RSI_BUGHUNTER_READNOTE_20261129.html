@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>RSI 闭环预训练 + Claude-BugHunter · 阅读札记</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:960px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:21px;border-bottom:3px solid #c0392b;padding-bottom:10px}
+h2{font-size:16px;margin-top:30px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+h3{font-size:14px;margin-top:20px;color:#34495e}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.ok{color:#c0392b;font-weight:700}.small{font-size:12px;color:#666}
+.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;border-radius:3px;font-size:12px}
+.x{color:#888}
+blockquote{border-left:3px solid #ccc;margin:10px 0;padding:4px 14px;color:#555;font-size:13px}
+</style>
+</head>
+<body>
+<h1>RSI 闭环预训练 + Claude-BugHunter · 阅读札记（两篇）</h1>
+<p class="small">2026-11-29 · 两篇均按同格式处置：结构化对照 + 诚实来源分级 + 裁定不擅动 · 无新可落地缺口</p>
+
+<h2>第一篇 · RSI 闭环预训练（801-30B-A3B）</h2>
+<p class="small">公众号「深度学习与NLP」《RSI大突破，超过Qwen！RSI式闭环预训练技术公开》（2026-11-29）· 论文 <b>arXiv:2611.10719</b>《No Second Run: Does RSI Stop at Frontier Pre-training?》（SII &amp; Xinxu AI / GAIR-NLP，2026-11-07 提交）· <b>一手已回源 abs+HTML</b></p>
+<h3>文章骨架</h3>
+<p>把递归自我改进（RSI）从后训练推进到<b>前沿预训练</b>：一次完整训练数十万 GPU 小时、无法重跑，目标是给后训练留下潜力而非榜单分数，要改进的是<b>由智能体/研究人员/数据管线/训练设施组成的生产系统</b>。解法是把不可闭合的大循环拆成<b>三类六条小闭环</b>：调试闭环（基础设施/数据）、潜力闭环（Tiny-SFT/学习能力/多协议评测）、经验到指标闭环（分类器/站点发现/爬虫覆盖）。六条共享上下文基础设施，失败原因也保存——<b>递归发生在组织记忆里</b>。</p>
+<table>
+<tr><th>关键事实</th><th>数值</th></tr>
+<tr><td>训练规模</td><td>30B-A3B MoE，从零 11.8T tokens / 3 个月</td></tr>
+<tr><td>诊断搜索范围</td><td>130+ 基础设施代码版本、106 超参字段、1053 数据子集；约 1 个月完成 5 项跨栈诊断</td></tr>
+<tr><td>同 1T token 预算 22 项基准均分</td><td>47.78 → 51.96 → 56.83（论文声明数据与配方同时变化，<b>不能归因单一修复</b>）</td></tr>
+<tr><td>智能体数据</td><td>26 万原始 PR → 22 万可执行任务 → 约 200 万轨迹 → 验证保留 110 万条（&gt;100B tokens）；关键=生成<b>可执行可验证</b>轨迹，防下载答案/篡改测试/读参考补丁</td></tr>
+<tr><td>基座 13 项均分</td><td>73.13（次于更大 Qwen3.5-35B-A3B 76.67，高于 Qwen3-30B-A3B 66.16）；四项 agentic 均分 58.43、KernelBench 77.60</td></tr>
+</table>
+<p><b>论文的自我刹车（最关键）：</b>801 仅 6.33B tokens 轻量 SFT、<b>无 RL</b>，对手多是完整后训练模型，<b>不是同条件对决</b>；单项目、Tiny-SFT 无多种子重复，相邻检查点小差距需谨慎。"RSI 第一次以工程化小闭环进入完整预训练，<b>而不是 AI 已能脱离人类无限自我升级</b>。模型是副产品，方法论才是主角。"</p>
+
+<h3>与本仓结构同构（方法层，不声称能力）</h3>
+<table>
+<tr><th>论文事实 / 主张</th><th>本仓对应</th><th>判定</th></tr>
+<tr><td>数据与配方同时变化→增益不可归因单一修复</td><td><span class="code">rsi_claim_audit_honesty</span>（§91）：confound 控制、改进者 gain 同起点匹配预算消融</td><td class="ok">门禁已覆盖</td></tr>
+<tr><td>6.33B SFT 无 RL vs 完整后训练模型，非同条件</td><td>同门禁：product/process 分离、未选择任务评估、循环可重复性</td><td class="ok">门禁已覆盖</td></tr>
+<tr><td>单项目、无多种子重复，小差距谨慎</td><td>同门禁 + 全口径诚实（GAP_INCONCLUSIVE / 不宣布达标）</td><td class="ok">门禁已覆盖</td></tr>
+<tr><td>递归发生在组织记忆、失败原因保存</td><td>SESSION_HANDOFF 落账 + pre-registration + G6 对拍账（跨会话可回放）</td><td class="ok">方法层同构</td></tr>
+<tr><td>人掌握排查优先级与修复批准权</td><td>价值层宪法：机械证据自动放行，人保留删仓/否决（本仓更激进）</td><td class="ok">立场可对照</td></tr>
+<tr><td>可执行可验证轨迹、防篡改测试</td><td>判据来源诚实（<span class="code">criterion_origin_honesty</span>）+ 证据先于总结</td><td class="ok">方法层同构</td></tr>
+</table>
+
+<h2>第二篇 · Claude-BugHunter（83 个 Skill）</h2>
+<p class="small">公众号「人工智能AI视界 / 磐创AI」《Claude-BugHunter：83个Skill，让AI找漏洞有证据、能复查》（2026-11-22）· 项目 GitHub <span class="code">elementalsouls/Claude-BugHunter</span>（Sachin Sharma）· 作者明确"本文为文档与实现研究，未实际运行安全测试"</p>
+<h3>文章骨架</h3>
+<p>给 AI 编程助手的一组安全研究工作流：范围→收集→分析测试→验证→报告，阶段可相互返回。83 个 Skill + 15 斜杠命令；README 称整理 681 项披露漏洞模式（433 项有独立引用）。最值得借鉴的是 <span class="code">triage-validation</span> 的约束：</p>
+<blockquote>未登录请求收到"参数格式错误"→ AI 推断"请求已进入业务逻辑、可能没有身份认证"。但系统完全可能<b>先检查参数格式、再检查身份</b>；被前一层拦住，不能证明后一层不存在。<b>一条很具体的错误信息，仍可能支撑不了一个安全结论。</b></blockquote>
+<p>作者判断：相比技能数量，更值得借鉴的是它对"什么时候可以下结论"的约束——"<b>AI 提出一个怀疑之后，下一句话应该是：证据是什么？</b>"。并诚实标注：1.7 万 Star 是关注度非成绩；快速上手对话是标注的"示意记录"非运行成绩；资料丰富≠判断正确；知识层可移植不代表各环境支持同样命令。</p>
+
+<h3>与本仓结构同构（方法层，不声称能力）</h3>
+<table>
+<tr><th>文章洞见</th><th>本仓对应</th><th>判定</th></tr>
+<tr><td>具体错误信息支撑不了安全结论（前层拦截≠后层缺失）</td><td><span class="code">verification_boundary_honesty</span>（V24）：绿灯只证明一件事、标准事前、证据先于总结</td><td class="ok">门禁已覆盖</td></tr>
+<tr><td>下一句话问"证据是什么"</td><td><span class="code">criterion_origin_honesty</span>（V25）：自生成冒充外部锚、自审冒充独立评审</td><td class="ok">门禁已覆盖</td></tr>
+<tr><td>确认不成立就修正结论，不先写严重报告</td><td>V10 单一指标达标≠目标达成；conclusion_evidence 结论×证据双轴（V9）</td><td class="ok">门禁已覆盖</td></tr>
+<tr><td>假设与证据分开、复现条件整理</td><td>全仓预注册 + 三面 9 条 rows 证据格 + 只诊断不进判定</td><td class="ok">方法层同构</td></tr>
+<tr><td>Star/示意记录/资料量都不是成绩</td><td>self-reported 折价（KB-RSI07）、提出能力≠真能控制</td><td class="ok">本仓更严</td></tr>
+</table>
+
+<h2>三、诚实边界与裁定</h2>
+<p><b>来源分级：</b>第一篇论文 <b>S1 一手</b>（arXiv:2611.10719 abs+HTML 已回源，三类闭环/组织记忆/自我刹车逐字坐实；具体分数由多篇二手交叉印证）；第二篇 <b>S2 文档研究</b>（作者明确未运行实测，Star 与示意记录非成绩，不采信为效果证据）。</p>
+<p><b>裁定：两篇均无新的可机械落地缺口。</b></p>
+<ul>
+<li>第一篇论文自我披露的三类 confound（配方同变/非同条件/无多种子）<b>恰好逐条命中本仓 §91 已编译的 <span class="code">rsi_claim_audit_honesty</span> 门禁</b>——这是本仓门禁先见之明的<strong>事后背书</strong>，不是新缺口。"递归在组织记忆里"与本仓落账/预注册/对拍账同构，属方法共鸣。</li>
+<li>第二篇"证据是什么"的约束命中的是 <span class="code">verification_boundary_honesty</span> / <span class="code">criterion_origin_honesty</span>，本仓早已机制化。用户仅要求"继续阅读"，纪律明确<b>不为宏大叙事造玩具牙</b>（KB-META01/§76），没有独立拦截面就不编译门禁、不入编号表。</li>
+<li>两篇都自我设限（非同条件对决 / 未运行实测），与本仓"只判声明诚实、不承诺系统真有效"的守界一致，是诚实纪律的外部印证而非能力宣称。</li>
+</ul>
+<p><b>零副作用：</b>纯研究、零代码、零内核改动。kernel 仍 <span class="code">aadcadf93448</span>、七件套全同、verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 仍 0、不自封 L5。</p>
+<p class="small">与 §4S134/136/138 同格式处置。本批两篇：一篇 S1 一手论文（已回源）、一篇 S2 文档研究，均裁定不擅动。</p>
+</body>
+</html>
