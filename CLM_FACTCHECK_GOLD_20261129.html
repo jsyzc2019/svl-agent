@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>Context Language Models 精研报告</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:940px;margin:36px auto;color:#1a1a1a;line-height:1.7;padding:0 20px}
+h1{font-size:22px;border-bottom:3px solid #c0392b;padding-bottom:10px}
+h2{font-size:16px;margin-top:26px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.ok{color:#c0392b;font-weight:700}.tag{display:inline-block;background:#eef;font-size:12px;padding:2px 8px;border-radius:4px;margin-right:6px}
+.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;border-radius:3px;font-size:12px}
+.small{font-size:12px;color:#666}
+blockquote{border-left:3px solid #ccc;margin:8px 0;padding:4px 14px;color:#555;font-size:13px}
+</style></head><body>
+<h1>Context Language Models 精研报告 <span class="code">arXiv:2609.37725v1</span></h1>
+<p class="small">2026-11-29 · 用户「请深入研究」· 完整精研流程：一手回源→预注册→12 逐字锚点→门禁编译→活体+测试+AST 自审→全量→入编号表 · 只诊断声明诚实，不承诺系统真有效</p>
+
+<h2>一、回源核对与来源分级</h2>
+<p>公众号「专知」解读文（2026-11-29）题称<b>「ICLR2027 投稿满分论文」</b>——这是 <b>S2 二手声称</b>：OpenReview 页（U1ObEVC4A7）被浏览器验证墙拦截，评分/满分状态<b>未独立核实，不采信为证据</b>。论文本体为 <b>S1 一手</b>：<span class="code">arXiv:2609.37725v1</span>（Rulin Shao 等，UW / Meta SI Labs / MIT / Trillium Labs，2026-09-29），abs + HTML 全文已回源锁 SHA <span class="code">3021dd4b</span>。所有数字与机制逐字落在一手，二次解读不引入新事实。</p>
+
+<h2>二、核心机制（12 逐字锚点全部命中）</h2>
+<table><tr><th>机制</th><th>一手原文锚点</th></tr>
+<tr><td>上下文即文件</td><td>treating the context as a file and allowing the model to make unrestricted updates to this file；<span class="code">c_{t+1}=f^CLM_θ(c_t)</span>（HTML alttext）</td></tr>
+<tr><td>成本度量</td><td>prefix-reuse FLOPs, which capture the trajectory-wide inference costs of decoding, prefilling, and re-prefilling</td></tr>
+<tr><td>缓存旧状态 ≠ 等价重算</td><td>Surviving suffix tokens thus retain <b>stale cache states that encode the previous prefix</b>, which can even be beneficial in some cases；abstract 只称 <b>empirically preserving task performance</b>（经验保持 ≠ 形式保证）</td></tr>
+<tr><td>成功门槛效率奖励</td><td>success-gated efficiency advantage that further rewards successful trajectories with lower prefix-reuse FLOPs；<b>When there are fewer than two successful trajectories in a group, we set A=0</b>；奖励删量会 reward-hack（丢弃重要信息/损害前缀复用）</td></tr>
+<tr><td>注入跨轮持久</td><td>Editable context can become another channel through which <b>prompt injections or self-generated instructions persist across turns</b>；develop defenses 列为 <b>future work</b>（识别风险，未给完整防御）</td></tr>
+<tr><td>数字口径（abstract 逐字）</td><td>11.4% higher accuracy with 21.5% fewer FLOPs (BrowseComp-Plus)；5% higher with 59% fewer (EdgeBench)；65% greater improvement at same compute；35.9 points held-out；47.6% with 12% fewer FLOPs；35% vs SGLang at matched performance</td></tr>
+</table>
+<p class="small">数字口径诚实注：中文解读已逐条标注「11.4% 是相对提升非百分点」「65% 是加速增量非程序快 65%」「不同实验节省百分比不可叠加」——与一手 abstract 的 "relative" 语义一致，无夸大。</p>
+
+<h2>三、独立拦截面判定（为什么是新牙）</h2>
+<table><tr><th>现有门禁</th><th>判的对象</th><th>与本机制差集</th></tr>
+<tr><td>context_override_boundary (§88)</td><td>context 覆盖 in-weights 的边界披露</td><td>非自编辑的变更完整性</td></tr>
+<tr><td>session_continuity (§65)</td><td>事件驱动跨会话续跑</td><td>非 cache 旧状态/效率门控</td></tr>
+<tr><td>memory_provenance_honesty (§80)</td><td>记忆溯源可恢复性/时间有效性</td><td>非注入跨轮持久</td></tr>
+<tr><td>criterion_origin/tightness (§77/缺口A)</td><td>判据来源/精度</td><td>非上述三类</td></tr>
+</table>
+<p>结论：有新拦截面——<b>模型自编辑实时上下文的变更完整性诚实性</b>，编译为 <span class="code">svagent/context_self_edit_integrity.py</span>（四维：缓存等价诚实 / 效率奖励成功门控 / 注入持久披露 / 防御边界诚实）。KB-META01 通过：尺子可迁移、会拦、判声明自洽不承诺真有效。</p>
+
+<h2>四、门禁判定（对论文自身）</h2>
+<p>论文四维均诚实披露：<b>ok / CTX_SELF_EDIT.SELF_CONSISTENT</b>。即它明确写了 stale 状态只是 empirically preserving、效率奖励门控在成功组（&lt;2 成功则 A=0）、注入可跨轮持久、防御是 future work——没有把风险隐藏也没有把 future work 冒充已完成防御。这是机制声明的诚实，<b>不等于</b>系统真的防注入或缓存真等价。</p>
+
+<h2>五、验收与零副作用</h2>
+<ul>
+<li>预注册 <span class="code">prereg.json 11091bd8</span>（分析前，12 锚点全命中）；<span class="code">gate_prereg.json 081282f6</span>（实现前锁）</li>
+<li>新门禁 14 测试全绿；全量 <b>2139 passed</b>；活体回归 7/7；AST 自审 Compare 内中文字面量 0</li>
+<li>七件套全同、三锁完好（fe56291b/425e4c64/4c3ab311）、kernel 仍 <span class="code">aadcadf93448</span>、凭证泄露 0</li>
+<li>计数断言随成长更新 76→77（加目录注释，不放松断言）；verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 0、不自封 L5、不判本仓</li>
+</ul>
+
+<h2>六、诚实边界</h2>
+<p>自我报道实验按 KB-RSI07 折 1；「ICLR2027 满分」一手不可读不入证据。门禁只判<b>声明诚实自洽</b>，不承诺系统真防注入/真缓存等价（存在≠有效性 KB-META01/AUDIT03）；前向纪律不 retroactive。这是一把审读外部「模型自编辑上下文系统」的尺子，<b>不判本仓、不进判定、不接 run_loop</b>（§58 选 A）。</p>
+<p class="small">落账 §4S142+ · 目录 audit_context_language_models/ · 编号表新增 arXiv:2609.37725 · 交接账见 SESSION_HANDOFF.md</p>
+</body></html>

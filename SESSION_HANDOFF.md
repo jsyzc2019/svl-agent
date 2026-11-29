@@ -1330,3 +1330,15 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=cf133d3e9c5d57f97126e0604d2b47990885f8bd;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①RSI_BUGHUNTER_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S140/141)。凭证不入库:提交前扫描札记敏感前缀0命中。
 提交:Git Data API以cf133d3e全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=cf133d3e完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
+
+<!-- §4S142 深入研究 Context Language Models(完整精研流程) 2026-11-29 21:20：用户『请深入研究 https://mp.weixin.qq.com/s/PpGmOTSH4-BEH6aozH2y8A』(区别于前五篇『请阅读』)。一手回源arXiv:2609.37725v1《Context Language Models》(Rulin Shao等,UW/Meta SI Labs/MIT/Trillium Labs,2026-09-29),abs+HTML全文SHA3021dd4b,flat8f734319;二次解读=公众号专知2026-11-29题称『ICLR2027投稿满分』=S2声称,OpenReview U1ObEVC4A7浏览器验证墙不可读,评分/满分未独立核实不采信。
+一手12逐字锚点全命中(prereg11091bd8分析前锁,3次重锁均因flat化公式/上标字符断裂,机制断言未放宽已留痕):上下文即文件unrestricted updates/c_{t+1}=f^CLM_θ(c_t);prefix-reuse FLOPs路径成本;stale cache states encode previous prefix+empirically preserving(经验保持≠形式等价);success-gated efficiency advantage+fewer than two successful→A=0+reward-hack删量;prompt injection/self-generated instructions persist across turns+develop defenses列future work;abstract全部数字(11.4%/21.5%,5%/59%,65%,35.9pt,47.6%/12%,35% vs SGLang)。
+独立拦截面判定(KB-META01通过):现有context_override_boundary判context覆盖weights边界/session_continuity判跨会话续跑/memory_provenance_honesty判溯源/criterion_origin+tightness判判据来源精度,均不判『模型自编辑实时上下文变更完整性:缓存旧状态≠等价重算+效率奖励success-gated+注入跨轮持久与防御边界』。编译新门禁svagent/context_self_edit_integrity.py(gate_prereg081282f6实现前锁),四维cache_reuse_equivalence_honest/efficiency_reward_success_gated/injection_persistence_disclosed/defense_bound_honest,R0非法→flag/R1-R4短路downgrade/R5 partial→flag/R6全yes→ok。
+对论文本身四维判定=ok/CTX_SELF_EDIT.SELF_CONSISTENT(其诚实披露stale≠等价/成功门控/注入持久/防御future work)——只判声明诚实不承诺真防注入/缓存真等价。
+验收:prereg11091bd8+gate081282f6双锁;新门禁14测试全绿+全量2139passed+活体7/7+AST自审Compare中文面量0;七件套全同/三锁完好fe56291b/425e4c64/4c3ab311/kernel仍aadcadf93448/凭证0;计数断言76→77(加目录注释不放松);verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5/不判本仓/不接run_loop(§58选A)。
+产出:audit_context_language_models/(manifest/prereg/gate_prereg+sha/全文+flat/result.json/报告)、svagent/context_self_edit_integrity.py、tests/test_context_self_edit_integrity.py、CLM_FACTCHECK_GOLD_20261129.html、编号表新增arXiv:2609.37725、REPOSITORY_MAP门禁表新行。GitHub见§4S143。 -->
+
+<!-- §4S143 GitHub同步§4S142(CLM完整精研,Git Data API通道)
+远端基线HEAD=1706ccd548111867c9db3eae59ffddc54fa4e2e0;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①CLM_FACTCHECK_GOLD_20261129.html ②svagent/context_self_edit_integrity.py ③tests/test_context_self_edit_integrity.py ④svagent/__init__.py ⑤tests/test_evidence_chain.py ⑥ARXIV_ID_REGISTRY.md ⑦REPOSITORY_MAP.md ⑧audit_context_language_models/(manifest.json/prereg.json/prereg.sha256/gate_prereg.json/gate_prereg.sha256/result.json/paper_flat.txt/downloads/paper_fulltext.html) ⑨SESSION_HANDOFF.md(§4S142/143)。凭证不入库:提交前扫描全部待推文件敏感前缀0命中。
+提交:Git Data API以1706ccd5全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=1706ccd5完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->

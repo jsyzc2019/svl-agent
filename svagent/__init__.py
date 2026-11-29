@@ -255,6 +255,8 @@ _LAZY: dict[str, tuple[str, str]] = {
     "memory_consolidation_governance_honesty_live_regression": ("svagent.memory_consolidation_governance_honesty", "live_regression"),
     "adjudicate_memory_consolidation_governance_honesty": ("svagent.forensic_gates_ext3", "adjudicate_memory_consolidation_governance_honesty"),
     "forensic_gates_ext3_live_regression": ("svagent.forensic_gates_ext3", "live_regression"),
+    "check_context_self_edit_integrity": ("svagent.context_self_edit_integrity", "check_context_self_edit_integrity"),
+    "context_self_edit_integrity_live_regression": ("svagent.context_self_edit_integrity", "live_regression"),
 }
 
 

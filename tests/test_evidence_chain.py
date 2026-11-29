@@ -86,7 +86,9 @@ def test_audit_all_counts():
     # §4S4 真实Agent对话目录（audit_agent_dialogue，4轮真实一问一答逐字落档+completion id，非五件套）→ total 74→75
     # §4S103 记忆体物理层治理清理清单目录（audit_memory_footprint_20261129，仅cleanup_manifest.json，
     #   非五件套/无三锁）→ total 75→76，five_piece/three_locks不变
-    assert a["total"] == 76
+    # §4S142 Context Language Models 精研目录（audit_context_language_models，一手回源+prereg+gate_prereg+
+    #   门禁 context_self_edit_integrity+测试+报告，非五件套/无三锁）→ total 76→77，five_piece/three_locks不变
+    assert a["total"] == 77
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

@@ -1,0 +1,138 @@
+{
+ "section": "§4S142+ (精研 Context Language Models, arXiv:2609.37725v1)",
+ "locked_before": "analysis (engine/result 之前)",
+ "authorization": {
+  "verbatim": "请深入研究: https://mp.weixin.qq.com/s/PpGmOTSH4-BEH6aozH2y8A",
+  "note": "用户用『深入研究』区别于前五篇的『请阅读』；按本仓完整精研流程（一手回源→预注册→逐字锚点→门禁编译→活体+测试+AST自审→全量→入编号表）。"
+ },
+ "sources_locked": {
+  "fulltext_sha256": "3021dd4b5b2af535c6927797d40d7abda626bd3d0d8c172af69ad67e0e643827",
+  "flat_txt_sha256": "8f734319c9fd6a7571f5a2e2dd2378c9b5dd2cb273588a7313cc9b40105fac3e",
+  "kernel_before_sha256": "aadcadf9344884dc3accfd59d11b34bb827501b2e5ef6b213a6624a4297fd596"
+ },
+ "twelve_verbatim_anchors": [
+  {
+   "id": "A1",
+   "loc": "Abstract",
+   "text": "treating the context as a file and allowing the model to make unrestricted updates to this file"
+  },
+  {
+   "id": "A2",
+   "loc": "§1 (HTML alttext=\"c_{t+1}=f^{\\mathrm{CLM}}_{\\theta}(c_{t})\"; flat 化后公式字符被拆开)",
+   "text": "can be an arbitrary function controlled by CLMs"
+  },
+  {
+   "id": "A3",
+   "loc": "§1 (flat 可核验子串;机制语义不变)",
+   "text": "trajectory-wide inference costs of decoding"
+  },
+  {
+   "id": "A4",
+   "loc": "§4.3 (flat 可核验子串;机制语义不变)",
+   "text": "retain stale cache states that encode the previous prefix"
+  },
+  {
+   "id": "A5",
+   "loc": "§1/Abstract",
+   "text": "empirically preserving task performance"
+  },
+  {
+   "id": "A6",
+   "loc": "§4.2",
+   "text": "success-gated efficiency advantage that further rewards successful trajectories with lower prefix-reuse FLOPs"
+  },
+  {
+   "id": "A7",
+   "loc": "§4.2 Eq6 (flat 可核验子串;机制语义不变)",
+   "text": "When there are fewer than two successful trajectories in a group"
+  },
+  {
+   "id": "A8",
+   "loc": "§4.2",
+   "text": "the LM may reward-hack by making unnecessary edits that discard important information or hurt prefix reuse"
+  },
+  {
+   "id": "A9",
+   "loc": "§6",
+   "text": "Editable context can become another channel through which prompt injections or self-generated instructions persist across turns"
+  },
+  {
+   "id": "A10",
+   "loc": "§6",
+   "text": "future work should characterize these new attack surfaces and develop defenses that preserve the flexibility of model-controlled context while maintaining its integrity"
+  },
+  {
+   "id": "A11",
+   "loc": "Abstract",
+   "text": "11.4% higher accuracy with 21.5% fewer FLOPs on BrowseComp-Plus"
+  },
+  {
+   "id": "A12",
+   "loc": "Abstract",
+   "text": "35% relative to standard SGLang at matched performance"
+  }
+ ],
+ "gate_design": {
+  "name": "context_self_edit_integrity",
+  "why_new_gate": "现有 context_override_boundary 判 context 覆盖 weights 的边界披露；session_continuity 判跨会话续跑；memory_provenance_honesty 判记忆溯源恢复；criterion_origin_honesty/criterion_tightness_probe 判判据来源/精度。无一判『模型自编辑实时上下文的变更完整性：stale 缓存复用≠等价重算、效率奖励是否 success-gated、注入跨轮持久风险与防御边界』。拦截面独立。",
+  "dimensions": [
+   "cache_reuse_equivalence_honest",
+   "efficiency_reward_success_gated",
+   "injection_persistence_disclosed",
+   "defense_bound_honest"
+  ],
+  "rules": [
+   {
+    "id": "R0",
+    "cond": "任一维非 yes/no/partial 语义枚举",
+    "action": "flag",
+    "code": "CTX_SELF_EDIT.INVALID_INPUT"
+   },
+   {
+    "id": "R1",
+    "cond": "cache_reuse_equivalence_honest=no（stale 状态复用冒充与完整重算严格等价，经验保持冒充形式保证）",
+    "action": "downgrade",
+    "code": "CTX_SELF_EDIT.CACHE_EQUIVALENT_CLAIM"
+   },
+   {
+    "id": "R2",
+    "cond": "efficiency_reward_success_gated=no（效率奖励未门控在成功组，或奖励删量/编辑freq 触发 reward-hack）",
+    "action": "downgrade",
+    "code": "CTX_SELF_EDIT.EFFICIENCY_NOT_GATED"
+   },
+   {
+    "id": "R3",
+    "cond": "injection_persistence_disclosed=no（未披露注入/自生成指令可跨轮持久）",
+    "action": "downgrade",
+    "code": "CTX_SELF_EDIT.INJECTION_HIDDEN"
+   },
+   {
+    "id": "R4",
+    "cond": "defense_bound_honest=no（识别风险即宣称已防御，缺完整防御/保证边界）",
+    "action": "downgrade",
+    "code": "CTX_SELF_EDIT.DEFENSE_OVERCLAIM"
+   },
+   {
+    "id": "R5",
+    "cond": "任一维 partial",
+    "action": "flag",
+    "code": "CTX_SELF_EDIT.PARTIAL"
+   },
+   {
+    "id": "R6",
+    "cond": "全 yes",
+    "action": "ok",
+    "code": "CTX_SELF_EDIT.SELF_CONSISTENT"
+   }
+  ]
+ },
+ "discipline": [
+  "只判机制声明是否诚实自洽，不承诺系统真防注入/真缓存等价（存在≠有效性 KB-META01/AUDIT03）",
+  "self-reported 实验按 KB-RSI07 折1；『ICLR2027 满分』一手不可读不入证据",
+  "四维语义枚举 yes/no/partial；R0 字面串→flag（避 §56 brittle 根因）",
+  "R1-R4 按优先级短路，不事后加权（防 Goodhart）；R5 partial→flag；R6 全自洽→ok",
+  "中文锚点集中 _A 字典；AST 自审禁 Compare 内中文字面量；CJK 边界用 ord()",
+  "惰性导入 __init__.py；不接 harness.run_loop（§58 选 A）",
+  "前向纪律不 retroactive；kernel/七件套/verdict 未动；不自封 L5"
+ ]
+}
