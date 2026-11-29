@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>MLS-Bench · 阅读札记</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:940px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:22px;border-bottom:3px solid #c0392b;padding-bottom:10px}
+h2{font-size:16px;margin-top:28px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.ok{color:#c0392b;font-weight:700}.small{font-size:12px;color:#666}
+.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;border-radius:3px;font-size:12px}
+.x{color:#888}
+blockquote{border-left:3px solid #ccc;margin:10px 0;padding:4px 14px;color:#555;font-size:13px}
+</style>
+</head>
+<body>
+<h1>MLS-Bench：AI 能否发明新方法 · 阅读札记</h1>
+<p class="small">2026-11-29 · 文章：GAIR DAO 陈淑瑜《AI 能做科研了吗？NeurIPS 2026 一篇 Oral 论文重新审视这个问题》（2026-11-17，编辑马晓宁）· 论文：<b>arXiv:2605.08678</b>《MLS-Bench: A Holistic and Rigorous Assessment of AI Systems on Building Better AI》（Bohan Lyu 等，UC Berkeley / 清华 / 普林斯顿等，v1 2026-05-09 / v3 2026-07-06）· 一手已回源 abs</p>
+
+<h2>一、文章骨架</h2>
+<p>围绕 Sutton《The Bitter Lesson》的期待——「希望 AI 能像我们一样去发现，而不只是掌握我们已发现的知识」——论文构建 MLS-Bench，评测量化：<b>Agent 能否提出具有泛化性与可扩展性的机器学习新方法</b>，而非只会调参复用已有技术。</p>
+<table>
+<tr><th>设计要点</th><th>内容</th></tr>
+<tr><td>规模</td><td>12 个领域、140 项任务（语言模型/强化学习/机器人/CV/优化与理论等）；另有 30 项 MLS-Bench-Lite 降成本</td></tr>
+<tr><td>约束保真</td><td>每项任务限定代码修改范围、共享训练/评测固定；结构类任务设参数容量上限，排除靠扩规模取胜</td></tr>
+<tr><td>基线资格检查</td><td><b>所有强人类基线必须能在相同修改范围内重新实现、复现参考性能，任务才纳入</b>——既排除工程优化干扰，又给真方法留空间</td></tr>
+<tr><td>跨环境泛化</td><td>每项任务≥3 个评测环境（不同数据集/设置/模型规模）；用几何平均汇总，防单一环境高分掩盖其他环境差；缩规模须保留基线相对排名</td></tr>
+<tr><td>归一化评分</td><td>以人类基线为参照转换到相对可比尺度；最终分是「相对人类基线的综合表现」，非准确率或成功率</td></tr>
+</table>
+<p><b>结果（数字来自二手解读，未逐字回源 PDF）：</b>人类 SOTA 平均 42.6；Claude Opus 4.6 迭代后 36.0（首测 28.1）、Gemini 3.1 Pro 34.9、GPT-5.4 27.8、DeepSeek-V3.2 26.3、Qwen 3.6 Plus 23.2。部分方向反超（Gemini 语言模型 43.8>43.7、Claude 机器人 45.6>41.7 / 优化理论 50.1>41.3），但不稳定、不均衡。专家检查：不少方案是已有技术重新组合，偶有新设计也缺理论解释或验证。</p>
+<blockquote>核心结论：<b>scalable discovery under unscalable verification</b>——AI 能快速生成候选，但判断哪些真正有研究价值，需要更复杂的实验设计与科学判断；更多搜索、算力、上下文都不能消除这个瓶颈。论文自陈评估边界：预设任务+提供基线+限制修改范围，不覆盖自主发现问题、探索新方向、评估长期理论价值。</blockquote>
+
+<h2>二、与本仓的结构同构（方法层，不声称能力）</h2>
+<table>
+<tr><th>MLS-Bench 设计</th><th>本仓对应</th><th>判定</th></tr>
+<tr><td>强基线须在相同约束下复现才纳入（约束不能卡死有效解）</td><td>缺口 A <span class="code">criterion_tightness_probe</span>：扫描"充分但非必要"的字面约束（空格变体对），只诊断不修改——本轮刚落地</td><td class="ok">本轮已覆盖</td></tr>
+<tr><td>涨分来自方法本身：限定修改范围+排除扩规模/调参</td><td>G6 三段对拍：换回改前内核后新测试全失败，证明测试依赖真实机制而非空跑（§4S130）</td><td class="ok">本仓更严</td></tr>
+<tr><td>≥3 环境 + 几何平均 + 缩规模保留排名</td><td>多口径召回（V5）、coverage/original 双口径、GAP_INCONCLUSIVE 全局态——单一口径转绿不宣布成功</td><td class="ok">方法层同构</td></tr>
+<tr><td>相对人类基线归一化（非绝对指标）</td><td>coverage/original 相对口径；指标是代理量不是目标本身（V10）</td><td class="ok">方法层同构</td></tr>
+<tr><td>过度适应可见评测环境、隐藏设置反降</td><td>held-out（§66 等）、回测信息污染隔离（§57）、判据自咬——隐藏面与可见面分离</td><td class="ok">本仓已覆盖</td></tr>
+<tr><td>scalable discovery / unscalable verification 瓶颈</td><td>本仓路线恰是反面选择：不追"发明新方法"，而是<b>窄任务 + 客观判据 + 只读探针</b>把验证成本压到机械可复核；不承诺真有效、只判声明诚实</td><td class="ok">立场同构</td></tr>
+<tr><td>方案多是已有技术重新组合</td><td>KB-META01（复述≠长牙）、KB-STRUCT02（同源打折）、提出能力≠真能控制</td><td class="ok">本仓更严</td></tr>
+</table>
+
+<h2>三、诚实边界与裁定</h2>
+<p><b>来源分级：</b>论文本体 <b>S1 一手</b>（arXiv:2605.08678 abs 已回源，140/12 与瓶颈结论逐字坐实）；具体分数与"NeurIPS 2026 Oral"说法来自 <b>S2 二手解读</b>——<b>abs 页并未标注 Oral，该会议状态未经独立核实</b>；实验数字未逐字回源 PDF，按 KB-RSI07 折价，不作为本仓独立证据。</p>
+<p><b>裁定：无新的可机械落地缺口。</b></p>
+<ul>
+<li>论文六道设计在本仓均已有更严或同构覆盖，最关键的"强基线约束下复现才纳入"正是<b>本轮缺口 A 刚落地的判据精度审计</b>——外部论文独立印证了该缺口的优先级，属<b>事后背书</b>而非新缺口。</li>
+<li>不因"一手论文 + 机制扎实"就编译新门禁、入编号表：用户仅要求「阅读」，且本仓纪律明确<b>不为宏大叙事造玩具牙</b>（KB-META01/§76）——没有独立拦截面就不新增。若日后决定精研编译，再走完整精研流程入编号表。</li>
+<li>MLS-Bench 自陈边界（预设任务/提供基线/限制范围，不覆盖自主发现）与本仓"只诊断声明诚实、不承诺系统真有效"的守界一致，是方法论共鸣而非能力宣称。</li>
+</ul>
+<p><b>零副作用：</b>纯研究、零代码、零内核改动。kernel 仍 <span class="code">aadcadf93448</span>、七件套全同、verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 仍 0、不自封 L5。</p>
+<p class="small">与 §4S134 / §4S136 同格式处置：结构化对照 + 诚实来源分级 + 裁定不擅动。此篇为三篇中唯一一手论文（已回源 abs）。</p>
+</body>
+</html>

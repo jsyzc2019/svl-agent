@@ -1308,3 +1308,13 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=b6cc3c3a77652a6e70e5713d5092bbc3fb0e4561;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①OPC_HN_KERNEL_FEED_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S136/137)。凭证不入库:提交前扫描札记敏感前缀0命中。
 提交:Git Data API以b6cc3c3a全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=b6cc3c3a完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
+
+<!-- §4S138 用户指定微信文章阅读札记(纯研究零代码) 2026-11-29 21:05：用户『请阅读https://mp.weixin.qq.com/s/k-BxPV3JQRdN7Uba27F1UA』。WebFetch取全文=公众号GAIR DAO陈淑瑜《AI能做科研了吗？NeurIPS 2026一篇Oral论文重新审视这个问题》(2026-11-17,编辑马晓宁),解读一手论文arXiv:2605.08678 MLS-Bench(Bohan Lyu等,UC Berkeley/清华/普林斯顿等,v1 2026-05-09/v3 2026-07-06)。已回源arXiv abs一手坐实:140任务/12领域、瓶颈在规划/验证/扩展主张所需科学洞见、更多搜索算力上下文不消除瓶颈、社区平台mls-bench.com。论文六设计:约束保真(限修改范围+容量上限)/强基线须在相同约束下复现才纳入/≥3环境+几何平均+缩规模保留排名/相对人类基线归一化评分/30项Lite。结果数字(二手解读未逐字回源PDF,KB-RSI07折价):Human SOTA42.6,ClaudeOpus4.6迭代36.0(首测28.1)/Gemini3.1Pro34.9/GPT-5.4 27.8/DeepSeekV3.2 26.3/Qwen3.6Plus23.2;部分方向反超但不稳定;专家查多是已有技术重组。核心=scalable discovery under unscalable verification。
+结构对照(方法层不声称能力):强基线约束下复现才纳入↔缺口A criterion_tightness_probe(本轮刚落地,充分非必要字面约束诊断);涨分来自方法本身↔G6三段对拍(换回改前内核测试全失败);多环境几何平均↔多口径召回V5+coverage/original+GAP_INCONCLUSIVE;相对基线归一化↔coverage/original相对口径+V10代理量≠目标;过度适应可见环境隐藏反降↔held-out+回测信息污染隔离;scalable discovery瓶颈↔本仓窄任务+客观判据+只读探针压验证成本;技术重组↔KB-META01/STRUCT02。
+诚实裁定:来源分级=论文S1一手(abs已回源)/具体分数与Oral说法S2二手——abs页未标注NeurIPS2026 Oral,会议状态未经独立核实,数字未逐字回源PDF;无新可机械落地缺口——六设计本仓均已有更严或同构覆盖,强基线复现检查正是本轮缺口A刚落地(外部论文事后背书非新缺口);用户仅要求阅读,不编译门禁不入编号表(KB-META01禁造玩具牙,无独立拦截面不新增);若日后精研编译再走完整流程入表;MLS-Bench自陈边界(预设任务/提供基线/限制范围)与本仓只判声明诚实不承诺真有效一致。
+零副作用:纯研究零代码零内核改动,kernel仍aadcadf93448/七件套全同/verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5。札记MLS_BENCH_READNOTE_20261129.html凭证扫描0命中。GitHub见§4S139。 -->
+
+<!-- §4S139 GitHub同步§4S138(文章阅读札记,Git Data API通道)
+远端基线HEAD=d135a19fe8661c52e2887713bc72dc54e9235c5b;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①MLS_BENCH_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S138/139)。凭证不入库:提交前扫描札记敏感前缀0命中。
+提交:Git Data API以d135a19f全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=d135a19f完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
