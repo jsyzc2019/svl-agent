@@ -1385,3 +1385,14 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=909389a46981e0ab373ec5ab88edfdf21a94b38d(§4S148已推,匿名API确认);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①OPENAI_JAGGED_FRONTIER_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S149/150)。凭证不入库:提交前扫描札记敏感前缀0命中。
 提交:Git Data API以909389a4全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=909389a4完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+两待推文件逐blob对拍+权威态四件套一致(§4S148已知3处历史日志差异非本轮造成,不计入本轮待推)。 -->
+
+<!-- §4S151 建立阅读书库：文献出处逐条回源(用户"检索文中提及的文献出处,作为你的阅读书库") 2026-11-29 22:35：源起§4S149 OpenAI jagged报告的引用清单。从报告全文提取36个URL去重→13条真外部出处(去掉本报告锚点导航+news标签页)。逐条WebFetch回源核实标题/日期/机构/核心数字,按S1/S2分级,建READING_LIBRARY.md。
+回源结果(全部成功):OpenAI系列8条(O-1 jagged 11-18/O-2 view inside 09-06/O-3 An Alien Mind 09-06 Pachocki/O-4 frontier blueprint 06-03/O-5 HF incident road ahead 08-26/O-6 HF security incident 07-21/O-7 safety cases 09-28/O-8 math progress 10-06);第三方9条(T-1 METR 11-05独立评估能力约2×/AECI1.9×/80%归因AI/自报uplift12×≠总体/**Anthropic删改most informative证据透明度不足**;T-2 Anthropic When AI builds itself 09-18 >80%代码Claude写/实验优化3×→52×/研究判断胜率51%→64%;T-3 Anthropic pace measurement数据截至08月/Claude leads26%/30000并发agent/在线监控100%覆盖阻止率0.002%;T-4 employment 10-16;T-5 Epoch O*NET for AI R&D六类60+任务/streetlighting动机;T-6 Epoch ECI 14分每年 vs 非推理6分;T-7 ECI数据看板;T-8 Gemini4 Argon PDF仅脚注引用未逐字回源标待核;T-9 Vishal推文S2放大)。
+书库结构:4节(OpenAI系列/第三方独立测量/使用记录/待核清单),每条=标题+日期+出处URL+核心数字+与本仓纪律关系。与ARXIV_ID_REGISTRY.md分工:编号表只收arXiv论文纠错,本书库收官方博客/机构报告/数据看板/基准/推文。纪律沿用:先查库→回源三要素→标S1/S2/S3→self-reported按KB-RSI07折1档。
+关键发现:①O-7 safety case与本仓纪律高度同构(fail-closed↔verdict恒GAP_INCONCLUSIVE/veto↔A2否决权/immutable transcripts↔七件套+预注册/held-out↔未选择任务评估);②T-1 METR揭示Anthropic删改关键证据致公众无法独立复核=§91③改进者gain隔离与KB-RSI07折价的活体;③T-5 streetlighting↔V10单一指标≠目标。待核诚实标注:T-8 PDF未逐字回源不采信数字/T-2 T-3精确发布日页面未给仅记数据时点/O-5 O-6第三方独立结论全文未逐字回源按KB-RSI07折价。
+零副作用:纯研究零代码零内核改动,kernel仍aadcadf93448/七件套未污染/verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5/workspace凭证泄露0。书库READING_LIBRARY.md(SHA91de6f9b)敏感前缀0命中。GitHub见§4S152。 -->
+
+<!-- §4S152 GitHub同步§4S151(阅读书库,Git Data API通道)
+远端基线HEAD=00a5ac0fe9407669f1cb45d051160a39feb77777(§4S149/150已推,匿名API确认);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①READING_LIBRARY.md ②SESSION_HANDOFF.md(§4S151/152)。凭证不入库:提交前扫描书库敏感前缀0命中。
+提交:Git Data API以00a5ac0f全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=00a5ac0f完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+两待推文件逐blob对拍+权威态四件套一致(§4S148三处历史日志差异非本轮造成)。 -->
