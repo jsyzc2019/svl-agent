@@ -1288,4 +1288,13 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=d739ad0d38a05e9874bcc017ed20ba2c01a74b8b(§4S130/131+报告补推已推,匿名ls-remote确认);无.git走Git Data API先例。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①VERIFICATION_DISCIPLINE_20261128.md(追加V11+共同边界两处,ea45ab59→新值) ②prereg_janus_discipline_v11_20261129.json(SHA e714620f) ③SESSION_HANDOFF.md(§4S132/133)。凭证不入库:提交前扫描ghp_/AKID/sk- 0命中;备份在artifact非workspace。
 提交:Git Data API以d739ad0d全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=d739ad0d完整SHA(勿短SHA,历史422)。token从vault/github-pat.cred(600)仅header,不回显不落盘,推完即删临时脚本。
-核验:远端HEAD/父、逐blob git-sha1对拍(大blob用raw media type避IncompleteRead)、权威态四件套远端本地一致。 -->
+核验:远端HEAD/父、逐blob git-sha1对拍(大blob用raw media type避IncompleteRead)、权威态四件套远端本地一致。已推commit ed6ec49d(父d739ad0d),逐blob对拍全OK(3待推+权威态四件套)。 -->
+
+<!-- §4S134 用户指定微信文章阅读札记(纯研究零代码) 2026-11-29 20:55：用户『此后请阅读https://mp.weixin.qq.com/s/skBh0WFiMgbm90fGuLK_jQ』。WebFetch取全文=公众号GAIR DAO《从记住信息到自主进化：同济王昊奋谈智能体记忆的十大挑战｜CNCC2026》马晓宁2026-11-09。来源层级诚实:二手演讲报道S2非一手论文,无arXiv编号不入编号表,趋势判断(2027-2028)讲者观点不采信为独立验证。文章骨架=三层十挑战(基础设施:统一记忆空间/多模态锚点/端侧隐私;认知:记忆驱动推理/生物启发记忆代谢稳定性-可塑性平衡/主动记忆自演化;社会信任:可解释可追溯审计/记忆护照/质量评估记得对不对/记忆安全对抗)。核心命题'记忆是第一性架构'。
+与本仓结构对照(方法层不声称能力):挑战5稳定性-可塑性平衡↔本轮JANUS锚V11+criterion_tightness_probe精度升级;挑战9记得对不对↔V10单一指标≠目标达成+conclusion_evidence_probe双轴;挑战7可追溯审计↔预注册SHA+七件套+逐blob对拍(本仓更严);挑战10污染对抗↔零出域密封+凭证vault700/600;挑战8记忆护照↔证据tier分级+INSTRUCTION_REGISTRY+A2否决权边界;挑战6验证自我改进效果↔每轮可证伪+G6备份对拍。裁定:无新可机械落地缺口——核心洞见本仓已以不同术语在纪律层覆盖且更严,强行对照造探针=为宏大叙事造玩具牙(KB-META01/§67);挑战6/9是对既有纪律外部背书非新机制。产出CNCC2026_MEMORY_CHALLENGES_READNOTE_20261129.html。
+零副作用:纯研究零代码零内核改动,kernel仍aadcadf93448/七件套全同/verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5。GitHub见§4S135。 -->
+
+<!-- §4S135 GitHub同步§4S134(文章阅读札记,Git Data API通道)
+远端基线HEAD=ed6ec49da72ca3436a6fc61139a213b3bc0c9c2c;无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①CNCC2026_MEMORY_CHALLENGES_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S134/135)。凭证不入库:提交前扫描札记敏感前缀0命中。
+提交:Git Data API以ed6ec49d全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=ed6ec49d完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
