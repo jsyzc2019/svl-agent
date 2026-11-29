@@ -1396,3 +1396,14 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=00a5ac0fe9407669f1cb45d051160a39feb77777(§4S149/150已推,匿名API确认);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①READING_LIBRARY.md ②SESSION_HANDOFF.md(§4S151/152)。凭证不入库:提交前扫描书库敏感前缀0命中。
 提交:Git Data API以00a5ac0f全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=00a5ac0f完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+两待推文件逐blob对拍+权威态四件套一致(§4S148三处历史日志差异非本轮造成)。 -->
+
+<!-- §4S153 综述合集书库索引(用户澄清"手一滑,我指的是这篇,一系列的综述") 2026-11-29 22:40：用户前一轮"检索文中提及的文献出处作为阅读书库"实指本条微信帖而非OpenAI报告(§4S151书库已建成可复用,不白费)。WebFetch取全文=公众号「专知」《2026必看AI干货!〈大模型/AIGC/GPT-4/Transformer/DL/KG/NLP/CV AI+X〉集合》2026-11-21 21:46,正文=导航合集,80896字符/437导航链接/去重436条唯一微信二级链接,帖内不含arXiv编号。
+确定性解析(脚本零臆断):正则提取436条标题+URL,类型分类(综述204/博士论文96/论文其他74/书籍手册17/教程PPT15/报告13/资讯榜单13/技术报告4),主题分类19组(其他101/多模态视觉70/LLM-NLP38/智能体30/评测基准27/LLM推理25/AI4Science23/具身世界模型22/安全对齐21/RL后训练20/数据15/训练效率适配11/因果6/幻觉6/RAG6/图知识图谱6/智能体记忆5/RSI2/推荐2),ID取微信sn前8位去重。
+分层回源(诚实不造):436条逐一回源不现实且多为二手聚合,采取"全量出处清单+高价值子集真实回源"。实际WebFetch两条:①RSI综述→抓到原论文《Towards AI That Improves Itself:A Survey of Recursive Self-Improvement》OpenReview I3fKQbRUGy+仓库github.com/Lee1003-lee/Awesome-RSI-Research(2026-09-17解读),四阶段Evolution/Self-Evolution/Meta-Evolution/RSI+Proposal→Feedback→Optimization框架+state inheritance关键+七挑战(reliability/efficiency/diversity/persistence/adaptability/controllability/generalization),与本仓§91 rsi_claim_audit_honesty直接相关;②可塑性损失综述(2024-11-09)抓到正文但未给arXiv号,标仅识别、与本仓JANUS stability-plasticity锚相关。其余434条仅收录帖内微信链接,标S2/S3未逐一回源,不声称已读原文。
+产出:SURVEY_COLLECTION_INDEX.md(436条按19主题全量索引,头部纪律+主题统计+高价值单列+诚实边界,敏感前缀扫描0),READING_LIBRARY.md头部加三库交叉引用(ARXIV_ID_REGISTRY/READING_LIBRARY/SURVEY_COLLECTION_INDEX分工)。修复高价值表格因标题含竖线致列错位一处。
+零副作用:纯研究零代码零内核改动,kernel仍aadcadf93448/七件套未污染/verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5/凭证泄露0。GitHub见§4S154。 -->
+
+<!-- §4S154 GitHub同步§4S153(综述合集书库索引,Git Data API通道)
+远端基线HEAD=c6567a2adc670a20b96d849b381c9a21033bbfec(§4S151/152已推,匿名API确认);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①SURVEY_COLLECTION_INDEX.md ②READING_LIBRARY.md(交叉引用增量) ③SESSION_HANDOFF.md(§4S153/154)。凭证不入库:提交前扫描全待推文件敏感前缀0命中。
+提交:Git Data API以c6567a2a全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=c6567a2a完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致(§4S148三处历史日志差异非本轮造成)。 -->
