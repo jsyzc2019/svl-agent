@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JANUS 论文回源查证 + 对本仓的基准化对照</title>
+<style>
+:root{--bg:#0f1419;--card:#1a2129;--ink:#e6edf3;--mut:#8b98a5;--acc:#58a6ff;--gold:#e3b341;--red:#f85149;--grn:#3fb950;--bd:#30363d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;font-size:15px}
+.wrap{max-width:1080px;margin:0 auto;padding:36px 26px 80px}
+h1{font-size:26px;line-height:1.4;border-left:4px solid var(--acc);padding-left:14px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:28px}
+h2{font-size:20px;color:var(--acc);margin:38px 0 14px;border-bottom:1px solid var(--bd);padding-bottom:8px}
+h3{font-size:16px;color:var(--gold);margin:22px 0 10px}
+p{margin:10px 0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px 20px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#212a33;color:var(--gold)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+code{background:#21262d;color:#a5d6ff;padding:1px 6px;border-radius:4px;font-size:12.5px}
+.eq{background:#0b1015;border:1px solid var(--bd);border-radius:8px;padding:12px 16px;margin:10px 0;font-family:"SF Mono",Consolas,monospace;font-size:13px;color:#a5d6ff;overflow-x:auto}
+.gold{border-left:4px solid var(--gold)}
+.warn{border-left:4px solid var(--red)}
+.ok{border-left:4px solid var(--grn)}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;margin-right:6px}
+.t-src{background:#1f3a5f;color:#79c0ff}
+.t-same{background:#1b3a2b;color:#56d364}
+.t-gap{background:#4a1d1d;color:#ff7b72}
+ul{margin:8px 0;padding-left:22px}
+li{margin:6px 0}
+.small{font-size:12.5px;color:var(--mut)}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>JANUS 论文回源查证 + 对本仓的基准化对照</h1>
+<div class="sub">Past, Future, All at Once: Mitigating Stability-Plasticity Dilemma via Post-hoc JANUS Rectification · arXiv:2609.19985v2 · 2026-11-29 研究 · 一手回源，零代码改动</div>
+
+<h2>一、回源与已阅核对</h2>
+<div class="card">
+<p><span class="tag t-src">一手</span><b>论文</b>：<a href="https://arxiv.org/abs/2609.19985">arXiv:2609.19985</a>，v1 提交 2026-09-17，v2 修订 2026-10-28。作者 Zhilong Zheng 等 10 人（清华车辆与移动学院 / 人工智能学院 + 滴滴 Voyager Labs），共同一作，通讯作者 yguan / lishbo@tsinghua.edu.cn。</p>
+<p><span class="tag t-src">一手</span><b>代码</b>：<a href="https://github.com/zhengzl18/JANUS">github.com/zhengzl18/JANUS</a>，README 标注 <b>NeurIPS 2026 Accepted</b>。仓库 11 个文件，核心 <code>main.py</code>（453 行）+ <code>datautils.py</code>（73 行）。</p>
+<p><span class="tag t-src">已阅</span>抓取 arXiv HTML 全文（97,926 字符，解析纯文本 70,882 字符）：摘要、§1 引言、§3 理论分析、§4 方法、§5 实验、§6 局限、附录 A/B/C/D/E；并逐行读 <code>main.py</code> 的投影实现与多步循环、<code>datautils.py</code> 全文。</p>
+<p class="small">核对方式：论文数字逐条对 README 表格与正文 Table 2/3/4；代码机制逐条对论文 Eq(5)(6)、Algorithm 1、§4.3 与附录 B。不采信任何二手转载。</p>
+</div>
+
+<h2>二、一手核心：机制与数字逐字核</h2>
+
+<h3>2.1 理论转向：从子空间正交到参数空间正交</h3>
+<p>问题设定：预训练参数 θ₀ 在旧任务 T_A 上，微调到 θ̂ 适应新任务 T_B，要求旧任务损失不变 <code>L_A(θ̂;D_A) ≈ L_A(θ₀;D_A)</code>。</p>
+<div class="eq">Eq(1) 一阶展开：ΔL_A^(i) ≈ Tr(ΔW · X · ∇_Y^T L_A^(i))</div>
+<div class="eq">Eq(2) 遗忘自由的【充要条件】：Tr(ΔW · X · ∇_Y^T L_A^(i)) = 0</div>
+<p>现有方法（LoRA-Null / CorDA 等）走的是 <b>子空间正交</b>（Eq 3）：<code>ΔW·M = 0</code>（M 代表层输入 X 或梯度矩阵）。论文指出这是<b>充分但非必要</b>条件，且仅在 <code>d_in − rank(M) ≥ d_out</code> 时可行——batch 下联合矩阵 M 易满行秩，<b>没有非平凡左零空间</b>，条件实践中几乎不可能满足。作者原话：这既伤害可塑性，又因必然违约而"破坏理论的根基"。</p>
+<div class="eq">Eq(4) 参数空间正交：rvec(∇_W L_A^(i))^T · rvec(ΔW) = 0</div>
+<div class="card gold"><p><b>JANUS 的核心洞察</b>：Eq(4) 把 ΔW 所有参数当整体，只要求在参数空间 ℝ^(d_in·d_out) 里找<b>一个</b>方向正交于某个特定梯度方向。即使聚合 m 个数据点，因现代大模型维度极高仍极易满足。<b>不是逐行约束每一层的每一行，而是把约束放宽到恰好必要的程度。</b></p></div>
+
+<h3>2.2 方法：post-hoc 投影 + 多步自适应矫正</h3>
+<div class="eq">Eq(5) Jacobian（每层）：J^(j) = [g^(1,j), …, g^(m,j)]^T ∈ ℝ^(m×d_in·d_out)</div>
+<div class="eq">Eq(6) JANUS 投影：Δθ_proj^(j) = Δθ^(j) − J^T (J J^T)^{-1} J Δθ^(j)</div>
+<div class="eq">Eq(7) 投影后严格满足 g^(i,j)^T · Δθ_proj^(j) = 0（∀i∈[1,m], ∀j∈[1,L]）</div>
+<p><b>定理 4.1</b>（全局遗忘自由保证）：对每层独立施加 JANUS 投影，保证回放样本上一阶损失变化 ≈ 0。两大性质：<b>post-hoc</b>（J 的计算与投影都在微调完成后，不给 FT 阶段加负担）、<b>tuning-agnostic</b>（只要前后参数，对底层微调方法无假设）。</p>
+<h3>2.3 JANUS shift 与信任域（Multi-step Adaptive Rectification）</h3>
+<p>一阶 Jacobian 只在局部有效，一次大步长会跑出近似有效区。方法：每步算 trial 参数的 Jacobian，与当前 Jacobian 做<b>主成分角余弦</b>比较（称 JANUS orientation comparison），取各层均值 <code>c̄ = mean_j{c^(j)}</code> 作为 <b>JANUS shift</b>。若 <code>c̄ ≥ τ</code> 接受步长，否则按 β 衰减重试；当 α=1 被接受即完成。论文给默认值 <b>τ=0.95, β=0.7</b>，所有实验不调任务特定参数。</p>
+<h3>2.4 效率三技巧</h3>
+<ul>
+<li><b>ghost projection</b>：用 batch 反向传播的中间张量（层输入 X、预激活梯度 A），单次反传隐式完成投影，不实例化高维 J。关键实现细节：为严格符合"token 梯度加性累加"的推导，代码把 loss <b>un-reduce</b>（乘 valid token 数）再反传，抵消默认平均造成的 1/T 缩放。</li>
+<li><b>ghost orientation comparison</b>：同理隐式算 JANUS shift。</li>
+<li><b>sequence-level SVD 压缩</b>：X/A 沿序列维强相关，用 rank-r SVD 压成低秩，空间复杂度从 O(2·L·m·T·d) 降到 O(2·L·m·r·d)。实验 m=256, r=32，单张 A100 80GB 上 LLaMA-2-7B 矫正 30 分钟内完成，全层缓存 float16 &lt; 40GB。</li>
+</ul>
+
+<h3>2.5 主结果数字（逐字核对）</h3>
+<table>
+<tr><th>模型 / 任务</th><th>底座方法</th><th class="num">稳定性 AP₁</th><th class="num">可塑性 AP₂</th><th class="num">整体 AP</th></tr>
+<tr><td rowspan="2">LLaMA-2-7B · Math</td><td>PiSSA</td><td class="num">67.55±3.85</td><td class="num">72.56±1.37</td><td class="num">70.05±2.34</td></tr>
+<tr><td><b>JANUS-P</b></td><td class="num"><b>106.16±4.98</b></td><td class="num">71.54±1.49</td><td class="num"><b>88.85±3.01</b></td></tr>
+<tr><td rowspan="2">LLaMA-2-7B · Code</td><td>PiSSA</td><td class="num">79.71±2.20</td><td class="num">75.94±1.24</td><td class="num">77.83±1.61</td></tr>
+<tr><td><b>JANUS-P</b></td><td class="num"><b>109.83±2.51</b></td><td class="num">75.19±0.80</td><td class="num"><b>92.51±0.98</b></td></tr>
+<tr><td rowspan="2">LLaMA-2-7B · IF</td><td>PiSSA</td><td class="num">79.53±2.88</td><td class="num">81.80±11.94</td><td class="num">80.67±6.34</td></tr>
+<tr><td><b>JANUS-P</b></td><td class="num"><b>100.27±1.18</b></td><td class="num">75.58±5.59</td><td class="num"><b>87.93±2.26</b></td></tr>
+<tr><td rowspan="2">LLaMA-3-8B · Math</td><td>LoRA</td><td class="num">57.02±1.33</td><td class="num">100.73±0.41</td><td class="num">78.87±0.65</td></tr>
+<tr><td><b>JANUS-L</b></td><td class="num"><b>87.07±2.67</b></td><td class="num">100.54±0.37</td><td class="num"><b>93.80±1.32</b></td></tr>
+<tr><td rowspan="2">LLaMA-3-8B · IF</td><td>LoRA</td><td class="num">75.96±0.93</td><td class="num">101.85±3.50</td><td class="num">88.91±1.55</td></tr>
+<tr><td><b>JANUS-L</b></td><td class="num"><b>91.23±2.47</b></td><td class="num">100.00±1.05</td><td class="num"><b>95.61±0.71</b></td></tr>
+</table>
+<p class="small">口径：AP₁ = 知识集（TriviaQA/NQ Open/WebQS）相对预训练模型的归一化均值；AP₂ = 下游集相对全量微调 FF 的归一化均值；AP=(AP₁+AP₂)/2。AP₁&gt;100% 指归一化均值超过预训练基线，非凭空提升。三个随机种子 233/234/235 报误差棒，其余为 seed 233。README 表格数字与论文 Table 2 逐格一致。</p>
+<p><b>消融</b>（Table 4）：去掉多步机制（τ=0）后稳定性显著下降——LLaMA-2-7B Math AP₁ 从 111.55 掉到 91.73，LLaMA-3-8B Math 90.13→69.29。且单步矫正的 AP₁ 与 JANUS shift c̄ 呈统计显著正相关（p&lt;0.05），为"用 shift 监控信任域"提供了实证基础。</p>
+
+<h3>2.6 代码核对（论文机制是否真落地）</h3>
+<div class="card ok"><p>逐条对上：<code>_svd_compress_features(r=32)</code>=序列 SVD；fwd/bwd hook 抓 X 与 grad_output= ghost projection；<code>G_local=(Ka*Kb)</code>= J J^T 的 Gram 形式（不实例化 J）；<code>pinv(rcond=1e-10)</code> 与 <code>P=einsum(v,b,a)</code>= J^T G⁻¹ J Δw；<code>delta_w − P</code>= Eq(6) 投影；<code>svdvals(M).mean()</code>= 主成分角余弦；内层 α·β 衰减 + 减法 rollback = Algorithm 1；默认 <code>replay_size=256, seed=233, threshold=0.95, beta=0.7</code> 与论文一致。</p></div>
+<p class="small"><b>诚实标注的代码-论文字面微差</b>：论文 Algorithm 1 写接受条件 <code>c̄ ≥ τ</code>，正文写"exceeds"，代码用严格 <code>mean_cos &gt; threshold</code>（与"exceeds"一致，与 ≥ 的字面差一个等号）；Eq(6) 是精确投影，代码用 <code>pinv</code> 伪逆 + rank-32 低秩近似——属工程近似，不违背理论但非逐位等价。</p>
+
+<h2>三、金矿：JANUS 几乎是本仓两条纪律的论文版</h2>
+
+<div class="card gold">
+<h3>金矿 1｜"过强约束反而无效" = 本仓"字面判据假阴性"的理论背书</h3>
+<p>JANUS 最锋利的一句：子空间正交是<b>充分但非必要</b>条件，过强 → 实践中必然违约 → 反而破坏理论根基。这正是本仓前两轮两次踩过的坑的镜像：</p>
+<ul>
+<li>自由行那次，判据找字面"不自封L5"，清单写"不自封 L5"（带空格）→ 假阴性；</li>
+<li>感知链闭环那次，字符串自证扫到 docstring 里自己写的禁用词 → 假阴性。</li>
+</ul>
+<p>两次的修法都是<b>字面短语 → 语义要素匹配，不放宽强度</b>。JANUS 给出了数学化的表述：<b>判据应卡在"充要条件"（Eq 4 参数空间正交），而不是"充分但不必要的过强条件"（Eq 3 逐行正交）</b>。过强的字面判据和过强的子空间约束同病——看似更严，实则必然违约、制造假信号，削弱而非加强检验。这是权威论文对本仓判据工程的正面背书（类似此前 Pachocki 对验证器诚实墙的背书）。</p>
+</div>
+
+<div class="card gold">
+<h3>金矿 2｜post-hoc + tuning-agnostic = 本仓"只读探针不改权威态"的同构</h3>
+<p>JANUS 不碰微调过程，只在完成后对参数做一次性矫正；只需要前后两个参数快照，对底层 FT 方法一无所知。本仓的只读探针同理：不碰 kernel 判定逻辑、不进判定、不改权威态，只在旁边读结构做同构自检。<b>"post-hoc 矫正 ≠ 重训" ↔ "只读探针 ≠ 改内核"</b>，两者都是"在不动生产路径的前提下获得改进/信息"的架构选择。</p>
+</div>
+
+<div class="card gold">
+<h3>金矿 3｜JANUS shift = 本仓感知链闭环的"信任域监控"原型</h3>
+<p>JANUS 用主成分角余弦 c̄ 判断"局部 Jacobian 近似是否还有效"，无效就减小步长沿等高线保守推进。本仓上一轮刚做的 <code>sensing_closure_probe</code> 判断"云端报回哈希 vs 本地实读"的偏差是 <b>VERSION_LAG（正常演进）还是 DRIFT（污染）</b>——这就是 shift 思想的结构同构：<b>不是只看"是否不一致"，而是给不一致分类、决定要不要动</b>。JANUS 把这个思路用在了权重矫正的信任域上。</p>
+</div>
+
+<h2>四、必须讲清的根本分歧</h2>
+<div class="card warn">
+<p><span class="tag t-gap">分歧</span><b>JANUS 的"保证"是一阶局部保证，本仓的"零副作用"是不声称充分的诚实边界。</b></p>
+<p>JANUS 的遗忘自由保证（定理 4.1）明确建立在<b>一阶泰勒近似</b>上，作者自己在 §6 承认：极端 domain shift 下损失地形高度崎岖，可能需要大量保守小步，反而拉长处理时间。也就是说 JANUS 的"保证"是有条件的、局部的、有代价的。</p>
+<p>本仓纪律则更保守：探针只读、不进判定、不宣称获得能力，<code>verdict</code> 恒 <code>GAP_INCONCLUSIVE</code>、Ambient 恒 0、不自封 L5。JANUS 会声称"保证了遗忘自由"（在一阶意义下），本仓不会声称"探针保证了某某"——只声称"机械复验了某个结构事实"。<b>两者不是同一套认识论：一个是带条件的数学保证，一个是拒绝充分性声称的诚实标注。</b>借鉴 JANUS 时只能借其结构（判据精度、post-hoc 隔离、shift 分类），不能把它的"保证"语气搬进本仓。</p>
+</div>
+
+<h2>五、可借鉴的真实缺口（未擅动，等授权）</h2>
+<div class="card">
+<p><span class="tag t-gap">缺口 A</span><b>判据精度审计</b>：本仓已有十几个探针，每个都有判据。可加一个只读诊断 <code>criterion_tightness_probe</code>：扫描各探针判据，标记"充分但非必要"的字面约束（如固定空格、固定短语、固定路径），报告哪些判据该从字面匹配升级为语义要素匹配。这直接把 JANUS 的 Eq(3)→Eq(4) 转向变成可机械复验的本仓自检。<b>不改任何现有判据，只诊断。</b></p>
+<p><span class="tag t-gap">缺口 B</span><b>JANUS shift 式信任域自检</b>：把感知链闭环的 VERSION_LAG/DRIFT 二分类，推广成"偏差角度"连续量——本地与云端的哈希/元数据偏差不仅分两类，还报告偏差方向与幅度，用于决定"需要重新拉日志"还是"仅记录"。需先定义本仓的"JANUS shift"等价量（例如判据命中率的滑动窗口余弦）。</p>
+<p><span class="tag t-gap">缺口 C</span><b>post-hoc 纪律条文</b>：在 VERIFICATION_DISCIPLINE 里加一条 V9：任何新增探针/矫正必须 post-hoc（不改生产路径）且 tuning-agnostic（不依赖特定判定方法），引 JANUS 为锚。纯文档，零代码。</p>
+<p class="small">以上三条均未执行——本轮按研究任务惯例纯查证、零代码、零内核改动，判定权归用户。</p>
+</div>
+
+<h2>六、边界与下一步</h2>
+<div class="card">
+<ul>
+<li><b>结构同构，不声称获得能力</b>：JANUS 是神经网络权重矫正，本仓是治理/判定纪律。金矿是方法论层面的同构（判据精度、post-hoc 隔离、shift 分类），不声称本仓因借鉴 JANUS 而获得了"抗遗忘"或"稳定性-可塑性"能力。</li>
+<li><b>数字可信度</b>：所有数字来自论文一手 Table 2/3/4 与 README，逐格核对一致；代码逐条对上论文机制；代码-论文字面微差（≥ vs &gt;、精确投影 vs pinv 近似）已如实标注。</li>
+<li><b>未验证部分</b>：本轮未实跑 JANUS 代码（需 A100 + LLaMA 权重 + 数据集，本沙箱不具备），所有实验结论采信论文一手自报，标注为"论文报告值"而非"本机复现值"。</li>
+<li><b>权威态</b>：本轮零内核/测试改动，七件套未污染，Ambient 仍 0，verdict 恒 GAP_INCONCLUSIVE，不自封 L5。</li>
+</ul>
+<p><b>下一步</b>：等用户裁定是否落地缺口 A/B/C 中的任何一条；若落地，按预注册→纯新增→12 守卫→G6 对拍→零副作用→落账→同步的既有闭环办理。</p>
+</div>
+
+</div>
+</body>
+</html>
