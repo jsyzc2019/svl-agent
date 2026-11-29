@@ -1354,3 +1354,15 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 <!-- §4S145 GitHub同步§4S144
 远端基线HEAD=8e7e6c1c1aeb792c17a63370df60d1c2b8057258;待推:①MIND2ACT_FACTCHECK_GOLD_20261129.html ②svagent/diagnostic_mode_honesty.py ③tests/test_diagnostic_mode_honesty.py ④svagent/__init__.py ⑤tests/test_evidence_chain.py ⑥ARXIV_ID_REGISTRY.md ⑦REPOSITORY_MAP.md ⑧audit_context_language_models/result.json(schema修复) ⑨audit_mind2act_world/(manifest/prereg/prereg.sha256/gate_prereg/gate_prereg.sha256/result/paper_flat/downloads/paper_fulltext.html) ⑩SESSION_HANDOFF.md(§4S144/145)。凭证不入库:提交前扫描全部待推文件敏感前缀0命中。
 提交:Git Data API以8e7e6c1c全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=8e7e6c1c完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
+
+<!-- §4S146 用户指定微信文章阅读札记(纯研究零代码) 2026-11-29 22:10：用户『请阅读https://mp.weixin.qq.com/s/4CcATpg_dm_GkDeWVhPjNQ』。WebFetch取全文=公众号「Ingenius AI」原创《AI Agent的2026:部署在狂奔,价值还没跟上》(2026-11-29 21:49北京)。属"请阅读"类(区别于深读),走纯研究零代码札记流程。
+来源分级诚实:二手行业分析综述S2(把Gartner/McKinsey/Menlo/METR/Stanford AI Index/EU AI Act Service Desk多家报告数字摊在一起做交叉叙述,未逐条回源一手PDF,全部数字转述);趋势外推(2027-2028情景/METR翻倍节奏)S3情景外推;无arXiv编号无论文无同行评审不入编号表;40%/6%/130家/370亿/190亿/Anthropic40%等按KB-RSI07折价不采信为独立验证。
+文章骨架=主轴"部署曲线陡峭价值曲线滞后/能力越过演示线可靠性没越过生产线"+八截面:①热度高价值薄(40%企业应用年底嵌入Agent vs 40%项目2027取消/麦肯锡40%规模化但仅6%说EBIT贡献>5%/Gartner数千厂商仅约130家真agentic);②技术够用可靠不够(四次迁移CoT·ReAct→RAG·FunctionCalling→ComputerUse·多智能体→MCP·A2A·长时记忆;任务时长成分水岭);③钱流向应用模型向头部集中(370亿支出190亿流向应用层/Anthropic40%OpenAI27%Google21%/76%外购);④四类玩家三形态(Copilot卖采用率/Workflow卖确定性/Autonomous卖想象空间;收入在中间估值在右边);⑤卖席位到卖结果(Intercom Fin0.99美元/Sierra估值300亿;结果计费需归因绕回组织问题);⑥企业卡住六点(ROI/数据/权限/评测/流程没重写/合规;70%员工ready仅27%领导者认为组织具备);⑦未来18月六变量(任务时长/单位成本/协议连接器/身份安全/计费归因/监管责任);⑧三件事(选可计费结果/把信任做成产品/协议之上建壁垒)。金句"Agent竞争最后不是智力竞赛,是责任竞赛"。
+结构对照(方法层不声称能力):演示线≠生产线↔V10单一指标≠目标+verification_boundary_honesty+verdict恒GAP_INCONCLUSIVE;可审计可回滚可计费准入证↔预注册SHA+七件套+逐blob对拍+G6换回旧内核对拍+三面9条数值判据;结果计费归因回到组织↔failure_causal_identifiability(§83只认受控干预因果)+conclusion_evidence双轴;任务时长难单点刷分↔V10反单一总分+三面3-3-3+criterion_tightness_probe;"卡点不是技术问题/人是瓶颈"↔价值层"人不是可靠裁判者"机制化(有趣对位:文章视人为卡点,本仓把裁决权从人移交给机械证据,同认人瓶颈但解法更激进);MCP/A2A抹平连接优势↔判据不绑定字面写法(AST语义+空格变体对诊断+纪律V11 post-hoc/tuning-agnostic);信任做成产品/责任竞赛↔凭证零出域+vault700/600+泄露扫描0+A2否决权边界+verdict不越界声称Ambient0不自封L5。
+诚实裁定:无新可机械落地缺口——核心洞见本仓已以不同术语在纪律层覆盖且更严(可证伪/密码学锁定/恒不越界声称);文章面向企业决策者落点采购与商业模式,与本仓"只判声明诚实不承诺能力"判定对象不同层;强行对照造探针=KB-META01/§76禁造玩具牙。提醒(非缺口)"流程没重写就没价值/卡点不是人技术问题"已落价值层宪法;"任务时长难单点刷分"是V10外部背书不触发新机制。用户仅要求阅读,不编译门禁不入编号表;日后深读再走完整流程。
+零副作用:纯研究零代码零内核改动,kernel仍aadcadf93448/七件套未污染/verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5/workspace凭证泄露扫描0。札记AI_AGENT_2026_READNOTE_20261129.html(SHA232610e8)敏感前缀扫描0命中。GitHub见§4S147。 -->
+
+<!-- §4S147 GitHub同步§4S146(文章阅读札记,Git Data API通道)
+远端基线HEAD=5b4c43386762bd51a73ded5f582c8de41ee4c55a(§4S144/145已推,匿名API确认);无.git走Git Data API。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①AI_AGENT_2026_READNOTE_20261129.html ②SESSION_HANDOFF.md(§4S146/147)。凭证不入库:提交前扫描札记敏感前缀0命中。
+提交:Git Data API以5b4c4338全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=5b4c4338完整SHA。token从vault/github-pat.cred(600)仅header不回显,推完即删临时脚本。核验远端HEAD/父+逐blob对拍+权威态四件套一致。 -->
