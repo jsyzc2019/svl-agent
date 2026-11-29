@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>分类治疗 · 心跳机制 · 2026-11-30</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:980px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:21px;border-bottom:3px solid #2980b9;padding-bottom:10px}
+h2{font-size:16px;margin-top:26px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:4px;margin-right:5px}
+.treat{background:#d4edda;color:#155724}.watch{background:#fff3cd;color:#856404}.no{background:#e9ecef;color:#495057}.danger{background:#f8d7da;color:#721c24}
+.good{background:#d4edda;padding:10px 14px;border-radius:6px;font-size:13px}
+.warn{background:#f8d7da;padding:10px 14px;border-radius:6px;font-size:13px}
+.note{background:#fff3cd;padding:10px 14px;border-radius:6px;font-size:13px}
+.small{font-size:12px;color:#666}.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;font-size:12px}
+</style></head><body>
+<h1>分类治疗 · 心跳机制 · 基于 L1/L2 诊断的分型施治</h1>
+<p class="small">2026-11-30 · 用户授权「有病了，该治就得治，但应根据诊断结果分类治疗」· L3 预注册 <span class="code">09d02835</span>（实现前锁存）· 纯只读诊断 + 零副作用探针扩展 · 不进判定、不改 workflow 调度</p>
+
+<h2>一、为什么要"分类"：诊断把"一种病"拆成了"五种"</h2>
+<p>三日巡检反复标"心跳间隔 6–28h &gt; 3h"，像是"一种病"（心跳不跳）。但 L1 机制评话 + L2 交叉对拍把它拆开后发现，这根本不是同一种病，而是<strong>五种性质不同的现象</strong>混在一个告警里。分类治疗的第一步就是承认：<strong>不是所有告警都该治，更不能用一种药。一刀切（比如放宽阈值到 24h）是止痛药不是治疗</strong>。</p>
+<p>L3 又引入<strong>第三信号源</strong>——commit 历史（每次成功写心跳都会产生一条 <span class="code">Base beat §4ba run &lt;id&gt;</span> commit），把 L2 里黑盒的"观测缺口"进一步分型。</p>
+
+<h2>二、三源交叉结果（真实数据，逐项命中预注册锁存预期）</h2>
+<table>
+<tr><th>信号源</th><th>来源</th><th>提取</th><th>条数</th></tr>
+<tr><td>A · 心跳日志</td><td>本仓 <span class="code">base_beat_log.jsonl</span>（git blob 完整）</td><td><span class="code">run=&lt;id&gt;</span></td><td>9</td></tr>
+<tr><td>B · 平台 runs</td><td>Actions runs API（全集）</td><td><span class="code">id</span></td><td>12</td></tr>
+<tr><td>C · commit 历史</td><td>commits API（匿名）</td><td><span class="code">Base beat.*run &lt;id&gt;</span></td><td>9</td></tr>
+</table>
+<table>
+<tr><th>分类</th><th>定义</th><th>实测</th><th>性质</th></tr>
+<tr><td>BOTH</td><td>commit 与日志都有该 run</td><td><strong>7</strong></td><td><span class="tag treat">健康</span>双源互证</td></tr>
+<tr><td>LOG_LOST</td><td>commit 曾写入但最终日志无条目</td><td><strong>2</strong></td><td><span class="tag danger">真病</span>写后丢失</td></tr>
+<tr><td>LOG_ONLY</td><td>有日志条目但无独立 commit</td><td><strong>2</strong></td><td><span class="tag no">非病</span>随其他 commit 提交</td></tr>
+<tr><td>FIRST_RUN</td><td>双源皆无该 run</td><td><strong>1</strong></td><td><span class="tag no">非病</span>机制首跑</td></tr>
+</table>
+<p><strong>LOG_LOST 成因坐实</strong>：两条 run（<span class="code">45943557778</span> / <span class="code">46095065825</span>）的 commit（<span class="code">966542e9</span> / <span class="code">1399b7cf</span>）经 GitHub API 确认均 <span class="code">+1/-0</span> 修改过 <span class="code">base_beat_log.jsonl</span>——写入当时成功；但最终日志里找不到这两条 → <strong>写后丢失确定</strong>。具体覆盖路径（并发 rebase 覆盖 / 历史某轮重写 / push 竞态）证据不足，<strong>不臆断</strong>。</p>
+
+<h2>三、分类施治总表（对号入座，不一刀切）</h2>
+<table>
+<tr><th>病/现象</th><th>数量</th><th>诊断定性</th><th>治法</th><th>风险</th></tr>
+<tr><td>调度间隔 GAP</td><td>10</td><td>平台调度限制（cron 声明 1h，实测 6–28h）；非本仓病，改阈值=放宽断言、改调度=触 Ambient 红线</td><td><span class="tag treat">L1 语义重定位</span>：3h 间隔从"异常告警"降为"平台调度观测记录"，明确心跳非健康判据（真判据=三探针 9/9 + 七件套哈希对拍，均不依赖调度）</td><td>零（纯语义）</td></tr>
+<tr><td>LOG_LOST 台账写后丢失</td><td>2</td><td>真病：commit 曾写入但日志丢失；病根未唯一确定</td><td><span class="tag treat">治标已做</span>：L3 三源探针让丢失可自动检出（本轮）。<span class="tag watch">治本待条件</span>：改 workflow rebase/push 段需病根唯一确定后按下方预案执行</td><td>治标零；治本高</td></tr>
+<tr><td>RUNNER_FAULT</td><td>0</td><td>无对象（12 次 run 全 success）</td><td><span class="tag no">不治</span>——没有病，不施药</td><td>零</td></tr>
+<tr><td>LOG_ONLY</td><td>2</td><td>非病：日志有、无独立 commit，可能随其他 commit 提交或 message 格式不同</td><td><span class="tag no">不治</span>，记录成因</td><td>零</td></tr>
+<tr><td>FIRST_RUN</td><td>1</td><td>非病：<span class="code">45520294972</span> 的 head_sha <span class="code">3c483d0f</span> 正是 Feat §4ba v10.1 机制引入 = 首跑</td><td><span class="tag no">不治</span>，记录成因</td><td>零</td></tr>
+<tr><td>BOTH 健康</td><td>7</td><td>健康</td><td><span class="tag no">不动</span></td><td>零</td></tr>
+</table>
+
+<div class="good"><strong>分类治疗的实质</strong>：五种现象里，真正"有病该治"的只有 LOG_LOST 一类（且只治到"可观测"这一层）；调度间隔是认知错配、用语义重定位治；其余三类非病、不施药。<strong>"该治就得治"落在真正该治的对象上，"分类治疗"避免了把平台限制当成系统故障去猛改。</strong></div>
+
+<h2>四、治本预案（条件触发，本次不执行）</h2>
+<div class="warn">
+LOG_LOST 的<strong>治本</strong>需改 workflow 的 <span class="code">git pull --rebase origin main || true</span> + <span class="code">git push</span> 段（去掉 <span class="code">|| true</span> 掩盖、加 push 失败重试/非零退出）。但：① 病根（并发覆盖 vs 历史重写）未唯一确定，贸然改可能无效甚至引入新风险；② 改 workflow 会改变云端 runner 行为，是高风险机制写操作。故<strong>本次不执行</strong>。<br><br>
+<strong>条件触发</strong>：当 L3 探针在后续巡检中再次检出 LOG_LOST、且能抓到覆盖它的具体 commit/操作（病根唯一确定）时，按"预注册 → 改 workflow → 预注册对拍 → 全量测试 → 落账同步"完整流程治本。在此之前，治标（可观测化）已足够防患——丢失可被立即发现，不再静默。
+</div>
+
+<h2>五、预注册对拍与诚实边界</h2>
+<p>L3 分类规则与预期（BOTH=7 / LOG_LOST=2 / LOG_ONLY=2 / FIRST_RUN=1、log_lost_ids 锁定）先于代码锁存：<span class="code">prereg_l3_ledger_loss_classification_20261130.json</span> SHA <span class="code">09d02835…</span>。实现后真实三源数据逐项命中，无事后调参。新增 <span class="code">classify_ledger_loss()</span> 纯新增函数，放 svagent/ 不进 kernel；16 项单测全绿（含 live 分类、LOG_LOST 不误判为故障、FIRST_RUN、空信号、守恒、惰性导入），全量测试无回归。</p>
+<div class="note">
+<li>三源时间基准不同（commit author date / 心跳 at / 平台 created_at），仅按 run_id 关联，<strong>不做时间戳对账</strong>。</li>
+<li>LOG_LOST 只能判"写后丢失"（commit 曾写入 + 最终日志无条目），<strong>覆盖路径不臆断</strong>。</li>
+<li>LOG_ONLY 的"无独立 commit"不等于异常，未逐条取证；FIRST_RUN 是首跑非故障。</li>
+<li>按 KB-RSI07 折价：探针只证分类机制可运行，<strong>不证系统更健康</strong>。不进判定、不改阈值、不放宽断言，L1 重定位继续有效。</li>
+<li>verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。</li>
+</div>
+
+<h2>六、裁定</h2>
+<p>按诊断分型完成分类施治：认知噪音（GAP）用 L1 语义重定位治；台账写后丢失（LOG_LOST）治标——L3 三源探针让丢失可自动检出，治本按条件触发预案暂缓；非病三类（LOG_ONLY/FIRST_RUN/健康）不施药；故障类无对象。无新可判定缺口，<strong>不改 kernel/权威态/门禁/阈值/workflow 调度</strong>。</p>
+
+<p class="small">落账 §4S169/170 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 09d02835</p>
+</body></html>

@@ -1,0 +1,74 @@
+{
+  "id": "prereg_l3_ledger_loss_classification_20261130",
+  "created_at": "2026-11-30T07:15:00+08:00",
+  "locked_before_code": true,
+  "authorization": {
+    "verbatim": "在你7点15分醒来后，建议推进:有病了，该治就得治，但应根据诊断结果分类治疗。",
+    "context": "用户在 L2 诊断（故障排除/观测缺口3/间隔成因未定）之后推动从诊断进入治疗，并要求按诊断分型对症。分类治疗原则：认知噪音用语义重定位治、丢账不可见用三源交叉可观测化治、病根未定的 workflow 改动不贸然手术、非病不治。",
+    "scope": "纯只读诊断+零副作用探针扩展：在 L2 探针基础上新增三源交叉分类函数（加入 commit 历史为信号源C），把观测缺口细分为 BOTH/LOG_LOST/LOG_ONLY/FIRST_RUN。不改 kernel/权威态/门禁/阈值/workflow/调度频率。verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。"
+  },
+  "three_sources": {
+    "A_heartbeat_log": {
+      "path": "life_kernel/data/base_beat_log.jsonl (git blob 完整内容, 避开raw截断)",
+      "extract": "正则 run=(\\d+)",
+      "count": 9,
+      "captured_sha256_of_commit_tree": "be1fb67baa9a"
+    },
+    "B_actions_runs": {
+      "endpoint": "GET /actions/workflows/circadian_beat.yml/runs?per_page=100 (匿名)",
+      "count": 12
+    },
+    "C_commit_history": {
+      "endpoint": "GET /commits?per_page=100 (匿名)",
+      "extract": "正则 Base beat.*run (\\d+) 于 commit message",
+      "count": 9,
+      "captured_sha256": "b39f3853db9ddd3a15f9459986c84ce60fa92f9729a00ae8fdb83a0f8091629c"
+    }
+  },
+  "classification_rules": {
+    "C0": "信号源C：commit message 正则 Base beat.*run (\\d+) 提取 commit_run_ids",
+    "C1": "信号源A：心跳 woken_by 正则 run=(\\d+) 提取 log_run_ids",
+    "C2": "信号源B：平台 runs 提取 platform_run_ids 作为全集",
+    "C3": "BOTH = commit_run_ids ∩ log_run_ids → HEALTHY(双源互证)",
+    "C4": "LOG_LOST = commit_run_ids - log_run_ids → 写入commit存在但最终日志无条目(写后丢失,真病;具体覆盖路径不臆断)",
+    "C5": "LOG_ONLY = log_run_ids - commit_run_ids → 日志有条目但无独立Base beat commit(非病,可能随其他commit一并提交或message格式不同)",
+    "C6": "FIRST_RUN = platform_run_ids - (commit_run_ids ∪ log_run_ids) → 双源皆无(非病,机制首跑/手动run)",
+    "C7": "优先级 LOG_LOST > LOG_ONLY > FIRST_RUN > HEALTHY；各类独立计数",
+    "C8": "flag=L3_LEDGER_CLASSIFIED 当且仅当 平台全集非空 且 分类计数守恒(各类互斥且并集=platform全集)"
+  },
+  "expected_result_locked": {
+    "note": "基于预注册时对固化数据的手工交叉精算，锁存后不得为迎合实现而改",
+    "commit_run_ids": 9,
+    "log_run_ids": 9,
+    "platform_run_ids": 12,
+    "BOTH_healthy": 7,
+    "LOG_LOST": 2,
+    "LOG_ONLY": 2,
+    "FIRST_RUN": 1,
+    "log_lost_ids": ["45943557778", "46095065825"],
+    "log_only_ids": ["45520646785", "45759372757"],
+    "first_run_ids": ["45520294972"],
+    "key_verdict": "LOG_LOST写后丢失确定(两commit曾+1/-0改base_beat_log.jsonl但条目在最终日志消失),覆盖路径未唯一确定(并发rebase vs 历史重写,不臆断);LOG_LOST是真病但病根待取证,不贸然改workflow"
+  },
+  "treatment_plan_by_class": [
+    {"class": "HEALTHY(7)", "disease": "非病", "treatment": "不治,记录", "risk": "zero"},
+    {"class": "RUNNER_FAULT(0)", "disease": "无对象", "treatment": "不治", "risk": "zero"},
+    {"class": "GAP(10)", "disease": "认知错配:平台调度限制被当健康异常", "treatment": "L1语义重定位:3h间隔从异常降为平台调度观测记录,明确心跳非健康判据", "risk": "zero(纯语义)"},
+    {"class": "LOG_LOST(2)", "disease": "真病:台账写后丢失,但病根未唯一确定", "treatment": "对症:三源探针可观测化(本预注册);治本改workflow的rebase/push段需病根唯一确定后按条件触发预案执行,本次不贸然改(触云端机制+病根未定)", "risk": "治本高风险,本次仅治标"},
+    {"class": "LOG_ONLY(2)/FIRST_RUN(1)", "disease": "非病", "treatment": "记录成因,不治", "risk": "zero"}
+  ],
+  "honesty_boundaries": [
+    "三源各自时间基准不同(commit author date vs 心跳 at vs 平台 created_at),仅按 run_id 关联,不做时间戳对账",
+    "LOG_LOST 只能判'写后丢失'(commit曾写入+最终日志无),覆盖路径(并发rebase覆盖/历史某轮重写/push竞态)证据不足不臆断",
+    "LOG_ONLY 的'无独立commit'不等于异常,可能随其他commit提交或message格式不同,未逐条取证",
+    "FIRST_RUN 是机制首跑(45520294972 head_sha=3c483d0f 为 Feat §4ba v10.1 机制引入),非故障",
+    "探针按 KB-RSI07 折价:只证分类机制可运行,不证系统更健康;不进判定、不改阈值、不放宽断言"
+  ],
+  "test_plan": [
+    "live 精算:BOTH=7/LOG_LOST=2/LOG_ONLY=2/FIRST_RUN=1,守恒∧flag正确",
+    "负向:构造LOG_LOST必须归该类且不误判为runner故障",
+    "负向:构造FIRST_RUN必须归该类",
+    "边界:空平台全集→flag降级",
+    "全量pytest无回归;kernel哈希前后不变"
+  ]
+}

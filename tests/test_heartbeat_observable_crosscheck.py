@@ -92,3 +92,66 @@ def test_count_conservation():
 def test_lazy_import():
     assert callable(svagent.check_heartbeat_observable_crosscheck)
     assert callable(svagent.heartbeat_observable_crosscheck_live_regression)
+
+
+# ============================================================
+# L3 三源台账分类测试（prereg 09d02835…）
+# ============================================================
+from svagent.heartbeat_observable_crosscheck import classify_ledger_loss
+
+# 真实固化数据的三源分类预期（预注册锁存）
+_CMT_MSGS = [
+    "Base beat §4ba run 45943557778: external woken_by",
+    "Base beat §4ba run 46095065825: external woken_by",
+] + ["Base beat §4ba run %s: x" % i for i in
+     ["45974067856", "46051863629", "46132952191", "46174214866",
+      "46205687908", "46242704582", "46289993552"]]
+_LOG = [{"woken_by": "github_actions:run=%s:utc=x" % i} for i in
+        ["45520646785", "45759372757", "45974067856", "46051863629",
+         "46132952191", "46174214866", "46205687908", "46242704582", "46289993552"]]
+_PLAT = [{"id": i} for i in
+         ["45520294972", "45520646785", "45759372757", "45943557778", "45974067856",
+          "46051863629", "46095065825", "46132952191", "46174214866",
+          "46205687908", "46242704582", "46289993552"]]
+
+
+def test_l3_live_classification_matches_locked_expectation():
+    v = classify_ledger_loss(_CMT_MSGS, _LOG, _PLAT)
+    assert v.flag == "L3_LEDGER_CLASSIFIED"
+    assert v.counts["BOTH"] == 7
+    assert v.counts["LOG_LOST"] == 2
+    assert v.counts["LOG_ONLY"] == 2
+    assert v.counts["FIRST_RUN"] == 1
+    assert set(v.log_lost_ids) == {"45943557778", "46095065825"}
+    assert set(v.log_only_ids) == {"45520646785", "45759372757"}
+    assert set(v.first_run_ids) == {"45520294972"}
+
+
+def test_l3_log_lost_not_misjudged_as_runner_fault():
+    # LOG_LOST 是台账写后丢失,不是 runner 故障;分类函数不含 fault 判定
+    v = classify_ledger_loss(_CMT_MSGS, _LOG, _PLAT)
+    assert "RUNNER_FAULT" not in v.counts
+    assert v.counts["LOG_LOST"] == 2
+
+
+def test_l3_first_run_classified():
+    v = classify_ledger_loss(["Base beat run 100: x"],
+                             [{"woken_by": "run=100"}],
+                             [{"id": "100"}, {"id": "200"}])
+    assert v.counts["FIRST_RUN"] == 1
+    assert v.first_run_ids == ("200",)
+
+
+def test_l3_empty_platform_incomplete():
+    v = classify_ledger_loss([], [], [])
+    assert v.flag == "L3_INCOMPLETE"
+
+
+def test_l3_boundary_fields():
+    v = classify_ledger_loss(_CMT_MSGS, _LOG, _PLAT)
+    assert v.verdict_unchanged is True and v.ambient_still_zero is True
+    assert v.consumed is False and v.is_gate_verdict is False
+
+
+def test_l3_lazy_import():
+    assert callable(svagent.classify_ledger_loss)

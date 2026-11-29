@@ -218,3 +218,80 @@ def live_regression():
         "is_gate_verdict": v.is_gate_verdict,
         "one_page": v.one_page,
     }
+
+
+# ============================================================
+# L3 分类治疗：三源台账丢失分类（§4S169+，prereg 09d02835… 锁存）
+# 在 L2 基础上加入信号源C(commit 历史)，把观测缺口细分为四类，
+# 让"写后丢失"从不可见变可观测。纯新增函数，不改上面任何逻辑。
+# ============================================================
+_CMT_RE = re.compile(r"Base beat.*run (\d+)")
+
+_A3 = {
+    "both": "双源互证：commit与日志都有该run条目",
+    "log_lost": "写后丢失：commit曾+1写入但最终日志无条目(真病,覆盖路径不臆断)",
+    "log_only": "仅日志：有日志条目但无独立Base beat commit(非病,可能随其他commit提交)",
+    "first_run": "首跑/手动：双源皆无该run(非病)",
+    "one_page3": "L3三源分类:平台run=%d/commit=%d/日志=%d/BOTH=%d/LOG_LOST=%d/LOG_ONLY=%d/FIRST_RUN=%d/flag=%s",
+}
+
+
+@dataclass(frozen=True)
+class LedgerClassificationVerdict:
+    flag: str
+    counts: dict
+    platform_total: int
+    log_lost_ids: tuple
+    log_only_ids: tuple
+    first_run_ids: tuple
+    one_page: str
+    verdict_unchanged: bool = True
+    ambient_still_zero: bool = True
+    consumed: bool = False
+    is_gate_verdict: bool = False
+
+
+def classify_ledger_loss(commit_messages, heartbeat_log, platform_runs):
+    """三源交叉分类台账健康：commit源C × 日志源A × 平台全集B。
+
+    commit_messages: commit message 字符串列表（源C），含 'Base beat ... run <id>'。
+    heartbeat_log: 心跳 dict 列表（源A），woken_by 含 run=<ID>。
+    platform_runs: Actions runs dict 列表（源B，全集），字段 id。
+    纯本地对拍，不联网不写盘。
+    """
+    commit_ids = set()
+    for msg in (commit_messages or []):
+        m = _CMT_RE.search(str(msg))
+        if m:
+            commit_ids.add(m.group(1))
+    log_ids = set()
+    for b in (heartbeat_log or []):
+        m = _ANCHOR_RE.search(str(b.get("woken_by", "")))
+        if m:
+            log_ids.add(m.group(1))
+    platform_ids = {str(r.get("id", "")) for r in (platform_runs or []) if r.get("id") is not None}
+
+    both = commit_ids & log_ids
+    log_lost = commit_ids - log_ids
+    log_only = log_ids - commit_ids
+    first_run = platform_ids - (commit_ids | log_ids)
+
+    counts = {
+        "BOTH": len(both), "LOG_LOST": len(log_lost),
+        "LOG_ONLY": len(log_only), "FIRST_RUN": len(first_run),
+    }
+    # 守恒：四类互斥且并集=平台全集（C8）
+    union = both | log_lost | log_only | first_run
+    disjoint = (len(union) == len(both) + len(log_lost) + len(log_only) + len(first_run))
+    balanced = disjoint and (union == (platform_ids | log_ids | commit_ids))
+    flag = "L3_LEDGER_CLASSIFIED" if (platform_ids and balanced) else "L3_INCOMPLETE"
+
+    one_page = _A3["one_page3"] % (
+        len(platform_ids), len(commit_ids), len(log_ids),
+        counts["BOTH"], counts["LOG_LOST"], counts["LOG_ONLY"], counts["FIRST_RUN"], flag,
+    )
+    return LedgerClassificationVerdict(
+        flag=flag, counts=counts, platform_total=len(platform_ids),
+        log_lost_ids=tuple(sorted(log_lost)), log_only_ids=tuple(sorted(log_only)),
+        first_run_ids=tuple(sorted(first_run)), one_page=one_page,
+    )
