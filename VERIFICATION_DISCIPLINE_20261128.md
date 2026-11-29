@@ -87,9 +87,19 @@
 - **本仓落地**：拒绝单一总分——三口径召回（V5）、coverage/original 双口径、`content_verdict` 的 `UNKNOWN`/`FAIL` 态与全局 `GAP_INCONCLUSIVE`、`conclusion_evidence_probe` 的结论×证据双轴（V9）——都是"一个数字达标不能宣布成功"的形态。表面分数转绿、单口径通过、tag 命中，只作为需进一步检验的假设，不自动判定目标达成。
 - **差别与诚实**：本仓**无**"知识删除"场景，**不声称**获得 Anthropic 的审计能力；只借其纪律——**指标是代理量，不是目标本身**。判定权归用户。
 
+## V11 · 新增探针/矫正必须 post-hoc 且 tuning-agnostic（引 JANUS 为锚）
+
+- **层级**：`结构同构（只读诊断纪律）` + `本仓自有（既有实践的显式化）`
+- **原文锚点**：JANUS《Past, Future, All at Once: Mitigating Stability-Plasticity Dilemma via Post-hoc JANUS Rectification》（Zhilong Zheng 等，NeurIPS 2026 Accepted，arXiv 2609.19985；GitHub `zhengzl18/JANUS`）——post-hoc 权重矫正：`J` 与投影都在微调**之后**计算、不需重训；tuning-agnostic：只需前后两组参数，不依赖特定微调方法（PiSSA / LoRA / 全参数均适用）。经 §4S128 回源逐字查证，`JANUS_FACTCHECK_GOLD_20261129.html`。
+- **本仓落地（前向纪律，对新增探针/矫正生效）**：
+  - **post-hoc ≠ 重训** ↔ **只读探针 ≠ 改内核/改生产路径**：任何新增探针/矫正只在生产路径之外**纯新增**追加（只读函数/文档条文），不改现有判据、不改权威态、不进判定。对应 JANUS "FT 后矫正不重训"的隔离性。
+  - **tuning-agnostic ≠ 绑定特定微调方法** ↔ **判据不绑定特定判定方法/固定阈值/字面写法**：判据须以语义要素合取为准，不依赖某个固定短语、固定空格或固定路径；字面约束应降级为语义要素匹配——呼应缺口 A `criterion_tightness_probe` 诊断出的"空格变体对"（`clone公开仓`/`clone 公开仓`、`不自封 L5`/`不自封L5`），后者是"充分非必要"字面约束的客观指纹。
+- **差别与诚实**：本仓是治理/判定纪律，**无神经网络权重**，只借 JANUS 的方法论结构（判据精度 + post-hoc 隔离 + shift 分类），**不搬其"保证"语气**，**不声称**因借鉴 JANUS 而获得抗遗忘或"稳定性-可塑性"能力。JANUS 的遗忘自由保证是**一阶局部保证**（作者自承极端 domain shift 需大量保守小步）；本仓的零副作用是**不声称充分性的诚实边界**（`verdict` 恒 `GAP_INCONCLUSIVE`、Ambient 0、不自封 L5）。两者是不同认识论，只借结构不搬保证。
+- **前向不 retroactive**：V11 对**新增**探针/矫正生效；**不**追认既有探针已全部符合——缺口 A 诊断出的 2 组字面变体作为升级候选，按机制成长（预注册→纯新增→守卫→对拍）时处理，不在本条一次性改写。
+
 ## 共同边界
 
 1. 本文件全部条目为**只读诊断 / 纪律条文**，不修改 `verdict`/`l3`/`absolute`、宪法、判定门槛、注册门槛。
-2. 九个诊断函数（`evidence_independence_probe`、`three_stage_recall_probe`、`abstention_probe`、`permutation_invariance_probe`、`gate_readiness_probe`、`conclusion_evidence_probe`、`regression_vs_gap_probe`、`rejection_ledger_dedup_probe`、`abstention_zero_transfer_probe`）`is_gate_verdict=False`，仅供人工复核，判定权归用户。条文编号 V1–V10 中 V1/V2/V4/V8/V9/V10 为纪律条文、V3/V5/V6/V7 各对应一个诊断函数；`gate_readiness_probe` 是五个诊断状态的显式镜像、`conclusion_evidence_probe` 对应 V9、`regression_vs_gap_probe`/`rejection_ledger_dedup_probe`/`abstention_zero_transfer_probe` 是 GUARD（§4S49）三命题（新破坏优先于未解决／拒绝台账去重／弃权≠零负迁移）的只读镜像，均不单独成条。
+2. 九个诊断函数（`evidence_independence_probe`、`three_stage_recall_probe`、`abstention_probe`、`permutation_invariance_probe`、`gate_readiness_probe`、`conclusion_evidence_probe`、`regression_vs_gap_probe`、`rejection_ledger_dedup_probe`、`abstention_zero_transfer_probe`）`is_gate_verdict=False`，仅供人工复核，判定权归用户。条文编号 V1–V11 中 V1/V2/V4/V8/V9/V10/V11 为纪律条文、V3/V5/V6/V7 各对应一个诊断函数；`gate_readiness_probe` 是五个诊断状态的显式镜像、`conclusion_evidence_probe` 对应 V9、`regression_vs_gap_probe`/`rejection_ledger_dedup_probe`/`abstention_zero_transfer_probe` 是 GUARD（§4S49）三命题（新破坏优先于未解决／拒绝台账去重／弃权≠零负迁移）的只读镜像，均不单独成条。V11 为前向纪律条文，无对应诊断函数；缺口 A 的 `criterion_tightness_probe`（§4S130）与本文共同边界一致——`is_gate_verdict=False`、`consumed=False`、只诊断不改判据、不进判定。
 3. Ambient 恒 0，不 spawn、不联网、不新建常规测试 CI（§4S23 裁决）。
 4. 引用时按来源层级标注；`结构同构` 不等于"本仓已获得 Anthropic 的工程能力"。

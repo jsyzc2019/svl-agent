@@ -1275,4 +1275,17 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 远端基线HEAD=2098e52982529ede08e2c146795758726cde81f2(§4S128-129 JANUS报告已推,匿名ls-remote+API双确认);无.git走Git Data API先例。先落本同步账再一次性推含账SESSION_HANDOFF。
 待推:①life_kernel/kernel.py(纯新增criterion_tightness_probe,20e141c0→aadcadf93448) ②prereg_criterion_tightness_20261129.json(SHA a62cabf2) ③life_kernel/pre_patch_criterion_tightness/kernel_before_criterion_tightness.py(改前备份20e141c0) ④life_kernel/tests/test_criterion_tightness.py(12守卫) ⑤SESSION_HANDOFF.md(§4S130/131)。凭证不入库:提交前扫描ghp_/AKID/sk- 0命中;备份/预注册无凭证值;vault在artifact非workspace。
 提交:Git Data API以2098e529全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=2098e529完整SHA(勿短SHA,历史422)。token从vault/github-pat.cred(600)仅header,不回显不落盘,推完即删临时脚本。
-核验:远端HEAD/父、逐blob git-sha1对拍、权威态四件套远端本地一致(本轮不推权威态)。 -->
+核验:远端HEAD/父、逐blob git-sha1对拍、权威态四件套远端本地一致(本轮不推权威态)。补:报告CRITERION_TIGHTNESS_GOLD_20261129.html后补推commit d739ad0d(父1aef8d6f),逐blob对拍全OK(大blob用raw media type避IncompleteRead),权威态四件套远端本地一致。 -->
+
+<!-- §4S132 缺口B/C定夺 + 缺口C纪律条文V11(Post-hoc+Tuning-agnostic) 2026-11-29 20:45：用户『缺口B/C请你定夺。此后，请阅读[微信文章CNCC2026王昊奋智能体记忆十大挑战]』=授权对JANUS报告三缺口B/C自主裁定(价值层宪法机械证据即决策/A2自动放行)。
+定夺(机械证据):①缺口B(JANUS shift式信任域自检)暂缓不造——JANUS shift主成分角余弦依赖Jacobian行空间向量几何,本仓感知链对拍是密码学哈希(离散摘要,要么等要么不等),无自然同构;报告自承'需先定义本仓JANUS shift等价量(如滑动窗口余弦)'=speculative;强行连续化模糊已够用的VERSION_LAG/DRIFT二分类,且'自动决定重新拉日志vs仅记录'要触发动作=进判定,违反不进判定纪律。没有自然同构就不硬造几何量。②缺口C(post-hoc纪律条文)执行——纯文档零风险+JANUS一手锚(§4S128已回源)+与既有38探针纯新增不改生产路径一致。编号修正:报告写V9,但V9被AutoRLBench(§4S46)、V10被Anthropic神经元(§4S48)占用,实际为V11。
+预注册:prereg_janus_discipline_v11_20261129.json(SHA e714620f,授权verbatim+B暂缓C执行的机械理由+编号修正依据+JANUS锚+V11设计四要素+验收),锁在取证后/改动前;改前条文ea45ab59备份到artifact。
+落地:VERIFICATION_DISCIPLINE_20261128.md追加V11『新增探针/矫正必须post-hoc且tuning-agnostic(引JANUS为锚)』——post-hoc≠重训↔只读探针≠改内核/改生产路径(纯新增不改现有判据不改权威态不进判定);tuning-agnostic≠绑定特定微调方法↔判据不绑定特定判定方法/固定阈值/字面写法(呼应缺口A变体对诊断);诚实边界=不搬JANUS保证语气/不声称获得抗遗忘能力/前向不retroactive。共同边界第2条V1–V10→V1–V11、纪律条文清单加V11、诊断函数计数不变仍九个(V11无对应诊断函数)、注明criterion_tightness_probe同边界。
+验收:G1改前V1-V10标题10个逐字全在+正文完整保留+V11七要素齐(post-hoc/tuning-agnostic/JANUS/不声称/前向不retroactive/criterion_tightness_probe)+共同边界V1-V11;G2 kernel仍aadcadf93448未动(纯文档零代码);G3七件套全同+凭证扫描0;G4全量500测试无回归。
+零副作用:verdict恒GAP_INCONCLUSIVE/Ambient0/不自封L5/七件套全同/三锁未动/kernel未动。诚实:结构同构不声称获得能力,前向纪律不追认既有探针。GitHub见§4S133。 -->
+
+<!-- §4S133 GitHub同步§4S132(缺口B/C定夺+纪律条文V11,Git Data API通道)
+远端基线HEAD=d739ad0d38a05e9874bcc017ed20ba2c01a74b8b(§4S130/131+报告补推已推,匿名ls-remote确认);无.git走Git Data API先例。先落本同步账再一次性推含账SESSION_HANDOFF。
+待推:①VERIFICATION_DISCIPLINE_20261128.md(追加V11+共同边界两处,ea45ab59→新值) ②prereg_janus_discipline_v11_20261129.json(SHA e714620f) ③SESSION_HANDOFF.md(§4S132/133)。凭证不入库:提交前扫描ghp_/AKID/sk- 0命中;备份在artifact非workspace。
+提交:Git Data API以d739ad0d全量tree为base_tree,blob→增量tree→commit→PATCH ref main,父=d739ad0d完整SHA(勿短SHA,历史422)。token从vault/github-pat.cred(600)仅header,不回显不落盘,推完即删临时脚本。
+核验:远端HEAD/父、逐blob git-sha1对拍(大blob用raw media type避IncompleteRead)、权威态四件套远端本地一致。 -->
