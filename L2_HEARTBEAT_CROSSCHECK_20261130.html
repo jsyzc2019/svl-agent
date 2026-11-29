@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>L2 心跳可观测性交叉对账 · 2026-11-30</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:940px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:21px;border-bottom:3px solid #2980b9;padding-bottom:10px}
+h2{font-size:16px;margin-top:26px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:4px;margin-right:5px}
+.f{background:#d4edda;color:#155724}.j{background:#fff3cd;color:#856404}.r{background:#f8d7da;color:#721c24}
+.good{background:#d4edda;padding:10px 14px;border-radius:6px;font-size:13px}
+.warn{background:#f8d7da;padding:10px 14px;border-radius:6px;font-size:13px}
+.note{background:#fff3cd;padding:10px 14px;border-radius:6px;font-size:13px}
+.small{font-size:12px;color:#666}.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;font-size:12px}
+</style></head><body>
+<h1>L2 心跳可观测性交叉对账 · 让"调度跳过 vs runner 故障"可区分</h1>
+<p class="small">2026-11-30 · 用户有条件授权「有条件动L2层是可以接受的」· 预注册 <span class="code">0aeb0b02</span>（实现前锁存）· 纯只读零代码副作用 · 不进判定</p>
+
+<h2>一、做了什么：从"不可区分"到"可区分"</h2>
+<p>上一轮机制设计评话（§4S165）指出：巡检连续三日标注「心跳间隔 6–28h &gt; 3h」，却<strong>无法区分</strong>是"平台调度跳过"还是"runner 故障"——因为只有本仓心跳日志一个信号源，故障与跳过在单一信号里长得一样。L2 可观测层的目标就是把这层不可区分打通。</p>
+<p>我<strong>收紧了实现路径</strong>：不改 workflow 调度行为（那会触及 Ambient 语义、非只读），改走<strong>第二信号源交叉验证</strong>——用两个独立事实源按 run ID 交叉对拍：</p>
+<table>
+<tr><th>信号源</th><th>性质</th><th>交叉键</th><th>抓取方式</th></tr>
+<tr><td><strong>A · 本仓心跳日志</strong><br><span class="code">base_beat_log.jsonl</span></td><td>本仓侧事实</td><td><span class="code">woken_by</span> 内嵌 <span class="code">run=&lt;ID&gt;</span></td><td>远端 raw，9 条</td></tr>
+<tr><td><strong>B · GitHub Actions runs</strong><br><span class="code">circadian_beat.yml/runs</span></td><td>平台侧事实（时钟源B）</td><td><span class="code">id</span> + <span class="code">conclusion</span> + <span class="code">created_at</span></td><td>API 匿名，12 次</td></tr>
+</table>
+<p>关键洞察：心跳的 <span class="code">woken_by</span> 字段<strong>自带平台 run ID</strong>——这是天然的交叉锚，无需改任何日志格式或配置就能把两个信号源对上。</p>
+
+<h2>二、交叉对拍结果（真实数据，逐项命中预注册预期）</h2>
+<table>
+<tr><th>分类</th><th>规则</th><th>实测</th><th>判读</th></tr>
+<tr><td>PAIRED_OK</td><td>心跳run在平台存在且 conclusion=success</td><td><strong>9</strong></td><td><span class="tag f">正常</span>9 条心跳全部与平台 run 配对成功，无一伪造</td></tr>
+<tr><td>RUNNER_FAULT</td><td>平台 run conclusion≠success</td><td><strong>0</strong></td><td><span class="tag f">排除</span>12 次 run 全 success，runner 故障假设 <strong>EXCLUDED</strong></td></tr>
+<tr><td>RUN_NO_HEARTBEAT</td><td>run 成功但心跳日志无匹配</td><td><strong>3</strong></td><td><span class="tag j">观测缺口</span>非故障，成因不臆断（见下）</td></tr>
+<tr><td>ORPHAN_HEARTBEAT</td><td>心跳声称的 run 在平台无记录</td><td><strong>0</strong></td><td><span class="tag f">无异常</span></td></tr>
+<tr><td>GAP</td><td>相邻 run 间隔 &gt; 1h</td><td><strong>10</strong></td><td><span class="tag j">可观测</span>只记时长，<strong>成因 UNDETERMINED</strong></td></tr>
+</table>
+<p>3 次"run 成功但无心跳"分别是：11-25 一次 <span class="code">workflow_dispatch</span>、11-27 与 11-28 各一次 <span class="code">schedule</span>。按纪律，它们可能是早期运行未写日志/日志截断/条件分支跳过——<strong>成因不臆断，绝不记为故障</strong>。</p>
+
+<div class="good"><strong>L2 目标达成：</strong>原来"6–28h 间隔"这个单一观测无法定性；交叉对拍后，<strong>runner 故障被明确排除</strong>（平台侧 12 次 run 全 success），剩下的间隔事实收敛为"调度侧未触发或观测侧缺记"两类可区分描述。机制诊断从"标异常但不判"前进到"可判故障、诚实标注不可判部分"。</div>
+
+<h2>三、预注册对拍纪律</h2>
+<p>规则与预期<strong>先于代码锁存</strong>：<span class="code">prereg_l2_heartbeat_observable_20261130.json</span> SHA256 <span class="code">0aeb0b02…</span>，锁存 R0–R7 分类规则、expected（PAIRED=9 / FAULT=0 / NO_HB=3 / ORPHAN=0）、诚实边界与 6 项测试计划。实现后用固化真实数据跑出的结果与锁存预期<strong>逐项一致</strong>，无事后调参。</p>
+<p>探针 <span class="code">svagent/heartbeat_observable_crosscheck.py</span> 为纯新增单函数，<strong>放 svagent/ 不进 kernel</strong>；<span class="code">kernel</span> 哈希仍 <span class="code">aadcadf93448</span>。10 项单测全绿（真实对拍 + failed run→FAULT + 孤儿心跳 + 锚缺失降级 + 空信号 + 守恒 + 惰性导入），全量测试无回归。</p>
+
+<h2>四、诚实边界（不可越过的线）</h2>
+<div class="note">
+<li>本探针只判"两信号源能否交叉区分故障/缺口/正常"，<strong>不判 GitHub 为何跳过调度</strong>——调度跳过 vs 排队拥塞 vs 平台限流，这两份数据无法区分，明确标 <span class="code">UNDETERMINED_BY_THIS_CROSSCHECK</span>。</li>
+<li>两信号时间基准不同（平台 <span class="code">created_at</span> vs 本仓 <span class="code">at</span>），仅按 run ID 关联，<strong>不做时间戳精确对账</strong>。</li>
+<li>按 KB-RSI07 折价：它证明的是"交叉对拍机制可运行并给出分类"，<strong>不证明系统更健康或调度更实时</strong>。</li>
+<li>不进判定、不改阈值、不放宽任何断言——<strong>L1 的"心跳非健康判据"重定位继续有效</strong>。verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 恒 0、不自封 L5。</li>
+</div>
+
+<h2>五、裁定与后续</h2>
+<p><strong>裁定</strong>：L2 可观测层以最小、只读、可复现的方式落地——产出可复用探针 + 诊断报告，把"调度跳过 vs runner 故障"从不可区分变为可区分（故障排除、缺口识别、不可判部分诚实标注）。无新可判定缺口，不改门禁/阈值/workflow/权威态。</p>
+<p><strong>未实施</strong>：L2 原描述中的"expected-vs-actual 对账字段写入 workflow"、L3 调度层改造——均超出本轮只读授权，须另行明确授权。若日后要把 L2 探针接入巡检简报模板（让简报自动引用"故障已排除/缺口 N 条"的分级措辞），属零改动的语义层，可再做。</p>
+
+<p class="small">落账 §4S167/168 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 0aeb0b02 · 探针 SHA 见账本</p>
+</body></html>

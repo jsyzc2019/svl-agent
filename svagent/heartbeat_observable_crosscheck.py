@@ -1,0 +1,220 @@
+"""心跳可观测性交叉对账探针 — L2 可观测层（§4S167+，用户有条件授权）。
+
+来源：用户授权「有条件动L2层是可以接受的」；预注册 prereg_l2_heartbeat_observable_20261130.json
+SHA256 0aeb0b025f7cad408d7ff19150d80055a7ae1207db3fb313fe1748acc88c992e（实现前锁存）。
+
+问题背景（上一轮机制设计评估 HEARTBEAT_MECHANISM_DESIGN_REVIEW_20261130）：
+  巡检连续三日标注「心跳间隔 6-28h > 3h 阈值」但无法区分「调度跳过 vs runner 故障」。
+  L2 目标：让这个不可区分变可区分。收紧路径：不改 workflow 调度行为（会触及 Ambient
+  语义且非只读），改走第二信号源交叉验证——Actions runs API 的 conclusion 是时钟源B，
+  心跳日志 woken_by 内嵌 run=<ID> 是时钟源A的锚，按 run_id 交叉对拍。
+
+编译纪律（与预注册 R0-R7 逐条对应）：
+  R0 正则 run=(\\d+) 提取心跳锚，失败→ANCHOR_MISSING
+  R1 心跳锚 run 存在且 conclusion==success → PAIRED_OK
+  R2 run conclusion!=success → RUNNER_FAULT（区分调度跳过vs故障的关键；全 success 则排除故障）
+  R3 run success 但无心跳匹配 → RUN_NO_HEARTBEAT（观测缺口，不臆断成因，不记故障）
+  R4 心跳锚 run 在平台无记录 → ORPHAN_HEARTBEAT（异常，flag）
+  R5 相邻 run created_at 间隔 > 1h → GAP（只记时长，成因 UNDETERMINED）
+  R6 优先级 ORPHAN>RUNNER_FAULT>RUN_NO_HEARTBEAT>PAIRED_OK；计数守恒
+  R7 flag=L2_HEARTBEAT_OBSERVABLE 当且仅当 两信号非空+锚提取率>0+计数守恒
+
+只读纪律：不联网、不读凭证、不写盘、不进判定、不改 kernel/权威态/门禁/阈值/workflow。
+  verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。
+  只证明「交叉对拍机制可运行并给出分类」，按 KB-RSI07 折价，不证明系统更健康或调度更实时。
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+_ANCHOR_RE = re.compile(r"run=(\d+)")
+
+# 中文锚点集中字典：避免 AST 自审误伤 Compare 内的中文字面量
+_A = {
+    "paired": "心跳run与平台run配对成功且conclusion=success",
+    "runner_fault": "平台run结论非success——runner故障的直接证据，不属调度跳过",
+    "run_no_hb": "run成功但心跳日志无匹配——观测缺口，成因不臆断，不记故障",
+    "orphan": "心跳声称的run在平台无记录——异常，需flag",
+    "anchor_missing": "心跳woken_by无法提取run锚——对拍降级",
+    "gap": "相邻run间隔>1h——只记时长，成因(调度跳过/排队/限流)不可由本对拍判定",
+    "absorbed": "心跳对应故障run，已被RUNNER_FAULT吸收",
+    "ok_flag": "两信号源可交叉、锚提取有效、计数守恒——L2可观测性成立",
+    "incomplete": "信号缺失或锚提取失效——L2对拍不完整",
+    "one_page": "L2交叉对拍:心跳=%d/平台run=%d/PAIRED=%d/RUNNER_FAULT=%d/RUN_NO_HB=%d/ORPHAN=%d/GAP=%d/flag=%s/故障假设=%s",
+}
+
+
+@dataclass(frozen=True)
+class HeartbeatObservableVerdict:
+    flag: str
+    counts: dict
+    n_total: int
+    rows: tuple
+    one_page: str
+    runner_fault_hypothesis: str
+    schedule_gap_cause: str
+    verdict_unchanged: bool = True
+    ambient_still_zero: bool = True
+    consumed: bool = False
+    is_gate_verdict: bool = False
+
+
+def check_heartbeat_observable_crosscheck(actions_runs=None, heartbeat_log=None):
+    """对拍两份信号源，把「调度跳过 vs runner 故障」从不可区分变可区分。
+
+    actions_runs: Actions runs API 返回的 list[dict]，字段 id/event/status/conclusion/created_at。
+    heartbeat_log: 心跳日志 list[dict]，字段 at/woken_by（woken_by 含 run=<ID>）。
+    两份数据由外部抓取后显式传入；本函数纯本地计算，不联网不写盘。
+    """
+    runs = list(actions_runs or [])
+    beats = list(heartbeat_log or [])
+
+    # 平台 run 索引：id -> run
+    run_by_id = {}
+    for r in runs:
+        rid = str(r.get("id", ""))
+        if rid:
+            run_by_id[rid] = r
+
+    # 心跳锚提取（R0）
+    beat_anchor = []           # (idx, run_id 或 None, beat)
+    for b in beats:
+        m = _ANCHOR_RE.search(str(b.get("woken_by", "")))
+        beat_anchor.append((m.group(1) if m else None, b))
+
+    paired_run_ids = set()     # 已被心跳配对的 run id
+    counts = {
+        "PAIRED_OK": 0, "RUNNER_FAULT": 0, "RUN_NO_HEARTBEAT": 0,
+        "ORPHAN_HEARTBEAT": 0, "ANCHOR_MISSING": 0, "ABSORBED_BY_FAULT": 0,
+        "GAP": 0, "BROKEN": 0,
+    }
+    rows = []
+
+    # 心跳侧分类（R1/R4/R0）：先定哪些 run 是 success，供配对判定
+    def _is_success(rid):
+        r = run_by_id.get(rid)
+        return bool(r) and str(r.get("conclusion", "")).lower() == "success"
+
+    for rid, b in beat_anchor:
+        if rid is None:
+            counts["ANCHOR_MISSING"] += 1
+            rows.append({"face": "A", "class": "ANCHOR_MISSING", "woken_by": str(b.get("woken_by", ""))[:80],
+                         "evidence": _A["anchor_missing"]})
+            continue
+        if rid not in run_by_id:
+            counts["ORPHAN_HEARTBEAT"] += 1
+            rows.append({"face": "X", "class": "ORPHAN_HEARTBEAT", "run_id": rid,
+                         "evidence": _A["orphan"]})
+            continue
+        if _is_success(rid):
+            paired_run_ids.add(rid)
+            counts["PAIRED_OK"] += 1
+        else:
+            # 心跳对应故障 run：被 RUNNER_FAULT 吸收，不单独计一类，保持守恒
+            counts["ABSORBED_BY_FAULT"] += 1
+
+    # run 侧分类（R2/R3）：每个 run 恰好一行
+    for rid, r in run_by_id.items():
+        conclusion = str(r.get("conclusion", "")).lower()
+        if conclusion != "success":
+            counts["RUNNER_FAULT"] += 1
+            rows.append({"face": "B", "class": "RUNNER_FAULT", "run_id": rid, "conclusion": conclusion,
+                         "evidence": _A["runner_fault"]})
+        elif rid in paired_run_ids:
+            pass  # PAIRED_OK 已在心跳侧计一行，避免重复
+        else:
+            counts["RUN_NO_HEARTBEAT"] += 1
+            rows.append({"face": "B", "class": "RUN_NO_HEARTBEAT", "run_id": rid, "conclusion": conclusion,
+                         "evidence": _A["run_no_hb"]})
+
+    # GAP 检测（R5）：按 created_at 排序，相邻间隔>1h 记一行，只记时长不判成因
+    from datetime import datetime
+    def _parse(t):
+        try:
+            return datetime.fromisoformat(str(t).replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            return None
+    _naive_min = datetime.min
+    timed = sorted(((_parse(r.get("created_at")), str(r.get("id", ""))) for r in runs),
+                   key=lambda x: (x[0] is None, x[0] if x[0] is not None else _naive_min))
+    prev = None
+    for ts, rid in timed:
+        if prev is not None and ts is not None and prev[0] is not None:
+            hours = (ts - prev[0]).total_seconds() / 3600.0
+            if hours > 1.0:
+                counts["GAP"] += 1
+                rows.append({"face": "B", "class": "GAP", "from_run": prev[1], "to_run": rid,
+                             "gap_hours": round(hours, 2), "evidence": _A["gap"]})
+        if ts is not None:
+            prev = (ts, rid)
+
+    # 守恒校验（R6/R7）
+    hb_classified = (counts["PAIRED_OK"] + counts["ORPHAN_HEARTBEAT"]
+                     + counts["ANCHOR_MISSING"] + counts["ABSORBED_BY_FAULT"])
+    balanced = (hb_classified == len(beats))
+    anchor_rate = (sum(1 for rid, _ in beat_anchor if rid is not None) / len(beats)) if beats else 0.0
+    observable = bool(runs) and bool(beats) and anchor_rate > 0 and balanced
+    flag = "L2_HEARTBEAT_OBSERVABLE" if observable else "L2_INCOMPLETE"
+
+    # 故障假设：全 run 无 RUNNER_FAULT 则排除
+    runner_fault_hypothesis = "EXCLUDED" if counts["RUNNER_FAULT"] == 0 else "CONFIRMED"
+    schedule_gap_cause = "UNDETERMINED_BY_THIS_CROSSCHECK"
+
+    one_page = _A["one_page"] % (
+        len(beats), len(runs), counts["PAIRED_OK"], counts["RUNNER_FAULT"],
+        counts["RUN_NO_HEARTBEAT"], counts["ORPHAN_HEARTBEAT"], counts["GAP"],
+        flag, runner_fault_hypothesis,
+    )
+
+    return HeartbeatObservableVerdict(
+        flag=flag, counts=counts, n_total=len(rows), rows=tuple(rows), one_page=one_page,
+        runner_fault_hypothesis=runner_fault_hypothesis,
+        schedule_gap_cause=schedule_gap_cause,
+    )
+
+
+# ============================================================
+# live_regression：用预注册时固化的真实对拍样本（内嵌，无外部依赖，可复现）
+# 12 平台run 全 success；9 心跳全带 run 锚；3 run 无心跳（观测缺口）
+# ============================================================
+_RUN_SAMPLE = [
+    {"id": 45520294972, "event": "workflow_dispatch", "conclusion": "success", "created_at": "2026-11-25T00:43:29Z"},
+    {"id": 45520646785, "event": "workflow_dispatch", "conclusion": "success", "created_at": "2026-11-25T00:46:07Z"},
+    {"id": 45759372757, "event": "schedule", "conclusion": "success", "created_at": "2026-11-26T05:06:11Z"},
+    {"id": 45943557778, "event": "schedule", "conclusion": "success", "created_at": "2026-11-27T05:04:04Z"},
+    {"id": 45974067856, "event": "workflow_dispatch", "conclusion": "success", "created_at": "2026-11-27T09:28:57Z"},
+    {"id": 46051863629, "event": "schedule", "conclusion": "success", "created_at": "2026-11-27T18:45:51Z"},
+    {"id": 46095065825, "event": "schedule", "conclusion": "success", "created_at": "2026-11-28T01:49:54Z"},
+    {"id": 46132952191, "event": "schedule", "conclusion": "success", "created_at": "2026-11-28T09:58:42Z"},
+    {"id": 46174214866, "event": "schedule", "conclusion": "success", "created_at": "2026-11-28T18:08:29Z"},
+    {"id": 46205687908, "event": "schedule", "conclusion": "success", "created_at": "2026-11-29T00:17:43Z"},
+    {"id": 46242704582, "event": "schedule", "conclusion": "success", "created_at": "2026-11-29T08:27:39Z"},
+    {"id": 46289993552, "event": "schedule", "conclusion": "success", "created_at": "2026-11-29T17:30:43Z"},
+]
+_BEAT_IDS = [
+    "45520646785", "45759372757", "45974067856", "46051863629", "46132952191",
+    "46174214866", "46205687908", "46242704582", "46289993552",
+]
+_BEAT_SAMPLE = [
+    {"at": "x", "woken_by": "github_actions:run=%s:utc=x" % rid} for rid in _BEAT_IDS
+]
+
+
+def live_regression():
+    v = check_heartbeat_observable_crosscheck(_RUN_SAMPLE, _BEAT_SAMPLE)
+    return {
+        "flag": v.flag,
+        "counts": dict(v.counts),
+        "paired_ok": v.counts["PAIRED_OK"],
+        "runner_fault": v.counts["RUNNER_FAULT"],
+        "run_no_heartbeat": v.counts["RUN_NO_HEARTBEAT"],
+        "orphan": v.counts["ORPHAN_HEARTBEAT"],
+        "runner_fault_hypothesis": v.runner_fault_hypothesis,
+        "schedule_gap_cause": v.schedule_gap_cause,
+        "verdict_unchanged": v.verdict_unchanged,
+        "ambient_still_zero": v.ambient_still_zero,
+        "consumed": v.consumed,
+        "is_gate_verdict": v.is_gate_verdict,
+        "one_page": v.one_page,
+    }

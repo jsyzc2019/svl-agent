@@ -1,0 +1,69 @@
+{
+  "id": "prereg_l2_heartbeat_observable_20261130",
+  "created_at": "2026-11-30T07:00:36+08:00",
+  "locked_before_code": true,
+  "authorization": {
+    "verbatim": "有条件动L2层是可以接受的",
+    "context": "用户对上一轮机制设计评估中 L2 可观测层的有条件授权。上一轮评估把 L2 定义为『加 expected-vs-actual 对账字段或第二时钟源交叉验证，让调度跳过 vs runner 故障从不可区分变可区分，需预注册对拍』。本轮重新审视后收紧路径：不改 workflow 调度行为(会触及 Ambient 语义且非只读)，改走第二信号源交叉验证——用 GitHub Actions runs API 的 status/conclusion/created_at 作第二时钟源，与心跳日志 woken_by 内嵌的 run=<ID> 交叉对账，完全只读。",
+    "scope": "纯只读诊断：新增一个交叉对账探针(放 svagent/，不进 kernel)，输入两份已抓取的信号数据(Actions runs + 心跳日志)，输出可区分分类与 counts/rows/flag。不改 kernel/权威态/七件套/门禁/阈值/workflow/日志格式。verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。"
+  },
+  "guardrails": [
+    "G1 纯观测零副作用：探针不联网、不读凭证、不写盘；两份信号数据由外部抓取后显式传入，探针只做本地对拍",
+    "G2 第二信号源交叉：Actions runs(id/event/conclusion/created_at) 为时钟源B，心跳 woken_by 内 run=<ID> 为时钟源A的锚，按 run id 交叉",
+    "G3 预注册对拍：本文件锁存分类规则与预期后再写代码，禁事后调参",
+    "G4 不进判定：探针结果只作机制诊断观测，不改 verdict、不抬 Ambient、不触发任何调度动作"
+  ],
+  "signals": {
+    "source_B_actions_runs": {
+      "endpoint": "GET /repos/jsyzc2019/svl-agent/actions/workflows/circadian_beat.yml/runs?per_page=100 (匿名)",
+      "fields_used": ["id", "event", "status", "conclusion", "created_at"],
+      "captured_sha256": "0076953a72040542b3354dd86171ef60760fd6783a347630552b5ad91a428ec7",
+      "captured_count": 12
+    },
+    "source_A_heartbeat_log": {
+      "path": "life_kernel/data/base_beat_log.jsonl (远端 raw)",
+      "fields_used": ["at", "woken_by", "verdict_unchanged", "ambient_still_zero"],
+      "anchor": "woken_by 内嵌 run=<ID> 作为与时钟源B交叉的键",
+      "captured_sha256": "eaa6127850ef3adf1f7662c37e4ac767588bc522fa30fbf67cac775daa4967c3",
+      "captured_count": 9
+    }
+  },
+  "classification_rules": {
+    "R0": "心跳 woken_by 用正则 run=(\\d+) 提取 run_id；提取失败的心跳记为 ANCHOR_MISSING",
+    "R1": "对每条心跳：其 run_id 在 Actions runs 中存在且该 run conclusion==success 且心跳存在 → PAIRED_OK（正常配对）",
+    "R2": "对每个 Actions run：conclusion!=success 的 run(无论有无心跳) → RUNNER_FAULT（runner 故障，这是区分调度跳过vs故障的关键证据；若全 success 则故障假设排除）",
+    "R3": "对每个 Actions run：conclusion==success 但在心跳日志中无 run_id 匹配 → RUN_NO_HEARTBEAT（run成功但未写心跳，属观测缺口/早期run，不臆断成因，不记为故障）",
+    "R4": "对每条心跳：run_id 在 Actions runs 中不存在 → ORPHAN_HEARTBEAT（心跳声称的run在平台无记录，异常，需flag）",
+    "R5": "相邻 run 的 created_at 间隔 > 声明整点1h 的，记为 GAP（调度间隔）；GAP 只记录时长，不判定成因(调度跳过/排队/平台拥塞不可由本信号对拍区分)——这是诚实的不可判定边界",
+    "R6": "分类优先级：ORPHAN_HEARTBEAT > RUNNER_FAULT > RUN_NO_HEARTBEAT > PAIRED_OK；每类独立计数，总和守恒",
+    "R7": "flag=L2_HEARTBEAT_OBSERVABLE 当且仅当：两信号源均非空 且 心跳锚提取率>0 且 全部计数守恒；否则 flag=L2_INCOMPLETE"
+  },
+  "expected_result_locked": {
+    "note": "预期基于预注册时对固化数据的手工交叉对拍，锁存后不得为迎合实现而改",
+    "actions_runs_total": 12,
+    "heartbeat_total": 9,
+    "heartbeat_anchor_extracted": 9,
+    "paired_ok": 9,
+    "runner_fault": 0,
+    "run_no_heartbeat": 3,
+    "orphan_heartbeat": 0,
+    "key_verdict": "无 runner 故障(12次run全 success)；9条心跳全部与平台run配对成功(无孤儿);3次run成功但未写心跳为观测缺口非故障;调度间隔>1h 的事实成立但成因不可由本对拍判定",
+    "runner_fault_hypothesis": "EXCLUDED",
+    "schedule_skip_cause": "UNDETERMINED_BY_THIS_CROSSCHECK"
+  },
+  "honesty_boundaries": [
+    "本探针只判『两信号源能否交叉区分故障/缺口/正常』，不判 GitHub 为何跳过调度——调度跳过 vs 排队拥塞 vs 平台限流不可由这两份数据区分，明确标 UNDETERMINED",
+    "RUN_NO_HEARTBEAT 可能是早期运行未写日志/日志截断/条件分支跳过，成因不臆断，绝不记为故障",
+    "Actions runs API 返回的是平台侧事实；心跳日志是本仓侧事实；二者时间基准不同(created_at vs at)，仅按 run_id 关联，不做时间戳精确对账",
+    "探针 self-reported 对拍结果按 KB-RSI07 折价：它证明的是『交叉对拍机制可运行且给出分类』，不证明系统更健康或调度更实时",
+    "不进判定、不改阈值、不放宽任何断言——L1 的心跳非健康判据重定位继续有效"
+  ],
+  "test_plan": [
+    "全量 live_regression 用固化真实数据跑：PAIRED_OK=9/RUNNER_FAULT=0/RUN_NO_HEARTBEAT=3/ORPHAN=0",
+    "负向单测：构造 failed run → 必须判 RUNNER_FAULT 且不误判为调度跳过",
+    "负向单测：构造孤儿心跳 → 必须判 ORPHAN_HEARTBEAT 并拉 flag",
+    "负向单测：锚提取失败 → ANCHOR_MISSING 且 flag 降级",
+    "边界单测：空信号 → L2_INCOMPLETE",
+    "全量 pytest 无回归；kernel 哈希前后不变"
+  ]
+}
