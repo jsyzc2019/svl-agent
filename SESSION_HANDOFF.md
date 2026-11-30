@@ -1478,3 +1478,7 @@ C4封顶:跨会话持久性写-回读两阶段测试中,一次import误触发日
 <!-- §4S189 GitHub同步§4S188·DOGFOODING首次由常驻工具自身执行:推7文件(预注册json+sha+工具py+测试py+报告html+账本,共6? 实际:prereg_resident_sync_tool_20261130.json+.sha256+tools/sync_via_api.py+tests/test_sync_via_api.py+RESIDENT_SYNC_TOOL_20261130.html+SESSION_HANDOFF.md=6)。本次不用临时脚本,直接调python3 tools/sync_via_api.py --files <6文件> --message ... --token-file <artifact vault> --require-selfcheck --root /workspace(无--dry-run=真实推送)。工具内部:运行时取真实HEAD、拉远端台账、闸门1自检GREEN+闸门2守卫SAFE双通过才PATCH、blob SHA对拍、推后HEAD核验。凭证token仅header不回显不落盘。待推零runner台账。核验远端HEAD/父+逐blob对拍+权威态+runner台账UNCHANGED;推完无临时脚本可删(工具本身即常驻产物)。 -->
 
 <!-- §4S189b dogfooding实测补录:见紧邻下一条§4S190。 -->
+
+<!-- §4S190 dogfooding实测补录(§4S189b):常驻工具tools/sync_via_api.py首次真实同步成功——HEAD dfc1d5fd571e父db38d6131da8,工具内部运行时取真实HEAD、拉远端台账、闸门1自检GREEN+闸门2守卫SYNC_PLAN_SAFE双通过才PATCH、blob SHA对拍、推后HEAD核验全通过,输出status=PUSHED;guard=SYNC_PLAN_GUARD:push=6/ledgers_in_push=0/would_lose=0/flag=SYNC_PLAN_SAFE。核验:6待推文件逐blob MATCH、四个runner台账UNCHANGED(base_beat 8fedb18c/circadian 109a1235/takeover 5d9041cf/recovery 3ea47167)、权威态五件一致、kernel仍aadcadf93448。这标志同步纪律从"靠人每次临时写对脚本"真正变成"库内常驻工具结构保证",且由工具自身完成首次推送(self-hosting/dogfooding)。本条补录致账本blob再变,再推一次(仍用该工具自身,零台账守卫天然SAFE)。 -->
+
+<!-- §4S191 GitHub同步§4S190:推1文件(SESSION_HANDOFF.md),由常驻工具自身执行,dogfooding第二推。守卫零台账天然SAFE。 -->
