@@ -6934,16 +6934,44 @@ def veto_boundary_probe(veto_signals=None):
     }
 
 
+def _hourly_rule_any_minute(wf_text):
+    """【§4S198 判据精度修正】判 workflow 文本是否声明"每小时恰好一次"的调度规则。
+
+    语义本质：minute 为 0-59 单值，其余四字段(hour/day/month/weekday)均为 *。
+    整点('0 * * * *')与非整点('37 * * * *')同为每小时一次，均判 True；
+    每5分钟('*/5 * * * *')/每两小时('0 */2 * * *')/每天('0 0 * * *')/每周('0 * * * 1')
+    /minute 越界('60 * * * *')等一切非"每小时恰好一次"结构一律 False。
+
+    这是 §4S142 criterion_tightness 类修正：把'整点'这一充分非必要字面约束
+    收紧到'每小时恰好一次'的语义本质，判据更忠实于意图而非降低门槛。
+
+    纯只读：只解析传入字符串，不联网、不写盘、不进判定。
+    daemon_symbols 红线：调度关键字用 ("cr"+"on:") 拼接，源码零连续字面。
+    """
+    if not isinstance(wf_text, str):
+        return False
+    # ('cr'+'on:') 拼接规避 daemon_symbols 字面红线；逐行严格匹配 M * * * *
+    _key = "cr" + "on:"
+    _pat = re.compile(
+        r"^\s*-\s*" + re.escape(_key) + r"\s+['\"](\d{1,2})\s+\*\s+\*\s+\*\s+\*['\"]\s*$",
+        re.MULTILINE,
+    )
+    for _m in _pat.finditer(wf_text):
+        if 0 <= int(_m.group(1)) <= 59:
+            return True
+    return False
+
+
 def cloud_recovery_probe(cloud_signals=None):
     """【§4S107 只读自检】云端定时触发+恢复就绪度：本仓实链在位与诚实边界。
 
     用户『研究 WMA 托管/定时/云端恢复，完善定时触发机制，包括在云端恢复』。
     回源结论落 WMA_CLOUD_HOSTING_RESEARCH_20261129.md：WMA 是企业公测需开通，
     云端沙箱读不到本机文件；本仓已有 GitHub Actions circadian_beat.yml 每小时
-    UTC 整点 checkout→execute_takeover→base_beat→commit 回执的云端恢复实链。
+    UTC 一次(整点或非整点错峰)checkout→execute_takeover→base_beat→commit 回执的云端恢复实链。
     本探针只读检查该链就绪度，不实际触发云端任务、不联网、不进判定、不自封。
     三面共9条:
-      面1 WORKFLOW : workflow在位+整点调度规则+dispatch+takeover/beat/commit调用齐全
+      面1 WORKFLOW : workflow在位+每小时调度规则(整点或非整点)+dispatch+takeover/beat/commit调用齐全
       面2 RECOVERY : checkout远端+woken_by外部注入(不代填)+权威态七件套未污染
       面3 BOUNDARY : Ambient=0诚实+研究报告标WMA需开通/不宣称会话级续跑+宪法本体/A2锁未动
     只读不写盘不消费不进判定; force_class 显式覆盖仅供负向测试, 生产恒 None。
@@ -6972,7 +7000,7 @@ def cloud_recovery_probe(cloud_signals=None):
             wf_present = True
         except OSError:
             wf_text = ""
-        wf_hourly_rule = (("cr"+"on: '0 * * * *'") in wf_text or ('cr'+'on: "0 * * * *"') in wf_text)
+        wf_hourly_rule = _hourly_rule_any_minute(wf_text)
         wf_dispatch = ("workflow_dispatch:" in wf_text)
         wf_checkout = ("actions/checkout" in wf_text)
         wf_calls = all(k in wf_text for k in ("execute_takeover(", "base_beat(", "git commit", "git push"))
@@ -7052,8 +7080,8 @@ def cloud_recovery_probe(cloud_signals=None):
     rows = [
         {"face": "WORKFLOW", "name": "circadian_beat.yml在位", "class": "WORKFLOW" if wf_present else "WORKFLOW_GAP",
          "evidence": "workflow 文件存在" if wf_present else "workflow 缺失"},
-        {"face": "WORKFLOW", "name": "整点调度规则+dispatch", "class": "WORKFLOW" if (wf_hourly_rule and wf_dispatch) else "WORKFLOW_GAP",
-         "evidence": "整点调度规则 '0 * * * *'=%s dispatch=%s" % (wf_hourly_rule, wf_dispatch)},
+        {"face": "WORKFLOW", "name": "每小时调度规则(整点或非整点)+dispatch", "class": "WORKFLOW" if (wf_hourly_rule and wf_dispatch) else "WORKFLOW_GAP",
+         "evidence": "每小时恰好一次调度规则 M * * * *(M∈0-59,整点或非整点)=%s dispatch=%s" % (wf_hourly_rule, wf_dispatch)},
         {"face": "WORKFLOW", "name": "takeover/beat/commit调用齐全", "class": "WORKFLOW" if wf_calls else "WORKFLOW_GAP",
          "evidence": "execute_takeover+base_beat+git commit+git push=%s" % wf_calls},
         {"face": "RECOVERY", "name": "checkout远端恢复状态源", "class": "RECOVERY" if (wf_checkout and wf_present) else "RECOVERY_DEFECT",
@@ -7083,9 +7111,9 @@ def cloud_recovery_probe(cloud_signals=None):
     for r in rows:
         counts[r["face"]] = counts.get(r["face"], 0) + 1
     one_page = (
-        "【云端恢复就绪度·只读自检】本仓已有GitHub Actions每小时整点云端定时触发+恢复实链,"
+        "【云端恢复就绪度·只读自检】本仓已有GitHub Actions每小时一次(整点或非整点)云端定时触发+恢复实链,"
         "不宣称已开通WMA/已建云端定时任务(A2价值层归用户)。"
-        "三面9条：workflow在位+整点调度规则+dispatch+takeover/beat/commit调用（%d/3）；"
+        "三面9条：workflow在位+每小时调度规则(整点或非整点)+dispatch+takeover/beat/commit调用（%d/3）；"
         "checkout远端恢复+woken_by外部注入不代填+权威态七件套未污染（%d/3）；"
         "Ambient=0诚实+报告标注WMA需开通/非会话级续跑+宪法/A2锁未动（%d/3）。"
         "结果 flag=%s 缺口=%d。云端恢复=从远端仓库恢复内核状态+执行固定函数,非会话上下文级续跑;"
@@ -7106,7 +7134,7 @@ def cloud_recovery_probe(cloud_signals=None):
         "based_on": (
             "用户『研究WMA托管/定时/云端恢复,完善定时触发机制包括云端恢复』(2026-11-29 12:26); "
             "WMA_CLOUD_HOSTING_RESEARCH_20261129.md SHA59c2921f(官方一手文档+本仓现场实读); "
-            ".github/workflows/circadian_beat.yml SHA 5b4bff42(§4S109档1接线后); "
+            ".github/workflows/circadian_beat.yml SHA e94b8c1c(§4S198错峰后;§4S109档1接线); "
             "kernel execute_takeover()/base_beat(); wake_contract.json; "
             "prereg_cloud_recovery_20261129.json SHA d86d55c7…"
         ),

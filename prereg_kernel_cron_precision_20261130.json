@@ -1,0 +1,76 @@
+{
+  "id": "prereg_kernel_cron_precision_20261130",
+  "created_at": "2026-11-30T11:40:00+08:00",
+  "authorization": "用户 2026-11-30 11:36『人的日常运行分大脑和小脑，大脑管系统级高级活动由你管理，小脑管机制级基本活动应自动化你尽量少干预。若方案B确需，授权给你临机处置。宪法层面的必要时也可以修正，届时由你论证后提出我们协商后定。』——方案B(§4S195挂起)：改kernel判据把'整点'放宽为'每小时任意分钟'后错峰,本次专门授权临机处置。",
+  "governance_layer": {
+    "classification": "机制层(小脑)判据精度修正,非宪法层(大脑/价值层)",
+    "why_not_constitutional": "cloud_recovery_probe是只读探针:verdict_unchanged=True/consumed=False/is_gate_verdict=False/不进判定/Ambient=0。改它不改constitution.json本体锁fe56291b、不改A2否决锁4c3ab311、不改判定语义、不改权威态七件套、不自封L5。故属用户授权的小脑自动化机制范畴,可临机处置,不需宪法协商。",
+    "constitutional_lines_untouched": ["fe56291b本体锁", "4c3ab311 A2否决锁", "verdict恒GAP_INCONCLUSIVE", "Ambient=0", "七件套基线", "不自封L5"],
+    "if_constitutional_needed": "若取证中发现确需动宪法层,停下并论证后提出协商,不擅动——本次取证未发现此需要。"
+  },
+  "necessity": {
+    "claim": "确需",
+    "evidence": [
+      "§4S195坐实:声明cron每小时整点,但13次run实测间隔4-16h、触发分钟散落无一00分,声明与实现不一致=系统一致性破缺。",
+      "GitHub官方文档一手(§4S195):高负载时间包括每小时开始时间,负载高会删除排队作业,安排在不同时间可降低延迟;整点正撞高峰。",
+      "§4S195错峰唯一障碍=kernel只读探针cloud_recovery_probe第6975行把字面'0 * * * *'固化为READY证据;错峰到37分触发READY→GAP,4测试失败,故回滚。",
+      "不修判据则小脑心跳永远卡在'整点撞峰降频'与'错峰判据GAP'两难,与用户'把心跳机制运行好/小脑自动化少干预'指令冲突。",
+      "方案B是§4S195三方向(A接受/B改判据/C外部定时器)中唯一零新增出域/零外部依赖/对症的解;C与'只留GHA一条真通道'裁决冲突,A只是被动接受降频。"
+    ]
+  },
+  "criterion_precision_argument": {
+    "nature": "判据精度修正(criterion tightness),非放宽断言",
+    "intent": "cloud_recovery_probe面1 WORKFLOW判据的意图是验证'workflow声明了每小时一次的云端心跳调度规则',即实链在位。",
+    "defect": "字面'0 * * * *'(整点)是'每小时恰好一次'的充分非必要条件。把它固化为必要条件,会把语义等价的错峰写法('37 * * * *'同为每小时一次)误判为GAP——这正是§4S142编译criterion_tightness_probe诊断的'充分非必要字面约束'。且GitHub官方指出整点反而被限流跳过,字面整点恰恰破坏判据真正想验证的'每小时一次实链'。",
+    "fix": "把判据从字面等值收紧到语义本质:严格匹配'M * * * *'(M为0-59单值,hour/day/month/weekday四字段必须为*),整点(M=0)与非整点(M=37)同判READY。",
+    "not_loosening": "判别力对'非每小时恰好一次'的写法完整保持,负向注入(见negative_injections)逐条证伪。净效果=判据更忠实于意图,而非降低门槛。"
+  },
+  "changes": {
+    "C1": "kernel.py cloud_recovery_probe第6975行:wf_hourly_rule从字面等值匹配改为调用新增静态助手_hourly_rule_any_minute(wf_text),严格匹配每字段'M * * * *'(M∈0-59,余四字段*),任何非此结构返回False。",
+    "C2": "新增kernel.py纯函数_hourly_rule_any_minute(wf_text):正则用('cr'+'on:')拼接规避AAS daemon_symbols字面红线(源码零'cron'/'schedule'连续字面);re.MULTILINE逐行匹配;minute数值域0-59校验。放cloud_recovery_probe之前。纯只读不写盘不联网。",
+    "C3": "同步kernel.py文案:docstring第6943/6946行'UTC整点'/'整点调度规则'→'每小时调度规则(整点或非整点)';rows第7055-7056行name/evidence同改;one_page第7086/7088行同改;based_on第7109行workflow SHA 5b4bff42→改后新SHA。仅描述文案,不改三面9条结构/flag语义/边界字段。",
+    "C4": ".github/workflows/circadian_beat.yml:cron '0 * * * *'→'37 * * * *'(错峰到小时中段,避开整点高峰与已观察延迟落点04/08/17/27/30/45/50/58);第9行注释同步说明官方依据;其余正文逐字节不变(dispatch入口/base_beat/recovery_selfcheck/rebase-push段/权限均不动)。",
+    "C5": "tests/test_cloud_recovery.py:test_04改用每小时任意分钟正则断言(整点与非整点均可,须五字段合法);test_12 workflow SHA 5b4bff42→改后新SHA;新增负向注入测试覆盖每N分钟/每N小时/每天/每周写法→判GAP(证明判别力保持)。"
+  },
+  "negative_injections": {
+    "must_stay_GAP": [
+      "*/5 * * * * (每5分钟,非每小时一次)",
+      "0 */2 * * * (每两小时)",
+      "0 0 * * * (每天0点)",
+      "30 9 * * * (每天9:30)",
+      "0 * * * 1 (每周一每小时,weekday非*)",
+      "60 * * * * (minute越界)",
+      "0 * * * (四字段,缺字段)",
+      "字面相同但余字段非*('0 0 * * *')"
+    ],
+    "must_become_READY": [
+      "0 * * * * (整点,向后兼容)",
+      "37 * * * * (本次错峰目标)",
+      "59 * * * * (边界内分钟)"
+    ],
+    "injection_method": "助手_hourly_rule_any_minute接受wf_text字符串,测试传入含上述cron行的合成workflow文本,逐一断言True/False;不依赖真实workflow文件。"
+  },
+  "historical_supersede": {
+    "files": ["prereg_cloud_recovery_20261129.json(FACE_WORKFLOW含'cron整点0 * * * *')", "prereg_recovery_chain_20261129.json(must_preserve含\"整点调度规则 '0 * * * *'\")", "WMA_CLOUD_HOSTING_RESEARCH_20261129.md(表格记cron 0 * * * *)"],
+    "stance": "这些历史预注册/研究文档锁的是意图'每小时一次云端心跳实链在位',非整点字面本身;本次在用户方案B专门授权下把字面代理修正为语义等价判据,显式supersede其中的'整点字面'要求,不改历史文件(预注册SHA d86d55c7/669ad1b6保持,test_01继续断言)。如事后判定此supersede越界,按A2否决权可回滚整次改动。"
+  },
+  "expected": {
+    "E1": "专项test_cloud_recovery.py 12+新测试全绿(READY仍READY、负向注入全GAP)。",
+    "E2": "全量pytest无回归(>2224 passed)。",
+    "E3": "cloud_recovery_probe真实采集flag=CLOUD_RECOVERY_READY,n_ok=9,n_total=9,BROKEN=0。",
+    "E4": "自检runner 62/62 GREEN,盲区0,边界0违规。",
+    "E5": "kernel SHA前缀变化(aadcadf93448→新值),如实记录;宪法本体fe56291b/A2锁4c3ab311/七件套七项全部前缀不变。",
+    "E6": "workflow SHA前缀变化(5b4bff42→新值),test_12与based_on同步更新。",
+    "E7": "源码扫描kernel.py零'cron'/'schedule'/'threading'/'Timer'/'while True'/'asyncio'/'signal.alarm'/'multiprocessing'连续字面(AAS daemon_symbols红线)。",
+    "E8": "dispatch一次验证workflow端到端success、台账追加一行、nonce留痕。"
+  },
+  "honesty": [
+    "错峰只降低延迟概率,不保证GitHub永不限流——官方原文是'降低可能性'非'消除'。",
+    "dispatch验证的是workflow健康,不是新cron点的自然触发精度;新cron下次自然触发在下一小时37分,无法当场等到。",
+    "平台cron触发≠内核自发放电,Ambient仍0,不自封L5。",
+    "verdict恒GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/不进判定。",
+    "判据修正只证'判据更忠实于每小时一次的意图'并靠负向注入证判别力保持,不证GitHub调度从此变准(KB-RSI07折价)。",
+    "改kernel判据使kernel SHA前缀变化,是方案B授权下的预期结果,不掩盖为'kernel未动';但七件套/宪法/判定语义确未动。",
+    "整点是'每小时一次'的充分非必要约束,本次收紧到语义本质是判据精度修正;若用户认为此supersede越界,A2否决权可整机回滚。"
+  ]
+}

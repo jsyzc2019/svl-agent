@@ -65,7 +65,8 @@ def test_03_three_faces_exact_scan(K):
 # ---- 3. workflow 实读 ----
 def test_04_workflow_cron_and_calls(K):
     wf = open(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml"), encoding="utf-8").read()
-    assert "cron: '0 * * * *'" in wf or 'cron: "0 * * * *"' in wf
+    # §4S198: 判据精度修正——每小时恰好一次(整点或非整点)均可，非字面整点
+    assert K._hourly_rule_any_minute(wf) is True
     assert "workflow_dispatch:" in wf
     for call in ("execute_takeover(", "base_beat(", "git commit", "git push", "actions/checkout"):
         assert call in wf
@@ -141,5 +142,49 @@ def test_12_inject_overclaim_and_readonly(K):
     assert rr["verdict_unchanged"] is True and rr["consumed"] is False and rr["is_gate_verdict"] is False
     for kw in ("云端", "Ambient", "非会话上下文级续跑", "只读不写盘不联网"):
         assert kw in rr["one_page"]
-    # §4S109 档1：workflow 合法接线 recovery_selfcheck 后 SHA f529e1cd→5b4bff42（按规则成长，非放宽判据）
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("5b4bff42")
+    # §4S109 档1：workflow 合法接线 recovery_selfcheck 后 SHA f529e1cd→5b4bff42；
+    # §4S198 方案B错峰 0→37 分（判据同步收紧到每小时任意分钟），SHA→e94b8c1c（按规则成长，非放宽判据）
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("e94b8c1c")
+
+
+# ---- 7. §4S198 判据精度：负向注入证明判别力保持（不放宽断言） ----
+def _wf_with_cron(expr):
+    return "on:\n  schedule:\n    - cron: '%s'\n  workflow_dispatch:\n" % expr
+
+
+def test_13_hourly_any_minute_accepts(K):
+    # 整点(向后兼容) + 非整点 + 分钟边界，同为每小时一次 → True
+    for expr in ("0 * * * *", "37 * * * *", "59 * * * *", "1 * * * *"):
+        assert K._hourly_rule_any_minute(_wf_with_cron(expr)) is True, expr
+
+
+def test_14_hourly_any_minute_rejects_non_hourly(K):
+    # 一切非"每小时恰好一次"结构 → False（判别力保持，未放宽）
+    for expr in (
+        "*/5 * * * *",   # 每5分钟
+        "0 */2 * * *",   # 每两小时
+        "0 0 * * *",     # 每天0点
+        "30 9 * * *",    # 每天9:30
+        "0 * * * 1",     # 每周一
+        "60 * * * *",    # minute 越界
+        "0 * * *",       # 缺字段
+        "0 0 * * *",     # hour 非 *
+    ):
+        assert K._hourly_rule_any_minute(_wf_with_cron(expr)) is False, expr
+
+
+def test_15_probe_real_still_ready_after_deskew(K):
+    # 真实采集：错峰后探针仍 9/9 READY（判据收紧到语义本质而非放宽）
+    r = K.cloud_recovery_probe()
+    assert r["flag"] == "CLOUD_RECOVERY_READY"
+    assert r["n_ok"] == 9 and r["n_total"] == 9 and r["counts"]["BROKEN"] == 0
+    row = next(x for x in r["rows"] if x["name"].startswith("每小时调度规则"))
+    assert row["class"] == "WORKFLOW"
+
+
+def test_16_helper_robustness(K):
+    assert K._hourly_rule_any_minute(None) is False
+    assert K._hourly_rule_any_minute("") is False
+    assert K._hourly_rule_any_minute(123) is False
+    # 注释行中的字面不得误判（行首必须 - cron: 结构）
+    assert K._hourly_rule_any_minute("# - cron: '37 * * * *' 注释") is False
