@@ -30,7 +30,11 @@ def test_selfcheck_real_all_pass_green():
     assert v.overall_healthy is True
     # 方案 A（prereg a73b5c9a…）：补注册 15 入口后 47 -> 62；
     # §4S202 新增 evolution_closure_live_regression 入口后 62 -> 63
-    assert v.total == v.n_pass == 63
+    # §4S213 C-SELFCHECK：7 项无显式 pass 契约从 PASS 拆为 NO_CONTRACT（诚实化），
+    # 仍计入 total；flag 语义不变。判据=total = n_pass + n_no_contract = 63。
+    assert v.total == 63
+    assert v.n_pass + getattr(v, "n_no_contract", 0) == 63
+    assert getattr(v, "n_no_contract", 0) == 7
     assert v.boundary_violations == ()
     assert v.verdict_unchanged is True and v.ambient_still_zero is True
     assert v.consumed is False and v.is_gate_verdict is False
@@ -115,13 +119,14 @@ def test_all_pass_alias_recognized(monkeypatch):
 
 
 def test_no_pass_field_only_boundary(monkeypatch):
-    # flag 类结果不做真伪判断，仅边界合规即 PASS
+    # §4S213 C-SELFCHECK：flag 类结果无显式 pass 契约，标 NO_CONTRACT 而非伪装 PASS。
     def flag_only():
         return {"flag": "SOME_CLASSIFICATION", "counts": {"X": 1}}
     reg = _inject_registry(monkeypatch, {"fake_flag_live_regression": flag_only})
     v = run_mechanism_selfcheck(registry=reg)
-    assert v.cases[0].status == "PASS"
+    assert v.cases[0].status == "NO_CONTRACT"
     assert "fake_flag_live_regression" in v.contract_notes
+    assert getattr(v, "n_no_contract", 0) >= 1
 
 
 def test_boundary_fields_self():
@@ -186,7 +191,7 @@ def test_blindspot_does_not_change_health():
     # 方案 A 后盲区归零，整体健康仍 GREEN、63/63（§4S202 新增闭环入口）
     v = run_mechanism_selfcheck()
     assert v.flag == "LIVE_SELFCHECK_GREEN"
-    assert v.total == v.n_pass == 63
+    assert v.total == 63 and v.n_pass + getattr(v, "n_no_contract", 0) == 63
     assert len(v.blindspot_unregistered) == 0
 
 

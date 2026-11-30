@@ -1,0 +1,83 @@
+{
+  "id": "prereg_constitution_advancement_20261130",
+  "created_at": "2026-11-30T15:08:00+08:00",
+  "authorization": "用户15:06『授权你逐一论证并推进包括宪法层面在内的各个事项』——覆盖此前宪法层须协商门槛。但价值根基仍守：核心不变量不可断（七件套数据哈希/判定权边界/Ambient恒0/不自封L5），断臂求生只断外围不断核心，系统先于局部。",
+  "classification": "宪法层8项逐一论证+分级推进。四档处置：A防御加固直接实施(exec SHA/三锁入口/external_recompute锁/自检契约诚实)；B双口径并存推进(KB佐证率严口径+重算落账，不改KB字节)；C论证不改字节(真相源统一/再基线路径)；D受控长期(sync唯一通道/预注册外部锚/类脑术语/拆kernel/台账迁出)。",
+  "core_invariants_restated": "七件套(5f7a2584/2ad148c7/ea749f76/8806b248/91114955/d73bfef5/0938b3df)字节零改；宪法fe56291b/A1锁425e4c64/A2锁4c3ab311零改；KB0938b3df字节零改(佐证率只改计算口径不改数据)；判定权verdict恒GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/不进判定；Ambient恒0；零出域；不自封L5；用户保留删仓/否决权。",
+  "implementation_before_sha256": {
+    "life_kernel/kernel.py": "3dd305847624ed925abe27e79149f4ca27f8c79365fb8d564da54a1aa624e439",
+    "svagent/mechanism_selfcheck.py": "69d59be2526041292a8bd4d46011dcb0bcf4baeb636d0b8093c9fa41944a3bbf",
+    "svagent/knowledge_base.py": "3ae5a6920c915c6a09da600d889418212871e93390e58d7e7fb524af50270fff",
+    ".github/workflows/external_recompute.yml": "02a7b88783c1cec701d27edab9038763c6ec29b7e87b81619564043e9f5c4cd8"
+  },
+  "items": [
+    {
+      "id": "C-EXEC",
+      "title": "exec 目标加 SHA256 校验",
+      "decision": "A-直接实施",
+      "evidence": "kernel.py:6034/6065 exec(compile(open(path))) 现场执行 diagnose_autorlbench_errors.py(SHA3733d40b)/diagnose_volition_aas.py(SHA5cc7d1ca)，公开仓可改写→runner RCE。生产仅2点，pre_patch归档不算。",
+      "design": "define EXEC_SCRIPT_LOCKS={basename:sha256}两个常量；exec前读字节算sha256比对，不符→out[error]=SCRIPT_SHA_MISMATCH+available=False，不执行；正常字节零改变。测试篡改临时副本名需绕过常量(注入lock参数)验证拒绝。",
+      "invariants": "不改判定、不联网、不spawn、正常脚本执行零改变。"
+    },
+    {
+      "id": "C-3LOCK",
+      "title": "宪法三锁入口阻断",
+      "decision": "A-直接实施(结构化拒绝，非裸sys.exit)",
+      "evidence": "base_beat:2924/execute_takeover:6000 调verify_constitution()仅写constitution_ok字段，False照样落账/commit；verify_constitution只校本体fe56291b不含A1(425e4c64)/A2(4c3ab311)。",
+      "design": "新增verify_three_locks()统一校本体+A1+A2三锁返回{ok,detail}；base_beat/execute_takeover入口任一不符→返回结构化拒绝{error:CONSTITUTION_TAMPERED,halted:True,verdict_unchanged:True,ambient_still_zero:True}不落账不执行。采用结构化停机而非裸sys.exit(2)：保留证据链、避免runner崩溃丢失结构化回执、判定权不动；workflow侧无台账可推即事实停机。注入参数供负向测试。",
+      "why_no_bare_exit": "裸sys.exit会让runner进程崩溃且无法落结构化证据，与'断臂求生:外围失败脱落+标记'相悖；结构化拒绝执行是更强的停机(功能停摆+有据可查)。",
+      "invariants": "三锁完好时正常路径逐字段零改变；不改判定；不删数据。"
+    },
+    {
+      "id": "C-EXTRECOMP",
+      "title": "external_recompute 冻结锁阻断",
+      "decision": "A-直接实施",
+      "evidence": "external_recompute.yml:39算lock_ok,:41无条件subprocess.run,:60仅记录→锁不符仍用篡改引擎重算取证。",
+      "design": "lock_ok=False时sys.exit(2)不执行引擎、不落attestation；取证完整性要求冻结环境。YAML合法、正常锁全绿时零改变。",
+      "invariants": "只改取证workflow行为，不碰心跳workflow(37 * * * *)与判定。"
+    },
+    {
+      "id": "C-SELFCHECK",
+      "title": "自检7项无pass字段",
+      "decision": "A-直接实施(诚实标注，不改GREEN)",
+      "evidence": "mechanism_selfcheck.py:193-201无pass字段入口仍计PASS，contract_notes==7被锁为期望。",
+      "design": "SelfCheckCase增contract_honest字段；无pass字段的case状态标NO_CONTRACT(非PASS)并计入单独计数contract_no_pass；flag仍GREEN(这7项为只读探针无失败语义，判据语义/判定权须用户单独裁定才改RED)，但one_page与返回体如实暴露'7项无显式pass契约'。测试验证NO_CONTRACT计数=7、flag语义不变、边界违规升级仍生效。",
+      "why_no_red": "改RED会把63/63变56/63牵动大量叙事与测试；本轮做到'不再把无契约伪装成PASS'已是诚实推进，是否改RED属判定权边界单独裁定。"
+    },
+    {
+      "id": "C-KB",
+      "title": "KB佐证率重算",
+      "decision": "B-双口径并存(不改KB字节)",
+      "evidence": "knowledge_base.py:88-91 corroborated只判s!=provenance；一手重算现口径445/507=87.8%(审计79.7%为不同快照)，严口径(可解析来源)154/507=30.4%；test_knowledge_base.py:266要求佐证占比>=0.4。",
+      "design": "保留corroborated/independent_supports现口径(兼容既有断言与KB字节)；新增corroborated_strict(只计带:或http的可解析来源)与metrics['佐证占比_严口径']，readiness两口径并存；如实落账'虚高已暴露'。KB0938b3df字节零改(守七件套)；真要重算数据需再基线流程，单独提案。",
+      "why_no_kb_byte": "改KB字节=断七件套核心不变量，与用户'核心不变量不可断'直接冲突；故只改计算口径不改数据。"
+    },
+    {
+      "id": "C-TRUTH",
+      "title": "真相源三分裂",
+      "decision": "C-论证不改字节",
+      "evidence": "authoritative_state.json round=§4ij(七件套锁5f7a2584)，账本§4S212，靠正则从70万字节Markdown抠值。",
+      "design": "论证单一数据源baselines.json方案，但authoritative_state.json属七件套，改round字节=断核心不变量，本轮不改；提供'再基线+签名+handoff'迁移提案待裁定。"
+    },
+    {
+      "id": "C-SYNC",
+      "title": "sync唯一通道/预注册外部锚/类脑术语",
+      "decision": "D-受控论证",
+      "evidence": "push_with_token.sh仍git add -A；预注册json与sha同目录；kernel类脑词0命中但映射表在报告。",
+      "design": "论证：删push_with_token.sh需先确认无调用方依赖；预注册外部锚=期望SHA硬编码进测试+独立分支时间锚；类脑术语改功能命名需先定口径。均列受控路线，本轮不删工具不改叙事避免破坏确证链路。"
+    },
+    {
+      "id": "C-ARCH",
+      "title": "拆kernel/台账迁出git",
+      "decision": "D-受控长期",
+      "evidence": "kernel 8125行、65引擎+10重复gates、台账append无去重。",
+      "design": "论证受控拆解路径(39 probe叶函数先迁+@register_probe注册)，列为长期，不在本轮动核心结构。"
+    }
+  ],
+  "honesty": "本轮按用户授权推进宪法层，但守'核心不变量不可断'：七件套/宪法/A1/A2/KB字节全零改；判定权verdict恒GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/不进判定；Ambient恒0；零出域；不自封L5。A档四项直接实施且正常路径零改变；B档双口径暴露虚高不改数据；C/D档充分论证列受控路线。预注册自身SHA实现前锁存事后不变。",
+  "verification": [
+    "新增负向测试：exec篡改拒绝/三锁篡改结构化停机/external_recompute锁不符拒绝(静态校验)/自检NO_CONTRACT计数/KB严口径<40%。",
+    "全量pytest零回归(基线2284)；专项kernel/selfcheck/KB/cloud_recovery全过。",
+    "自检GREEN(flag语义不变,NO_CONTRACT可见)；七件套7/7字节零改；宪法fe56291b/A1 425e4c64/A2 4c3ab311/KB0938b3df零漂移；敏感0命中；零出域。"
+  ]
+}

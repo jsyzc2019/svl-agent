@@ -25,7 +25,7 @@ _BOUNDARY = {
     "consumed": False,
     "is_gate_verdict": False,
 }
-_SEVERITY = {"PASS": 0, "TIMEOUT": 1, "BAD_RETURN": 2, "ERROR": 3, "BOUNDARY_VIOLATION": 4}
+_SEVERITY = {"PASS": 0, "NO_CONTRACT": 0, "TIMEOUT": 1, "BAD_RETURN": 2, "ERROR": 3, "BOUNDARY_VIOLATION": 4}
 
 
 @dataclass(frozen=True)
@@ -79,6 +79,8 @@ class MechanismSelfCheckVerdict:
     ambient_still_zero: bool = True
     consumed: bool = False
     is_gate_verdict: bool = False
+    # §4S213 C-SELFCHECK：无显式 pass 契约的入口数（带默认值兼容旧构造）
+    n_no_contract: int = 0
 
 
 def _check_boundaries(obj, violations, path):
@@ -190,22 +192,29 @@ def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
         # 边界字段硬红线（无条件）
         _check_boundaries(result, boundary_violations, key)
 
+        # §4S213 C-SELFCHECK：无显式 pass 契约的入口不再伪装成 PASS，
+        # 标 NO_CONTRACT（只读探针无失败语义，非失败项；是否改 RED 属判定权单独裁定）。
         if not has_pass:
             contract_notes.append(key)
+            cases.append(SelfCheckCase(key, "NO_CONTRACT",
+                                       "无 all_passed/all_pass 字段：仅边界守卫，未做真伪判断",
+                                       False, None))
+            continue
 
-        # 健康判定：有 pass 字段以其为准；否则不做真伪判断（flag 是分类结果），
-        # 仅靠边界字段守卫。禁止裸扫全部 bool（consumed=False 是正确值）。
-        if has_pass and pass_val is not True:
+        # 健康判定：有 pass 字段以其为准；禁止裸扫全部 bool（consumed=False 是正确值）。
+        if pass_val is not True:
             cases.append(SelfCheckCase(key, "ERROR", "pass 字段为 False", True, pass_val))
             continue
-        cases.append(SelfCheckCase(key, "PASS", "", has_pass, pass_val))
+        cases.append(SelfCheckCase(key, "PASS", "", True, pass_val))
         n_pass += 1
 
     # 边界违规覆盖：把相关 case 状态升级为 BOUNDARY_VIOLATION
     violation_keys = {v.split(".")[0] for v in boundary_violations}
     upgraded = []
     for c in cases:
-        if c.key in violation_keys and c.status == "PASS":
+        # §4S213：NO_CONTRACT 入口同样受边界红线约束——边界违规必须升级为 RED，
+        # 否则无 pass 契约的入口会借 NO_CONTRACT 健康语义掩盖 consumed/is_gate 违规。
+        if c.key in violation_keys and c.status in ("PASS", "NO_CONTRACT"):
             upgraded.append(SelfCheckCase(c.key, "BOUNDARY_VIOLATION",
                                           ";".join(x for x in boundary_violations if x.startswith(c.key + ".")),
                                           c.has_pass_field, c.pass_value))
@@ -213,18 +222,22 @@ def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
             upgraded.append(c)
     cases = upgraded
     n_pass = sum(1 for c in cases if c.status == "PASS")
+    # §4S213 C-SELFCHECK：NO_CONTRACT 独立计数，不再混入 PASS。
+    n_no_contract = sum(1 for c in cases if c.status == "NO_CONTRACT")
 
     elapsed = time.time() - t0
-    overall = all(c.status == "PASS" for c in cases)
+    # §4S213：NO_CONTRACT（只读探针无失败语义）不算失败；PASS/NO_CONTRACT 均健康。
+    overall = all(c.status in ("PASS", "NO_CONTRACT") for c in cases)
     flag = "LIVE_SELFCHECK_GREEN" if overall else "LIVE_SELFCHECK_RED"
 
     # 盲区发现（prereg 694c308a…）：只读 AST 扫描，发现项不改 pass/fail。
     audit = detect_registration_blindspot(registry=reg)
-    one_page = ("LIVE_SELFCHECK:total=%d/pass=%d/contract_notes=%d/boundary_violations=%d/flag=%s|%s"
-                % (len(cases), n_pass, len(contract_notes), len(boundary_violations), flag,
+    one_page = ("LIVE_SELFCHECK:total=%d/pass=%d/no_contract=%d/contract_notes=%d/boundary_violations=%d/flag=%s|%s"
+                % (len(cases), n_pass, n_no_contract, len(contract_notes), len(boundary_violations), flag,
                    audit.one_page))
     return MechanismSelfCheckVerdict(
         flag=flag, overall_healthy=overall, total=len(cases), n_pass=n_pass,
+        n_no_contract=n_no_contract,
         contract_notes=tuple(contract_notes),
         boundary_violations=tuple(boundary_violations),
         cases=tuple(cases), elapsed_sec=round(elapsed, 3), one_page=one_page,
@@ -244,6 +257,7 @@ def mechanism_selfcheck_live_regression():
         "flag": v.flag, "overall_healthy": v.overall_healthy,
         "total": v.total, "n_pass": v.n_pass,
         "contract_notes_count": len(v.contract_notes),
+        "n_no_contract": getattr(v, "n_no_contract", 0),
         "boundary_violations_count": len(v.boundary_violations),
         "verdict_unchanged": v.verdict_unchanged,
         "ambient_still_zero": v.ambient_still_zero,

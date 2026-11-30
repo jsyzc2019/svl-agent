@@ -94,6 +94,17 @@ class KnowledgeItem:
     def independent_supports(self) -> list[str]:
         return sorted({s for s in self.support if s and s != self.provenance})
 
+    @property
+    def corroborated_strict(self) -> bool:
+        """§4S213 C-KB 严口径：佐证须为【可解析来源引用】（带命名空间前缀或 URL）。
+
+        现口径 corroborated 只判 s != provenance，把 ['升级三要素'] 这类自由文本当独立来源，
+        属虚高。严口径只接受含 ':' (trace:/commentary:/review: 等) 或 http 的引用。
+        不改 corroborated/independent_supports（兼容既有断言与 KB 字节），仅并列暴露。
+        """
+        indep = self.independent_supports
+        return any((":" in s or s.startswith("http")) for s in indep)
+
 
 @dataclass
 class ReadinessThresholds:
@@ -215,6 +226,7 @@ class KnowledgeBase:
         for it in items:
             tags.update(it.trigger)
         corroborated = [it for it in items if it.corroborated]
+        corroborated_strict = [it for it in items if it.corroborated_strict]  # §4S213 C-KB 严口径
         empirical = [it for it in items if it.evidence in (EVIDENCE_EXPERIMENT, EVIDENCE_AUDIT)]
         return {
             "条目总数": len(items),
@@ -222,6 +234,9 @@ class KnowledgeBase:
             "情境标签数": len(tags),
             "独立佐证条目数": len(corroborated),
             "佐证占比": round(len(corroborated) / max(1, len(items)), 3),
+            # §4S213 C-KB：严口径并列暴露（只计可解析来源引用），不改现口径字段。
+            "独立佐证条目数_严口径": len(corroborated_strict),
+            "佐证占比_严口径": round(len(corroborated_strict) / max(1, len(items)), 3),
             "fix 类": sum(1 for it in items if it.improvement_class == CLASS_FIX),
             "vanity 类": sum(1 for it in items if it.improvement_class == CLASS_VANITY),
             "preserve 类": sum(1 for it in items if it.improvement_class == CLASS_PRESERVE),

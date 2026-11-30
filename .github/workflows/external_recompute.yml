@@ -37,6 +37,11 @@ jobs:
             "scorer_key.json": "4ebe62abcd82dde344087dd45d0da1b88cc34920d1d7392a9d4487a20a75c779",
           }
           lock_ok = all(sha(os.path.join(BASE,k))==v for k,v in locks.items())
+          # §4S213 C-EXTRECOMP：冻结锁不符→停机，不用被篡改的引擎产出取证。
+          if not lock_ok:
+            bad = [k for k,v in locks.items() if sha(os.path.join(BASE,k))!=v]
+            print("FATAL frozen locks mismatch; refuse recompute: ", bad)
+            sys.exit(2)
           # run the frozen engine fresh in this external environment
           r = subprocess.run([sys.executable, os.path.join(BASE,"engine.py")],
                              capture_output=True, text=True)

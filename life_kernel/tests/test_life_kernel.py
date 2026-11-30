@@ -1224,13 +1224,18 @@ def test_v4bb_live_conclusion_follows_evidence_not_hardcoded(tmp_path):
                            '"confirmed": True,  # TAMPER-META')
     assert tampered != src
     tmp = str(tmp_path)
-    open(os.path.join(tmp, "diagnose_autorlbench_errors.py"), "w", encoding="utf-8").write(tampered)
+    tampered_path = os.path.join(tmp, "diagnose_autorlbench_errors.py")
+    open(tampered_path, "w", encoding="utf-8").write(tampered)
     shutil.copy(os.path.join(HERE, "kernel.py"), os.path.join(tmp, "kernel.py"))
     shutil.copy(os.path.join(HERE, "constitution.sha256"), os.path.join(tmp, "constitution.sha256"))
+    # §4S213 C-EXEC：元验证故意篡改探针，故按注入参数传被篡改脚本实际 SHA 放行；
+    # 生产路径仍用 EXEC_SCRIPT_LOCKS 常量锁（篡改会被 SCRIPT_SHA_MISMATCH 拒绝）。
+    import hashlib as _hl
+    tampered_sha = _hl.sha256(tampered.encode()).hexdigest()
     orig = K.HERE
     try:
         K.HERE = tmp
-        live = K._autorl_live_conclusion()
+        live = K._autorl_live_conclusion(expected_sha=tampered_sha)
     finally:
         K.HERE = orig
     assert live["available"] is True

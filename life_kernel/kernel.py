@@ -97,6 +97,12 @@ ENTRAINMENT_AUDIT = os.path.join(DATA, "entrainment_audit.jsonl")  # v7：元认
 BASE_BEAT_LOG = os.path.join(DATA, "base_beat_log.jsonl")       # 云端基地每次心跳的落账（含 woken_by 外部证据）
 TAKEOVER_INBOX = os.path.join(DATA, "takeover_inbox.jsonl")     # 本机随时接管的指令收件箱（本机写、runner 读）
 TAKEOVER_EXEC_LOG = os.path.join(DATA, "takeover_exec_log.jsonl")  # v10.1：runner 执行本机指令的可追溯回执（写、本机读）
+# §4S213 C-EXEC：现场 exec 的诊断脚本 SHA256 锁（公开仓可改写→runner RCE，审计 §4S210 P1）。
+# 只锁生产 exec 的两个目标脚本；pre_patch 归档脚本不在此列。改动脚本须同步改此常量(视为代码变更)。
+EXEC_SCRIPT_LOCKS = {
+    "diagnose_autorlbench_errors.py": "3733d40badaecee0d1264613639e987f5d542227cf016db5249265c1b2daac58",
+    "diagnose_volition_aas.py": "5cc7d1cabb01229b538fd6e368c84457cee942a04aff53c0203269d3833a5e00",
+}
 INBOUND_INBOX = os.path.join(DATA, "inbound_inbox.jsonl")        # 开窗:外部Agent入站消息收件箱(外部写、内核被动读),与takeover_inbox方向相反
 DEFAULT_LATITUDE = 39.9465  # 用户真实设备纬度（2026-11-24 定位，北京）；可由调用方覆盖
 DEFAULT_LONGITUDE = 116.2931  # 用户真实设备经度；日出日落按此算真太阳时
@@ -117,6 +123,29 @@ def verify_constitution():
     doc = json.load(open(CONSTITUTION, encoding="utf-8"))
     return {"ok": ok, "lock": lock, "actual": actual,
             "immutable": doc["immutable"], "n_articles": len(doc["articles"])}
+
+
+def verify_three_locks():
+    """§4S213 C-3LOCK：统一校验宪法三锁（本体+A1修正案+A2否决修正案）。
+
+    verify_constitution 只校本体 fe56291b；本函数补齐 A1(425e4c64)/A2(4c3ab311)，
+    返回 {ok, detail, broken}，供写路径入口做结构化停机（不裸 sys.exit，保留证据链）。
+    纯只读：任何读取失败按不符处理（unseen 不计正常）。不改判定、不联网、不 spawn。
+    """
+    checks = {}
+    spec = (
+        ("body", os.path.join(HERE, "constitution.sha256"), "fe56291b"),
+        ("amendment_a1", os.path.join(HERE, "constitution_amendment.sha256"), "425e4c64"),
+        ("veto_a2", os.path.join(HERE, "constitution_amendment_veto.sha256"), "4c3ab311"),
+    )
+    for name, lock_path, prefix in spec:
+        try:
+            lock_val = open(lock_path, encoding="utf-8").read().split()[0]
+            checks[name] = bool(lock_val.startswith(prefix))
+        except (OSError, IndexError):
+            checks[name] = False
+    broken = tuple(sorted(k for k, v in checks.items() if not v))
+    return {"ok": not broken, "detail": checks, "broken": broken}
 
 
 # ---------- 运行时策略（L1 可进化外层，宪法层永不可触碰） ----------
@@ -2888,7 +2917,8 @@ BASE_WAKE_SOURCE = "github_actions_external_runner"  # 唯一合法的基地唤�
 
 
 def base_beat(woken_by, now=None, nonce=None, runner_meta=None, max_steps=6,
-              log_path=None, use_log_path=None, policy_override=None, record=True):
+              log_path=None, use_log_path=None, policy_override=None, record=True,
+              three_lock_check=None):
     """【上行】云端基地一次真实心跳：外部 runner 唤醒内核跑节律并落带证据的台账。
 
     由 GitHub Actions 外部 runner 调用（见 .github/workflows/circadian_beat.yml）。
@@ -2902,6 +2932,14 @@ def base_beat(woken_by, now=None, nonce=None, runner_meta=None, max_steps=6,
     source = str(woken_by or "").strip()
     if not source:
         return {"error": "woken_by required: 基地心跳必须带外部唤醒源，内核绝不代填",
+                "ambient_still_zero": True, "verdict_unchanged": True}
+    # §4S213 C-3LOCK：三锁任一不符→结构化停机，不落账（宪法"不符即停机"语义落地）。
+    locks = (three_lock_check or verify_three_locks)()
+    if not locks.get("ok", False):
+        return {"error": "CONSTITUTION_TAMPERED", "halted": True,
+                "broken_locks": locks.get("broken", []), "three_lock_detail": locks.get("detail", {}),
+                "honesty": "宪法三锁任一不符，拒绝心跳落账（结构化停机，非裸退出）；"
+                           "不伪造心跳证据、不进判定、不自动补偿（断臂求生 §4S207）。",
                 "ambient_still_zero": True, "verdict_unchanged": True}
     ledger = _sibling(log_path, "base_beat_log.jsonl") or BASE_BEAT_LOG
     now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
@@ -5889,7 +5927,8 @@ def takeover_request(action, nonce=None, note="", log_path=None, record=True):
     return req
 
 
-def execute_takeover(now=None, woken_by=None, runner_meta=None, log_path=None, record=True):
+def execute_takeover(now=None, woken_by=None, runner_meta=None, log_path=None, record=True,
+                     three_lock_check=None):
     """【v10.1 下行执行】runner 在云端读取本机收件箱，真正执行末条可执行指令并落回执。
 
     补 v10 缺口：v10 的 takeover_request 只写指令、runner 只记"消费知情"，没有真执行。
@@ -5904,6 +5943,14 @@ def execute_takeover(now=None, woken_by=None, runner_meta=None, log_path=None, r
     "在外部 runner 上被触发的自主"，Ambient 恒 0；未知动作拒绝执行并如实回执。
     record=False/隔离 log_path 供测试零污染。
     """
+    # §4S213 C-3LOCK：三锁任一不符→结构化停机，不执行任何指令（宪法"不符即停机"语义落地）。
+    locks = (three_lock_check or verify_three_locks)()
+    if not locks.get("ok", False):
+        return {"executed": False, "error": "CONSTITUTION_TAMPERED", "halted": True,
+                "broken_locks": locks.get("broken", []), "three_lock_detail": locks.get("detail", {}),
+                "honesty": "宪法三锁任一不符，拒绝执行本机指令（结构化停机，非裸退出）；"
+                           "不伪造回执、不进判定、不自动补偿（断臂求生 §4S207）。",
+                "ambient_still_zero": True, "verdict_unchanged": True}
     inbox = _sibling(log_path, "takeover_inbox.jsonl") or TAKEOVER_INBOX
     exec_log = _sibling(log_path, "takeover_exec_log.jsonl") or TAKEOVER_EXEC_LOG
     now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
@@ -6007,8 +6054,11 @@ def execute_takeover(now=None, woken_by=None, runner_meta=None, log_path=None, r
     return receipt
 
 
-def _autorl_live_conclusion():
+def _autorl_live_conclusion(expected_sha=None):
     """机械执行夜班错题探针，返回当前 confirmed/defended 的活结论（结构性跟随证据）。
+
+    expected_sha：§4S213 C-EXEC 可注入 SHA 覆盖——默认 None 用 EXEC_SCRIPT_LOCKS 常量；
+    仅元验证测试(故意篡改探针验证结论跟随证据)传入被篡改脚本的实际 SHA 放行。生产恒 None。
 
     §4bb 修复动机：v8 报告段曾硬编码'4/5 命中含 P1'，而 P1 已被 v9 用 root_cause_trace
     机制修复、机械实测 3/5——wrong-evidence 病在脚本里根治后，又在报告层复发。此处让
@@ -6026,6 +6076,14 @@ def _autorl_live_conclusion():
     }
     if not os.path.exists(path):
         out["error"] = "probe_script_absent"
+        return out
+    # §4S213 C-EXEC：exec 前校验脚本 SHA256，公开仓被改写则拒绝执行，不伪造结论。
+    script_sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    expected = expected_sha if expected_sha is not None else EXEC_SCRIPT_LOCKS.get("diagnose_autorlbench_errors.py")
+    if expected and script_sha != expected:
+        out["error"] = "SCRIPT_SHA_MISMATCH"
+        out["sha_expected"] = expected
+        out["sha_actual"] = script_sha
         return out
     try:
         ns = {"__file__": path, "__name__": "__autorl_live__"}
@@ -6057,6 +6115,14 @@ def _aas_live_conclusion():
     out = {"available": False, "has_idle_daemon": None, "ambient_estimate": None}
     if not os.path.exists(path):
         out["error"] = "probe_script_absent"
+        return out
+    # §4S213 C-EXEC：exec 前校验脚本 SHA256，公开仓被改写则拒绝执行，不伪造 Ambient 结论。
+    script_sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    expected = EXEC_SCRIPT_LOCKS.get("diagnose_volition_aas.py")
+    if expected and script_sha != expected:
+        out["error"] = "SCRIPT_SHA_MISMATCH"
+        out["sha_expected"] = expected
+        out["sha_actual"] = script_sha
         return out
     try:
         ns = {"__file__": path, "__name__": "__main__"}
