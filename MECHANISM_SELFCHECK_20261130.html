@@ -13,12 +13,26 @@ th{background:#f4f6f7}
 .small{font-size:12px;color:#666}.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;font-size:12px}
 </style></head><body>
 <h1>机制自动化端到端自检 · 把纪律从"写着"变"常态跑"</h1>
-<p class="small">2026-11-30 · 用户指导「已机制化事项力争自动化运行、多端到端跑、查找不足，供参考」· 预注册 <span class="code">1d91a045</span>（实现前锁存，SHA 复核未变）· 纯只读零副作用 · 不进判定、不改权威态/门禁/阈值/workflow</p>
+<p class="small">2026-11-30 · 用户指导「已机制化事项力争自动化运行、多端到端跑、查找不足，供参考」· 三份预注册 <span class="code">1d91a045</span>（runner）/ <span class="code">694c308a</span>（盲区检测）/ <span class="code">a73b5c9a</span>（补齐注册），均实现前锁存、SHA 复核未变 · 纯只读零副作用 · 不进判定、不改权威态/门禁/阈值/workflow</p>
 
-<h2>一、为什么做：一个潜伏至今的教训</h2>
+<div class="goodbox" style="margin:18px 0;border:2px solid #2980b9">
+<strong style="font-size:14px">执行摘要（当前最终状态 · 2026-11-30 10:28 审视核对）</strong>
+<p style="margin:8px 0 4px 0">本报告为逐节追加的审计轨迹：第一至六节是 09:xx 初版快照，第七、八节是后续授权更新。<strong>当前真实终态为 62/62 全绿、覆盖盲区归零</strong>——以本摘要为准，前六节数字为历史真值、如实保留不删。</p>
+<table style="margin:6px 0">
+<tr><th>指标</th><th>初版（§一–六）</th><th>终态（§七–八后）</th></tr>
+<tr><td>live_regression 覆盖</td><td>47/47 PASS</td><td><strong>62/62 PASS</strong></td></tr>
+<tr><td>注册表 / 源码定义</td><td>45 / 60（15 盲区）</td><td><strong>60 / 60（盲区 0）</strong></td></tr>
+<tr><td>契约笔记 / 边界违规</td><td>7 / 0</td><td>7 / 0</td></tr>
+<tr><td>全量测试</td><td>2199 passed</td><td><strong>2210 passed</strong></td></tr>
+<tr><td>flag / verdict / Ambient</td><td colspan="2">LIVE_SELFCHECK_GREEN · GAP_INCONCLUSIVE · 0（全程未变）</td></tr>
+</table>
+<p class="small" style="margin:4px 0 0 0">数字演进：47→62（补注册 15 入口）、2199→2209（盲区检测 10 测试）→2210（补注册 1 测试）；kernel 始终 <span class="code">aadcadf93448</span> 未动。</p>
+</div>
+
+<h2>一、为什么做：一个潜伏至今的教训 <span class="tag warn">初版快照 09:xx</span></h2>
 <p>本仓已积累 <strong>97 个探针 / 114 个测试文件 / 47 个 live_regression 入口</strong>，但<strong>没有一个统一入口把它们端到端常态串跑</strong>。今晨守卫的语义错位 bug（拿旧快照比导致误拦每次同步）之所以潜伏到真要使用时才暴露，根因就是"写成代码却从未端到端真跑"。用户的方法论指导正中要害。</p>
 
-<h2>二、做了什么：统一自检 runner</h2>
+<h2>二、做了什么：统一自检 runner <span class="tag warn">初版快照 09:xx</span></h2>
 <p>新增 <span class="code">run_mechanism_selfcheck()</span>（放 <span class="code">svagent/mechanism_selfcheck.py</span>，不进 kernel）：遍历 <span class="code">_LAZY</span> 注册表全部 live_regression 入口，批量调用、捕获异常/超时、校验边界红线、输出结构化健康报告。</p>
 <table>
 <tr><th>规则</th><th>内容</th></tr>
@@ -28,35 +42,35 @@ th{background:#f4f6f7}
 <tr><td>只读</td><td>不写工作区、不联网、不改任何机制；报告仅内存返回，由调用方决定去向</td></tr>
 </table>
 
-<h2>三、端到端跑的结果（5 轮）</h2>
+<h2>三、端到端跑的结果（5 轮） <span class="tag warn">初版快照 09:xx · 47/47 为当时值，终态 62/62 见执行摘要</span></h2>
 <table>
 <tr><th>轮次</th><th>flag</th><th>覆盖</th><th>契约笔记</th><th>边界违规</th><th>耗时</th></tr>
 <tr><td>1–5</td><td><span class="tag good">LIVE_SELFCHECK_GREEN</span></td><td>47/47 PASS（每轮）</td><td>7</td><td>0</td><td>0.10–0.19s</td></tr>
 </table>
 <p>5 轮全绿、无偶发失败、顺序确定。副作用审计先行：AST 扫 47 个函数体，12 个 forensic 入口含 <span class="code">write_text</span> 但均在 <span class="code">tempfile.TemporaryDirectory</span> 的副本中做篡改测试，零持久副作用。全量测试 <strong>2199 passed</strong> 无回归（2187+12），kernel 仍 <span class="code">aadcadf93448</span>。</p>
 
-<h2>四、查找不足：跑出来的三个真实发现</h2>
+<h2>四、查找不足：跑出来的三个真实发现 <span class="tag warn">初版快照 09:xx · 发现 2 已于 §八 执行补齐</span></h2>
 <div class="warnbox">
 <strong>发现 1（契约不统一，预注册列名误差）</strong>：预注册列 8 个入口无 pass 字段，实际只有 7 个——<span class="code">diagnostic_mode_honesty</span> 用的是 <span class="code">all_pass</span>（runner 已识别），被预注册误列为"无字段"。这是预注册时的人工列名误差，实现正确、不影响 GREEN 判定与任何红线。按纪律不改预注册迎合实现，如实标注。
 </div>
 <div class="bad">
-<strong>发现 2（覆盖盲区，值得关注）</strong>：源码实际有 <strong>60 个</strong> live_regression 定义，注册表只收 47 个（45 标准名 + 2 别名）。<strong>15 个源码定义的真自检入口未被 runner 覆盖</strong>：benchleaking_honesty、evaluator_independence_honesty、evidence_scope、forensic_gates_ext4/5/6/7/8/9/10、goal_provenance_honesty、improver_gain_controlled_honesty、maturity_evidence_honesty、redteam_robustness_honesty、skill_lifecycle_honesty。逐一实际调用验证：全部可运行、返回标准 <span class="code">all_passed=True</span>。即 runner 当前只覆盖约 3/4 的自检入口。
+<strong>发现 2（覆盖盲区，值得关注）</strong>：源码实际有 <strong>60 个</strong> live_regression 定义，注册表只收 47 个（45 标准名 + 2 别名）。<strong>15 个源码定义的真自检入口未被 runner 覆盖</strong>：benchleaking_honesty、evaluator_independence_honesty、evidence_scope、forensic_gates_ext4/5/6/7/8/9/10、goal_provenance_honesty、improver_gain_controlled_honesty、maturity_evidence_honesty、redteam_robustness_honesty、skill_lifecycle_honesty。逐一实际调用验证：全部可运行、返回标准 <span class="code">all_passed=True</span>。即 runner 当时只覆盖约 3/4 的自检入口。<span class="tag good">现状：这 15 个入口已于 §八 全部补注册，runner 现覆盖 60/60、盲区归零。</span>
 </div>
 <div class="warnbox">
 <strong>发现 3（runner 自身的递归风险，已消除）</strong>：runner 的 <span class="code">*_live_regression</span> 若进注册表会被自己扫到形成"自检套自检"无限递归。已通过"不注册 runner 自身 live_regression + 扫描时排除自身"双重措施消除，确定性测试通过。
 </div>
 
-<h2>五、诚实边界与建议</h2>
+<h2>五、诚实边界与建议 <span class="tag warn">初版快照 09:xx</span></h2>
 <div class="warnbox">
 <li>runner 只证"机制是否可运行且边界不越界"，不证判据正确或系统更健康（KB-RSI07 折价）。</li>
 <li>调用的是各机制内嵌固化样本，非当下真实远端数据；真实数据校验仍靠各自 live 通道，runner 不替代。</li>
 <li>副作用审计是 AST 静态扫描 + 抽样上下文核对，非逐行执行证明。</li>
-<li>发现 2 的补法（补注册 15 个入口 / 或给 runner 加 AST 盲区检测）超出本预注册范围，<strong>本次不擅自扩大改动面</strong>，如实报告供用户定夺。</li>
+<li>发现 2 的补法（补注册 15 个入口 / 或给 runner 加 AST 盲区检测）超出本预注册范围，<strong>当时不擅自扩大改动面</strong>，如实报告供用户定夺。<span class="tag good">后续：用户已分别授权方案 B（§七）与方案 A（§八），两项均已执行，盲区归零。</span></li>
 <li>verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。</li>
 </div>
 
-<h2>六、裁定</h2>
-<p>按用户方法论指导，把已机制化的 47 个 live_regression 串成统一端到端自检 runner，5 轮常态跑全绿，证明"自动化运行"可行。同时跑出三个真实不足（契约误差 1 项、覆盖盲区 15 项、递归风险已消除），其中覆盖盲区是最有价值的发现——正是"多跑找不足"的兑现。不进判定、不改权威态/门禁/阈值/workflow；覆盖盲区的修补待用户定夺。</p>
+<h2>六、裁定 <span class="tag warn">初版快照 09:xx · "待定夺"已于 §七/§八 执行</span></h2>
+<p>按用户方法论指导，把已机制化的 47 个 live_regression 串成统一端到端自检 runner，5 轮常态跑全绿，证明"自动化运行"可行。同时跑出三个真实不足（契约误差 1 项、覆盖盲区 15 项、递归风险已消除），其中覆盖盲区是最有价值的发现——正是"多跑找不足"的兑现。不进判定、不改权威态/门禁/阈值/workflow。<span class="tag good">覆盖盲区的修补经用户授权已于 §七（方案 B 自动暴露）+ §八（方案 A 补齐注册）执行完毕，终态 62/62、盲区 0。</span></p>
 <p class="small">落账 §4S176/177 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 1d91a045 · 全量 2199 passed</p>
 
 <h2>七、方案 B：让盲区"自动暴露"（用户 10:15「赞成你的倾向」授权）</h2>
@@ -84,4 +98,11 @@ th{background:#f4f6f7}
 <strong>诚实记录连锁数字变化</strong>：测试预期随真实状态更新——total 47→62、registered/covered 45→60、one_page 锚点 unregistered=15→0；新增测试 <span class="code">test_registry_has_15_new_keys</span> 断言 15 个 key 指向正确。这些是补注册的预期连锁反应，不掩盖。覆盖 60/60 只证「源码定义与注册表结构对齐」，不证判据正确或系统更健康（KB-RSI07 折价）；15 个入口的判据严谨性属各自机制职责，本动作不背书。
 </div>
 <p class="small">落账 §4S180/181 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 a73b5c9a · 全量 2210 passed · verdict 恒 GAP_INCONCLUSIVE / Ambient 0 / 不自封 L5 / consumed=False / is_gate_verdict=False</p>
+
+<h2>九、审视与完善记录（用户 10:27「全面审视那份审计报告，视情去完善」）</h2>
+<p>以审计视角审视本报告自身，发现一处<strong>内部一致性缺陷</strong>：报告逐节追加，第一至六节停在初版快照（口径 47/47、15 盲区未覆盖、"待用户定夺"），第七、八节已是终态（62/62、盲区归零、已执行），但全文无执行摘要、无时点标注，读者须读到第八节才见真相——与报告自身的审计诚实定位相悖。</p>
+<div class="okbox">
+<strong>完善（纯文档层，零机制/代码/判定/权威态改动）</strong>：①顶部新增<strong>执行摘要</strong>（当前终态 + 初版/终态对照表 + 数字演进 47→62、2199→2209→2210）；②第一至六节标题统一加 <span class="tag warn">初版快照 09:xx</span> 时点标注；③把 §五/§六/§四 的"待定夺/当前只覆盖"现在时改为"当时待定夺、已于 §七/§八 执行"，<strong>历史发现原文全部保留不删</strong>（审计轨迹不篡改）；④头部补齐三份预注册编号。
+</div>
+<p class="small">审视基准经脚本现场核对：runner 62/62 GREEN、盲区 60/60/0、contract_notes 7、边界 0 违规、三预注册 SHA 均在、kernel aadcadf93448 未动，与执行摘要完全一致。本次为报告呈现层修订，不触发新预注册（无机制/判定变更）；verdict 恒 GAP_INCONCLUSIVE / Ambient 0 / 不自封 L5 / consumed=False / is_gate_verdict=False。</p>
 </body></html>
