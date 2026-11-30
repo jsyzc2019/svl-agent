@@ -50,3 +50,17 @@
 - O-5/O-6 的攻防细节均为 OpenAI 自述 + 第三方（METR/Redwood/CrowdStrike/HF）参与，第三方独立结论全文未逐字回源，按 KB-RSI07 折价。
 
 > 本书库为引用基础设施，不改任何判定态/权威哈希；判定权归用户。
+
+
+## 五、类脑运行机制理论与实验（2026-11-30 §4S205，一手回源，提案态）
+
+> 本节为引用基础设施补充，**不改任何判定态/权威哈希/KB 本体**；对照本仓仅为机制层启发，不构成能力宣称。判定权归用户。
+
+| 编号 | 一手源 | 核心机制命题 | 本仓对照（提案态） |
+|---|---|---|---|
+| N-1 | Naccache & Munoz-Musat, 2024, *Dialogues Clin Neurosci* 26(1):1–23, DOI:10.1080/19585969.2024.2340131, PMC11107854 | 全局神经元工作空间(GNWT)：大量无意识模块化专门处理器竞争进入单一全局空间；有意识访问=全或无的 ignition（顶叶-前额叶-丘脑全局广播）；意识内容=全局可用性(global availability)；意识流=元稳态离散状态的链接+填充。 | 本仓 `decision_digest` 把散落探针读数聚成"待裁定清单"→全局广播雏形；但刻意不做 ignition/不进判定（verdict 恒 GAP_INCONCLUSIVE），是"可用但抑制"的诚实取舍，非意识宣称。 |
+| N-2 | Parr, Pezzulo & Friston 综述, 2024, *Entropy* 26(8):833, PMC11507080；Friston 2018 访谈（NSR nwae025, 2024 转述） | 主动推理/自由能原理的 Hierarchically Mechanistic Mind 五尺度：state/perception（实时）、configuration/action（实时）、connectivity/learning+attention（秒-小时）、anatomy/neurodevelopment（发育期，activity-dependent pruning）、phenotypes/neural microevolution（跨代）。homeostasis/allostasis = "避免 surprising states"。**综述自承**：多数工作仅概念/in silico、实证罕达两位数、外部批评"尚未被支持者充分回应"；Friston 自承 FEP 不可证伪。 | 本仓 `homeostatic_signals` 对应稳态失衡检测；`prune_unused` 对应 anatomy 层活动依赖剪枝；**自审探针判 mere active inference / 非自创生 / Ambient=0 正是这套理论诚实边界的外部印证**——是定位背书，不是能力拔高。 |
+| N-3 | O'Reilly et al., 2014, *Cognitive Science* 38:1233 (CLS)；Klinzing, Niethard & Born, 2019, *Nat Rev Neurosci* 20:1598 (s41593-019-0467-3) | 互补学习系统(CLS)：海马快速、稀疏、模式分离(新异事件) vs 新皮层慢速、重叠、抽象 gist。系统巩固=慢波睡眠中海马 replay→新皮层整合，伴随全局突触下调(downscaling)与记忆抽象化。 | 本仓 KB schema 漂移（341 条 trigger 为整句、88 条 support 非 list）与 P1-1 "读取层容错、不虚增佐证"的保守处置，对标 CLS 的"模式分离→抽象整合+突触下调"：**记忆质量治理应学 downscaling（有据地丢弃）而非无界累积**——为本仓"丢弃优于累积"提供神经科学原型。 |
+| N-4 | Maboudi et al., 2024, *Nature*, "Retuning of hippocampal representations during sleep"（光明网/央广网科普转述，原文摘要未逐字回源，按 KB-RSI07 折价） | 睡眠中海马表征被"重新调谐"；睡眠不足降低尖波涟漪质量、抑制 replay，且补觉难完全挽回。 | 提示"节律质量"比"节律次数"更关键——与本仓 §4S195/198 心跳"声明每小时、实测降频"及"错峰提质量"的方向一致；**但本仓无睡眠/巩固等价机制，此为类比启发非同构证据。** |
+
+**诚实标注**：N-1/2/3 为期刊/综述一手或近一手（PMC 全文已读）；N-4 仅得科普转述、原文未逐字回源，按 KB-RSI07 折价。全部只作机制层提案，未被自动写入 KB 本体（0938b3df 未变）、未进判定、未宣称意识/自主/自创生。
