@@ -1,0 +1,58 @@
+{
+  "id": "prereg_mechanism_selfcheck_runner_20261130",
+  "created_at": "2026-11-30T09:01:07+08:00",
+  "locked_before_code": true,
+  "authorization": {
+    "verbatim": "我的想法是，对于已机制化的事项力争做到自动化运行，尽量多端到端跑跑，便于查找不足，供你参考",
+    "context": "用户在连续两轮机械化治本后给出方法论指导：已机制化的事项要自动化运行、端到端反复跑、用结果找不足。本仓已有 97 探针/114 测试/47 个 live_regression 入口，但无统一端到端自检入口把它们常态串跑；今晨守卫误拦 bug 正是'未端到端真跑'才潜伏至今。",
+    "scope": "纯只读零副作用统一自检 runner：遍历 svagent._LAZY 全部 live_regression 入口批量调用，捕获异常/超时/契约违规，边界字段红线校验，输出结构化健康报告。不进判定、不改权威态/门禁/阈值/workflow、不写工作区。verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。"
+  },
+  "preflight_findings": {
+    "audit": "实现前先做副作用静态审计与全量试调，作为设计依据（非事后调参）",
+    "asset_count": {"svagent_py": 97, "test_files": 114, "lazy_entries": 205, "live_regression_entries": 47},
+    "side_effect_audit": "AST 扫 47 个 live_regression 函数体：12 个 forensic 入口含 write_text，但均在 tempfile.TemporaryDirectory 的 copytree 副本中做篡改测试，不碰工作区，随上下文销毁=零持久副作用；其余无写盘/联网/进程调用",
+    "full_trial": "47 个全量试调：0 异常、0 非 dict、耗时 0.19s，适合常态化跑",
+    "finding_contract_inconsistency": "47 个中 39 个有 all_passed/all_pass 布尔字段，8 个没有（diagnostic_mode_honesty/heartbeat_observable_crosscheck/interface_contract/self_knowledge_honesty/supervision_viability/sync_overwrite_guard/sync_plan_guard/verification_boundary_honesty）。朴素'扫所有 bool 字段'会把 consumed=False/is_gate_verdict=False 这类正确边界值误判为失败——runner 必须按语义判定，不得裸扫 bool。",
+    "finding_new_guard_no_all_passed": "今晨/上午新增的三个守卫(heartbeat_observable/sync_overwrite/sync_plan)live_regression 无 all_passed 统一字段，是契约不一致的来源之一——自检 runner 的价值在此得到即时体现"
+  },
+  "runner_rules": {
+    "R0": "从 svagent._LAZY 注册表筛 key 含 'live_regression' 的全部入口，按 key 排序，确定性遍历",
+    "R1": "逐个 getattr 惰性加载并调用，捕获任何异常→case.status=ERROR，记录异常类型与摘要（不截断关键诊断）",
+    "R2": "返回必须是 dict，否则→case.status=BAD_RETURN",
+    "R3": "健康判定按语义优先级：①若含 all_passed 或 all_pass 且为 bool→以其为 pass；②否则若含 flag 字段→不做真伪判断(flag是分类结果非pass/fail)，改校验边界字段；③禁止裸扫全部 bool 字段(避免 consumed=False 误判)",
+    "R4": "边界字段硬红线(所有 case 无条件校验)：verdict_unchanged 必须 True、ambient_still_zero 必须 True、consumed 必须 False、is_gate_verdict 必须 False；出现即 BOUNDARY_VIOLATION（真失败）。多 case 嵌套(dict of dict)时递归校验每个子 case 的边界字段",
+    "R5": "契约记录：无 all_passed/all_pass 的入口列为 contract_note（信息项，不算失败，但计入覆盖统计）",
+    "R6": "status 取最高严重度：BOUNDARY_VIOLATION > ERROR > BAD_RETURN > TIMEOUT > PASS；任一非 PASS→overall_healthy=False",
+    "R7": "flag=LIVE_SELFCHECK_GREEN 当且仅当 全部 case PASS 且无边界违规；否则 LIVE_SELFCHECK_RED",
+    "R8": "超时保护：单 case 调用超时阈值可配(默认 10s，用信号或计时)，超时记 TIMEOUT 不阻断其余 case",
+    "R9": "纯只读：runner 不写工作区、不联网、不改任何机制；报告仅内存返回 dict，由调用方决定去向"
+  },
+  "expected_result_locked": {
+    "note": "预注册时基于全量试调固化，锁存后不得迎合实现而改",
+    "total_entries": 47,
+    "expected_status": "全 47 PASS（预注册时试调 0 异常 0 失败）",
+    "expected_flag": "LIVE_SELFCHECK_GREEN",
+    "expected_contract_notes": 8,
+    "expected_boundary_violations": 0,
+    "expected_errors": 0,
+    "key_verdict": "自检 runner 端到端跑通 47 个 live_regression，证明'已机制化事项可自动化常态运行'；同时把 8 个契约不统一入口记为信息项，供后续择机统一（本次不改这些入口，避免扩大面）"
+  },
+  "honesty_boundaries": [
+    "runner 只做'机制是否可运行且边界不越界'的自检，不证明机制判据正确或系统更健康（KB-RSI07 折价）",
+    "调用 live_regression 使用的是各机制内嵌的固化样本，非当下真实远端数据；真实数据校验仍靠各自的 live 通道，runner 不替代",
+    "契约不统一是信息项非失败项；本次不修改那 8 个入口，避免扩大改动面——如实记录供用户参考",
+    "边界字段红线是硬约束：任何 verdict/ambient/consumed/is_gate 越界即 RED，不放宽",
+    "副作用审计是 AST 静态扫描 + 抽样上下文核对，非逐行执行证明；12 个 write_text 入口的临时目录性质已逐一定位，但 runner 不重复执行写路径以外的验证",
+    "verdict 恒 GAP_INCONCLUSIVE、Ambient 0、不自封 L5、不进判定、不改阈值"
+  ],
+  "test_plan": [
+    "全量 runner：47 入口全 PASS、flag=GREEN、契约笔记=8、边界违规=0",
+    "负向注入：伪造一个返回 consumed=True 的 case→必须 BOUNDARY_VIOLATION 且 RED",
+    "负向注入：伪造 all_passed=False→PASS 判定不得覆盖为绿",
+    "负向注入：伪造抛异常 case→ERROR 且不影响其余 case 继续",
+    "负向：返回非 dict→BAD_RETURN",
+    "多 case 嵌套边界字段递归校验",
+    "确定性：两次调用 case 顺序一致",
+    "全量 pytest 无回归；kernel 哈希前后不变"
+  ]
+}

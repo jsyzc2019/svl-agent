@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>机制自动化端到端自检 · 2026-11-30</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:1000px;margin:36px auto;color:#1a1a1a;line-height:1.75;padding:0 20px}
+h1{font-size:21px;border-bottom:3px solid #2980b9;padding-bottom:10px}
+h2{font-size:16px;margin-top:26px;color:#2c3e50;border-left:4px solid #2980b9;padding-left:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+th,td{border:1px solid #ddd;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f4f6f7}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:4px;margin-right:5px}
+.good{background:#d4edda;color:#155724}.warn{background:#fff3cd;color:#856404}.bad{background:#f8d7da;color:#721c24}
+.goodbox{background:#d4edda;padding:10px 14px;border-radius:6px;font-size:13px}
+.warnbox{background:#fff3cd;padding:10px 14px;border-radius:6px;font-size:13px}
+.small{font-size:12px;color:#666}.code{font-family:monospace;background:#f5f5f5;padding:1px 5px;font-size:12px}
+</style></head><body>
+<h1>机制自动化端到端自检 · 把纪律从"写着"变"常态跑"</h1>
+<p class="small">2026-11-30 · 用户指导「已机制化事项力争自动化运行、多端到端跑、查找不足，供参考」· 预注册 <span class="code">1d91a045</span>（实现前锁存，SHA 复核未变）· 纯只读零副作用 · 不进判定、不改权威态/门禁/阈值/workflow</p>
+
+<h2>一、为什么做：一个潜伏至今的教训</h2>
+<p>本仓已积累 <strong>97 个探针 / 114 个测试文件 / 47 个 live_regression 入口</strong>，但<strong>没有一个统一入口把它们端到端常态串跑</strong>。今晨守卫的语义错位 bug（拿旧快照比导致误拦每次同步）之所以潜伏到真要使用时才暴露，根因就是"写成代码却从未端到端真跑"。用户的方法论指导正中要害。</p>
+
+<h2>二、做了什么：统一自检 runner</h2>
+<p>新增 <span class="code">run_mechanism_selfcheck()</span>（放 <span class="code">svagent/mechanism_selfcheck.py</span>，不进 kernel）：遍历 <span class="code">_LAZY</span> 注册表全部 live_regression 入口，批量调用、捕获异常/超时、校验边界红线、输出结构化健康报告。</p>
+<table>
+<tr><th>规则</th><th>内容</th></tr>
+<tr><td>健康判定</td><td>有 <span class="code">all_passed</span>/<span class="code">all_pass</span> 布尔字段则以其为准；flag 类字段是分类结果不做真伪判断；<strong>禁止裸扫全部 bool</strong>（否则 <span class="code">consumed=False</span> 正确值会被误判失败）</td></tr>
+<tr><td>边界硬红线</td><td>verdict_unchanged=True / ambient_still_zero=True / consumed=False / is_gate_verdict=False；任一越界即 RED，多 case 嵌套递归校验</td></tr>
+<tr><td>严重度</td><td>BOUNDARY_VIOLATION &gt; ERROR &gt; BAD_RETURN &gt; TIMEOUT &gt; PASS；单 case 超时不阻断其余</td></tr>
+<tr><td>只读</td><td>不写工作区、不联网、不改任何机制；报告仅内存返回，由调用方决定去向</td></tr>
+</table>
+
+<h2>三、端到端跑的结果（5 轮）</h2>
+<table>
+<tr><th>轮次</th><th>flag</th><th>覆盖</th><th>契约笔记</th><th>边界违规</th><th>耗时</th></tr>
+<tr><td>1–5</td><td><span class="tag good">LIVE_SELFCHECK_GREEN</span></td><td>47/47 PASS（每轮）</td><td>7</td><td>0</td><td>0.10–0.19s</td></tr>
+</table>
+<p>5 轮全绿、无偶发失败、顺序确定。副作用审计先行：AST 扫 47 个函数体，12 个 forensic 入口含 <span class="code">write_text</span> 但均在 <span class="code">tempfile.TemporaryDirectory</span> 的副本中做篡改测试，零持久副作用。全量测试 <strong>2199 passed</strong> 无回归（2187+12），kernel 仍 <span class="code">aadcadf93448</span>。</p>
+
+<h2>四、查找不足：跑出来的三个真实发现</h2>
+<div class="warnbox">
+<strong>发现 1（契约不统一，预注册列名误差）</strong>：预注册列 8 个入口无 pass 字段，实际只有 7 个——<span class="code">diagnostic_mode_honesty</span> 用的是 <span class="code">all_pass</span>（runner 已识别），被预注册误列为"无字段"。这是预注册时的人工列名误差，实现正确、不影响 GREEN 判定与任何红线。按纪律不改预注册迎合实现，如实标注。
+</div>
+<div class="bad">
+<strong>发现 2（覆盖盲区，值得关注）</strong>：源码实际有 <strong>60 个</strong> live_regression 定义，注册表只收 47 个（45 标准名 + 2 别名）。<strong>15 个源码定义的真自检入口未被 runner 覆盖</strong>：benchleaking_honesty、evaluator_independence_honesty、evidence_scope、forensic_gates_ext4/5/6/7/8/9/10、goal_provenance_honesty、improver_gain_controlled_honesty、maturity_evidence_honesty、redteam_robustness_honesty、skill_lifecycle_honesty。逐一实际调用验证：全部可运行、返回标准 <span class="code">all_passed=True</span>。即 runner 当前只覆盖约 3/4 的自检入口。
+</div>
+<div class="warnbox">
+<strong>发现 3（runner 自身的递归风险，已消除）</strong>：runner 的 <span class="code">*_live_regression</span> 若进注册表会被自己扫到形成"自检套自检"无限递归。已通过"不注册 runner 自身 live_regression + 扫描时排除自身"双重措施消除，确定性测试通过。
+</div>
+
+<h2>五、诚实边界与建议</h2>
+<div class="warnbox">
+<li>runner 只证"机制是否可运行且边界不越界"，不证判据正确或系统更健康（KB-RSI07 折价）。</li>
+<li>调用的是各机制内嵌固化样本，非当下真实远端数据；真实数据校验仍靠各自 live 通道，runner 不替代。</li>
+<li>副作用审计是 AST 静态扫描 + 抽样上下文核对，非逐行执行证明。</li>
+<li>发现 2 的补法（补注册 15 个入口 / 或给 runner 加 AST 盲区检测）超出本预注册范围，<strong>本次不擅自扩大改动面</strong>，如实报告供用户定夺。</li>
+<li>verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。</li>
+</div>
+
+<h2>六、裁定</h2>
+<p>按用户方法论指导，把已机制化的 47 个 live_regression 串成统一端到端自检 runner，5 轮常态跑全绿，证明"自动化运行"可行。同时跑出三个真实不足（契约误差 1 项、覆盖盲区 15 项、递归风险已消除），其中覆盖盲区是最有价值的发现——正是"多跑找不足"的兑现。不进判定、不改权威态/门禁/阈值/workflow；覆盖盲区的修补待用户定夺。</p>
+<p class="small">落账 §4S176/177 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 1d91a045 · 全量 2199 passed</p>
+</body></html>
