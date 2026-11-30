@@ -76,7 +76,10 @@ def default_sources() -> list[str]:
 def _require_chain(enforce: bool, sources: list[str]) -> dict[str, Any] | None:
     """取证前校验：prereg/gate_prereg 二锁必过 + 证据源哈希匹配；失配即拒判。"""
     if not enforce:
-        return None
+        # §4S211 C1：静默关闭→显式标记(同 forensic_gates.py)。
+        return {"chain_enforcement": "DISABLED",
+                "chain_honesty": "取证链守卫被显式关闭(enforce_chain=False)，"
+                                 "本次裁决不具备链完整性保证，不得作为已验证证据"}
     from .evidence_chain import verify_chain, verify_sources, ChainIntegrityError
     d = _ROOT / _AUDIT_DIR
     report = verify_chain(d)

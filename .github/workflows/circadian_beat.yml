@@ -23,6 +23,14 @@ permissions:
 jobs:
   beat:
     runs-on: ubuntu-latest
+    # §4S211 B3 并发加固：同组心跳串行化，杜绝 schedule/dispatch 撞车时
+    # 两 runner 同时 pull --rebase 卡冲突、行随 ephemeral runner 销毁(审计 §3.1 P0)。
+    # cancel-in-progress=false：不取消正在跑的心跳，排队等待而非丢弃。
+    concurrency:
+      group: circadian-beat
+      cancel-in-progress: false
+    # 兜底超时：防止 rebase 冲突卡死占用 runner 槽位。
+    timeout-minutes: 15
     steps:
       - name: Checkout shared repository
         uses: actions/checkout@v4
@@ -107,7 +115,25 @@ jobs:
             echo "No ledger changes to commit."
           else
             git commit -m "Base beat §4ba run ${GITHUB_RUN_ID}: external woken_by + real takeover execution receipt"
-            # runner 与本机可能并发提交；先 rebase 再 push，避免非快进拒绝丢账
-            git pull --rebase origin main || true
-            git push
+            # §4S211 B3：push 重试 + 吞错改显式失败。
+            # 旧版 `git pull --rebase || true; git push` 吞掉 rebase 冲突，push 非快进被拒→
+            # 本心跳台账行随 ephemeral runner 销毁=真实丢账。现改为最多 5 次 pull/rebase+push，
+            # 每次失败退避重试；仍失败则把台账内容 base64 打进 job log 兜底(SRE 建议)后 exit 1。
+            ok=0
+            for i in 1 2 3 4 5; do
+              if git pull --rebase origin main; then
+                if git push; then ok=1; break; fi
+              fi
+              echo "push attempt $i failed, retrying in $((i*3))s"
+              sleep $((i*3))
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "PUSH_FAILED_AFTER_RETRIES: salvaging ledgers to job log"
+              for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl; do
+                if [ -f "life_kernel/data/$f" ]; then
+                  echo "LEDGER_SALVAGE_$f=$(base64 -w0 "life_kernel/data/$f")"
+                fi
+              done
+              exit 1
+            fi
           fi

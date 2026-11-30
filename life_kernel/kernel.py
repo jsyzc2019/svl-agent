@@ -129,6 +129,27 @@ def _load_policy():
         return {"policy_version": "0", "registered_frontier_seeds": [], "updated_at": None}
 
 
+def _load_policy_strict(path):
+    """§4S211 B1 数据丢失修复：严格读策略，损坏时返回 (None, err_kind)。
+
+    与 _load_policy 的只读容错分离——只读路径置空仅影响知情度不丢数据；
+    写路径(self_modify)必须区分'策略不存在(合法初始化)'与'策略损坏(拒绝覆写)'，
+    否则一次磁盘半写/编码错误会把已注册种子静默抹掉(独立审计 §3.6 P0)。
+    """
+    if not os.path.exists(path):
+        return None, None  # 不存在=合法初始化，非损坏
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None, "CORRUPTED_JSON"
+    except OSError as e:
+        return None, "UNREADABLE_" + type(e).__name__
+    if not isinstance(data, dict) or "registered_frontier_seeds" not in data:
+        return None, "SCHEMA_INVALID"
+    return data, None
+
+
 def _archive_snapshot(policy, note="", archive_dir=None):
     """DGM archive 机制：每次策略变更留快照，不删历史，可回滚。
     archive_dir：测试隔离目录；生产恒 None 用全局 ARCHIVE_DIR。"""
@@ -1668,12 +1689,19 @@ def self_modify(reason="自主心跳诊断：检测收敛并决定摄食注册",
     if archive_dir is None and policy_path:
         archive_dir = os.path.join(os.path.dirname(os.path.abspath(policy_path)), "archive")
     arc_dir = archive_dir or ARCHIVE_DIR
-    if os.path.exists(pol_path):
-        try:
-            policy = json.load(open(pol_path, encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            policy = {"policy_version": "0", "registered_frontier_seeds": [], "updated_at": None}
-    else:
+    # §4S211 B1：写路径严格读——策略损坏时拒绝自改，绝不进入覆写分支。
+    policy, pol_err = _load_policy_strict(pol_path)
+    if pol_err is not None:
+        result = {
+            "at": _utcnow(), "reason": reason,
+            "error": "POLICY_CORRUPTED", "policy_corrupt_kind": pol_err,
+            "accepted": False, "policy_written": False,
+            "constitution_ok": const["ok"],
+            "honesty": "策略文件损坏/不可读，拒绝自改以免覆写丢失已注册种子；"
+                       "不自动修复、不伪造空策略、不进判定（断臂求生 §4S207）。",
+        }
+        return result
+    if policy is None:  # 不存在=合法初始化
         policy = {"policy_version": "0", "registered_frontier_seeds": [], "updated_at": None}
     registered = list(policy.get("registered_frontier_seeds", []))
     hbs = _load_heartbeats()

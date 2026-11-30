@@ -144,7 +144,8 @@ def test_12_inject_overclaim_and_readonly(K):
         assert kw in rr["one_page"]
     # §4S109 档1：workflow 合法接线 recovery_selfcheck 后 SHA f529e1cd→5b4bff42；
     # §4S198 方案B错峰 0→37 分（判据同步收紧到每小时任意分钟），SHA→e94b8c1c（按规则成长，非放宽判据）
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("e94b8c1c")
+    # §4S211 B3 并发加固：加 concurrency/timeout/push重试+吞错改退出，SHA→859cbe49（韧性增强，cron仍37）
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("859cbe49")
 
 
 # ---- 7. §4S198 判据精度：负向注入证明判别力保持（不放宽断言） ----

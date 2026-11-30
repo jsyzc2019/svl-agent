@@ -1,0 +1,79 @@
+{
+  "id": "prereg_audit_remediation_20261130",
+  "created_at": "2026-11-30T14:22:00+08:00",
+  "authorization": "用户14:19『GLM5.4召集各领域专家进行了独立审计，并提出了改进意见。请深入研究、推进完善工作』。承袭既有授权：机制层自动放行、系统施治优先、宪法层须论证协商。",
+  "classification": "机制层修复五项 + 宪法层论证提案(不改代码)。核心不变量全不动：七件套(5f7a2584/2ad148c7/ea749f76/8806b248/91114955/d73bfef5/0938b3df)、宪法锁fe56291b、A2锁4c3ab311、判定权边界、verdict恒GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/不进判定、Ambient恒0、零出域、不自封L5。",
+  "source_audit": "INDEPENDENT_AUDIT_20261130.html §4S210 六领域专家P0，综合者已逐项一手复现11项。",
+  "implementation_before_sha12": {
+    "life_kernel/kernel.py": "16b271483393",
+    "svagent/heartbeat_observable_crosscheck.py": "4267ecc98c80",
+    "svagent/brain_e2e.py": "20ff973405cf",
+    "svagent/forensic_gates.py": "c8cc7ec9d306",
+    "svagent/forensic_gates_ext10.py": "f1482371a869",
+    ".github/workflows/circadian_beat.yml": "e94b8c1cd684"
+  },
+  "mechanism_fixes": [
+    {
+      "id": "B1",
+      "title": "策略损坏静默覆写→拒绝写入",
+      "evidence": "kernel.py:123-129 _load_policy 与 :1671-1677 self_modify 在 JSONDecodeError/OSError 时置空策略，:1699 accepted=all_pass and candidate_ids!=registered 易真→:1722 覆写runtime_policy.json，已注册种子全丢。",
+      "design": "新增严格读助手 _load_policy_strict：损坏时返回 (None, err_kind) 而非空策略。self_modify 读策略时若损坏→返回 {'error':'POLICY_CORRUPTED','accepted':False,'policy_written':False, 'constitution_ok':...}，绝不进入覆写分支。_load_policy 只读调用方(homeostatic_signals等)保持原容错语义不变(避免扩大改动面)；仅堵写路径这一处真正的数据丢失点。",
+      "why_here": "数据丢失只发生在 self_modify 的写路径；只读路径置空仅影响知情度不丢数据。精准堵写点=最小充分改动。",
+      "invariants": "不改宪法校验、不改accepted语义对合规输入的行为、不改seed注册逻辑；仅损坏输入新增拒绝分支。"
+    },
+    {
+      "id": "B2",
+      "title": "sync守卫三类绕过→行级内容比对+子目录覆盖",
+      "evidence": "heartbeat_observable_crosscheck.py:31 _ANCHOR_RE=run=(\\d+)，:461-463 仅做run-id集合差；空内容覆盖/行内篡改保留run id/推送evolution_archive子目录三绕过均返回SYNC_PLAN_SAFE。:411 _LEDGER_PATH_RE 只匹配 data/[^/]+.jsonl 顶层。",
+      "design": "keep run-id集合差作为快速信号；新增行级内容比对：对每条待推台账，远端每一行(strip后非空)须逐字出现在待推content中，否则记入 line_lost_by_path；flag 若 line_lost 非空则 SYNC_PLAN_WOULD_LOSE。路径正则扩为 ^life_kernel/data/.+\\.jsonl$ 覆盖子目录。保留 would_lose_by_path(run-id)与counts字段不变以兼容现有测试。",
+      "why_here": "run-id集合差只看锚点不看内容，行内篡改与无锚点台账(17/21本零锚点)不可见；行级内容是覆盖丢行的充分必要条件。",
+      "invariants": "纯本地计算不联网不写盘；边界字段不变；现有9项sync守卫测试须全过(集合差语义保留)。"
+    },
+    {
+      "id": "B3",
+      "title": "workflow并发竞态→concurrency/timeout/push重试/吞错改退出",
+      "evidence": "circadian_beat.yml:111-112 git pull --rebase origin main || true; git push，无concurrency/timeout-minutes；两runner撞车rebase卡冲突、行随runner销毁。",
+      "design": "jobs.beat 增 concurrency(group=circadian-beat, cancel-in-progress=false) 与 timeout-minutes:15；push 改最多5次重试(pull --rebase失败不再|| true吞掉而是显式计数)；失败时把4本台账base64打进job log兜底再exit 1。",
+      "why_here": "dispatch为唯一可靠通道抬高撞车概率；concurrency串行化从根上消除同组并发，重试吸收瞬时非快进。",
+      "invariants": "不改cron(37 * * * *)、不改触发语义、不改台账提交路径清单、不新增出域；YAML结构合法。"
+    },
+    {
+      "id": "A1",
+      "title": "e2e诚实化→暴露空跑/未验证+诚实字段真实来源",
+      "evidence": "brain_e2e.py:68-84 step() 只判不抛异常即ok=True，不读accepted/verified/error；:107-108 验证步喂编造{'applied':True}；:184/187 verdict_unchanged/ambient_still_zero硬编码True；取证确认 verify_fix_effect 实返accepted=false仍计通过，execute_takeover空跑计通过。",
+      "design": "step() 增 effect 分类：读取返回体关键字段(accepted/verified/executed/converged/count/no_op/error)，标注 substantive(实质生效)/noop(空跑)/rejected(优雅拒绝)/unverified(未验证) 四态，写入每步 effect 字段；新增 effect_summary 汇总。flag 语义扩展：BRAIN_E2E_GREEN 仍要求14步无异常+七件套不变+韧性全绿，但新增 'functional_honesty' 字段如实列出非substantive步骤， honesty 文案明确'绿=机制链可运行≠能力有效'。第7步改用真实 self_modify 的 read-only 探针结果(不改判据)，或如实标注该步为 unverified 探针(取保守方案：保留输入但标注 unverified)。诚实字段来源改为函数实测：verdict_unchanged 由七件套前后比对得出(不再硬编码)，ambient_still_zero 由探针计算而不是常量。",
+      "why_here": "GREEN只证未抛异常，把空跑/拒绝混入通过=构造效度缺失；暴露effect四态让评审者自行判断，不擅自把绿改红(判定权边界)。",
+      "invariants": "14步清单不变、flag取值为GREEN/GAP二值不变、零污染不变、verdict不进判定不变；只增字段不改判定结论。"
+    },
+    {
+      "id": "C1",
+      "title": "enforce_chain生产关闭→显式标记",
+      "evidence": "forensic_gates.py:163/180/197 与 forensic_gates_ext10.py:98 的 adjudicate_* 接受 enforce_chain=True，False跳过三锁；audit_shared_start_controlled/engine.py:100 生产传False，无任何输出标记。",
+      "design": "在 _require_chain 当 enforce=False 时不再静默 return None，改为在调用方 trace 注入 {'chain_enforcement':'DISABLED','chain_honesty':'取证链守卫被显式关闭(enforce_chain=False)，本次裁决不具备链完整性保证'} 标记。实现方式：新增 _chain_off_marker() 返回该dict；在 forensics 两文件的每个 adjudicate_* 中 chain为None时 trace.update(marker)。不改函数签名、不改默认True行为。",
+      "why_here": "关闭开关本身可保留(有合法用途)，但静默关闭=评审者无法从产物看出门禁未生效；显式标记把知情度还给读者，符合'改知情度不改紧迫度'的C7精神。",
+      "invariants": "默认True路径行为零改变；不改裁决结果字段；仅加提示字段。"
+    }
+  ],
+  "constitutional_proposals": [
+    "三锁入口sys.exit(2)：宪法层强制，须论证协商后方可改，本轮只提案不改代码",
+    "用户否决权技术载体(VETO.flag)：宪法层，须协商，本轮只提案",
+    "exec(repo_script)加SHA校验：安全边界，涉及build_report路径，本轮只提案",
+    "自检7项no-pass改RED：会改变63/63语义与盲区口径，本轮只提案",
+    "KB佐证率corroborated重算：改权威态语义(七件套0938b3df)，须协商，本轮只提案"
+  ],
+  "verification": {
+    "V1": "B1: 损坏policy文件喂self_modify→返回POLICY_CORRUPTED且文件字节不变；合法路径行为等价。",
+    "V2": "B2: 三类绕过(空内容/行内篡改/子目录)均SYNC_PLAN_WOULD_LOSE；现有9项sync守卫测试全过。",
+    "V3": "B3: workflow YAML合法、cron仍37 * * * *、concurrency/timeout/重试就位。",
+    "V4": "A1: e2e返回effect四态与effect_summary；诚实字段为实测非硬编码(改源码后值随之变)；14步清单与flag二值不变。",
+    "V5": "C1: enforce_chain=False时产物含chain_enforcement=DISABLED标记；默认True路径零改变。",
+    "V6": "全量pytest零回归；自检63/63盲区0；七件套/宪法锁/A2锁/KB全同；无新增出域；敏感前缀0命中。"
+  },
+  "honesty": [
+    "本轮是机制层修复，不宣称体系因此更聪明；修的是'假绿/静默/可绕/可丢'四类诚实性与韧性缺口。",
+    "A1暴露空跑但不擅自把GREEN改红——判定权归用户，绿只证机制链可运行。",
+    "宪法层五项只论证提案，绝不自动放行；用户保留删仓/否决权。",
+    "预注册实现前SHA如实记录，实现后这些文件SHA必然变化(如实标注)，预注册自身SHA不变。",
+    "verdict恒GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/不进判定，Ambient恒0，不自封L5。"
+  ]
+}

@@ -408,7 +408,14 @@ def sync_overwrite_guard_live_regression():
 # 故新守卫作用于待推清单:零台账→覆盖不会发生→would_lose天然为空。
 # 纯新增,不改上面旧守卫(保留其 would_lose=5 作为风险存在的历史证据)。
 # ============================================================
-_LEDGER_PATH_RE = re.compile(r"^life_kernel/data/[^/]+\.jsonl$")
+# §4S211 B2：子目录台账(如 life_kernel/data/evolution_archive/*.jsonl)也曾被绕过——
+# 旧正则只匹配 data/ 顶层；改为 data/ 下任意层级 .jsonl 均纳入守卫面。
+_LEDGER_PATH_RE = re.compile(r"^life_kernel/data/.+\.jsonl$")
+
+
+def _content_lines(text):
+    """§4S211 B2 行级内容比对：返回 strip 后的非空行集合。"""
+    return {ln.strip() for ln in str(text).splitlines() if ln.strip()}
 
 _A5 = {
     "would_lose": "待推台账内容比远端少行:用其覆盖远端会丢的run行(拦下)",
@@ -426,10 +433,15 @@ class SyncPlanGuardVerdict:
     local_only_by_path: dict
     ledgers_in_push: tuple
     one_page: str
+    line_lost_by_path: dict = None  # §4S211 B2 行级内容丢失(默认 None 兼容旧构造)
     verdict_unchanged: bool = True
     ambient_still_zero: bool = True
     consumed: bool = False
     is_gate_verdict: bool = False
+
+    def __post_init__(self):
+        if self.line_lost_by_path is None:
+            object.__setattr__(self, "line_lost_by_path", {})
 
 
 def check_sync_plan_guard(push_entries, remote_ledgers):
@@ -450,6 +462,7 @@ def check_sync_plan_guard(push_entries, remote_ledgers):
             ledgers_in_push.append((p, str(e.get("content", ""))))
 
     would_lose_by_path = {}
+    line_lost_by_path = {}  # §4S211 B2：行级内容丢失(覆盖 run-id 集合差盲区)
     local_only_by_path = {}
     checked = 0
     missing = 0
@@ -466,12 +479,25 @@ def check_sync_plan_guard(push_entries, remote_ledgers):
             would_lose_by_path[p] = tuple(sorted(wl))
         if lo:
             local_only_by_path[p] = tuple(sorted(lo))
+        # §4S211 B2：行级内容差——远端每一行须逐字出现在待推内容中。
+        # 捕获三类原绕过：①空内容覆盖 ②行内篡改(保留 run id)③无锚点台账(17/21本零锚点)。
+        remote_lines = _content_lines(remote[p])
+        pushed_lines = _content_lines(content)
+        line_lost = remote_lines - pushed_lines
+        if line_lost:
+            line_lost_by_path[p] = tuple(sorted(line_lost))
 
-    would_lose_total = sum(len(v) for v in would_lose_by_path.values())
+    id_lost_total = sum(len(v) for v in would_lose_by_path.values())
+    line_lost_total = sum(len(v) for v in line_lost_by_path.values())
+    # §4S211 B2：行级内容差已包含锚点行丢失(同一行既是锚点也是内容)，
+    # 两者相加会双计(live B 负例 5 run-id + 5 行=10，正确应为5)。
+    # 取 max：行级丢失数正常≥锚点丢失数；max 既避免双计，又对锚点独有信号保留回退。
+    would_lose_total = max(id_lost_total, line_lost_total)
     counts = {
         "PUSH_TOTAL": len(entries), "LEDGERS_IN_PUSH": len(ledgers_in_push),
         "LEDGERS_CHECKED": checked, "REMOTE_MISSING": missing,
         "WOULD_LOSE_TOTAL": would_lose_total,
+        "ID_LOST_TOTAL": id_lost_total, "LINE_LOST_TOTAL": line_lost_total,
     }
     # 优先级 INCOMPLETE > WOULD_LOSE > SAFE
     if not entries or not remote:
@@ -490,6 +516,7 @@ def check_sync_plan_guard(push_entries, remote_ledgers):
         local_only_by_path=local_only_by_path,
         ledgers_in_push=tuple(p for p, _ in ledgers_in_push),
         one_page=one_page,
+        line_lost_by_path=line_lost_by_path,
     )
 
 

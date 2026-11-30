@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>独立审计整改报告 · svl-agent · 2026-11-30</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--bd:#262b36;--fg:#e6e9ef;--mut:#8b93a7;--acc:#6aa6ff;--red:#ff6b6b;--org:#ffb454;--grn:#5fd39a;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:36px 22px 80px}
+h1{font-size:27px;line-height:1.35;margin:0 0 6px}h2{font-size:19px;margin:38px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--bd)}h3{font-size:16px;margin:22px 0 8px;color:var(--acc)}
+.sub{color:var(--mut);font-size:13.5px}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px 20px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px}.kpi b{font-size:21px;display:block;font-family:var(--mono)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}th,td{border:1px solid var(--bd);padding:8px 10px;vertical-align:top;text-align:left}th{background:#1c2029;color:var(--mut);font-weight:600}
+code{font-family:var(--mono);font-size:12.5px;background:#1c2029;padding:1px 5px;border-radius:4px;color:#c9d4e6}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600}.done{background:rgba(95,211,154,.15);color:var(--grn)}.prop{background:rgba(255,180,84,.15);color:var(--org)}.p0{background:rgba(255,107,107,.15);color:var(--red)}
+.warn{border-left:3px solid var(--org);background:rgba(255,180,84,.06);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}.note{border-left:3px solid var(--acc);background:rgba(106,166,255,.06);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:4px 0}.small{font-size:12.5px;color:var(--mut)}.mono{font-family:var(--mono)}
+</style></head><body><div class="wrap">
+
+<h1>独立审计整改报告 · svl-agent 自治系统</h1>
+<div class="sub">整改日期 2026-11-30 · 依据：INDEPENDENT_AUDIT_20261130.html（六领域专家 P0）· 用户 14:19『深入研究、推进完善工作』· 预注册 prereg_audit_remediation_20261130.json（SHA <code>2e4f8351bc89</code> 实现前锁存，事后未变）</div>
+
+<h2>一、整改策略与纪律</h2>
+<div class="card">
+<p>审计列出 12 类 P0（11 项经综合者亲自复现）。本轮按<b>系统施治 + 核心不变量不动 + 宪法层只提案</b>推进：</p>
+<ul>
+<li><b>机制层五项立即修</b>：评估诚实性(A1)、数据丢失(B1)、同步绕过(B2)、并发竞态(B3)、门禁静默(C1)——均属小脑级自动化机制，A2 自动放行。</li>
+<li><b>宪法层五项只论证提案</b>：三锁入口强制、否决权技术载体、exec SHA 校验、自检 7 项改 RED、KB 佐证率重算——触及宪法/判定权/权威态七件套，须论证后与用户协商，绝不自动放行。</li>
+<li><b>核心不变量全不动</b>：七件套、宪法锁 <code>fe56291b</code>、A2 锁 <code>4c3ab311</code>、判定权边界、verdict 恒 <code>GAP_INCONCLUSIVE</code>/consumed=False/is_gate_verdict=False/不进判定、Ambient 恒 0、零出域、不自封 L5。</li>
+</ul>
+<p class="small">实施后六个实现文件 SHA 均按预期变化（如实标注）；预注册文件自身 SHA 未变。新增回归测试 <code>tests/test_audit_remediation.py</code> 13 项固化负向场景。</p>
+</div>
+
+<h2>二、五项机制修复实证</h2>
+
+<h3>B1 · 策略损坏静默覆写 → 拒绝写入 <span class="tag done">已修</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td>审计发现</td><td><code>kernel.py:1671-1677</code> self_modify 读策略遇 <code>JSONDecodeError/OSError</code> 置空策略 → <code>:1699 accepted = all_pass and candidate_ids != registered</code> 易为真 → <code>:1722</code> 覆写 runtime_policy.json，已注册种子全丢且被"自改成功"掩盖。</td></tr>
+<tr><td>修复</td><td>新增 <code>_load_policy_strict(path)</code> 严格读助手，区分"不存在=合法初始化"与"损坏=CORRUPTED_JSON / SCHEMA_INVALID / UNREADABLE"。self_modify 写路径遇损坏 → 返回 <code>POLICY_CORRUPTED</code> + <code>accepted=False</code> + <code>policy_written=False</code>，绝不进入覆写分支。只读路径 <code>_load_policy</code> 容错语义保持不变（精准堵写点，最小充分改动）。</td></tr>
+<tr><td>验证</td><td>损坏 JSON / schema 非法两类注入均拒绝且文件字节不变；策略不存在走合法初始化；合法路径行为等价。</td></tr>
+</table>
+
+<h3>B2 · sync 守卫三类绕过 → 行级内容比对 + 子目录覆盖 <span class="tag done">已修</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td>审计发现</td><td><code>_ANCHOR_RE=run=(\d+)</code> 仅做 run-id 集合差；①空内容覆盖 ②行内篡改保留 run id ③推送 <code>evolution_archive/*.jsonl</code> 子目录——三类均返回 <code>SYNC_PLAN_SAFE</code>。21 本台账中 17 本零 run 锚点，清空也不拦。</td></tr>
+<tr><td>修复</td><td>路径正则扩为 <code>^life_kernel/data/.+\.jsonl$</code> 覆盖子目录；新增 <code>_content_lines()</code> 行级内容比对——远端每行 strip 后须逐字出现在待推内容中，否则记 <code>line_lost_by_path</code>。would_lose_total 取 <code>max(锚点丢失, 行级丢失)</code> 避免双计（保留现有 9 项测试语义）。</td></tr>
+<tr><td>验证</td><td>三类绕过全部 <code>SYNC_PLAN_WOULD_LOSE</code>；超集仍 SAFE；现有 sync 守卫测试全过；live B 负例计数仍为 5（不双计为 10）。</td></tr>
+</table>
+
+<h3>B3 · workflow 并发竞态 → concurrency/timeout/重试/吞错改退出 <span class="tag done">已修</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td>审计发现</td><td><code>circadian_beat.yml:111-112</code> <code>git pull --rebase origin main || true; git push</code>——吞掉 rebase 冲突，push 非快进被拒→心跳台账行随 ephemeral runner 销毁。无 <code>concurrency</code>/<code>timeout-minutes</code>。</td></tr>
+<tr><td>修复</td><td>jobs.beat 增 <code>concurrency(group=circadian-beat, cancel-in-progress=false)</code> 串行化 + <code>timeout-minutes:15</code>；push 改最多 5 次 pull/rebase+push 退避重试；仍失败则把 4 本台账 base64 打进 job log 兜底后 <code>exit 1</code>。cron 仍 <code>37 * * * *</code> 未动。</td></tr>
+<tr><td>验证</td><td>YAML 合法；concurrency/timeout/重试/兜底字段全部就位；无裸 <code>|| true</code>；cron 未变；无新增出域。</td></tr>
+</table>
+
+<h3>A1 · e2e 诚实化 → 暴露空跑/未验证 + 诚实字段实测 <span class="tag done">已修</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td>审计发现</td><td><code>step()</code> 只判"不抛异常"即 <code>ok=True</code>，不读返回体；验证步喂编造 <code>{"applied":True}</code>；<code>verdict_unchanged</code>/<code>ambient_still_zero</code> 硬编码 <code>True</code>。一手取证：<code>verify_fix_effect</code> 实返 <code>accepted=false</code>、<code>execute_takeover</code> 空跑，仍计入 14/14 GREEN。</td></tr>
+<tr><td>修复</td><td>step() 增 <code>_classify_effect()</code> 四态分类（substantive / noop / unverified / rejected / exception），每步记录 <code>effect</code>；新增 <code>effect_summary</code> 与 <code>non_substantive_steps</code> 如实列出空跑/未验证步骤；one_page 显示"实质 N / 空跑或未验证 M"。诚实字段改实测：<code>verdict_unchanged</code>=判定相关七件套文件前后字节一致；<code>ambient_still_zero</code>=内核源码 daemon 红线实测命中 0；新增 <code>honesty_sources</code> 来源透明。</td></tr>
+<tr><td>验证</td><td>真跑 flag 仍 GREEN 14/14（判定语义不变），但如实显示"实质 10 / 空跑或未验证 4"，列出 <code>verify_fix_effect</code>/<code>execute_takeover</code>/<code>pareto_walk</code>/<code>root_cause_trace</code>；诚实字段为实测非硬编码；负向注入仍 GAP。既不掩盖假绿，也不擅自把绿改红（判定权归用户）。</td></tr>
+</table>
+
+<h3>C1 · enforce_chain 生产关闭 → 显式标记 <span class="tag done">已修</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td>审计发现</td><td><code>adjudicate_*</code> 接受 <code>enforce_chain=True</code>，<code>False</code> 跳过三锁；生产 <code>audit_shared_start_controlled/engine.py:100</code> 已在传 False，产物无任何标记——评审者无法看出门禁未生效。</td></tr>
+<tr><td>修复</td><td>两文件 <code>_require_chain</code> 在 <code>enforce=False</code> 时不再静默 <code>return None</code>，改返回 <code>chain_enforcement=DISABLED</code> + <code>chain_honesty</code> 标记；三处 <code>if chain: trace.update(chain)</code> 自动注入，无需改调用点。关闭开关保留（有合法用途），但产物自证"未启用链守卫"。</td></tr>
+<tr><td>验证</td><td>False 路径产物含 DISABLED 标记与诚实提示；默认 True 路径无标记、行为零改变；forensics 测试全过。</td></tr>
+</table>
+
+<h2>三、整体验证</h2>
+<div class="grid">
+<div class="kpi"><b>2282 / 0</b><span class="small">全量 pytest（junit 精确计数，91s）</span></div>
+<div class="kpi"><b>13 / 13</b><span class="small">新增整改回归测试</span></div>
+<div class="kpi"><b>63 / 63</b><span class="small">机制自检 · 盲区 0 · 违规 0</span></div>
+<div class="kpi"><b>7 / 7</b><span class="small">七件套 SHA256 全同</span></div>
+</div>
+<div class="note">七件套（<code>5f7a2584/2ad148c7/ea749f76/8806b248/91114955/d73bfef5/0938b3df</code>）、宪法锁 <code>fe56291b</code>、A2 锁 <code>4c3ab311</code>、KB <code>0938b3df</code> 全部零漂移；无新增出域；敏感前缀 0 命中。实现后文件 SHA 变化均如实标注为机制层整改结果，判据语义/宪法/权威态零改动。</div>
+
+<h2>四、宪法层五项论证提案（不擅改，待协商）</h2>
+<div class="warn">以下五项触及宪法层 / 判定权 / 权威态七件套，按既定纪律<b>只论证提案，绝不自动放行</b>；由用户裁定后再协商实施。</div>
+<table>
+<tr><th>提案</th><th>审计依据</th><th>为何不擅改 / 建议路径</th></tr>
+<tr><td><span class="tag prop">提案1</span> 三锁入口 <code>sys.exit(2)</code></td><td><code>base_beat</code>/<code>execute_takeover</code> 调 <code>verify_constitution()</code> 只写 <code>constitution_ok</code> 字段，False 照样落账/提交；仅 <code>self_modify</code>/<code>prune_unused</code> 真阻断。</td><td>触及"不符即停机"宪法语义，会让心跳在三锁异常时停摆——属宪法层行为变更。建议：确认后加"三锁任一不符→<code>sys.exit(2)</code>"并 workflow 加 <code>set -euo pipefail</code>；需用户裁定是否接受停摆风险。</td></tr>
+<tr><td><span class="tag prop">提案2</span> 用户否决权技术载体</td><td>"用户保留否决权"代码中无 veto 文件/标志被读取阻断，唯一实现是手动删仓。</td><td>宪法层权力结构变更。建议：仓内 <code>data/VETO.flag</code> 或 GitHub repository variable，所有写路径入口读取即拒绝；"一次点击让系统停下而不删仓"。须协商标志位形式与权限。</td></tr>
+<tr><td><span class="tag prop">提案3</span> <code>exec</code> 目标加 SHA 校验</td><td><code>kernel.py:5975-5978</code> 对仓内脚本 <code>exec(compile(open(path)))</code> 无 SHA 校验，公开仓可改写→Runner 内任意代码执行。</td><td>涉及 <code>build_report</code> 路径，改动不当会破坏报告生成。建议：目标脚本加 SHA256 锁（锁值写不可变常量）或改 import；需先验证全部 exec 点清单。</td></tr>
+<tr><td><span class="tag prop">提案4</span> 自检 7 项无 pass 字段改 RED</td><td><code>mechanism_selfcheck.py:193-201</code> 无 <code>all_passed</code> 字段的入口只做边界检查即计 PASS；<code>contract_notes==7</code> 被锁为期望值。</td><td>会改变 63/63 语义与盲区口径（需给 7 入口补真实 pass 字段）。属评估判据变更，影响面大。建议：逐入口补 pass 字段后把 <code>contract_notes</code> 从"期望 7"改为"必须为 0"。</td></tr>
+<tr><td><span class="tag prop">提案5</span> KB 佐证率 <code>corroborated</code> 重算</td><td><code>knowledge_base.py:88-91</code> 只判 <code>s != provenance</code>；1804 条 support 中 1514 条（84%）是不可解析自由文本，佐证率 79.7% 不成立。</td><td>改 KB <code>0938b3df</code>（权威态七件套之一）——哈希锁会拒绝语义修正（"哈希锁反向惩罚数据清洗"）。须协商：重算口径 + 权威态迁移 + 再基线流程。</td></tr>
+</table>
+
+<h2>五、诚实边界</h2>
+<ul>
+<li>本轮是<b>机制层修复</b>，修的是"假绿/静默/可绕/可丢"四类诚实性与韧性缺口，不宣称体系因此更聪明。</li>
+<li>A1 暴露空跑但<b>不擅自把 GREEN 改红</b>——判定权归用户，绿只证机制链可运行；flag 语义与二值取值不变。</li>
+<li>B2 行级比对基于"Git Data API 以远端 full tree 为 base_tree 增量提交"前提；若改用 git push 全量覆盖，守卫结论不成立（前提已在函数 docstring 保留）。</li>
+<li>B3 的 <code>base64</code> 台账兜底会写入 job log（非仓库、非出域），日志可见性由 GitHub 仓库权限控制；这是失败时的最后手段，非日常路径。</li>
+<li>宪法层五项只提案不实施；用户保留删仓/否决权。</li>
+<li>verdict 恒 <code>GAP_INCONCLUSIVE</code>/consumed=False/is_gate_verdict=False/不进判定，Ambient 恒 0，不自封 L5，零出域。</li>
+</ul>
+
+<div class="card"><div class="small">预注册 <code>prereg_audit_remediation_20261130.json</code> SHA <code>2e4f8351bc89</code>（实现前锁存，事后未变）。新增回归测试 <code>tests/test_audit_remediation.py</code>（13 项）。本报告为整改产物，不构成对任何判定权/宪法/权威态的变更。</div></div>
+
+</div></body></html>

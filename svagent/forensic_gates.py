@@ -139,7 +139,11 @@ def _require_chain(gate_key: str, enforce: bool, sources: list[str] | None = Non
     改为 verify_sources() 精确校验本次用到的证据文件，既不放水也不误判。
     """
     if not enforce:
-        return None
+        # §4S211 C1：静默关闭→显式标记。关闭开关保留(有合法用途)，但产物须自证
+        # '本次未启用链守卫'，避免评审者把无锁裁决误读为已验证(审计 §3.3 P0)。
+        return {"chain_enforcement": "DISABLED",
+                "chain_honesty": "取证链守卫被显式关闭(enforce_chain=False)，"
+                                 "本次裁决不具备链完整性保证，不得作为已验证证据"}
     from .evidence_chain import verify_chain, verify_sources, ChainIntegrityError
     d = _ROOT / _AUDIT_DIR[gate_key]
     report = verify_chain(d)
