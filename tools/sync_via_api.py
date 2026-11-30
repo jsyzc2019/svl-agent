@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""库内常驻同步工具：把「双闸门纪律」固化进代码（prereg da09f3ef / §4S186）。
+
+与遗留的 push_with_token.sh（git add -A 全量推送、无守卫、会复发台账覆盖 bug）相反，
+本工具走 Git Data API 增量提交，并在 PATCH ref 前强制两道闸门：
+  闸门1（--require-selfcheck 可选）：run_mechanism_selfcheck 必须 GREEN 且边界 0 违规；
+  闸门2（强制）：check_sync_plan_guard(push_entries, remote_ledgers) 必须 SYNC_PLAN_SAFE。
+
+token 仅从 --token-file 或 GITHUB_TOKEN 读（内存 header，不回显、不落盘、不写 git）。
+纯 stdlib。运行时取真实 HEAD，不硬编码 SHA；base_tree = 远端 HEAD tree；blob SHA 对拍；
+推后核验 HEAD_MATCH。--dry-run 只做只读预检，绝不 POST/PATCH。
+
+用法：
+  python3 tools/sync_via_api.py --files f1,f2 --message "..." \
+      --token-file <PAT文件> [--require-selfcheck] [--dry-run] [--repo owner/name] [--root /workspace]
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+
+LEDGER_RE = re.compile(r"^life_kernel/data/[^/]+\.jsonl$")
+RETRYABLE = (429, 502, 503)
+
+
+class SyncRefused(Exception):
+    """闸门拒绝或前置条件不满足；调用方应 exit 3，不做部分推送。"""
+
+
+def git_blob_sha(raw: bytes) -> str:
+    """与 git hash-object 一致的 blob sha1：sha1(b'blob <len>\\0' + raw)。"""
+    h = hashlib.sha1()
+    h.update(b"blob %d\0" % len(raw))
+    h.update(raw)
+    return h.hexdigest()
+
+
+def read_token(token_file: str | None) -> str:
+    """token 仅从文件或环境变量读，内存返回；绝不打印。"""
+    if token_file:
+        with open(token_file, "rb") as fh:
+            token = fh.read().decode("utf-8", "replace").strip()
+    else:
+        token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token:
+        raise SyncRefused("无 token：需 --token-file 或 GITHUB_TOKEN（仅内存，不落盘）")
+    return token
+
+
+class GitHubAPI:
+    """urllib 封装，可注入假实现做单测。token 仅在请求 header 中出现。"""
+
+    def __init__(self, token: str, repo: str, timeout: int = 60, retries: int = 4):
+        self._token = token
+        self.repo = repo
+        self.timeout = timeout
+        self.retries = retries
+
+    def _req(self, method: str, path: str, body=None) -> dict:
+        data = json.dumps(body).encode() if body is not None else None
+        url = "https://api.github.com" + path
+        req = urllib.request.Request(url, data=data, method=method)
+        req.add_header("Accept", "application/vnd.github+json")
+        req.add_header("User-Agent", "svl-resident-sync")
+        req.add_header("Authorization", "Bearer " + self._token)
+        last = None
+        for attempt in range(self.retries):
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    return json.loads(resp.read().decode())
+            except urllib.error.HTTPError as exc:
+                last = exc
+                if exc.code in RETRYABLE and attempt < self.retries - 1:
+                    continue
+                raise
+            except Exception as exc:  # noqa: BLE001 - 网络类异常重试后抛出
+                last = exc
+                if attempt == self.retries - 1:
+                    raise
+        raise last  # pragma: no cover
+
+    def head(self) -> dict:
+        return self._req("GET", "/repos/%s/commits/main" % self.repo)
+
+    def tree(self, sha: str) -> dict:
+        return self._req("GET", "/repos/%s/git/trees/%s?recursive=1" % (self.repo, sha))
+
+    def blob(self, sha: str) -> bytes:
+        obj = self._req("GET", "/repos/%s/git/blobs/%s" % (self.repo, sha))
+        return base64.b64decode(obj["content"])
+
+    def create_blob(self, raw: bytes) -> dict:
+        return self._req("POST", "/repos/%s/git/blobs" % self.repo,
+                         {"content": base64.b64encode(raw).decode(), "encoding": "base64"})
+
+    def create_tree(self, base_tree: str, items: list) -> dict:
+        return self._req("POST", "/repos/%s/git/trees" % self.repo,
+                         {"base_tree": base_tree, "tree": items})
+
+    def create_commit(self, message: str, tree: str, parents: list) -> dict:
+        return self._req("POST", "/repos/%s/git/commits" % self.repo,
+                         {"message": message, "tree": tree, "parents": list(parents)})
+
+    def patch_ref(self, sha: str) -> dict:
+        return self._req("PATCH", "/repos/%s/git/refs/heads/main" % self.repo,
+                         {"sha": sha, "force": False})
+
+
+def fetch_remote_ledgers(api: GitHubAPI, tree_map: dict) -> dict:
+    """按路径正则拉远端 data/*.jsonl 全文，作为守卫的 remote_ledgers 基线。"""
+    out = {}
+    for path, sha in tree_map.items():
+        if LEDGER_RE.match(path):
+            out[path] = api.blob(sha).decode("utf-8", "replace")
+    return out
+
+
+def build_entries(files: list[str], root: str) -> list[tuple[str, bytes]]:
+    """读待推文件为 (相对路径, raw bytes)；缺文件直接拒绝，不做部分推送。"""
+    entries = []
+    for rel in files:
+        full = os.path.join(root, rel)
+        if not os.path.isfile(full):
+            raise SyncRefused("待推文件不存在: " + rel)
+        with open(full, "rb") as fh:
+            entries.append((rel, fh.read()))
+    return entries
+
+
+def plan_sync(api: GitHubAPI, files: list[str], root: str,
+              require_selfcheck: bool = False) -> dict:
+    """只读预检 + 双闸门；返回执行计划或抛 SyncRefused。绝不写远端。"""
+    if root not in sys.path:
+        sys.path.insert(0, root)
+
+    head = api.head()
+    head_sha = head["sha"]
+    base_tree = head["commit"]["tree"]["sha"]
+
+    tree = api.tree(head_sha)
+    tree_map = {it["path"]: it["sha"] for it in tree.get("tree", []) if "path" in it}
+    remote = fetch_remote_ledgers(api, tree_map)
+
+    entries = build_entries(files, root)
+    push_entries = [{"path": p, "content": raw.decode("utf-8", "replace")} for p, raw in entries]
+
+    # 闸门1（可选）：机制自检
+    selfcheck = None
+    if require_selfcheck:
+        import svagent as _S
+        selfcheck = _S.run_mechanism_selfcheck()
+        if selfcheck.flag != "LIVE_SELFCHECK_GREEN" or selfcheck.boundary_violations:
+            raise SyncRefused("闸门1 自检未通过: %s / violations=%d"
+                              % (selfcheck.flag, len(selfcheck.boundary_violations)))
+
+    # 闸门2（强制）：同步计划守卫
+    from svagent.heartbeat_observable_crosscheck import check_sync_plan_guard
+    guard = check_sync_plan_guard(push_entries, remote)
+    if guard.flag != "SYNC_PLAN_SAFE":
+        raise SyncRefused("闸门2 守卫拒绝: %s / %s" % (guard.flag, guard.one_page))
+
+    return {
+        "head": head_sha, "base_tree": base_tree, "tree_map": tree_map,
+        "remote": remote, "entries": entries, "selfcheck": selfcheck, "guard": guard,
+    }
+
+
+def execute_sync(api: GitHubAPI, plan: dict, message: str) -> dict:
+    """通过双闸门后执行：建 blob(对拍) → 增量 tree → commit → PATCH → HEAD 核验。"""
+    items = []
+    for path, raw in plan["entries"]:
+        blob = api.create_blob(raw)
+        expected = git_blob_sha(raw)
+        if blob["sha"] != expected:
+            raise SyncRefused("blob SHA 对拍失败: %s (got %s / want %s)"
+                              % (path, blob["sha"][:12], expected[:12]))
+        items.append({"path": path, "mode": "100644", "type": "blob", "sha": blob["sha"]})
+
+    new_tree = api.create_tree(plan["base_tree"], items)
+    commit = api.create_commit(message, new_tree["sha"], [plan["head"]])
+    api.patch_ref(commit["sha"])
+
+    final = api.head()
+    if final["sha"] != commit["sha"]:
+        raise SyncRefused("HEAD_MATCH 失败: got %s / want %s"
+                          % (final["sha"][:12], commit["sha"][:12]))
+    return commit
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="库内常驻同步工具（双闸门纪律固化）")
+    ap.add_argument("--files", required=True, help="逗号分隔的待推相对路径")
+    ap.add_argument("--message", required=True, help="commit message")
+    ap.add_argument("--token-file", default=None, help="PAT 文件路径（仅内存读，不落盘）")
+    ap.add_argument("--repo", default="jsyzc2019/svl-agent")
+    ap.add_argument("--root", default=None, help="工作区根目录（默认当前目录）")
+    ap.add_argument("--require-selfcheck", action="store_true", help="启用闸门1 机制自检")
+    ap.add_argument("--dry-run", action="store_true", help="只读预检，不写远端")
+    args = ap.parse_args(argv)
+
+    root = args.root or os.getcwd()
+    files = [f.strip() for f in args.files.split(",") if f.strip()]
+    try:
+        token = read_token(args.token_file)
+        api = GitHubAPI(token, args.repo)
+        plan = plan_sync(api, files, root, args.require_selfcheck)
+        if args.dry_run:
+            sc = plan["selfcheck"]
+            print(json.dumps({
+                "status": "DRY_RUN_SAFE", "head": plan["head"][:12], "files": files,
+                "guard": plan["guard"].one_page,
+                "selfcheck_flag": sc.flag if sc else None,
+            }, ensure_ascii=False))
+            return 0
+        commit = execute_sync(api, plan, args.message)
+        print(json.dumps({
+            "status": "PUSHED", "commit": commit["sha"][:12],
+            "parent": plan["head"][:12], "files": files, "guard": plan["guard"].one_page,
+        }, ensure_ascii=False))
+        return 0
+    except SyncRefused as exc:
+        print(json.dumps({"status": "REFUSED", "reason": str(exc)}, ensure_ascii=False))
+        return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

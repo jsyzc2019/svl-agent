@@ -1,0 +1,42 @@
+{
+  "id": "prereg_resident_sync_tool_20261130",
+  "created_at": "2026-11-30T11:06:00+08:00",
+  "context": "§4S186 诚实缺口：check_sync_plan_guard 守卫只活在我每次推完即删的临时同步脚本里，库内常驻 push_with_token.sh 无守卫且用 git add -A + git push 全量推送会复发台账覆盖 bug。用户 11:05 授权日常运维后，决定把同步纪律固化成库内常驻工具。",
+  "goal": "建 tools/sync_via_api.py 常驻同步工具，把双闸门(自检 GREEN + 守卫 SAFE)固化进代码，使日常同步不再靠每次临时写对脚本；并用它 dogfooding 完成首次真实同步。",
+  "rules": {
+    "R0": "纯 stdlib 零第三方依赖；零凭证硬编码；token 仅从 --token-file 或 GITHUB_TOKEN 环境变量内存读取，不回显、不落盘、不写 git",
+    "R1": "运行时 GET /repos/{repo}/commits/main 取真实 HEAD，不硬编码 SHA；base_tree = 该 HEAD 的 commit.tree.sha",
+    "R2": "拉远端 life_kernel/data/*.jsonl 全文(git blob API, base64 decode)作 remote_ledgers；路径正则 ^life_kernel/data/[^/]+\\.jsonl$",
+    "R3": "闸门2(强制)：PATCH ref 前调 check_sync_plan_guard(push_entries, remote_ledgers)，flag != SYNC_PLAN_SAFE 则 REFUSED(exit 3)不推送",
+    "R4": "闸门1(可选 --require-selfcheck)：run_mechanism_selfcheck() flag != LIVE_SELFCHECK_GREEN 或 boundary_violations 非空则 REFUSED(exit 3)",
+    "R5": "待推文件必须本地存在；每个 POST 建 blob 后断言远端返回 sha == 本地 git blob sha1(blob <len>\\0 + raw)",
+    "R6": "commit parents = [运行时HEAD]；PATCH ref force=False；推后 GET 核验远端 HEAD == 新 commit sha，否则 REFUSED",
+    "R7": "--dry-run：完成 HEAD 获取、台账拉取、双闸门全部只读预检，输出 DRY_RUN_SAFE，绝不 POST/PATCH 写远端",
+    "R8": "不改 workflow/判定/权威态/kernel/门禁/阈值；不注册进 svagent._LAZY；工具独立放 tools/ 与探针体系解耦",
+    "R9": "任何拒绝输出结构化 {status:REFUSED, reason} 到 stdout 并 exit 3，不做部分推送；成功输出 {status,commit,parent,files,guard} JSON 不含 token"
+  },
+  "test_plan": [
+    "git_blob_sha 正确性：与 git hash-object 对拍固定样本",
+    "build_push_entries 缺文件 → SyncRefused",
+    "--dry-run 真实远端预检 → DRY_RUN_SAFE 且零写入(推前后远端 HEAD 不变)",
+    "--dry-run --require-selfcheck → 双闸门均过，输出含 selfcheck flag",
+    "守卫拒绝路径：注入 would_lose 场景 → REFUSED exit 3",
+    "零凭证硬编码检查：工具源码 grep 无 token 字面量，token 仅运行时从文件/env 读"
+  ],
+  "expected": {
+    "dry_run_status": "DRY_RUN_SAFE",
+    "guard_flag": "SYNC_PLAN_SAFE",
+    "selfcheck_flag": "LIVE_SELFCHECK_GREEN",
+    "selfcheck_total": 62,
+    "selfcheck_boundary_violations": 0,
+    "kernel_prefix": "aadcadf93448"
+  },
+  "honesty": [
+    "工具固化的是同步流程纪律，不证待推内容的语义正确性",
+    "守卫 SAFE 依赖 Git Data API 以远端 full tree 为 base_tree 增量提交这一前提；改用 git push 全量覆盖则不成立",
+    "自检 GREEN 只证机制可运行且边界不越界，不证判据正确(KB-RSI07 折价)",
+    "token 不硬编码但依赖调用方安全传入；工具不负责凭证生命周期管理",
+    "--dry-run 只做预检不写远端，真实推送须显式去掉 --dry-run"
+  ],
+  "boundary_fields": "verdict 恒 GAP_INCONCLUSIVE / Ambient 0 / 不自封 L5 / consumed=False / is_gate_verdict=False / 不进判定 / 不改权威态门禁阈值 workflow"
+}
