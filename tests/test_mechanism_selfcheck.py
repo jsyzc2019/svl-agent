@@ -28,7 +28,8 @@ def test_selfcheck_real_all_pass_green():
     v = run_mechanism_selfcheck()
     assert v.flag == "LIVE_SELFCHECK_GREEN"
     assert v.overall_healthy is True
-    assert v.total == v.n_pass == 47
+    # 方案 A（prereg a73b5c9a…）：补注册 15 入口后 47 -> 62
+    assert v.total == v.n_pass == 62
     assert v.boundary_violations == ()
     assert v.verdict_unchanged is True and v.ambient_still_zero is True
     assert v.consumed is False and v.is_gate_verdict is False
@@ -138,19 +139,19 @@ def test_lazy_import():
 def test_blindspot_real_scan_counts():
     a = detect_registration_blindspot()
     assert a.defined_count == 60
-    assert a.registered_count == 45
-    assert a.covered_count == 45
-    assert len(a.unregistered) == 15
+    # 方案 A：补注册后 registered/covered 45 -> 60，unregistered 15 -> 0
+    assert a.registered_count == 60
+    assert a.covered_count == 60
+    assert len(a.unregistered) == 0
     assert len(a.ghost) == 0
     assert len(a.aliases) == 2
 
 
 def test_blindspot_real_names():
+    # 方案 A：原 15 个盲区现已被注册覆盖，不再出现在 unregistered
     a = detect_registration_blindspot()
-    u = a.unregistered
-    assert "svagent.benchleaking_honesty" in u
-    assert "svagent.skill_lifecycle_honesty" in u
-    assert "svagent.heartbeat_observable_crosscheck" not in u  # 标准入口已被覆盖
+    assert "svagent.benchleaking_honesty" not in a.unregistered
+    assert "svagent.skill_lifecycle_honesty" not in a.unregistered
 
 
 def test_blindspot_defined_superset_registry_subset():
@@ -181,16 +182,17 @@ def test_blindspot_alias_not_counted():
 
 
 def test_blindspot_does_not_change_health():
-    # 盲区存在不影响整体健康：真实运行仍 GREEN、47/47
+    # 方案 A 后盲区归零，整体健康仍 GREEN、62/62
     v = run_mechanism_selfcheck()
     assert v.flag == "LIVE_SELFCHECK_GREEN"
-    assert v.total == v.n_pass == 47
-    assert len(v.blindspot_unregistered) == 15
+    assert v.total == v.n_pass == 62
+    assert len(v.blindspot_unregistered) == 0
 
 
 def test_blindspot_one_page_anchor():
     v = run_mechanism_selfcheck()
-    assert "unregistered=15" in v.one_page
+    # 方案 A：unregistered=15 -> 0
+    assert "unregistered=0" in v.one_page
     assert "ghost=0" in v.one_page
     assert "BLINDSPOT:" in v.one_page
 
@@ -219,3 +221,21 @@ def test_blindspot_readonly_no_disk_write(tmp_path):
 def test_blindspot_lazy_import():
     assert callable(svagent.detect_registration_blindspot)
     assert svagent.BlindspotAudit is BlindspotAudit
+
+
+def test_registry_has_15_new_keys():
+    # 方案 A（prereg a73b5c9a…）：15 个盲区入口已按命名规律注册
+    added = [
+        "benchleaking_honesty", "evaluator_independence_honesty", "evidence_scope",
+        "forensic_gates_ext4", "forensic_gates_ext5", "forensic_gates_ext6",
+        "forensic_gates_ext7", "forensic_gates_ext8", "forensic_gates_ext9",
+        "forensic_gates_ext10", "goal_provenance_honesty",
+        "improver_gain_controlled_honesty", "maturity_evidence_honesty",
+        "redteam_robustness_honesty", "skill_lifecycle_honesty",
+    ]
+    reg = svagent._LAZY
+    for m in added:
+        k = m + "_live_regression"
+        assert k in reg, k
+        assert reg[k] == ("svagent." + m, "live_regression"), k
+        assert callable(getattr(svagent, k)), k  # 惰性加载可解析

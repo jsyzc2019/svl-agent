@@ -270,6 +270,22 @@ _LAZY: dict[str, tuple[str, str]] = {
     "MechanismSelfCheckVerdict": ("svagent.mechanism_selfcheck", "MechanismSelfCheckVerdict"),
     "detect_registration_blindspot": ("svagent.mechanism_selfcheck", "detect_registration_blindspot"),
     "BlindspotAudit": ("svagent.mechanism_selfcheck", "BlindspotAudit"),
+    # 方案 A（prereg a73b5c9a…）：补齐 15 个盲区 live_regression 入口，覆盖 45/60 -> 60/60
+    "benchleaking_honesty_live_regression": ("svagent.benchleaking_honesty", "live_regression"),
+    "evaluator_independence_honesty_live_regression": ("svagent.evaluator_independence_honesty", "live_regression"),
+    "evidence_scope_live_regression": ("svagent.evidence_scope", "live_regression"),
+    "forensic_gates_ext4_live_regression": ("svagent.forensic_gates_ext4", "live_regression"),
+    "forensic_gates_ext5_live_regression": ("svagent.forensic_gates_ext5", "live_regression"),
+    "forensic_gates_ext6_live_regression": ("svagent.forensic_gates_ext6", "live_regression"),
+    "forensic_gates_ext7_live_regression": ("svagent.forensic_gates_ext7", "live_regression"),
+    "forensic_gates_ext8_live_regression": ("svagent.forensic_gates_ext8", "live_regression"),
+    "forensic_gates_ext9_live_regression": ("svagent.forensic_gates_ext9", "live_regression"),
+    "forensic_gates_ext10_live_regression": ("svagent.forensic_gates_ext10", "live_regression"),
+    "goal_provenance_honesty_live_regression": ("svagent.goal_provenance_honesty", "live_regression"),
+    "improver_gain_controlled_honesty_live_regression": ("svagent.improver_gain_controlled_honesty", "live_regression"),
+    "maturity_evidence_honesty_live_regression": ("svagent.maturity_evidence_honesty", "live_regression"),
+    "redteam_robustness_honesty_live_regression": ("svagent.redteam_robustness_honesty", "live_regression"),
+    "skill_lifecycle_honesty_live_regression": ("svagent.skill_lifecycle_honesty", "live_regression"),
 }
 
 
