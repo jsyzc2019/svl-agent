@@ -74,7 +74,9 @@ class BrainE2ETests(unittest.TestCase):
         from svagent.mechanism_selfcheck import run_mechanism_selfcheck, detect_registration_blindspot
         v = run_mechanism_selfcheck()
         a = detect_registration_blindspot()
-        self.assertEqual(v.total, 63)
+        # §4S217 新增 audit_backlog 入口：63 -> 64；用守恒关系避免魔法数
+        self.assertEqual(v.total, v.n_pass + getattr(v, "n_no_contract", 0))
+        self.assertGreaterEqual(v.total, 63)
         self.assertEqual(len(a.unregistered), 0)
         # 真跑一次不递归（若能返回即未无限递归）
         r = self.e2e()

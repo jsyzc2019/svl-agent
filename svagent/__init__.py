@@ -242,6 +242,9 @@ _LAZY: dict[str, tuple[str, str]] = {
     # §4S202 进化反馈闭环：洞察→机会→PDCA→提案→独立台账（只读KB，不写权威态）
     "run_evolution_closure": ("svagent.evolution_closure", "run_evolution_closure"),
     "evolution_closure_live_regression": ("svagent.evolution_closure", "live_regression"),
+    # §4S217 P1-2 审计遗留事项总账状态机（只读视图，不进判定）
+    "audit_backlog_consistency": ("svagent.audit_backlog", "consistency_check"),
+    "audit_backlog_live_regression": ("svagent.audit_backlog", "live_regression"),
     # §90 自主运维首日：静默失败诚实性门禁 + FJ 取证扩展入口
     "SilentFailureVerdict": ("svagent.silent_failure_honesty", "SilentFailureVerdict"),
     "check_silent_failure_honesty": ("svagent.silent_failure_honesty", "check_silent_failure_honesty"),

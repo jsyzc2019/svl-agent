@@ -47,6 +47,55 @@ def _append_jsonl(path: Path, rows: list[dict]) -> None:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def _proposal_key(row: dict) -> tuple[str, str]:
+    """P2-1 去重键：提案台账现有字段 (item_id, source_kind)，不引入新 schema。
+
+    跨 KB 基线后的同来源再提案归 P3 再基线流程处理，本轮不动 KB 字节。
+    """
+    return (str(row.get("item_id", "")), str(row.get("source_kind", "")))
+
+
+def _existing_proposal_keys(path: Path) -> set[tuple[str, str]]:
+    """只读已落账提案键；文件不存在/单行损坏均跳过（不抛异常、不写盘）。"""
+    keys: set[tuple[str, str]] = set()
+    if not path.exists():
+        return keys
+    try:
+        with path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    keys.add(_proposal_key(json.loads(line)))
+                except (json.JSONDecodeError, TypeError):
+                    continue
+    except OSError:
+        return keys
+    return keys
+
+
+def _dedup_proposals(rows: list[dict], path: Path) -> tuple[list[dict], int]:
+    """同 run 内 + 跨 run against 已有台账去重；返回 (保留行, 跳过数)。
+
+    字段全空的行不参与去重（防误伤），正常路径（当前212行item_id全唯一）零跳过。
+    """
+    seen = _existing_proposal_keys(path)
+    kept: list[dict] = []
+    skipped = 0
+    for row in rows:
+        key = _proposal_key(row)
+        if not any(key):  # 双空键不参与去重
+            kept.append(row)
+            continue
+        if key in seen:
+            skipped += 1
+            continue
+        seen.add(key)
+        kept.append(row)
+    return kept, skipped
+
+
 def run_evolution_closure(
     record: bool = True,
     root: str | Path | None = None,
@@ -142,7 +191,12 @@ def run_evolution_closure(
 
     out_dir = Path(log_dir) if log_dir is not None else (base / "life_kernel" / "data")
     wrote = False
+    dedup_skipped = 0
     if record:
+        # P2-1 防御性去重：当前台账212行item_id全唯一(零跳过)，
+        # 此处仅防未来同来源重复落账；不改record默认、不改判定、不改KB字节。
+        proposal_rows, dedup_skipped = _dedup_proposals(
+            proposal_rows, out_dir / "evolution_proposals.jsonl")
         _append_jsonl(out_dir / "evolution_proposals.jsonl", proposal_rows)
         _append_jsonl(out_dir / "evolution_consumption.jsonl", consumption_rows)
         _append_jsonl(out_dir / "pdca_cycle.jsonl", cycle_rows)
@@ -168,7 +222,7 @@ def run_evolution_closure(
         pdca_cycles=len(cycles), pdca_status=status,
         decision_counts=counts, proposals=len(proposal_rows),
         cognitive_deferred=len(merged.cognitive_deferred),
-        recorded=wrote, one_page=one_page,
+        recorded=wrote, dedup_skipped=dedup_skipped, one_page=one_page,
     )
 
 
