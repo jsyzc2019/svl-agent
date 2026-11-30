@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>P4 架构层专项授权推进 · 2026-11-30</title>
+<style>
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;max-width:1060px;margin:32px auto;padding:0 22px;color:#1a1a1a;line-height:1.7;background:#fbfbfd}
+  h1{font-size:24px;border-bottom:3px solid #553c7a;padding-bottom:10px}
+  h2{font-size:19px;margin-top:34px;border-left:4px solid #553c7a;padding-left:10px}
+  h3{font-size:16px;margin-top:22px;color:#553c7a}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid #ccd3dd;padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f2eef8}
+  .ok{color:#1b7a3d;font-weight:600}.warn{color:#a34b00;font-weight:600}.keep{color:#5a3fa0;font-weight:600}
+  code{background:#f0f2f5;padding:1px 5px;border-radius:4px;font-size:13px}
+  .quote{border-left:3px solid #a0aec0;background:#f7f8fa;padding:10px 14px;margin:12px 0;color:#444}
+  .box{border:1px solid #ccd3dd;border-radius:8px;padding:14px 18px;margin:14px 0;background:#fff}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;margin-right:6px}
+  .t-impl{background:#e3f2e9;color:#1b7a3d}.t-skel{background:#ede9f7;color:#5a3fa0}
+  footer{margin-top:40px;font-size:12px;color:#777;border-top:1px solid #ddd;padding-top:12px}
+</style>
+</head>
+<body>
+<h1>P4 架构层专项授权推进</h1>
+<p>日期：2026-11-30　|　授权：用户「授权P4」（架构层专项授权）　|　纪律：<b>系统先于局部 / 断臂求生——核心不变量不可断</b></p>
+
+<div class="box">
+<b>授权边界</b>：P4 授权打开了「架构层须专项授权」的门槛，但<b>没有打开核心根基</b>。
+kernel.py 字节、七件套台账、宪法三锁、KB、判定权、Ambient=0 一律不动。
+授权推进不等于授权破坏确证链路——按系统先于局部，能用只读骨架「让结构可见可审计」的做实，会断核心载体的只出受控方案、不真拆真迁。
+</div>
+
+<h2>一、六项逐项论证与推进深度</h2>
+<table>
+<tr><th>项</th><th>一手取证（修正了既有假设）</th><th>推进深度</th></tr>
+<tr><td>P4-1 拆kernel</td><td>kernel 8195 行 / 128 def / <b>7 处源码文本自审探针</b>（<code>src.find</code>/<code>ast.parse(__file__)</code>）/ <b>22 个测试</b>用 <code>spec_from_file_location</code> 源码加载。真拆同时断自审探针与 22 测试</td><td><span class="tag t-skel">骨架论证</span>只读依赖图，不真拆</td></tr>
+<tr><td>P4-2 台账迁出git</td><td>20 个 jsonl，其中 <b>heartbeat_log / inbound_inbox 属七件套</b>，kernel 70 处 jsonl 引用。真迁断七件套哈希与确证链路</td><td><span class="tag t-skel">骨架论证</span>依赖清单，不真迁</td></tr>
+<tr><td>P4-3 门禁收敛</td><td><b>审计「重复引擎」为误判</b>：一手核实 10 gates + 65 engines <b>内容全唯一</b>（10/10、65/65，零重复组）。是「同类不同实现」，不能删文件收敛</td><td><span class="tag t-impl">做实</span>统一注册表视图</td></tr>
+<tr><td>P4-4 外部monitor</td><td>无现有实现；有 8+ 个 honesty 只读探针骨架可复用</td><td><span class="tag t-impl">做实</span>只读探针骨架</td></tr>
+<tr><td>P4-5 外部基准</td><td>无现有外部基准</td><td><span class="tag t-impl">做实</span>诚实占位探针</td></tr>
+<tr><td>P4-6 目录分离</td><td>src/evidence/reports 三目录均不存在；123 HTML / 163 py 引用面。真迁断引用链路</td><td><span class="tag t-skel">骨架论证</span>映射清单，不真迁</td></tr>
+</table>
+
+<h2>二、P4-3 门禁统一注册表视图（做实）</h2>
+<p>新增 <code>svagent/audit_restructure.py::gate_registry()</code>：只读扫描 <code>forensic_gates_ext*.py</code> 与 <code>audit_*/engine.py</code>，产出路径 / SHA8 / 分类的统一视图，让「同类不同实现」可见可审计。实测 <b>10/10 gates 唯一、65/65 engines 唯一、重复组 0</b>。</p>
+<div class="quote">关键纠错：审计报告称「10 gates + 65 engines 重复」，但逐文件哈希实证内容全唯一。收敛的正确做法不是删文件（那会删掉 65 个不同的门禁实现），而是建统一索引视图供后续审计决策。本模块不删、不改、不合并任何引擎，不进判定。</div>
+
+<h2>三、P4-1 / P4-2 / P4-6 受控骨架（不真动）</h2>
+<p>同模块提供三项只读依赖图，让结构可见，为将来受控重构提供一手边界数据：</p>
+<ul>
+<li><code>kernel_dependency_map()</code>：行数 / 函数数 / 源码自审探针行号 / 源码加载测试清单——实证「真拆会断确证链路」。</li>
+<li><code>ledger_dependency_map()</code>：20 台账路径 / 是否七件套 / kernel 引用计数——实证「2 本属七件套、真迁断哈希」。</li>
+<li><code>directory_map()</code>：当前源码/报告分布 → 目标 src/evidence/reports 布局的映射建议——只给方案，不真迁。</li>
+</ul>
+<p>三项决策均为 <code>SKELETON_ONLY</code>。受控长期路线：拆分/迁移须先扩展注册表边界、逐块回归、同步重基线（动七件套须用户裁定），属后续专项工程，不在本轮真动。</p>
+
+<h2>四、P4-4 外部 monitor 只读探针（做实）</h2>
+<p>新增 <code>svagent/external_monitor_probe.py</code>：只读观测本仓导出证据文件（心跳落账 / 账本 / 探针 flag 的存在性与一致性），返回结构化信号分类。</p>
+<div class="quote">诚实定位（KB-RSI07 折价）：本探针<b>不是外部独立 monitor</b>——<code>external_independent=False</code>、<code>connected_to_real_monitor=False</code>。它不联网、不建任务、不代跳、不改 workflow，<b>不证明调度更实时或系统更健康</b>，只提供「若接真外部 monitor 可观测哪些信号」的接口契约与当前可得信号。</div>
+
+<h2>五、P4-5 外部基准占位探针（做实）</h2>
+<p>新增 <code>svagent/external_benchmark_probe.py</code>：提供接入契约（benchmark_id / score / evaluator / external_anchor / reproducibility），但状态恒 <code>NOT_CONNECTED</code>、<code>score=None</code>、<code>capability_effective_claimed=False</code>。</p>
+<div class="quote">诚实定位（KB-R07 自洽≠有效）：未接入任何真外部基准，<b>不产出也不声称任何分数</b>。自洽 ≠ 有效；本仓机制可运行 ≠ 能力被外部基准证明。占位探针只提供接口，不冒充能力。</div>
+
+<h2>六、验收实证</h2>
+<table>
+<tr><th>检查</th><th>结果</th></tr>
+<tr><td>全量测试</td><td class="ok">2330 / 0 failures / 0 errors（基线 2320 + 新增 10）</td></tr>
+<tr><td>P4 专项</td><td class="ok">10/10</td></tr>
+<tr><td>e2e 真跑</td><td class="ok">14/14 GREEN，verdict/seven 字段零改变</td></tr>
+<tr><td>自检</td><td class="ok">67 = 56 PASS + 11 NO_CONTRACT，flag GREEN，盲区 0，违规 0（新增 3 入口无 pass 字段归 NO_CONTRACT）</td></tr>
+<tr><td>kernel 字节</td><td class="ok">4842dcb7（与上轮一致，本轮零改）</td></tr>
+<tr><td>七件套 / 宪法三锁 / KB</td><td class="ok">7/7；fe56291b / 425e4c64 / 4c3ab311 / 0938b3df 字节零漂移</td></tr>
+<tr><td>预注册</td><td class="ok">585dbf08 实现前锁存，事后未变</td></tr>
+<tr><td>敏感前缀 / 出域</td><td class="ok">0 命中 / 零出域</td></tr>
+</table>
+
+<h2>七、诚实边界与未动项</h2>
+<p><b>本轮未伪造推进</b>：P4-1/P4-2/P4-6 真拆真迁真移会断核心载体，只出只读骨架与受控方案，明确标注 <code>SKELETON_ONLY</code>；P4-3 纠正了「重复引擎」误判，不删任何引擎；P4-4/P4-5 诚实标注「非外部独立 monitor / 未接入真基准」，不冒充能力有效性。三模块 verdict 恒 <code>GAP_INCONCLUSIVE</code> / consumed=False / is_gate=False / 不进判定，Ambient 恒 0。</p>
+<p><b>保留项不变</b>：P3 四项（KB 再基线 / 真相源统一 / 自检 flag 改 RED / 再基线流程）动字节或判定权，维持提案；未自封 L5，用户保留删仓/否决权。</p>
+
+<footer>
+产物：P4_ARCHITECTURE_ADVANCEMENT_20261130.html　|　账本：§4S218　|　预注册：prereg_p4_architecture_20261130.json（585dbf08）<br>
+新增模块：svagent/audit_restructure.py / external_monitor_probe.py / external_benchmark_probe.py + tests/test_p4_architecture.py<br>
+verdict 恒 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False / 不进判定；Ambient 恒 0；不自封 L5；用户保留删仓/否决权。
+</footer>
+</body>
+</html>

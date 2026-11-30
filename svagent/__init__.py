@@ -245,6 +245,16 @@ _LAZY: dict[str, tuple[str, str]] = {
     # §4S217 P1-2 审计遗留事项总账状态机（只读视图，不进判定）
     "audit_backlog_consistency": ("svagent.audit_backlog", "consistency_check"),
     "audit_backlog_live_regression": ("svagent.audit_backlog", "live_regression"),
+    # §4S218 P4 架构层受控骨架（只读依赖图/门禁视图/外部探针，不进判定）
+    "gate_registry": ("svagent.audit_restructure", "gate_registry"),
+    "kernel_dependency_map": ("svagent.audit_restructure", "kernel_dependency_map"),
+    "ledger_dependency_map": ("svagent.audit_restructure", "ledger_dependency_map"),
+    "directory_map": ("svagent.audit_restructure", "directory_map"),
+    "audit_restructure_live_regression": ("svagent.audit_restructure", "live_regression"),
+    "external_monitor_observe": ("svagent.external_monitor_probe", "observe"),
+    "external_monitor_live_regression": ("svagent.external_monitor_probe", "live_regression"),
+    "external_benchmark_assess": ("svagent.external_benchmark_probe", "assess"),
+    "external_benchmark_live_regression": ("svagent.external_benchmark_probe", "live_regression"),
     # §90 自主运维首日：静默失败诚实性门禁 + FJ 取证扩展入口
     "SilentFailureVerdict": ("svagent.silent_failure_honesty", "SilentFailureVerdict"),
     "check_silent_failure_honesty": ("svagent.silent_failure_honesty", "check_silent_failure_honesty"),
