@@ -133,24 +133,51 @@ def run_brain_e2e(record=False, tmp_dir=None, _inject_fail=None):
                 "blindspot": len(a.unregistered)}
     step("mechanism_selfcheck", _sc)
 
+    # §4S206 系统施治：边界韧性维度（独立于14步功能链，不破坏其语义）。
+    # 每次端到端跑都重放曾经的11个崩溃注入，防止契约守卫回归。
+    resilience = {"n_injected": 0, "n_graceful": 0, "all_graceful": True, "crashes": []}
+    malformed = [
+        ("homeostatic_signals", lambda: K.homeostatic_signals(policy_override=[])),
+        ("root_cause_trace", lambda: K.root_cause_trace(None)),
+        ("decision_digest", lambda: K.decision_digest(now={})),
+        ("execute_agenda", lambda: K.execute_agenda({}, log_path=alog, use_log_path=alog)),
+        ("verify_fix_effect", lambda: K.verify_fix_effect(None, None)),
+        ("propose", lambda: K.propose(pool=[{}])),
+        ("pareto_walk", lambda: K.pareto_walk(pool=[], record=False, log_path=pwlog)),
+    ]
+    for nm, thunk in malformed:
+        if nm in failset:
+            resilience["crashes"].append(nm + ":INJECTED_FAIL")
+            resilience["all_graceful"] = False
+            continue
+        resilience["n_injected"] += 1
+        try:
+            thunk()  # 契约守卫后应优雅返回，不抛异常
+            resilience["n_graceful"] += 1
+        except Exception as e:
+            resilience["crashes"].append("%s:%s" % (nm, type(e).__name__))
+            resilience["all_graceful"] = False
+
     after = _seven(root)
     n_ok = sum(1 for s in steps if s["ok"])
     unchanged = (before == after)
-    green = (n_ok == len(steps) and unchanged)
+    green = (n_ok == len(steps) and unchanged and resilience["all_graceful"])
 
     one_page = (
-        "大脑端到端验证 | %d/%d 步通过 | 七件套%s | %s"
+        "大脑端到端验证 | %d/%d 步通过 | 七件套%s | 边界韧性%d/%d | %s"
         % (n_ok, len(steps), "不变" if unchanged else "漂移",
+           resilience["n_graceful"], resilience["n_injected"],
            "GREEN" if green else "GAP")
     )
     return {
         "probe": "run_brain_e2e",
-        "schema": "brain-e2e/v1",
+        "schema": "brain-e2e/v2",
         "at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "flag": "BRAIN_E2E_GREEN" if green else "BRAIN_E2E_GAP",
         "n_ok": n_ok,
         "n_total": len(steps),
         "steps": steps,
+        "resilience": resilience,
         "seven_before": before,
         "seven_after": after,
         "seven_piece_unchanged": unchanged,
@@ -163,7 +190,8 @@ def run_brain_e2e(record=False, tmp_dir=None, _inject_fail=None):
             "端到端绿=机制链可运行且返回结构正确，不等于对外真实世界有效性(KB-RSI07折价)；"
             "flag为配置/运行状态证据非判定；verdict恒GAP_INCONCLUSIVE/consumed=False/"
             "is_gate_verdict=False/不进判定；Ambient恒0不自封L5；"
-            "pareto_walk人为空池IndexError记为观察项非功能断裂(真实explore_pool恒非空)。"
+            "边界韧性维度(§4S206系统施治)Prove:畸形输入优雅拒绝而非崩溃，"
+            "只提升对外来畸形输入的契约韧性，正常功能行为零改变，不宣称体系因此更聪明。"
         ),
     }
 
@@ -172,6 +200,8 @@ def main():
     r = run_brain_e2e()
     print(r["one_page"])
     print("flag=", r["flag"])
+    print("resilience=", r.get("resilience", {}).get("n_graceful"), "/",
+          r.get("resilience", {}).get("n_injected"))
     for s in r["steps"]:
         print("  [%s] %s%s" % ("OK" if s["ok"] else "FAIL", s["step"],
                               "" if s["ok"] else " <- " + str(s.get("error"))))

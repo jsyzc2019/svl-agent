@@ -1421,7 +1421,18 @@ def pareto_walk(pool=None, recent=None, seed=None, record=True, log_path=None):
     if not const["ok"]:
         return {"error": "宪法层 SHA256 不符，拒绝游走（L0 完整性失败）", "constitution": const}
 
+    # §4S206 系统施治·输入契约守卫：畸形 pool 过滤 + 空候选集优雅拒绝。
+    # 语义：本函数即"无路时迈步"，若候选池真为空则无从迈步，须如实拒绝而非 IndexError。
+    if pool is not None:
+        if not isinstance(pool, list):
+            return {"error": "pareto_walk: pool 须为 list", "mode": "INPUT_REJECTED",
+                    "walk_triggered": False, "verdict_unchanged": True}
+        pool = [c for c in pool if isinstance(c, dict) and c.get("direction")]
     pool = pool if pool is not None else explore_pool()
+    if not pool:
+        return {"error": "pareto_walk: 候选池为空，无从游走", "mode": "NO_CANDIDATES",
+                "walk_triggered": False, "verdict_unchanged": True,
+                "hint": "explore_pool() 或外部摄食补充候选后再试"}
     if recent is None:
         hbs = _load_heartbeats()
         recent = [h["direction"] for h in hbs if h.get("direction")][-NOVELTY_WINDOW:]
@@ -1575,6 +1586,11 @@ def explore_pool(policy=None):
 
 def propose(guard=None, pool=None, policy=None):
     """选出 novelty 最高（与近期最不同）的方向。守卫 CONVERGED 时排除收敛标签。"""
+    # §4S206 系统施治·输入契约守卫：畸形 pool 元素优雅过滤，合规输入零改变。
+    if pool is not None:
+        if not isinstance(pool, list):
+            return {"error": "propose: pool 须为 list"}
+        pool = [c for c in pool if isinstance(c, dict) and c.get("direction")]
     pool = pool if pool is not None else explore_pool(policy)
     hbs = _load_heartbeats()
     recent = [h for h in hbs if h.get("direction")][-NOVELTY_WINDOW:]
@@ -1966,6 +1982,10 @@ def homeostatic_signals(log_path=None, use_log_path=None, policy_override=None):
     policy_override：测试注入隔离 policy（如"全部种子已注册"以稳定构造 SEEK 场景），
                     不改变生产行为；生产调用恒为 None 读真实策略。
     """
+    # §4S206 系统施治·输入契约守卫：畸形 policy 优雅拒绝，合规输入零改变。
+    if policy_override is not None and not isinstance(policy_override, dict):
+        return {"error": "homeostatic_signals: policy_override 须为 dict",
+                "constitution_ok": verify_constitution()["ok"], "guard_state": "INPUT_REJECTED"}
     const = verify_constitution()
     policy = policy_override if policy_override is not None else _load_policy()
     registered = set(policy.get("registered_frontier_seeds", []))
@@ -2028,6 +2048,11 @@ def root_cause_trace(sig, policy=None, log_path=None, use_log_path=None):
     只读：不改 sig、不改判定、不改 urgency（宪法 C7 义务恒定 0.95）。
     返回带 mechanism / root_cause / 建议方向的证据，供议程决策携带。
     """
+    # §4S206 系统施治·输入契约守卫：畸形 sig 优雅拒绝，合规输入零改变。
+    if not isinstance(sig, dict):
+        return {"root_cause": "none", "mechanism": "INPUT_REJECTED",
+                "converged": False, "novel_candidates": 0,
+                "evidence": "root_cause_trace: sig 须为 dict，拒绝畸形输入"}
     converged = bool(sig.get("converged"))
     if not converged:
         return {"root_cause": "none", "mechanism": "no_convergence",
@@ -2297,6 +2322,11 @@ def verify_fix_effect(apply_result, attribution_evidence=None):
     只读纯计算：不写 policy/台账、不 spawn、不联网、不改任何判定。
     verified=False 只作知情度标注，不阻塞执行（守 C7：改知情度不改紧迫度）。
     """
+    # §4S206 系统施治·输入契约守卫：畸形 apply_result 优雅拒绝，合规输入零改变。
+    if not isinstance(apply_result, dict):
+        return {"at": _utcnow(), "accepted": False, "verdict_unchanged": True,
+                "constitution_ok": verify_constitution()["ok"],
+                "error": "verify_fix_effect: apply_result 须为 dict"}
     const = verify_constitution()
     accepted = bool(apply_result.get("accepted", False))
     cand = list(apply_result.get("candidate_seed_ids") or [])
@@ -2355,6 +2385,10 @@ def execute_agenda(decision, reason="自主意志执行", seed=None, log_path=No
     SEEK 不自己联网（守 L0）：只输出 need_external_stimulus 需求 + 落一条 evolve 心跳，
     外部手脚（外层工具）据此摄食一手来源后再喂回 digest/self_modify。
     """
+    # §4S206 系统施治·输入契约守卫：畸形 decision 优雅拒绝，合规输入零改变。
+    if not isinstance(decision, dict) or "chosen" not in decision:
+        return {"error": "execute_agenda: decision 须为含 chosen 的 dict", "executed": False,
+                "verdict_unchanged": True, "ambient_still_zero": True}
     if decision.get("error"):
         return {"error": decision["error"], "executed": False}
     cid = decision["chosen"]
@@ -3251,6 +3285,11 @@ def decision_digest(log_path=None, inbox_log=None, now=None):
     不写台账、不进判定。消息正文(message字段)绝不读取。dirty key 原样暴露。
     预注册 prereg_decision_digest_20261129.json SHA 32a62a50… 锁死。
     """
+    # §4S206 系统施治·输入契约守卫：畸形 now 归一为 None(走默认)，合规 datetime 零改变。
+    # now 会传导到 staleness_probe(now.tzinfo)，非 datetime 会在下游崩溃，故在此收敛。
+    import datetime as _dtmod
+    if now is not None and not isinstance(now, _dtmod.datetime):
+        now = None
     # ---- ① 缺口聚类 ----
     rg = regression_vs_gap_probe()
     dist = rg.get("unresolved_gap_verdict_dist") or {}

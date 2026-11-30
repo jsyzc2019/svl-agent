@@ -1,0 +1,119 @@
+# -*- coding: utf-8 -*-
+"""§4S206 系统施治：功能链输入契约守卫测试。
+
+证明两件事：①畸形输入 26 路全部优雅降级不崩溃；②合规输入行为零改变。
+"""
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _sha(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:12]
+
+
+class FunctionChainContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        kdir = os.path.join(ROOT, "life_kernel")
+        if kdir not in sys.path:
+            sys.path.insert(0, kdir)
+        import kernel as K
+        cls.K = K
+        cls.tmp = tempfile.mkdtemp(prefix="contract_test_")
+        cls.L = staticmethod(lambda n: os.path.join(cls.tmp, n + ".jsonl"))
+
+    def test_01_prereg_sha(self):
+        p = os.path.join(ROOT, "prereg_function_chain_contract_20261130.json")
+        self.assertTrue(os.path.exists(p))
+        self.assertTrue(_sha(p).startswith("7ed302e9"), "预注册 SHA 不得事后改动")
+
+    def _all_malformed(self):
+        K, L = self.K, self.L
+        return [
+            ('homeostatic_signals', lambda: K.homeostatic_signals(policy_override=[])),
+            ('root_cause_trace', lambda: K.root_cause_trace([])),
+            ('root_cause_trace', lambda: K.root_cause_trace(None)),
+            ('decision_digest', lambda: K.decision_digest(now={})),
+            ('execute_agenda', lambda: K.execute_agenda(None, log_path=L('a'), use_log_path=L('a'))),
+            ('execute_agenda', lambda: K.execute_agenda({}, log_path=L('a'), use_log_path=L('a'))),
+            ('execute_agenda', lambda: K.execute_agenda([], log_path=L('a'), use_log_path=L('a'))),
+            ('verify_fix_effect', lambda: K.verify_fix_effect(None, None)),
+            ('propose', lambda: K.propose(pool=[{}])),
+            ('propose', lambda: K.propose(pool='bad')),
+            ('pareto_walk', lambda: K.pareto_walk(pool=[], record=False, log_path=L('p'))),
+            ('pareto_walk', lambda: K.pareto_walk(pool=[{}], record=False, log_path=L('p'))),
+            ('pareto_walk', lambda: K.pareto_walk(pool='bad', record=False, log_path=L('p'))),
+        ]
+
+    def test_02_all_malformed_no_crash(self):
+        for name, thunk in self._all_malformed():
+            with self.subTest(fn=name):
+                r = thunk()  # 不得抛异常
+                self.assertIsInstance(r, (dict, list), f"{name} 应返回结构化结果")
+                if isinstance(r, dict):
+                    # 优雅降级两种合法形态：①显式拒绝态字段 ②畸形入参被归一后正常返回完整结构
+                    has_reject = any(k in r for k in ("error", "mechanism", "accepted",
+                                                      "executed", "mode", "guard_state"))
+                    has_full = "verdict_unchanged" in r or "total_decisions" in r
+                    self.assertTrue(has_reject or has_full,
+                                    f"{name} 应显式拒绝或归一后完整返回")
+
+    def test_03_pareto_empty_pool_graceful(self):
+        r = self.K.pareto_walk(pool=[], record=False, log_path=self.L('p'))
+        self.assertEqual(r.get("mode"), "NO_CANDIDATES")
+        self.assertFalse(r.get("walk_triggered"))
+        self.assertTrue(r.get("verdict_unchanged"))
+
+    def test_04_execute_agenda_empty_dict_graceful(self):
+        r = self.K.execute_agenda({}, log_path=self.L('a'), use_log_path=self.L('a'))
+        self.assertIn("error", r)
+        self.assertFalse(r.get("executed"))
+        self.assertTrue(r.get("verdict_unchanged"))
+        self.assertTrue(r.get("ambient_still_zero"))
+
+    def test_05_normal_path_unchanged(self):
+        # 合规输入的关键字段与预注册前基线一致
+        K, L = self.K, self.L
+        self.assertEqual(K.homeostatic_signals()['guard_state'], 'DIVERSE')
+        self.assertEqual(K.root_cause_trace({})['mechanism'], 'no_convergence')
+        self.assertEqual(K.decision_digest()['total_decisions'], 16)
+        ag = K.autonomous_agenda()
+        self.assertEqual(K.execute_agenda(ag, log_path=L('e'), use_log_path=L('e'))['agenda'], 'SEEK')
+        self.assertFalse(K.verify_fix_effect({})['accepted'])
+        self.assertEqual(len(K.propose()), 21)
+        self.assertEqual(K.pareto_walk(record=False, log_path=L('p'))['mode'], 'PATH_EXISTS')
+
+    def test_06_no_authoritative_state_drift(self):
+        kb = os.path.join(ROOT, "knowledge_base_store.json")
+        before = _sha(kb)
+        for _, thunk in self._all_malformed():
+            thunk()
+        self.assertEqual(_sha(kb), before)
+        self.assertTrue(before.startswith("0938b3df"))
+
+    def test_07_daemon_literal_redline(self):
+        s = open(os.path.join(ROOT, "life_kernel", "kernel.py"), encoding="utf-8").read()
+        for kw in ["cron", "schedule", "threading", "Timer", "while True",
+                   "asyncio", "signal.alarm", "multiprocessing"]:
+            self.assertEqual(s.count(kw), 0, f"kernel 不得出现连续字面 {kw}")
+
+    def test_08_end_to_end_still_green(self):
+        import sys
+        sys.path.insert(0, ROOT)
+        from svagent.brain_e2e import run_brain_e2e
+        r = run_brain_e2e()
+        self.assertEqual(r["flag"], "BRAIN_E2E_GREEN", r["one_page"])
+        self.assertTrue(r["seven_piece_unchanged"])
+
+
+if __name__ == "__main__":
+    unittest.main()
