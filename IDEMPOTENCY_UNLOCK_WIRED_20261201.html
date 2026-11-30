@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Takeover 幂等锁解锁方向接线落地：方案A 否决→显式拒绝</title>
+<style>
+  :root { --bg:#0f1420; --card:#1a2233; --card2:#222c40; --ink:#e8edf6; --sub:#a8b6cf; --acc:#5ec8ff; --warn:#ffb454; --ok:#57d98b; --bad:#ff6b7a; --line:#31405c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(160deg,#0d1119 0%,#131b2b 55%,#0f1623 100%); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif; line-height:1.75; }
+  .wrap { max-width:1100px; margin:0 auto; padding:40px 26px 80px; }
+  header { border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:30px; }
+  h1 { font-size:26px; margin:0 0 10px; line-height:1.35; }
+  .meta { color:var(--sub); font-size:13px; }
+  h2 { font-size:20px; margin:42px 0 14px; padding-left:12px; border-left:4px solid var(--acc); }
+  h3 { font-size:16px; margin:24px 0 8px; color:#cfe0f7; }
+  p { margin:10px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin:14px 0; }
+  .lead { background:linear-gradient(135deg,#1b2a42,#18233a); border:1px solid #35507a; }
+  .lead b { color:var(--acc); }
+  .okbox { background:#16241c; border:1px solid #2f6b47; }
+  .okbox b { color:var(--ok); }
+  .warnbox { background:#251d10; border:1px solid #6b5127; }
+  .warnbox b { color:var(--warn); }
+  .badbox { background:#251318; border:1px solid #6b2832; }
+  .badbox b { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--card2); color:#cfe0f7; font-weight:600; }
+  tr:nth-child(even) td { background:rgba(255,255,255,.02); }
+  code { background:#0c1220; color:#8fe0ff; padding:1px 5px; border-radius:4px; font-family:"SF Mono",Consolas,monospace; font-size:12px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; margin:1px 3px 1px 0; white-space:nowrap; }
+  .t-ok { background:#1c3d2a; color:var(--ok); }
+  .t-warn { background:#3d3018; color:var(--warn); }
+  .t-bad { background:#3d1c22; color:var(--bad); }
+  .t-info { background:#1c2f3d; color:var(--acc); }
+  ul,ol { padding-left:22px; margin:8px 0; }
+  li { margin:5px 0; }
+  .equation { background:#0c1220; border:1px solid var(--line); border-radius:8px; padding:9px 13px; margin:8px 0; font-family:"SF Mono",Consolas,monospace; color:#bfe3ff; font-size:12.5px; overflow-x:auto; }
+  .foot { margin-top:46px; padding-top:18px; border-top:1px solid var(--line); color:var(--sub); font-size:12.5px; }
+  .small { font-size:12px; color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Takeover 幂等锁解锁方向接线落地：方案A「否决 → 显式拒绝」</h1>
+  <div class="meta">
+    承接《IDEMPOTENCY_UNLOCK_ARGUMENT_20261130》只读论证与 8 步受控 SOP。用户 2026-12-01 06:35「按SOP引入解锁方向接线」授权执行；SOP 步 2 由用户裁定采用<b>方案A：否决 → 显式拒绝</b>（排除方案B/C 的可重执行）。落地时间 2026-12-01 06:35–06:50。<br>
+    一手来源：本仓 <code>life_kernel/kernel.py</code> 源码与隔离行为实测；预注册 <code>prereg_idempotency_unlock_wire_20261201.json</code>。
+  </div>
+</header>
+
+<div class="card lead">
+  <b>一句话结论：</b>在 <code>execute_takeover</code> 幂等去重<b>之前</b>新增否决门控早退——被用户显式否决的 nonce（<code>revoked_nonces</code>）返回 <code>NONCE_REVOKED</code> 结构化拒绝，<b>绝不执行、绝不重放</b>。否决只减少执行、不增加；未否决路径逐字节未改。双闸门全绿，全基线零漂移，边界字段与判定权零动。
+</div>
+
+<h2>1. SOP 步 2 裁定：为什么是方案A</h2>
+
+<p>上一轮只读论证揭示：所谓「解锁方向」在 SOP 原文里混入了<b>两种行为方向相反的信号</b>，必须先行定义而非默认（SOP 步 2），且 SOP 步 7 明确"引入不可逆"：</p>
+
+<table>
+  <tr><th>方案</th><th>信号 → 行为</th><th>裁定</th></tr>
+  <tr><td><b>A 否决→显式拒绝</b></td><td>nonce ∈ <code>revoked_nonces</code> → <code>NONCE_REVOKED</code> 拒绝；绝不执行、绝不重放</td><td><span class="tag t-ok">用户采纳</span></td></tr>
+  <tr><td>B 回执失效→可重执行</td><td>旧回执被标失效 → 允许该 nonce 重执行一次</td><td><span class="tag t-bad">排除</span>：扩大执行面，违 Ambient=0 与用户裁定权</td></tr>
+  <tr><td>C 双信号隔离</td><td>A+B 并存</td><td><span class="tag t-bad">排除</span>：改动面最大，需另定防伪造标注</td></tr>
+</table>
+
+<div class="card okbox">
+  <b>核心安全性质：</b>方案A 的否决只会<b>减少</b>执行（多拒绝一类 nonce），绝不会<b>增加</b>执行——这是它能守住 Ambient=0、不进判定、用户裁定权的根本原因。方案B/C 的"可重执行"会引入新的执行触发面，已由用户裁定排除。
+</div>
+
+<h2>2. 接线落点（最小必要集）</h2>
+
+<p>关键取证：<code>kernel.py</code> <b>不在</b>七件套、宪法三锁、<code>EXEC_SCRIPT_LOCKS</code> 任一保护清单内——七件套锁的是 7 个 JSON/数据文件，三锁锁的是 3 个 <code>.sha256</code> 文件，exec 锁锁的是 2 个诊断脚本。因此改幂等块<b>不触及任何基线字节</b>。</p>
+
+<p>接线逻辑序（<code>execute_takeover</code>）：</p>
+<div class="equation">三锁停机 → 读末条可执行指令 → <b>【新增】否决早退检查</b> → 幂等去重(ALREADY_EXECUTED) → 白名单动作执行 → 写回执</div>
+
+<table>
+  <tr><th>项</th><th>接线前</th><th>接线后</th></tr>
+  <tr><td>否决通道</td><td><code>revoked_nonces</code> 只在外部注意力审计通道，与幂等锁不连通</td><td>经 <code>_sibling(log_path, EXTERNAL_ATTENTION_POLICY)</code> 派生接入，与 <code>_external_attention</code>/<code>_external_judgments</code> 同口径</td></tr>
+  <tr><td>被否决 nonce</td><td>若有成功回执 → <code>ALREADY_EXECUTED</code> 静默跳过</td><td><code>NONCE_REVOKED</code> 显式拒绝：<code>executed=False</code>，不写回执、不重放</td></tr>
+  <tr><td>策略文件缺失</td><td>—</td><td>默认空集合，零副作用（不写策略文件）</td></tr>
+  <tr><td>幂等块 / 白名单 / 三锁 / 回执结构</td><td>原样</td><td><span class="tag t-ok">逐字节未改</span></td></tr>
+  <tr><td>kernel SHA</td><td><code>4842dcb7</code>（论证锚点）</td><td><code>a200fcec</code>（接线后，预注册 post 锁对拍）</td></tr>
+</table>
+
+<h3>否决早退回执（新增唯一分支）</h3>
+<div class="equation">{"executed": False, "reason": "NONCE_REVOKED", "source_nonce": veto_nonce,
+ "consumed": False, "is_gate_verdict": False, "verdict_unchanged": True,
+ "ambient_still_zero": True, "honesty": "已被用户显式否决，结构化拒绝执行，不重放、不伪造成功"}</div>
+
+<h2>3. 8 步 SOP 执行记录</h2>
+
+<table>
+  <tr><th>步</th><th>要求</th><th>落地</th></tr>
+  <tr><td>1 用户裁定</td><td>是否引入、判定权归用户</td><td><span class="tag t-ok">本条授权 + 方案A裁定</span></td></tr>
+  <tr><td>2 边界定义</td><td>先定义解锁信号与行为，不默认</td><td>信号=nonce∈revoked_nonces；行为=显式拒绝非重执行</td></tr>
+  <tr><td>3 通道选择</td><td>接线 revoked_nonces 并全量对拍</td><td>复用同目录派生；隔离实测 5 场景全对</td></tr>
+  <tr><td>4 预注册先行</td><td>锁实现前 SHA + invariants</td><td><code>prereg_idempotency_unlock_wire_20261201.json</code> 锁 <code>4842dcb7</code>，接线后回填 <code>a200fcec</code></td></tr>
+  <tr><td>5 原子写</td><td>最小必要集改，若触基线则同步</td><td>仅增否决早退；未触基线，无需同步七件套</td></tr>
+  <tr><td>6 双闸门</td><td>SYNC_PLAN_SAFE + LIVE_SELFCHECK_GREEN 全绿</td><td><span class="tag t-ok">双闸门全绿</span>（见表下）</td></tr>
+  <tr><td>7 回滚声明</td><td>不可逆，写明回滚不可行</td><td>预注册 rollback_statement：只能反向再基线（恢复 <code>4842dcb7</code>）</td></tr>
+  <tr><td>8 落账</td><td>记新语义 + 保留旧锚点</td><td>§4S222 落账；§4S221 + 上一轮报告保留单向锁历史锚点</td></tr>
+</table>
+
+<h2>4. 行为实测（隔离环境，5+ 场景）</h2>
+
+<table>
+  <tr><th>场景</th><th>期望</th><th>实测</th></tr>
+  <tr><td>被否决 nonce</td><td><code>NONCE_REVOKED</code>，不写回执</td><td><span class="tag t-ok">✓</span> executed=False / consumed=False / ambient 保持 / 回执 0 行</td></tr>
+  <tr><td>未否决 nonce</td><td>正常执行不误伤</td><td><span class="tag t-ok">✓</span> executed=True，成功回执 1 行</td></tr>
+  <tr><td>策略文件缺失</td><td>空集合，正常执行</td><td><span class="tag t-ok">✓</span> 不写策略文件</td></tr>
+  <tr><td>否决 + 已有成功回执</td><td>否决优先于幂等</td><td><span class="tag t-ok">✓</span> 返回 NONCE_REVOKED 而非 ALREADY_EXECUTED</td></tr>
+  <tr><td>未否决 + 已有成功回执</td><td>幂等逐字节未改</td><td><span class="tag t-ok">✓</span> ALREADY_EXECUTED</td></tr>
+  <tr><td>空 nonce</td><td>历史兼容</td><td><span class="tag t-ok">✓</span> 走原路径</td></tr>
+  <tr><td>三锁不符</td><td>宪法优先于否决</td><td><span class="tag t-ok">✓</span> CONSTITUTION_TAMPERED 停机在前</td></tr>
+  <tr><td>生产 exec_log</td><td>历史锚点未污染</td><td><span class="tag t-ok">✓</span> 仍 1 行</td></tr>
+</table>
+
+<h2>5. 双闸门与全基线验证</h2>
+
+<table>
+  <tr><th>闸门 / 验收</th><th>结果</th></tr>
+  <tr><td>SYNC_PLAN_SAFE：全量 pytest</td><td><span class="tag t-ok">100% 通过</span>（基线 2330 + 论证 8 + 接线 8 = 2346）</td></tr>
+  <tr><td>SYNC_PLAN_SAFE：全基线</td><td><span class="tag t-ok">全对拍</span> 七件套 7/7（5f7a2584 等）+ 宪法三锁 body/a1/veto 权威核验 OK + exec 脚本锁 2/2 + kernel 接线 SHA <code>a200fcec</code></td></tr>
+  <tr><td>LIVE_SELFCHECK_GREEN</td><td><span class="tag t-ok">GREEN</span> 69=56+13；盲区 67/67/67 归零无 ghost，边界违规 0</td></tr>
+  <tr><td>探针 <code>idempotency_unlock_live_regression</code></td><td><span class="tag t-ok">IDEMPOTENCY_UNLOCK_READY 7/7</span></td></tr>
+  <tr><td>新增测试 <code>tests/test_idempotency_unlock_wire.py</code></td><td><span class="tag t-ok">8/8</span></td></tr>
+  <tr><td>演进测试 <code>tests/test_idempotency_unlock_view.py</code></td><td><span class="tag t-ok">8/8</span></td></tr>
+  <tr><td>敏感 / 出域</td><td>敏感 0 命中，零出域</td></tr>
+</table>
+
+<div class="card okbox">
+  <b>诚实边界：</b>本轮只接「否决 → 显式拒绝」（方案A），<b>未</b>接「旧回执失效 → 可重执行」（方案B/C 已排除）。否决只减少执行、不增加，绝不重新执行、清除历史回执或进判定；未否决路径逐字节未改。verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<code>is_gate_verdict=False</code>、<code>enters_verdict=False</code>、不进判定，Ambient 恒 0，不自封 L5，用户保留删仓/否决权。是否追加方案B/C 仍需用户逐项裁定。
+</div>
+
+<div class="card warnbox">
+  <b>回滚声明（SOP 步 7）：</b>解锁方向一旦引入即改变 <code>execute_takeover</code> 判定语义，声明为<b>不可逆</b>；回滚不可行，只能<b>反向再基线</b>——恢复预注册 <code>locked_pre_sha256</code> 中的 kernel 字节 <code>4842dcb7</code> 并同步探针/测试/账本。历史单向锁锚点保留于 §4S221 与《IDEMPOTENCY_UNLOCK_ARGUMENT_20261130.html》。
+</div>
+
+<div class="foot">
+  报告文件：IDEMPOTENCY_UNLOCK_WIRED_20261201.html ｜ 一手来源：本仓 life_kernel/kernel.py（§4S222 否决早退）+ 隔离行为实测 ｜ 预注册 prereg_idempotency_unlock_wire_20261201.json（pre 锁 4842dcb7 / post 锁 a200fcec）｜ 落账 §4S222 ｜ 本研究不进判定、全基线零漂移、零出域、Ambient=0 ｜ 敏感扫描 0 命中。
+</div>
+
+</div>
+</body>
+</html>

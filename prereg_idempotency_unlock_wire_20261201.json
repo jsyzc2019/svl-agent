@@ -1,0 +1,42 @@
+{
+  "probe": "idempotency_unlock_wire",
+  "date": "2026-12-01",
+  "authorization": "用户『按SOP引入解锁方向接线』+ 裁定方案A『否决→显式拒绝』：经 SOP 步1-3（用户裁定/边界定义/通道选择）后授权执行接线",
+  "scope": "最小必要集：在 execute_takeover 幂等去重之前，读取 external_attention_policy.revoked_nonces；若 pending nonce 已被用户显式否决，返回结构化 NONCE_REVOKED 显式拒绝回执，绝不执行、绝不重放、绝不伪造成功；未否决 nonce 保持原幂等/执行路径逐字节不变",
+  "decision_semantics": {
+    "signal": "用户显式否决 = nonce 出现在 external_attention_policy.revoked_nonces（与 _external_attention/_external_judgments 同通道同口径）",
+    "behavior": "显式拒绝：被否决 nonce → reason=NONCE_REVOKED, executed=False, 不执行任何白名单动作, 不写成功回执, 不重放",
+    "not_doing": "不因否决而重新执行、不清除历史回执、不把否决转成可执行态、不进判定、不改 verdict",
+    "why_A": "方案A不扩大攻击面（否决只会减少执行、绝不增加）；方案B/C 的可重执行违反 Ambient=0 与用户裁定权，已排除"
+  },
+  "locked_pre_sha256": {
+    "life_kernel/kernel.py": "4842dcb7473e12756046e9052674d6c7f1b267a8e1e2a9d7dec6888986482839",
+    "svagent/idempotency_unlock_view.py": "969a5004b89a8b8ab871086ff75e0b0af7e401d2afe6cd53dc6acd20eddd30fc"
+  },
+  "locked_post_wire_sha256": {
+    "life_kernel/kernel.py": "a200fcece976e29da0aef661bf210a1a741ebd4ae4f566de18391118f3718367",
+    "_note": "接线完成后回填的预期 SHA；pre 锁原值不动以证明预注册先行；接线完整性以 post 锁对拍"
+  },
+  "invariants": [
+    "七件套七项哈希零漂移（authoritative_state 5f7a2584 / constitution 2ad148c7 / heartbeat ea749f76 / inbound 8806b248 / DECISIONS 91114955 / gap_archive d73bfef5 / KB 0938b3df）",
+    "宪法三锁 fe56291b/425e4c64/4c3ab311 与 KB 0938b3df 零漂移；EXEC_SCRIPT_LOCKS 两脚本零改动",
+    "execute_takeover 未否决路径逐字节不变：同 nonce+executed=True 仍 ALREADY_EXECUTED；动作白名单/三锁停机/回执结构不变",
+    "否决分支仅新增一个早退 return：reason=NONCE_REVOKED, executed=False, ambient_still_zero=True, verdict_unchanged=True, consumed=False, is_gate_verdict=False",
+    "verdict 恒 GAP_INCONCLUSIVE 不进判定；consumed=False；is_gate_verdict=False；enters_verdict=False；Ambient 恒 0，不自封 L5",
+    "策略文件不存在=默认空集合（零副作用），与 _external_attention 同口径；否决只读、不写策略文件",
+    "测试用隔离 log_path + policy 注入，不污染生产 exec_log/inbox/权威态"
+  ],
+  "wire_points": [
+    "execute_takeover 幂等去重扫描之前新增否决早退检查（逻辑序：三锁停机→读末条指令→否决检查→幂等去重→动作执行）",
+    "读取 revoked 集合复用 EXTERNAL_ATTENTION_POLICY 常量与 _sibling(log_path, ...) 派生路径，不新增全局状态",
+    "NONCE_REVOKED 回执与 ALREADY_EXECUTED 回执结构对齐（均 executed=False + honesty + 边界字段），仅 reason/honesty 区分"
+  ],
+  "rollback_statement": "SOP步7：解锁方向（否决→显式拒绝）一旦引入即改变 execute_takeover 判定语义，声明为不可逆变更；回滚不可行，只能反向再基线（恢复本 JSON locked_pre_sha256 中的 kernel.py 字节并同步探针/测试/账本）。历史单向锁锚点保留在 §4S221 与 IDEMPOTENCY_UNLOCK_ARGUMENT_20261130.html。",
+  "verification": [
+    "新增 tests/test_idempotency_unlock_wire.py：否决→NONCE_REVOKED 不执行、未否决→原路径、策略缺失=空集合、边界字段、零副作用、与幂等去重 precedence",
+    "演进 idempotency_unlock_view.py 探针为『接线后』视图（lock_kind=VETO_GATED，connected=True），保留 ARGUMENT_READY 历史语义于旧账本",
+    "全量 pytest 绿；自检 GREEN；盲区 defined/registered/covered 守恒；七件套/三锁/KB/exec锁零漂移"
+  ],
+  "decision": "WIRED_VETO_REJECT",
+  "executed": false
+}

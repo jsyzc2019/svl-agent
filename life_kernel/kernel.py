@@ -6002,6 +6002,33 @@ def execute_takeover(now=None, woken_by=None, runner_meta=None, log_path=None, r
                 "honesty": "收件箱无可执行的本机指令，空跑不伪造回执", "ambient_still_zero": True,
                 "verdict_unchanged": True}
 
+    # §4S222 方案A『否决→显式拒绝』（用户裁定『按SOP引入解锁方向接线』）：
+    # 用户显式否决的 nonce（external_attention_policy.revoked_nonces，与
+    # _external_attention/_external_judgments 同通道同口径）一律结构化拒绝执行，
+    # 绝不重放、绝不伪造成功回执。否决只减少执行不增加，Ambient 恒 0、不进判定。
+    # 策略文件不存在=默认空集合（零副作用）；隔离测试用 _sibling(log_path,...) 注入。
+    veto_nonce = str(pending.get("nonce", ""))
+    veto_pol_path = (_sibling(log_path, EXTERNAL_ATTENTION_POLICY) if log_path
+                     else os.path.join(DATA, EXTERNAL_ATTENTION_POLICY))
+    revoked_nonces = set()
+    if veto_nonce and os.path.exists(veto_pol_path):
+        try:
+            revoked_nonces = {str(x) for x in
+                              json.load(open(veto_pol_path, encoding="utf-8")).get("revoked_nonces", [])}
+        except (OSError, ValueError):
+            revoked_nonces = set()
+    if veto_nonce and veto_nonce in revoked_nonces:
+        return {
+            "executed": False, "reason": "NONCE_REVOKED",
+            "source_nonce": veto_nonce, "action": pending.get("action"),
+            "kernel_version": KERNEL_VERSION,
+            "honesty": ("该 nonce 已被用户显式否决（external_attention_policy.revoked_nonces），"
+                        "结构化显式拒绝执行，不重放、不伪造成功回执；否决只减少执行不增加，"
+                        "Ambient 恒 0、不进判定、不自动补偿（断臂求生）。"),
+            "ambient_still_zero": True, "verdict_unchanged": True,
+            "consumed": False, "is_gate_verdict": False,
+        }
+
     # §4S212 D1 幂等去重：同 nonce 若已有成功回执，不重复执行（审计 SRE P1）。
     # 纯只读扫描 exec_log；空 nonce(历史数据兼容)或无 exec_log 走原路径零改变。
     pending_nonce = str(pending.get("nonce", ""))
