@@ -1,5 +1,6 @@
 """机制知识库测试：去重佐证、诚实量变判据、反虚荣门禁、反哺闭环。"""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -231,6 +232,38 @@ class TestSeedKnowledge(unittest.TestCase):
         r = kb.readiness()
         self.assertTrue(r.ready, r.gaps)
         self.assertTrue(r.vanity_gate["passed"])
+
+
+class SchemaToleranceTests(unittest.TestCase):
+    """§4S203 读取层容错：历史 KB 类型漂移不崩溃、不虚增佐证。"""
+
+    def test_prereg_sha(self):
+        import hashlib
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         "prereg_kb_schema_tolerance_20261130.json")
+        self.assertTrue(hashlib.sha256(open(p, "rb").read()).hexdigest().startswith("3f92315d"))
+
+    def test_str_trigger_normalized(self):
+        it = _item()
+        it.trigger = "当A发生时"
+        from svagent.knowledge_base import KnowledgeItem
+        x = KnowledgeItem(item_id="X", kind="reasoning_lesson", mechanism="m", trigger=it.trigger)
+        self.assertEqual(x.trigger, ["当A发生时"])
+
+    def test_numeric_support_dropped_not_coerced(self):
+        from svagent.knowledge_base import KnowledgeItem
+        x = KnowledgeItem(item_id="X", kind="reasoning_lesson", mechanism="m", support=10)
+        self.assertEqual(x.support, [])
+        self.assertFalse(x.corroborated)
+        self.assertEqual(x.n_supports, 0)
+
+    def test_real_kb_readiness_runs(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        kb = KnowledgeBase.load(os.path.join(root, "knowledge_base_store.json"))
+        r = kb.readiness()  # 真实 507 条不再崩溃
+        self.assertTrue(r.ready)
+        self.assertEqual(r.metrics["条目总数"], 507)
+        self.assertGreaterEqual(r.metrics["佐证占比"], 0.4)
 
 
 if __name__ == "__main__":

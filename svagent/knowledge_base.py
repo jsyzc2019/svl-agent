@@ -73,6 +73,12 @@ class KnowledgeItem:
             CLASS_FIX, CLASS_VANITY, CLASS_PRESERVE
         ):
             raise ValueError(f"未知改进分类 {self.improvement_class!r}")
+        # §4S203 读取层容错：历史 KB 有 trigger 为 str、support 为非 list 的类型漂移。
+        # 只在内存 normalize，不改磁盘 KB、不伪造佐证（数字 support 无法还原来源，丢弃）。
+        if not isinstance(self.trigger, list):
+            self.trigger = [self.trigger] if isinstance(self.trigger, str) and self.trigger.strip() else []
+        if not isinstance(self.support, list):
+            self.support = []
 
     @property
     def n_supports(self) -> int:
