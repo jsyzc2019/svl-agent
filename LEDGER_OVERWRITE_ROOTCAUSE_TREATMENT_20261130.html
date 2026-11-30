@@ -64,7 +64,13 @@ th{background:#f4f6f7}
 <li>verdict 恒 <span class="code">GAP_INCONCLUSIVE</span>、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。</li>
 </div>
 
-<h2>六、裁定</h2>
-<p>只读取证坐实 LOG_LOST 病根在主会话同步侧（旧快照覆盖 runner 写入），原 workflow 预案对象错误故作废。对症治本两层落地：只读守卫探针（检出覆盖会丢哪些行）+ 同步流程纪律（runner 台账以远端为 base、禁旧快照覆盖、同步前跑守卫）。不补写历史台账、不改 workflow/权威态/门禁/阈值/判定。无新可判定缺口。</p>
-<p class="small">落账 §4S171/172 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 5622d2a9 · 全量 2177 passed</p>
+<h2>六、上午追加：守卫语义修正，把纪律从"靠人自觉"变"结构保证"</h2>
+<p>今晨落地的守卫 <span class="code">check_sync_ledger_overwrite_guard(local_snapshot, remote)</span> 存在一个语义错位：它拿<strong>本地 tarball 快照</strong>与远端比，而本地快照永远陈旧（4 行）对远端（9 行），<span class="code">would_lose</span> 恒为 5——按字面在每次同步前跑它，会<strong>误拦每一次同步</strong>。真正决定是否覆盖的，不是"本地快照长什么样"，而是"<strong>本次待推 tree 里有没有台账条目、其内容是否比远端少行</strong>"。Git Data API 以远端 HEAD 的 full tree 为 <span class="code">base_tree</span> 做增量提交，未列入待推清单的路径保持远端版本不变——所以待推零台账时，覆盖根本不会发生。</p>
+<p>据此新增<strong>同步计划守卫</strong> <span class="code">check_sync_plan_guard(push_entries, remote_ledgers)</span>：只对待推清单里命中的 <span class="code">life_kernel/data/*.jsonl</span> 台账条目算 <span class="code">would_lose = remote_ids − pushed_ids</span>；待推零台账 → <span class="code">SYNC_PLAN_SAFE</span>、would_lose 天然为空；塞入旧快照 → <span class="code">SYNC_PLAN_WOULD_LOSE</span> 拦下。预注册 <span class="code">21c76c14…</span> 实现前锁存、复核未变。两个守卫互补而非互斥：<strong>旧守卫证明"若真拿旧快照覆盖会丢 5 行"（风险存在），新守卫证明"但同步计划里没有旧快照条目，覆盖不会发生"（风险被规避）</strong>，合起来才是完整证据链。</p>
+<div class="goodbox"><strong>机械化落点</strong>：同步脚本在 <span class="code">PATCH ref</span> 前必须调用新守卫并断言 <span class="code">flag=SYNC_PLAN_SAFE</span>，否则不推。今晨 §4S172 纪律"同步前 would_lose 必须为空"由文字约束升级为结构保证——不再依赖主会话每次临场判断。前提须诚实标注：此结论依赖"Git Data API 以远端 full tree 为 base_tree 增量提交"；若改用 git push 全量覆盖则不成立。</div>
+<p>验收：新增 10 项守卫测试（真实 7 文件待推零台账→SAFE、旧快照负例→would_lose=5、内容相等、本地超集、push/remote 空、远端基线缺失、非台账忽略、边界字段、惰性导入），专项 34 项全绿，<strong>全量 2187 passed</strong> 无回归。kernel 仍 <span class="code">aadcadf93448</span>。</p>
+
+<h2>七、裁定</h2>
+<p>只读取证坐实 LOG_LOST 病根在主会话同步侧（旧快照覆盖 runner 写入），原 workflow 预案对象错误故作废。对症治本三层落地：只读覆盖守卫（检出风险存在）+ 同步计划守卫（机械证明待推零台账则覆盖不会发生）+ 同步流程纪律（runner 台账以远端为 base、禁旧快照覆盖、同步前守卫断言 SAFE）。不补写历史台账、不改 workflow/权威态/门禁/阈值/判定。无新可判定缺口。</p>
+<p class="small">落账 §4S171–174 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 5622d2a9 + 21c76c14 · 全量 2187 passed</p>
 </body></html>

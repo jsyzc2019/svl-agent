@@ -1,0 +1,67 @@
+{
+  "id": "prereg_sync_plan_guard_20261130",
+  "created_at": "2026-11-30T08:52:55+08:00",
+  "locked_before_code": true,
+  "authorization": {
+    "verbatim": "去持续推吧",
+    "context": "用户放行上午打算第一项:把今晨治本遗留的语义缺口机械化。今晨落地的 check_sync_ledger_overwrite_guard 输入是'本地 tarball 快照 vs 远端',本地永远旧(4行)vs远端(9行)→would_lose=5→按字面跑会误拦每一次同步;真正决定是否覆盖的是'待推 tree 里有没有台账条目、其内容是否丢行',而非本地快照。本预注册把守卫作用对象从'本地快照'改为'待推清单条目',让'同步前 would_lose 必须为空'从人工判断变为机械可证。",
+    "scope": "纯新增一个只读同步计划守卫函数放 svagent/ 不进 kernel;不改 workflow/权威态/门禁/阈值/判定;不动旧守卫(保留其 would_lose=5 作为'为何要修正'的历史证据);verdict 恒 GAP_INCONCLUSIVE、Ambient 恒 0、不自封 L5、consumed=False、is_gate_verdict=False。"
+  },
+  "semantic_correction": {
+    "old_guard": "check_sync_ledger_overwrite_guard(local_snapshot, remote): would_lose=remote-local;本地tarball恒旧→恒would_lose=5→误拦每次同步;作用对象错位",
+    "new_guard": "check_sync_plan_guard(push_entries, remote_ledgers): 只对待推清单里真正命中的 data/*.jsonl 台账条目,算 would_lose=remote_ids-pushed_ids;待推零台账→覆盖不会发生→flag=SYNC_PLAN_SAFE,would_lose天然为空",
+    "why_correct": "Git Data API 以远端 HEAD full tree 为 base_tree 增量提交,未列入待推清单的路径保持远端版本不变。故只有'待推清单里含台账且其内容比远端少行'才会覆盖丢行。守卫必须作用于待推 tree 条目,不是本地快照。",
+    "logic_chain": "旧守卫证明'若真拿本地快照覆盖远端会丢5行'(风险存在);新守卫证明'但同步计划里根本没有本地快照条目,覆盖不会发生'(风险被规避)。两者合起来构成完整证据链,缺一不可。"
+  },
+  "guard_rules": {
+    "G0": "runner/权威台账路径模式:正则 ^life_kernel/data/[^/]+\\.jsonl$;从 push_entries 提取命中的 path=ledgers_in_push",
+    "G1": "对每个 ledgers_in_push:提取待推内容 run=(\\d+) → pushed_ids;从 remote_ledgers[path] 提取 remote_ids",
+    "G2": "would_lose_by_path[path] = remote_ids - pushed_ids(用待推内容覆盖远端会丢的 run 行)",
+    "G3": "ledgers_check = 成功在 remote_ledgers 找到基线的台账数;remote_missing = 未找到的台账数",
+    "G4": "优先级 INCOMPLETE > WOULD_LOSE > SAFE:①push_entries 空 或 remote_ledgers 空 → SYNC_PLAN_INCOMPLETE;②任一 would_lose>0 → SYNC_PLAN_WOULD_LOSE(拦下);③否则(含 ledgers_in_push=0) → SYNC_PLAN_SAFE",
+    "G5": "计数守恒:LEDGERS_IN_PUSH = LEDGERS_CHECKED + REMOTE_MISSING;WOULD_LOSE_TOTAL = Σ|would_lose_by_path|",
+    "G6": "verdict_unchanged/ambient_still_zero 恒 True;consumed=False;is_gate_verdict=False;纯本地计算不联网不写盘"
+  },
+  "expected_result_locked": {
+    "note": "预注册时固化,锁存后不得迎合实现而改",
+    "live_case_A_real_push": {
+      "desc": "今晨§4S172真实待推清单7文件(预注册json/sha/探针py/测试py/init.py/治本html/账本),零 data/*.jsonl 台账",
+      "push_total": 7,
+      "ledgers_in_push": 0,
+      "would_lose_total": 0,
+      "flag": "SYNC_PLAN_SAFE",
+      "key_verdict": "待推零台账→覆盖不会发生→would_lose天然为空。这是'同步前 would_lose 必须为空'纪律的机械证明:不靠临场判断,由待推清单结构保证。"
+    },
+    "live_case_B_negative": {
+      "desc": "负例:把旧4行快照台账塞进待推,远端9行",
+      "ledgers_in_push": 1,
+      "would_lose_total": 5,
+      "would_lose_ids": ["46132952191", "46174214866", "46205687908", "46242704582", "46289993552"],
+      "flag": "SYNC_PLAN_WOULD_LOSE"
+    }
+  },
+  "treatment_mechanization": {
+    "discipline_text": "§4S171 同步纪律:runner台账以远端blob为base、禁旧快照覆盖、同步前守卫would_lose必须为空",
+    "before": "纪律是文字约束,靠主会话每次自觉遵守;旧守卫语义错位(本地快照vs远端)无法用于同步前自检",
+    "after": "新守卫作用于待推清单:同步脚本构造增量tree时把待推条目喂给守卫,flag=SYNC_PLAN_SAFE 才允许 PATCH ref;零台账天然通过,含旧台账机械拦下。纪律从'靠人自觉'变'结构保证'。",
+    "integration": "本次同步脚本须在 PATCH ref 前调用 check_sync_plan_guard(push_entries, remote_ledgers) 并断言 flag=SYNC_PLAN_SAFE;断言失败则不推。"
+  },
+  "honesty_boundaries": [
+    "新守卫只判'待推清单里的台账内容覆盖远端会不会丢行',不判 runner 写入成败(那是 L2/L3 职责)",
+    "待推零台账→SAFE 的结论依赖'Git Data API 以远端 full tree 为 base_tree 增量提交'这一事实;若改用 git push 全量覆盖则不成立,故报告须标注此前提",
+    "remote_ledgers 基线须取当下远端 HEAD 的 blob,不拿旧样本当实况",
+    "按 KB-RSI07 折价:守卫只证覆盖风险可机械规避,不证同步流程永不出错;仍需每次同步实际调用才生效",
+    "旧守卫保留不动,其 would_lose=5 样本继续证明风险存在,与新守卫互补非互相否定",
+    "verdict 恒 GAP_INCONCLUSIVE、Ambient 0、不自封 L5、不进判定、不改阈值"
+  ],
+  "test_plan": [
+    "live A:真实7文件待推零台账→flag=SAFE,ledgers_in_push=0,would_lose=0",
+    "live B:旧4行台账入待推vs远端9行→flag=WOULD_LOSE,would_lose=5,ids锁定",
+    "台账内容=远端→SAFE",
+    "待推含台账但本地是远端超集→SAFE(local_only不拦)",
+    "push空→INCOMPLETE;remote空→INCOMPLETE",
+    "远端基线缺失某台账→REMOTE_MISSING计数",
+    "边界字段守恒与惰性导入",
+    "全量pytest无回归;kernel哈希前后不变"
+  ]
+}

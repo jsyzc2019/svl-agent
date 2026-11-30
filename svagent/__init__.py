@@ -264,6 +264,8 @@ _LAZY: dict[str, tuple[str, str]] = {
     "classify_ledger_loss": ("svagent.heartbeat_observable_crosscheck", "classify_ledger_loss"),
     "check_sync_ledger_overwrite_guard": ("svagent.heartbeat_observable_crosscheck", "check_sync_ledger_overwrite_guard"),
     "sync_overwrite_guard_live_regression": ("svagent.heartbeat_observable_crosscheck", "sync_overwrite_guard_live_regression"),
+    "check_sync_plan_guard": ("svagent.heartbeat_observable_crosscheck", "check_sync_plan_guard"),
+    "sync_plan_guard_live_regression": ("svagent.heartbeat_observable_crosscheck", "sync_plan_guard_live_regression"),
 }
 
 

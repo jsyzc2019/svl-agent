@@ -397,3 +397,138 @@ def sync_overwrite_guard_live_regression():
         "is_gate_verdict": v.is_gate_verdict,
         "one_page": v.one_page,
     }
+
+
+# ============================================================
+# 同步计划守卫（§4S173+，prereg 21c76c14… 锁存）
+# 语义修正:旧 check_sync_ledger_overwrite_guard 拿'本地快照 vs 远端'比,
+# 本地 tarball 恒旧→恒 would_lose=5→按字面跑会误拦每次同步。真正决定
+# 是否覆盖的是'待推 tree 里有没有台账条目、其内容是否丢行'。Git Data API
+# 以远端 HEAD full tree 为 base_tree 增量提交,未列入待推的路径保持远端版本。
+# 故新守卫作用于待推清单:零台账→覆盖不会发生→would_lose天然为空。
+# 纯新增,不改上面旧守卫(保留其 would_lose=5 作为风险存在的历史证据)。
+# ============================================================
+_LEDGER_PATH_RE = re.compile(r"^life_kernel/data/[^/]+\.jsonl$")
+
+_A5 = {
+    "would_lose": "待推台账内容比远端少行:用其覆盖远端会丢的run行(拦下)",
+    "safe": "待推清单零台账或台账内容不丢远端行:覆盖不会发生或不丢行",
+    "incomplete": "待推空或远端基线空——守卫不完整",
+    "one_page5": "SYNC_PLAN_GUARD:push=%d/ledgers_in_push=%d/checked=%d/would_lose=%d/remote_missing=%d/flag=%s",
+}
+
+
+@dataclass(frozen=True)
+class SyncPlanGuardVerdict:
+    flag: str
+    counts: dict
+    would_lose_by_path: dict
+    local_only_by_path: dict
+    ledgers_in_push: tuple
+    one_page: str
+    verdict_unchanged: bool = True
+    ambient_still_zero: bool = True
+    consumed: bool = False
+    is_gate_verdict: bool = False
+
+
+def check_sync_plan_guard(push_entries, remote_ledgers):
+    """同步计划守卫:只对待推清单里真正命中的 data/*.jsonl 台账做覆盖丢行检查。
+
+    push_entries: 本次待推条目列表,每项 dict{path: str, content: str}。
+    remote_ledgers: 远端 HEAD 台账基线 dict[path -> 全文 str],由外部 git blob API 抓取传入。
+    纯本地计算,不联网不写盘。前提:同步走 Git Data API 以远端 full tree 为 base_tree
+    增量提交(未列入待推的路径保持远端版本);若改用 git push 全量覆盖则本守卫结论不成立。
+    """
+    entries = list(push_entries or [])
+    remote = dict(remote_ledgers or {})
+
+    ledgers_in_push = []
+    for e in entries:
+        p = str(e.get("path", ""))
+        if _LEDGER_PATH_RE.match(p):
+            ledgers_in_push.append((p, str(e.get("content", ""))))
+
+    would_lose_by_path = {}
+    local_only_by_path = {}
+    checked = 0
+    missing = 0
+    for p, content in ledgers_in_push:
+        if p not in remote:
+            missing += 1
+            continue
+        checked += 1
+        pushed_ids = set(_ANCHOR_RE.findall(content))
+        remote_ids = set(_ANCHOR_RE.findall(str(remote[p])))
+        wl = remote_ids - pushed_ids
+        lo = pushed_ids - remote_ids
+        if wl:
+            would_lose_by_path[p] = tuple(sorted(wl))
+        if lo:
+            local_only_by_path[p] = tuple(sorted(lo))
+
+    would_lose_total = sum(len(v) for v in would_lose_by_path.values())
+    counts = {
+        "PUSH_TOTAL": len(entries), "LEDGERS_IN_PUSH": len(ledgers_in_push),
+        "LEDGERS_CHECKED": checked, "REMOTE_MISSING": missing,
+        "WOULD_LOSE_TOTAL": would_lose_total,
+    }
+    # 优先级 INCOMPLETE > WOULD_LOSE > SAFE
+    if not entries or not remote:
+        flag = "SYNC_PLAN_INCOMPLETE"
+    elif would_lose_total > 0:
+        flag = "SYNC_PLAN_WOULD_LOSE"
+    else:
+        flag = "SYNC_PLAN_SAFE"
+
+    one_page = _A5["one_page5"] % (
+        len(entries), len(ledgers_in_push), checked, would_lose_total, missing, flag,
+    )
+    return SyncPlanGuardVerdict(
+        flag=flag, counts=counts,
+        would_lose_by_path=would_lose_by_path,
+        local_only_by_path=local_only_by_path,
+        ledgers_in_push=tuple(p for p, _ in ledgers_in_push),
+        one_page=one_page,
+    )
+
+
+# 预注册固化样本(live A 真实7文件待推零台账 + live B 负例),无外部依赖可复现
+_REAL_PUSH_SAMPLE = [
+    {"path": "prereg_sync_plan_guard_20261130.json", "content": "{}"},
+    {"path": "prereg_sync_plan_guard_20261130.sha256", "content": "abc"},
+    {"path": "svagent/heartbeat_observable_crosscheck.py", "content": "def guard(): pass"},
+    {"path": "svagent/__init__.py", "content": "# lazy"},
+    {"path": "tests/test_heartbeat_observable_crosscheck.py", "content": "# tests"},
+    {"path": "LEDGER_OVERWRITE_ROOTCAUSE_TREATMENT_20261130.html", "content": "<html>"},
+    {"path": "SESSION_HANDOFF.md", "content": "<!-- §4S173 -->"},
+]
+_REMOTE_LEDGERS_SAMPLE = {
+    "life_kernel/data/base_beat_log.jsonl": _REMOTE_LEDGER_SAMPLE,
+    "life_kernel/data/circadian_log.jsonl": '{"woken_by": "run=99001"}',
+    "life_kernel/data/takeover_exec_log.jsonl": '{"woken_by": "run=99002"}',
+    "life_kernel/data/recovery_selfcheck_log.jsonl": '{"woken_by": "run=99003"}',
+}
+
+
+def sync_plan_guard_live_regression():
+    a = check_sync_plan_guard(_REAL_PUSH_SAMPLE, _REMOTE_LEDGERS_SAMPLE)
+    # 负例:把旧4行快照塞进待推
+    neg_push = list(_REAL_PUSH_SAMPLE) + [
+        {"path": "life_kernel/data/base_beat_log.jsonl", "content": _LOCAL_LEDGER_SAMPLE}
+    ]
+    b = check_sync_plan_guard(neg_push, _REMOTE_LEDGERS_SAMPLE)
+    return {
+        "case_A": {
+            "flag": a.flag, "counts": dict(a.counts),
+            "ledgers_in_push": list(a.ledgers_in_push),
+            "verdict_unchanged": a.verdict_unchanged,
+            "ambient_still_zero": a.ambient_still_zero,
+            "consumed": a.consumed, "is_gate_verdict": a.is_gate_verdict,
+            "one_page": a.one_page,
+        },
+        "case_B": {
+            "flag": b.flag, "counts": dict(b.counts),
+            "would_lose_by_path": {k: list(v) for k, v in b.would_lose_by_path.items()},
+        },
+    }

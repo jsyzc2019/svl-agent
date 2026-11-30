@@ -223,3 +223,89 @@ def test_guard_boundary_fields():
 def test_guard_lazy_import():
     assert callable(svagent.check_sync_ledger_overwrite_guard)
     assert callable(svagent.sync_overwrite_guard_live_regression)
+
+
+# ============================================================
+# 同步计划守卫测试（prereg 21c76c14…）
+# ============================================================
+from svagent.heartbeat_observable_crosscheck import (
+    check_sync_plan_guard, sync_plan_guard_live_regression,
+    _REMOTE_LEDGERS_SAMPLE,
+)
+
+
+def test_plan_guard_live_A_real_push_safe():
+    # 真实7文件待推零台账→SAFE,would_lose天然为空
+    d = sync_plan_guard_live_regression()
+    a = d["case_A"]
+    assert a["flag"] == "SYNC_PLAN_SAFE"
+    assert a["counts"]["LEDGERS_IN_PUSH"] == 0
+    assert a["counts"]["WOULD_LOSE_TOTAL"] == 0
+    assert a["counts"]["PUSH_TOTAL"] == 7
+
+
+def test_plan_guard_live_B_negative_would_lose():
+    # 负例:旧4行台账塞进待推 vs 远端9行→would_lose=5
+    d = sync_plan_guard_live_regression()
+    b = d["case_B"]
+    assert b["flag"] == "SYNC_PLAN_WOULD_LOSE"
+    assert b["counts"]["WOULD_LOSE_TOTAL"] == 5
+    wl = b["would_lose_by_path"]["life_kernel/data/base_beat_log.jsonl"]
+    assert wl == ["46132952191", "46174214866", "46205687908", "46242704582", "46289993552"]
+
+
+def test_plan_guard_ledger_equal_remote_safe():
+    entries = [{"path": "life_kernel/data/base_beat_log.jsonl", "content": _ledger("1", "2")}]
+    v = check_sync_plan_guard(entries, {"life_kernel/data/base_beat_log.jsonl": _ledger("1", "2")})
+    assert v.flag == "SYNC_PLAN_SAFE"
+    assert v.counts["WOULD_LOSE_TOTAL"] == 0
+    assert v.counts["LEDGERS_CHECKED"] == 1
+
+
+def test_plan_guard_local_superset_safe():
+    # 待推台账是远端超集→不丢远端行,local_only不拦
+    entries = [{"path": "life_kernel/data/base_beat_log.jsonl", "content": _ledger("1", "2", "3")}]
+    v = check_sync_plan_guard(entries, {"life_kernel/data/base_beat_log.jsonl": _ledger("1", "2")})
+    assert v.flag == "SYNC_PLAN_SAFE"
+    assert v.local_only_by_path["life_kernel/data/base_beat_log.jsonl"] == ("3",)
+
+
+def test_plan_guard_push_empty_incomplete():
+    v = check_sync_plan_guard([], _REMOTE_LEDGERS_SAMPLE)
+    assert v.flag == "SYNC_PLAN_INCOMPLETE"
+
+
+def test_plan_guard_remote_empty_incomplete():
+    v = check_sync_plan_guard([{"path": "x.py", "content": "x"}], {})
+    assert v.flag == "SYNC_PLAN_INCOMPLETE"
+
+
+def test_plan_guard_remote_missing_count():
+    entries = [
+        {"path": "life_kernel/data/base_beat_log.jsonl", "content": _ledger("1")},
+        {"path": "life_kernel/data/unknown_log.jsonl", "content": _ledger("9")},
+    ]
+    v = check_sync_plan_guard(entries, {"life_kernel/data/base_beat_log.jsonl": _ledger("1")})
+    assert v.counts["REMOTE_MISSING"] == 1
+    assert v.counts["LEDGERS_CHECKED"] == 1
+    # 守恒 LEDGERS_IN_PUSH = checked + missing
+    assert v.counts["LEDGERS_IN_PUSH"] == v.counts["LEDGERS_CHECKED"] + v.counts["REMOTE_MISSING"]
+
+
+def test_plan_guard_non_ledger_ignored():
+    # 非 data/*.jsonl 路径不视为台账
+    entries = [{"path": "knowledge_base_store.json", "content": _ledger("1")}]
+    v = check_sync_plan_guard(entries, _REMOTE_LEDGERS_SAMPLE)
+    assert v.counts["LEDGERS_IN_PUSH"] == 0
+    assert v.flag == "SYNC_PLAN_SAFE"
+
+
+def test_plan_guard_boundary_fields():
+    v = check_sync_plan_guard([{"path": "x.py", "content": "x"}], _REMOTE_LEDGERS_SAMPLE)
+    assert v.verdict_unchanged is True and v.ambient_still_zero is True
+    assert v.consumed is False and v.is_gate_verdict is False
+
+
+def test_plan_guard_lazy_import():
+    assert callable(svagent.check_sync_plan_guard)
+    assert callable(svagent.sync_plan_guard_live_regression)
