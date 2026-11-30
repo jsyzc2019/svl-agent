@@ -3,7 +3,8 @@ import pytest
 
 import svagent
 from svagent.mechanism_selfcheck import (
-    run_mechanism_selfcheck, _check_boundaries, MechanismSelfCheckVerdict,
+    run_mechanism_selfcheck, detect_registration_blindspot,
+    _check_boundaries, MechanismSelfCheckVerdict, BlindspotAudit,
 )
 
 
@@ -130,3 +131,91 @@ def test_boundary_fields_self():
 def test_lazy_import():
     assert callable(svagent.run_mechanism_selfcheck)
     assert svagent.MechanismSelfCheckVerdict is MechanismSelfCheckVerdict
+
+
+# === 方案 B：只读 AST 盲区检测（prereg 694c308a…）===
+
+def test_blindspot_real_scan_counts():
+    a = detect_registration_blindspot()
+    assert a.defined_count == 60
+    assert a.registered_count == 45
+    assert a.covered_count == 45
+    assert len(a.unregistered) == 15
+    assert len(a.ghost) == 0
+    assert len(a.aliases) == 2
+
+
+def test_blindspot_real_names():
+    a = detect_registration_blindspot()
+    u = a.unregistered
+    assert "svagent.benchleaking_honesty" in u
+    assert "svagent.skill_lifecycle_honesty" in u
+    assert "svagent.heartbeat_observable_crosscheck" not in u  # 标准入口已被覆盖
+
+
+def test_blindspot_defined_superset_registry_subset():
+    # defined={a,b,c}, registered={a} -> unregistered={b,c}, ghost={}
+    reg = {"a_lr": ("svagent.a", "live_regression")}
+    a = detect_registration_blindspot(registry=reg,
+                                      defined_modules={"svagent.a", "svagent.b", "svagent.c"})
+    assert a.unregistered == ("svagent.b", "svagent.c")
+    assert a.ghost == ()
+
+
+def test_blindspot_registered_superset_defined_subset():
+    # defined={a}, registered={a,z} -> ghost={z}, unregistered={}
+    reg = {"a_lr": ("svagent.a", "live_regression"),
+           "z_lr": ("svagent.z", "live_regression")}
+    a = detect_registration_blindspot(registry=reg, defined_modules={"svagent.a"})
+    assert a.unregistered == ()
+    assert a.ghost == ("svagent.z",)
+
+
+def test_blindspot_alias_not_counted():
+    # key 含 live_regression 但 attr 是具名函数 -> 计入 aliases，不计盲区/幽灵
+    reg = {"sync_plan_guard_live_regression": ("svagent.x", "sync_plan_guard_live_regression")}
+    a = detect_registration_blindspot(registry=reg, defined_modules={"svagent.x"})
+    assert len(a.aliases) == 1 and "sync_plan_guard_live_regression" in a.aliases[0]
+    assert a.unregistered == ("svagent.x",)  # 具名入口不算覆盖标准 live_regression
+    assert a.ghost == ()
+
+
+def test_blindspot_does_not_change_health():
+    # 盲区存在不影响整体健康：真实运行仍 GREEN、47/47
+    v = run_mechanism_selfcheck()
+    assert v.flag == "LIVE_SELFCHECK_GREEN"
+    assert v.total == v.n_pass == 47
+    assert len(v.blindspot_unregistered) == 15
+
+
+def test_blindspot_one_page_anchor():
+    v = run_mechanism_selfcheck()
+    assert "unregistered=15" in v.one_page
+    assert "ghost=0" in v.one_page
+    assert "BLINDSPOT:" in v.one_page
+
+
+def test_blindspot_boundary_fields():
+    a = detect_registration_blindspot()
+    assert a.verdict_unchanged is True and a.ambient_still_zero is True
+    assert a.consumed is False and a.is_gate_verdict is False
+    v = run_mechanism_selfcheck()
+    assert v.verdict_unchanged is True and v.ambient_still_zero is True
+    assert v.consumed is False and v.is_gate_verdict is False
+
+
+def test_blindspot_readonly_no_disk_write(tmp_path):
+    # 用临时目录（含一个 def live_regression 的假源码）验证只读扫描
+    import os
+    (tmp_path / "probe.py").write_text("def live_regression():\n    return {'all_passed': True}\n",
+                                       encoding="utf-8")
+    before = (tmp_path / "probe.py").read_text(encoding="utf-8")
+    a = detect_registration_blindspot(source_dir=str(tmp_path))
+    after = (tmp_path / "probe.py").read_text(encoding="utf-8")
+    assert before == after  # 未改写
+    assert a.defined_count == 1
+
+
+def test_blindspot_lazy_import():
+    assert callable(svagent.detect_registration_blindspot)
+    assert svagent.BlindspotAudit is BlindspotAudit

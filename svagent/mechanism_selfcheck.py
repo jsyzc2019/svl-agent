@@ -10,6 +10,9 @@
 """
 from __future__ import annotations
 
+import ast
+import glob
+import os
 import time
 from dataclasses import dataclass, field
 
@@ -35,6 +38,26 @@ class SelfCheckCase:
 
 
 @dataclass(frozen=True)
+class BlindspotAudit:
+    """只读 AST 盲区审计结果（方案 B · prereg 694c308a…）。
+
+    盲区是发现项不是失败项：只暴露「源码定义了但没注册进 _LAZY 的 live_regression」，
+    不改 pass/fail、不改判定。verdict 边界字段恒为纪律值。
+    """
+    defined_count: int
+    registered_count: int
+    covered_count: int
+    unregistered: tuple
+    ghost: tuple
+    aliases: tuple
+    one_page: str
+    verdict_unchanged: bool = True
+    ambient_still_zero: bool = True
+    consumed: bool = False
+    is_gate_verdict: bool = False
+
+
+@dataclass(frozen=True)
 class MechanismSelfCheckVerdict:
     flag: str
     overall_healthy: bool
@@ -45,6 +68,13 @@ class MechanismSelfCheckVerdict:
     cases: tuple
     elapsed_sec: float
     one_page: str
+    # 盲区发现字段（prereg 694c308a…）：带默认值兼容旧构造与旧测试
+    blindspot_unregistered: tuple = ()
+    blindspot_ghost: tuple = ()
+    blindspot_aliases: tuple = ()
+    blindspot_defined_count: int = 0
+    blindspot_registered_count: int = 0
+    blindspot_covered_count: int = 0
     verdict_unchanged: bool = True
     ambient_still_zero: bool = True
     consumed: bool = False
@@ -65,6 +95,57 @@ def _check_boundaries(obj, violations, path):
         if isinstance(v, dict) and k not in ("counts", "cases_detail"):
             ok = _check_boundaries(v, violations, path + "." + str(k)) and ok
     return ok
+
+
+def detect_registration_blindspot(registry=None, source_dir=None, defined_modules=None):
+    """只读 AST 盲区检测（方案 B · prereg 694c308a…）。
+
+    找出源码里定义了 `def live_regression`、但没被任何注册表项（attr==live_regression）
+    指向的模块——即「定义了却从未被 runner 跑到」的自检入口。
+
+    - 只读：AST 解析磁盘源码文本，不 import 源码模块、不执行、不写盘、不联网。
+    - 发现项非失败项：不改 pass/fail、不改判定，只暴露供上层定夺。
+    - 注入参数（registry/source_dir/defined_modules）仅供负向测试，不改变只读性。
+    """
+    reg = registry if registry is not None else getattr(_S, "_LAZY", {})
+
+    # registered：注册表里 attr 恰为 live_regression 的 target module 集合
+    registered = {m for (m, a) in reg.values() if a == "live_regression"}
+
+    # aliases：key 含 live_regression 但 attr 非 live_regression 的具名入口
+    aliases = tuple(sorted(
+        "%s->%s.%s" % (k, m, a)
+        for k, (m, a) in reg.items()
+        if "live_regression" in k and a != "live_regression"
+    ))
+
+    # defined：源码里 def live_regression 的 module 集合
+    if defined_modules is not None:
+        defined = set(defined_modules)
+    else:
+        base = source_dir if source_dir is not None else os.path.dirname(os.path.abspath(__file__))
+        defined = set()
+        for fp in sorted(glob.glob(os.path.join(base, "*.py"))):
+            mod = "svagent." + os.path.basename(fp)[:-3]
+            try:
+                tree = ast.parse(open(fp, encoding="utf-8").read())
+            except (OSError, SyntaxError, UnicodeDecodeError):
+                continue
+            if any(isinstance(n, ast.FunctionDef) and n.name == "live_regression"
+                   for n in ast.walk(tree)):
+                defined.add(mod)
+
+    covered = defined & registered
+    unregistered = tuple(sorted(defined - registered))
+    ghost = tuple(sorted(registered - defined))
+    one_page = ("BLINDSPOT:defined=%d/registered=%d/covered=%d/unregistered=%d/ghost=%d/alias=%d"
+                % (len(defined), len(registered), len(covered),
+                   len(unregistered), len(ghost), len(aliases)))
+    return BlindspotAudit(
+        defined_count=len(defined), registered_count=len(registered),
+        covered_count=len(covered), unregistered=unregistered, ghost=ghost,
+        aliases=aliases, one_page=one_page,
+    )
 
 
 def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
@@ -136,13 +217,23 @@ def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
     elapsed = time.time() - t0
     overall = all(c.status == "PASS" for c in cases)
     flag = "LIVE_SELFCHECK_GREEN" if overall else "LIVE_SELFCHECK_RED"
-    one_page = ("LIVE_SELFCHECK:total=%d/pass=%d/contract_notes=%d/boundary_violations=%d/flag=%s"
-                % (len(cases), n_pass, len(contract_notes), len(boundary_violations), flag))
+
+    # 盲区发现（prereg 694c308a…）：只读 AST 扫描，发现项不改 pass/fail。
+    audit = detect_registration_blindspot(registry=reg)
+    one_page = ("LIVE_SELFCHECK:total=%d/pass=%d/contract_notes=%d/boundary_violations=%d/flag=%s|%s"
+                % (len(cases), n_pass, len(contract_notes), len(boundary_violations), flag,
+                   audit.one_page))
     return MechanismSelfCheckVerdict(
         flag=flag, overall_healthy=overall, total=len(cases), n_pass=n_pass,
         contract_notes=tuple(contract_notes),
         boundary_violations=tuple(boundary_violations),
         cases=tuple(cases), elapsed_sec=round(elapsed, 3), one_page=one_page,
+        blindspot_unregistered=audit.unregistered,
+        blindspot_ghost=audit.ghost,
+        blindspot_aliases=audit.aliases,
+        blindspot_defined_count=audit.defined_count,
+        blindspot_registered_count=audit.registered_count,
+        blindspot_covered_count=audit.covered_count,
     )
 
 

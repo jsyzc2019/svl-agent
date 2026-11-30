@@ -58,4 +58,17 @@ th{background:#f4f6f7}
 <h2>六、裁定</h2>
 <p>按用户方法论指导，把已机制化的 47 个 live_regression 串成统一端到端自检 runner，5 轮常态跑全绿，证明"自动化运行"可行。同时跑出三个真实不足（契约误差 1 项、覆盖盲区 15 项、递归风险已消除），其中覆盖盲区是最有价值的发现——正是"多跑找不足"的兑现。不进判定、不改权威态/门禁/阈值/workflow；覆盖盲区的修补待用户定夺。</p>
 <p class="small">落账 §4S176/177 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 1d91a045 · 全量 2199 passed</p>
+
+<h2>七、方案 B：让盲区"自动暴露"（用户 10:15「赞成你的倾向」授权）</h2>
+<div class="okbox">
+<strong>授权边界</strong>：用户赞成的是方案 B（给 runner 加只读 AST 盲区检测），<strong>不是</strong>方案 A（补注册 15 个入口）。故本轮只做「让盲区以后每次自检自动暴露」，<strong>不补注册、不扩大覆盖、不改注册表</strong>。15 个盲区存量仍在，是否补齐属方案 A，需另行授权。
+</div>
+<p>新增只读函数 <span class="code">detect_registration_blindspot()</span>：AST 解析 <span class="code">svagent/*.py</span> 源码文本，找出「定义了 <span class="code">def live_regression</span> 却没被任何注册表项（attr==live_regression）指向」的模块；纯只读，不 import 源码模块、不执行、不写盘。结果经 <span class="code">BlindspotAudit</span> 承载，接入 runner 的 verdict 与 one_page，每次自检自动带 <span class="code">BLINDSPOT:…/unregistered=15/ghost=0/alias=2</span> 锚点——这类缺口从此<strong>不用再靠人工挖</strong>。</p>
+<div class="okbox">
+<strong>实测逐项命中预注册 694c308a…（实现前锁存）</strong>：defined=60 / registered=45 / covered=45 / unregistered=15 / ghost=0 / alias=2；flag 仍 LIVE_SELFCHECK_GREEN、47/47；别名入口（2 个具名函数）按边界排除出盲区避免误报。专项 22 项全绿（12 旧 + 10 新），全量 <strong>2209 passed</strong>，5 轮端到端稳定 GREEN、盲区恒 15、无偶发。
+</div>
+<div class="warnbox">
+<strong>关键设计：盲区是发现项不是失败项</strong>——不并入 pass/fail、不改 flag、不改 cases。理由：盲区是已知存量覆盖缺口，若并入会让 runner 永远 RED、失去健康信号意义；其职责是暴露供上层/人工定夺。AST 只证「结构存在」，不证那 15 个入口可运行或判据正确（那靠上一轮逐项实调的另一路证据）；ghost=0 是取证时点快照，文件/注册表变动后须重算。
+</div>
+<p class="small">落账 §4S178/179 · kernel aadcadf93448 未动 · 七件套未污染 · 凭证泄露 0 · 预注册 694c308a · 全量 2209 passed · verdict 恒 GAP_INCONCLUSIVE / Ambient 0 / 不自封 L5 / consumed=False / is_gate_verdict=False</p>
 </body></html>

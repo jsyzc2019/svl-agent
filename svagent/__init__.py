@@ -268,6 +268,8 @@ _LAZY: dict[str, tuple[str, str]] = {
     "sync_plan_guard_live_regression": ("svagent.heartbeat_observable_crosscheck", "sync_plan_guard_live_regression"),
     "run_mechanism_selfcheck": ("svagent.mechanism_selfcheck", "run_mechanism_selfcheck"),
     "MechanismSelfCheckVerdict": ("svagent.mechanism_selfcheck", "MechanismSelfCheckVerdict"),
+    "detect_registration_blindspot": ("svagent.mechanism_selfcheck", "detect_registration_blindspot"),
+    "BlindspotAudit": ("svagent.mechanism_selfcheck", "BlindspotAudit"),
 }
 
 

@@ -1,0 +1,96 @@
+{
+  "id": "prereg_blindspot_detector_20261130",
+  "timestamp": "2026-11-30T10:15:40+08:00",
+  "title": "自检 runner 增补只读 AST 盲区检测（方案 B · 增量于 1d91a045）",
+  "origin": "用户 2026-11-30 10:15 '赞成你的倾向' = 授权方案 B：给 run_mechanism_selfcheck 加只读 AST 盲区检测，让'源码定义了但没注册进 _LAZY 的 live_regression 入口'以后每次自检自动暴露，不再靠人工挖。",
+  "relation_to_prior_prereg": {
+    "prior": "1d91a0458009b2a2f4b501cbcc799bd39fc5a921726bc62f87243e05f053bd65",
+    "nature": "增量扩展，不改旧 verdict 的 pass/fail 语义、不改 cases、不改边界守卫；仅新增盲区发现字段并接入 one_page。旧预注册保持有效，本预注册只约束新增部分。",
+    "rule": "超范围实现须重新预注册，故有本文件；实现后不得回填修改。"
+  },
+  "background_forensics": {
+    "method": "只读取证：AST 扫描 svagent/*.py 的 FunctionDef(name=='live_regression') 与 svagent._LAZY 的 target(module,attr) 对比（基于 target 而非 key 名）",
+    "defined_lr_targets": 60,
+    "registered_lr_targets": 45,
+    "covered": 45,
+    "ghost_registered_not_defined": 0,
+    "unregistered_blindspot": 15,
+    "unregistered_modules": [
+      "svagent.benchleaking_honesty",
+      "svagent.evaluator_independence_honesty",
+      "svagent.evidence_scope",
+      "svagent.forensic_gates_ext10",
+      "svagent.forensic_gates_ext4",
+      "svagent.forensic_gates_ext5",
+      "svagent.forensic_gates_ext6",
+      "svagent.forensic_gates_ext7",
+      "svagent.forensic_gates_ext8",
+      "svagent.forensic_gates_ext9",
+      "svagent.goal_provenance_honesty",
+      "svagent.improver_gain_controlled_honesty",
+      "svagent.maturity_evidence_honesty",
+      "svagent.redteam_robustness_honesty",
+      "svagent.skill_lifecycle_honesty"
+    ],
+    "aliases": [
+      "sync_overwrite_guard_live_regression -> svagent.heartbeat_observable_crosscheck.sync_overwrite_guard_live_regression",
+      "sync_plan_guard_live_regression -> svagent.heartbeat_observable_crosscheck.sync_plan_guard_live_regression"
+    ]
+  },
+  "rules": {
+    "B0": "detect_registration_blindspot 纯只读：AST 解析磁盘源码文本，不 import 源码模块、不执行其中代码、不写工作区、不联网。",
+    "B1": "defined_lr = 磁盘 svagent/*.py 中 AST FunctionDef(name=='live_regression') 的 module 集合（module='svagent.'+文件名去 .py）。",
+    "B2": "registered_lr = 输入 registry 中所有 value=(module,attr) 满足 attr=='live_regression' 的 target 集合；默认 registry=svagent._LAZY。",
+    "B3": "unregistered = defined_lr - registered_lr（盲区：源码定义了但没注册）；ghost = registered_lr - defined_lr（幽灵：注册了但源码没标准定义）。",
+    "B4": "aliases = registry 中 key 含 'live_regression' 但 attr!='live_regression' 的入口（具名函数，非标准 def live_regression，已被 runner 覆盖，不并入盲区，避免误报）。",
+    "B5": "盲区/幽灵/别名是'发现项'不是'失败项'：不改变 overall_healthy、不改变 flag、不改变 cases。理由：盲区是已知存量覆盖缺口，若并入 pass/fail 会让 runner 永远 RED、失去健康信号意义；其职责是暴露供人/上层定夺。",
+    "B6": "run_mechanism_selfcheck 的 MechanismSelfCheckVerdict 新增字段 blindspot_unregistered/blindspot_ghost/blindspot_aliases(tuple)、blindspot_defined_count/blindspot_registered_count/blindspot_covered_count(int)，均带默认值以兼容旧构造；one_page 追加 /unregistered=N/ghost=M/alias=K。",
+    "B7": "边界字段恒定：verdict_unchanged=True/ambient_still_zero=True/consumed=False/is_gate_verdict=False；盲区检测不得触碰它们。",
+    "B8": "detect 支持注入 defined_modules / registry / source_dir 供负向测试；默认从磁盘扫描。注入不改变 B0 只读性。",
+    "B9": "新增 BlindspotAudit dataclass(frozen=True) 承载审计结果；detect_registration_blindspot 与 BlindspotAudit 经 svagent/__init__.py 惰性导出。runner 自身的 mechanism_selfcheck_live_regression 是具名函数非 def live_regression，不计入 defined_lr，且其被扫描排除防递归（延续 1d91a045）。"
+  },
+  "expected": {
+    "real_scan": {
+      "blindspot_defined_count": 60,
+      "blindspot_registered_count": 45,
+      "blindspot_covered_count": 45,
+      "unregistered_count": 15,
+      "ghost_count": 0,
+      "alias_count": 2,
+      "runner_flag": "LIVE_SELFCHECK_GREEN",
+      "runner_total_pass": 47
+    },
+    "negative_injection": [
+      "defined={a,b,c}, registry target={a} -> unregistered={b,c}, ghost={}",
+      "defined={a}, registry target={a,z} -> unregistered={}, ghost={z}",
+      "alias key 含 live_regression 但 attr 非 live_regression -> 计入 aliases 不计入盲区/幽灵"
+    ]
+  },
+  "honest_boundaries": [
+    "AST 只证'源码里定义了 def live_regression'这一结构事实，不证该函数可运行、判据正确或健康；15 个盲区可运行是上一轮逐项实调的另一路证据，非本次 AST 结论。",
+    "盲区不计入 pass/fail（B5）；它是覆盖完整性信号，须上层/人工定夺是否补注册，本 runner 不擅自补注册（那会扩大改动面并需另立预注册）。",
+    "ghost=0 是取证时点快照，新增/删除文件或注册表变动后须重算，不保证恒为 0。",
+    "别名入口是具名函数非标准 def live_regression，排除出 defined_lr 避免误报；它们确实被 runner 覆盖（key 名命中）。",
+    "one_page 的 unregistered=N 是每次自检自动暴露的锚点；报告/落账须如实呈现该数，不得为'好看'而隐藏或改判。",
+    "verdict 恒 GAP_INCONCLUSIVE / Ambient=0 / 不自封 L5 / consumed=False / is_gate_verdict=False；本检测不进判定、不改 kernel/权威态/门禁/阈值/workflow。",
+    "KB-RSI07 折价：本检测只证'盲区可机械检出'，不证覆盖已完整或流程永不出错，须每次自检实际调用才生效。"
+  ],
+  "test_plan": {
+    "new_tests": [
+      "真实扫描 unregistered=15/ghost=0/alias=2/defined=60/registered=45/covered=45",
+      "盲区名单含 benchleaking_honesty 与 skill_lifecycle_honesty",
+      "注入 defined 超集 registry 子集 -> unregistered 正确",
+      "注入 registered 超集 defined 子集 -> ghost 正确",
+      "别名入口计入 aliases 不计盲区",
+      "盲区存在不影响 overall_healthy（真实运行仍 GREEN、47/47）",
+      "one_page 含 unregistered=15",
+      "边界字段恒定",
+      "detect 不改磁盘（只读性）",
+      "惰性导入 BlindspotAudit 与 detect_registration_blindspot"
+    ],
+    "full_tests": "全量 pytest 无回归；专项文件全绿；kernel sha256 前缀仍 aadcadf93448",
+    "end_to_end": "多轮（>=5）端到端自检真跑，确认盲区数稳定为 15、flag 稳定 GREEN、无偶发"
+  },
+  "integration": "run_mechanism_selfcheck 每次执行内部调用 detect_registration_blindspot（只读），把盲区发现并入 verdict 与 one_page，实现'自动暴露'；不补注册、不改注册表、不改 workflow。",
+  "deliverables": "prereg json+sha、svagent/mechanism_selfcheck.py 增量、svagent/__init__.py 惰性导出、tests/test_mechanism_selfcheck.py 增测、MECHANISM_SELFCHECK_20261130.html 增节、SESSION_HANDOFF 落账、Git Data API 同步（守卫断言 SAFE 后推）"
+}
