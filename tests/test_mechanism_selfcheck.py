@@ -28,8 +28,9 @@ def test_selfcheck_real_all_pass_green():
     v = run_mechanism_selfcheck()
     assert v.flag == "LIVE_SELFCHECK_GREEN"
     assert v.overall_healthy is True
-    # 方案 A（prereg a73b5c9a…）：补注册 15 入口后 47 -> 62
-    assert v.total == v.n_pass == 62
+    # 方案 A（prereg a73b5c9a…）：补注册 15 入口后 47 -> 62；
+    # §4S202 新增 evolution_closure_live_regression 入口后 62 -> 63
+    assert v.total == v.n_pass == 63
     assert v.boundary_violations == ()
     assert v.verdict_unchanged is True and v.ambient_still_zero is True
     assert v.consumed is False and v.is_gate_verdict is False
@@ -138,10 +139,10 @@ def test_lazy_import():
 
 def test_blindspot_real_scan_counts():
     a = detect_registration_blindspot()
-    assert a.defined_count == 60
-    # 方案 A：补注册后 registered/covered 45 -> 60，unregistered 15 -> 0
-    assert a.registered_count == 60
-    assert a.covered_count == 60
+    assert a.defined_count == 61  # §4S202 evolution_closure 新增后 60 -> 61
+    # 方案 A：补注册后 registered/covered 45 -> 60，unregistered 15 -> 0；§4S202 60 -> 61
+    assert a.registered_count == 61
+    assert a.covered_count == 61
     assert len(a.unregistered) == 0
     assert len(a.ghost) == 0
     assert len(a.aliases) == 2
@@ -182,10 +183,10 @@ def test_blindspot_alias_not_counted():
 
 
 def test_blindspot_does_not_change_health():
-    # 方案 A 后盲区归零，整体健康仍 GREEN、62/62
+    # 方案 A 后盲区归零，整体健康仍 GREEN、63/63（§4S202 新增闭环入口）
     v = run_mechanism_selfcheck()
     assert v.flag == "LIVE_SELFCHECK_GREEN"
-    assert v.total == v.n_pass == 62
+    assert v.total == v.n_pass == 63
     assert len(v.blindspot_unregistered) == 0
 
 
