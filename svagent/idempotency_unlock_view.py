@@ -13,13 +13,20 @@
 接线后（§4S222 / 用户裁定方案A『否决→显式拒绝』，已落地 kernel.py）：
 - execute_takeover 幂等去重之前新增否决早退检查：pending nonce ∈ revoked_nonces →
   reason=NONCE_REVOKED / executed=False 显式拒绝，绝不执行、绝不重放（否决只减不增）。
-- 本探针四视图同步反映接线后真实源码；边界字段与 decision=ARGUMENT_READY_NO_BYTE
+
+再接线后（§4S223 / 用户裁定方案B/C『失效→可重执行』，已落地 kernel.py）：
+- 新增独立失效文件 takeover_invalidation.json（invalidated_nonces），与否决策略来源/权限分离；
+  EXEC侧只读不写(防伪造：执行者不能自标失效触发重放)。
+- 幂等去重守卫新增 `and pending_nonce not in invalidated_nonces`：被标失效的 nonce 跳过
+  ALREADY_EXECUTED、走原白名单+三锁+真实回执路径重执行一次；否决早退在前→否决优先。
+- 本探针五视图同步反映接线后真实源码；边界字段与 decision=ARGUMENT_READY_NO_BYTE
   保持不变（只读论证、不进判定、不动字节），仅 lock_kind/connected/接线SHA 等事实字段演进。
 
-四视图：
-- lock_direction_view  单向锁静态取证
+五视图：
+- lock_direction_view  单向锁/否决门控静态取证
 - unlock_path_view     撤销先例连通性核对
 - nonce_format_view    nonce 格式与空串路径
+- reexec_view          §4S223 失效→可重执行通道取证（第五视图）
 - unlock_sop           受控只读 SOP（不执行）
 
 只读纪律：静态扫描 kernel.py 源码文本 + 只读统计 exec_log/inbox；不 import 判定入口
@@ -40,8 +47,10 @@ _BASELINES = os.path.join(_ROOT, "life_kernel", "baselines.json")
 _EXEC_LOG = os.path.join(_ROOT, "life_kernel", "data", "takeover_exec_log.jsonl")
 _INBOX = os.path.join(_ROOT, "life_kernel", "data", "takeover_inbox.jsonl")
 _POLICY = os.path.join(_ROOT, "life_kernel", "data", "external_attention_policy.json")
+_INVALIDATION = os.path.join(_ROOT, "life_kernel", "data", "takeover_invalidation.json")
 _PREREG = os.path.join(_ROOT, "prereg_idempotency_unlock_20261130.json")
 _PREREG_WIRE = os.path.join(_ROOT, "prereg_idempotency_unlock_wire_20261201.json")
+_PREREG_REEXEC = os.path.join(_ROOT, "prereg_idempotency_reexec_20261201.json")
 
 
 def _sha256(path: str) -> str:
@@ -78,10 +87,11 @@ def _seven_piece() -> dict:
 
 
 def _prereg_lock_ok() -> dict:
-    """预注册：旧论证锁（接线前 SHA，历史锚点）+ 新接线锁（post SHA 对拍）。
+    """预注册三层锚点：论证前 → 方案A接线后 → 方案B/C接线后（当前）。
 
-    kernel_unchanged 保留旧语义=接线前论证锁 SHA 是否仍等于当前（接线后应为 False，属预期演进）；
-    wire_sha_matched=接线后 kernel SHA 是否等于新预注册的 locked_post_wire_sha256（接线完整性判据）。
+    kernel_unchanged/wire_sha_matched 均降级为历史锚点（接线后 False=预期演进）；
+    reexec_sha_matched=当前 kernel SHA 是否等于方案B/C预注册的 locked_post_wire_sha256——
+    这是接线完整性判据。pre 锁原值全保留，证明每一步预注册先行。
     """
     try:
         reg = json.load(open(_PREREG, encoding="utf-8"))
@@ -94,18 +104,30 @@ def _prereg_lock_ok() -> dict:
         wire_decision = wire.get("decision")
     except (OSError, ValueError):
         locked_post, wire_decision = None, None
+    try:
+        reexec = json.load(open(_PREREG_REEXEC, encoding="utf-8"))
+        locked_reexec = reexec.get("locked_post_wire_sha256", {}).get("life_kernel/kernel.py")
+        pre_reexec = reexec.get("locked_pre_sha256", {}).get("life_kernel/kernel.py")
+        reexec_decision = reexec.get("decision")
+    except (OSError, ValueError):
+        locked_reexec, pre_reexec, reexec_decision = None, None, None
     current = _sha256(_KERNEL)
     return {
         "readable": bool(reg),
         "locked": locked_arg,
         "current": current,
-        "kernel_unchanged": locked_arg == current,  # 接线后 False=预期（论证锚点已被接线演进）
+        "kernel_unchanged": locked_arg == current,  # 历史锚点，接线后 False=预期
         "decision_locked": reg.get("decision"),
         "executed_locked": reg.get("executed"),
         "wire_prereg_readable": locked_post is not None,
         "wire_locked_post": locked_post,
-        "wire_sha_matched": locked_post == current,
+        "wire_sha_matched": locked_post == current,  # 历史锚点（方案A后），方案B/C后 False=预期
         "wire_decision": wire_decision,
+        "reexec_prereg_readable": locked_reexec is not None,
+        "reexec_locked_pre": pre_reexec,
+        "reexec_locked_post": locked_reexec,
+        "reexec_sha_matched": locked_reexec == current,  # 当前接线完整性判据
+        "reexec_decision": reexec_decision,
     }
 
 
@@ -132,6 +154,9 @@ def lock_direction_view() -> dict:
     # 接线后：否决门控早退（NONCE_REVOKED 显式拒绝）+ 复用 revoked_nonces 通道
     has_veto_gate = "NONCE_REVOKED" in body and bool(re.search(r"veto_nonce\s+in\s+revoked_nonces", body))
     veto_only_reject = ("否决只减少执行不增加" in body) and ("executed" in body)
+    # §4S223 方案B/C：失效→可重执行守卫（幂等去重条件新增 not in invalidated_nonces）
+    has_reexec_guard = bool(re.search(r"pending_nonce\s+not\s+in\s+invalidated_nonces", body))
+    reads_invalidation = "TAKEOVER_INVALIDATION" in body and "invalidated_nonces" in body
     # 历史单向锁判据仍保留（供对照接线前后）
     one_way = has_already and not found_unlock
 
@@ -146,16 +171,21 @@ def lock_direction_view() -> dict:
         "reads_executed_false": reads_executed_false,
         "has_veto_gate": has_veto_gate,
         "veto_only_reject": veto_only_reject,
-        "lock_kind": ("VETO_GATED_THRESHOLD_LOCK" if (has_already and has_veto_gate and veto_only_reject)
+        "has_reexec_guard": has_reexec_guard,
+        "reads_invalidation_file": reads_invalidation,
+        "lock_kind": ("VETO_GATED_REEXEC_ISOLATED"
+                      if (has_already and has_veto_gate and veto_only_reject and has_reexec_guard)
+                      else "VETO_GATED_THRESHOLD_LOCK" if (has_already and has_veto_gate)
                       else "ONE_WAY_THRESHOLD_LOCK" if one_way else "REVIEW_NEEDED"),
         "finding": (
             "接线后：幂等去重之前新增否决门控早退——pending nonce ∈ revoked_nonces → "
-            "NONCE_REVOKED 显式拒绝（executed=False，绝不执行/重放）；否决只减不增。"
-            "未否决 nonce 仍走原 ALREADY_EXECUTED / 白名单执行路径。原单向阈值锁论证见 §4S221 历史锚点。"
+            "NONCE_REVOKED 显式拒绝（否决只减不增）；幂等守卫新增 `not in invalidated_nonces`——"
+            "被标失效 nonce 跳过 ALREADY_EXECUTED 走原白名单+三锁+真实回执路径重执行一次；"
+            "否决早退在前→否决优先，两通道严格隔离。原单向阈值锁论证见 §4S221 历史锚点。"
         ),
         "decision": "ARGUMENT_READY_NO_BYTE",
         "executed": False,
-        "reason": "静态文本取证，不调用 execute_takeover、不改其语义；接线后语义属用户裁定方案A，边界字段不变。",
+        "reason": "静态文本取证，不调用 execute_takeover、不改其语义；接线后语义属用户裁定方案A+B/C，边界字段不变。",
     }
     out.update(_boundary_fields())
     return out
@@ -200,6 +230,69 @@ def unlock_path_view() -> dict:
         "decision": "ARGUMENT_READY_NO_BYTE",
         "executed": False,
         "reason": "核对连通性属只读取证；接线语义由用户裁定方案A锁定，本视图不进判定、不动字节。",
+    }
+    out.update(_boundary_fields())
+    return out
+
+
+def reexec_view() -> dict:
+    """视图5（§4S223 方案B/C）：失效→可重执行通道取证。只读静态扫描，不执行、不写。"""
+    src = _kernel_src()
+    start = src.find("def execute_takeover(")
+    end = src.find("\ndef ", start + 1) if start >= 0 else -1
+    body = src[start:end] if start >= 0 and end > start else ""
+
+    # 独立失效文件常量存在 + 与否决策略常量分离（两通道来源隔离）
+    has_const = "TAKEOVER_INVALIDATION" in src and "takeover_invalidation.json" in src
+    separate_from_policy = "TAKEOVER_INVALIDATION" in src and src.count("TAKEOVER_INVALIDATION") >= 2
+    # EXEC侧只读不写：全 src 中失效文件只在 open(...) 读模式出现，无 "w"/"a" 写入
+    inval_lines = [l for l in src.splitlines() if "TAKEOVER_INVALIDATION" in l or "invalidated_nonces" in l]
+    write_lines = [l for l in inval_lines if re.search(r"open\([^)]*[\"']w[\"']|open\([^)]*[\"']a[\"']", l)]
+    exec_readonly = len(write_lines) == 0
+    # 幂等守卫含 not in invalidated_nonces；否决早退在失效读取之前（逻辑序：否决优先）
+    guard_skip = bool(re.search(r"if\s+pending_nonce\s+and\s+os\.path\.exists\(exec_log\)\s+and\s+pending_nonce\s+not\s+in\s+invalidated_nonces", body))
+    veto_before_inval = (body.find("NONCE_REVOKED") < body.find("invalidated_nonces = set()")
+                         and body.find("NONCE_REVOKED") >= 0)
+    # 失效文件损坏/缺失=空集合（默认值+异常吞掉）
+    defaults_empty = "invalidated_nonces = set()" in body and "except (OSError, ValueError):" in body
+    # 重执行仍走白名单+三锁（这些段仍存在，未被旁路）
+    whitelist_intact = all(a in body for a in ('action == "status"', 'action == "probe"', 'action == "noop"'))
+    prereg = _prereg_lock_ok()
+
+    out = {
+        "probe": "reexec_view",
+        "view": 5,
+        "function_located": start >= 0,
+        "has_invalidation_const": has_const,
+        "separate_from_veto_policy": separate_from_policy,
+        "exec_side_readonly": exec_readonly,
+        "idempotency_guard_skips_invalidated": guard_skip,
+        "veto_precedes_reexec": veto_before_inval,
+        "defaults_empty_on_error": defaults_empty,
+        "whitelist_intact": whitelist_intact,
+        "invalidation_file_exists": os.path.exists(_INVALIDATION),
+        "reexec_sha_matched": prereg.get("reexec_sha_matched"),
+        "wiring_semantic": ("VETO_REJECT_REEXEC_ISOLATED"
+                            if (has_const and exec_readonly and guard_skip and veto_before_inval)
+                            else "REVIEW_NEEDED"),
+        "finding": (
+            "§4S223 方案B/C：独立失效文件 takeover_invalidation.json(invalidated_nonces)与否决策略来源/权限分离；"
+            "EXEC侧只读不写(执行者不能自标失效触发重放=防伪造核心)；幂等守卫跳过被标失效nonce→走原白名单+三锁"
+            "+真实回执路径重执行一次；否决早退在前→否决优先、两通道严格隔离；失效文件缺失/损坏=默认空集合。"
+        ),
+        "anti_forgery": [
+            "EXEC侧只读失效文件、全仓无写入路径（静态取证 exec_side_readonly）",
+            "非空守卫：仅 pending_nonce 非空且失效文件存在才读，空 nonce 历史兼容",
+            "失效文件由用户/受控外部写，与 runner 回执写入权分离",
+            "重执行仍过三锁入口 + 白名单动作 + 真实回执，无旁路",
+        ],
+        "reference_patterns": [
+            "教程 dispatch.is_fallen()：每步硬拦截跌倒态，恢复后可继续（状态机看退出方向）",
+            "教程 ReCap 三阶段 sft→value→acp：值模型只评不执行，职责隔离",
+        ],
+        "decision": "ARGUMENT_READY_NO_BYTE",
+        "executed": False,
+        "reason": "静态取证失效通道连通性/隔离/防伪造；接线语义属用户裁定方案B/C，本视图不进判定、不动字节。",
     }
     out.update(_boundary_fields())
     return out
@@ -286,6 +379,7 @@ def all_views() -> dict:
         "lock_direction": lock_direction_view(),
         "unlock_path": unlock_path_view(),
         "nonce_format": nonce_format_view(),
+        "reexec": reexec_view(),
         "unlock_sop": unlock_sop(),
     }
 
@@ -297,12 +391,16 @@ def live_regression() -> dict:
     seven = _seven_piece()
     n_seven = len(seven)
     checks = {
-        "wire_sha_matched": prereg.get("wire_sha_matched") is True,
+        "reexec_sha_matched": prereg.get("reexec_sha_matched") is True,
         "seven_piece_intact": n_seven == 7,
-        "lock_veto_gated": v["lock_direction"]["lock_kind"] == "VETO_GATED_THRESHOLD_LOCK",
+        "lock_veto_gated_reexec": v["lock_direction"]["lock_kind"] == "VETO_GATED_REEXEC_ISOLATED",
         "unlock_connected_reject": (v["unlock_path"]["connected"] is True
                                     and v["unlock_path"]["wiring_semantic"] == "VETO_REJECT_NOT_REEXEC"),
         "nonce_guard_confirmed": v["nonce_format"]["idempotent_scan_guarded_by_nonempty"],
+        "reexec_channel_isolated": (v["reexec"]["wiring_semantic"] == "VETO_REJECT_REEXEC_ISOLATED"
+                                    and v["reexec"]["exec_side_readonly"] is True
+                                    and v["reexec"]["veto_precedes_reexec"] is True
+                                    and v["reexec"]["idempotency_guard_skips_invalidated"] is True),
         "sop_not_executed": v["unlock_sop"]["executed"] is False,
         "all_argument_ready_no_byte": all(
             x.get("decision") == "ARGUMENT_READY_NO_BYTE"

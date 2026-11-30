@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Takeover 幂等锁解锁方向接线落地：方案B/C 失效→可重执行（严格隔离）</title>
+<style>
+  :root { --bg:#0f1420; --card:#1a2233; --card2:#222c40; --ink:#e8edf6; --sub:#a8b6cf; --acc:#5ec8ff; --warn:#ffb454; --ok:#57d98b; --bad:#ff6b7a; --line:#31405c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(160deg,#0d1119 0%,#131b2b 55%,#0f1623 100%); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif; line-height:1.75; }
+  .wrap { max-width:1100px; margin:0 auto; padding:40px 26px 80px; }
+  header { border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:30px; }
+  h1 { font-size:26px; margin:0 0 10px; line-height:1.35; }
+  .meta { color:var(--sub); font-size:13px; }
+  h2 { font-size:20px; margin:42px 0 14px; padding-left:12px; border-left:4px solid var(--acc); }
+  h3 { font-size:16px; margin:24px 0 8px; color:#cfe0f7; }
+  p { margin:10px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin:14px 0; }
+  .lead { background:linear-gradient(135deg,#1b2a42,#18233a); border:1px solid #35507a; }
+  .lead b { color:var(--acc); }
+  .okbox { background:#16241c; border:1px solid #2f6b47; }
+  .okbox b { color:var(--ok); }
+  .warnbox { background:#251d10; border:1px solid #6b5127; }
+  .warnbox b { color:var(--warn); }
+  .badbox { background:#251318; border:1px solid #6b2832; }
+  .badbox b { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--card2); color:#cfe0f7; font-weight:600; }
+  tr:nth-child(even) td { background:rgba(255,255,255,.02); }
+  code { background:#0c1220; color:#8fe0ff; padding:1px 5px; border-radius:4px; font-family:"SF Mono",Consolas,monospace; font-size:12px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; margin:1px 3px 1px 0; white-space:nowrap; }
+  .t-ok { background:#1c3d2a; color:var(--ok); }
+  .t-warn { background:#3d3018; color:var(--warn); }
+  .t-bad { background:#3d1c22; color:var(--bad); }
+  .t-info { background:#1c2f3d; color:var(--acc); }
+  ul,ol { padding-left:22px; margin:8px 0; }
+  li { margin:5px 0; }
+  .equation { background:#0c1220; border:1px solid var(--line); border-radius:8px; padding:9px 13px; margin:8px 0; font-family:"SF Mono",Consolas,monospace; color:#bfe3ff; font-size:12.5px; overflow-x:auto; }
+  .foot { margin-top:46px; padding-top:18px; border-top:1px solid var(--line); color:var(--sub); font-size:12.5px; }
+  .small { font-size:12px; color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Takeover 幂等锁解锁方向接线落地<br>方案B/C：失效 → 可重执行（与否决严格隔离）</h1>
+  <div class="meta">2026-12-01 07:01–07:20 ｜ §4S223 ｜ 承接 §4S221 只读论证 → §4S222 方案A（否决→拒绝）→ 本轮追加方案B/C（失效→可重执行） ｜ 一手来源：本仓 <code>life_kernel/kernel.py</code> + 隔离行为实测</div>
+</header>
+
+<div class="card lead">
+  <b>本轮定性：</b>这是本链路<b>首次「扩大执行面」</b>的不可逆判定语义变更——区别于方案A「否决只减不增」。用户以「追加方案B/C」「推B/C」明确授权，推翻上一轮预注册中「排除B/C」的取舍（已诚实记录）。为把攻击面压到最小，采用<b>隔离最强的独立失效文件 + EXEC 侧只读 + 否决优先 + 重执行仍过三锁/白名单/真实回执</b>四重约束。全程守价值根基：七件套/三锁/KB/exec 锁零漂移，verdict 不进判定，Ambient 恒 0，不自封 L5。
+</div>
+
+<h2>一、裁定恢复与载体选择</h2>
+<div class="card warnbox">
+  <b>一次中断如实记录：</b>压缩前关于「失效信号载体」的选项问询被上下文压缩中断（工具记录 <code>status=incomplete / User declined</code> 紧随压缩摘要注入），用户实际未答。恢复后以文字重提，用户文字裁定<b>「推B/C」</b>。该裁定含三个候选载体中隔离最强的独立文件选项，据此取最保守实现。
+</div>
+<table>
+  <tr><th>候选载体</th><th>机制</th><th>防伪造</th><th>裁定</th></tr>
+  <tr><td>策略文件字段 <code>invalidated_nonces</code></td><td>与 <code>revoked_nonces</code> 同文件对称</td><td>同通道同口径，但来源未分离</td><td>未取</td></tr>
+  <tr><td>exec 回执级 <code>invalidated</code> 标记</td><td>回执被标注即触发重执行</td><td><span class="tag t-bad">最弱</span> 回执由 runner 写，污染后可自我标注触发重放</td><td>明确排除</td></tr>
+  <tr><td><b>独立失效文件</b> <code>takeover_invalidation.json</code></td><td>字段 <code>invalidated_nonces:[…]</code>，与否决策略来源/权限分离</td><td><span class="tag t-ok">最强</span> EXEC 只读不写，执行者不能自标失效触发重放</td><td><b>采用</b></td></tr>
+</table>
+
+<h2>二、接线设计（最小必要集）</h2>
+<p>逻辑序（自上而下，前序语义逐字节不动）：</p>
+<div class="equation">三锁停机 → 读末条指令 → 【方案A】否决早退 NONCE_REVOKED → 【本轮新增】读失效集合 → 幂等去重（失效 nonce 跳过）→ 白名单动作 → 真实回执</div>
+<table>
+  <tr><th>改动点</th><th>实现</th><th>不变量</th></tr>
+  <tr><td>新增常量</td><td><code>TAKEOVER_INVALIDATION = "takeover_invalidation.json"</code>（114–116 行）</td><td>与否决策略常量 <code>EXTERNAL_ATTENTION_POLICY</code> 分离</td></tr>
+  <tr><td>读失效集合</td><td>6038–6052 行：<code>_sibling(log_path, ...)</code> 派生；非空守卫；文件不存在/损坏 = 默认空集合</td><td>EXEC 侧只读，全仓库无写入路径（静态取证写模式行 = 0）</td></tr>
+  <tr><td>幂等守卫</td><td><code>if pending_nonce and os.path.exists(exec_log) and pending_nonce not in invalidated_nonces</code></td><td>仅改这一处守卫；被标失效 nonce 跳过 <code>ALREADY_EXECUTED</code> 走真重执行</td></tr>
+  <tr><td>逐字节未动</td><td>否决早退块（6025）、白名单动作、三锁停机段、回执结构与字段</td><td>方案A 既有 8/8 测试回归全绿</td></tr>
+</table>
+
+<h3>四重防伪造 / 隔离约束</h3>
+<ol>
+  <li><b>EXEC 侧只读</b>：全仓无写 <code>takeover_invalidation.json</code> 的代码路径——执行者不能自标失效来重放（核心防线）。</li>
+  <li><b>否决优先</b>：否决早退在失效读取之前；同时被否决 + 失效的 nonce 一律 <code>NONCE_REVOKED</code>，绝不重执行被否决 nonce。</li>
+  <li><b>非空守卫</b>：仅 <code>pending_nonce</code> 非空且失效文件存在才读，空 nonce 历史兼容不触发。</li>
+  <li><b>无执行旁路</b>：重执行仍过三锁入口 + 白名单动作映射 + 真实回执落盘，与首次执行同判据。</li>
+</ol>
+
+<h2>三、一手行为实测（隔离 tmp_path，9 场景全对）</h2>
+<table>
+  <tr><th>场景</th><th>输入</th><th>实测结果</th></tr>
+  <tr><td>1 失效→重执行</td><td>失效 nonce + 已有成功回执</td><td><span class="tag t-ok">executed=True</span> 非 <code>ALREADY_EXECUTED</code>，回执 +1</td></tr>
+  <tr><td>2 未失效→幂等</td><td>未失效 nonce + 已有成功回执</td><td><code>ALREADY_EXECUTED</code>，回执不变（幂等逐字节未改）</td></tr>
+  <tr><td>3 否决优先</td><td>同时否决 + 失效</td><td><code>NONCE_REVOKED</code>，不重执行、不写回执</td></tr>
+  <tr><td>4 失效文件损坏</td><td>非法 JSON</td><td>默认空集合 → <code>ALREADY_EXECUTED</code></td></tr>
+  <tr><td>5 失效文件缺失</td><td>不存在</td><td>正常幂等，零副作用</td></tr>
+  <tr><td>6 三锁不符</td><td><code>broken=["body"]</code></td><td><code>CONSTITUTION_TAMPERED</code> 仍在最前（宪法优先）</td></tr>
+  <tr><td>7 空 nonce</td><td><code>nonce=""</code></td><td>历史兼容，走原路径执行</td></tr>
+  <tr><td>8 防伪造</td><td>执行全过程</td><td>失效文件未被 EXEC 侧创建/改写（写模式行 = 0）</td></tr>
+  <tr><td>9 生产盘</td><td>实测后</td><td>生产 exec_log 仍 1 行历史锚点，未污染</td></tr>
+</table>
+
+<h2>四、8 步 SOP 与双闸门验收</h2>
+<table>
+  <tr><th>步骤</th><th>结果</th></tr>
+  <tr><td>1 用户裁定</td><td>「追加方案B/C」「推B/C」（载体中断后文字重提确认）</td></tr>
+  <tr><td>2 边界定义</td><td>失效→可重执行；否决优先不破；仍过三锁+白名单+回执；Ambient 0 不进判定</td></tr>
+  <tr><td>3 通道设计</td><td>独立失效文件，EXEC 只读，来源/权限与否决分离</td></tr>
+  <tr><td>4 预注册先行</td><td><code>prereg_idempotency_reexec_20261201.json</code>：pre 锁 <code>a200fcec</code> / 探针 <code>bb531efb</code>；post 回填 <code>b8a24ac6</code></td></tr>
+  <tr><td>5 原子写</td><td>kernel 仅改幂等守卫一处 + 新增常量/读失效段；前序语义逐字节不动</td></tr>
+  <tr><td>6 双闸门</td><td><span class="tag t-ok">SYNC_PLAN_SAFE</span> + <span class="tag t-ok">LIVE_SELFCHECK_GREEN</span> 全绿（见下）</td></tr>
+  <tr><td>7 回滚声明</td><td>不可逆；止损不需改码（删除失效文件或置空 <code>invalidated_nonces</code>）</td></tr>
+  <tr><td>8 落账</td><td>§4S223 + 本报告</td></tr>
+</table>
+<table>
+  <tr><th>验收项</th><th>结果</th></tr>
+  <tr><td>全量 pytest</td><td><span class="tag t-ok">2355 全通过</span>（基线 2330 + 论证 8 + 方案A 8 + 本轮 9）</td></tr>
+  <tr><td>自检 / 盲区</td><td><code>LIVE_SELFCHECK_GREEN</code> 69=56+13；盲区 67/67/67 归零，ghost 0，违规 0</td></tr>
+  <tr><td>探针</td><td><code>IDEMPOTENCY_UNLOCK_READY</code> 8/8；五视图 <code>ARGUMENT_READY_NO_BYTE</code></td></tr>
+  <tr><td>测试</td><td>新增 <code>test_idempotency_reexec.py</code> 9/9；演进 <code>test_idempotency_unlock_view.py</code> 9/9；方案A <code>test_idempotency_unlock_wire.py</code> 8/8 回归</td></tr>
+  <tr><td>七件套 / 三锁 / KB / exec 锁</td><td>7/7 全等基线 + 三锁权威 OK + KB <code>0938b3df</code> + exec 锁零改</td></tr>
+  <tr><td>kernel SHA</td><td>接线后 <code>b8a24ac6</code> 对拍；pre 锁 <code>a200fcec</code> 保留证明预注册先行</td></tr>
+  <tr><td>敏感 / 出域</td><td>敏感 0 命中，零出域</td></tr>
+</table>
+
+<h2>五、探针与文件变更</h2>
+<p><code>svagent/idempotency_unlock_view.py</code> 同步演进，新增第五视图 <code>reexec_view</code>（失效通道取证：独立文件 / EXEC 只读 / 否决优先 / 幂等守卫跳过 / 白名单完整），<code>lock_kind</code> 从 <code>VETO_GATED_THRESHOLD_LOCK</code> 演进为 <code>VETO_GATED_REEXEC_ISOLATED</code>，预注册升级为三层锚点（论证前 → 方案A后 → 方案B/C后），<code>reexec_sha_matched</code> 成为当前判据。<code>decision</code> 与全部边界字段保持不变。</p>
+<table>
+  <tr><th>文件</th><th>变更</th></tr>
+  <tr><td><code>life_kernel/kernel.py</code></td><td>§4S223 失效→可重执行接线（常量 + 读失效段 + 幂等守卫）</td></tr>
+  <tr><td><code>prereg_idempotency_reexec_20261201.json</code></td><td>新增（pre <code>a200fcec</code> / post <code>b8a24ac6</code>）</td></tr>
+  <tr><td><code>svagent/idempotency_unlock_view.py</code></td><td>第五视图 + 三层锚点 + 检查项演进</td></tr>
+  <tr><td><code>svagent/__init__.py</code></td><td>注册 <code>idempotency_reexec</code> 懒加载入口</td></tr>
+  <tr><td><code>tests/test_idempotency_reexec.py</code></td><td>新增 9/9</td></tr>
+  <tr><td><code>tests/test_idempotency_unlock_view.py</code></td><td>演进 9/9</td></tr>
+  <tr><td><code>SESSION_HANDOFF.md</code></td><td>§4S223 落账</td></tr>
+</table>
+
+<div class="card okbox">
+  <b>诚实边界：</b>本轮接「失效 → 可重执行」（方案B/C），两信号严格隔离——否决 → 拒绝在前、失效 → 可重执行在后，<b>否决优先不破</b>；EXEC 侧不写失效文件防伪造；重执行仍过三锁 + 白名单 + 真实回执；Ambient 恒 0（非自发，仍由外部 runner 触发）；不进判定。verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<code>is_gate_verdict=False</code>、<code>enters_verdict=False</code>、不进判定，Ambient 恒 0，不自封 L5，用户保留删仓/否决权。
+</div>
+
+<div class="card warnbox">
+  <b>回滚声明（SOP 步 7）：</b>失效 → 可重执行是本链路<b>首次扩大执行面</b>的不可逆判定语义变更；回滚不可行，只能<b>反向再基线</b>——恢复预注册 <code>locked_pre_sha256</code> 中的 kernel 字节 <code>a200fcec</code> 并同步探针/测试/账本。<b>止损不需改码</b>：删除 <code>takeover_invalidation.json</code> 或置空 <code>invalidated_nonces</code> 即可立即停用重执行通道。历史锚点保留于 §4S221 / §4S222 与对应 HTML 报告。
+</div>
+
+<div class="foot">
+  报告文件：IDEMPOTENCY_REEXEC_WIRED_20261201.html ｜ 一手来源：本仓 life_kernel/kernel.py（§4S223 失效通道）+ 隔离行为实测 9 场景 ｜ 预注册 prereg_idempotency_reexec_20261201.json（pre 锁 a200fcec / post 锁 b8a24ac6）｜ 落账 §4S223 ｜ 本研究扩大执行面但守全基线零漂移、不进判定、零出域、Ambient=0 ｜ 敏感扫描 0 命中 ｜ 本轮改动尚未 Git Data API 同步远端，推送待用户另行授权。
+</div>
+
+</div>
+</body>
+</html>

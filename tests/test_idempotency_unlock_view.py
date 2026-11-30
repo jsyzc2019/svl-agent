@@ -13,6 +13,7 @@ from svagent.idempotency_unlock_view import (
     lock_direction_view,
     live_regression,
     nonce_format_view,
+    reexec_view,
     unlock_path_view,
     unlock_sop,
 )
@@ -35,15 +36,17 @@ def _boundary_ok(x: dict) -> bool:
     )
 
 
-def test_kernel_wire_sha_matched():
-    """接线后 kernel SHA == 新预注册 locked_post_wire_sha256；旧论证锁 SHA 仍是历史锚点。"""
+def test_kernel_reexec_sha_matched():
+    """方案B/C接线后 kernel SHA == reexec 预注册 locked_post_wire_sha256；前两层锁为历史锚点。"""
     wire = json.load(open(os.path.join(_ROOT, "prereg_idempotency_unlock_wire_20261201.json"), encoding="utf-8"))
     arg = json.load(open(os.path.join(_ROOT, "prereg_idempotency_unlock_20261130.json"), encoding="utf-8"))
+    reexec = json.load(open(os.path.join(_ROOT, "prereg_idempotency_reexec_20261201.json"), encoding="utf-8"))
     current = hashlib.sha256(open(_KERNEL, "rb").read()).hexdigest()
-    assert current == wire["locked_post_wire_sha256"]["life_kernel/kernel.py"]
-    # 论证阶段锁的 SHA 与接线后不同（证明接线确实发生，历史锚点可追溯）
+    assert current == reexec["locked_post_wire_sha256"]["life_kernel/kernel.py"]
+    # 前两阶段锁的 SHA 与当前不同（证明两次接线确实发生，历史锚点可追溯）
     assert arg["locked_pre_sha256"]["life_kernel/kernel.py"] != current
-    assert wire["locked_pre_sha256"]["life_kernel/kernel.py"] == arg["locked_pre_sha256"]["life_kernel/kernel.py"]
+    assert wire["locked_post_wire_sha256"]["life_kernel/kernel.py"] != current
+    assert reexec["locked_pre_sha256"]["life_kernel/kernel.py"] == wire["locked_post_wire_sha256"]["life_kernel/kernel.py"]
 
 
 def test_lock_direction_veto_gated():
@@ -54,7 +57,9 @@ def test_lock_direction_veto_gated():
     assert v["reads_executed_false"] is False  # 仍不读 executed=False 重放
     assert v["has_veto_gate"] is True
     assert v["veto_only_reject"] is True
-    assert v["lock_kind"] == "VETO_GATED_THRESHOLD_LOCK"
+    assert v["has_reexec_guard"] is True
+    assert v["reads_invalidation_file"] is True
+    assert v["lock_kind"] == "VETO_GATED_REEXEC_ISOLATED"
     assert _boundary_ok(v)
 
 
@@ -87,9 +92,22 @@ def test_unlock_sop_not_executed():
     assert _boundary_ok(v)
 
 
+def test_reexec_channel_isolated():
+    v = reexec_view()
+    assert v["has_invalidation_const"] is True
+    assert v["separate_from_veto_policy"] is True
+    assert v["exec_side_readonly"] is True
+    assert v["idempotency_guard_skips_invalidated"] is True
+    assert v["veto_precedes_reexec"] is True
+    assert v["defaults_empty_on_error"] is True
+    assert v["whitelist_intact"] is True
+    assert v["wiring_semantic"] == "VETO_REJECT_REEXEC_ISOLATED"
+    assert _boundary_ok(v)
+
+
 def test_all_views_boundary_fields():
     v = all_views()
-    assert set(v) == {"lock_direction", "unlock_path", "nonce_format", "unlock_sop"}
+    assert set(v) == {"lock_direction", "unlock_path", "nonce_format", "reexec", "unlock_sop"}
     assert all(_boundary_ok(x) for x in v.values())
 
 

@@ -111,6 +111,9 @@ CURIOSITY_BASE = 0.3
 EXTERNAL_ATTENTION_CAP = 0.2          # 硬上限 < CURIOSITY_BASE(0.3) → ATTEND_EXTERNAL 永不成为最高紧迫度
 TRUSTED_SOURCE_TIERS = {"human_operator"}  # 仅授权来源可驱动;external_agent_unverified 默认不可驱动
 EXTERNAL_ATTENTION_POLICY = "external_attention_policy.json"  # 可撤销策略(同目录派生,含 enabled/revoked_nonces/max_urgency)
+# §4S223 方案B/C『失效→可重执行』：独立失效文件(与否决策略来源/权限分离,同目录派生)。
+# 只由用户/受控外部写、EXEC侧只读不写(执行者不能自标失效触发重放);字段 invalidated_nonces:[nonce,...]。
+TAKEOVER_INVALIDATION = "takeover_invalidation.json"
 # §4S59 "无聊找事"：restless 空闲驱力（真实心跳间隔代理，非主观感受；想要非必须）
 RESTLESS_IDLE_HOURS = 1.0        # 距上次心跳超过此闲时阈值才起算
 RESTLESS_RISING_PER_HOUR = 0.04  # 每多闲 1h urgency 增量
@@ -6032,7 +6035,21 @@ def execute_takeover(now=None, woken_by=None, runner_meta=None, log_path=None, r
     # §4S212 D1 幂等去重：同 nonce 若已有成功回执，不重复执行（审计 SRE P1）。
     # 纯只读扫描 exec_log；空 nonce(历史数据兼容)或无 exec_log 走原路径零改变。
     pending_nonce = str(pending.get("nonce", ""))
-    if pending_nonce and os.path.exists(exec_log):
+    # §4S223 方案B/C『失效→可重执行』：独立失效文件 invalidated_nonces。
+    # EXEC侧只读不写(执行者不能自标失效触发重放)；文件不存在/损坏=默认空集合(零副作用)。
+    # 非空守卫与否决同口径，空 nonce 历史兼容不触发。否决早退在前→同时命中仍 NONCE_REVOKED。
+    invalidated_nonces = set()
+    inval_path = (_sibling(log_path, TAKEOVER_INVALIDATION) if log_path
+                  else os.path.join(DATA, TAKEOVER_INVALIDATION))
+    if pending_nonce and os.path.exists(inval_path):
+        try:
+            invalidated_nonces = {str(x) for x in
+                                  json.load(open(inval_path, encoding="utf-8")).get("invalidated_nonces", [])}
+        except (OSError, ValueError):
+            invalidated_nonces = set()
+    # 被标失效的 nonce 跳过幂等去重→走原白名单+三锁+真实回执路径重执行一次(方案B/C)；
+    # 未被标失效的 nonce 仍 ALREADY_EXECUTED 逐字节不变(方案A既有语义)。
+    if pending_nonce and os.path.exists(exec_log) and pending_nonce not in invalidated_nonces:
         already_executed = False
         with open(exec_log, encoding="utf-8") as f:
             for line in f:

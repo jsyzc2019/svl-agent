@@ -251,6 +251,14 @@ _LAZY: dict[str, tuple[str, str]] = {
     "p3_selfcheck_flag": ("svagent.p3_readiness", "selfcheck_flag_view"),
     "p3_rebaseline_sop": ("svagent.p3_readiness", "rebaseline_sop"),
     "p3_readiness_live_regression": ("svagent.p3_readiness", "live_regression"),
+    # §4S221 Takeover 幂等锁『解锁方向』只读论证（承接 BRAIN_CODE_MECHANISM_BORROW 末节，不动字节/判定权）
+    "idempotency_lock_direction": ("svagent.idempotency_unlock_view", "lock_direction_view"),
+    "idempotency_unlock_path": ("svagent.idempotency_unlock_view", "unlock_path_view"),
+    "idempotency_nonce_format": ("svagent.idempotency_unlock_view", "nonce_format_view"),
+    # §4S223 方案B/C 失效→可重执行通道取证（第五视图，只读不进判定）
+    "idempotency_reexec": ("svagent.idempotency_unlock_view", "reexec_view"),
+    "idempotency_unlock_sop": ("svagent.idempotency_unlock_view", "unlock_sop"),
+    "idempotency_unlock_live_regression": ("svagent.idempotency_unlock_view", "live_regression"),
     # §4S218 P4 架构层受控骨架（只读依赖图/门禁视图/外部探针，不进判定）
     "gate_registry": ("svagent.audit_restructure", "gate_registry"),
     "kernel_dependency_map": ("svagent.audit_restructure", "kernel_dependency_map"),
