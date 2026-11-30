@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# [已弃用 / 危险] 此脚本用 `git add -A` + `git push` 全量推送本地快照，切勿用于日常同步。
+# 原因：本仓工作区为 tarball 快照，life_kernel/data/*.jsonl 是 runner 独占台账；
+# 全量推送会把本地旧快照的台账写回，覆盖 runner 并发写入——即 §4S171 取证的"写后丢失"病根。
+# 正确同步：Git Data API 以远端 HEAD full tree 为 base_tree 增量提交，待推清单排除 runner
+# 台账，PATCH ref 前调 check_sync_plan_guard 断言 SYNC_PLAN_SAFE（详见 SESSION_HANDOFF.md §4S171–§4S175）。
+# 此脚本仅留极端兜底；如必须用，先确认本地台账与远端一致，否则会复发覆盖 bug。
 # GitHub 推送兜底脚本：token 从环境变量读（仅内存），不落盘、不打印、不入 git 历史。
 # 用法：GITHUB_TOKEN=<PAT> bash tools/push_with_token.sh "<commit message>"
 # 前提：本工作区为 tarball 快照（无 .git），脚本临时 git init 后推送。
