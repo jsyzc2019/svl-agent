@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>安全档推进实证报告 §4S214</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--bd:#30363d;--fg:#e6edf3;--mut:#8b949e;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--red:#f85149}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:32px}
+.wrap{max-width:1080px;margin:0 auto}h1{font-size:26px;border-bottom:2px solid var(--acc);padding-bottom:12px}h2{font-size:19px;color:var(--acc);margin-top:34px}h3{font-size:16px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:18px 22px;margin:14px 0}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.red{color:var(--red)}.mut{color:var(--mut)}
+code{background:#21262d;padding:2px 6px;border-radius:4px;font-size:13px;color:#79c0ff}
+table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;font-size:14px}th{background:#21262d;color:var(--acc)}
+.badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;margin-right:6px}
+.b-ok{background:#1b3a24;color:var(--ok)}.b-prop{background:#3a2e1b;color:var(--warn)}.b-note{background:#1b2a3a;color:var(--acc)}
+blockquote{border-left:3px solid var(--acc);margin:12px 0;padding:6px 16px;color:var(--mut);background:#11161c}
+ul{margin:8px 0 8px 22px}li{margin:4px 0}.kv{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>安全档推进实证报告 · §4S214</h1>
+<p class="mut">2026-11-30 · 授权链：用户 15:27「授权你推」→ 15:29 勾选「安全档全推」（明确排除 KB 再基线 / 自检 flag 改 RED / 真相源统一三项动字节提案）</p>
+
+<div class="card">
+<h3 style="margin-top:0">价值边界（未越）</h3>
+<p>断臂求生只断外围不断核心。本轮推进严格限定在<strong>不改七件套 / 权威态字节、可回滚</strong>的边界内：</p>
+<ul>
+<li>七件套 7 数据文件字节 <span class="ok">全零改</span>；宪法三锁 <code>fe56291b</code>/<code>425e4c64</code>/<code>4c3ab311</code> 字节 <span class="ok">全零改</span>；KB <code>0938b3df</code> 字节 <span class="ok">零改</span>。</li>
+<li>verdict 恒 <code>GAP_INCONCLUSIVE</code> / <code>consumed=False</code> / <code>is_gate_verdict=False</code> / 不进判定；Ambient 恒 0；不自封 L5；用户保留删仓 / 否决权。</li>
+<li>预注册 <code>prereg_safe_tier_20261130.json</code> 实现前锁存 <code>ddd7c0c7…</code>，事后复核未变。</li>
+</ul>
+</div>
+
+<h2>一、五项推进总览</h2>
+<table>
+<tr><th>项</th><th>处置</th><th>本轮动作</th><th>字节影响</th></tr>
+<tr><td>S1 sync 唯一通道</td><td><span class="badge b-ok">已实施</span></td><td>push_with_token.sh 加运行时硬阻断，默认拒绝，显式 opt-in 才放行</td><td class="ok">零核心字节</td></tr>
+<tr><td>S2 预注册外部锚</td><td><span class="badge b-ok">已实施</span></td><td>新增只读完整性守卫，44 锁全绿；诚实标注≠外部时间锚</td><td class="ok">零核心字节</td></tr>
+<tr><td>S3 类脑术语</td><td><span class="badge b-note">论证+对照</span></td><td>一手核实全为文献引用，产溯源对照表，不改引用文本</td><td class="ok">零核心字节</td></tr>
+<tr><td>S4 拆 kernel / 台账迁出</td><td><span class="badge b-prop">受控长期</span></td><td>量化依赖面列路线，本轮不实施破坏性重构</td><td class="ok">零代码结构改动</td></tr>
+<tr><td>S5 真相源统一</td><td><span class="badge b-prop">提案维持</span></td><td>单一数据源 + 再基线提案，不改权威态字节</td><td class="ok">零字节改动</td></tr>
+</table>
+
+<h2>二、S1 · sync 唯一通道（代码强制）</h2>
+<div class="card">
+<p><strong>问题本质</strong>：§4S186 已给 <code>push_with_token.sh</code> 加"[已弃用/危险]"注释，§4S188 已建立 <code>sync_via_api.py</code> 双闸门常驻工具——但脚本本身<strong>仍可直接执行</strong>，全量 <code>git add -A</code> 会复发 §4S171 取证的台账覆盖 bug。文档纪律 ≠ 代码强制。</p>
+<p><strong>推进</strong>：在脚本 <code>set -euo pipefail</code> 之后加前置门禁：</p>
+<pre><code>if [[ "${ALLOW_LEGACY_FULL_PUSH:-}" != "1" ]]; then
+  echo "REFUSED: ... 已弃用 ..." &gt;&amp;2
+  echo "唯一同步通道：python3 tools/sync_via_api.py ..." &gt;&amp;2
+  exit 3
+fi</code></pre>
+<ul>
+<li>默认（无 opt-in）：<span class="ok">REFUSED exit 3</span>，停在 token 检查之前，绝不进入 push。</li>
+<li><code>ALLOW_LEGACY_FULL_PUSH=1</code>：放行到原路径，是承认风险的故意动作，非默认便利。</li>
+<li>不删脚本、不改推送功能本体——删除本段即可回滚，保留极端兜底。</li>
+<li>SHA <code>2ce631e5→a24958b1</code>；<code>bash -n</code> 语法有效；敏感前缀 0 命中。</li>
+</ul>
+<p class="kv">价值：把"唯一同步通道"从"靠人每次写对"升级为"代码默认拒绝"，同时不牺牲极端兜底能力。</p>
+</div>
+
+<h2>三、S2 · 预注册完整性守卫（含一次一手纠错）</h2>
+<div class="card">
+<p><strong>一手取证中的关键纠错</strong>：初版守卫用<strong>文件原始字节哈希</strong>扫 44 个锁，报出 5 个 DRIFT + 16 个缺源。若直接采信将是一次<strong>假警报</strong>。逐一回源后确认：</p>
+<ul>
+<li>44 个锁分两种命名：<code>*.sha256</code>（28 个，正文多为"哈希 + 源文件名"）与 <code>*.json.sha256</code>；源文件须从<strong>锁文件第二列</strong>读取，不能靠推断后缀。</li>
+<li>哈希口径有<strong>三种</strong>：① 原始字节 raw；② <code>JSON 规范化</code>（<code>pop("sha256")</code> + <code>json.dumps(sort_keys=True)</code>，如 <code>prereg_affect_budget</code>，其测试 test_01 即用此口径，56/56 全绿证明确为有效锁）；③ <strong>12 位前缀</strong>（<code>prereg_audit_remediation</code> 存 <code>2e4f8351bc89</code>，等于 raw 值前 12 位）。</li>
+<li>5 个"漂移"按规范化口径重算 <span class="ok">全部匹配</span>——是口径误报，不是预注册被篡改。这个纠错本身证明：一手核对比采信专家报告更可靠。</li>
+</ul>
+<p><strong>推进</strong>：新增 <code>svagent/prereg_integrity.py</code> 只读守卫——对每个锁依次尝试三种口径，判据为"声明值 == 实算值[:len(声明)]"，任一匹配即 OK。</p>
+<ul>
+<li>真实 44 锁：<span class="ok">total=44 / ok=44 / drift=0 / missing=0 / flag=PREREG_INTEGRITY_OK</span>。</li>
+<li>负向测试：篡改源文件→DRIFT 检出；缺源→missing 检出；三种口径各有正例覆盖。</li>
+<li><code>tests/test_safe_tier.py</code> 8 项测试全绿（S1 三项 + S2 五项）。</li>
+</ul>
+<blockquote><strong>诚实边界</strong>：本守卫只证"当前锁声明与源文件一致"，<strong>不是外部时间锚</strong>——无第三方时间戳，无法自证预注册先于实现、未事后调参。外部锚本质属单仓离线不可自证的命题，因此"预注册外部锚"只推进到"内部完整性守卫 + 明确边界"，不伪造外部证明。</blockquote>
+</div>
+
+<h2>四、S3 · 类脑术语溯源（名实核查）</h2>
+<div class="card">
+<p>审计曾指"类脑名实不符、术语命中 0"。一手逐条核实命中 14 处，分布：</p>
+<table>
+<tr><th>文件</th><th>命中</th><th>语境</th></tr>
+<tr><td>commentary.md</td><td>4</td><td>§68 记忆生命周期谱系（引 S02 互补学习理论、Claude Dreams 第三方术语借用）</td></tr>
+<tr><td>READING_LIBRARY.md</td><td>4</td><td>"类脑运行机制理论与实验"阅读清单（GNWT / CLS 等论文，标"提案态"）</td></tr>
+<tr><td>SURVEY_COLLECTION_INDEX.md</td><td>3</td><td>综述索引（可塑性-稳定性张力、类脑智能综述，标"未回源"）</td></tr>
+<tr><td>REPOSITORY_MAP.md / VERIFICATION_DISCIPLINE / memory_curation.py</td><td>各 1</td><td>文献引用与理论对照</td></tr>
+</table>
+<p><strong>结论</strong>：全部命中均为<strong>带出处的文献引用 / 阅读笔记</strong>，非系统自述能力。正则检测"本系统/我已/我们 + 实现/具备 + 类脑词"的裸能力声称 <span class="ok">0 处</span>。所谓"名实不符"实为<strong>引用语境被误读为能力声称</strong>——强行改成功能命名反而会破坏溯源链。处置：产溯源对照表记录口径，<strong>不改任何引用文本</strong>。</p>
+</div>
+
+<h2>五、S4 · 拆 kernel / 台账迁出（受控长期，不实施）</h2>
+<div class="card">
+<p>量化依赖面（一手实测）：</p>
+<table>
+<tr><th>指标</th><th>实测</th><th>含义</th></tr>
+<tr><td>kernel.py 行数</td><td>8191</td><td>单体大文件，拆分工程量大</td></tr>
+<tr><td>函数定义数</td><td>124</td><td>probe 无 <code>@register_probe</code> 装饰器（0 个），缺现成注册边界</td></tr>
+<tr><td>台账路径常量</td><td>13</td><td>kernel 内 <code>jsonl</code> 引用 74 处</td></tr>
+<tr><td>data 目录 jsonl</td><td>20 个</td><td>台账与代码强耦合，迁出需逐处改</td></tr>
+</table>
+<p><strong>结论</strong>：拆 kernel 与台账迁出 git 属"大脑级"结构变更，破坏性大、易断确证链路。无现成 probe 注册机制意味着要新建边界定义——这是专门的架构项目，不在安全档实施。列<strong>受控长期路线</strong>：先建 <code>@register_probe</code> 注册边界 → 39 probe 叶函数分批评 → 台账迁 append-only 对象存储 → 每步配双闸门核验。本轮零代码结构改动。</p>
+</div>
+
+<h2>六、S5 · 真相源统一（提案维持）</h2>
+<div class="card">
+<p><code>authoritative_state.json</code> 的 <code>round=§4ij</code> 与账本已推进至 §4S214 形成分裂，但该文件属<strong>七件套之一</strong>（sha256 <code>5f7a2584…</code>），改字节即断核心不变量。用户勾选已明确排除此项动字节。维持提案：单一数据源（权威态为唯一真值，账本为审计流水）+ 再基线迁移路径，待专门裁定。本轮字节 <span class="ok">零改</span>。</p>
+</div>
+
+<h2>七、验收汇总</h2>
+<div class="card">
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>全量测试</td><td class="ok">2303 / 0 failures / 0 errors（基线 2295 + 新增 8）/ 92.9s</td></tr>
+<tr><td>安全档专项</td><td class="ok">8 / 8 通过</td></tr>
+<tr><td>机制自检</td><td class="ok">LIVE_SELFCHECK_GREEN，63 = 56 PASS + 7 NO_CONTRACT，边界违规 0</td></tr>
+<tr><td>预注册完整性</td><td class="ok">44 / 44 全 OK，drift 0 / missing 0</td></tr>
+<tr><td>七件套 / 宪法三锁 / KB</td><td class="ok">字节全零漂移</td></tr>
+<tr><td>预注册 SHA</td><td class="ok"><code>ddd7c0c7</code> 实现前锁存、事后未变</td></tr>
+<tr><td>敏感扫描 / 出域</td><td class="ok">0 命中 / 零出域</td></tr>
+</table>
+</div>
+
+<h2>八、未伪造推进的部分</h2>
+<div class="card">
+<ul>
+<li><span class="badge b-prop">提案维持</span>KB 再基线（改 <code>0938b3df</code> 字节 + 七件套重基线）、自检 flag 改 RED（agent 进判定权边界）、真相源统一（改权威态字节）——三项按用户勾选<strong>未动</strong>。</li>
+<li><span class="badge b-note">边界标注</span>S2 守卫是内部完整性检查，非外部时间锚；无法自证预注册先于实现。</li>
+<li><span class="badge b-note">兜底保留</span>S1 opt-in 后仍可全量推送——是显式保留的极端兜底，非消除风险。</li>
+</ul>
+<p class="kv">verdict 恒 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False / 不进判定；Ambient 恒 0；不自封 L5；用户保留删仓 / 否决权。</p>
+</div>
+
+</div>
+</body>
+</html>

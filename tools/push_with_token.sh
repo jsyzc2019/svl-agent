@@ -10,6 +10,18 @@
 # 前提：本工作区为 tarball 快照（无 .git），脚本临时 git init 后推送。
 set -euo pipefail
 
+# [§4S214 / 安全档 S1] 运行时硬阻断：本脚本为已弃用兜底，默认拒绝执行。
+# 唯一受支持的同步通道是 tools/sync_via_api.py（Git Data API 增量提交 + 双闸门），
+# 见 §4S186/§4S188。仅当显式设置 ALLOW_LEGACY_FULL_PUSH=1 时才放行——
+# opt-in 是承认风险的故意动作，不是默认便利；不设/设其他值一律 REFUSED。
+# 此门禁为纯前置守卫，不改下方推送功能本体，删除本段即可回滚。
+if [[ "${ALLOW_LEGACY_FULL_PUSH:-}" != "1" ]]; then
+  echo "REFUSED: tools/push_with_token.sh 已弃用（全量推送会复发台账覆盖 bug，§4S171/§4S186）。" >&2
+  echo "唯一同步通道：python3 tools/sync_via_api.py --files <清单> --token-file <path> --require-selfcheck" >&2
+  echo "如确需极端兜底，显式设置 ALLOW_LEGACY_FULL_PUSH=1 并先确认本地台账与远端一致。" >&2
+  exit 3
+fi
+
 if [[ -z "${GITHUB_TOKEN:-}" ]]; then
   echo "ERROR: 需先注入 GITHUB_TOKEN（仅内存，不落盘）；无 token 不推送、不伪造。" >&2
   exit 2
