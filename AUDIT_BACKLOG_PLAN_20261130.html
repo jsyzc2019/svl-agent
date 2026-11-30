@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>审计意见遗留事项分阶段推进计划 §4S216</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--bd:#30363d;--fg:#e6edf3;--mut:#8b949e;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--red:#f85149;--purple:#bc8cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:32px}
+.wrap{max-width:1120px;margin:0 auto}h1{font-size:26px;border-bottom:2px solid var(--acc);padding-bottom:12px}h2{font-size:20px;color:var(--acc);margin-top:36px}h3{font-size:16px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px 20px;margin:14px 0}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.red{color:var(--red)}.mut{color:var(--mut)}.acc{color:var(--acc)}.purple{color:var(--purple)}
+code{background:#21262d;padding:2px 6px;border-radius:4px;font-size:13px;color:#79c0ff}
+table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid var(--bd);padding:7px 9px;text-align:left;font-size:13.5px;vertical-align:top}th{background:#21262d;color:var(--acc)}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11.5px;font-weight:600;margin-right:5px}
+.b-done{background:#1b3a24;color:var(--ok)}.b-now{background:#1b2a3a;color:var(--acc)}.b-next{background:#3a2e1b;color:var(--warn)}.b-need{background:#3a1b28;color:var(--red)}.b-long{background:#2d1b3a;color:var(--purple)}
+blockquote{border-left:3px solid var(--acc);margin:12px 0;padding:6px 16px;color:var(--mut);background:#11161c}
+ul{margin:8px 0 8px 22px}li{margin:4px 0}.small{font-size:12.5px;color:var(--mut)}
+.phase{border-left:4px solid var(--acc);padding-left:16px;margin:20px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>审计意见遗留事项 · 分阶段推进计划 · §4S216</h1>
+<p class="mut">2026-11-30 · 授权：用户 18:53「审计意见遗留事项，建议制定计划，按照<strong>先易后难、先框架后做实</strong>的原则，授权你分阶段推进」</p>
+
+<div class="card">
+<h3 style="margin-top:0">原则与价值边界</h3>
+<ul>
+<li><strong>先易后难</strong>：框架层 → 易项层 → 做实层 → 架构层，按回滚成本与裁定依赖递增排序。</li>
+<li><strong>先框架后做实</strong>：先建单一数据源、总账状态机等骨架（值零改、可回滚），再谈再基线等动字节的"做实"。</li>
+<li><strong>断臂求生只断外围不断核心</strong>：授权打开的是推进门槛，没打开"核心不变量不可断"根基——七件套/宪法三锁/KB 字节在动字节项获专门裁定前一律零改。</li>
+<li>verdict 恒 <code>GAP_INCONCLUSIVE</code> / <code>consumed=False</code> / <code>is_gate_verdict=False</code> / 不进判定；Ambient 恒 0；不自封 L5；用户保留删仓/否决权。</li>
+</ul>
+</div>
+
+<h2>一、遗留事项全景（一手对照原始审计路线图 20 项）</h2>
+<div class="card">
+<p>原始审计路线图 20 项，逐项回源核对当前状态：<span class="ok">立即 7 项全部已落地</span>（部分以等价形式）；30 天/长期共 13 项中 <span class="ok">4 项已落地</span>、<span class="acc">1 项本轮落地</span>、其余 <span class="warn">15 项遗留</span>编入四阶段。</p>
+<table>
+<tr><th>已落地（不重复）</th><th>证据</th></tr>
+<tr><td>立即 1–5：e2e 四态判据 / 加密损拒写 / 同步守卫行级+子目录 / workflow 加固 / enforce_chain 标记</td><td>brain_e2e `_classify_effect`；kernel `POLICY_CORRUPTED`；crosscheck `_content_lines`；circadian_beat concurrency+重试；forensic_gates `chain_enforcement=DISABLED`</td></tr>
+<tr><td>立即 6–7：三锁入口 / exec SHA（等价强化）</td><td>`verify_three_locks()` 结构化停机（强于裸 exit，保证据链）；`EXEC_SCRIPT_LOCKS` + `SCRIPT_SHA_MISMATCH`</td></tr>
+<tr><td>30 天：KB 严口径 / 诚实字段真实测量 / 预注册守卫 / sync 唯一通道</td><td>`corroborated_strict` 双口径；`verdict_unchanged_measured`+`_ambient_daemon_probe`；`prereg_integrity.py` 44/44；push_with_token.sh 运行时硬阻断</td></tr>
+</table>
+</div>
+
+<h2>二、四阶段推进路线</h2>
+
+<div class="phase">
+<h3><span class="badge b-done">P1 · 框架期</span>先建骨架，值零改、可回滚 <span class="small">（本轮已完成 1/2）</span></h3>
+<table>
+<tr><th>#</th><th>事项</th><th>动作</th><th>状态</th></tr>
+<tr><td>1</td><td>七件套基线单一数据源 <code>baselines.json</code></td><td>kernel 4 处字典改从单一源 loader 读，值逐字不变；测试保留独立硬编码交叉验证</td><td><span class="badge b-done">本轮完成</span></td></tr>
+<tr><td>2</td><td>审计遗留事项总账状态机</td><td>建机器可读的 backlog 清单（状态/阶段/依赖/裁定需求），供后续阶段机械推进</td><td><span class="badge b-next">下阶段</span></td></tr>
+</table>
+</div>
+
+<div class="phase">
+<h3><span class="badge b-next">P2 · 易项期</span>纯防御、不改字节、正常路径零改变</h3>
+<table>
+<tr><th>#</th><th>事项</th><th>动作</th><th>验收</th></tr>
+<tr><td>3</td><td>KB evolution 去重</td><td>写入前加 <code>(source_id, kb_sha)</code> 唯一键；重复的 proposal 不追加；<code>record=True</code> 默认保留但去重后就位</td><td>负向注入重复提案→不增行；正常路径零改变</td></tr>
+<tr><td>4</td><td>"内源生物钟"措辞</td><td>kernel 2 处（line 91/2649）改为功能命名"昼夜节律相位（读真实时钟的调度计算）"，保留 FEP 理论引用语境</td><td>不改判定语义；注释/文档表述与代码事实一致</td></tr>
+<tr><td>5</td><td>两套记分牌显式化</td><td>把散落在各报告的"机制可运行 ≠ 能力有效（KB-RSI07 折价）"收敛为统一字段 <code>mechanism_green</code> / <code>capability_effective</code>，禁止前者代后者</td><td>handoff 模板更新；无能力吹嘘残留</td></tr>
+</table>
+</div>
+
+<div class="phase">
+<h3><span class="badge b-need">P3 · 做实期</span>需逐项论证 + 用户裁定，动字节/判定权</h3>
+<table>
+<tr><th>#</th><th>事项</th><th>为何需裁定</th><th>建议路径</th></tr>
+<tr><td>6</td><td>KB 佐证率重算再基线</td><td>改 KB <code>0938b3df</code> 字节即断七件套</td><td>先完成 P1 单一源 + P2 去重 → 提再基线流程（签名+handoff）→ 用户裁定后一次性重基线</td></tr>
+<tr><td>7</td><td>真相源 <code>round</code> 统一</td><td><code>authoritative_state.json</code> 属七件套，<code>round=§4ij</code> 与账本分裂</td><td>单一数据源方案 + 迁移提案，裁定后随再基线一并做</td></tr>
+<tr><td>8</td><td>自检 flag 改 RED</td><td>agent 进入判定权边界；当前 7 项 <code>NO_CONTRACT</code> 是诚实标注而非失败</td><td>属判定权，用户单独裁定；不擅自翻 RED</td></tr>
+<tr><td>9</td><td>七件套再基线流程</td><td>改基线值=改判定基准，须签名+handoff 记录</td><td>随 <code>baselines.json</code> 框架落地流程文档，裁定后执行</td></tr>
+</table>
+<blockquote>P3 四项全部<strong>维持提案、本轮不动</strong>——授权推进不等于授权断核心；每项都需单独论证并经用户裁定。</blockquote>
+</div>
+
+<div class="phase">
+<h3><span class="badge b-long">P4 · 架构期</span>受控长期，不破坏确证链路</h3>
+<table>
+<tr><th>#</th><th>事项</th><th>量化依赖面</th><th>受控路线</th></tr>
+<tr><td>10</td><td>拆 kernel.py</td><td>8191 行 / 124 函数 / 0 个 register_probe</td><td>先建 <code>@register_probe</code> 注册边界 → 39 probe 叶函数分批迁 → 每步双闸门核验</td></tr>
+<tr><td>11</td><td>台账迁出 git</td><td>20 个 jsonl / kernel 74 处引用</td><td>append-only 对象存储 + 每日快照 + content hash 链，git 只存代码</td></tr>
+<tr><td>12</td><td>门禁收敛</td><td>10 个 forensic_gates_ext + 65 个 audit engine</td><td>参数化 <code>ForensicSpec</code> + 配置驱动；抽 <code>audit_kit.py</code> 公共骨架</td></tr>
+<tr><td>13</td><td>外部独立 monitor</td><td>当前自检为仓内自证</td><td>公开仓 + 匿名 API 每小时比对三锁/workflow 哈希，漂移外部通知</td></tr>
+<tr><td>14</td><td>外部基准与对抗样本</td><td>现有 tampered 样本均由判据作者构造</td><td>引入第三方基准与外部构造反例，破共同盲区</td></tr>
+<tr><td>15</td><td>目录结构分离</td><td>根目录混杂代码/证据/报告</td><td><code>src/</code> + <code>evidence/</code>（不可变）+ <code>reports/</code>（可再生）</td></tr>
+</table>
+<blockquote>P4 属"大脑级"结构变更，破坏性大；每项启动前须独立论证与专项授权，不在常规阶段推进。</blockquote>
+</div>
+
+<h2>三、P1-1 实施实证（基线单一数据源）</h2>
+<div class="card">
+<ul>
+<li><strong>问题</strong>：七件套 7 个基线前缀硬编码在 kernel 4 处字典（原 6982/7172/7326/8087 行）+ 十余测试文件，改一处易漏其余——正是"再基线流程"的前置障碍。</li>
+<li><strong>动作</strong>：新增 <code>life_kernel/baselines.json</code> 作单一数据源；kernel 加只读 loader（缺文件/键集合错/值非法一律 <code>BASELINES_MALFORMED</code>，不静默回退）；4 处字典改走 loader，值逐字保持 <code>5f7a2584</code> 等 7 个前缀不变；3 处文档字符串历史锚点按预注册不改。</li>
+<li><strong>关键适配</strong>：<code>recovery_chain_probe</code> 原用源码文本扫描 7 键名判覆盖，改 loader 后扫描不到而转 GAP——升级为"内联键名 OR loader 调用且 baselines.json 7 键齐全"的等价覆盖，<strong>不放宽判据</strong>（仍要求 7 键真实存在）。探针恢复 9/9。</li>
+<li><strong>测试保留</strong>：十余测试文件的硬编码<strong>故意不改为 import baselines</strong>——它们是独立交叉验证，若改为读同一源就成"自证"，反而丢失校验价值。</li>
+</ul>
+<p class="small">预注册 <code>6b22fbef…</code> 实现前锁存、事后未变；kernel SHA <code>56e37257→4842dcb7</code>；<code>_load_seven_baseline()</code> 调用 4 处；无硬编码字典残留。</p>
+</div>
+
+<h2>四、验收汇总</h2>
+<div class="card">
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>全量测试</td><td class="ok">2309 / 0 failures / 0 errors（基线 2303 + 新增 6）/ 79.4s</td></tr>
+<tr><td>基线专项 / 受影响组</td><td class="ok">6/6；recovery_chain + cloud_recovery + veto_boundary 全绿</td></tr>
+<tr><td>e2e 真跑</td><td class="ok">BRAIN_E2E_GREEN 14/14，verdict / seven 字段零改变</td></tr>
+<tr><td>三探针</td><td class="ok">RECOVERY_CHAIN_READY 9/9（适配后恢复）</td></tr>
+<tr><td>机制自检</td><td class="ok">LIVE_SELFCHECK_GREEN，63 = 56 PASS + 7 NO_CONTRACT，边界违规 0</td></tr>
+<tr><td>七件套 / 宪法三锁 / KB</td><td class="ok">字节全零漂移（7/7 + fe56291b/425e4c64/4c3ab311 + 0938b3df）</td></tr>
+<tr><td>预注册 / 敏感</td><td class="ok"><code>6b22fbef</code> 实现前锁存事后未变 / 敏感 0 命中 / 零出域</td></tr>
+</table>
+</div>
+
+<h2>五、诚实边界与后续</h2>
+<div class="card">
+<ul>
+<li><span class="badge b-need">裁定未动</span>P3 四项（KB 再基线 / 真相源统一 / 自检 flag RED / 再基线流程）全部维持提案，本轮未动字节、未翻判定。</li>
+<li><span class="badge b-long">受控未动</span>P4 六项列长期路线，本轮未作任何结构改动。</li>
+<li><span class="badge b-note">框架边界</span><code>baselines.json</code> 只提供值的单一存放处，不证明基线正确；loader 不替代测试的独立校验。</li>
+<li><strong>下一步</strong>：P1-2 遗留总账状态机 → P2 三项易项（去重/措辞/记分牌）→ P3 逐项裁定 → P4 专项授权。每阶段沿用预注册先行 + 回归测试 + 双闸门同步。</li>
+</ul>
+<p class="small">verdict 恒 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False / 不进判定；Ambient 恒 0；不自封 L5；用户保留删仓 / 否决权。</p>
+</div>
+
+</div>
+</body>
+</html>

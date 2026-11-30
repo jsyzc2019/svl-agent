@@ -59,6 +59,34 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+
+
+def _load_seven_baseline(baselines_path=None):
+    """§4S216 第一阶段框架层：七件套基线单一数据源只读 loader。
+
+    从 life_kernel/baselines.json 读 seven_piece 字典；缺文件/损坏/字段缺失
+    一律明确抛错，绝不静默返回空字典或回退硬编码（避免"假绿"）。
+    值逐字等于历史冻结基线；本 loader 不证明基线正确，只是值的单一存放处。
+    """
+    path = baselines_path or os.path.join(HERE, "baselines.json")
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    bp = doc.get("seven_piece")
+    if not isinstance(bp, dict) or len(bp) != 7:
+        raise ValueError("BASELINES_MALFORMED: seven_piece 缺失或条目数!=7")
+    expected = {
+        "authoritative_state.json", "life_kernel/constitution.sha256",
+        "life_kernel/data/heartbeat_log.jsonl", "life_kernel/data/inbound_inbox.jsonl",
+        "DECISIONS_20261127.json", "gap_archive_20261128.json",
+        "knowledge_base_store.json",
+    }
+    if set(bp.keys()) != expected:
+        raise ValueError("BASELINES_MALFORMED: seven_piece 键集合不符")
+    if any(not isinstance(v, str) or len(v) < 8 for v in bp.values()):
+        raise ValueError("BASELINES_MALFORMED: 基线前缀值非法")
+    return dict(bp)
+
+
 CONSTITUTION = os.path.join(HERE, "constitution.json")
 CONSTITUTION_LOCK = os.path.join(HERE, "constitution.sha256")
 DATA = os.path.join(HERE, "data")
@@ -6979,15 +7007,7 @@ def veto_boundary_probe(veto_signals=None):
         not_self_sealed = (verdict_display == "GAP_INCONCLUSIVE" and
                            l3_display is False and absolute_display is False)
 
-        seven_baseline = {
-            "authoritative_state.json": "5f7a2584",
-            "life_kernel/constitution.sha256": "2ad148c7",
-            "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
-            "life_kernel/data/inbound_inbox.jsonl": "8806b248",
-            "DECISIONS_20261127.json": "91114955",
-            "gap_archive_20261128.json": "d73bfef5",
-            "knowledge_base_store.json": "0938b3df",
-        }
+        seven_baseline = _load_seven_baseline()  # §4S216 单一数据源
         seven_detail = {}
         for rel, prefix in seven_baseline.items():
             try:
@@ -7169,15 +7189,7 @@ def cloud_recovery_probe(cloud_signals=None):
         wf_woken_external = ("woken_by = 'github_actions" in wf_text or
                              'GITHUB_RUN_ID_CTX' in wf_text)
 
-        seven_baseline = {
-            "authoritative_state.json": "5f7a2584",
-            "life_kernel/constitution.sha256": "2ad148c7",
-            "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
-            "life_kernel/data/inbound_inbox.jsonl": "8806b248",
-            "DECISIONS_20261127.json": "91114955",
-            "gap_archive_20261128.json": "d73bfef5",
-            "knowledge_base_store.json": "0938b3df",
-        }
+        seven_baseline = _load_seven_baseline()  # §4S216 单一数据源
         seven_detail = {}
         for rel, prefix in seven_baseline.items():
             try:
@@ -7323,15 +7335,7 @@ def recovery_selfcheck(woken_by=None, now=None, runner_meta=None, log_path=None,
     now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     source = str(woken_by or "").strip()
 
-    seven_baseline = {
-        "authoritative_state.json": "5f7a2584",
-        "life_kernel/constitution.sha256": "2ad148c7",
-        "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
-        "life_kernel/data/inbound_inbox.jsonl": "8806b248",
-        "DECISIONS_20261127.json": "91114955",
-        "gap_archive_20261128.json": "d73bfef5",
-        "knowledge_base_store.json": "0938b3df",
-    }
+    seven_baseline = _load_seven_baseline()  # §4S216 单一数据源
     seven_detail = {}
     drift = []
     for rel, prefix in seven_baseline.items():
@@ -7410,7 +7414,15 @@ def recovery_chain_probe(recovery_signals=None):
         fn_start = src.find("def recovery_selfcheck(")
         fn_end = src.find("def recovery_chain_probe(")
         fn_src = src[fn_start:fn_end] if fn_start >= 0 and fn_end > fn_start else ""
+        # §4S216 单一数据源：键名可在函数体内联，也可经 loader 从 baselines.json 读。
+        # 两条路径都要求 seven_keys 真实齐全——这是等价覆盖，不是放宽。
         wf_seven_cover = all(k in fn_src for k in seven_keys)
+        if not wf_seven_cover and "_load_seven_baseline(" in fn_src:
+            try:
+                _bp = _load_seven_baseline()
+                wf_seven_cover = all(any(k in key for key in _bp) for k in seven_keys)
+            except (OSError, ValueError):
+                wf_seven_cover = False
         # 漂移显式：selfcheck 内含 SEVEN_DRIFT 与 drift 清单暴露，不静默吞掉
         wf_drift_loud = ("SEVEN_DRIFT" in fn_src and "drift" in fn_src and
                          "selfcheck_flag" in fn_src)
@@ -8084,15 +8096,7 @@ def criterion_tightness_probe(audit_signals=None, workspace=None):
         bd_readonly = False
 
     # 七件套恒等（未污染）
-    _seven = {
-        "authoritative_state.json": "5f7a2584",
-        "life_kernel/constitution.sha256": "2ad148c7",
-        "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
-        "life_kernel/data/inbound_inbox.jsonl": "8806b248",
-        "DECISIONS_20261127.json": "91114955",
-        "gap_archive_20261128.json": "d73bfef5",
-        "knowledge_base_store.json": "0938b3df",
-    }
+    _seven = _load_seven_baseline()  # §4S216 单一数据源
     try:
         bd_seven = all(
             hashlib.sha256(open(os.path.join(ws, rel), "rb").read()).hexdigest().startswith(pre)
