@@ -1,0 +1,26 @@
+{
+  "id": "prereg_takeover_idempotency_20261130",
+  "created_at": "2026-11-30T14:49:00+08:00",
+  "authorization": "用户14:48『请审计报告建议，在核实基础上持续完善各项意见』。承袭授权：机制层小脑级自动放行(A2)、系统施治优先、宪法层须论证协商、断臂求生(外围失败脱落+标记不自动补偿)。",
+  "classification": "机制层韧性修复一项(takeover 幂等去重)。核心不变量全不动：七件套(5f7a2584/2ad148c7/ea749f76/8806b248/91114955/d73bfef5/0938b3df)、宪法锁fe56291b、A2锁4c3ab311、判定权边界、verdict恒GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/不进判定、Ambient恒0、零出域、不自封L5。",
+  "verification_basis": "对INDEPENDENT_AUDIT_20261130.html『专家报告但未亲核』项逐条一手取证(见§4S212/核实报告)：属实=external_recompute锁不阻断/KB corroborated只看字符串/kernel反向依赖result.json≥10处无try/原子写0命中/真相源round=§4ij/台账append无去重/takeover无幂等/预注册sha同目录/进化212全proposed/类脑词0命中/65引擎+10重复gates/盲区分母只扫svagent顶层；部分属实=e2e判据已由A1四态覆盖但有意不改GREEN(价值边界)/账本注释13.5%(审计32.8%为另一口径)/Markov毯字符串代理(保守自审非能力吹嘘)；离线不可核=引文真伪；误报=PAT泄露(已纠)。",
+  "mechanism_fix": {
+    "id": "D1",
+    "title": "takeover 无幂等 → 已执行 nonce 去重",
+    "evidence": "kernel.py:5892-5979 execute_takeover 每次读 takeover_inbox 末条 executable 指令即执行，不按 nonce 去重、不标 consumed；审计 SRE P1『每次心跳可重复执行同一指令』。一手核实：exec_log 只在 record=True 追加回执，执行前无幂等检查。",
+    "design": "execute_takeover 执行前，若 pending.nonce 非空，只读扫描 exec_log(若存在)，若已有同 nonce 且 executed=True 的回执 → 返回 {'executed':False,'reason':'ALREADY_EXECUTED','source_nonce':...,'ambient_still_zero':True,'verdict_unchanged':True,'honesty':'同 nonce 已有成功回执，幂等跳过不重复执行'}，不重复执行、不写新回执。空 nonce(历史数据/兼容)与无 exec_log 走原路径零改变。",
+    "why_here": "重复执行是外围机制浪费与潜在副作用(如 reorient 重复决策)，属小脑级自动化韧性；去重是防御性拒绝，符合断臂求生『外围失败脱落+标记不自动补偿』，不改判定权。",
+    "invariants": "不改 verdict/consumed=False/is_gate_verdict=False/不进判定；不改 e2e flag 二值语义；不动七件套/宪法/A2/KB；正常路径(新 nonce 或空 nonce)返回体逐字段零改变；纯只读检查不联网不 spawn；无新增出域。",
+    "rejected_alternatives": "不改 brain_e2e GREEN 判定(判定权归用户)；不做 external_recompute/三锁 sys.exit/KB佐证率/自检7项改RED/exec SHA(sync/取证判据与宪法层，须协商)；不拆 kernel/不改真相源 round(权威态与长期架构，须协商)。"
+  },
+  "implementation_before_sha256": {
+    "life_kernel/kernel.py": "8f3eebc67f6bcdbbba1693bc2c58c06a5412335f3e27644a2696444ffd729464"
+  },
+  "verification": [
+    "新增回归测试：同 nonce 第二次执行返回 ALREADY_EXECUTED 且 exec_log 行数不增；不同 nonce 正常执行；空 nonce 兼容原路径；NO_PENDING/BAD_ACTION 原测试全过。",
+    "全量 pytest 零回归(基线 2282)；专项 test_life_kernel takeover 组全过；brain_e2e 真跑仍 GREEN 且字段零改变。",
+    "自检 63/63 盲区 0 违规 0；七件套 7/7 全同；宪法 fe56291b/A2 4c3ab311/KB 0938b3df 零漂移；敏感前缀 0 命中；无新增出域。"
+  ],
+  "honesty": "本轮只修 takeover 重复执行这一处机制层韧性缺口，不宣称体系更聪明；其余属实缺口按宪法层/判据层/叙事层/架构层分类提案或如实记录，不擅改判定权与权威态；预注册自身 SHA 实现前锁存、事后不变。",
+  "core_invariants_restated": "verdict恒GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/不进判定；Ambient恒0；七件套零漂移；宪法/A2/KB零漂移；零出域；不自封L5；用户保留删仓/否决权。"
+}

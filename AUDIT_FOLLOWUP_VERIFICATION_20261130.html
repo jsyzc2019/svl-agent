@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>审计建议核实与持续完善报告 · svl-agent · 2026-11-30</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--bd:#262b36;--fg:#e6e9ef;--mut:#8b93a7;--acc:#6aa6ff;--red:#ff6b6b;--org:#ffb454;--grn:#5fd39a;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:36px 22px 80px}
+h1{font-size:26px;line-height:1.35;margin:0 0 6px}
+h2{font-size:19px;margin:38px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
+h3{font-size:16px;margin:22px 0 8px;color:var(--acc)}
+.sub{color:var(--mut);font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px 20px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px}
+.kpi b{font-size:21px;display:block;font-family:var(--mono)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+th,td{border:1px solid var(--bd);padding:7px 9px;vertical-align:top;text-align:left}
+th{background:#1c2029;color:var(--mut);font-weight:600}
+code{font-family:var(--mono);font-size:12px;background:#1c2029;padding:1px 5px;border-radius:4px;color:#c9d4e6}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.t-real{background:rgba(255,107,107,.15);color:var(--red)}
+.t-part{background:rgba(255,180,84,.15);color:var(--org)}
+.t-false{background:rgba(139,147,167,.18);color:var(--mut)}
+.t-off{background:rgba(106,166,255,.15);color:var(--acc)}
+.t-fix{background:rgba(95,211,154,.15);color:var(--grn)}
+.t-prop{background:rgba(255,180,84,.15);color:var(--org)}
+.warn{border-left:3px solid var(--org);background:rgba(255,180,84,.06);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.note{border-left:3px solid var(--acc);background:rgba(106,166,255,.06);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:4px 0}.small{font-size:12.5px;color:var(--mut)}
+</style></head><body><div class="wrap">
+
+<h1>审计建议核实与持续完善报告</h1>
+<div class="sub">svl-agent 自治系统 · 2026-11-30 14:48–15:05 · 依据：用户『请审计报告建议，在核实基础上持续完善各项意见』· 预注册 <code>prereg_takeover_idempotency_20261130.json</code> SHA <code>cb7588a0</code>（实现前锁存，事后未变）· 全程未改权威态/宪法/判定/verdict，Ambient 恒 0，不自封 L5</div>
+
+<h2>一、本轮定位与方法</h2>
+<div class="card">
+<p>审计报告 <code>INDEPENDENT_AUDIT_20261130.html</code> 列六领域发现，其中 <b>11 项已由综合者亲自复现</b>（见其 §4.1），其余标注"专家报告但未亲核、按专家报告采信"。用户本轮指令的关键词是<b>「在核实基础上」</b>——故本轮第一步是对这些未亲核项逐条一手回源取证，第二步才是按核实结论分层处置。</p>
+<p><b>处置分层原则</b>（承袭价值边界）：① 机制层（小脑级、可真跑验证、不触判定权/flag/七件套/宪法）→ A2 自动放行整改；② 宪法层 / 取证判据 / 权威态七件套 / 判据口径 → 只提案，须协商；③ 叙事 / 科学术语层 → 如实记录，不虚增能力；④ 误报 → 澄清留痕；⑤ 离线不可核 → 保留开放项。</p>
+</div>
+
+<h2>二、逐项核实结论</h2>
+<table>
+<tr><th>领域</th><th>审计发现</th><th>一手取证</th><th>结论</th></tr>
+<tr><td>SRE</td><td>takeover 无幂等（每条 executable 每次心跳重复执行）</td><td><code>kernel.py:5892-5979</code> 执行前无 nonce 去重，exec_log 仅 record=True 追加</td><td><span class="tag t-real">属实</span> <span class="tag t-fix">已修</span></td></tr>
+<tr><td>安全</td><td>external_recompute 冻结锁不阻断</td><td><code>external_recompute.yml:39</code> 算 lock_ok，:41 无条件 subprocess.run，:60 仅记录</td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>数据</td><td>KB 佐证率是关键词而非来源</td><td><code>knowledge_base.py:88-91</code> corroborated 仅判 <code>s != provenance</code></td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>架构</td><td>kernel 反向依赖审计产物 10 处无 try</td><td>grep <code>audit_l3_gap_targeted/result.json</code> 命中 ≥10 处（:1666/:2552/:5578/:6129/:6184/:6317…）多无 try 包围</td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>SRE</td><td>零原子写/锁/fsync</td><td><code>grep -c 'os.replace|fsync|flock|tempfile' kernel.py = 0</code></td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>数据</td><td>真相源三分裂</td><td><code>authoritative_state.json</code> round=<code>§4ij</code>，账本已到 §4S212；结构化文件靠正则从 70 万字节 Markdown 抠值</td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>数据</td><td>闭环台账无去重/无保留</td><td><code>evolution_closure.py:40-45,146-148</code> 纯 append，无唯一键；实测 evolution_proposals 212 行全 <code>proposed</code></td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>安全</td><td>公开仓脚本 exec 无 SHA 校验</td><td><code>kernel.py:6006,6037</code> <code>exec(compile(open(path)))</code> 无哈希校验</td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>测试</td><td>预注册 SHA 无外部锚</td><td><code>prereg_*.json</code> 与 <code>.json.sha256</code> 同目录共存；本轮预注册亦同目录（保留此已知约束，未声称解决）</td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>测试</td><td>盲区检测分母错位</td><td><code>mechanism_selfcheck.py:126-136</code> 只扫 <code>svagent/*.py</code> 顶层，不含 life_kernel/audit_*/engine.py</td><td><span class="tag t-part">部分属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>架构</td><td>三层重复引擎约 2.1 万行</td><td>实测 <code>audit_*/engine.py</code> 65 份、<code>forensic_gates_ext*.py</code> 10 份</td><td><span class="tag t-real">属实</span> <span class="tag t-prop">提案</span></td></tr>
+<tr><td>认知</td><td>Markov 毯自审是范畴错误</td><td><code>kernel.py:6366-6395</code> blanket_present 由字符串/结构代理判定，非统计条件独立</td><td><span class="tag t-part">部分属实</span> 保守自审明写"非 autonomous agent"，非能力吹嘘</td></tr>
+<tr><td>测试/认知</td><td>e2e 判据假绿 / 诚实字段常量</td><td>§4S211 A1 已做四态分类 + 诚实字段实测；<code>step()</code> 仍只判不抛异常</td><td><span class="tag t-part">部分属实</span> 空跑已可见；<b>不改 GREEN 判定属价值边界</b></td></tr>
+<tr><td>数据</td><td>账本 32.8% 在 HTML 注释</td><td>实测 208/1539 行注释开头 = 13.5%（审计 32.8% 为"剥离注释后引用下降"另一口径）</td><td><span class="tag t-part">口径差</span> 如实标注</td></tr>
+<tr><td>安全</td><td>PAT 前缀泄露</td><td>§4S210 已纠：<code>d8c6f7b7</code> 为 token SHA256 前 8 位指纹，明文前缀不匹配</td><td><span class="tag t-false">误报</span> 已留痕</td></tr>
+<tr><td>认知</td><td>引文真伪（Maboudi/Klinzing/五尺度）</td><td>审计环境不联网，本轮同样未联网核引文</td><td><span class="tag t-off">离线不可核</span> 保留开放项</td></tr>
+</table>
+
+<h2>三、本轮机制层整改：takeover 幂等去重（D1）</h2>
+<div class="card">
+<h3>改动</h3>
+<p><code>execute_takeover</code> 执行前，若 <code>pending.nonce</code> 非空，只读扫描 <code>exec_log</code>；若已有同 nonce 且 <code>executed=True</code> 的回执，返回 <code>{executed:False, reason:ALREADY_EXECUTED, verdict_unchanged:True, ambient_still_zero:True}</code>，不重复执行、不写二次回执。空 nonce（历史兼容）与无 exec_log 走原路径零改变。</p>
+<h3>为何只改这一项</h3>
+<p>未处理 P0 大多落在宪法层（三锁 sys.exit、exec SHA、自检 7 项改 RED、KB 佐证率重算）或取证判据（external_recompute 锁阻断、sync 唯一通道）或长期架构（拆 kernel、真相源统一），按价值边界均须协商。takeover 幂等是唯一"属实 + 可真跑验证 + 纯防御 + 正常路径零改变 + 不触判定权/flag/七件套"的机制层缺口，符合系统施治与断臂求生原则。</p>
+<h3>验收</h3>
+<div class="grid">
+<div class="kpi"><b>2284 / 0</b><span class="small">全量 pytest（junit，基线 2282+2）</span></div>
+<div class="kpi"><b>7 / 7</b><span class="small">takeover 专项（原5+新增2）</span></div>
+<div class="kpi"><b>13 / 13</b><span class="small">审计整改回归</span></div>
+<div class="kpi"><b>14 / 14</b><span class="small">e2e GREEN · 字段零改变</span></div>
+<div class="kpi"><b>63 / 63</b><span class="small">自检 · 盲区0 · 违规0</span></div>
+<div class="kpi"><b>7 / 7</b><span class="small">七件套 SHA256 全同</span></div>
+</div>
+<p class="small">实现后 <code>life_kernel/kernel.py</code> SHA <code>8f3eebc6→3dd30584</code>（如实标注，机制层整改结果，判据语义零改）。预注册自身 SHA <code>cb7588a0</code> 事后未变。</p>
+</div>
+
+<h2>四、宪法层与判据层提案（维持不擅改，待协商）</h2>
+<div class="warn">
+<ol>
+<li><b>external_recompute 锁阻断</b>：lock_ok=False 时 <code>sys.exit(2)</code> 而非无条件重算——触及取证引擎行为，须裁定。</li>
+<li><b>宪法三锁入口阻断</b>：<code>base_beat</code>/<code>execute_takeover</code> 三锁任一不符即停机——触及宪法语义与停摆风险。</li>
+<li><b>exec 目标加 SHA 校验</b>：<code>kernel.py:6006,6037</code> 目标脚本加 SHA256 锁或改 import——触 build_report 路径，须先列全 exec 点。</li>
+<li><b>自检 7 项改 RED</b>：无 pass 字段入口补真实字段、contract_notes 从"期望 7"改"必须为 0"——改 63/63 语义与盲区口径。</li>
+<li><b>KB 佐证率重算</b>：corroborated 只计可解析来源、重算并如实落账——改 KB <code>0938b3df</code>（权威态七件套），哈希锁反向惩罚数据清洗，须协商迁移与再基线。</li>
+<li><b>sync 成唯一通道 / 预注册外部锚</b>：删 push_with_token.sh、GitHub ruleset 限直推、期望 SHA 硬编码+独立分支时间锚——触及推送纪律与仓库治理。</li>
+<li><b>真相源统一 / 拆 kernel / 台账迁出 git</b>：权威态单一数据源、按注释分节拆模块、append-only 对象存储——长期架构，须整体论证。</li>
+<li><b>类脑术语改功能命名</b>：删映射表与"内源生物钟"措辞或补 FEP 状态空间/自由能泛函——叙事与科学成色，须先定口径。</li>
+</ol>
+</div>
+
+<h2>五、诚实边界</h2>
+<ul>
+<li>本轮<b>只修 takeover 重复执行一处机制层韧性缺口</b>，不宣称体系更聪明、更具自主性。</li>
+<li>核实报告的"属实"是<b>机制/工程事实</b>层面的代码取证，不构成意识/能力判定；科学/类脑术语项标注为叙事层，不虚增。</li>
+<li>e2e 空跑已由 A1 四态可见，但<b>不擅改 GREEN 判定</b>——判定权归用户；本轮 flag 语义与二值取值不变。</li>
+<li>宪法层 / 取证判据 / 权威态七件套 / 判据口径项<b>只提案不实施</b>；用户保留删仓/否决权。</li>
+<li>离线不可核项（引文真伪）与已知约束（预注册同目录、行级比对基于 Git Data API 增量前提）如实保留。</li>
+<li>verdict 恒 <code>GAP_INCONCLUSIVE</code>/consumed=False/is_gate_verdict=False/不进判定，Ambient 恒 0，零出域，不自封 L5；七件套 <code>5f7a2584/2ad148c7/ea749f76/8806b248/91114955/d73bfef5/0938b3df</code>、宪法 <code>fe56291b</code>、A1 <code>425e4c64</code>、A2 <code>4c3ab311</code>、KB <code>0938b3df</code> 全零漂移；敏感前缀 0 命中。</li>
+</ul>
+
+<div class="card"><div class="small">预注册 <code>prereg_takeover_idempotency_20261130.json</code> SHA <code>cb7588a0</code>（实现前锁存，事后未变）。新增回归测试 2 项（<code>life_kernel/tests/test_life_kernel.py</code>）。本报告为核实与整改产物，不构成对任何判定权/宪法/权威态的变更。</div></div>
+
+</div></body></html>

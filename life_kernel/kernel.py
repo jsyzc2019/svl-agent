@@ -5927,6 +5927,34 @@ def execute_takeover(now=None, woken_by=None, runner_meta=None, log_path=None, r
                 "honesty": "收件箱无可执行的本机指令，空跑不伪造回执", "ambient_still_zero": True,
                 "verdict_unchanged": True}
 
+    # §4S212 D1 幂等去重：同 nonce 若已有成功回执，不重复执行（审计 SRE P1）。
+    # 纯只读扫描 exec_log；空 nonce(历史数据兼容)或无 exec_log 走原路径零改变。
+    pending_nonce = str(pending.get("nonce", ""))
+    if pending_nonce and os.path.exists(exec_log):
+        already_executed = False
+        with open(exec_log, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    prev = json.loads(line)
+                except ValueError:
+                    continue
+                if (str(prev.get("source_nonce", "")) == pending_nonce
+                        and prev.get("executed") is True):
+                    already_executed = True
+                    break
+        if already_executed:
+            return {
+                "executed": False, "reason": "ALREADY_EXECUTED",
+                "source_nonce": pending_nonce, "action": pending.get("action"),
+                "kernel_version": KERNEL_VERSION,
+                "honesty": ("同 nonce 已有成功执行回执，幂等跳过不重复执行"
+                            "（外围机制脱落+标记，不自动补偿、不伪造二次执行）；Ambient 恒 0，不改判定。"),
+                "ambient_still_zero": True, "verdict_unchanged": True,
+            }
+
     action = pending.get("action")
     result = None
     err = None

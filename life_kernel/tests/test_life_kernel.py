@@ -1114,6 +1114,42 @@ def test_v101_execute_takeover_maps_all_whitelist_actions(tmp_path):
         assert rec["executed"] is True and key in rec["result"], (act, rec)
 
 
+def test_v101_takeover_idempotency_same_nonce_skipped(tmp_path):
+    """§4S212 D1：同 nonce 已有成功回执→幂等跳过，不重复执行、exec_log 行数不增。"""
+    lp = _v10_takeover_paths(tmp_path)
+    K.takeover_request(action="status", nonce="IDEM-1", log_path=lp, record=True)
+    rec1 = K.execute_takeover(now=_v10_now(), log_path=lp, record=True)
+    assert rec1["executed"] is True and rec1["source_nonce"] == "IDEM-1"
+    logp = os.path.join(str(tmp_path), "takeover_exec_log.jsonl")
+    n1 = sum(1 for l in open(logp, encoding="utf-8") if l.strip())
+    # 第二条 inbox 同为 IDEM-1（末条可执行），再次执行应幂等跳过
+    K.takeover_request(action="status", nonce="IDEM-1", log_path=lp, record=True)
+    rec2 = K.execute_takeover(now=_v10_now(), log_path=lp, record=True)
+    assert rec2["executed"] is False and rec2["reason"] == "ALREADY_EXECUTED"
+    assert rec2["source_nonce"] == "IDEM-1"
+    assert rec2["verdict_unchanged"] is True and rec2["ambient_still_zero"] is True
+    assert "幂等跳过" in rec2["honesty"]
+    n2 = sum(1 for l in open(logp, encoding="utf-8") if l.strip())
+    assert n2 == n1, "幂等跳过不应新增回执行"
+
+
+def test_v101_takeover_idempotency_different_nonce_runs(tmp_path):
+    """§4S212 D1：不同 nonce 正常执行；空 nonce 兼容原路径。"""
+    lp = _v10_takeover_paths(tmp_path)
+    K.takeover_request(action="status", nonce="NC-A", log_path=lp, record=True)
+    a = K.execute_takeover(now=_v10_now(), log_path=lp, record=True)
+    assert a["executed"] is True and a["source_nonce"] == "NC-A"
+    K.takeover_request(action="status", nonce="NC-B", log_path=lp, record=True)
+    b = K.execute_takeover(now=_v10_now(), log_path=lp, record=True)
+    assert b["executed"] is True and b["source_nonce"] == "NC-B"
+    # 空 nonce：幂等检查跳过，仍正常执行（历史数据兼容）
+    with open(os.path.join(str(tmp_path), "takeover_inbox.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"at": "2026-11-30T02:00:00Z", "action": "noop",
+                            "executable": True, "nonce": ""}, ensure_ascii=False) + "\n")
+    c = K.execute_takeover(now=_v10_now(), log_path=lp, record=False)
+    assert c["executed"] is True and c["action"] == "noop"
+
+
 def test_v101_execute_takeover_rejects_unknown_action(tmp_path):
     """未知动作拒绝执行、如实回执 error，不伪造成功。"""
     lp = _v10_takeover_paths(tmp_path)
