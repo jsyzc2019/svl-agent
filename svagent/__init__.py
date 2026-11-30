@@ -245,6 +245,12 @@ _LAZY: dict[str, tuple[str, str]] = {
     # §4S217 P1-2 审计遗留事项总账状态机（只读视图，不进判定）
     "audit_backlog_consistency": ("svagent.audit_backlog", "consistency_check"),
     "audit_backlog_live_regression": ("svagent.audit_backlog", "live_regression"),
+    # §4S219 P3 做实层四项论证做实（只读裁定就绪视图，不改字节/判定权）
+    "p3_kb_corroboration": ("svagent.p3_readiness", "kb_corroboration_view"),
+    "p3_truth_round": ("svagent.p3_readiness", "truth_round_view"),
+    "p3_selfcheck_flag": ("svagent.p3_readiness", "selfcheck_flag_view"),
+    "p3_rebaseline_sop": ("svagent.p3_readiness", "rebaseline_sop"),
+    "p3_readiness_live_regression": ("svagent.p3_readiness", "live_regression"),
     # §4S218 P4 架构层受控骨架（只读依赖图/门禁视图/外部探针，不进判定）
     "gate_registry": ("svagent.audit_restructure", "gate_registry"),
     "kernel_dependency_map": ("svagent.audit_restructure", "kernel_dependency_map"),

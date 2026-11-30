@@ -44,15 +44,15 @@ ITEMS: tuple[BacklogItem, ...] = (
     # ---- P1 框架期 ----
     BacklogItem("P1-1", "P1", "基线单一数据源", "DONE",
                 "不改七件套字节,仅抽loader", "无", "baselines.json单一源+4处字典接入+探针9/9"),
-    BacklogItem("P1-2", "P1", "遗留事项总账状态机", "IN_PROGRESS",
-                "只读不改权威态", "P1-1", "本模块+一致性自检+回归测试"),
+    BacklogItem("P1-2", "P1", "遗留事项总账状态机", "DONE",
+                "只读不改权威态", "P1-1", "本模块+一致性自检+回归测试(§4S217已落地)"),
     # ---- P2 易项期 ----
-    BacklogItem("P2-1", "P2", "KB evolution去重", "IN_PROGRESS",
-                "不改KB字节/不改record默认/不改判定", "P1-1", "重复源注入dedup生效+正常路径零改变"),
+    BacklogItem("P2-1", "P2", "KB evolution去重", "DONE",
+                "不改KB字节/不改record默认/不改判定", "P1-1", "重复源注入dedup生效+正常路径零改变(§4S217已落地)"),
     BacklogItem("P2-2", "P2", "内源生物钟措辞", "NO_CHANGE",
                 "不改代码(诚实标注已达标)", "无", "报告中记录核实与维持理由"),
-    BacklogItem("P2-3", "P2", "两套记分牌显式化", "IN_PROGRESS",
-                "文档层,不改判定语义", "无", "机制可运行vs能力有效对照表"),
+    BacklogItem("P2-3", "P2", "两套记分牌显式化", "DONE",
+                "文档层,不改判定语义", "无", "机制可运行vs能力有效对照表(§4S217已落地)"),
     # ---- P3 做实期（动字节/判定权，须裁定）----
     BacklogItem("P3-1", "P3", "KB佐证率再基线", "PROPOSAL",
                 "改knowledge_base_store.json字节,不可逆", "用户裁定", "严口径30.4%重算+七件套同步再基线"),
