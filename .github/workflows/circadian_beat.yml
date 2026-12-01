@@ -103,6 +103,17 @@ jobs:
         run: |
           git config user.name "life-kernel-base[bot]"
           git config user.email "life-kernel-base[bot]@users.noreply.github.com"
+          # §4S258 冻结七件套守护：runner 运行时内核 circadian_live 在 DAY/议程相位会
+          # 调 evolve() 追加写 heartbeat_log.jsonl（七件套之一，冻结基线 ea749f76）。
+          # 该文件属冻结权威态，禁止随心跳 commit；但它留在工作区即成 unstaged change，
+          # 使后续 git pull --rebase 报 'cannot pull with rebase: You have unstaged changes'
+          # 连续失败→台账写不回→心跳链停滞（2026-12-01 run 46596998773/46764048167 实证）。
+          # 修复：提交台账前把该冻结文件恢复为 HEAD 版本（仅丢弃 runner 本次运行时写入），
+          # 工作区干净后 rebase/push 正常；冻结字节零漂移，内核/判定一律不动。
+          if ! git diff --quiet -- life_kernel/data/heartbeat_log.jsonl; then
+            git checkout -- life_kernel/data/heartbeat_log.jsonl
+            echo "§4S258 restored frozen heartbeat_log.jsonl to HEAD before commit"
+          fi
           # 只暂存存在的台账：git add 对不存在的路径会整体失败（曾因无 pending 时
           # takeover_exec_log 不存在导致三文件 add 全失败、|| true 掩盖=真实丢账 bug）。
           # 逐文件存在性判断，逐个 add，避免一个缺失连累其余。
