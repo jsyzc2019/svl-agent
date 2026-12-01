@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>§4S249 CompoundingKernel archive 机制借鉴</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--bd:#30363d;--fg:#e6edf3;--mut:#8b949e;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--red:#f85149}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.7 -apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}h1{font-size:23px;margin:0 0 6px}h2{font-size:17px;margin:30px 0 12px;border-left:3px solid var(--acc);padding-left:10px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:20px}.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:16px 18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.kv{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px 14px}
+.kv .k{color:var(--mut);font-size:12px}.kv .v{font-size:20px;font-weight:700;margin-top:4px}.ok{color:var(--ok)}.warn{color:var(--warn)}.red{color:var(--red)}.acc{color:var(--acc)}
+table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;font-size:13px}th{background:#1c2128;color:var(--mut)}
+code{background:#1f2630;border:1px solid var(--bd);border-radius:4px;padding:1px 5px;font-size:12px;color:#a5d6ff}
+.tag{display:inline-block;border:1px solid var(--bd);border-radius:20px;padding:2px 10px;font-size:12px;margin:2px;color:var(--mut)}
+.banner{border-left:4px solid var(--ok);background:#12261a;padding:12px 16px;border-radius:6px;margin:16px 0}
+.warnbox{border-left:4px solid var(--warn);background:#2a2008;padding:12px 16px;border-radius:6px;margin:16px 0}
+ul{margin:6px 0;padding-left:22px}li{margin:3px 0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+</style></head><body><div class="wrap">
+<h1>§4S249 · CompoundingKernel archive 机制借鉴</h1>
+<div class="sub">围墙内纯只读承接层 · 承接 §4S248 论文深度研读（arXiv 2611.19230v2） · 2026-12-01 · 用户 20:00「建议深入学习借鉴其有关机制的实现方式」</div>
+
+<div class="banner"><b>结论：</b>把论文 archive 的六项实现机制编译为本仓只读承接层 <code>svagent/compounding_archive_view.py</code>。价值主张可证伪且已核对：从 append-only 账本原子重建只读 lineage 视图，<b>机械检出导览数字过时</b>（README STATS 1773 vs 账本实跑 2770，差 997）。只证结构与文本一致，不证测试真跑过、不证基线正确。</div>
+
+<h2>一眼看全貌</h2>
+<div class="grid">
+<div class="kv"><div class="k">正式节点（账本 §4S 块）</div><div class="v">239</div></div>
+<div class="kv"><div class="k">唯一编号</div><div class="v">238</div></div>
+<div class="kv"><div class="k">含承接 parent link</div><div class="v">22</div></div>
+<div class="kv"><div class="k">根节点</div><div class="v">217</div></div>
+<div class="kv"><div class="k">机械检出数字过时</div><div class="v warn">997</div></div>
+<div class="kv"><div class="k">live_regression / 负向自咬</div><div class="v ok">11/11 · 7/7</div></div>
+</div>
+
+<h2>论文 archive 六机制 → 本仓实现映射</h2>
+<table><thead><tr><th>机制</th><th>论文实现</th><th>本仓对应（cav_ 前缀）</th><th>实测</th></tr></thead><tbody>
+<tr><td>M1 append-only ledger</td><td>唯一事实源，只追加不回写</td><td>SESSION_HANDOFF.md 唯一源，只读解析</td><td class="ok">239 节点</td></tr>
+<tr><td>M2 原子重建只读视图</td><td>单 builder 重建 SQLite，原子换入</td><td>rebuild_view() 纯函数重建 frozen 视图</td><td class="ok">确定性</td></tr>
+<tr><td>M3 authorizer 拒写</td><td>SQL authorizer refuses writes</td><td>frozen dataclass + MappingProxyType 双拒写</td><td class="ok">负向检出</td></tr>
+<tr><td>M4 失败不入树</td><td>失败只记日志，正确 kernel 才成节点</td><td>只认正式 <!-- §4S\d+ --> 块，正文提及不算</td><td class="ok">1 vs 提及</td></tr>
+<tr><td>M5 parent link lineage</td><td>parent link 成树，慢节点作垫脚石</td><td>承接§4S\d+ 抽边；自引用/孤儿/重复/垫脚石</td><td class="ok">22 边/0 自引</td></tr>
+<tr><td>M6 信号隔离</td><td>官方分数永不入搜索</td><td>只读数字陈述，不读 verdict、不判真值</td><td class="ok">无肯定宣称</td></tr>
+</tbody></table>
+
+<h2>可证伪的价值主张</h2>
+<div class="card">
+<p><b>主张：</b>机械重建能从账本检出导览数字过时，并重建可核对的 lineage 结构。</p>
+<p><b>锁定事实（pre）</b>：<span class="mono">239 节点 / 238 唯一 / 22 承接 / 217 根 / 0 自引用 / §4S84 重复2 / README 1773 / 账本 2770</span></p>
+<p><b>现场观测（post）</b>：<span class="mono">239/238/22/217/0自引/§4S84重复2/1773/2770 全等</span> → <b class="ok">全部吻合</b></p>
+<p><b>证伪条件</b>：若机械检出与已知事实不符，或 lineage 数不符，则价值主张被证伪、如实记录。本轮 <b class="ok">未被证伪</b>。</p>
+<p><b>null result 防线</b>：若检出=0 过时或 lineage 全空，视为无增量、不宣称价值。本轮检出 gap=997，非空非无增量。</p>
+</div>
+
+<h2>诚实边界（不粉饰）</h2>
+<div class="warnbox">
+<ul>
+<li><b>同构非独立验证</b>：本模块与论文 archive 结构同构，按 KB-STRUCT02 / lineage_guard 是<b>机制借鉴</b>，source_overlap=partial、isomorphism=high；若声称"独立验证"必须打折。不给本仓或论文方法背书。</li>
+<li><b>只证结构，不证能力</b>（KB-RSI07）：机制可运行 ≠ 能力有效。239 节点/22 边只说明账本文本结构自洽，不证明 2770 是真实全量 pytest、不证明测试通过、不证明基线正确。</li>
+<li><b>过时检出的口径</b>：README STATS 1773 是未刷新静态快照，账本 max 2770 是历史轮次陈述；stale 只说明两处陈述不一致，不替你判定哪个该改（改 README 需另行授权，属改既有字节）。</li>
+<li><b>3 处工具 self-bite（块边界固定窗口误抓、互引样本造错、object.__setattr__ 绕过 frozen）均就地修，判据精准化非放宽，如实记为工具 bug 非认知错误</b></li>
+<li><b>三禁区</b>：不解锁 GATED、零出域（未推送 GitHub）、不自封 L5；判定三值 GAP_INCONCLUSIVE/consumed=false/is_gate_verdict=false、Ambient=0、删仓否决权完好。</li>
+</ul>
+</div>
+
+<h2>真改字节与守恒</h2>
+<table><thead><tr><th>项</th><th>值</th></tr></thead><tbody>
+<tr><td>新增模块 SHA8</td><td><code>842963c5</code></td></tr>
+<tr><td>专项测试 SHA8</td><td><code>c7d76b1a</code></td></tr>
+<tr><td>预注册 SHA8（pre digest 回填前后全等）</td><td><code>26cbfb11</code></td></tr>
+<tr><td>svagent/__init__.py SHA8（新增 1 入口）</td><td><code>a65b93ea</code></td></tr>
+<tr><td>自检守恒</td><td>total 86→87 / no_contract 30→31 / 盲区 84→85，全 GREEN，viol=0（非放宽）</td></tr>
+<tr><td>专项测试</td><td class="ok">26 passed</td></tr>
+<tr><td>全量 pytest</td><td class="ok">2796 passed + 13 subtests（原 2770 + 26 专项；守恒同步未丢测试）</td></tr>
+</tbody></table>
+
+<h2>机制自咬记录（self-bites，就地修不升级 CORR-REAL）</h2>
+<ul>
+<li>初版把固定窗口当块边界,误抓相邻节点把§4S244抽成自引用→改为按-->精确界定的非贪婪正则(判据精准化非放宽)</li><li>假自引用样本首版用互引A→B/B→A(是环非自引用)→改为块内真自引用</li><li>frozen拒写首版用object.__setattr__故意绕过(Python已知可绕过)→精准化为正常赋值拒绝+MappingProxyType映射拒写(对应SQL authorizer准确物)</li>
+</ul>
+
+<div class="sub" style="margin-top:28px">
+<span class="tag">前缀 cav_</span><span class="tag">纯只读</span><span class="tag">不写盘</span><span class="tag">不联网</span><span class="tag">不读凭证</span><span class="tag">不 import runner</span><span class="tag">append-only 落账 §4S249</span>
+</div>
+</div></body></html>
