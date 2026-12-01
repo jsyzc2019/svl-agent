@@ -103,17 +103,15 @@ jobs:
         run: |
           git config user.name "life-kernel-base[bot]"
           git config user.email "life-kernel-base[bot]@users.noreply.github.com"
-          # §4S258 冻结七件套守护：runner 运行时内核 circadian_live 在 DAY/议程相位会
-          # 调 evolve() 追加写 heartbeat_log.jsonl（七件套之一，冻结基线 ea749f76）。
-          # 该文件属冻结权威态，禁止随心跳 commit；但它留在工作区即成 unstaged change，
-          # 使后续 git pull --rebase 报 'cannot pull with rebase: You have unstaged changes'
-          # 连续失败→台账写不回→心跳链停滞（2026-12-01 run 46596998773/46764048167 实证）。
-          # 修复：提交台账前把该冻结文件恢复为 HEAD 版本（仅丢弃 runner 本次运行时写入），
-          # 工作区干净后 rebase/push 正常；冻结字节零漂移，内核/判定一律不动。
-          if ! git diff --quiet -- life_kernel/data/heartbeat_log.jsonl; then
-            git checkout -- life_kernel/data/heartbeat_log.jsonl
-            echo "§4S258 restored frozen heartbeat_log.jsonl to HEAD before commit"
-          fi
+          # §4S258 冻结七件套 + 非台账脏文件守护：runner 运行时内核 circadian_live 在
+          # DAY/议程相位会调 evolve() 追加写 heartbeat_log.jsonl（七件套之一,冻结 ea749f76）,
+          # 还会写 agenda_log.jsonl 等非本次待提交台账的文件。这些文件属冻结权威态/旁路台账,
+          # 禁止随心跳 commit;但留在工作区即成 unstaged change,使 git pull --rebase 报
+          # 'cannot pull with rebase: You have unstaged changes' 连续失败→台账写不回→心跳链停滞
+          # （2026-12-01 run 46596998773/46764048167/46765074440 三次实证）。
+          # 修复：只把下面白名单的 4 本台账 add+commit；commit 后、rebase 前将其它所有
+          # unstaged 改动 stash 掉（内核运行时写入,不属持久化台账,丢弃即冻结字节零漂移）。
+          # 内核/判定一律不动。
           # 只暂存存在的台账：git add 对不存在的路径会整体失败（曾因无 pending 时
           # takeover_exec_log 不存在导致三文件 add 全失败、|| true 掩盖=真实丢账 bug）。
           # 逐文件存在性判断，逐个 add，避免一个缺失连累其余。
@@ -126,6 +124,12 @@ jobs:
             echo "No ledger changes to commit."
           else
             git commit -m "Base beat §4ba run ${GITHUB_RUN_ID}: external woken_by + real takeover execution receipt"
+            # §4S258: commit 已锁定 4 本白名单台账；此时工作区若仍有 unstaged 改动，
+            # 必是内核运行时写入的冻结七件套(heartbeat_log)/旁路台账(agenda_log 等)，
+            # 不属本次持久化内容。stash 掉使工作区干净，rebase 才能进行。
+            # --include-untracked 兼顾可能新增的旁路文件；rebase/push 后丢弃该 stash。
+            git stash push --include-untracked -m "§4S258 runtime-nonledger $(date -u +%Y%m%dT%H%M%SZ)" >/dev/null 2>&1 || true
+            echo "§4S258 stashed runtime non-ledger changes (if any) before rebase"
             # §4S211 B3：push 重试 + 吞错改显式失败。
             # 旧版 `git pull --rebase || true; git push` 吞掉 rebase 冲突，push 非快进被拒→
             # 本心跳台账行随 ephemeral runner 销毁=真实丢账。现改为最多 5 次 pull/rebase+push，
@@ -138,6 +142,8 @@ jobs:
               echo "push attempt $i failed, retrying in $((i*3))s"
               sleep $((i*3))
             done
+            # §4S258: 无论成败，丢弃 stash 里内核运行时写入的非台账改动（ephemeral runner 随即销毁）。
+            git stash drop >/dev/null 2>&1 || true
             if [ "$ok" -ne 1 ]; then
               echo "PUSH_FAILED_AFTER_RETRIES: salvaging ledgers to job log"
               for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl; do
