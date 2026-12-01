@@ -21,10 +21,12 @@ class TestLedgerWriteback(unittest.TestCase):
         from svagent import audit_backlog as AB
         for item_id in ("P1-2", "P2-1", "P2-3"):
             self.assertEqual(AB.by_id(item_id).status, "DONE")
-        # 其余项不变
+        # P2-2 维持 NO_CHANGE；§4S224 用户全权授权后 P3/P4 十项由
+        # PROPOSAL/DEFERRED 状态机级解锁为 SCHEDULED（判据同步，不改
+        # 「15 项 / 一致性」判据强度；本模块四视图仍 ARGUMENT_READY_NO_BYTE）。
         self.assertEqual(AB.by_id("P2-2").status, "NO_CHANGE")
-        self.assertEqual(AB.by_id("P3-1").status, "PROPOSAL")
-        self.assertEqual(AB.by_id("P4-1").status, "DEFERRED")
+        self.assertEqual(AB.by_id("P3-1").status, "SCHEDULED")
+        self.assertEqual(AB.by_id("P4-1").status, "SCHEDULED")
         self.assertEqual(len(AB.all_items()), 15)
         self.assertTrue(AB.consistency_check()["ok"])
 

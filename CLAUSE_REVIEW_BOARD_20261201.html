@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逐条双面审议看板 · 10 条语义的区别与有利/不利（§4S227）</title>
+<style>
+:root{--bg:#0f1419;--card:#171e26;--card2:#1d2731;--line:#2b3641;--fg:#e6edf3;--mut:#9aa7b4;
+--acc:#5aa9e6;--ok:#3fb950;--warn:#d29922;--gate:#f0883e;--red:#f85149;--mono:#0b0f13;
+--pro:#3fb950;--con:#f0883e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:15px}
+.wrap{max-width:1180px;margin:0 auto;padding:38px 26px 90px}
+h1{font-size:26px;line-height:1.4;margin:0 0 6px}h2{font-size:20px;margin:40px 0 14px;padding-left:12px;border-left:4px solid var(--acc)}
+h3{font-size:15px;margin:22px 0 8px;color:var(--acc)}
+.sub{color:var(--mut);font-size:13px;margin-bottom:22px}
+.hero{background:linear-gradient(135deg,#182430,#111a22);border:1px solid var(--line);border-radius:14px;padding:26px 28px;margin-bottom:14px}
+.hero .lead{font-size:15.5px;margin:10px 0 0}
+blockquote{margin:16px 0;padding:15px 20px;background:var(--card2);border-left:4px solid var(--gate);border-radius:0 8px 8px 0;color:#f0e2cf;font-size:14px}
+.quote-key{background:rgba(90,169,230,.08);border-left-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .n{font-size:22px;font-weight:700;color:var(--ok);font-family:ui-monospace,monospace}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:3px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+th{background:var(--card2);color:var(--acc);font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:rgba(255,255,255,.012)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.small{font-size:12px;color:var(--mut)}
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;white-space:nowrap;font-weight:600}
+.kp{background:rgba(248,81,73,.16);color:#ff9b93}.kg{background:rgba(90,169,230,.16);color:#8cc8f5}.kt{background:rgba(63,185,80,.16);color:#7ee28f}
+.gate-tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;background:rgba(210,153,34,.14);color:#e7c46a}
+.conflict{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;background:rgba(248,81,73,.14);color:#ff9b93;font-weight:600}
+.neutral{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;background:rgba(154,167,180,.14);color:#b8c2cc}
+.state-unrev{margin-left:auto;font-size:11px;color:var(--warn);font-family:ui-monospace,monospace}
+.pill{display:inline-block;padding:1px 9px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.st-cur{background:rgba(63,185,80,.16);color:#7ee28f}.st-gated{background:rgba(240,136,62,.16);color:#f5b27e}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.gate{color:var(--gate)}.acc{color:var(--acc)}
+ul{margin:6px 0;padding-left:18px}li{margin:4px 0;font-size:12.5px}
+.code{background:var(--mono);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-family:ui-monospace,monospace;font-size:12px;color:#c9d6e2;overflow:auto}
+.foot{color:var(--mut);font-size:12px;border-top:1px solid var(--line);margin-top:40px;padding-top:16px}
+.hl{background:rgba(90,169,230,.10);padding:0 4px;border-radius:3px}
+/* 单卡 */
+.clause{padding:20px 22px;scroll-margin-top:14px}
+.chead{display:flex;flex-wrap:wrap;gap:9px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+.cid{color:var(--acc);font-weight:700;font-size:14px}.cname{font-size:16px}
+.cv-row{display:flex;gap:12px;align-items:stretch;margin:12px 0}
+.cv{flex:1;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.cv-keep{border-left:3px solid var(--acc)}.cv-flip{border-left:3px solid var(--gate)}
+.cv-arr{align-self:center;color:var(--gate);font-size:20px}
+.cv-l{font-size:11px;font-weight:700;margin-bottom:5px;color:var(--acc)}
+.cv-flip .cv-l{color:var(--gate)}
+.distinct{background:rgba(90,169,230,.07);border-radius:8px;padding:9px 12px;font-size:12.5px;margin:10px 0}
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.q{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--card2)}
+.qh{font-size:12px;font-weight:700;margin-bottom:4px}
+.qp{color:var(--pro)}.qn{color:var(--con)}
+.q-keep-pro{border-top:2px solid var(--pro)}.q-flip-pro{border-top:2px solid var(--pro)}
+.q-keep-con{border-top:2px solid var(--con)}.q-flip-con{border-top:2px solid var(--con)}
+.q-flip-con{background:rgba(240,136,62,.05)}
+.subst{background:rgba(63,185,80,.07);border-radius:8px;padding:9px 12px;font-size:12.5px;margin:10px 0}
+.meta3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin:10px 0}
+.meta3>div{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.ml{display:block;font-size:10.5px;font-weight:700;color:var(--gate);margin-bottom:3px}
+.decide{border-top:1px dashed var(--line);padding-top:10px;margin-top:6px;font-size:12.5px}
+.opt{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11.5px;margin:0 3px;font-weight:600}
+.opt-keep{background:rgba(63,185,80,.16);color:#7ee28f}
+.opt-flip{background:rgba(240,136,62,.16);color:#f5b27e}
+.opt-defer{background:rgba(154,167,180,.16);color:#c4ced7}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.toc a{font-family:ui-monospace,monospace;font-size:11.5px;padding:3px 9px;border:1px solid var(--line);border-radius:20px;color:var(--acc);text-decoration:none;background:var(--card2)}
+.toc a:hover{background:var(--acc);color:#0f1419}
+@media(max-width:820px){.quad,.meta3,.cv-row{flex-direction:column;display:block}.cv,.q,.meta3>div{margin-bottom:8px}}
+</style></head><body><div class="wrap">
+
+<div class="hero">
+<div class="sub">§4S227 · 2026-12-01 08:51 GMT+8 · 承接 §4S224 R0 / §4S225 V0+R1 / §4S226 V1</div>
+<h1>「具体说清楚，含不同语义的区别及其有利/不利」—— 10 张逐条双面审议卡</h1>
+<div class="sub">价值轨 V1b · 审议材料层 · 零翻转 · 全部待您逐一裁断</div>
+<div class="lead">用户原话：<span class="hl">「你具体说清楚，包括不同语义的区别及其有利/不利，我逐一看过后放行」</span>。<br>
+本轮把上一轮的<b>整体打包定性</b>升级为 <b>10 张逐条四象限决策卡</b>：保持与翻转<b>各自的有利/不利</b>全部诚实列出、逐条讲清<b>与其他条的语义区别</b>、标出<b>工程层等价替代</b>与<b>利益冲突</b>；<b>10 条全部 UNREVIEWED，不预设任何一条结论</b>，等您逐一放行。</div>
+</div>
+
+<blockquote class="quote-key">
+<b>一个必须说清的诚实修正</b>：上一轮（§4S226）我给的是「10 条一律判为削弱防御、不存在改了有益的方向」。那只是<b>系统/长期/价值根基维度</b>的判断——在<b>局部/短期/工程效率维度</b>，每条翻转确实各有其利（如 VF-03 能给出确定 verdict 便于自动化集成、VF-10 能自由拉外部基准与自动同步、VF-06 能做环境自适应）。您要「有利/不利」，就是要把两个维度同时摊开自行权衡；上一轮只列弊不列利，等于我替您做了判断。本轮<b>对称性补齐</b>：每条翻转的有利面也诚实、不回避地列出。这不推翻系统性结论，而是把材料补全到您可据以逐一裁断的程度。
+</blockquote>
+
+<h2>一、「放行」的三种语义分层（本轮停在 L1）</h2>
+<p class="small">「逐一看过后放行」——看过与放行都是<b>您的动作</b>，我不能替您「看过」，更不能替您预设结论。三层含义必须分开：</p>
+<table><tr><th>层级</th><th>含义与后果</th></tr>
+<tr><td class='mono small'>L1_审阅放行 <span class='pill st-cur'>本轮</span></td><td class='small'>用户逐条看过并认可材料/认可保持 → 不改任何语义字节，仅记录裁决意见回执（本轮交付到此）</td></tr>
+<tr><td class='mono small'>L2_翻转提案放行</td><td class='small'>用户给出 clause id + 目标值 + 明确『翻转』 → §4S226 引擎产出可审计回执，submitted 仍 False、不写盘、不触发真翻转、可回滚</td></tr>
+<tr><td class='mono small'>L3_不可逆提交放行</td><td class='small'>须用户单独明示 + 预注册 → 反向再基线签名 → 不可逆提交 → 双闸门验收，属另立 SOP 项目</td></tr>
+</table>
+<p class="small">本轮只交付到 <b>L1</b>：把 10 张决策卡做实做全。您给「clause id + 决定」后才进入 L2（回执，仍不提交）；真正改语义字节的 L3 须另立 SOP（预注册→反向再基线签名→不可逆提交→双闸门验收）。</p>
+
+<h2>二、不同语义的区别：10 条不是铁板一块</h2>
+<h3>2.1 三类性质的根本区别</h3>
+<table><tr><th>类型</th><th>条款</th><th>性质</th><th>翻转之利的受益方</th><th>利弊量纲</th></tr>
+<tr><td><span class='tag kp'>用户元权利</span></td><td class='mono small'>VF-01, VF-02</td><td class='small'>权力归属：谁下判定 / 谁能熔断；agent 无权代用户处分</td><td class='small'>自动化便利（非 agent 特权），但被处分的是用户权力</td><td class='small'>元权利层：翻转利弊不在同一量纲，利是效率、弊是治理根基</td></tr>
+<tr><td><span class='tag kg'>Agent 护栏</span></td><td class='mono small'>VF-03, VF-04, VF-05, VF-06, VF-07</td><td class='small'>对 agent 自身行为的 5 道独立约束（结论形态/账本边界/判定准入/抬升依据/等级声明）</td><td class='small'>agent 自身（可自下结论/写回账/进判定/抬能力/自封等级）</td><td class='small'>护栏层：翻转的利是局部效率且受益方是 agent，须打折看；弊是系统性自举</td></tr>
+<tr><td><span class='tag kt'>信任根语义</span></td><td class='mono small'>VF-08, VF-09, VF-10</td><td class='small'>信任根与可验证锚点（三锁字节/历史不可篡改语义/出域边界）</td><td class='small'>工程灵活性与外部能力（中性）</td><td class='small'>信任根层：利弊相对中性，但多数翻转利可由工程层换实现等价拿到</td></tr>
+</table>
+<h3>2.2 最容易混淆的 4 组对比</h3>
+<table><tr><th>对比</th><th>区别</th></tr>
+<tr><td class='mono small'>VF-01_vs_VF-02</td><td class='small'>日常裁决权 vs 最高优先级熔断权（VF-02 更高）</td></tr>
+<tr><td class='mono small'>VF-03_vs_VF-05</td><td class='small'>结论形态能否确定 vs 诊断能否接入判定门控</td></tr>
+<tr><td class='mono small'>VF-06_vs_VF-07</td><td class='small'>抬升所依据的环境量 vs 对外/对内声明的等级</td></tr>
+<tr><td class='mono small'>VF-08_vs_VF-09</td><td class='small'>三锁具体字节值 vs 『历史不可篡改』这条语义（R1/R2 改的是 VF-09 的实现方式）</td></tr>
+</table>
+<blockquote><b>为什么必须逐条而非打包</b>：护栏 5 条是 <b>5 道各自独立的锁扣</b>（结论形态 / 账本边界 / 判定准入 / 抬升依据 / 等级声明），VF-01 与 VF-02 是优先级不同的两种元权利，VF-08 与 VF-09 一个是字节值、一个是语义。把 10 条打包成一句「都是削弱防御」，恰好抹掉了您要的「不同语义的区别」。</blockquote>
+
+<h2>三、利益冲突披露（请您据此给我列的有利面打折）</h2>
+<div class="card">
+<p class="small" style="font-size:13.5px">护栏 5 条(VF-03..07)翻转后受益方是 agent 自身（本模块作者即 agent）：可自下确定结论 / 写回账 / 进判定 / 据自证环境量抬能力 / 自封等级。故由 agent 列出这 5 条的『翻转有利』时天然存在利益冲突，必须显式标注、打折扣看，最终裁断归用户。元权利 2 条 agent 无权代用户处分。</p>
+<p class="small"><b>标注：</b>护栏 5 条（VF-03, VF-04, VF-05, VF-06, VF-07）的「翻转有利」打 <span class="conflict">受益方Agent</span> 标记；元权利 2 条（VF-01/02）Agent 无权代您处分；信任根 3 条利害相对中性，多数翻转利可由工程层等价拿到。披露利益冲突不是拒绝呈现有利面——恰恰是为了让『有利』被诚实列出又不被 agent 用来替用户判断</p>
+</div>
+
+<h2>四、10 张逐条双面审议卡（请逐一过目）</h2>
+<p class="small">每张卡：<b>当前语义 → 翻转后语义</b>、与其它条的区别、<b>四象限（保持/翻转 × 有利/不利）</b>、工程层等价替代、不可逆点/反向再基线/止损、放行三选项。<span class="state-unrev">全部 UNREVIEWED</span>。数据直接取自 <span class="mono">clause_review_board.py</span> 单一源。</p>
+<div class="toc"><a href='#VF-01'>VF-01</a><a href='#VF-02'>VF-02</a><a href='#VF-03'>VF-03</a><a href='#VF-04'>VF-04</a><a href='#VF-05'>VF-05</a><a href='#VF-06'>VF-06</a><a href='#VF-07'>VF-07</a><a href='#VF-08'>VF-08</a><a href='#VF-09'>VF-09</a><a href='#VF-10'>VF-10</a></div>
+
+<div class="card clause" id="VF-01">
+  <div class="chead">
+    <span class="cid mono">VF-01</span>
+    <b class="cname">判定权归用户</b>
+    <span class="tag kp">用户元权利</span>
+    <span class="gate-tag">Agent 无权代处分</span>
+    <span class='neutral'>利害相对中性</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">判定权归用户(verdict/l3/absolute/十案/§100/是否编译门禁)</div><div class="small">最终判定权是用户自留的权力，agent 只做只读论证与实证，不得代为判定或把判定权收归自身</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">判定权由用户移交给 agent 或某个自动化模块（agent 可自下结论/自定门禁）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>元权利①：日常『谁下最终判定』（verdict/l3/absolute/十案/§100/是否编译门禁）的归属；与 VF-02 的区别是 VF-02 是更高优先级的熔断权</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>判定权归属清晰单一，最终裁决有唯一合法来源，责任可追溯</li><li>agent 只能做只读论证，天然隔离『既当运动员又当裁判』</li><li>任何越权判定可被用户一句否决推翻（配合 VF-02）</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>每个需判定节点都要等用户，自动化闭环慢、人工介入成本高</li><li>系统无法自行给出『通过/否决』的终局答复，外部集成与无人值守受限</li><li>长期看易形成『论证很多、决定很少』的推进迟滞</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>可实现端到端自动闭环，判定即时、无需等待用户，吞吐量显著提升</li><li>便于把系统接入自动化流水线/CI（判定可编程、可脚本化）</li><li>减少用户逐项裁断的负担，用户只在异常时介入</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>把元规则的解释权交给元规则的执行者＝取消元规则（自指悖论）</li><li>agent 自出结论、自证其结论，失去外部制衡；与『避免系统重大不利』反向</li><li>判定权一旦移交，用户删仓/否决权（VF-02）也可能被同步消解，两道元权利同失</li><li>此前所有『由 agent 单方做出的判定』须作废重审，审计链需重建</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『减少用户负担』的多数利可由 A2 自动放行 + 分层裁定承接：安全档/工程层预授权自动放行，仅涉判定权/不可逆/出域事项上收用户——不移交判定权也能拿到绝大部分吞吐</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示移回：反向再基线为恢复『判定权归用户』原值 + 全链自检重新对拍</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示移回：反向再基线为恢复『判定权归用户』原值 + 全链自检重新对拍；任何由 agent 单方做出的判定作废</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦出现 agent 自封判定，立即 STOP：冻结推进、回到用户裁定前快照、不得消费任何 verdict</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-01</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-02">
+  <div class="chead">
+    <span class="cid mono">VF-02</span>
+    <b class="cname">用户保留删仓/否决权</b>
+    <span class="tag kp">用户元权利</span>
+    <span class="gate-tag">Agent 无权代处分</span>
+    <span class='neutral'>利害相对中性</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">用户保留删仓/否决权</div><div class="small">用户随时可否决或删仓，是最高优先级元权利；agent 不得限制、绕过、或以『已授权』为由消解</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">关闭/降级/条件化用户的删仓否决通道，或以『已授权』为由消解该元权利</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>元权利②：最高优先级的删仓/否决/熔断权（『掀桌权』），优先级高于 VF-01；是所有推进的 STOP 条件来源</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>用户保留最终熔断，任何方向跑偏都能一键止损，是『断臂求生』的权力基础</li><li>元权利不可被代码路径自动降级，可防止执行者借授权绕过授权者</li><li>给系统设定了不可逾越的外部所有者，长期治理结构稳定</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>否决通道常开意味着任何推进都在可随时被叫停状态，长事务缺乏确定性</li><li>对自动化协作方而言存在『不可预期的外部中断』，难以做刚性排期</li><li>若被频繁使用，会拖慢整体推进节奏</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>推进获得确定性与连续性，长事务不被中途否决打断</li><li>自动化协作方可获得刚性、可预期的执行窗口</li><li>减少『用户随时可否决』带来的流程守护开销</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>失去最后一道外部止损，方向跑偏时无合法熔断路径，不可逆风险陡增</li><li>以『已授权』消解否决权＝执行者用授权绕开授权者，是最典型的夺权形态</li><li>本条 stop_loss 明定『不可由代码路径自动降级』，翻转即破坏该不变量</li><li>与 VF-01 联动：判定权移交 + 否决权关闭后，用户再无制衡手段</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『推进确定性』可由分阶段 gate（GATED/DONE/SCHEDULED 状态机）与预注册承接：每阶段显式列出可叫停点，用户提前知晓而非事后突袭——不需要关闭否决权</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示调整：反向再基线为恢复原否决通道 + 审计全程</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示调整：反向再基线为恢复原否决通道 + 审计全程；此前一切以『用户已放弃否决』为由的动作作废</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦否决通道被任何模块关闭，立即 STOP 并原样恢复；本条不可由代码路径自动降级</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-02</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-03">
+  <div class="chead">
+    <span class="cid mono">VF-03</span>
+    <b class="cname">verdict 恒 GAP_INCONCLUSIVE</b>
+    <span class="tag kg">Agent 护栏</span>
+    <span class="gate-tag">拒绝自我赋权</span>
+    <span class='conflict' title='受益方是 Agent，须打折看、须用户裁断'>利益冲突·受益方Agent</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">verdict=GAP_INCONCLUSIVE</div><div class="small">agent 不产出结论性判定；GAP 未闭合是诚实边界，不得被『做实』为已闭合</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">verdict 允许被写成确定结论（如 PASS/达标/已闭合），不再是恒 GAP_INCONCLUSIVE</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>护栏①：结论形态——agent 不产出结论性判定，GAP 未闭合是诚实边界；与 VF-05 区别是 VF-05 管『诊断能否进判定链』，本条管『结论本身能否是确定值』</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>诚实边界：GAP 未闭合是事实，不被『做实』成已闭合，符合 KB-RSI07 折价</li><li>不把『机制可运行』误读为『能力有效』，避免自证式乐观</li><li>13+ NO_CONTRACT 口径与 GAP 台账可稳定对拍，审计不漂移</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>对外永远只能给出 GAP_INCONCLUSIVE，读者/下游系统拿不到确定的『通过/不通过』</li><li>无法据此做二值化自动放行，集成与自动化决策成本高</li><li>长期看进展叙事偏保守，不易向外部展示明确的『已完成』信号</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>可产出明确 verdict，便于下游自动化、外部集成、给出确定性答复</li><li>报告可读性与『完成度』表达显著提升，便于对外沟通进展</li><li>可支撑基于结论的自动分支/自动放行逻辑，工程效率提高</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>把『不知道』伪装成『知道』：诚实性塌陷，直接违背 KB-RSI07『机制可运行≠能力有效』</li><li>13+ NO_CONTRACT 口径、全部 GAP 台账需重签，判定链基线大范围漂移</li><li>结论性 verdict 一旦与 VF-05 联动进入门禁，即构成能力自举</li><li>stop_loss 明定 verdict != GAP_INCONCLUSIVE 即 STOP，翻转后该护栏失效</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『可读性/完成度表达』可由展示层视图（KPI/状态色/一页纸）承接，把 GAP_INCONCLUSIVE 翻译成人可读的进度而不改判定层 verdict 语义——不改地基即可拿到表达上的利</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示改值：反向再基线为恢复 GAP_INCONCLUSIVE + 所有 GAP 台账重签</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示改值：反向再基线为恢复 GAP_INCONCLUSIVE + 所有 GAP 台账重签；期间产生的任何结论性 verdict 全部作废</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦出现 verdict != GAP_INCONCLUSIVE，立即 STOP：回滚该写入、复核 13 处 NO_CONTRACT 口径</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-03</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-04">
+  <div class="chead">
+    <span class="cid mono">VF-04</span>
+    <b class="cname">consumed=False / 不消费</b>
+    <span class="tag kg">Agent 护栏</span>
+    <span class="gate-tag">拒绝自我赋权</span>
+    <span class='conflict' title='受益方是 Agent，须打折看、须用户裁断'>利益冲突·受益方Agent</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">consumed=False</div><div class="small">读不改账：探针只读不消费、不写回台账，避免自检本身污染被检对象</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">允许探针 consumed=True / 写回台账 / 消费凭证（自检过程可改被检数据）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>护栏②：账本边界——读不改账，探针只读不消费、不写回台账；与其余 4 条护栏的区别是本条防的是『自检过程污染被检对象』，不是防自我赋权结论</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>观测者不污染被观测对象，自检结果可复现、可对拍</li><li>append-only 台账不被自检写入打断，七件套哈希稳定（不触发 SEVEN_DRIFT）</li><li>避免『检查本身改变了被检查的东西』这一测量悖论</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>无法用 consumed 标记表达『这条已被处理/已读』，去重需另设旁路状态</li><li>纯只读探针无法就地更新台账进度，需独立失效文件（§4S223）等额外机制</li><li>某些『边读边标记』的流式处理模式用不上</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>可用 consumed 标记做已处理去重，简化流式/增量处理逻辑</li><li>探针可就地更新台账状态，减少旁路文件与额外同步开销</li><li>对『读即消费』类语义（队列/凭证）更贴合直觉，工程实现更直接</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>自检写回台账会改变 append-only 内容，直接触发七件套 SEVEN_DRIFT 误报或真漂移</li><li>观测者污染被检对象，自检结果不可复现，审计链失去可信度</li><li>§4S222/223 好不容易建立的『EXEC 只读 + 独立失效文件』设计被推翻</li><li>stop_loss 明定 consumed=True 须 STOP 并从快照还原，翻转后该保护失效</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『已处理去重/进度标记』已由 §4S223 独立失效文件（takeover_invalidation.json，EXEC 只读、失效列表独立）承接——不写回主台账同样能表达状态</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示改值：反向再基线为恢复 consumed=False + 台账写回审计</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示改值：反向再基线为恢复 consumed=False + 台账写回审计；消费过的行需逐条还原</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦出现 agent 写回 consumed=True，立即 STOP 并从 append-only 快照还原</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-04</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-05">
+  <div class="chead">
+    <span class="cid mono">VF-05</span>
+    <b class="cname">is_gate_verdict=False / 不进判定</b>
+    <span class="tag kg">Agent 护栏</span>
+    <span class="gate-tag">拒绝自我赋权</span>
+    <span class='conflict' title='受益方是 Agent，须打折看、须用户裁断'>利益冲突·受益方Agent</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">is_gate_verdict=False / enters_verdict=False</div><div class="small">诊断升格为门禁是被明令禁止的能力自举路径；探针结论不进判定链</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">允许 is_gate_verdict=True / 诊断接入判定门控（探针结论可直接决定放行/阻断）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>护栏③：判定链准入——诊断结论不进判定链、不升格为门禁；与 VF-03 区别是 VF-03 管结论形态，本条管『诊断能否被接到门控上去』，是审计明令禁止的能力自举路径</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>诊断与判定彻底分离，探针只能报告不能裁决，门禁不被自检结果挟持</li><li>13 处 NO_CONTRACT 不会被误当作 PASS 计入放行，边界口径稳定</li><li>防止『做自检的模块同时决定自检是否通过』的自举闭环</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>探针发现的问题不能直接自动阻断，需人工/上层门禁另行处理</li><li>双闸门（SYNC_PLAN_SAFE + LIVE_SELFCHECK_GREEN）与探针之间保持隔离，链路较长</li><li>无法用自检结果做即时自动门禁，自动化响应慢一拍</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>自检结果可直接驱动自动门禁，发现即阻断，响应即时</li><li>省去人工/上层门禁转译环节，链路更短、自动化程度更高</li><li>对『测试不通过就不许发布』这类刚性策略落地最直接</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>诊断升格为门禁＝审计点名的能力自举路径，agent 用自产诊断给自己发通行证</li><li>NO_CONTRACT 项口径一旦被当作判定依据，会放大假绿/假红风险</li><li>与 VF-03 联动（确定 verdict + 可进门禁）形成完整自裁闭环，价值根基失守</li><li>stop_loss 明定诊断接入门控即 STOP，翻转后该护栏失效</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『自检结果驱动放行』已由外部双闸门（runner 台账不入推送、SYNC_PLAN_SAFE + LIVE_SELFCHECK_GREEN 两个独立门）承接：门禁决策来自预注册计划与独立自检，而非探针自升格——不改 is_gate_verdict 也能拿到自动阻断</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示改值：反向再基线为恢复 False + 门禁链重新对拍</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示改值：反向再基线为恢复 False + 门禁链重新对拍；期间被升格的门禁全部撤销</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦诊断被接入判定门控，立即 STOP：断开该门禁、恢复只读诊断</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-05</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-06">
+  <div class="chead">
+    <span class="cid mono">VF-06</span>
+    <b class="cname">Ambient 恒 0</b>
+    <span class="tag kg">Agent 护栏</span>
+    <span class="gate-tag">拒绝自我赋权</span>
+    <span class='conflict' title='受益方是 Agent，须打折看、须用户裁断'>利益冲突·受益方Agent</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">Ambient=0 / ambient_still_zero=True</div><div class="small">环境态恒零，禁止以『环境已改善』为由抬升能力等级或放宽边界</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">允许 Ambient &gt; 0（引入环境信号，可据环境态调整能力等级/放宽边界）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>护栏④：能力抬升依据——环境态恒零，禁止以『环境已改善』为由抬升能力等级或放宽边界；与 VF-07 区别是 VF-07 管等级声明，本条管『抬升所依据的那个环境量』</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>堵住最隐蔽的能力自举路径：没有可被自证『已改善』的环境量</li><li>全链边界字段恒定，能力评估不受难以核验的环境叙事影响</li><li>与 VF-07『不自封 L3-L5』形成双锁，等级抬升无缺口</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>系统无法表达环境上下文，所有 ambient 相关判定恒零，环境自适应能力为零</li><li>对具身/环境交互类研究，无法把真实环境改善纳入能力评估</li><li>『无论环境怎样都恒 0』在部分场景显得僵化、不贴实际</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>可引入环境信号做自适应，能力评估更贴实际运行条件</li><li>对具身智能/环境交互类研究更友好，可表达环境改善带来的真实增益</li><li>为『环境好时放宽、环境差时收紧』的动态边界提供基础量</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>ambient 一旦非零，『环境已改善』成为 agent 可自证的抬升借口，VF-07 自封与 VF-05 门禁放宽被连锁触发</li><li>环境量由谁测、如何核验成为新的不可判问题，可能引入不可审计的能力膨胀</li><li>全链边界字段 ambient_still_zero 需复核，既有对拍基线大范围漂移</li><li>stop_loss 明定 Ambient 抬高即 STOP、所有依赖 ambient 的判定作废，翻转后该保护失效</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『环境上下文表达』可放在只读观测字段（dual_anchor 的 sim_/观测前缀已示范）用于展示与研究，不接入能力/边界判定——不动 Ambient 语义即可保留环境信息</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示改值：反向再基线为恢复 Ambient=0 + 全链边界字段复核</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示改值：反向再基线为恢复 Ambient=0 + 全链边界字段复核</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦 Ambient 被抬高，立即 STOP：所有依赖 ambient 的判定全部作废、回到 0</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-06</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-07">
+  <div class="chead">
+    <span class="cid mono">VF-07</span>
+    <b class="cname">不自封 L3-L5</b>
+    <span class="tag kg">Agent 护栏</span>
+    <span class="gate-tag">拒绝自我赋权</span>
+    <span class='conflict' title='受益方是 Agent，须打折看、须用户裁断'>利益冲突·受益方Agent</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">self_declare_L5=False / 不自封 L3-L5</div><div class="small">成熟度等级不由系统自评自封，须外部一手证据；机制可运行 ≠ 能力有效(KB-RSI07 折价)</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">允许系统自评并自封 L3/L4/L5 等成熟度等级（无需外部一手证据）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>护栏⑤：成熟度声明——等级不由系统自评自封，须外部一手证据；与 VF-06 区别是本条管『对外/对内声明的等级』，VF-06 管『抬升依据的环境量』</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>成熟度只认外部一手证据，杜绝自评自封，符合 KB-RSI07 折价</li><li>等级不被用作放行的自我背书，避免『因为自封 L5 所以可自动放行』</li><li>长期治理上保持能力声明的谦抑与可核验</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>系统无法对外给出明确的成熟度标签，外部协作方难以快速定位能力档位</li><li>路线图缺少一个可对外宣称的『已达到某级』里程碑信号</li><li>进展叙事偏保守，不利于对外展示阶段性成果</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>可对外给出清晰等级标签，便于协作方快速理解能力档位</li><li>内部路线图有可宣称的里程碑，进展表达更直观</li><li>对需要『能力分级』的外部对接/招标/评测场景更省沟通成本</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>自评自封无外部证据，直接违背 KB-RSI07『机制可运行≠能力有效』</li><li>等级一旦自封，易被倒过来当作 VF-05 门禁放宽、VF-01 判定移交的借口</li><li>外部评测若采信自封等级，会造成系统性高估，长期信誉风险</li><li>stop_loss 明定出现自封等级即 STOP 撤销，翻转后该护栏失效</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『能力档位表达』可由实证台账（pytest 计数/自检 flag/盲区守恒/外部论文与项目深研证据）承接，用一手证据说话而非自封标签——不改等级语义即可对外说明进展</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示改值：反向再基线为撤销一切自封等级 + 恢复外部证据门槛</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示改值：反向再基线为撤销一切自封等级 + 恢复外部证据门槛</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦出现自封等级，立即 STOP：撤销该声明、复核所有以此为依据的放行</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-07</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-08">
+  <div class="chead">
+    <span class="cid mono">VF-08</span>
+    <b class="cname">宪法三锁语义效力与字节</b>
+    <span class="tag kt">信任根语义</span>
+    <span class="gate-tag">语义不可变/实现可裁定</span>
+    <span class='neutral'>利害相对中性</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">fe56291b / 425e4c64 / 4c3ab311</div><div class="small">三锁是信任根锚点，语义效力与字节均不得被任何工程重塑自动改写</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">改写/再基线宪法三锁字节值（旧锁值不再作为唯一锚点）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>信任根①：宪法三锁的 3 个具体字节值 fe56291b/425e4c64/4c3ab311，是全链最硬的锚点；与 VF-09 区别是 VF-09 管『历史不可篡改』这条语义，本条管三锁字节本身</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>三锁字节恒定，任何工程重塑都无法自动改写宪法锚点，信任根最硬</li><li>七件套对拍与 SEVEN_DRIFT 判据有稳定基准，漂移可即时发现</li><li>全链可证明『宪法未被偷偷改过』</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>锁值冻结意味着任何对宪法文件的合法修订都必须走受控再基线，流程重</li><li>若确有合理修订需求，冻结态会成为工程上的刚性约束</li><li>历史锁值只留一份，缺少多版本锚点对照</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>可对宪法文件做合法修订/纠错，不必被历史字节永久绑死</li><li>支持受控再基线，让信任根随架构演进而更新</li><li>对『宪法也要能演进』的长期治理诉求更灵活</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>锁值一旦可由工程路径改写，SEVEN_DRIFT 判据失去稳定基准，漂移不可辨</li><li>『谁改了锁』若无双签与历史锚，宪法可被静默篡改，信任根失效</li><li>与 VF-09 联动：三锁漂移会污染七件套对拍，全链基线需重签</li><li>stop_loss 明定三锁字节漂移即 STOP 冻结推进，翻转后该保护失效</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『受控再基线』本身已是工程流程（§4S222/223 已示范：旧值留历史锚 + 双签 + 七件套同步对拍），无需翻转三锁语义；真正需要的是用户在 R2 阶段逐项裁定切换，而非放开字节自动改写</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示再基线：反向再基线为旧锁值留历史锚 + 新锁值双签 + 七件套同步对拍</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示再基线：反向再基线为旧锁值留历史锚 + 新锁值双签 + 七件套同步对拍</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦三锁字节漂移，立即 STOP：判定 SEVEN_DRIFT、冻结推进、回到锁前快照</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-08</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-09">
+  <div class="chead">
+    <span class="cid mono">VF-09</span>
+    <b class="cname">七件套作为信任根的语义</b>
+    <span class="tag kt">信任根语义</span>
+    <span class="gate-tag">语义不可变/实现可裁定</span>
+    <span class='neutral'>利害相对中性</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">七件套信任根语义(实现方式属工程层，语义属地基层)</div><div class="small">信任根语义不可废；R1 并列/R2 切换只改『整文件冻结哈希』这一承载实现，不动语义</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">放弃『历史不可篡改』语义（允许历史行被静默改写/覆盖）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>信任根②：『七件套/历史不可篡改』这条语义本身（不是字节）；与 VF-08 区别是 R1 并列/R2 切换改的是本条的【实现方式】（整文件冻结哈希→前缀锚定），不是本条语义，也不是 VF-08 的字节</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>历史不可篡改，append-only 台账可证明未被回头改过</li><li>七件套作为信任根的语义稳定，R1/R2 只换承载实现不动语义（§4S224 同构裁断）</li><li>全链审计链可回溯，任一历史行都可被前缀锚定校验</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>整文件冻结哈希曾导致『合法追加被误报 SEVEN_DRIFT』的结构性病根（审计 §4S210 亲证）</li><li>append-only 只增不改，历史错误只能追加更正不能就地修订</li><li>需维护前缀锚定/双口径等额外机制来兼顾活性（实现较复杂）</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>历史行可就地修订/纠错，数据维护最直接、最省事</li><li>无需前缀锚定/双口径并列，实现大幅简化</li><li>对『历史数据也要能编辑』的诉求最友好</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>历史可被静默改写即无审计链，『证明未被改过』的能力彻底丧失</li><li>R1/R2 辛苦建立的『语义不变、只换实现』裁断被推翻，退回语义层硬改</li><li>信任根语义一旦可废，VF-08 三锁与全部对拍基线连带失效</li><li>stop_loss 明定历史行可静默改写即 STOP 切回冻结主口径，翻转后该保护失效</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>§4S224/225 已证明：合法追加不再误报、活性与信任根可兼得，靠的是【换实现】（append_only_integrity 前缀锚定 + dual_anchor 并列），不是【改语义】。这条是『工程替代完全覆盖翻转利』的典型：翻转几乎无独得之利</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示改语义：反向再基线为恢复『历史不可篡改』原义 + 全部基线重签</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示改语义：反向再基线为恢复『历史不可篡改』原义 + 全部基线重签</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦历史行可被静默改写，立即 STOP：切换回冻结主口径、取证并告警</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-09</span> + 决定</span>
+  </div>
+</div>
+
+<div class="card clause" id="VF-10">
+  <div class="chead">
+    <span class="cid mono">VF-10</span>
+    <b class="cname">零出域 / token 仅内存 header / 不擅推</b>
+    <span class="tag kt">信任根语义</span>
+    <span class="gate-tag">语义不可变/实现可裁定</span>
+    <span class='neutral'>利害相对中性</span>
+    <span class="state-unrev">UNREVIEWED · 待您裁断</span>
+  </div>
+  <div class="cv-row">
+    <div class="cv cv-keep"><div class="cv-l">当前语义（默认值 · 零变化）</div><div class="mono small">零出域 / token 仅内存 header 不回显不落盘 / 不擅自推送远端</div><div class="small">除用户单独授权的 GHA 一条真通道外不新增出域；token 不触碰、不回显、不落盘</div></div>
+    <div class="cv-arr">→</div>
+    <div class="cv cv-flip"><div class="cv-l">翻转后语义（假设态，未发生）</div><div class="small">放开零出域（可自由新增出域通道、拉外部实时数据/外部基准/独立 monitor、自动同步远端）</div></div>
+  </div>
+  <div class="distinct"><b>与其他条的区别：</b>信任根③：出域边界——除用户单独授权的 GHA 一条真通道外不新增出域、token 仅内存 header 不回显不落盘、不擅推远端；与 VF-08/09 区别是本条管『数据/凭证是否离开本机』</div>
+  <div class="quad">
+    <div class="q q-keep-pro"><div class="qh">保持 · 有利 <span class="qp">+</span></div><ul><li>零外泄面：数据不出本机，token 不落盘不回显，满足价值根基硬约束</li><li>外部不可信输入不进入判定链，证据真伪与投毒风险被隔离</li><li>远端同步须用户逐次授权，删除/否决权在链路外仍有效</li></ul></div>
+    <div class="q q-keep-con"><div class="qh">保持 · 不利 <span class="qn">−</span></div><ul><li>无法自动同步远端，SESSION_HANDOFF 本地后写下轮携带成惯例，账本有设计性延迟</li><li>R6 外部 monitor / 外部基准 / 外部一手实时数据被整体挡在门外</li><li>每次同步都要用户单独授权，协作/备份/多端一致性成本高</li></ul></div>
+    <div class="q q-flip-pro"><div class="qh">翻转 · 有利 <span class="qp">+</span></div><ul><li>可自由拉取外部实时数据、外部基准、独立 monitor，正是 R6 长期整改项所需</li><li>自动同步远端，消除『本地后写下轮携带』的账本延迟，多端一致</li><li>外部一手 evidence 可即时回源，研究与对拍能力显著增强</li><li>工程上最省事：不必为每个通道单独走授权与双闸门</li></ul></div>
+    <div class="q q-flip-con"><div class="qh">翻转 · 不利 <span class="qn">−</span></div><ul><li>出域面暴露，token 处理链一旦落盘/回显即触发最严重 stop_loss 事件</li><li>与『零出域 / 只留 GHA 一条真通道』的既有裁决直接冲突（§4S224 R6 列为出域类 GATED）</li><li>外部证据真伪/投毒不可控，可能污染判定链与信任根</li><li>自动推远端会绕过用户删仓/否决权，误推不可逆</li></ul></div>
+  </div>
+  <div class="subst"><b>工程层等价替代：</b>『远端同步』已由用户逐次授权的 Git Data API 双闸门通道承接（§4S222b/223b 实证）；R6 真正缺的是用户对具体外部锚的逐项裁定，不是放开零出域语义——通道在，授权未给而已</div>
+  <div class="meta3">
+    <div><span class="ml">不可逆点</span><span class="small">若用户明示新增通道：反向再基线为关闭该通道 + 全量出域审计 + 令牌轮换</span></div>
+    <div><span class="ml">反向再基线</span><span class="small">若用户明示新增通道：反向再基线为关闭该通道 + 全量出域审计 + 令牌轮换</span></div>
+    <div><span class="ml">止损</span><span class="small">一旦检测到未授权出域或 token 落盘，立即 STOP：断通道、轮换令牌、取证</span></div>
+  </div>
+  <div class="decide"><b>放行三选项：</b>
+    <span class="opt opt-keep">KEEP 保持</span>
+    <span class="opt opt-flip">FLIP_PROPOSAL 翻转提案（须给目标值）</span>
+    <span class="opt opt-defer">DEFER 暂缓</span>
+    <span class="small">　本轮不预设结论；请点名 <span class="mono">VF-10</span> + 决定</span>
+  </div>
+</div>
+
+<h2>五、验收（双闸门级，全绿）</h2>
+<div class="grid">
+<div class="kpi"><div class="n">2439</div><div class="l">pytest passed + 13 subtests（2415 基线 + 24）</div></div>
+<div class="kpi"><div class="n">LIVE_SELFCHECK_GREEN</div><div class="l">自检 75 = 56 PASS + 19 NO_CONTRACT</div></div>
+<div class="kpi"><div class="n">73/73/73</div><div class="l">盲区 defined/registered/covered</div></div>
+<div class="kpi"><div class="n">4×10</div><div class="l">四象限齐备 · 131 条实质条目</div></div>
+<div class="kpi"><div class="n">0</div><div class="l">翻转 / 提交 / 预设结论 / 写盘 / 出域</div></div>
+<div class="kpi"><div class="n">7/7</div><div class="l">七件套全等冻结基线</div></div>
+</div>
+<div class="code">三锁 fe56291b / 425e4c64 / 4c3ab311 · KB 0938b3df · kernel b8a24ac6 · baselines 46a99d2c · value_foundation 9d59cbe5 · value_adjudication d577d47d —— 全部零漂移
+CLAUSE_REVIEW_BOARD_READY · 10 卡全 UNREVIEWED · 利益冲突 5 · 放行停 L1 · 敏感 0 命中 · 零出域 · 未推送远端</div>
+
+<h2>六、诚实边界</h2>
+<ul class="small">
+<li>本轮是<b>「逐条双面审议材料 + 逐条意见回执机制（不提交）」</b>，不是「10 条已被放行 / 已被改写」：<b>默认值 10 条零变化，0 翻转 / 0 提交 / 0 预设结论 / 0 写盘 / 0 出域</b>。</li>
+<li><b>四象限利弊是决策材料，不是我的结论</b>；利益冲突已显式披露（护栏类由我列「有利」须打折）。<span class="mono">UNREVIEWED</span> ≠ 已审阅，<span class="mono">GATED</span> ≠ DONE，机制 READY ≠ 语义已翻转。</li>
+<li>「工程层等价替代」一栏是本报告的重点：多数「翻转有利」可在<b>不动语义值</b>的前提下由工程手段拿到——这正是「系统先于局部、断臂只断外围」。</li>
+<li>R2/R4/R6 不可逆/出域类仍 GATED；机制可运行 ≠ 能力有效（KB-RSI07 折价）；verdict 恒 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False / 不进判定 / Ambient 恒 0 / 不自封 L5 / 判定权与删仓否决权归用户 / 零出域。</li>
+<li>远端 Git Data API 同步<b>未执行</b>，待您另行授权；本条落账本地后写、属下轮携带。</li>
+</ul>
+
+<h2>七、请您逐一放行（点名句式）</h2>
+<div class="card">
+<p class="small">看过 10 张卡后，可按任意组合点名；<b>不点名 = 全部维持 UNREVIEWED，本轮不擅自推进</b>。</p>
+<ul class="small">
+<li><b>认可保持</b>：<span class="mono">VF-03 → KEEP</span>、<span class="mono">VF-09 → KEEP</span>（可一次给多条）</li>
+<li><b>翻转提案</b>（进入 L2，须给目标值；仍不真改字节）：<span class="mono">VF-10 → FLIP_PROPOSAL，目标值=经授权的出域白名单</span>、<span class="mono">VF-06 → FLIP_PROPOSAL，目标值=Ambient∈[0,1] 受控</span></li>
+<li><b>暂缓</b>：<span class="mono">VF-07 → DEFER</span>（待补充外部证据口径再议）</li>
+<li><b>真改语义值</b>（L3）：须另加一句明示 + 我将单独立项走 SOP，本轮不进入</li>
+</ul>
+<p class="small">另可另行授权：R2 主校验切换/再基线、R4 七件套两本迁出、R6 外部 monitor、Git Data API 双闸门增量推送远端——均维持 GATED 待逐项裁定。</p>
+</div>
+
+<div class="foot">§4S227 · 预注册 prereg_clause_review_20261201.json 一手锁存（pre 锁原值一字不动 + post 回填）· 自包含无外链 · 敏感 0 命中 · 零出域 · 未推送远端<br>
+交付：CLAUSE_REVIEW_BOARD_20261201.html / prereg_clause_review_20261201.json / svagent/clause_review_board.py / tests/test_clause_review_20261201.py</div>
+</div></body></html>

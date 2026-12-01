@@ -9,11 +9,18 @@
 状态语义（status）：
 - DONE      已完成并有实证；
 - IN_PROGRESS 本阶段正在推进；
-- PROPOSAL  做实层，动字节/判定权，须用户逐项裁定；
-- DEFERRED  架构层，受控长期，须专项授权；
+- SCHEDULED 已排期（§4S224 用户全权授权「长期整改项必须下决心解决」，
+             把原 PROPOSAL/DEFERRED 的 10 项解锁为可执行阶段；不等于已完成）；
+- PROPOSAL  做实层，动字节/判定权，须用户逐项裁定（历史锚点，§4S219 及之前）；
+- DEFERRED  架构层，受控长期（历史锚点，§4S218 及之前）；
 - NO_CHANGE 核实后维持不改（如 P2-2 诚实标注已达标）。
 
 阶段（phase）：P1 框架 / P2 易项 / P3 做实 / P4 架构。
+
+§4S224 解锁依据：用户 2026-12-01 07:23 全权授权以系统思维对架构/结构/逻辑/代码
+彻底重塑；解锁仅改变「排期状态」，不改 15 项清单/阶段/id/边界/prereq/accept 的
+实质内容，执行仍按 svagent/remodel_plan.py 的 R0-R7 分阶段逐项验收，不可逆项
+（R2 再基线 / R4 七件套台账迁出 / R6 出域）仍列 USER_ADJUDICATION gate。
 """
 from __future__ import annotations
 
@@ -53,31 +60,31 @@ ITEMS: tuple[BacklogItem, ...] = (
                 "不改代码(诚实标注已达标)", "无", "报告中记录核实与维持理由"),
     BacklogItem("P2-3", "P2", "两套记分牌显式化", "DONE",
                 "文档层,不改判定语义", "无", "机制可运行vs能力有效对照表(§4S217已落地)"),
-    # ---- P3 做实期（动字节/判定权，须裁定）----
-    BacklogItem("P3-1", "P3", "KB佐证率再基线", "PROPOSAL",
-                "改knowledge_base_store.json字节,不可逆", "用户裁定", "严口径30.4%重算+七件套同步再基线"),
-    BacklogItem("P3-2", "P3", "真相源round统一", "PROPOSAL",
-                "改authoritative_state.json字节,不可逆", "用户裁定", "round=§4ij统一+再基线"),
-    BacklogItem("P3-3", "P3", "自检flag改RED", "PROPOSAL",
-                "触及判定权边界", "用户裁定", "7项NO_CONTRACT是否改RED由用户定"),
-    BacklogItem("P3-4", "P3", "再基线流程", "PROPOSAL",
-                "改基线字节,不可逆", "用户裁定", "受控再基线SOP"),
-    # ---- P4 架构期（受控长期，须专项授权）----
-    BacklogItem("P4-1", "P4", "拆kernel", "DEFERRED",
-                "8191行结构变更,大脑级", "专项授权", "拆分边界+逐块回归"),
-    BacklogItem("P4-2", "P4", "台账迁出git", "DEFERRED",
-                "20 jsonl迁出,运行轨迹", "专项授权", "迁移方案+双读一致性"),
-    BacklogItem("P4-3", "P4", "门禁收敛", "DEFERRED",
-                "10 gates+65 engines收敛", "专项授权", "ForensicSpec/audit_kit统一"),
-    BacklogItem("P4-4", "P4", "外部monitor", "DEFERRED",
-                "引入外部观测", "专项授权", "独立monitor探针"),
-    BacklogItem("P4-5", "P4", "外部基准", "DEFERRED",
-                "引入外部基准", "专项授权", "external_benchmark"),
-    BacklogItem("P4-6", "P4", "目录分离", "DEFERRED",
-                "src/evidence/reports分离", "专项授权", "目录重构+引用同步"),
+    # ---- P3 做实期（§4S224 解锁为 SCHEDULED；不可逆闸门仍由 R2 裁定）----
+    BacklogItem("P3-1", "P3", "KB佐证率再基线", "SCHEDULED",
+                "改knowledge_base_store.json字节,不可逆(R2裁定)", "R1→R2", "严口径重算+七件套同步再基线"),
+    BacklogItem("P3-2", "P3", "真相源round统一", "SCHEDULED",
+                "改authoritative_state.json字节,不可逆(R2裁定)", "R1→R2", "round统一+再基线"),
+    BacklogItem("P3-3", "P3", "自检flag改RED", "SCHEDULED",
+                "触及判定权边界(仍列裁定gate)", "用户裁定", "7项NO_CONTRACT是否改RED由用户定"),
+    BacklogItem("P3-4", "P3", "再基线流程", "SCHEDULED",
+                "改基线字节,不可逆(R2裁定)", "R1→R2", "受控再基线SOP"),
+    # ---- P4 架构期（§4S224 解锁为 SCHEDULED；R3-R6 分阶段验收）----
+    BacklogItem("P4-1", "P4", "拆kernel", "SCHEDULED",
+                "8191行结构变更(R3分3批)", "R0承接层→R3", "注册边界+逐块回归"),
+    BacklogItem("P4-2", "P4", "台账迁出git", "SCHEDULED",
+                "26 jsonl迁出(R4,七件套两本须裁定)", "R1→R4", "content-hash链+双读一致性"),
+    BacklogItem("P4-3", "P4", "门禁收敛", "SCHEDULED",
+                "10 gates+65 engines收敛(R5)", "R5", "ForensicSpec/audit_kit统一"),
+    BacklogItem("P4-4", "P4", "外部monitor", "SCHEDULED",
+                "引入外部观测(R6须裁定出域)", "R6用户裁定", "独立monitor探针"),
+    BacklogItem("P4-5", "P4", "外部基准", "SCHEDULED",
+                "引入外部基准(R6须裁定出域)", "R6用户裁定", "external_benchmark"),
+    BacklogItem("P4-6", "P4", "目录分离", "SCHEDULED",
+                "src/evidence/reports分离(R5)", "R5", "目录重构+引用同步"),
 )
 
-_VALID_STATUS = frozenset({"DONE", "IN_PROGRESS", "PROPOSAL", "DEFERRED", "NO_CHANGE"})
+_VALID_STATUS = frozenset({"DONE", "IN_PROGRESS", "SCHEDULED", "PROPOSAL", "DEFERRED", "NO_CHANGE"})
 _VALID_PHASE = frozenset({"P1", "P2", "P3", "P4"})
 
 

@@ -259,6 +259,20 @@ _LAZY: dict[str, tuple[str, str]] = {
     "idempotency_reexec": ("svagent.idempotency_unlock_view", "reexec_view"),
     "idempotency_unlock_sop": ("svagent.idempotency_unlock_view", "unlock_sop"),
     "idempotency_unlock_live_regression": ("svagent.idempotency_unlock_view", "live_regression"),
+    # §4S224 架构重塑 R0 承接层：计划状态机 + append-only 解焊工具（只读不进判定）
+    "remodel_plan_live_regression": ("svagent.remodel_plan", "live_regression"),
+    "append_only_integrity_live_regression": ("svagent.append_only_integrity", "live_regression"),
+    # §4S225 R1 旁路双口径接线 + V0 价值层宪法契约化（用户 08:10『连价值层根基一并重塑』）
+    "dual_anchor_live_regression": ("svagent.dual_anchor_observer", "live_regression"),
+    "value_foundation_live_regression": ("svagent.value_foundation", "live_regression"),
+    # §4S226 V1 裁定执行引擎（用户 08:31『授权推进，包括不限于 10 条裁定清单』）
+    "value_adjudication_live_regression": ("svagent.value_adjudication", "live_regression"),
+    # §4S227 V1b 逐条双面审议看板（用户 08:51『具体说清楚，含不同语义区别及有利/不利，逐一看过后放行』）
+    "clause_review_board_live_regression": ("svagent.clause_review_board", "live_regression"),
+    # §4S228 V2 大脑层辨论执行引擎（用户 09:27『授权按C1推进+救济+辨论执行机制+裁定权最小化』；归属不变、仅行使方式工程化）
+    "deliberation_engine_live_regression": ("svagent.deliberation_engine", "live_regression"),
+    # §4S232 工程轨 R3.0 承接层：探针注册表（用户 11:32『按计划持续推进，可以适时更新Github仓』；只读投影冻结单一源，不切换/不迁出）
+    "probe_registry_live_regression": ("svagent.probe_registry", "live_regression"),
     # §4S218 P4 架构层受控骨架（只读依赖图/门禁视图/外部探针，不进判定）
     "gate_registry": ("svagent.audit_restructure", "gate_registry"),
     "kernel_dependency_map": ("svagent.audit_restructure", "kernel_dependency_map"),

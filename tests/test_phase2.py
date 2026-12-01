@@ -29,11 +29,21 @@ class TestBacklogStateMachine(unittest.TestCase):
         self.assertIsNotNone(AB.by_id("P2-2"))
         self.assertIsNone(AB.by_id("NO_SUCH"))
 
-    def test_04_no_change_and_proposal_statuses(self):
-        # P2-2 诚实标注已达标 → NO_CHANGE；动字节项 → PROPOSAL；架构项 → DEFERRED
+    def test_04_no_change_and_scheduled_statuses(self):
+        # P2-2 诚实标注已达标 → NO_CHANGE；
+        # §4S224 用户全权授权「长期整改项必须下决心解决」，原 PROPOSAL/DEFERRED
+        # 的 10 项状态机级解锁为 SCHEDULED（判据同步：仍严格校验具体状态值，
+        # 且新增「10 项全部解锁」的更强守恒断言，不放宽任何一致性判据）。
         self.assertEqual(AB.by_id("P2-2").status, "NO_CHANGE")
-        self.assertEqual(AB.by_id("P3-1").status, "PROPOSAL")
-        self.assertEqual(AB.by_id("P4-1").status, "DEFERRED")
+        self.assertEqual(AB.by_id("P3-1").status, "SCHEDULED")
+        self.assertEqual(AB.by_id("P4-1").status, "SCHEDULED")
+        unlocked = [AB.by_id(i).status for i in
+                    ("P3-1", "P3-2", "P3-3", "P3-4",
+                     "P4-1", "P4-2", "P4-3", "P4-4", "P4-5", "P4-6")]
+        self.assertEqual(unlocked, ["SCHEDULED"] * 10)
+        self.assertEqual(AB.by_status("PROPOSAL"), ())
+        self.assertEqual(AB.by_status("DEFERRED"), ())
+        self.assertTrue(AB.consistency_check()["ok"])
 
     def test_05_immutable_items(self):
         items = AB.all_items()

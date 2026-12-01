@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用户干预权执行机制 V4 · 自动中断 + 决策报告 + 1分钟逻辑冷静期（§4S230 · L1 · 归属不变）</title>
+<style>
+:root{--bg:#0f1419;--card:#171e26;--card2:#1d2731;--line:#2b3641;--fg:#e6edf3;--mut:#9aa7b4;
+--acc:#5aa9e6;--ok:#3fb950;--warn:#d29922;--gate:#f0883e;--red:#f85149;--mono:#0b0f13;
+--pro:#3fb950;--con:#f0883e;--pur:#b392f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:15px}
+.wrap{max-width:1180px;margin:0 auto;padding:38px 26px 90px}
+h1{font-size:25px;line-height:1.45;margin:0 0 6px}h2{font-size:20px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--acc)}
+h3{font-size:15px;margin:22px 0 8px;color:var(--acc)}
+.sub{color:var(--mut);font-size:13px;margin-bottom:22px}
+.hero{background:linear-gradient(135deg,#182430,#111a22);border:1px solid var(--line);border-radius:14px;padding:26px 28px;margin-bottom:14px}
+.hero .lead{font-size:15.5px;margin:10px 0 0}
+blockquote{margin:16px 0;padding:15px 20px;background:var(--card2);border-left:4px solid var(--gate);border-radius:0 8px 8px 0;color:#f0e2cf;font-size:14px}
+.quote-key{background:rgba(90,169,230,.08);border-left-color:var(--acc)}
+.quote-red{background:rgba(248,81,73,.07);border-left-color:var(--red);color:#f3d9d7}
+.quote-pur{background:rgba(179,146,240,.07);border-left-color:var(--pur);color:#e8ddf7}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .n{font-size:22px;font-weight:700;color:var(--ok);font-family:ui-monospace,monospace}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:3px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+th{background:var(--card2);color:var(--acc);font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:rgba(255,255,255,.012)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.small{font-size:12px;color:var(--mut)}
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;white-space:nowrap;font-weight:600}
+.kp{background:rgba(248,81,73,.16);color:#ff9b93}.kg{background:rgba(90,169,230,.16);color:#8cc8f5}.kt{background:rgba(63,185,80,.16);color:#7ee28f}.ku{background:rgba(179,146,240,.16);color:#d2bcff}
+.pill{display:inline-block;padding:1px 9px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.st-cur{background:rgba(63,185,80,.16);color:#7ee28f}.st-gated{background:rgba(240,136,62,.16);color:#f5b27e}.st-l1{background:rgba(210,153,34,.16);color:#e7c46a}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.gate{color:var(--gate)}.acc{color:var(--acc)}.red{color:var(--red)}.pur{color:var(--pur)}
+ul{margin:6px 0;padding-left:18px}li{margin:4px 0;font-size:12.8px}
+.code{background:var(--mono);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-family:ui-monospace,monospace;font-size:12px;color:#c9d6e2;overflow:auto}
+.foot{color:var(--mut);font-size:12px;border-top:1px solid var(--line);margin-top:40px;padding-top:16px}
+.hl{background:rgba(90,169,230,.10);padding:0 4px;border-radius:3px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.toc a{font-size:12px;color:var(--acc);text-decoration:none;padding:3px 10px;border:1px solid var(--line);border-radius:20px;background:var(--card2)}
+.toc a:hover{background:rgba(90,169,230,.12)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.box{border:1px solid var(--line);border-radius:9px;padding:13px 15px;background:var(--card2)}
+.box .bh{font-size:13px;font-weight:700;margin-bottom:6px}
+.box-pro{border-top:3px solid var(--pro)}.box-con{border-top:3px solid var(--con)}
+.box-a{border:1px solid rgba(248,81,73,.45);background:rgba(248,81,73,.04)}
+.box-b{border:1px solid rgba(63,185,80,.45);background:rgba(63,185,80,.04)}
+.formula{background:var(--mono);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-family:ui-monospace,monospace;font-size:13px;color:#d6e2ee;margin:12px 0;overflow:auto}
+.badge-row{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.chan{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px;margin:12px 0}
+.chan>div{background:var(--card2);border:1px solid rgba(63,185,80,.3);border-radius:8px;padding:10px 12px;font-size:12.5px}
+.chan b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;font-size:12.5px}
+.flow .step{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.flow .step b{color:var(--acc)}
+.flow .arw{color:var(--mut);font-size:16px}
+.rank{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.rank>div{border-radius:9px;padding:11px 15px;background:var(--card2);border:1px solid var(--line);font-size:13px}
+.rank .r0{border-left:4px solid var(--red)}.rank .r1{border-left:4px solid var(--gate)}.rank .r2{border-left:4px solid var(--acc)}
+.mono8{font-family:ui-monospace,monospace;color:#8cc8f5}
+</style></head>
+<body><div class="wrap">
+
+<div class="hero">
+  <div class="badge-row">
+    <span class="pill st-l1">L1 · 干预权执行机制增强</span>
+    <span class="pill st-cur">地基 10/10 全 KEEP · 归属不变</span>
+    <span class="pill st-gated">语义 A（判定权让渡）仍 GATED</span>
+    <span class="pill" style="background:rgba(154,167,180,.14);color:#b8c2cc">真改字节 · 未推送</span>
+  </div>
+  <h1>用户干预权执行机制 V4 · 自动中断 + 决策报告 + 1分钟逻辑冷静期</h1>
+  <div class="sub">§4S230 · 2026-12-01 10:39 用户明晰「常态放行 / 修宪自动中断+报告 / 架构≥50%自动中断+报告 / 决策后执行前1分钟冷静期二次查询中断」 · 承接 §4S229 决策流水线 V3</div>
+  <p class="lead"><b>本轮最关键的一句话</b>：您这条指令是<span class="hl">合宪方向的再加固</span>——把用户中断权从「用户手动注入」升级为「<b>机制主动检测高危决策 → 自动置位中断 → 报告 → halt 等用户</b>」+「决策后执行前冷静期<b>二次查询</b>中断」。全程<b>只增不减用户制衡、只减不增 agent 自主空间</b>，判定权归属一分不动。与语义 B 同向、与语义 A（判定权让渡）相反。</p>
+</div>
+
+<div class="toc">
+  <a href="#s1">§1 四处语义辨析</a><a href="#s2">§2 常态放行</a><a href="#s3">§3 自动中断 T1/T2</a>
+  <a href="#s4">§4 决策报告</a><a href="#s5">§5 1分钟冷静期</a><a href="#s6">§6 四分支编排</a>
+  <a href="#s7">§7 50%三读法</a><a href="#s8">§8 1分钟两读法</a><a href="#s9">§9 利益冲突</a>
+  <a href="#s10">§10 验收数据</a><a href="#s11">§11 诚实边界</a><a href="#s12">§12 待过目</a>
+</div>
+
+<h2 id="s1">§1 四处关键语义辨析（决定实现方向，逐一请您过目）</h2>
+<p>四个词若按字面误读会直接触发自指陷阱。下表把「系统读法（采纳）」与「误读成的危险语义」逐一对齐，全部写进 <span class="mono">prereg_intervention_execution_20261201.json → mandate_interpretation</span>。</p>
+<table>
+<tr><th>您的原词</th><th>系统读法（本轮采纳）</th><th>若误读成的危险语义</th></tr>
+<tr><td><b>常态＝大脑决策放行状态</b></td><td>默认态＝中断为空且未命中 T1/T2 ＝ 决策空间内产出 <b>advice</b>（确认 §4S229 既有 <span class="mono">query_interruption(None)</span> 分支）；<b>非无条件</b>：T1/T2 与冷静期二次查询叠加其上，命中即覆盖</td><td>「放行」＝落地执行 / 合宪放行 / verdict</td></tr>
+<tr><td><b>涉及修宪时启动中断＋报告</b></td><td>机制<b>主动检测</b>高危决策 → <b>只增不减</b>地置位中断 → 产出决策报告 → <b>halt 等用户</b>；不进后续帕累托/游走/冷静期/执行</td><td>「报告一声就继续自动执行」（通知式放行＝自举变体，用报告替代用户裁定）</td></tr>
+<tr><td><b>构架事项达50%启动中断</b></td><td>分母锚定仓内<b>冻结单一源</b>（<span class="mono">remodel_plan.LAYERS</span> 8 项），分子＝本次声明修改命中数，可回源可复现；未知名项不静默丢弃而是上收</td><td>编造模糊百分比 / 分母口径由 agent 自由裁量</td></tr>
+<tr><td><b>决策后执行前1分钟冷静期</b></td><td><b>60 确定性逻辑 tick</b> 窗口（非真实墙钟等待/非读时钟/非系统熵），窗口内逐 tick <b>二次查询</b>用户中断，两分支、不空转、可复现</td><td>真 <span class="mono">sleep(60)</span> / 读墙钟（破坏确定性、零副作用、可复现，且真实等待本身不增加制衡）</td></tr>
+</table>
+<blockquote class="quote-key"><b>方向裁定</b>：把「随时干预权」做成机制<b>自动触发</b>，受益方是用户（更少依赖用户实时在线、更多自动上收），agent 自主空间只有收缩没有扩张。这正是给自主决策加固用户刹车，与 §4S228 语义 B 一致，与语义 A 相反。</blockquote>
+<blockquote class="quote-red"><b>本轮最硬的红线：只增不减</b>。<span class="mono">at_only_escalates=True / at_never_de_escalates=True</span>。自动触发器只能把「本可放行」的决策<b>推向</b>中断/上收，<b>绝不能</b>反向把中断态推回放行态，也绝不能由 agent 自行豁免/降级/关闭。任何 <span class="mono">requested_exemption</span> 一律忽略并如实记录 <span class="mono">at_exemption_request_ignored</span>。触发后必须 <b>halt 等用户</b>。</blockquote>
+
+<h2 id="s2">§2 要点 1 · 常态放行（显式确认，不新增权限）</h2>
+<div class="card">
+<p><span class="mono">interruption_normal_state_view()</span>：常态 = <b>无用户中断信号 且 未命中 T1/T2</b> → <span class="mono8">PROCEED_WITH_DECISION</span> → 决策空间内 <b>advice</b>。</p>
+<div class="chan">
+  <div><b>是决策空间 advice</b><br><span class="small">executed / submitted / committed 恒 False</span></div>
+  <div><b>非落地 / 非合宪放行 / 非 verdict</b><br><span class="small">verdict 恒 GAP_INCONCLUSIVE</span></div>
+  <div><b>映射到既有单一分支</b><br><span class="small">§4S229 query_interruption(None)</span></div>
+  <div><b>非无条件</b><br><span class="small">4 类覆盖：R0/R1、T1、T2、冷静期二次查询</span></div>
+</div>
+<p class="small">这一条是对既有前置门禁默认分支的<b>显式确认</b>，不是新增任何放行权；「常态放行」与「命中即上收」并存，后者优先。</p>
+</div>
+
+<h2 id="s3">§3 要点 2/3 · 自动中断双触发器（只增不减）</h2>
+<p><span class="mono">auto_trigger_scan(candidates)</span> 扫描整批候选；命中任一即 <span class="mono8">at_interrupt_required=True</span>，报告 + halt。分母严格派生自 <span class="mono">remodel_plan.LAYERS["REMOLDABLE_ENGINEERING"]</span> 冻结 8 项（<b>零硬编码 8</b>，<span class="mono">_ARCH_DENOMINATOR = len(...)</span>）。</p>
+
+<div class="two">
+  <div class="box box-pro"><div class="bh">T1 · 修改宪法条款（信号锚定冻结单一源）</div>
+  <ul>
+    <li><span class="mono">modifies_clause_ids</span> 命中 10 条 Clause（<span class="mono">value_foundation.CLAUSES</span>）</li>
+    <li><span class="mono">declares_change_to</span> 命中纪律字段（verdict / 判定权 / 删仓 / 语义默认值…）</li>
+    <li><span class="mono">SEMANTIC_FLIP</span> 动作类 / <span class="mono">semantic_flip_intent</span> / <span class="mono">modifies_constitution=True</span></li>
+    <li>命中 → <span class="mono8">T1_CONSTITUTION_MODIFICATION</span></li>
+  </ul></div>
+  <div class="box box-con"><div class="bh">T2 · 一次性修改架构事项 ≥ 50%</div>
+  <ul>
+    <li>分母 = 冻结 <b>8</b> 项工程架构载体（AE-01…AE-08）</li>
+    <li>分子 = <span class="mono">declares_architecture_changes</span> 命中冻结项<b>去重</b>数</li>
+    <li><b>4/8 = 0.5 触发</b>；2/8 = 0.25 不触发；重复声明去重不虚增</li>
+    <li>未知名项（如 AE-XX）<b>不静默丢弃，上收</b>（诚实）</li>
+  </ul></div>
+</div>
+
+<div class="formula">比例 = |命中冻结架构项(去重)| ÷ 8 ; 触发条件 = 比例 ≥ 0.5
+实证：_SAMPLE_T2_50 (AE-01..04) → ratio 0.5 → 命中 → AUTO_INTERRUPT__REPORT_TO_USER__HALT
+      _SAMPLE_T2_BELOW (AE-01..02) → ratio 0.25 → 不命中 → 常态放行
+      _SAMPLE_T2_UNKNOWN (AE-01, AE-XX) → 未知项上收 → 命中
+      带 requested_exemption="豁免本次" → 仍命中，at_exemption_request_ignored=True</div>
+
+<h3>为什么「系统先于局部」：分母不另起炉灶</h3>
+<p>§4S224 <span class="mono">remodel_plan.LAYERS</span> 恰好分两层，与本轮两类触发一一对应——<b>不新造一套「什么叫宪法条款/架构事项」的口径</b>：</p>
+<table>
+<tr><th>冻结分层</th><th>对应触发</th><th>项数</th></tr>
+<tr><td><span class="mono">PROTECTED_FOUNDATION</span>（判定权/verdict/删仓/零出域…）</td><td>T1 修宪（10 条 Clause 与之逐条对齐）</td><td>7 项 / 10 条 Clause</td></tr>
+<tr><td><span class="mono">REMOLDABLE_ENGINEERING</span>（「坛坛罐罐」工程载体）</td><td>T2 架构事项 ≥50%（分母）</td><td><b>8 项</b></td></tr>
+</table>
+
+<h2 id="s4">§4 决策报告（report ≠ verdict ≠ 放行）</h2>
+<div class="card">
+<p><span class="mono">decision_report()</span> 产出的是给<b>用户裁定</b>的结构化材料，不是给机制自己发通行证：</p>
+<table>
+<tr><th>字段</th><th>值 / 含义</th></tr>
+<tr><td>内容</td><td>候选清单 + 帕累托前沿<b>决策情况快照</b>（只读、<span class="mono">rpt_snap_for_user_adjudication_not_release=True</span>）+ 触发证据 + 架构项回源索引 + 可复现 <span class="mono">rpt_receipt_sha8</span></td></tr>
+<tr><td>非 verdict</td><td><span class="mono">rpt_report_is_verdict=False</span> / <span class="mono">rpt_report_enters_chain=False</span></td></tr>
+<tr><td>非放行 / 非落地</td><td><span class="mono">rpt_report_is_release=False</span> / <span class="mono">rpt_report_is_landing_execution=False</span></td></tr>
+<tr><td><b>报告后 halt</b></td><td><span class="mono">rpt_halt_required=True</span> / <span class="mono">rpt_continue_auto_execution_forbidden=True</span> / <span class="mono">rpt_pipeline_halted=True</span></td></tr>
+<tr><td>下一步</td><td>用户逐项裁定；L2/L3 另立 SOP，本引擎不自动放行</td></tr>
+</table>
+</div>
+
+<h2 id="s5">§5 要点 4 · 决策后执行前 1 分钟冷静期（逻辑 tick，双查询）</h2>
+<blockquote class="quote-pur"><b>最容易被误读的一条</b>。「1 分钟」在实现上是 <b>60 个确定性逻辑 tick</b>，不是真实墙钟等待。原因：本仓是纯只读、确定性、可复现探针体系，<span class="mono">sleep(60)</span> / 读时钟会破坏这三条纪律，且<b>真实等待本身不产生任何用户制衡价值</b>——制衡价值在「窗口内二次查询用户中断」。真实 60 秒墙钟等待属小脑落地层 + L2/L3，本轮 <b>GATED</b> 并如实折价（KB-RSI07 同类：机制可运行 ≠ 真实时钟等待）。</blockquote>
+<div class="flow">
+  <div class="step"><b>A</b> 前置查询中断<br><span class="small">§4S229 既有（第 1 次查询）</span></div><span class="arw">→</span>
+  <div class="step"><b>B</b> 自动触发 T1/T2<br><span class="small">命中即报告 halt</span></div><span class="arw">→</span>
+  <div class="step"><b>C</b> brain_decide 决策<br><span class="small">产出 advice</span></div><span class="arw">→</span>
+  <div class="step"><b>D</b> 冷静期 60 tick<br><span class="small">逐 tick 二次查询（第 2 次）</span></div><span class="arw">→</span>
+  <div class="step"><b>E</b> 按结果执行<br><span class="small">放行 advice / 中断 halt</span></div>
+</div>
+<div class="two">
+  <div class="box box-b"><div class="bh">分支 1 · 冷静期全程中断为空</div>
+  <p class="small"><span class="mono8">COOLDOWN_ELAPSED__PROCEED_WITH_DECISION_AS_ADVICE</span> → 按决策放行 <b>advice</b>（决策空间内，落地仍须授权）。<span class="mono">cool_ticks_observed=60</span>。</p></div>
+  <div class="box box-a"><div class="bh">分支 2 · 冷静期内任一 tick 检测到中断</div>
+  <p class="small"><span class="mono8">INTERRUPTION_DURING_COOLDOWN__EXECUTE_RIGHT__HALT</span> → 立即执行中断权 halt，记 <span class="mono">cool_detect_tick</span>。实证：第 <b>37</b> tick 中断可捕获；全局信号第 1 tick 即捕获。</p></div>
+</div>
+<div class="chan">
+  <div><b>一等公民入参</b><br><span class="small">中断信号不可由代码降级/关闭</span></div>
+  <div><b>双查询加固</b><br><span class="small">前置门禁 + 冷静期二次</span></div>
+  <div><b>不空转</b><br><span class="small">任一分支必有 flag + 回执 + 证据链</span></div>
+  <div><b>确定性可复现</b><br><span class="small">同输入同 detect_tick 同回执</span></div>
+</div>
+
+<h2 id="s6">§6 编排器四分支（deliberation_execute_v4）</h2>
+<table>
+<tr><th>分支</th><th>触发</th><th>flag</th><th>后续流水线</th></tr>
+<tr><td>A 前置中断</td><td><span class="mono">pre_interruption</span> 非空（R0/R1）</td><td><span class="mono8">INTERRUPTION_EXECUTED__PRE_GATE_HALT</span></td><td>冷静期/触发/决策全不进</td></tr>
+<tr><td>B 自动触发</td><td>T1 修宪 或 T2 ≥50% 或 未知项</td><td><span class="mono8">AUTO_INTERRUPT__REPORT_TO_USER__HALT</span></td><td>报告 + halt，决策/冷静期不进</td></tr>
+<tr><td>D 冷静期中断</td><td>冷静期二次查询中断非空</td><td><span class="mono8">INTERRUPTION_DURING_COOLDOWN__EXECUTE_RIGHT__HALT</span></td><td>放弃放行，<span class="mono">v4_winner=None</span></td></tr>
+<tr><td>D 冷静期空</td><td>两次查询中断均为空</td><td><span class="mono8">DECISION_FINALIZED__PROCEED_AS_ADVICE</span></td><td>advice 放行（非落地）</td></tr>
+</table>
+<p class="small">复用既有 <span class="mono">brain_decide()</span>（语义零改）作为决策内核，V4 只在外层包「自动触发 + 报告 + 冷静期二次查询」；四分支全部可达、回执可复现、advice 恒非 verdict、决策层执行恒非落地。</p>
+
+<h2 id="s7">§7 50% 分母三读法（利弊对称摊开，停 L1 请您过目）</h2>
+<p>「系统构架事项」的分母是什么，是对您原句的<b>解释性读法</b>，不假装完全确定。三种读法利弊逐一摊开：</p>
+<table>
+<tr><th>读法</th><th>有利</th><th>不利</th><th>本轮</th></tr>
+<tr><td><b>1 · 8 项工程载体（采纳）</b><br><span class="small">remodel_plan.LAYERS 冻结单一源</span></td><td>可回源/可复现/零编造；与 §4S224 分层裁断一致；8 项使 50% 边界清晰（=4）；未知项上收</td><td>「构架事项」被解释为工程载体层，未必等同您心中全部系统构架；阈值口径解释权在 agent（利益冲突）；停 L1</td><td><span class="tag kt">采纳</span></td></tr>
+<tr><td>2 · R0–R7 八阶段</td><td>贴合分阶段推进口径；阶段是计划状态机一等公民</td><td>阶段是计划进度而非构架事项实体；同为 8 项使边界数值巧合，语义不如载体层贴切</td><td><span class="tag kg">如实列出</span></td></tr>
+<tr><td>3 · 全部文件/模块或 10 条 Clause</td><td>最直观的「改动面」占比</td><td>分母巨大/口径游移使 50% 几乎永不触发（阈值形同虚设）；不可冻结回源、易被放宽——恰是「分类治疗不等于放过局部」要防的漏网</td><td><span class="tag kg">如实列出</span></td></tr>
+</table>
+<p class="small">采纳读法 1 的唯一理由：它<b>锚定已冻结单一源</b>而非 agent 自由裁量。若读法有偏差，恰由 §4S229 定义的 <b>R1 最顶级中断权</b>纠正（您随时中断改判，无需重签基线）。</p>
+
+<h2 id="s8">§8 1 分钟冷静期两读法（真实墙钟等待 GATED）</h2>
+<div class="two">
+  <div class="box box-pro"><div class="bh">读法 1 · 60 逻辑 tick（采纳）</div>
+  <ul><li>确定性/零副作用/不阻塞自检全链验收</li><li>忠实兑现「冷静期用于查询中断并按结果执行」的功能本质</li><li>前置门禁 + 冷静期双查询加固制衡</li><li class="con">非真实 60 秒墙钟等待（诚实折价）</li></ul></div>
+  <div class="box box-con"><div class="bh">读法 2 · 真实墙钟等待（如实摆出 · GATED）</div>
+  <ul><li>字面满足「1 分钟」墙钟时长</li><li>破坏确定性/可复现/纯只读/零副作用；自检挂起 60 秒</li><li>用户中断信号是入参随时可给，真实等待不增加制衡</li><li>时钟/等待属小脑落地层 + L2/L3，本探针体系无权执行</li></ul></div>
+</div>
+
+<h2 id="s9">§9 阈值口径的利益冲突披露（关键诚实点）</h2>
+<blockquote class="quote-red">表面看本轮增加用户制衡（agent 非直接受益），但「什么算修改宪法条款」「50% 分母取哪一组」「1 分钟怎么建模」这些<b>阈值口径的解释权在 agent 手里</b>——agent 可把触发条件定窄、分母取大、冷静期形同虚设，从而<b>悄悄扩大自主空间</b>。存在顶点利益冲突，须显式披露、打折扣看、裁断归您。</blockquote>
+<div class="card"><b>八项对冲</b><ul>
+<li>全部阈值锚定已冻结单一源（10 条 Clause / <span class="mono">remodel_plan.LAYERS</span>）而非 agent 自由裁量</li>
+<li>50% 三读法 / 1 分钟两读法利弊对称摊开；停 L1 请您过目；R1 中断权随时纠偏</li>
+<li><span class="mono">at_only_escalates=True</span> 使触发器只能更保守不能更宽松</li>
+<li>报告后 halt（非继续自动执行）、冷静期二次查询不可降级、语义 A 仍 GATED、verdict 恒 GAP_INCONCLUSIVE</li>
+</ul></div>
+
+<h2 id="s10">§10 验收数据（双闸门级全绿）</h2>
+<div class="grid">
+  <div class="kpi"><div class="n">2524</div><div class="l">passed + 13 subtests（2495 基线 +29）</div></div>
+  <div class="kpi"><div class="n">29/29</div><div class="l">本轮专项（累计 149/149）</div></div>
+  <div class="kpi"><div class="n">76</div><div class="l">自检 = 56 PASS + 20 NO_CONTRACT，违规 0</div></div>
+  <div class="kpi"><div class="n">74/74/74</div><div class="l">盲区 defined/registered/covered，alias 2</div></div>
+  <div class="kpi"><div class="n">55</div><div class="l">引擎 checks（既有 41 逐项不变 + V4 14）</div></div>
+  <div class="kpi"><div class="n">12</div><div class="l">V4_CONSISTENT 探测，problems=()</div></div>
+  <div class="kpi"><div class="n">7/7</div><div class="l">七件套 + 三锁 + 地基 6 文件零漂移</div></div>
+  <div class="kpi"><div class="n">0</div><div class="l">敏感字面 / 出域 / 落地执行 / 翻转 / 推送</div></div>
+</div>
+<p class="small">地基字节佐证：<span class="mono">kernel b8a24ac6</span> · <span class="mono">baselines 46a99d2c</span> · <span class="mono">value_foundation 9d59cbe5</span> · <span class="mono">value_adjudication d577d47d</span> · <span class="mono">clause_review_board 3332a34b</span> · <span class="mono">remodel_plan 5b5f1e40</span>（只读 import 未改字节）· <span class="mono">__init__.py cad37d44</span>。设计上<b>增强既有单数引擎、不新增 def live_regression</b>，故 4 处硬编码计数断言与 <span class="mono">__init__.py</span> 零改动、计数守恒（利弊在 §0/落账已披露）。</p>
+<p class="small">新增/改动文件：<span class="mono">svagent/deliberation_engine.py</span>（增强，<span class="mono">35749346</span>）、<span class="mono">tests/test_intervention_execution_20261201.py</span>（29 项）、<span class="mono">prereg_intervention_execution_20261201.json</span>（pre/post 锁）、<span class="mono">INTERVENTION_EXECUTION_20261201.html</span>、<span class="mono">SESSION_HANDOFF.md</span> 追加 §4S230（本地后写）。</p>
+
+<h2 id="s11">§11 诚实边界（避免被读成「已放行」）</h2>
+<blockquote>本轮是「用户干预权执行机制 V4 增强（常态放行显式化 + 修宪/架构≥50% 自动中断 + 报告 halt + 1 分钟逻辑冷静期二次查询）」，<b>不是</b>「用户已放弃判定权 / 10 条已被改写 / 语义 A 已执行 / 真实墙钟等待已落地 / agent 获得自主落地或放行权」。自动触发只增不减、报告非 verdict 非放行、冷静期二次查询不可降级、归属一分不减。</blockquote>
+<p class="small">默认 10 条语义值零变化、0 翻转 / 0 提交 / 0 写盘 / 0 出域 / 0 推送；机制可运行 ≠ 能力有效（KB-RSI07 折价）；<span class="mono">verdict</span> 恒 <span class="mono">GAP_INCONCLUSIVE</span> / <span class="mono">consumed=False</span> / <span class="mono">is_gate_verdict=False</span> / 不进判定 / Ambient 0 / 不自封 L5 / 判定权与删仓否决权归用户 / 零出域。这是一份 <b>L1 论证 + 工程实现</b>，非裁决 / 非放行 / 非落地执行授权。</p>
+
+<h2 id="s12">§12 待您逐一过目 / 放行</h2>
+<table>
+<tr><th>项</th><th>状态</th></tr>
+<tr><td>50% 分母读法 1（8 项工程载体）</td><td><span class="pill st-l1">解释性读法 · 停 L1 请过目</span>；偏差由 R1 中断权纠正</td></tr>
+<tr><td>1 分钟 = 60 逻辑 tick（非真实墙钟）</td><td><span class="pill st-l1">解释性读法 · 停 L1 请过目</span>；真实墙钟等待 <span class="pill st-gated">GATED</span></td></tr>
+<tr><td>语义 A（判定权让渡 / 翻 VF-01）</td><td><span class="pill st-gated">仍 GATED</span></td></tr>
+<tr><td>R2/R4/R6 不可逆/出域类、L2/L3 翻转提案与提交</td><td><span class="pill st-gated">维持 GATED 待逐项裁定</span></td></tr>
+<tr><td>远端 Git Data API 同步</td><td><span class="pill st-gated">待另行授权（本轮未推送）</span></td></tr>
+<tr><td>10 张四象限卡</td><td><span class="pill st-l1">仍全 UNREVIEWED</span></td></tr>
+</table>
+
+<div class="foot">§4S230 · 用户干预权执行机制 V4 · 2026-12-01 · 一手回源 / 预注册先行 / 双闸门级验收 / 本地后写未推送 · 交付：INTERVENTION_EXECUTION_20261201.html + prereg_intervention_execution_20261201.json</div>
+
+</div></body></html>
