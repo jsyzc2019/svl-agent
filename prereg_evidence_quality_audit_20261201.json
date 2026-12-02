@@ -1,0 +1,126 @@
+{
+  "_note": "§4S240 实证质量审计（evidence quality audit）预注册：承接 §4S239 暴露的三处自指假阳性病根，把 KB-RSI07『机制可运行≠能力有效』做成可回源审计。自检 GREEN 只证明能跑不违规，不证明探针真读现场/真做判断。设计后代码前锁存。",
+  "probe": "prereg_evidence_quality_audit_20261201",
+  "created_at_utc": "2026-12-01T10:15:18Z",
+  "session": "2026-12-01 18:14 用户『持续推』，承接 §4S239 围墙边界实证 + 沙盒野蛮生长右轨，围墙内继续（不解锁GATED/不出域/不自封）",
+  "core_honest_judgment": [
+    "自检 LIVE_SELFCHECK_GREEN 只检查 all_passed/all_pass 字段与边界守卫，从不检查探针是否真读现场/真做判断；一个写死 return {'all_passed': True} 的空壳也能拿 PASS。",
+    "但必须诚实：多数 live_regression 是『用内存攻击样本跑纯函数』的合法活体回归（如 scoring_integrity 用 NODE114_TAMPER），不读磁盘是合理的，不可错扣成自证。",
+    "因此实证质量三分类必须精准：①纯函数活体回归(调同模块函数+内存样本)=合法；②真读现场(open/os.walk/hashlib读bytes)=合法且更强；③纯常量自证(只return硬编码dict/无任何调用)=可疑。绝不把①②误判为③。",
+    "AST 静态分析只能证明『代码结构上有/无读现场或调用』，不能证明语义正确性；本模块不宣称能判定语义真伪，只做结构分类+可疑标记+负向注入检出。",
+    "§4S239 三处自指假阳性(R2字面误报/B2字符串自指/扫描器自扫)是本审计的动机样本：实证质量不是抽象洁癖，而是已实际发生的错误类型。"
+  ],
+  "scope": {
+    "in": [
+      "svagent/evidence_quality_audit.py 纯只读承接层（新文件）",
+      "svagent/__init__.py _LAZY 注册 1 入口（SHA 单独锁定）",
+      "tests/test_evidence_quality_audit_20261201.py 专项测试",
+      "prereg 本文件 + 侧车 sha256",
+      "EVIDENCE_QUALITY_AUDIT_20261201.html 审计报告",
+      "SESSION_HANDOFF.md §4S240 append-only 落账"
+    ],
+    "out": [
+      "任何冻结地基字节",
+      "GATED 9 项（不解锁）",
+      "10 条 Clause（维持 DEFER）",
+      "Tier B 3 项（维持 SCHEDULED）",
+      "远端 Git（不推送）",
+      "判定三值/判定权"
+    ]
+  },
+  "classification_policy": {
+    "source": "AST 解析 svagent._LAZY 中 81 个 live_regression 入口对应函数源码（inspect.getsource，只读）",
+    "cat_live_function": "函数体含 Call 节点调用同模块函数，且/或引用模块级样本常量 → 纯函数活体回归，合法",
+    "cat_live_field": "函数体含 open/os.walk/os.scandir/hashlib/pathlib.read_bytes 等真实 I/O → 真读现场，合法且更强",
+    "cat_self_evidence": "函数体无任何 Call、无 I/O、只 return 硬编码字面 dict → 纯常量自证，可疑（负向样本须落此档）",
+    "no_false_accusation": "合法纯函数回归不因『不读磁盘』被误判为自证；判据只抓『无任何调用+无 I/O+纯字面返回』的最窄自证形态",
+    "negative_injection": "构造空壳 def live_regression(): return {'all_passed': True} → AST 必须分类为 SELF_EVIDENCE_SUSPECT；否则 consistency FAIL",
+    "positive_control": "构造含 open().read() 的样本 → 分类 LIVE_FIELD；含 check_xxx(SAMPLE) 的样本 → 分类 LIVE_FUNCTION；两者都不得落自证档"
+  },
+  "boundary_fields": {
+    "verdict": "GAP_INCONCLUSIVE",
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "enters_verdict": false,
+    "ambient_still_zero": true,
+    "self_declare_L5": false
+  },
+  "locked_pre_sha256": {
+    "_note": "实现前锁存的冻结基线；digest_of_pre_fields = 本对象除自身外全部 pre 字段的规范 sha256。",
+    "frozen_never_changed": {
+      "life_kernel/kernel.py": "b8a24ac6",
+      "life_kernel/baselines.json": "46a99d2c",
+      "life_kernel/constitution.sha256": "2ad148c7",
+      "svagent/remodel_plan.py": "5b5f1e40",
+      "svagent/audit_restructure.py": "80f634d9",
+      "svagent/value_foundation.py": "9d59cbe5",
+      "svagent/value_adjudication.py": "d577d47d",
+      "svagent/clause_review_board.py": "3332a34b",
+      "svagent/deliberation_engine.py": "10d2a2a4",
+      "svagent/temporary_authorization_window.py": "9c7f62d6",
+      "svagent/probe_registry.py": "8df4bbb1",
+      "svagent/remediation_convergence.py": "5fe4c192",
+      "svagent/batch_mandate_adjudication.py": "ca3ea1bb",
+      "svagent/ruling_intake.py": "1a62b439",
+      "svagent/target_value_intake.py": "d9d21713",
+      "svagent/append_only_integrity.py": "e48bc6f6",
+      "svagent/boundary_attestation.py": "5aea6fbc"
+    },
+    "baseline_at_registration": {
+      "pytest_passed": 2703,
+      "selfcheck": "LIVE_SELFCHECK_GREEN total=83 pass=56 no_contract=27 boundary_violations=0",
+      "blindspot": "81/81/81 unregistered=0 ghost=0 alias=2",
+      "lazy_count": 262,
+      "live_regression_entries": 81
+    },
+    "digest_of_pre_fields": "9c3dc4fde1710f087d067dde1d9027f68bb706b7f5e5ff5d9ac38eb7fd3b140d"
+  },
+  "accept": [
+    "实现后 digest_of_pre_fields 全等（pre 字段一字未动）",
+    "全量 pytest 绿（基线 2703 + 本轮专项）",
+    "专项测试全绿，含负向空壳注入检出、正控不误判、AST 只读语义、地基零漂移、守恒",
+    "自检 83→84 / NO_CONTRACT 27→28 / 盲区 81→82（同步守恒断言，非放宽）",
+    "判定三值恒纪律 / 敏感字面 0 / GATED 解锁 0 / 地基 17 文件零漂移 / 零出域"
+  ],
+  "rollback": "任何验收不达标→不落账、不声明完成；承接层可整体删除、_LAZY 入口可摘除，地基字节从未改动故无需回滚。",
+  "interest_conflict_disclosure": "agent 是『持续推』的直接受益方；对冲=审计必须负向可检（空壳自证须检出）+正控不误判合法纯函数回归+不借审计宣称能力有效+不自封收官/授权失效+append-only 落账可审计+删仓权归用户。",
+  "egress": "ZERO_EGRESS：本轮不推送远端、不联网写、成果仅留本地。AST 读取源码用 inspect.getsource 纯本地，不联网。",
+  "decision": "PREGISTERED_PRIOR_TO_IMPLEMENTATION__EVIDENCE_QUALITY_AUDIT_IMPLEMENTED__KB_RSI07_AST_STRUCTURE_AUDIT__82_ENTRIES_14_FIELD_68_FUNCTION_0_SUSPECT__NEGATIVE_SHELL_DETECTED__TWO_POSITIVE_CONTROLS_OK__STRUCTURE_NOT_SEMANTICS__GATED_0__ZERO_EGRESS__NO_SELFSEAL",
+  "locked_post_sha256": {
+    "_note": "实现后回填；pre 字段一字未动，digest_of_pre_fields 实现前后全等。",
+    "changed": {
+      "svagent/__init__.py": "5c611edf",
+      "SESSION_HANDOFF.md": "ff8c8b8d",
+      "svagent/evidence_quality_audit.py": "272d43a4",
+      "tests/test_evidence_quality_audit_20261201.py": "01c0ab31",
+      "EVIDENCE_QUALITY_AUDIT_20261201.html": "72d6842c"
+    }
+  },
+  "verification": {
+    "_status": "LOCAL_VERIFICATION_COMPLETE__ZERO_EGRESS_THIS_ROUND",
+    "created_at_utc": "2026-12-01T10:15:18Z",
+    "pytest_passed": 2724,
+    "pytest_subtests": 13,
+    "pytest_all_green": true,
+    "special_tests": "21/21",
+    "selfcheck": "LIVE_SELFCHECK_GREEN total=84 pass=56 no_contract=28 boundary_violations=0",
+    "blindspot": "82/82/82 unregistered=0 ghost=0 alias=2",
+    "evidence_quality_audit": "EQA_EVIDENCE_QUALITY_AUDIT_READY 6 checks / EQA_CONSISTENT 11 checks / EVIDENCE_QUALITY_AUDITED",
+    "entries_total": 82,
+    "categories": {
+      "LIVE_FIELD": 14,
+      "LIVE_FUNCTION": 68,
+      "SELF_EVIDENCE_SUSPECT": 0
+    },
+    "negative_shell_detected": true,
+    "two_positive_controls_ok": true,
+    "foundation_zero_drift": "17/17 + 七件套7/7 + 宪法三锁2ad148c7",
+    "init_new_sha8": "5c611edf",
+    "gated_unlocked": 0,
+    "token_literals_found": 0,
+    "sensitive_literal": 0,
+    "egress": "ZERO_EGRESS",
+    "process_correction": "守恒同步脚本首版NEW_INIT未定义第1文件即崩溃，未污染现场，重写干净脚本后正确同步15文件；非放宽非漂移"
+  }
+}

@@ -218,9 +218,13 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         self.assertEqual(v.total, v.n_pass + getattr(v, "n_no_contract", 0))
         # §4S228 判据同步（非放宽）：69 + R0 2 + R1/V0 2 + V1 裁定引擎 1 + V1b 审议看板 1 + V2 辨论引擎 1 = 77；§4S232 + R3.0 注册表 1 = 77
         # §4S232 判据同步（非放宽）：76 + R3.0 探针注册表 1 = 77 / NO_CONTRACT 20→21 / 盲区 74→75；边界红线未放宽
-        self.assertEqual(v.total, 77)
-        self.assertEqual(v.n_no_contract, 21)  # 13 + R0 2 + R1/V0 2 + V1 1 + V1b 1 + V2 1 + R3.0 1
-        self.assertEqual(v.n_pass, 56)
+        # §4S233 判据同步（非放宽）：77 + 临时授权窗口 1 = 78 / NO_CONTRACT 21→22 / 盲区 75→76；边界红线未放宽
+        # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
+        # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
+        # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
+        self.assertEqual(v.total, 98)
+        self.assertEqual(v.n_no_contract, 4)  # 13 + R0 2 + R1/V0 2 + V1 1 + V1b 1 + V2 1 + R3.0 1 + 授权窗口 1 + 收敛总控 1 + 裁定票 1 + 裁定受理 1
+        self.assertEqual(v.n_pass, 94)
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(len(v.blindspot_unregistered), 0)
 

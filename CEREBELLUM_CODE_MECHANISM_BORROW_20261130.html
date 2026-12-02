@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小脑机制：代码机制拆解与本仓借鉴判断</title>
+<style>
+  :root { --bg:#0f1420; --card:#1a2233; --card2:#222c40; --ink:#e8edf6; --sub:#a8b6cf; --acc:#5ec8ff; --warn:#ffb454; --ok:#57d98b; --bad:#ff6b7a; --line:#31405c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(160deg,#0d1119 0%,#131b2b 55%,#0f1623 100%); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif; line-height:1.75; }
+  .wrap { max-width:1100px; margin:0 auto; padding:40px 26px 80px; }
+  header { border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:30px; }
+  h1 { font-size:26px; margin:0 0 10px; line-height:1.35; }
+  .meta { color:var(--sub); font-size:13px; }
+  h2 { font-size:20px; margin:42px 0 14px; padding-left:12px; border-left:4px solid var(--acc); }
+  h3 { font-size:16px; margin:24px 0 8px; color:#cfe0f7; }
+  p { margin:10px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin:14px 0; }
+  .lead { background:linear-gradient(135deg,#1b2a42,#18233a); border:1px solid #35507a; }
+  .lead b { color:var(--acc); }
+  .okbox { background:#16241c; border:1px solid #2f6b47; }
+  .okbox b { color:var(--ok); }
+  .warnbox { background:#251d10; border:1px solid #6b5127; }
+  .warnbox b { color:var(--warn); }
+  .badbox { background:#251318; border:1px solid #6b2832; }
+  .badbox b { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--card2); color:#cfe0f7; font-weight:600; }
+  tr:nth-child(even) td { background:rgba(255,255,255,.02); }
+  code { background:#0c1220; color:#8fe0ff; padding:1px 5px; border-radius:4px; font-family:"SF Mono",Consolas,monospace; font-size:12px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; margin:1px 3px 1px 0; white-space:nowrap; }
+  .t-ok { background:#1c3d2a; color:var(--ok); }
+  .t-warn { background:#3d3018; color:var(--warn); }
+  .t-bad { background:#3d1c22; color:var(--bad); }
+  .t-info { background:#1c2f3d; color:var(--acc); }
+  ul,ol { padding-left:22px; margin:8px 0; }
+  li { margin:5px 0; }
+  .equation { background:#0c1220; border:1px solid var(--line); border-radius:8px; padding:9px 13px; margin:8px 0; font-family:"SF Mono",Consolas,monospace; color:#bfe3ff; font-size:12.5px; overflow-x:auto; }
+  .foot { margin-top:46px; padding-top:18px; border-top:1px solid var(--line); color:var(--sub); font-size:12.5px; }
+  .small { font-size:12px; color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>「小脑机制」六项发现：代码机制如何 + 本仓可借鉴否</h1>
+  <div class="meta">
+    承接《CEREBELLUM_DEEP_RESEARCH_20261130》，把六项发现逐条下沉到源码机制，并对照本仓（svl-agent）当前实现给出借鉴判断。<br>
+    一手证据：教程侧逐字读 <code>gait_controller.py</code>（98 行）、<code>cpg_controller.py</code>（141 行）、<code>run_pid_demo.py</code> PID 类、<code>pd_controller.py</code> 脚手架、MoveIt 2 两篇（708+ 行）；本仓侧实时核对 <code>kernel.py</code>（verify_three_locks / base_beat / execute_takeover）、<code>mechanism_selfcheck.py</code>（三态+盲区）、<code>audit_backlog.py</code>（状态机）、三探针 flag。
+  </div>
+</header>
+
+<div class="card lead">
+  <b>总判断：</b>六项里，<b>①教学隐喻边界、②递进链、④工程诚实、⑥占位边界</b>是教程的"文本/组织层"，本身没有可移植代码，但背后的<b>设计纪律</b>与本仓高度同构；<b>③文档-代码对拍</b>暴露的 4 段代码（抗饱和、斜坡、相位钟、留空脚手架）里有 <b>2 条元模式可借鉴</b>；<b>⑤MoveIt 2 职责分离</b>与本仓"判定权/适配层"直接同构。真正需要<b>明确不借鉴</b>的是控制算法本体（PID/LQR/MPC/CPG/雅可比）——它不是本仓的问题域。结论不是"抄代码"，而是<b>把它们的工程纪律映射成本仓已有的可执行判据，缺口只在一处</b>（见末节）。
+</div>
+
+<h2>1. 教学隐喻边界 → 代码机制：没有专门代码，但"职责分层"写进了结构</h2>
+
+<p><b>机制实况：</b>"小脑"是 <code>sidebars.ts</code> 与 <code>docs/foundations/intro.md</code> 里的分类标签，<b>没有任何叫 cerebellum 的模块或类</b>。它的"代码化"方式是目录结构与控制栈分层表：任务层(VLA/LLM)→规划层(MoveIt/RRT)→控制层(PID/LQR/MPC)→执行层(MCU/CAN)。控制器代码 <code>gait_controller.py</code> 开头一句注释就是职责声明：</p>
+
+<div class="equation">"""Joint-only walking controller. Never writes floating-base state or external forces."""</div>
+
+<p>这不是修辞——代码里 <code>data.ctrl[:]</code> 只写关节控制量，从不碰 <code>qpos/qvel</code> 的浮基状态，用注释+行为双重约束了"小脑只管关节、不管全局状态"。
+
+<div class="card warn">
+  <b>本仓借鉴判断：<span class="tag t-ok">元模式可借鉴（本仓已具备）</span></b><br>
+  本仓等价物是 <code>kernel.py</code> 反复出现的 <code>is_gate_verdict=False / consumed=False / 不进判定 / 判定权归用户</code>——同样是"某层只做某层的事，并用字段+行为双重锁定"。三探针实时核对：<code>RECOVERY_CHAIN_READY / CLOUD_RECOVERY_READY / VETO_BOUNDARY_CLEAR</code>，三者 <code>consumed=False、is_gate_verdict=False</code>。这一条本仓做得比教程更强：教程靠注释自律，本仓靠结构化字段 + 边界违规升级（<code>mechanism_selfcheck.py</code> 第 215-219 行明确"NO_CONTRACT 入口同样受边界红线约束，边界违规必须升级为 RED"）。<b>无需新增，维持即可。</b>
+</div>
+
+<h2>2. 递进链条（9 篇） → 代码机制： curricula 是文本，落地靠 pd_controller 脚手架的"留白设计"</h2>
+
+<p><b>机制实况：</b>九篇的递进不是空话，每一篇都配了对应代码落点：§1→<code>run_pid_demo.py</code>（matplotlib 交互）、§2→<code>starter.py</code>/<code>starter_todo.py</code>（练习骨架）、§6.6→<code>gait_controller.py</code>/<code>cpg_controller.py</code>、§7→MoveIt 2 project。递进的物理载体是 <code>pd_controller.py</code> 的类型化脚手架：<code>PDGains / JointTarget / SimulationConfig(dt=0.005, max_torque=3.0) / TrackingTrace / BodePoint</code>，加上 <code>estimate_sine_response()</code> 用 <code>np.linalg.lstsq</code> 拟合 sin/cos 系数而非峰值拾取（注释："采样不齐也稳定"）。</p>
+
+<div class="card">
+  <b>关键代码机制——"留白"：</b><code>pd_controller.py</code> 文件头注释逐字写着：<br>
+  <span class="small">"PD 公式本身刻意留在每个 Lab 的 starter TODO 里。这个模块只放可复用的部分……不把学生需要亲手写的控制律藏起来。"</span><br>
+  即：<b>公共逻辑抽成脚手架，核心判据故意留空</b>。这与"给一个黑箱跑通"的教程相反，是**为可验证的理解**而设计。
+</div>
+
+<div class="card warn">
+  <b>本仓借鉴判断：<span class="tag t-ok">理念已内化，无需照搬</span></b><br>
+  "核心逻辑不藏黑箱"在本仓对应 <code>baselines.json</code> 单一数据源 + <code>_load_seven_baseline()</code> 取代 4 处硬编码字典（§4S216），以及与源码文本探针的"等价覆盖不放宽"。本仓的"脚手架"是 <code>prereg_*.json</code> 预注册锁 + 逐 blob 对拍。<b>教程是教学留白，本仓是审计可复现——目标不同，精神一致；本仓已更严格。</b>
+</div>
+
+<h2>3. 文档-代码对拍 → 代码机制：4 段真实实现，2 条元模式可借鉴</h2>
+
+<p>逐字核对后，六项里信息密度最高的一项。四段代码机制如下：</p>
+
+<table>
+  <tr><th>代码机制</th><th>源码实况（一手）</th><th>可迁移的元模式</th></tr>
+  <tr>
+    <td><b>抗积分饱和的"退出方向判断"</b><br><code>run_pid_demo.py</code></td>
+    <td><code>leaving_upper = raw&gt;max and error&lt;0</code>；<code>leaving_lower = raw&lt;min and error&gt;0</code>；仅当未饱和或误差有助于退出饱和时才 <code>integral=candidate</code>。比文档 §2.3 的三种方法更细。</td>
+    <td><b>"状态机不只看阈值，还看变化方向"</b>——避免卡死在饱和/锁定态。</td>
+  </tr>
+  <tr>
+    <td><b>模式切换平滑 + 时间倒流检测</b><br><code>gait_controller.py</code></td>
+    <td><code>if mode != last_mode or data.time &lt; last_time</code> 触发重初始化；<code>blend = smoothstep(elapsed/0.35)</code> 把停机/换档摊到 350ms；<code>max_target_speed_rad_s</code> 限速。</td>
+    <td><b>"状态切换要可检测、要斜坡、要限变化率"</b>——防冲击、防跳变。</td>
+  </tr>
+  <tr>
+    <td><b>全局连续相位钟 + 倒走</b><br><code>cpg_controller.py</code></td>
+    <td><code>_phases[k] += dir·2π·freq·dt</code> 每腿独立累加、切档不清零；<code>DIR</code> 字典 +1/-1 实现"相位钟倒走=倒挡"；<code>reset_state()</code> 才清零。</td>
+    <td><b>"单一连续状态源 + 显式复位边界"</b>——避免多处状态漂移。</td>
+  </tr>
+  <tr>
+    <td><b>留空脚手架</b><br><code>pd_controller.py</code></td>
+    <td>只提供类型/目标信号/数值工具，PD 律留空。</td>
+    <td><b>"核心判据须显式可写/可审"</b>。</td>
+  </tr>
+</table>
+
+<div class="card okbox">
+  <b>本仓借鉴判断：<span class="tag t-ok">两条元模式值得显式化</span> <span class="tag t-warn">两条本仓已具备</span></b>
+  <ul>
+    <li><b>可借鉴 A（退出方向判断）：</b>本仓 takeover 幂等目前按 <code>ALREADY_EXECUTED</code>（同 nonce 已有成功回执即跳过，<code>kernel.py</code> 第 6025 行）。这是"状态阈值"式锁定。教程的"方向判断"提示一个增强点：<b>幂等锁定是否也应识别"解锁方向"</b>（例如核验到旧回执已失效/被否决时如何回到可执行态）。注意——这<b>触及判定权</b>，只能作为<b>只读探针/提案</b>，不得自行改 <code>execute_takeover</code> 语义。</li>
+    <li><b>可借鉴 B（单一连续状态源 + 显式复位）：</b>本仓 <code>baselines.json</code> 已是七件套单一源（对应"相位钟不清零"）；<code>audit_backlog.py</code> 的 <code>consistency_check/live_regression</code> 是显式复位/一致性边界。这一条<b>已实现，维持</b>。</li>
+    <li><b>已具备（切换平滑/限速）：</b>本仓"外围失败默认脱落+标记""断臂求生"是切换策略，双闸门（<code>SYNC_PLAN_SAFE</code>+<code>LIVE_SELFCHECK_GREEN</code>）是放行前的显式检查，等价"斜坡+限速"。</li>
+    <li><b>已具备（留空/可审）：</b>预注册先行 + 逐 blob 对拍，等价"核心判据不藏黑箱"。</li>
+  </ul>
+</div>
+
+<h2>4. 工程诚实（限幅/单位/排错表） → 代码机制：全在校验与注释里</h2>
+
+<p><b>机制实况：</b>这一项的"代码"不是算法，是<b>防御性校验</b>。<code>gait_controller.py</code> 构造函数对 <code>startup_bias_rad</code> 做形状 + <code>np.isfinite</code> 校验（第 20-23 行）；<code>cpg_controller.py</code> 对未知技能 <code>raise ValueError</code>（第 105-106 行）、对目标 <code>np.clip(±2.44rad)</code>（第 129 行）、<code>fallen</code> 属性检测机身高度 &lt;0.030 判定跌倒（第 140-141 行）；<code>run_pid_demo.py</code> 对 <code>dt&lt;=0</code> 抛错。这些是"参数离谱先查单位、输出必须限幅、失败要可检测"的程序化落地。</p>
+
+<div class="card warn">
+  <b>本仓借鉴判断：<span class="tag t-ok">同构且本仓更强</span></b><br>
+  本仓等价物：<code>verify_three_locks()</code>（入口守卫，不满足三锁结构化停机）、<code>EXEC_SCRIPT_LOCKS</code> 的 <code>SCRIPT_SHA_MISMATCH</code>、<code>mechanism_selfcheck</code> 的 <code>BOUNDARY_VIOLATION</code>（严重度 4，最高）、边界违规升级覆盖 NO_CONTRACT。教程是"运行时防御"，本仓是"入口守卫 + 判据守恒 + 判定权隔离"，层次更高。<b>不新增。</b>
+</div>
+
+<h2>5. MoveIt 2 职责分离 → 代码机制："规划成功 ≠ 执行成功"的两段闭环</h2>
+
+<p><b>机制实况：</b>教程把一次机械臂动作拆成两个独立可失败的阶段，各配验证命令：</p>
+<table>
+  <tr><th>阶段</th><th>代码/配置落点</th><th>失败信号</th></tr>
+  <tr><td>规划层</td><td><code>move_group</code> + OMPL(路径) + KDL(IK) + Planning Scene(障碍)，由 URDF/SRDF 驱动</td><td>IK 无解 / 碰撞 / 规划失败</td></tr>
+  <tr><td>执行层</td><td><code>ros2_control</code> → <code>controller_manager</code> → <code>hardware_interface</code>，<code>mock_components/GenericSystem</code> 假硬件</td><td>控制器未启动 / 名字不匹配 / command interface 不符 / 时间戳异常</td></tr>
+</table>
+<p>project 篇的 <code>topic_planner_node.py</code> 用 <code>_planning</code> 标志位防并发规划，收到 <code>/target_pose</code> 才走"IK→规划→执行"，不可达则"警告并忽略"——<b>上游失败不污染下游状态</b>。</p>
+
+<div class="card okbox">
+  <b>本仓借鉴判断：<span class="tag t-ok">最直接同构，本仓已落地</span></b><br>
+  这就是本仓"机制可运行 ≠ 能力有效""候选/证据与判定分离"的机器人版。映射：MoveIt 规划成功 ≈ 本仓 selfcheck PASS（机制层绿）；执行成功 ≈ 能力有效/用户判定。本仓的 <code>is_gate_verdict=False</code> + verdict 恒 <code>GAP_INCONCLUSIVE</code> + 用户保留否决权，正是"规划不自动等于执行、诊断不自动升格为门禁"。<b>本仓已把这条做成了可执行判据，教程只停在排障文档——维持，无需借鉴代码。</b>
+</div>
+
+<h2>6. 占位边界 → 代码机制：placeholder 文件 + AGENTS.md 环境隔离声明</h2>
+
+<p><b>机制实况：</b>深度不均靠文件命名显式标注——<code>docs/foundations/hardware/placeholder.md</code>、<code>perception/placeholder.md</code>、<code>practices/humanoid/.../placeholder.md</code> 都是可搜索的占位标记；<code>AGENTS.md</code> 明确 <code>codes/</code> 下项目需各自环境，"不要假设网站安装会装上仿真/训练/GPU/硬件依赖"；许可 CC BY-NC-SA 4.0。"能力未覆盖"不藏，而是标出来。</p>
+
+<div class="card warn">
+  <b>本仓借鉴判断：<span class="tag t-ok">同构：诚实标注能力边界</span></b><br>
+  本仓等价物极多：P4 探针恒 <code>NOT_CONNECTED / score=None</code>（外部基准不冒充能力）、<code>external_independent=False</code>（monitor 不冒充独立）、<code>NO_CONTRACT</code>（无 pass 契约不假装 PASS）、<code>ARGUMENT_READY_NO_BYTE</code>（论证做实不等于整改完成）。这与教程的 placeholder 是同一纪律。<b>维持；本仓更进一步——这些是结构化字段，可被测试断言，教程只是文件名。</b>
+</div>
+
+<h2>7. 汇总结论：借什么、不借什么</h2>
+
+<table>
+  <tr><th>六项发现</th><th>代码机制本质</th><th>本仓判断</th></tr>
+  <tr><td>① 教学隐喻边界</td><td>目录/控制栈分层 + "只写关节不写浮基"注释自律</td><td><span class="tag t-ok">已具备更强版</span> 结构化字段锁定层级，维持</td></tr>
+  <tr><td>② 9 篇递进链</td><td>pd_controller 类型化脚手架 + 核心律留白</td><td><span class="tag t-ok">理念已内化</span> 预注册+单一源+审计可复现，维持</td></tr>
+  <tr><td>③ 文档-代码对拍</td><td>抗饱和方向判断 / 切换斜坡 / 连续相位钟 / 留空</td><td><span class="tag t-warn">1 条可做只读提案</span> 幂等的"解锁方向"；其余已具备</td></tr>
+  <tr><td>④ 工程诚实</td><td>isfinite/限幅/抛错/跌倒检测等防御性校验</td><td><span class="tag t-ok">本仓更强</span> 入口守卫+判据守恒+边界升级，不新增</td></tr>
+  <tr><td>⑤ MoveIt 2 职责分离</td><td>规划/执行两段闭环 + _planning 防并发</td><td><span class="tag t-ok">最直接同构</span> 机制≠能力、判定权隔离已落地</td></tr>
+  <tr><td>⑥ 占位边界</td><td>placeholder 命名 + AGENTS 环境隔离 + 许可</td><td><span class="tag t-ok">已具备更强版</span> 结构化"未连接/不冒充"字段，维持</td></tr>
+</table>
+
+<div class="card badbox">
+  <b>明确不借鉴（域不同）：</b>PID/LQR/MPC/阻抗/雅可比/CPG/步态波形等控制算法本体——本仓是软件自治纪律系统（内核、自检、知识库、判定权），没有电机、关节、接触力，移植这些算法既无对象也会引入无关复杂度。教程里"用模型预测+约束优化"的思想可欣赏，但<b>不是本仓问题域</b>。
+</div>
+
+<div class="card okbox">
+  <b>唯一值得推进的增量（须裁定）：</b>把发现③的"退出方向判断"元模式做成一个<b>只读探针</b>——检查 <code>execute_takeover</code> 的幂等锁定是否存在"旧回执失效/被否决后如何回到可执行态"的显式路径，产出 <code>ARGUMENT_READY_NO_BYTE</code> 式论证，<b>不改任何判定语义、不动 <code>kernel.py</code> 字节、verdict 恒 GAP_INCONCLUSIVE、Ambient=0</b>。是否推进请用户裁定——这与 P3/P4 一样属于"做实论证 vs 真动字节"的选择。
+</div>
+
+<div class="foot">
+  报告文件：CEREBELLUM_CODE_MECHANISM_BORROW_20261130.html ｜ 一手来源：dive-into-embodied-ai（master，教程侧）+ svl-agent 本仓（kernel/selfcheck/backlog/baselines，实时核对）｜ 本研究不进判定、未改任何字节、零出域、Ambient=0 ｜ 敏感扫描 0 命中。
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Mundo 世界模型深度研究 · 2026-11-30</title>
+<style>
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;max-width:1120px;margin:32px auto;padding:0 24px;color:#1a1a1a;line-height:1.75;background:#fbfbfd}
+  h1{font-size:25px;border-bottom:3px solid #1f6f8b;padding-bottom:10px}
+  h2{font-size:19px;margin-top:36px;border-left:4px solid #1f6f8b;padding-left:10px}
+  h3{font-size:16px;margin-top:24px;color:#14566b}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px}
+  th,td{border:1px solid #ccd3dd;padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#eaf3f6}
+  code{background:#f0f2f5;padding:1px 5px;border-radius:4px;font-size:12.5px}
+  .ok{color:#1b7a3d;font-weight:600}.warn{color:#a34b00;font-weight:600}.bad{color:#b3261e;font-weight:600}
+  .box{border:1px solid #ccd3dd;border-radius:8px;padding:14px 18px;margin:16px 0;background:#fff}
+  .tldr{border-left:5px solid #1f6f8b;background:#eef7fa}
+  .quote{border-left:3px solid #a0aec0;background:#f7f8fa;padding:10px 14px;margin:12px 0;color:#444;font-size:14px}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;margin-right:6px}
+  .t-ok{background:#e3f2e9;color:#1b7a3d}.t-dev{background:#fdeaea;color:#b3261e}.t-mid{background:#fff3e0;color:#a34b00}
+  ul,ol{margin:8px 0 8px 4px;padding-left:22px}li{margin:5px 0}
+  footer{margin-top:44px;font-size:12px;color:#777;border-top:1px solid #ddd;padding-top:12px}
+</style>
+</head>
+<body>
+<h1>Mundo 世界模型深度研究</h1>
+<p>研究日期：2026-11-30　|　输入：机器之心公众号文章《大晓Mundo：让世界模型真正可编辑、可交互、可仿真》　|　方法：<b>一手回源</b>（论文 / 项目页 / GitHub / 项目博客）后对照二手报道，区分「属实 / 偏差 / 无法核」，不采信报道即结论。</p>
+
+<div class="box tldr">
+<b>结论先行（TL;DR）</b><br>
+Mundo 是一个<b>架构层面清晰、工程可信度高于纯视频生成路线</b>的可定制世界模型：它把「几何表示 / 物理计算 / 视觉生成」显式解耦，用 VLM 智能体建可编辑的三维代理世界、用 MuJoCo 执行代码化场景程序、再把仿真状态渲染成代理视频约束扩散模型出画面。论文的三类实验都report了对基线的领先。<br><br>
+但<b>最需要折价的一点</b>：它的核心评测「物理交互 benchmark」的参考真值是<b>它自己的物理引擎算出来的</b>，可控基线也被喂了<b>它自己的仿真信号</b>——所以「最忠实遵循仿真」很大程度是架构的同义反复，<b>不等于「理解真实物理」</b>。论文自己诚实地写了这一句。此外推理约 1fps、训练 56×A100、代码权重尚未放出（GitHub 仍是 TODO，今天核对），离实时机器人控制与独立复现都有明显距离。<br><br>
+一句话：<b>它证明了「显式状态 + 可执行物理 + 生成式渲染」这条链路可行且有增益，但没有证明「视觉逼真 = 物理可信」，更没有跨过 Sim-to-Real。</b>
+</div>
+
+<h2>一、四路来源核验状态（一手优先）</h2>
+<table>
+<tr><th>来源</th><th>性质</th><th>核验结果</th></tr>
+<tr><td>arXiv:2611.37932v1</td><td>一手 · 论文全文</td><td class="ok">可访问，2026-11-27 提交（距今 3 天，<b>未经同行评审</b>）；15 位作者，机构 S-Lab/NTU、Imperial、Oxford、ACE Robotics（大晓）</td></tr>
+<tr><td>mundo-world-model.github.io</td><td>一手 · 项目页</td><td class="ok">可访问；demo 与能力描述齐全，<b>无定量指标表、无速度/算力数据</b></td></tr>
+<tr><td>GitHub Luo-Yihang/Mundo</td><td>一手 · 代码仓库</td><td class="warn">可访问但 README 仅 TL;DR + Citation；<b>「Code and weights (end of November)」仍是 TODO</b>（今日核对未放出）</td></tr>
+<tr><td>HuggingFace 官方博客</td><td>一手 · 团队技术说明</td><td class="bad">两次抓取失败，<b>无法核对</b>（报道中的 10–20 分钟重建、1.5fps 可能出自此处）</td></tr>
+</table>
+
+<h2>二、报道 vs 论文原文：数字对照（关键）</h2>
+<table>
+<tr><th>说法</th><th>机器之心报道</th><th>论文/项目页原文</th><th>判定</th></tr>
+<tr><td>训练数据量</td><td>约 4 万组真实与合成视频</td><td>about 40K pairs from eight real and synthetic sources</td><td class="ok">属实</td></tr>
+<tr><td>基座视频模型</td><td>MiniMax H3 Ref2VA 微调</td><td>fine-tunes MiniMax H3 Ref2VA, rank-128 LoRA, 3K iterations, <b>56×A100</b></td><td class="ok">属实（报道漏了训练规模）</td></tr>
+<tr><td>物理引擎 / 状态转移</td><td>MuJoCo；Sₜ₊₁=f(Sₜ,aₜ)</td><td>physics engine is MuJoCo；同式</td><td class="ok">属实</td></tr>
+<tr><td>推理速度</td><td><b>8×A100、20 步、约 1.5 帧/秒</b></td><td><b>32 denoising steps</b>，8×A100 生成 <b>124 帧约 2 分钟（≈1fps）</b></td><td class="bad">偏差：步数 20↔32、帧率 1.5↔~1；论文查不到 1.5fps</td></tr>
+<tr><td>重建耗时</td><td>10–20 分钟（十几平房间约 10 分钟）</td><td>论文/项目页均未载此数，出自「团队公开技术说明」</td><td class="mid">无法一手核（HF 博客抓取失败）</td></tr>
+<tr><td>重建领先幅度</td><td>未给具体数字</td><td>CA-1M F1@25：Boxer 41.0 → Mundo 51.3（+25%相对）</td><td class="ok">属实（论文更具体）</td></tr>
+<tr><td>物理交互领先</td><td>只说「轨迹重合度/位移误差」更优</td><td>trajectory IoU 0.83、误差 12.7px（VLM 三项 0.75/0.91/0.81）</td><td class="ok">属实（论文更具体）</td></tr>
+<tr><td>驱动智能体</td><td>只说「视觉语言智能体」</td><td>默认 <b>GPT-6 Astra</b>（Codex harness）；换 Claude Opus 5.5 相当、GPT-5.6 Sol 明显下降</td><td class="mid">报道略去了关键依赖</td></tr>
+</table>
+<p class="quote">偏差说明：报道的「1.5fps / 20 步」在论文全文检索无命中，可能来自未抓取成功的 HuggingFace 技术博客或不同配置；本表只认论文/项目页一手文本，不替它圆场。</p>
+
+<h2>三、技术链路拆解（三步解耦）</h2>
+<ol>
+<li><b>智能体驱动的三维代理重建</b>：3D 基础模型（π³）估相机位姿与深度 → 智能体列物体类别 → 检测器出 3D 框候选 → VLM 智能体以「候选生成—场景组合—渲染比对—迭代修正」决定保留/合并/删除/补充，并对位置尺寸做数值拟合。形式化：<code>(S₀, {c̄ₖ}) = 𝓡(𝓘)</code>。代理只描述语义类别、位置、尺寸、朝向，<b>不追求完整纹理</b>——这是「够交互即可」的取舍。</li>
+<li><b>代码驱动物理仿真</b>：代理世界编译为可执行场景程序（Executable Scene Program），记录物体名/位姿/尺寸/姿态 + 质量、摩擦、恢复系数 + 力/初速/作用时刻/重力；MuJoCo 执行状态转移 <code>Sₜ₊₁ = f(Sₜ, aₜ)</code>。接触物体会从方盒升级为更细几何（图元拟合轮廓或导入仿真资产）。</li>
+<li><b>代理约束视频生成</b>：把连续物理状态沿目标相机轨迹光栅化为「代理视频」（平面类别色）→ 视频扩散模型同时吃代理视频（几何/运动约束）+ 参考影像（外观/材质）+ 文本提示 → 出真实感画面。基于 MiniMax H3 Ref2VA 做 rank-128 LoRA，训练 124 帧 / 640×480 / 约 40K 对；长视频用 124 帧分块、<b>34 帧重叠</b>衔接。</li>
+</ol>
+<div class="quote">架构本质：把「状态该怎样变」交给物理引擎算，把「看起来怎样」交给视频模型画，中间用显式代理视频当契约。这是用<b>接口解耦</b>换掉「端到端隐式预测物理」的不可控性——与本仓「把对不对交给外置判据」是同构思路。</div>
+
+<h2>四、三类评估：论文一手数据表</h2>
+<h3>4.1 三维代理重建（F1%，场景级、类无关，Mundo 三次运行均值±标准差）</h3>
+<table>
+<tr><th>方法</th><th>CA-1M F1@25</th><th>CA-1M F1@50</th><th>ADT F1@25</th><th>ADT F1@50</th></tr>
+<tr><td>SpatialLM</td><td>7.1</td><td>2.9</td><td>10.9</td><td>7.9</td></tr>
+<tr><td>CuTR</td><td>32.3</td><td>19.1</td><td>27.3</td><td>12.6</td></tr>
+<tr><td>Boxer（最强基线）</td><td>41.0</td><td>21.2</td><td>35.5</td><td>19.7</td></tr>
+<tr><td><b>Mundo</b></td><td class="ok"><b>51.3±0.6</b></td><td class="ok"><b>27.1±0.7</b></td><td class="ok"><b>39.3±0.6</b></td><td class="ok"><b>20.9±0.8</b></td></tr>
+</table>
+<p>增益主要来自智能体「合并重复框、删伪框」的视觉推理（消融：Boxer 41.0 → 加类别提示 43.6 → 加组合 50.0 → 加精修 51.3）。用 π³ 自估相机与深度时仍有 49.8，接近真值几何的 51.3，且高于所有用真值深度的基线。</p>
+
+<h3>4.2 相机控制视频生成（越高越好，LPIPS/FID 越低越好）</h3>
+<table>
+<tr><th>方法</th><th>ScanNet++ PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>FID↓</th><th>T&T PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>FID↓</th></tr>
+<tr><td>MiniMax H3</td><td>9.64</td><td>0.445</td><td>0.655</td><td>113.5</td><td>11.58</td><td>0.265</td><td>0.632</td><td>96.5</td></tr>
+<tr><td>SEVA</td><td>15.15</td><td>0.606</td><td>0.418</td><td>72.8</td><td>13.94</td><td>0.356</td><td>0.455</td><td>58.3</td></tr>
+<tr><td>Gen3C</td><td>14.74</td><td>0.603</td><td>0.486</td><td>124.4</td><td>14.51</td><td>0.383</td><td>0.481</td><td>89.4</td></tr>
+<tr><td>FrameCrafter</td><td>14.35</td><td>0.587</td><td>0.459</td><td>82.4</td><td>14.91</td><td>0.375</td><td>0.450</td><td>57.8</td></tr>
+<tr><td><b>Mundo</b></td><td class="ok"><b>15.91</b></td><td class="ok"><b>0.622</b></td><td class="ok"><b>0.404</b></td><td class="ok"><b>63.3</b></td><td class="ok"><b>15.41</b></td><td>0.384</td><td>0.451</td><td>54.0</td></tr>
+</table>
+<p>PSNR/SSIM/LPIPS 在两个数据集均最优，FID 在 T&T 最优（54.0）。但注意 T&T 的 SSIM/LPIPS 并非最优（SEVA 0.356/0.455、FrameCrafter 0.450 更好），标题式的「全面领先」需打折。</p>
+
+<h3>4.3 物理交互视频（20 个交互场景：掉落/滑动/碰撞/投掷/变重力）</h3>
+<table>
+<tr><th>方法</th><th>条件</th><th>轨迹 IoU↑</th><th>误差(px)↓</th><th>物理真实↑</th><th>照片真实↑</th><th>语义一致↑</th></tr>
+<tr><td>MiniMax H3</td><td>文本</td><td>0.29</td><td>93.9</td><td>0.39</td><td>0.91</td><td>0.44</td></tr>
+<tr><td>Wan2.2 I2V-A14B</td><td>文本</td><td>0.21</td><td>107.0</td><td>0.49</td><td>0.83</td><td>0.56</td></tr>
+<tr><td>PhysGen3D</td><td>参数</td><td>0.32</td><td>82.9</td><td>0.50</td><td>0.75</td><td>0.58</td></tr>
+<tr><td>Go-with-the-Flow</td><td>仿真光流</td><td>0.51</td><td>34.8</td><td>0.66</td><td>0.77</td><td>0.75</td></tr>
+<tr><td>Wan2.2-Fun A14B</td><td>仿真深度</td><td>0.78</td><td>19.3</td><td>0.66</td><td>0.84</td><td>0.75</td></tr>
+<tr><td>Code Video Model</td><td>仿真代理（同源）</td><td>0.57</td><td>31.0</td><td>0.70</td><td>0.90</td><td>0.77</td></tr>
+<tr><td><b>Mundo</b></td><td>仿真代理（同源）</td><td class="ok"><b>0.83</b></td><td class="ok"><b>12.7</b></td><td class="ok"><b>0.75</b></td><td>0.91</td><td class="ok"><b>0.81</b></td></tr>
+</table>
+
+<h2>五、批判性分析（最值得看的部分）</h2>
+<div class="box">
+<h3>① 物理 benchmark 的「同义反复」问题（最核心折价）</h3>
+<p>论文写得很清楚：每个场景的<b>参考真值是物理引擎算出来的</b>（「the reference ... is its outcome under rigid-body dynamics, computed by a physics engine」），而三个可控基线<b>被喂了 Mundo 自己仿真渲染出的信号</b>（深度 / 光流 / 代理视频）。于是这场比较本质上是：<b>在「谁更像我算出来的轨迹」这个题目里，让用我信号的人跟我比</b>。「轨迹 IoU 0.83 最高」在这个设定下几乎由架构决定。Code Video Model 拿完全相同的代理视频却只有 0.57——这部分确实说明 Mundo 的专用微调有增益（同条件对照是关键漏洞补丁），但<b>整体仍不能外推为「比其他模型更懂物理」</b>。</p>
+</div>
+<div class="box">
+<h3>② 「物理真实感」分由 VLM 裁判，且裁判看不到仿真</h3>
+<p>Phys/Photo/Sem 三项由 Qwen3-VL-32B 裁判看 10 帧打分。这是常见的 VLM-as-judge 范式，优点是便宜可复现，缺点是<b>裁判偏好可被风格影响</b>。Mundo 的照片真实 0.91 与纯文本模型 MiniMax H3 持平、物理真实 0.75 最高——但物理真实高，部分来自「画面里物体确实按引擎轨迹动了」，而非裁判独立理解了真实世界物理。尤其「月球重力」这类条件<b>现实无法采样</b>，真值只能由引擎定义——这是自我参照的闭环。</p>
+</div>
+<div class="box">
+<h3>③ 成本与实时性：离「实时控制」差 1–2 个数量级</h3>
+<p>训练：rank-128 LoRA、3K iterations、<b>56×A100</b>；推理：8×A100、32 去噪步、124 帧约 2 分钟（≈1fps）；重建一个环境约 10–20 分钟（团队说明，论文未载）。论文自己承认「现阶段更适用于离线场景构建、仿真测试与训练数据生成，<b>尚不能直接替代实时运动控制系统</b>」。所以报道里「向具身智能 GPT 时刻迈进」是愿景叙事，不是已达成能力。</p>
+</div>
+<div class="box">
+<h3>④ 可复现性缺口：代码与权重尚未放出</h3>
+<p>GitHub README 今日核对仍是 <code>TODO: Code and weights (end of November)</code>。今天是 11 月 30 日——承诺窗口已到而未兑现。意味着所有数字<b>目前无法独立复现</b>，只能采信作者自报。这是一个需要持续跟踪的红旗：若如期放出，价值大幅提升；若长期不放，可信度应进一步下调。</p>
+</div>
+<div class="box">
+<h3>⑤ 系统能力被外部闭源智能体绑定</h3>
+<p>重建核心依赖 GPT-6 Astra（Codex harness），且因智能体随机性要跑三次取均值±标准差。消融显示换 GPT-5.6 Sol 时 F1@25 从 51.3 掉到 43.5，换 Claude Opus 5.5 则相当（50.5）。换句话说，<b>「世界模型的能力」有相当一部分其实是「你调用哪个 agent」的函数</b>——这既是可扩展优点（agent 进步即受益），也是供应链脆弱点。</p>
+</div>
+<div class="box">
+<h3>⑥ 误差累积与「未见区域臆测」</h3>
+<p>项目页明说 unseen areas remain inferred，多给视角能减少臆测；长视频靠 34 帧重叠分块拼接，长时间动态会累积一致性误差；小物体精细接触可能几何偏差或视觉悬浮；部分物理参数靠估计或人为设定。这些都是「视觉上像、状态未必对」的具体表现。</p>
+</div>
+
+<h2>六、与本仓纪律的对照（可迁移的方法论）</h2>
+<table>
+<tr><th>本仓纪律</th><th>Mundo 中的对应</th><th>启示</th></tr>
+<tr><td>机制可运行 ≠ 能力有效（双记分牌）</td><td>论文自陈「生成视频符合仿真 ≠ 仿真还原真实物理」；IoU 0.83 测的是跟随自算轨迹</td><td>论文有<b>同款诚实陈述</b>，但没有把它做成可执行判据——本仓的「不进判定/双口径并列」是可补的</td></tr>
+<tr><td>verdict 恒不进判定、不自封 L5</td><td>用「向 GPT 时刻迈进」愿景语言收尾，能力边界止于文字声明</td><td>叙事层需折价，不能当成能力证据；本仓坚持 Ambient=0、不自封是更强的诚实化</td></tr>
+<tr><td>一手回源、交叉对拍、区分属实/偏差</td><td>报道 1.5fps/20步 与论文 32步/~1fps 不符</td><td>再次验证「报道≠论文」：凡数字必回源，否则会以讹传讹</td></tr>
+<tr><td>显式状态 + 外置判据（把对不对交出去）</td><td>显式代理世界 + 物理引擎当状态裁判 + 代理视频当渲染契约</td><td>结构同构：解耦让「可验证」成为可能；值得作为架构范式的外部佐证</td></tr>
+</table>
+
+<h2>七、诚实边界</h2>
+<ul>
+<li>本报告<b>未亲自运行 Mundo 代码或复现任何数字</b>（代码权重未放出）；所有数字来自作者自报的论文与项目页。</li>
+<li>HuggingFace 官方博客两次抓取失败，报道中「10–20 分钟重建」「1.5fps/20 步」<b>无法一手核</b>，已如实标为偏差/无法核。</li>
+<li>论文提交于 2026-11-27，距今 3 天，<b>未经同行评审</b>；基准为作者自设，公平性已在第五节批判。</li>
+<li>本研究为外部文献分析，<b>不进本仓判定、不改任何字节</b>；verdict 语义、七件套、权威态、判定权均未被触碰。</li>
+</ul>
+
+<footer>生成：2026-11-30 21:38 · 一手来源：arXiv:2611.37932v1 / mundo-world-model.github.io / github.com/Luo-Yihang/Mundo · 二手输入：机器之心公众号 · 未复现、不进判定、敏感 0</footer>
+</body>
+</html>

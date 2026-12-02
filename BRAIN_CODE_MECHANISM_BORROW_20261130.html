@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大脑机制：代码机制拆解与本仓借鉴判断</title>
+<style>
+  :root { --bg:#0f1420; --card:#1a2233; --card2:#222c40; --ink:#e8edf6; --sub:#a8b6cf; --acc:#5ec8ff; --warn:#ffb454; --ok:#57d98b; --bad:#ff6b7a; --line:#31405c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(160deg,#0d1119 0%,#131b2b 55%,#0f1623 100%); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif; line-height:1.75; }
+  .wrap { max-width:1100px; margin:0 auto; padding:40px 26px 80px; }
+  header { border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:30px; }
+  h1 { font-size:26px; margin:0 0 10px; line-height:1.35; }
+  .meta { color:var(--sub); font-size:13px; }
+  h2 { font-size:20px; margin:42px 0 14px; padding-left:12px; border-left:4px solid var(--acc); }
+  h3 { font-size:16px; margin:24px 0 8px; color:#cfe0f7; }
+  p { margin:10px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin:14px 0; }
+  .lead { background:linear-gradient(135deg,#1b2a42,#18233a); border:1px solid #35507a; }
+  .lead b { color:var(--acc); }
+  .okbox { background:#16241c; border:1px solid #2f6b47; }
+  .okbox b { color:var(--ok); }
+  .warnbox { background:#251d10; border:1px solid #6b5127; }
+  .warnbox b { color:var(--warn); }
+  .badbox { background:#251318; border:1px solid #6b2832; }
+  .badbox b { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--card2); color:#cfe0f7; font-weight:600; }
+  tr:nth-child(even) td { background:rgba(255,255,255,.02); }
+  code { background:#0c1220; color:#8fe0ff; padding:1px 5px; border-radius:4px; font-family:"SF Mono",Consolas,monospace; font-size:12px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; margin:1px 3px 1px 0; white-space:nowrap; }
+  .t-ok { background:#1c3d2a; color:var(--ok); }
+  .t-warn { background:#3d3018; color:var(--warn); }
+  .t-bad { background:#3d1c22; color:var(--bad); }
+  .t-info { background:#1c2f3d; color:var(--acc); }
+  ul,ol { padding-left:22px; margin:8px 0; }
+  li { margin:5px 0; }
+  .equation { background:#0c1220; border:1px solid var(--line); border-radius:8px; padding:9px 13px; margin:8px 0; font-family:"SF Mono",Consolas,monospace; color:#bfe3ff; font-size:12.5px; overflow-x:auto; }
+  .foot { margin-top:46px; padding-top:18px; border-top:1px solid var(--line); color:var(--sub); font-size:12.5px; }
+  .small { font-size:12px; color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>「大脑：智能决策」机制：代码如何实现 + 本仓可借鉴否</h1>
+  <div class="meta">
+    承接《CEREBELLUM_CODE_MECHANISM_BORROW_20261130》，把与"小脑"并列的"大脑"栏逐条下沉到源码机制，并对照本仓（svl-agent）当前实现给出借鉴判断。<br>
+    一手证据：教程侧逐字读 <code>llm_agent.py</code>（151 行）、<code>robot_tools.py</code>（330 行）、<code>starter.py</code>（PPO 467 行）、<code>callbacks.py</code>、<code>pupper_env.py</code>（512 行）、<code>pd_residual_actuator.py</code>、<code>value_model.py</code>（84 行）、<code>config.py</code>（154 行）、<code>annotate.py</code>（435 行）、<code>rollout.py</code>（279 行）、<code>train_act.py</code>（578 行）+ 世界模型文档 4 篇与配套代码 README；本仓侧实时核对 <code>kernel.py</code>（verify_three_locks / execute_takeover / is_gate_verdict 字段）、<code>badbox</code> 三探针 flag。<br>
+    取证通道：GitHub Contents/Tree API 限流后，改用 jsDelivr 文件树 API（2393 文件）+ raw.githubusercontent + cdn.jsdelivr 三通道交叉对拍；整仓 zip/tar.gz 因网络截断未用作证据。研究时间 2026-11-30。
+  </div>
+</header>
+
+<div class="card lead">
+  <b>总判断：</b>"大脑：智能决策"栏在三处有真实可运行代码——<b>强化学习决策</b>（lab6 PPO + pupper_env）、<b>VLA 大模型</b>（ACT 动作分块 + ReCap 值函数在线学习）、<b>LLM 决策</b>（lab7 tool-use agent）；<b>世界模型</b>栏只有理论文档 + 外部固定版本的补丁/评估脚本，教程自身不含算法本体与权重。三处代码里，信息密度最高、与本仓最同构的是两条<b>职责隔离元模式</b>：① LLM 只提参数、<code>dispatch()</code> 硬校验且"绝不 raise 只在返回值写错误"；② ReCap 值模型"只评估、永不执行动作"（<code>sample_actions</code> 直接 NotImplementedError）。这两条正是本仓 <code>is_gate_verdict=False / consumed=False / 判定权归用户</code> 的机器人版。真正需要<b>明确不借鉴</b>的是算法本体（PPO/CVAE/分布值/RSSM/想象 rollout）——不是本仓问题域。结论不是"抄代码"，而是<b>确认本仓已把同样的纪律做成可执行判据，唯一可做的是一条只读提案</b>（见末节）。
+</div>
+
+<h2>0. 先厘清边界："大脑"是教学分类标签，不是生物大脑建模</h2>
+
+<p><b>机制实况：</b><code>sidebars.ts</code> 第 45-50 行原文把理论技能树分成四块，用的是功能类比——"大脑：智能决策"下挂三个链接：<code>强化学习决策</code>（rl-for-robotics/intro）、<code>视觉-语言-动作大模型(VLA)</code>（vla/vla-intro）、<code>世界模型(World Model)</code>（world-model/intro）。仓库里<b>没有任何叫 brain 的模块或类</b>。"大脑"的代码化方式是：把"策略怎么学、具身大模型在做什么、世界模型怎么落地"三个问题，各自落到对应的可运行教程项目（Pupper PPO / ACT+ReCap / DreamerV3+CarDreamer）。</p>
+
+<div class="card warnbox">
+  <b>本仓借鉴判断：<span class="tag t-ok">同构，本仓已具备</span></b><br>
+  教程用"分类标签 + 职责边界"组织能力，本仓用 <code>verify_three_locks()</code> 入口守卫 + 结构化字段（<code>is_gate_verdict=False</code>、<code>consumed=False</code>）组织纪律——两者都是"某层只做某层的事"。本仓更强：教程靠文档分类，本仓靠可被测试断言的字段。<b>维持，无需新增。</b>
+</div>
+
+<h2>1. LLM 决策 → 代码机制：agent 循环 + 工具白名单 + "绝不 raise" 的 dispatch</h2>
+
+<p><b>机制实况：</b><code>llm_agent.py</code> 的 <code>run_agent()</code> 是标准 tool-use 循环：SYSTEM 提示词 + 用户指令 → OpenAI-compatible SDK（DeepSeek/OpenAI/Ollama）→ 解析 <code>tool_calls</code> → <code>dispatch()</code> 执行 → 把结果作为 <code>role:"tool"</code> 回灌 → 最多 <code>max_turns=16</code>。SYSTEM 提示词有三条硬指令：</p>
+<div class="equation">"After each tool result, decide whether the goal is reached; if not, call another tool."
+"If a tool returns an error (ok=false), automatically retry with corrected parameters (e.g. clamp to the valid range)."
+"Never ask the user for permission."</div>
+
+<p><code>robot_tools.py</code> 是真正的"决策—执行"边界，三条一手机制：</p>
+<table>
+  <tr><th>机制</th><th>源码实况（逐字）</th><th>可迁移的元模式</th></tr>
+  <tr><td>工具白名单</td><td><code>TOOLS</code> 只暴露 walk / stop / get_pose / wait 四个 function schema；每个参数在 description 写明范围（vx∈[-1.5,1.5] 等）</td><td>能力边界显式枚举，LLM 只能在给定的动作空间内选择</td></tr>
+  <tr><td>dispatch 硬校验</td><td><code>VX_RANGE/WZ_RANGE/DURATION_RANGE</code> 在 dispatch 层硬编码；越界返回 <code>{"ok":False,"error":...}</code>，绝不把越界参数交给物理层</td><td>校验在适配层做，不信任上层（LLM）输出</td></tr>
+  <tr><td>绝不 raise</td><td>docstring 逐字："执行工具调用，返回 JSON-able 结果。<b>绝不 raise，只在返回值里写错误</b>"；外层 <code>try/except Exception → {"ok":False,"error":str(e)}</code></td><td>失败以结构化返回值上报，不中断主循环、不抛出未捕获异常</td></tr>
+  <tr><td>物理状态隔离</td><td>LLM 只输出语义参数；<code>RobotState</code> 内部维护 obs_history / last_action，500Hz 物理 / 50Hz policy 分层，<code>step_cmd()</code> 才写 <code>data.ctrl</code></td><td>决策层碰不到执行层状态；跌倒检测 <code>is_fallen()</code> 在工具层拦截（"robot has fallen, cannot walk"）</td></tr>
+</table>
+
+<div class="card okbox">
+  <b>本仓借鉴判断：<span class="tag t-ok">最直接同构，本仓已落地且更强</span></b><br>
+  <code>dispatch()</code> 的"绝不 raise，只在返回值写错误" ≈ 本仓 verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>——失败以结构化字段诚实上报，不伪造成功。"工具白名单 + 硬校验" ≈ 本仓三锁 <code>verify_three_locks()</code> + exec SHA 锁 <code>SCRIPT_SHA_MISMATCH</code>——上层请求要通过适配层校验才能落地。"Never ask the user for permission" ≈ 本仓 <b>A2 自动放行</b>（系统先于局部、外围失败默认脱落+标记，不等用户逐项批准），而用户保留删仓/否决权 ≈ 教程的 <code>stop</code> 工具与 <code>is_fallen()</code> 硬拦截。<b>本仓把这套做成了结构化字段 + 入口守卫，教程停在 Python 函数——维持，不照搬代码。</b>
+</div>
+
+<h2>2. 强化学习决策 → 代码机制：奖励可分解 + 单一权重表 + 留白脚手架</h2>
+
+<p><b>机制实况：</b>Lab6 用 SB3 PPO 训 Pupper。四段一手机制：</p>
+<table>
+  <tr><th>机制</th><th>源码实况（逐字）</th><th>可迁移的元模式</th></tr>
+  <tr><td>18 项奖励分量可审计</td><td><code>pupper_env.py</code> 的 <code>_compute_reward()</code> 算 18 项 <code>r_*</code>（tracking_lin_vel / lin_vel_z / torques / feet_air_time / termination / foot_slip / body_collision …），每项写入 <code>info</code></td><td>目标函数不打包成一个黑箱标量，分量逐条可查</td></tr>
+  <tr><td>单一权重表</td><td><code>REWARD_WEIGHTS</code> 一个 dict 定全部权重；注释"penalty 项 term 返回正幅值，权重写负"；<code>termination=-100.0</code></td><td>单一数据源 + 符号约定显式声明</td></tr>
+  <tr><td>交叉验证回调</td><td><code>callbacks.py</code> 的 <code>RewardComponentCallback</code> 把每项 <code>r_*</code> 按 rollout 平均写 tensorboard，"方便和聚合指标交叉验证"；<code>_on_rollout_start</code> 重置缓冲</td><td>聚合指标之外保留分量指标，防止"总分绿但某项崩"</td></tr>
+  <tr><td>留白脚手架</td><td><code>starter.py</code> 文件头："作者侧先写 <code>starter_todo.py</code>，再把三处 TODO 填成这份 <code>starter.py</code>。交付学生版时抽走本文件"</td><td>核心判据可写可审，不藏黑箱（与上一轮 pd_controller 留白同构）</td></tr>
+  <tr><td>工程诚实</td><td><code>train_ppo.py</code> docstring 坦白"16-env CPU 与 8192-env MJX 不可直接换算，2-5× env-steps，300-700M 步，10-30 小时"</td><td>不夸大能力边界，明确配置差异与局限</td></tr>
+</table>
+<p>此外 <code>pd_residual_actuator.py</code> 用 <code>override_pd()</code> 把执行器改写成 <code>torque = kp*(ctrl-qpos) - kv*qvel</code>（RL 输出残差、PD 兜底）——这是"决策层产出目标、执行层保留稳定底线"的分层。</p>
+
+<div class="card okbox">
+  <b>本仓借鉴判断：<span class="tag t-ok">元模式已内化，本仓更严格</span></b><br>
+  "18 项分量逐条可查 + 单一权重表" ≈ 本仓 <code>baselines.json</code> 七件套单一源 + <code>_load_seven_baseline()</code> 取代 4 处硬编码（§4S216），以及自检 <code>GREEN 68=56+12</code> 的分项计数——聚合绿不掩盖分项。"留白脚手架" ≈ 本仓预注册锁 <code>prereg_*.json</code> + 逐 blob 对拍。"工程诚实" ≈ 本仓 NO_CONTRACT 诚实三态、P4 恒 <code>NOT_CONNECTED/score=None</code>、verdict 恒 <code>GAP_INCONCLUSIVE</code>。<b>目标不同（教程为可验证的理解，本仓为审计可复现），精神一致且本仓已做成字段+测试——维持。</b>
+</div>
+
+<h2>3. VLA 大模型 → 代码机制：动作分块 + 值/动作职责分离 + 三阶段闭环</h2>
+
+<p><b>机制实况：</b>VLA 栏代码落点是 <code>codes/practices/vla/</code> 下 ACT 与 ReCap 两个项目。ReCap 的 <code>value_model.py</code> 是全仓"大脑决策"里与本仓最同构的一段：</p>
+<div class="equation">"""Observation-only distributional value model ... The value target travels in the
+existing trainer's actions tensor. Only this model interprets it as a scalar label;
+it never executes the action expert."""
+def sample_actions(self, *args, **kwargs):
+    raise NotImplementedError("A value checkpoint cannot serve robot actions; use the SFT or ACP config.")</div>
+<p>价值头用 <code>two_hot(values, bins=201)</code> 做分布式值（[-1,0] 区间 201 桶），<code>compute_loss</code> 只对标量标签做交叉熵；<code>ValueWeightLoader</code> 只允许多出的 <code>final_norm/value_fc1/value_fc2</code> 缺失，骨干的 key/shape/dtype 仍被上游 trainer 全量校验。</p>
+
+<table>
+  <tr><th>机制</th><th>源码实况（逐字）</th><th>可迁移的元模式</th></tr>
+  <tr><td>值/动作职责分离</td><td>值模型"never executes the action expert"；<code>sample_actions</code> 直接抛错拒绝服务动作</td><td>评估者不执行、执行者不评估——判定权与行动权分离</td></tr>
+  <tr><td>借用通道不越界</td><td>值标签 <code>value_target</code> 复用 trainer 的 <code>actions</code> tensor 传输，但只有值模型把它解释成标量；<code>freeze_filter</code> 只训 value head，骨干冻结</td><td>复用现有管线传数据，但严格限定解释权与可改范围</td></tr>
+  <tr><td>防标签泄漏</td><td><code>AdvantagePrompt</code> 用 <code>dropout=0.3</code> 随机丢掉 advantage 提示；推断时无标签则固定请求 positive</td><td>训练时打散提示，防止模型只认标签走捷径</td></tr>
+  <tr><td>三阶段闭环</td><td><code>config.py</code> <code>stage ∈ {sft, value, acp}</code>；"held-out eval split is only for value evaluation, never stats or training"</td><td>留出集只评不训；阶段职责清晰隔离</td></tr>
+  <tr><td>分层标注</td><td><code>annotate.py</code> <code>value_targets()</code> 把成功/失败（<code>failure_penalty=300</code>）归一到 [-1,0]；<code>n_step_advantages()</code> 用 telescoping 估计；<code>positive_labels()</code> 按任务取 top 30% 分位数；标注写入<b>数据集副本</b>而非原地改</td><td>标注不改原始数据；按任务分层避免简单任务主导</td></tr>
+  <tr><td>恢复一致性</td><td>ACT <code>train_act.py</code> <code>prepare_metrics_file()</code> 恢复时"丢弃 checkpoint 之后可能残留的日志"（<code>step &lt;= resume_step</code>）</td><td>幂等恢复：重放点之后的脏数据显式截断</td></tr>
+</table>
+
+<div class="card okbox">
+  <b>本仓借鉴判断：<span class="tag t-ok">元模式高度同构，本仓已落地</span></b><br>
+  "值模型只评不执行 / <code>sample_actions</code> 拒绝服务" 是本仓 <code>is_gate_verdict=False</code>、verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<b>不进判定</b>的精确机器人版——评估产物绝不自动变成执行指令。"借用 actions tensor 传标签但只限解释权" ≈ 本仓 token 仅内存 header、不入账本、不落判定。"留出集只评不训" ≈ 本仓 P4 只读骨架、探针不改核心字节。"恢复截断脏日志" ≈ 本仓 takeover 幂等 <code>ALREADY_EXECUTED</code>（同 nonce 已有成功回执即跳过）。<b>本仓已把这些做成结构化字段与测试断言，教程靠约定与 NotImplementedError——维持，无需新增。</b>
+</div>
+
+<h2>4. 世界模型 → 代码机制：教程自身无算法本体，只有补丁 + 独立评估脚本</h2>
+
+<p><b>机制实况：</b>这是"大脑"三块里最需要诚实边界的一块。<code>docs/foundations/world-model/</code> 有 4 篇文档（intro / survey-and-map / dreamerv3-reacher / cardreamer-right-turn）；配套代码在 <code>codes/foundations/world-model/{dreamerv3-reacher,cardreamer-right-turn}</code>，但 README 逐字声明：</p>
+<ul>
+  <li><code>dreamerv3-reacher/README.md</code>："This folder contains the <b>pinned patch, evaluation script and per-condition results</b> ... It <b>does not contain trained weights</b>；reproducing the policy requires training." <code>tutorial.patch</code> "仅增加 DMC 环境种子、教程配置、结束时保存模型；<b>不改算法损失</b>"。</li>
+  <li>算法本体在外部固定 commit：<code>danijar/dreamerv3@e01491fa</code>、<code>ucd-dare/CarDreamer@16013243</code>；文档明示"本轮只加载 checkpoint、运行策略并导出预测，<b>没有调用训练更新</b>"。</li>
+  <li>环境诚实："这些命令<b>不是一键安装脚本，也不保证不同驱动和依赖版本逐位一致</b>"；CarDreamer 组"只能说明本轮跑完，<b>尚不能证明此前超时的根因已解决</b>"。</li>
+  <li>概念诚实："能生成逼真的视频，<b>不等于</b>掌握了因果、物理一致的动力学——这是'Sora 算不算世界模型'争论的核心"；判据是"是否做<b>动作条件预测</b>"。</li>
+</ul>
+<p>文档里对 Dreamer 的三步拆解是准确的（一手对拍 <code>agent.py</code> 固定版本）：① 真实交互写 replay → <code>agent.train()</code> 先训世界模型（enc/dyn/dec/rew/con 头）；② 想象循环里 Actor 选动作、RSSM 预测下一状态；③ 世界模型奖励头给想象轨迹评分，更新 Actor/Critic——但"运行时仍要看实际观察"（用当前图像修正状态）。</p>
+
+<div class="card okbox">
+  <b>本仓借鉴判断：<span class="tag t-ok">同构：诚实标注"我们没做什么"</span></b><br>
+  教程的"补丁不含权重 / 不改算法损失 / 只评不训 / 非一键脚本 / 不保证逐位一致" ≈ 本仓 P4 <code>NOT_CONNECTED / score=None</code>、<code>external_independent=False</code>、<code>NO_CONTRACT</code> 不假装 PASS、<code>ARGUMENT_READY_NO_BYTE</code>（论证做实≠整改完成）、verdict 恒 <code>GAP_INCONCLUSIVE</code>。两者都拒绝"看起来做了其实没做"。<b>教程是文档级坦白，本仓是结构化字段 + 可测试断言——本仓更强，维持。</b>
+</div>
+
+<h2>5. 汇总结论：借什么、不借什么</h2>
+
+<table>
+  <tr><th>"大脑"子块</th><th>代码机制本质</th><th>本仓判断</th></tr>
+  <tr><td>教学分类标签</td><td>sidebars 分三类，无 brain 模块，靠职责边界组织</td><td><span class="tag t-ok">已具备更强版</span> 三锁守卫+结构化字段，维持</td></tr>
+  <tr><td>① LLM 决策</td><td>tool-use 循环 + 工具白名单 + dispatch 硬校验 + "绝不 raise" + 500/50Hz 隔离</td><td><span class="tag t-ok">最直接同构</span> A2 自动放行/判定权隔离/失败结构化上报已落地</td></tr>
+  <tr><td>② RL 决策</td><td>18 项可分解奖励 + 单一权重表 + 分量交叉验证 + 留白脚手架 + 工程诚实</td><td><span class="tag t-ok">已内化且更严格</span> baselines 单一源+分项自检+NO_CONTRACT，维持</td></tr>
+  <tr><td>③ VLA</td><td>ACT 动作分块；ReCap 值/动作分离 + 借 actions tensor 传标签 + 三阶段闭环 + 恢复截断</td><td><span class="tag t-ok">高度同构</span> is_gate_verdict=False / consumed=False / 不进判定已落地</td></tr>
+  <tr><td>④ 世界模型</td><td>教程仅补丁+评估脚本，算法在外部固定 commit，只评不训</td><td><span class="tag t-ok">已具备更强版</span> P4 只读/未连接诚实字段，维持</td></tr>
+</table>
+
+<div class="card badbox">
+  <b>明确不借鉴（域不同）：</b>PPO / CVAE 动作分块 / two-hot 分布式值 / n-step advantage / RSSM / 想象 rollout / Actor-Critic 等算法本体——本仓是软件自治纪律系统（内核、自检、知识库、判定权），没有关节、奖励、物理与世界动力学，移植这些算法既无对象也会引入无关复杂度。教程里"评估与执行分离""失败结构化上报""单一数据源"的思想可欣赏，但<b>算法本体不是本仓问题域</b>。
+</div>
+
+<div class="card okbox">
+  <b>唯一值得推进的增量（须裁定，与上一轮同源）：</b>把发现①③的"判定产物绝不自动变执行指令"元模式做成一个<b>只读探针</b>——核验 <code>execute_takeover</code> 的幂等锁定是否存在"旧回执失效/被否决后如何回到可执行态"的显式路径（教程 <code>dispatch</code> 的 <code>is_fallen()</code> 硬拦截与 ReCap <code>sample_actions</code> 的拒绝服务是参照），产出 <code>ARGUMENT_READY_NO_BYTE</code> 式论证，<b>不改任何判定语义、不动 <code>kernel.py</code> 字节、verdict 恒 GAP_INCONCLUSIVE、Ambient=0</b>。这与上一轮小脑报告末节是同一条提案，是否推进请用户裁定。
+</div>
+
+<div class="foot">
+  报告文件：BRAIN_CODE_MECHANISM_BORROW_20261130.html ｜ 一手来源：dive-into-embodied-ai（master，教程侧 14+ 代码文件逐字 + 世界模型 4 篇文档 + 2 份配套代码 README）+ svl-agent 本仓（kernel/selfcheck/baselines，实时核对）｜ 本研究不进判定、未改任何字节、零出域、Ambient=0 ｜ 敏感扫描 0 命中。
+</div>
+
+</div>
+</body>
+</html>

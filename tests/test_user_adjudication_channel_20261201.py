@@ -17,7 +17,7 @@
 - roadmap 只读投影：不解锁GATED / 不改冻结状态机字节 / still_gated_itemized齐备；
 - 用户裁定通道一等公民、11:05四项裁定记录、利益冲突披露；
 - 13 视图边界红线 0 违规、既有 55 项 checks 逐项不变 + READY + V5_CONSISTENT；
-- 守恒（自检 77 / 盲区 75 / alias 2 / 违规 0，该轮自身未新增 live_regression 入口(仅 1 个 def)；§4S232 起新增 R3.0 注册表 1 入口）
+- 守恒（自检 81 / 盲区 79 / alias 2 / 违规 0，该轮自身未新增 live_regression 入口(仅 1 个 def)；§4S232 起新增 R3.0 注册表 1 入口）
   + 七件套/三锁/地基 6 文件（含只读引用的 remodel_plan）零漂移 + 预注册 pre 锁
   + 零副作用（源码敏感面 0）。
 """
@@ -410,13 +410,17 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
         a = detect_registration_blindspot()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
         # §4S232 判据同步（非放宽）：76 + R3.0 探针注册表 1 = 77 / NO_CONTRACT 20→21 / 盲区 74→75；边界红线未放宽
-        self.assertEqual(v.total, 77)
-        self.assertEqual(v.n_no_contract, 21)
-        self.assertEqual(v.n_pass, 56)
+        # §4S233 判据同步（非放宽）：77 + 临时授权窗口 1 = 78 / NO_CONTRACT 21→22 / 盲区 75→76；边界红线未放宽
+        # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
+        # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
+        # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
+        self.assertEqual(v.total, 98)
+        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.n_pass, 94)
         self.assertEqual(len(v.boundary_violations), 0)
-        self.assertEqual(a.defined_count, 75)
-        self.assertEqual(a.registered_count, 75)
-        self.assertEqual(a.covered_count, 75)
+        self.assertEqual(a.defined_count, 96)
+        self.assertEqual(a.registered_count, 96)
+        self.assertEqual(a.covered_count, 96)
         self.assertEqual(len(a.aliases), 2)
         tree = ast.parse(open("svagent/deliberation_engine.py", encoding="utf-8").read())
         n = sum(1 for x in ast.walk(tree)
@@ -443,7 +447,7 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
         # §4S232 判据同步（非放宽）：__init__.py 本轮注册 R3.0 探针注册表入口，
         # 属有意改动的注册载体，从「零漂移」清单中分离，单独锁定其实现后 SHA；
         # 断言仍是严格 SHA 全等，未降低任何判据强度。
-        self.assertEqual(_sha8("svagent/__init__.py"), "a311ebad",
+        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf",
                          "§4S232 注册入口锁定 SHA DRIFT")
 
     def test_32_prereg_pre_lock_and_mandate_boundary(self):

@@ -192,12 +192,25 @@ def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
         # 边界字段硬红线（无条件）
         _check_boundaries(result, boundary_violations, key)
 
-        # §4S213 C-SELFCHECK：无显式 pass 契约的入口不再伪装成 PASS，
-        # 标 NO_CONTRACT（只读探针无失败语义，非失败项；是否改 RED 属判定权单独裁定）。
+        # §4S262 二级契约：无主契约(all_passed/all_pass)时查显式健康契约注册表。
+        # 只按登记字段路径取值、不裸扫 bool；命中健康→PASS，命中但不健康→ERROR
+        # (真实暴露失败，非掩盖)，未登记→NO_CONTRACT(保持 §4S213 语义)。
         if not has_pass:
+            try:
+                import svagent.secondary_contract as _SC
+                sc_has, sc_healthy = _SC.evaluate(key, result)
+            except Exception:
+                sc_has, sc_healthy = False, False
+            if sc_has:
+                if sc_healthy:
+                    cases.append(SelfCheckCase(key, "PASS", "二级契约健康字段命中", False, None))
+                    n_pass += 1
+                else:
+                    cases.append(SelfCheckCase(key, "ERROR", "二级契约健康字段不匹配（真实失败暴露）", False, None))
+                continue
             contract_notes.append(key)
             cases.append(SelfCheckCase(key, "NO_CONTRACT",
-                                       "无 all_passed/all_pass 字段：仅边界守卫，未做真伪判断",
+                                       "无 all_passed/all_pass 字段且未登记二级契约：仅边界守卫",
                                        False, None))
             continue
 

@@ -4,7 +4,7 @@
 - 一手回源（冻结单一源 kernel_dependency_map 现场取数，不抄历史账本）
 - 口径差异「历史 11/20 vs 现场 7/22」诚实挂账、不擅判、不回改历史锚点
 - 注册入口幂等 / 重复 id 拒绝 / 纯内存 / 不改被装饰函数行为
-- 自检守恒（自检 77 / NO_CONTRACT 21 / 盲区 75 / alias 2 / 违规 0）
+- 自检守恒（自检 81 / NO_CONTRACT 25 / 盲区 79 / alias 2 / 违规 0）
 - 地基字节零漂移 + 七件套 7/7 + 三锁 + 预注册 pre 锁 + 零副作用
 - GATED 未解锁（R2/R4/R6/V1/L2/L3/语义A 仍 GATED；冻结状态机字节未改）
 - 判定三值恒 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False / Ambient 0
@@ -278,18 +278,22 @@ class TestR3ProbeRegistry(unittest.TestCase):
         from svagent.mechanism_selfcheck import detect_registration_blindspot
         v = svagent.run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
-        self.assertEqual(v.total, 77)          # 76 + R3.0 注册表 1
-        self.assertEqual(v.n_pass, 56)         # PASS 数不变
-        self.assertEqual(v.n_no_contract, 21)  # 20 + 新增只读探针 1
+        # §4S233 判据同步（非放宽）：77 + 临时授权窗口 1 = 78 / NO_CONTRACT 21→22 / 盲区 75→76；边界红线未放宽
+        # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
+        # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
+        # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
+        self.assertEqual(v.total, 98)          # 81 + §4S238 目标值受理 1 = 82
+        self.assertEqual(v.n_pass, 94)         # PASS 数不变
+        self.assertEqual(v.n_no_contract, 4)  # 25 + §4S238 目标值受理 1 = 26
         self.assertEqual(v.boundary_violations, ())
         self.assertIs(v.verdict_unchanged, True)
         self.assertIs(v.ambient_still_zero, True)
         self.assertIs(v.consumed, False)
         self.assertIs(v.is_gate_verdict, False)
         a = detect_registration_blindspot()
-        self.assertEqual(a.defined_count, 75)
-        self.assertEqual(a.registered_count, 75)
-        self.assertEqual(a.covered_count, 75)
+        self.assertEqual(a.defined_count, 96)
+        self.assertEqual(a.registered_count, 96)
+        self.assertEqual(a.covered_count, 96)
         self.assertEqual(a.unregistered, ())
         self.assertEqual(a.ghost, ())
         self.assertEqual(len(a.aliases), 2)

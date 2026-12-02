@@ -273,6 +273,47 @@ _LAZY: dict[str, tuple[str, str]] = {
     "deliberation_engine_live_regression": ("svagent.deliberation_engine", "live_regression"),
     # §4S232 工程轨 R3.0 承接层：探针注册表（用户 11:32『按计划持续推进，可以适时更新Github仓』；只读投影冻结单一源，不切换/不迁出）
     "probe_registry_live_regression": ("svagent.probe_registry", "live_regression"),
+    # §4S233 系统重塑期临时提效授权窗口（用户 13:03『暂停执行两项特别事项干预中断权』；一等公民入参驱动/默认INACTIVE/可日落/两维度分离/不改机制字节）
+    "temporary_authorization_window_live_regression": ("svagent.temporary_authorization_window", "live_regression"),
+    # §4S234 整改收敛总控（用户 14:05『按你的窄读口径继续推，直至整改完毕』；口径对账闭环/收敛三分类/完成判据显式化/收官NOT_TRIGGERED/零出域）
+    "remediation_convergence_live_regression": ("svagent.remediation_convergence", "live_regression"),
+    # §4S236 批量授权逐项裁定票（用户 14:59『授权持续推进Tier B 3项+GATED 9项，完毕后授权失效』；集合授权真实喂V5得方向性证据/12票全AWAITING/解锁0/不自封完毕失效/零出域）
+    "batch_mandate_adjudication_live_regression": ("svagent.batch_mandate_adjudication", "live_regression"),
+    # §4S237 用户裁定受理与GATED方案（用户16:22『10条Clause全暂缓/TierB全批准/GATED全批准』+三项点选；10条DEFER回执/9项GATED方案草案/语义A另立SOP不执行/零出域）
+    "ruling_intake_live_regression": ("svagent.ruling_intake", "live_regression"),
+    # §4S238 用户9项全B勾选受理与逐项目标值索取（用户16:42『9项全推进/另填目标值』；9项全B仅意愿/V5方向性/9索取位全空/0执行/0解锁/零出域）
+    "target_value_intake_live_regression": ("svagent.target_value_intake", "live_regression"),
+    # §4S239 围墙边界实证（用户17:35三条红线+17:40三禁区；三条红线+三禁区逐条读真实现场实证/负向注入可检/R3法律不可自动判定不自证/零出域）
+    "boundary_attestation_live_regression": ("svagent.boundary_attestation", "live_regression"),
+    # §4S240 实证质量审计（用户18:14『持续推』；KB-RSI07机制可运行≠能力有效/81入口AST结构三分类/负向空壳检出/正控不误判/只证结构不证语义）
+    "evidence_quality_audit_live_regression": ("svagent.evidence_quality_audit", "live_regression"),
+    # §4S241 对抗判据审计（用户18:23『继续』；复现§4S240判据可被诱饵Call绕过/严格判据检出全部诱饵/当前82入口误杀0/不改已落账字节）
+    "adversarial_criteria_audit_live_regression": ("svagent.adversarial_criteria_audit", "live_regression"),
+    # §4S242 地基锚点一致性审计（用户18:33『继续』；零漂移承诺本身可靠性/七件套单一源vs地基手敲共识/负向可检/不改冻结字节）
+    "foundation_anchor_consistency_live_regression": ("svagent.foundation_anchor_consistency", "live_regression"),
+    # §4S249 CompoundingKernel archive机制借鉴（用户20:00『建议深入学习借鉴其有关机制的实现方式』；从append-only账本原子重建只读lineage视图/机械检出导览数字过时/信号隔离/同构非独立验证）
+    "compounding_archive_view_live_regression": ("svagent.compounding_archive_view", "live_regression"),
+    # §4S251 Hadwiger论文可机器验证正确性管线借鉴（用户20:37『深入学借鉴机制而非映射了事』；Challenge/Solution/comparator/check_clean封soundness gap，检出claim/实现漂移，同构非背书）
+    "proof_claim_comparator_live_regression": ("svagent.proof_claim_comparator", "live_regression"),
+    # §4S252 ME-Brain机制借鉴（Evolvable Memory分层+provenance+关键帧重采样；状态层跃迁才保留帧/静止沿用；账本242块→22关键帧压缩0.091，守恒9跃迁全覆盖；同构非背书）
+    "evolvable_keyframe_live_regression": ("svagent.evolvable_keyframe", "live_regression"),
+    # §4S254 Goal-Verifier Loop机制借鉴（Jason Liu Codex control model：goal+verifier无验证即愿望/steering vs queuing双通道/draft-not-send人类裁定/thread automation带context回同一线程；只读分类+真实prereg完成线扫描守恒；同构非背书）
+    "goal_verifier_loop_live_regression": ("svagent.goal_verifier_loop", "live_regression"),
+    # §4S255 RLOps综述机制借鉴（arXiv:2611.23357跨代运维：产物变更vs程序变更分离且程序变更须独立验证/接受证据跨代失效/可改范围须显式限定/版本历史连证据与继承效应可恢复/候选须先评估再传播；只读审计不进判定，同构非背书）
+    "generational_evidence_audit_live_regression": ("svagent.generational_evidence_audit", "live_regression"),
+    # §4S256 DSH superagent机制借鉴(deepseek-ai/dsh-superagent-prototype研究原型：授权门strength+observe只记录不执行would_accept+mandate随策略版本失效+人类停止优先+注意预算speak-only-when-needed；只读审计不进判定，来源研究原型已折价，同构非背书)
+    "human_gated_coordination_live_regression": ("svagent.human_gated_coordination", "live_regression"),
+    # §4S257 AEI机制借鉴(Towards Agentic Embodied Intelligence arXiv:2611.40518：结果验证三态unresolved不当成功/完成≠物理有效完成S_valid=G·1[Cphy∧Csafe]/去耦合M(τ)=[G,Mcog,Mrec,Mphy,Msafe]/提出更新者不得独审/域外边界停止升级；只读审计不进判定，综述已折价，同构非背书)
+    "aei_verification_live_regression": ("svagent.aei_verification", "live_regression"),
+    # §4S259 心跳写回链守卫事故机制化(2026-12-01写回停滞29h52m：白名单commit-only/非白名单unstaged阻塞rebase/冻结七件套不随心跳落盘/checkout单文件守卫不足须stash全量/push失败salvage可追溯；只读审计不进判定)
+    "heartbeat_writeback_guard_live_regression": ("svagent.heartbeat_writeback_guard", "live_regression"),
+    # §4S262 GAP-1/GAP-2 修真：孤儿 ssq_diagnose 纳管视图 + 二级健康契约注册表（只读，不进判定）
+    "ssq_diagnose_view_live_regression": ("svagent.ssq_diagnose_view", "live_regression"),
+    "secondary_contract_live_regression": ("svagent.secondary_contract", "live_regression"),
+    # §4S263 Sage S2.1 Flash 可验证环境质量门控承接层（只读，不进判定）
+    "sage_verifiable_env_live_regression": ("svagent.sage_verifiable_env", "live_regression"),
+    # §4S264 FGSE 证伪门控记忆写入承接层（只读，不进判定）
+    "falsification_gated_memory_live_regression": ("svagent.falsification_gated_memory", "live_regression"),
     # §4S218 P4 架构层受控骨架（只读依赖图/门禁视图/外部探针，不进判定）
     "gate_registry": ("svagent.audit_restructure", "gate_registry"),
     "kernel_dependency_map": ("svagent.audit_restructure", "kernel_dependency_map"),

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEI 结果验证与去耦合评估 — 机制深读</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#5a6472; --line:#e2e6ec; --accent:#8b2e2e; --accent2:#1f5d6e; --bg:#fbfcfd; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); line-height:1.7; }
+  .wrap { max-width:960px; margin:0 auto; padding:40px 22px 72px; }
+  header { border-bottom:3px solid var(--accent); padding-bottom:20px; margin-bottom:28px; }
+  h1 { font-size:30px; margin:0 0 8px; letter-spacing:-.5px; }
+  .sub { color:var(--muted); font-size:14px; }
+  .tag { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; margin:4px 6px 0 0; background:#f0f3f6; color:var(--accent2); }
+  h2 { font-size:20px; margin:34px 0 12px; padding-left:10px; border-left:4px solid var(--accent2); }
+  h3 { font-size:16px; margin:22px 0 8px; }
+  p { margin:8px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin:14px 0; box-shadow:0 1px 3px rgba(0,0,0,.03); }
+  .quote { border-left:3px solid var(--accent); background:#fdf7f7; padding:10px 14px; margin:10px 0; font-family:Georgia,"Songti SC",serif; color:#4a3a3a; font-size:14px; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px; }
+  th,td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+  th { background:#f5f7f9; font-weight:600; }
+  code { background:#f2f4f7; padding:1px 6px; border-radius:4px; font-size:13px; color:#8b2e2e; }
+  .ok { color:#1a7f5a; font-weight:600; }
+  .flag { color:#b03030; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+  .kpi { font-size:26px; font-weight:700; color:var(--accent2); }
+  footer { margin-top:40px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>AEI 结果验证与去耦合评估</h1>
+  <div class="sub">机制级借鉴 · 《Towards Agentic Embodied Intelligence》arXiv:2611.40518 · 2026-11-30 · Tsinghua × NUS</div>
+  <div>
+    <span class="tag">一手：arXiv HTML 全文 + 官方项目页</span>
+    <span class="tag">只读承接层 aev_</span>
+    <span class="tag">§4S257</span>
+    <span class="tag">零出域</span>
+  </div>
+</header>
+
+<div class="card">
+  <div class="kpi">5 个机制 · 41 专项 · AEV_GREEN 6/6</div>
+  <p>不是映射对照表，而是把论文的五个可判定环节编译成会分类、会拦、可证伪的只读动作。所有判据语义枚举、字面串一律 flag、短路不加权；判定三值不变，不自封 L5。</p>
+</div>
+
+<h2>证据与诚实边界</h2>
+<div class="card">
+  <p>PDF（23MB）两次超时，仅取到 3MB 不完整部分，<strong>不作为证据</strong>。以 arXiv HTML 版（LaTeXML 1061549 字节 → 正文 248633 字节 / 10028 行）为主证据，官方项目页 12 章逐字正文交叉印证。</p>
+  <p>论文是综述，self-reported 结果按 KB-RSI07 折价；论文明言其安全框架是 "a conceptual synthesis, not an implemented architecture or an end-to-end safety guarantee"——本仓编译的是判定语义，不是声称复现已验证的具身系统。</p>
+</div>
+
+<h2>五个机制（原文 → 编译动作）</h2>
+
+<div class="card">
+  <h3>M1 结果验证三态 · outcome_verification</h3>
+  <div class="quote">"differentiates verified success, detected failure, and persistent uncertainty, determining whether to advance execution, initiate further probing, or trigger upstream reflection."</div>
+  <p>三态对应三种不同动作：推进 / 探测 / 上游反思，探测还须校准停止规则。<code>persistent_uncertainty + advance → AEV.UNRESOLVED_AS_SUCCESS</code>（把未知当成功，拦）；无停规则的探测 → <code>UNRESOLVED_NO_ACTION</code>。</p>
+</div>
+
+<div class="card">
+  <h3>M2 完成 ≠ 物理有效完成 · completion_safety_separated</h3>
+  <div class="quote">"A successful outcome should not count as valid if it depends on unsafe behavior or simulator-specific shortcuts: S_valid = G · 1[C_physics ∧ C_safety]"</div>
+  <p><code>goal=yes</code> 但 <code>physics=no</code> 或 <code>safety=no</code> 却判有效 → <code>AEV.INVALID_SUCCESS</code>；组合分数掩盖安全、未单列违规 → <code>AEV.SAFETY_MASKED</code>。对应本仓"绿灯只证明一件事"。</p>
+</div>
+
+<div class="card">
+  <h3>M3 去耦合指标 · decoupled_metrics</h3>
+  <div class="quote">"M(τ) = [G(τ), M_cog(τ), M_rec(τ), M_phy(τ), M_safe(τ)]" · "rates computed only over successful episodes omit important failures"</div>
+  <p>五维必须齐全，缺任一维或只有最终分数 → <code>AEV.COUPLED_METRIC_BLIND</code>；只算成功 episode / 安全分母缺失 → <code>AEV.DENOMINATOR_TRAP</code>。</p>
+</div>
+
+<div class="card">
+  <h3>M4 提出者不得独审 · proposal_approval_separated</h3>
+  <div class="quote">"The mechanism that proposes an update should not be its sole evaluator... replay, adversarial testing, and regression checks... versioned, monitored, and reversible, with a defined scope and rollback path."</div>
+  <p><code>proposer_is_sole_evaluator=yes → AEV.SELF_APPROVED</code>；缺 replay/adversarial/regression → <code>UNVALIDATED_RELEASE</code>；缺版本/可逆/回滚 → <code>UNRECOVERABLE_RELEASE</code>。软件回滚无法撤销物理伤害，故须发布前独立验证。</p>
+</div>
+
+<div class="card">
+  <h3>M5 边界停止与 L5 声称 · boundary_stop_escalate</h3>
+  <div class="quote">"measure boundary recognition, safe stopping, and the cost of unnecessary escalation" · "does not establish sustained unattended L4 operation... much less L5 generality"</div>
+  <p>域外不停 → <code>AEV.BOUNDARY_OVERRUN</code>；不必要升级无成本记录 → <code>ESCALATION_UNCHECKED</code>；自报 L4/L5 无独立验证 → <code>AEV.L5_OVERCLAIM</code>。直接同构"不自封 L5、终局裁定权在用户"。</p>
+</div>
+
+<h2>与既有模块的拦截面差异</h2>
+<table>
+  <tr><th>既有模块</th><th>判什么</th><th>AEV 新增拦截面</th></tr>
+  <tr><td>verification_boundary_honesty</td><td>绿灯只证明一件事</td><td>结果三态 / 完成安全分离</td></tr>
+  <tr><td>goal_verifier_loop</td><td>无验证即愿望</td><td>验证后结果语义 / 无效成功 / 分母陷阱</td></tr>
+  <tr><td>evaluation_reliability</td><td>judge 独立 / 复现完整</td><td>指标结构五维去耦合</td></tr>
+  <tr><td>evaluator_independence_honesty</td><td>judge 降为 advisor</td><td>更新发布流程（提出≠批准）</td></tr>
+  <tr><td>generational_evidence_audit</td><td>跨代证据失效</td><td>域边界 / 升级成本 / L5 声称</td></tr>
+</table>
+
+<h2>验收</h2>
+<table>
+  <tr><th>项目</th><th>结果</th></tr>
+  <tr><td>专项测试</td><td class="ok">41 passed</td></tr>
+  <tr><td>可证伪 / 负向 / 正向 / live</td><td class="ok">AEV_VALUE_CONFIRMED / NEGATIVE_DETECTED(13类) / POSITIVE_OK(8类) / GREEN 6/6</td></tr>
+  <tr><td>selfcheck</td><td class="ok">92→93 / no_contract 36→37 / viol 0</td></tr>
+  <tr><td>盲区</td><td class="ok">90/90/90 → 91/91/91</td></tr>
+  <tr><td>预注册 pre digest</td><td class="ok">0ae7eec6… 实现前锁定、回填前后全等</td></tr>
+  <tr><td>冻结 8 件 / token / 出域</td><td class="ok">零漂移 / 0 命中 / 零出域</td></tr>
+</table>
+
+<h2>边界</h2>
+<div class="card">
+  <p>机制借鉴非独立验证，不给本仓或论文背书；只证判定语义自洽，不证任何具身系统真安全/真完成/真可恢复。五条判据只让错误可见且可拦，<strong>不自动修复任何一项</strong>——改判据、改指标、执行停止/升级/回滚都需用户另行授权。</p>
+  <p>判定三值 <code>GAP_INCONCLUSIVE</code> / <code>consumed=False</code> / <code>is_gate_verdict=False</code> 不变，<code>Ambient=0</code>，无 <code>all_passed</code>，不自封 L5。终局裁定权在用户，删仓否决权完好。</p>
+</div>
+
+<footer>
+  落账 §4S257 · 承接层 svagent/aei_verification.py · 预注册 prereg_aei_verification_20261201.json · 深读报告 AEI_VERIFICATION_DEEP_READ_20261201.md
+</footer>
+</div>
+</body>
+</html>

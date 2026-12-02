@@ -1,0 +1,137 @@
+{
+  "_note": "预注册先于取证实现：pre字段锁定后不得改动；post字段实现后回填。借鉴 A Survey on RLOps for Large Language Models (arXiv:2611.23357, 2026-11-17, Zhang/Jia/Duan et al., ACM TOSEM) 的跨代运维机制。",
+  "probe": "把RLOps §9.5/§8.3/§6.2.3 的可判定机制编译进只读承接层：①artifact_vs_procedure_change(训练产物变更 vs 生成/评估程序变更分离,程序变更须独立验证) ②evidence_generational_validity(接受一代的证据到后代失效,评估器被改则旧证据不可继承) ③modification_scope_bound(显式限定演进系统可改范围,无边界即越权) ④version_history_evidence_link(版本历史把每个变更连到证据与继承效应,断链不可恢复) ⑤change_acceptance_before_propagate(候选干预须先过独立验证才传播到后续周期)。",
+  "created_at_utc": "2026-12-01T14:30:02.969140+00:00",
+  "session": "§4S255 围墙内持续推进；用户『今后阅读文献但凡明示借鉴的都借鉴机制,不要映射了事』；一手arXiv PDF 41页/195253字节全文pdftotext逐节精读;不解锁GATED/零出域/不自封,三条红线照旧。",
+  "source_article": {
+    "title": "A Survey on RLOps for Large Language Models",
+    "arxiv_id": "2611.23357",
+    "authors": "Lingzhe Zhang, Tong Jia, Chiming Duan, Minghua He, Leyi Pan, Kening Zheng, Zhaoyang Liu, Bolin Ding, Philip S. Yu, Ying Li",
+    "submitted": "2026-11-17T14:15:49Z",
+    "venue": "ACM Trans. Softw. Eng. Methodol. (to appear)",
+    "url_abs": "https://arxiv.org/abs/2611.23357",
+    "url_pdf": "https://arxiv.org/pdf/2611.23357",
+    "acquisition": "curl取一手PDF 1181229字节, pdfinfo确认41页, pdftotext -layout提取195253字节/2428行落盘逐节精读; GitHub Awesome-RLOps仅索引未取用",
+    "taxonomy": "五阶段18主题: Training Setup(§4)/Experience Collection(§5)/Reward Computation(§6)/Policy Optimization(§7)/Model Evaluation(§8); 中间三段构成循环,Setup定条件,Evaluation指导继续/修订/接受",
+    "mechanisms_read": [
+      "§1.1 'an RL run may continue executing without producing dependable improvements' + 'Each policy update changes the experience collected in subsequent iterations, allowing errors in feedback or inconsistencies between rollout and training to affect later learning' + 'Unreliable feedback or unvalidated updates could propagate across successive improvement cycles'",
+      "§6.2.3 Verifier Integrity 'protects the checking mechanism and its evidence from policy-controlled interference... agents may alter tests, replace verification logic, or obtain information through unintended channels'; distinguishes specification adequacy(原验收条件弱) from verifier integrity(policy能否干扰应用条件的机制)",
+      "§8.3 Change Acceptance 'a candidate intervention must pass an evaluation step before its effects propagate into subsequent training cycles' + 'controlled comparisons and reversible changes' + 'retain supporting evidence and rollback metadata'",
+      "§9.5 RSI 'distinguish changes to trained artifacts from changes to the procedures that generate and assess them. Revisions to evaluators or update strategies require independent validation and explicit limits on what the evolving system may modify' + 'the evidence used to accept one generation may lose validity for its successors, while feedback errors and weakened constraints can accumulate across generations' + 'Version histories should connect each change to its supporting evidence and inherited effects, enabling recovery of a consistent training configuration when regressions emerge'",
+      "§9.1 Observability 'observations should retain their associated model versions and configuration changes so that symptoms can be traced across stages and over time'",
+      "§9.2 Cross-Stage 'a proposed reward correction could trigger revalidation of affected trajectories and checkpoints before further updates proceed'",
+      "§6.2.2 Specification Adequacy 'acceptance criteria must be examined for what they fail to enforce, rather than treated as complete definitions of correctness' + isomorphic verification"
+    ]
+  },
+  "mechanism_learned": "实现级借鉴而非概念映射：①change_kind枚举artifact/procedure,procedure_change=yes但independent_validation=no→PROCEDURE_UNVALIDATED; ②evaluator_changed=yes或update_rule_changed=yes但evidence_revalidated=no→EVIDENCE_STALE(旧代证据不可继承到后代); ③modification_scope_explicit=no或evolving_system_can_edit_criteria=yes→SCOPE_OVERREACH(可改范围未显式限定/演进系统可改判据本身); ④version_history_linked=no或rollback_metadata_absent=yes→UNRECOVERABLE(变更未连证据与继承效应/无回滚元数据); ⑤candidate_propagation_before_eval=yes→PREMATURE_PROPAGATION(候选干预未过评估即传播)。五条均语义枚举yes/no/partial,字面串一律flag,短路返回不加权。",
+  "core_honest_judgment": "只读承接层,只证判定语义自洽,不证任何RLOps工具真提升训练效率/真防住reward hacking/真让改进可靠(存在≠有效性KB-RSI07); 机制借鉴非独立验证(lineage_guard/KB-STRUCT02),不给本仓或论文方法背书; 论文为综述(self-reportedBenchmark结果)不读成普适结论; 140+ prereg无显式accept是既有发现项不在本轮范围; 判定三值GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False不变,Ambient=0,不自封L5; 终局裁定权在用户。",
+  "scope": {
+    "in": [
+      "五个机制的语义枚举判定(change_scope/evidence_generational_validity/modification_scope/version_history/change_acceptance)",
+      "负向自咬(程序变更未验证/证据陈旧/越权/断链/未评估先传播均须检出)与正向对照(正当变更不误报)",
+      "live_regression边界字段全合规"
+    ],
+    "out": [
+      "写任何文件",
+      "联网",
+      "读凭证",
+      "import runner",
+      "调run_mechanism_selfcheck",
+      "改判定三值",
+      "改冻结字节",
+      "解锁GATED",
+      "出域推送",
+      "替用户裁定哪个变更可接受",
+      "自动执行任何训练/评估/回滚动作"
+    ]
+  },
+  "falsifiable_value": {
+    "claim": "承接层做到：(1)五个机制均能按语义枚举正确分类且非法输入flag; (2)五类负向样本全部检出; (3)正向样本不误报; (4)falsifiable_value_check判定证实; (5)live_regression无all_passed字段、边界字段全合规。",
+    "falsification": "任一条件不满足即GEA_VALUE_FALSIFIED。任一负向样本未检出、任一正向样本误报、边界字段漂移、出现all_passed开关即证伪。",
+    "known_facts_locked": {
+      "frozen_sha8_at_probe": {
+        "life_kernel/kernel.py": "b8a24ac6",
+        "life_kernel/baselines.json": "46a99d2c",
+        "life_kernel/constitution.sha256": "2ad148c7",
+        "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+        "svagent/compounding_archive_view.py": "842963c5",
+        "svagent/proof_claim_comparator.py": "3e82aa84",
+        "svagent/evolvable_keyframe.py": "4f8e8fd3",
+        "svagent/evidence_quality_audit.py": "272d43a4"
+      },
+      "selfcheck_total_at_probe": 90,
+      "selfcheck_no_contract_at_probe": 34,
+      "blindspot_at_probe": "88/88/88",
+      "note": "现场数字仅作取证锚点;live_regression用结构断言非hardcode;冻结字节零漂移"
+    }
+  },
+  "criteria_policy": "判据精确化不放宽：语义枚举yes/no/partial,字面串一律flag不进内容判定;五机制按优先级短路返回;负向自咬五类必须检出;边界字段硬红线。",
+  "boundary_fields": {
+    "verdict": "GAP_INCONCLUSIVE",
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "no_all_passed_switch": true
+  },
+  "locked_pre_sha256": {
+    "frozen_never_changed": {
+      "life_kernel/kernel.py": "b8a24ac6",
+      "life_kernel/baselines.json": "46a99d2c",
+      "life_kernel/constitution.sha256": "2ad148c7",
+      "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+      "svagent/compounding_archive_view.py": "842963c5",
+      "svagent/proof_claim_comparator.py": "3e82aa84",
+      "svagent/evolvable_keyframe.py": "4f8e8fd3",
+      "svagent/evidence_quality_audit.py": "272d43a4"
+    },
+    "init_before": "b476d129f58c7d819c5f007983bf2195ec5f0b8e1106bf18bd15e5b98799f544",
+    "ledger_before": "215afc759ad550baa59221d3ee0d30a43e4cc29c10205a3817f879d18d9a0506",
+    "expected_after": {
+      "selfcheck_total": 91,
+      "selfcheck_no_contract": 35,
+      "blindspot_defined": 89,
+      "blindspot_registered": 89,
+      "blindspot_covered": 89
+    },
+    "digest_of_pre_fields": "e1fb33f9f2d7bbc69c8e8f92d60027e37ddf6ad4af7d008a5986e13dc824677d"
+  },
+  "accept": "五机制分类正确+五类负向全检出+正向不误报+falsifiable_value_check证实+live_regression无all_passed且边界合规+专项全绿+全量pytest不丢测试+frozen零漂移+判定态不变+零出域。",
+  "rollback": "若证伪或漂移,只撤销本轮新增_LAZY入口与新模块,不改历史prereg/冻结字节/账本既有字节;由用户删仓否决权兜底。",
+  "interest_conflict_disclosure": "本轮借鉴对象(RLOps综述)为用户指定研读材料,本仓为本Agent自建纪律系统;无第三方利益关联;机制借鉴不宣称独立验证。",
+  "egress": "零出域,不推送GitHub(出域授权仅限§4S250那轮);token红线照旧。",
+  "locked_post_sha256": {
+    "changed": {
+      "svagent/__init__.py": "ca416e03"
+    },
+    "new": {
+      "svagent/generational_evidence_audit.py": "74fbe247",
+      "tests/test_generational_evidence_audit_20261201.py": "057cdef8"
+    },
+    "unchanged_frozen": {
+      "life_kernel/kernel.py": "b8a24ac6",
+      "life_kernel/baselines.json": "46a99d2c",
+      "life_kernel/constitution.sha256": "2ad148c7",
+      "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+      "svagent/compounding_archive_view.py": "842963c5",
+      "svagent/proof_claim_comparator.py": "3e82aa84",
+      "svagent/evolvable_keyframe.py": "4f8e8fd3",
+      "svagent/evidence_quality_audit.py": "272d43a4"
+    }
+  },
+  "decision": {
+    "flag": "GEA_VALUE_CONFIRMED__GATED_UNTOUCHED",
+    "result": "跨代证据有效性审计实现完成：RLOps五机制(产物vs程序变更分离且程序变更须独立验证/接受证据跨代失效/可改范围显式限定/版本历史连证据可恢复/候选先评估再传播)编译为只读语义分类层,负向自咬五类+literal全检出+正向不误报。",
+    "key_finding": "原文§9.5 'the evidence used to accept one generation may lose validity for its successors... Revisions to evaluators or update strategies require independent validation and explicit limits on what the evolving system may modify' 编译成 evaluator_changed/update_rule_changed=yes 且 evidence_revalidated=no→EVIDENCE_STALE; 对应本仓冻结字节不因论证修改的工程纪律。",
+    "self_bites_fixed": [
+      "check_change_scope 初版把 change_kind 误纳入 yes/no/partial 校验致正向('artifact','yes')被判INVALID_INPUT；改为 artifact/procedure/partial 独立枚举后 GEA_GREEN"
+    ]
+  },
+  "verification": {
+    "special_tests": "38 passed",
+    "selfcheck": "LIVE_SELFCHECK_GREEN total=91 pass=56 no_contract=35 viol=0",
+    "blindspot": "89/89/89 unregistered=() ghost=()",
+    "frozen_zero_drift": true,
+    "decision_state_unchanged": true,
+    "egress": "零出域，未推送GitHub"
+  }
+}

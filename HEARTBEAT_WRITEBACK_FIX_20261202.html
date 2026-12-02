@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>心跳写回链修复报告 · §4S258 · 2026-12-02</title>
+<style>
+  :root{--bg:#0f1419;--card:#1a2129;--ink:#e6edf3;--sub:#9aa7b4;--line:#2b3540;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:28px 18px}
+  .wrap{max-width:960px;margin:0 auto}h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:26px 0 10px;padding-left:10px;border-left:3px solid var(--acc)}
+  .meta{color:var(--sub);font-size:13px;margin-bottom:20px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:12px 0}
+  .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.acc{color:var(--acc)}code{background:#11161c;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font:13px/1.5 "SFMono-Regular",Consolas,monospace;color:#d2a8ff}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}th{background:#141b22;color:var(--sub)}
+  ul{margin:8px 0;padding-left:22px}li{margin:5px 0}.tag{display:inline-block;font-size:12px;border-radius:20px;padding:2px 10px;margin-right:6px;border:1px solid var(--line);color:var(--sub)}
+  .banner{background:linear-gradient(90deg,#12261a,#1a2129);border-color:#2ea043}.foot{color:var(--sub);font-size:12px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>心跳写回链修复报告</h1>
+  <div class="meta">§4S258 · 2026-12-02 · 触发：用户「授权处理心跳」 · 仓库 jsyzc2019/svl-agent · 全程 token 仅内存、不打印不落盘</div>
+
+  <div class="card banner">
+    <strong class="ok">结论：心跳停滞已解除。</strong> 重新 dispatch 的心跳 run <code>46765466176</code> = <span class="ok">success</span>，台账写回成功，<code>base_beat_log</code> 末拍从停滞的 <code>2026-11-30T16:08:58Z</code> 更新到 <code>2026-12-01T23:00:11Z</code>。七件套 7/7 全等冻结基线、零漂移；判定三值不变；Ambient 仍 0。
+  </div>
+
+  <h2>一、问题与根因</h2>
+  <div class="card">
+    <span class="tag">现象</span>巡检第 10 班报 <code>base_beat_log</code> 停滞 29h52m（末拍 11-30 16:08:58Z）。
+    <ul>
+      <li>远端 <code>circadian_beat.yml</code> 状态 active；失败 run <code>46596998773</code>（12-01 07:16Z schedule）：<strong>step4 内核执行 success，step5「Commit beat ledger」failure</strong>。</li>
+      <li>dispatch 复现 run <code>46764048167</code> 同因失败 → 确认不是偶发，是写回链 bug。</li>
+    </ul>
+    <span class="tag bad">根因</span>内核 <code>base_beat → circadian_live → execute_agenda</code> 在 DUSK/议程相位调 <code>evolve()</code> 追加写：
+    <ul>
+      <li><code>heartbeat_log.jsonl</code>（七件套之一，冻结基线 <code>ea749f76</code>）</li>
+      <li><code>agenda_log.jsonl</code>（旁路台账）</li>
+    </ul>
+    这两个文件<strong>不在 workflow 的 <code>git add</code> 白名单</strong>（白名单只有 base_beat / circadian / takeover_exec / recovery_selfcheck 四本），成为 unstaged change → <code>git pull --rebase</code> 连报 5 次 <code>cannot pull with rebase: You have unstaged changes</code> → ledger salvage → 台账写不回 → 心跳链停滞。
+    <p class="sub">隔离目录复现确认：心跳链路共写 5 个文件，其中 2 个漏出白名单。诊断污染已用远端 HEAD blob 逐文件恢复。</p>
+  </div>
+
+  <h2>二、修复方案（迭代两版，第二版成功）</h2>
+  <div class="card">
+    <p><span class="bad">v1（失败）</span> 仅 <code>git checkout</code> 恢复 <code>heartbeat_log.jsonl</code> 单文件 → run <code>46765074440</code> 仍 failure，因为 <code>agenda_log.jsonl</code> 仍脏。</p>
+    <p><span class="ok">v2（成功）</span> 改为：commit 只锁定 4 本白名单台账；commit 后、rebase 前 <code>git stash push --include-untracked</code> 把所有内核运行时写入的非白名单改动（冻结七件套 + 旁路台账）暂存，工作区干净后 rebase/push，成功后 <code>stash drop</code>。通用、可防未来新增旁路文件。</p>
+    <ul>
+      <li>改动范围：<code>.github/workflows/circadian_beat.yml</code> 的 commit step 一段，YAML 合法（steps=4）。</li>
+      <li><strong>内核 <code>kernel.py</code> / 判定 / 权威态 / 冻结字节 一字未动。</strong></li>
+      <li>预注册 <code>prereg_heartbeat_writeback_fix_20261202.json</code>：pre digest <code>298f47a6…</code> 实现前锁定，post 回填后全等。</li>
+    </ul>
+  </div>
+
+  <h2>三、出域推送（用户授权，严格最小化）</h2>
+  <div class="card">
+    经用户「授权处理心跳」，出域仅限本 workflow 修复。
+    <table>
+      <tr><th>项</th><th>值</th></tr>
+      <tr><td>基线 HEAD</td><td><code>4339e931d2b2</code></td></tr>
+      <tr><td>v1 commit</td><td><code>dd713ea0ea06</code></td></tr>
+      <tr><td>v2 commit（最终）</td><td><code>5e88622714ff</code></td></tr>
+      <tr><td>心跳写回 commit</td><td><code>6bee9a24dc35</code></td></tr>
+      <tr><td>推送范围</td><td>只推 <code>circadian_beat.yml</code> 单文件；未推内核/权威态/账本/本地领先的 §4S250-257</td></tr>
+      <tr><td>token</td><td>仅 header 内存使用，不打印、不落盘、不回显</td></tr>
+    </table>
+  </div>
+
+  <h2>四、验收（全部通过）</h2>
+  <div class="card">
+    <table>
+      <tr><th>检查项</th><th>结果</th></tr>
+      <tr><td>dispatch run 46765466176</td><td class="ok">success</td></tr>
+      <tr><td>step5 Commit beat ledger</td><td class="ok">success</td></tr>
+      <tr><td>base_beat_log 末条</td><td class="ok">2026-12-01T23:00:11Z（停滞解除）</td></tr>
+      <tr><td>七件套哈希</td><td class="ok">7/7 MATCH，heartbeat_log 仍 ea749f76 零漂移</td></tr>
+      <tr><td>冻结八件（沙箱侧）</td><td class="ok">全 OK</td></tr>
+      <tr><td>判定三值</td><td class="ok">GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False 不变</td></tr>
+      <tr><td>Ambient</td><td class="ok">0（平台触发 ≠ 内核自发放电）</td></tr>
+      <tr><td>token 残留扫描</td><td class="ok">命中均为历史纪律描述文字/正则模式串，无真实凭证明文</td></tr>
+    </table>
+    <p class="warn">诚实标注：日志中 <code>SEVEN_DRIFT</code> 是内核运行时的真实告警（heartbeat_log 被临时写入），已如实保留在日志；该运行时写入被 stash 丢弃、未污染远端冻结字节。</p>
+  </div>
+
+  <h2>五、纪律边界</h2>
+  <div class="card">
+    <ul>
+      <li>修的是 workflow 写回基础设施，非内核判定；不证心跳真自发放电（Ambient 恒 0）。</li>
+      <li>三条红线（删仓否决权 / token 不外泄 / 法律公序良俗）全程守住。</li>
+      <li>三禁区：不解锁 GATED、不自封 L5；「零出域」本轮经用户明示授权且限定心跳修复范围。</li>
+      <li>删仓否决权完好，用户可随时一键删仓。终局裁定权在用户。</li>
+    </ul>
+  </div>
+
+  <div class="foot">本报告自包含、零外链、零脚本。账本见 SESSION_HANDOFF.md §4S258/258b/258c。</div>
+</div>
+</body>
+</html>

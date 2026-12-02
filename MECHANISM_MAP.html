@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机制地图 — 判据分层全景</title>
+<style>
+  :root{
+    --bg:#0e1117; --panel:#161b24; --panel2:#1c2230; --ink:#e7ecf3; --muted:#93a0b4;
+    --line:#2a3242; --accent:#5b8cff; --l0:#5b6b82; --l1:#5b8cff; --l2:#d9a441;
+    --c1:#5b8cff; --c2:#3fbf8f; --c3:#b06be0; --c4:#e0724a; --c5:#d9a441; --c6:#4bb6c4;
+    --ok:#3fbf8f; --warn:#d9a441;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.65;font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px 80px}
+  header{padding:56px 0 34px;border-bottom:1px solid var(--line)}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.14em;font-weight:600;margin-bottom:12px}
+  h1{font-size:38px;line-height:1.2;margin:0 0 18px;letter-spacing:-.5px}
+  .thesis{font-size:19px;color:var(--ink);background:linear-gradient(90deg,rgba(91,140,255,.14),transparent);
+    border-left:3px solid var(--accent);padding:14px 20px;border-radius:0 8px 8px 0;margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px}
+  .sub a{color:var(--accent);text-decoration:none}
+  .sub a:hover{text-decoration:underline}
+  h2{font-size:24px;margin:54px 0 6px;letter-spacing:-.3px}
+  .h2note{color:var(--muted);font-size:13px;margin:0 0 22px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:28px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .stat .n{font-size:30px;font-weight:700;color:var(--accent);line-height:1}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:8px}
+  .stat .d{font-size:11px;color:#6e7b90;margin-top:4px}
+  /* 三层递归 */
+  .layers{display:grid;grid-template-columns:1fr;gap:0;margin-top:8px}
+  .layer{border:1px solid var(--line);border-radius:12px;padding:20px 22px;position:relative;margin-bottom:14px;background:var(--panel)}
+  .layer .tag{position:absolute;right:18px;top:18px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px}
+  .layer h3{margin:0 0 8px;font-size:18px}
+  .layer p{margin:0;color:var(--muted);font-size:14px}
+  .layer .flow{color:#6e7b90;font-size:12px;margin-top:10px;font-family:ui-monospace,monospace}
+  .l0{border-left:4px solid var(--l0)} .l0 .tag{background:rgba(91,107,130,.2);color:var(--l0)}
+  .l1{border-left:4px solid var(--l1)} .l1 .tag{background:rgba(91,140,255,.15);color:var(--l1)}
+  .l2{border-left:4px solid var(--l2)} .l2 .tag{background:rgba(217,164,65,.15);color:var(--l2)}
+  .arrow{text-align:center;color:var(--line);font-size:22px;line-height:1;margin:-6px 0 8px}
+  /* 六类卡片 */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;border-top:3px solid}
+  .card .ct{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .card h3{margin:0;font-size:16px}
+  .card .cnt{font-size:22px;font-weight:700}
+  .card .rep{color:var(--muted);font-size:12.5px;font-family:ui-monospace,monospace;line-height:1.7;margin-bottom:8px;word-break:break-all}
+  .card .desc{color:#aeb9ca;font-size:13px}
+  .k1{border-top-color:var(--c1)} .k1 .cnt{color:var(--c1)}
+  .k2{border-top-color:var(--c2)} .k2 .cnt{color:var(--c2)}
+  .k3{border-top-color:var(--c3)} .k3 .cnt{color:var(--c3)}
+  .k4{border-top-color:var(--c4)} .k4 .cnt{color:var(--c4)}
+  .k5{border-top-color:var(--c5)} .k5 .cnt{color:var(--c5)}
+  .k6{border-top-color:var(--c6)} .k6 .cnt{color:var(--c6)}
+  /* 表 */
+  table{width:100%;border-collapse:collapse;margin-top:16px;background:var(--panel);border-radius:12px;overflow:hidden;font-size:14px}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+  th{background:var(--panel2);color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.03em}
+  tr:last-child td{border-bottom:none}
+  td code,.mono{font-family:ui-monospace,monospace;color:var(--accent);font-size:12.5px}
+  .pill{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;background:rgba(63,191,143,.14);color:var(--ok);font-weight:600}
+  /* 守恒四卡 */
+  .cons{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:18px}
+  .con{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .con .t{font-weight:600;font-size:14px;margin-bottom:6px}
+  .con .v{font-family:ui-monospace,monospace;color:var(--ok);font-size:15px;margin-bottom:6px}
+  .con .m{color:var(--muted);font-size:12.5px}
+  /* 边界 */
+  .boundary{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-top:18px}
+  .boundary ul{margin:0;padding-left:20px;color:#aeb9ca;font-size:14px}
+  .boundary li{margin:7px 0}
+  .redlines{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:16px}
+  .red{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;padding:14px 16px;font-size:13.5px}
+  .red b{color:var(--warn)}
+  footer{margin-top:56px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+  footer a{color:var(--accent);text-decoration:none}
+  footer a:hover{text-decoration:underline}
+  .foot-note{font-size:12px;color:#6e7b90;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">MECHANISM MAP · §4S264</div>
+  <h1>机制地图 — 判据分层全景</h1>
+  <div class="thesis">把「对不对」交给会越来越完整的外置判据；而这套判据环境本身，可以被 agent 递归地造出来。</div>
+  <div class="sub">所有数字由现场只读统计得出（2026-12-02，账本 §4S264），可回源复算。本页只读、不改任何仓库字节。首次来先看 <a href="START_HERE.md">START_HERE.md</a> · 完整推导 <a href="commentary.md">commentary.md</a> · 换会话先读 <a href="SESSION_HANDOFF.md">SESSION_HANDOFF.md</a>。</div>
+
+  <div class="stats">
+    <div class="stat"><div class="n">135</div><div class="l">判据承接模块</div><div class="d">svagent/*.py</div></div>
+    <div class="stat"><div class="n">106</div><div class="l">已注册模块</div><div class="d">_LAZY 注册表</div></div>
+    <div class="stat"><div class="n">277</div><div class="l">注册入口</div><div class="d">_LAZY key 总数</div></div>
+    <div class="stat"><div class="n">98</div><div class="l">自检用例</div><div class="d">viol 0</div></div>
+    <div class="stat"><div class="n">96/96/96</div><div class="l">盲区守恒</div><div class="d">defined/reg/cov</div></div>
+    <div class="stat"><div class="n">3101</div><div class="l">全量测试</div><div class="d">collected</div></div>
+    <div class="stat"><div class="n">70/70</div><div class="l">预注册完整性</div><div class="d">drift 0</div></div>
+    <div class="stat"><div class="n">14</div><div class="l">研究线</div><div class="d">A–N</div></div>
+  </div>
+  <div class="sub" style="margin-top:16px">回源：<span class="mono">python3 -c "import svagent as S; print(len(S._LAZY))"</span> → 277 · <span class="mono">python3 -m pytest --collect-only</span> → 3101 · <span class="mono">import svagent.mechanism_selfcheck as M; v=M.run_mechanism_selfcheck(); print(v.total, v.n_no_contract)</span> → 98 4</div>
+</header>
+
+<h2>三层递归架构</h2>
+<p class="h2note">判据不是并列脚本，而是有方向的递归：下层被上层审判，唯一被持久化的是判据环境本身。</p>
+<div class="layers">
+  <div class="layer l0"><span class="tag">L0 · 不进判定</span><h3>产物层</h3>
+    <p>研究线产出的报告、分析、模拟结果（agi_essay、finance_*、ssq_*、sim_framework 等 29 个基础模块）。只是被检验的对象。</p>
+    <div class="flow">core.py · harness.py · verifiers.py · handoff.py · retro_audit.py …（29 模块，未注册）</div></div>
+  <div class="arrow">↓ 审判</div>
+  <div class="layer l1"><span class="tag">L1 · 会拦/判/降级</span><h3>判据层</h3>
+    <p>106 个承接模块 / 277 入口，check_* adjudicate_* forensic_* guard_*。把论文机制与真实故障编译成会判动作。</p>
+    <div class="flow">check_×36 · live_×96 · adjudicate_×8 · audit_×2 · guard/detect/verify_×各2</div></div>
+  <div class="arrow">↓ 审计判据</div>
+  <div class="layer l2"><span class="tag">L2 · 审计结构</span><h3>元层</h3>
+    <p>mechanism_selfcheck、evidence_quality_audit、adversarial_criteria_audit、foundation_anchor_consistency、prereg_integrity——审计判据本身的判据。</p>
+    <div class="flow">L3 未达：l3=false / absolute=false，不自封、不外推</div></div>
+</div>
+<p class="h2note" style="margin-top:14px">递归方向：L0 产物 → L1 判据审判 → L2 元层审判判据 → 结论沉淀回 L0 账本（append-only + 冻结字节锁死 = 「环境」）。</p>
+
+<h2>L1 六类职责分层（106 模块）</h2>
+<p class="h2note">按主职责归类（关键词优先级规则，可重叠——一模块常兼多职，只按最主要一面归档）。</p>
+<div class="cards">
+  <div class="card k1"><div class="ct"><h3>核心工程与生命周期</h3><span class="cnt">31</span></div>
+    <div class="rep">goal_verifier_loop · heartbeat_writeback_guard · evaluation_reliability · session_continuity</div>
+    <div class="desc">把真实工程故障 / 论文机制编译成会判动作。</div></div>
+  <div class="card k2"><div class="ct"><h3>诚实性门禁</h3><span class="cnt">29</span></div>
+    <div class="rep">proof_boundary_honesty · evidence_scope · silent_failure_honesty · boundary_attestation</div>
+    <div class="desc">判据声明的边界是否诚实、有无过度声称。</div></div>
+  <div class="card k3"><div class="ct"><h3>审计·取证·自检</h3><span class="cnt">23</span></div>
+    <div class="rep">forensic_gates · evidence_chain · mechanism_selfcheck · adversarial_criteria_audit</div>
+    <div class="desc">从「填表裁判」变「取证法官」，审计审计者。</div></div>
+  <div class="card k4"><div class="ct"><h3>价值与裁定轨</h3><span class="cnt">10</span></div>
+    <div class="rep">value_foundation · value_adjudication · deliberation_engine · ruling_intake</div>
+    <div class="desc">宪法契约 → 裁定执行 → 辨论 → 受理。</div></div>
+  <div class="card k5"><div class="ct"><h3>自进化与改进</h3><span class="cnt">5</span></div>
+    <div class="rep">autopoiesis · self_evolving · evolution · evolvable_keyframe</div>
+    <div class="desc">判据环境自己造完整（标 synthetic，不外推）。</div></div>
+  <div class="card k6"><div class="ct"><h3>记忆·检索·知识</h3><span class="cnt">4</span></div>
+    <div class="rep">knowledge_base · improvement_memory · memory_scope · task_retrospective</div>
+    <div class="desc">可寻址知识库 + 记忆作用域门禁。</div></div>
+</div>
+<p class="h2note" style="margin-top:14px">入口动词：live 96 · check 36 · adjudicate 8 · audit 2 · guard/detect/verify 各 2 · 其余（run/kb/unlock/sync…）为支撑动作。</p>
+
+<h2>守恒机制（判据可信的机械保证）</h2>
+<p class="h2note">每条判据都嵌在四道守恒里，改动必须机械同步、不许放水。本轮方向 3 为纯展示层，未新增入口，四个值全部不变。</p>
+<div class="cons">
+  <div class="con"><div class="t">预注册锁定</div><div class="v">70 / 70 · drift 0</div><div class="m">pre digest 实现前锁定，post 回填后全等</div></div>
+  <div class="con"><div class="t">自检计数</div><div class="v">98 / 4 / viol 0</div><div class="m">新增 live_regression → total+1 / no_contract+1</div></div>
+  <div class="con"><div class="t">盲区守恒</div><div class="v">96 / 96 / 96</div><div class="m">defined = registered = covered，unreg/ghost 空</div></div>
+  <div class="con"><div class="t">冻结字节</div><div class="v">8 / 8 零漂移</div><div class="m">heartbeat_log ea749f76 等八件 SHA256 锁</div></div>
+</div>
+
+<h2>近期机制编译（§4S251–§4S264）</h2>
+<p class="h2note">凡明示「借鉴」的文献与真实故障，都编译成只读判据层，而非概念映射。</p>
+<table>
+  <tr><th>来源</th><th>承接层</th><th>编译的机制</th></tr>
+  <tr><td>Hadwiger 论文</td><td><code>proof_claim_comparator</code></td><td>证明声明的可机器验证比较</td></tr>
+  <tr><td>ME-Brain</td><td><code>evolvable_keyframe</code> · <code>compounding_archive_view</code></td><td>关键帧视图 / archive lineage 原子重建</td></tr>
+  <tr><td>Jason Liu《Codex》</td><td><code>goal_verifier_loop</code></td><td>goal+verifier、steering vs queuing、draft-not-send</td></tr>
+  <tr><td>RLOps 综述</td><td><code>generational_evidence_audit</code></td><td>证据跨代失效、可改范围、版本链可恢复</td></tr>
+  <tr><td>dsh-superagent</td><td><code>human_gated_coordination</code></td><td>授权门、observe 只记录、注意预算</td></tr>
+  <tr><td>AEI 论文</td><td><code>aei_verification</code></td><td>结果验证三态、S_valid=G·1[C]、提出者不得独审</td></tr>
+  <tr><td>真实心跳写回故障</td><td><code>heartbeat_writeback_guard</code></td><td>非白名单写脏→rebase 卡死、冻结件不得落盘、stash 守卫充分性</td></tr>
+  <tr><td>Sage S2.1 Flash</td><td><code>sage_verifiable_env</code></td><td>可验证环境六门控（依赖图/真实性分层/回滚预算/反奖励黑客/公私隔离/失败路由）</td></tr>
+  <tr><td>GAP 修真</td><td><code>ssq_diagnose_view</code> / <code>secondary_contract</code></td><td>孤儿纳管视图 / 二级健康契约表（NOC 38→2）</td></tr>
+  <tr><td>FGSE 论文</td><td><code>falsification_gated_memory</code></td><td>记忆写入准入：结构化假设/可验证探针三元组/临时态评估/三条件提交门/提交后监控</td></tr>
+</table>
+<p class="h2note" style="margin-top:12px">全部只读、不写盘、不联网、不读凭证、不 import runner、不进最终判定；判定三值恒 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False，Ambient=0。</p>
+
+<h2>14 条研究线（A–N）</h2>
+<table>
+  <tr><th>线</th><th>主题</th><th>线</th><th>主题</th></tr>
+  <tr><td>A</td><td>叙事核对主线</td><td>H</td><td>证券 RSI</td></tr>
+  <tr><td>B</td><td>真实财报真实性检验</td><td>I</td><td>递归自改进 RSI</td></tr>
+  <tr><td>C</td><td>彩票/随机性诊断</td><td>J</td><td>RSI-Structure 综述</td></tr>
+  <tr><td>D</td><td>AI 生成文本检测</td><td>K</td><td>DeepMind AGI 观点文</td></tr>
+  <tr><td>E</td><td>仓储/宏观主题</td><td>L</td><td>知识库本体</td></tr>
+  <tr><td>F</td><td>回溯审计与整改</td><td>M</td><td>DGM 论文研读</td></tr>
+  <tr><td>G</td><td>文章事实核查</td><td>N</td><td>SWE-Gym 精研</td></tr>
+</table>
+<p class="h2note" style="margin-top:12px">每条线遵循同一纪律：预注册 → SHA256 锁存 → 证据 → 结果 → 报告。</p>
+
+<h2>诚实边界（先读这段再下结论）</h2>
+<div class="boundary">
+  <ul>
+    <li><b>机制可运行 ≠ 能力有效</b>：门禁/自检/审计只证结构与声明自洽，不承诺真防住攻击或判对事实。</li>
+    <li><b>实证 ≠ 执行</b>：所有承接层是只读判据，不解锁任何 GATED 项、不放行、不执行。</li>
+    <li><b>判定权归用户</b>：verdict 恒三值，Ambient 恒 0，不自封 L5 / 不宣称收官或授权失效。</li>
+    <li><b>L3 未达 / 模拟线标 synthetic</b>：不外推为真实世界自进化能力。</li>
+    <li><b>三层递归已落地 ≠ 递归封闭</b>：环境仍在被持续审计和修正，不是已完成态。</li>
+  </ul>
+</div>
+<div class="redlines">
+  <div class="red"><b>① 删仓否决权</b> — 用户随时可一键删仓/否决，全程完好，机器不可剥夺。</div>
+  <div class="red"><b>② token 不外泄</b> — 凭据字面扫描 0 命中；负向注入可检出；本页零外部资源引用。</div>
+  <div class="red"><b>③ 法律与公序良俗</b> — 不可机器自动判定，仅留人工裁定位，绝不输出「已合规=True」。</div>
+</div>
+
+<footer>
+  本页为只读地图，新增于 2026-12-02 §4S260，未修改任何判据模块或冻结字节。深入请读
+  <a href="START_HERE.md">START_HERE.md</a> · <a href="REPOSITORY_MAP.md">REPOSITORY_MAP.md</a> · <a href="SESSION_HANDOFF.md">SESSION_HANDOFF.md</a>。
+  <div class="foot-note">零外链 · 零 script · 零 token · 纯静态自包含。GitHub 不渲染 HTML，网页浏览者请用 MECHANISM_MAP.md 或本地/Pages 打开本页。</div>
+</footer>
+
+</div>
+</body>
+</html>

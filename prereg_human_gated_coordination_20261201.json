@@ -1,0 +1,140 @@
+{
+  "_note": "预注册先于取证实现：pre字段锁定后不得改动；post字段实现后回填。借鉴 deepseek-ai/dsh-superagent-prototype (Towards a More Autonomous Agent System, MIT研究原型) 的人类门控协作机制。",
+  "probe": "把dsh-superagent五个可判定机制编译进只读承接层：①authorization_gate(allowed sender+addressed→strength explicit/inferred/ignore；未列名单即not_a_member) ②observe_only_records(observe模式下inferred正向评估只记would_accept不accept；auto模式才accept；explicit请求任何模式都生效) ③mandate_revalidation(策略版本变化后mandate须重新校验：source不再监听/rules禁用/强度降级→失效) ④human_stop_priority(人类停止命令直达ticket且优先于executor的accept/attach/ignore) ⑤attention_budget(仅在有人必须行动或可用结果时才发声；健康态不占空间；draft标未完/失败报失败/不用绕过限制来避免提问)。",
+  "created_at_utc": "2026-12-01T14:49:18.284637+00:00",
+  "session": "§4S256 围墙内持续推进；用户『请深入学习借鉴 https://github.com/deepseek-ai/dsh-superagent-prototype』+既定律『但凡明示借鉴都借鉴机制不映射了事』；一手tarball全量237文件源码落盘逐节精读;不解锁GATED/零出域/不自封,三条红线照旧。",
+  "source_project": {
+    "name": "deepseek-ai/dsh-superagent-prototype",
+    "description": "Towards a More Autonomous Agent System",
+    "url": "https://github.com/deepseek-ai/dsh-superagent-prototype",
+    "license": "MIT",
+    "stars_at_probe": 24973,
+    "forks_at_probe": 3161,
+    "created": "2026-10-31T09:32:46Z",
+    "pushed": "2026-11-03T09:29:14Z",
+    "acquisition": "git clone被墙(443连接超时)→codeload tarball 703039字节/237文件成功落盘SHA8 e7eb6489;README自述为研究原型非官方产品,与内部版本及论文 Exploring Super-agent Design 实现有差异,部分设计为future work未实现",
+    "source_grade": "一手源码(研究原型,作者self-reported设计,非第三方转载);按KB-RSI07折价,只借机制结构不为其有效性背书",
+    "mechanisms_read": [
+      "000-philosophy: 'Take as little human attention as possible, and give as much value as possible'; 'It acts only when asked, or when a written rule allows it'; 'starts in a mode that only records what the agent would have done'; 'It speaks only when a person must act or can use a result'; 'stops by impact, not by effort'; 'a limit is never bypassed to avoid asking'",
+      "002-authorization: 'The host enforces allowed lists, rules and Mandates. Messages, comments and quoted documents are inputs to a decision; they cannot change those permissions'; STRENGTH ignore=0/inferred=1/explicit=2; 'observe(default): Inferred candidates are assessed; a positive assessment is recorded as ignore marked would accept, and nothing is accepted'; 'Each Mandate records the version under which it was accepted'; 'Stop in the panel is a command. It acts on the Ticket directly and is recorded as a manual stop'; revalidation before resume",
+      "003-execution: stage表 first matching row wins; 'person stage means the Ticket cannot continue without human input'; 'one extra slot for a person message... New work therefore cannot prevent a person from continuing an existing Ticket'",
+      "policy.ts assessmentOutcome: 'Acceptance requires a settled direction, at least one matched enabled rule, and intent_evidence, and accepts an inferred candidate only in auto mode (otherwise recording it as would_accept)'; throws when rule_assessments does not cover every enabled rule exactly once",
+      "policy.ts policyVersion/POLICY_REVISION=mandate-v3: 'Changes to models, concurrency, pause state, or polling intervals do not invalidate existing decisions'; policyEffects computes how settings change affects authorization of open tickets",
+      "policy.ts revalidate: 'Explicit follow-ups remain valid; inferred follow-ups require auto mode and enabled matched rules'; admission cell strength downgrade → false",
+      "intake.ts receive: 'Only a person's message on a non-context thread resumes an ended ticket; bots and CI do not'; 'human-stopped ticket receives nothing because its Mandate was withdrawn'"
+    ]
+  },
+  "mechanism_learned": "实现级借鉴而非概念映射：五机制均语义枚举yes/no/partial+结论枚举,字面串一律flag,短路不加权。①authorization_gate(allowed_listed/addressed→strength;未列名单且direct→NOT_A_MEMBER flag;explicit任何模式生效) ②observe_only_records(inferred正向+observe模式→WOULD_ACCEPT_ONLY(记不执行);inferred正向+off→IGNORED;explicit或auto→按规则accept) ③mandate_revalidation(source_unlistened/rule_disabled/strength_downgraded任一yes→MANDATE_INVALID) ④human_stop_priority(human_stop=yes但executor_decided=yes→STOP_OVERRIDDEN;人类停止直达且优先) ⑤attention_budget(action只许delivery/answer/review/blocked/failed/person或quiet;健康态发声→NOISE。draft标未完/失败报失败/绕过限制→DISHONEST)。",
+  "core_honest_judgment": "只读承接层,只证判定语义自洽,不证任何协作真的省注意/真的安全/真的有效(存在≠有效性KB-RSI07);机制借鉴非独立验证(lineage_guard/KB-STRUCT02),不给本仓或dsh项目背书;项目自述研究原型非官方产品/与内部版本有差异/部分为future work,按KB-RSI07折价;不证来源系统真的执行了这些门(读了源码≠运行时行为);判定三值GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False不变,Ambient=0,不自封L5;终局裁定权在用户。",
+  "scope": {
+    "in": [
+      "五机制的语义枚举判定(authorization_gate/observe_only_records/mandate_revalidation/human_stop_priority/attention_budget)",
+      "负向自咬(未授权/inferred被auto外执行/mandate失效仍续/人类停止被覆盖/噪声/不诚实 均须检出)与正向对照(正当门控不误报)",
+      "live_regression边界字段全合规"
+    ],
+    "out": [
+      "写任何文件",
+      "联网",
+      "读凭证",
+      "import runner",
+      "调run_mechanism_selfcheck",
+      "改判定三值",
+      "改冻结字节",
+      "解锁GATED",
+      "出域推送",
+      "替用户裁定谁可授权",
+      "自动执行任何停止/接受/派发/外发动作"
+    ]
+  },
+  "falsifiable_value": {
+    "claim": "承接层做到：(1)五机制均能按语义枚举正确分类且非法输入flag; (2)六类负向样本全部检出; (3)正向样本不误报; (4)falsifiable_value_check判定证实; (5)live_regression无all_passed字段、边界字段全合规。",
+    "falsification": "任一条件不满足即HGC_VALUE_FALSIFIED。任一负向未检出、任一正向误报、边界字段漂移、出现all_passed即证伪。",
+    "known_facts_locked": {
+      "source_tarball_sha8": "e7eb6489db138581",
+      "source_files": 237,
+      "frozen_sha8_at_probe": {
+        "life_kernel/kernel.py": "b8a24ac6",
+        "life_kernel/baselines.json": "46a99d2c",
+        "life_kernel/constitution.sha256": "2ad148c7",
+        "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+        "svagent/compounding_archive_view.py": "842963c5",
+        "svagent/proof_claim_comparator.py": "3e82aa84",
+        "svagent/evolvable_keyframe.py": "4f8e8fd3",
+        "svagent/evidence_quality_audit.py": "272d43a4"
+      },
+      "selfcheck_total_at_probe": 91,
+      "selfcheck_no_contract_at_probe": 35,
+      "blindspot_at_probe": "89/89/89",
+      "note": "现场数字仅作取证锚点;live_regression用结构断言非hardcode;冻结字节零漂移"
+    }
+  },
+  "criteria_policy": "判据精确化不放宽：语义枚举yes/no/partial,字面串一律flag不进内容判定;五机制按优先级短路返回;负向自咬六类必须检出;边界字段硬红线。",
+  "boundary_fields": {
+    "verdict": "GAP_INCONCLUSIVE",
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "no_all_passed_switch": true
+  },
+  "locked_pre_sha256": {
+    "frozen_never_changed": {
+      "life_kernel/kernel.py": "b8a24ac6",
+      "life_kernel/baselines.json": "46a99d2c",
+      "life_kernel/constitution.sha256": "2ad148c7",
+      "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+      "svagent/compounding_archive_view.py": "842963c5",
+      "svagent/proof_claim_comparator.py": "3e82aa84",
+      "svagent/evolvable_keyframe.py": "4f8e8fd3",
+      "svagent/evidence_quality_audit.py": "272d43a4"
+    },
+    "init_before": "ca416e03eda3f1d724ca9ca768c8018da58b721340414a68786cfe165aa71dd0",
+    "ledger_before": "47b875e3080118d91f5e82c41f090525b27d4bc0fbf5336f4ea6e6e9de12f82a",
+    "expected_after": {
+      "selfcheck_total": 92,
+      "selfcheck_no_contract": 36,
+      "blindspot_defined": 90,
+      "blindspot_registered": 90,
+      "blindspot_covered": 90
+    },
+    "digest_of_pre_fields": "5a8f878d3d95ec82e7680ca9a00958d19eb8b9840f29ea7d70da9ab348877c6c"
+  },
+  "accept": "五机制分类正确+六类负向全检出+正向不误报+falsifiable_value_check证实+live_regression无all_passed且边界合规+专项全绿+全量pytest不丢测试+frozen零漂移+判定态不变+零出域。",
+  "rollback": "若证伪或漂移,只撤销本轮新增_LAZY入口与新模块,不改历史prereg/冻结字节/账本既有字节;由用户删仓否决权兜底。",
+  "interest_conflict_disclosure": "本轮借鉴对象(dsh-superagent)为用户指定研读材料;本仓为本Agent自建纪律系统;无第三方利益关联;机制借鉴不宣称独立验证;来源为研究原型非官方产品已折价披露。",
+  "egress": "零出域,不推送GitHub(出域授权仅限§4S250那轮);一手源码经codeload只读取得,未向来源仓写任何字节;token红线照旧。",
+  "locked_post_sha256": {
+    "changed": {
+      "svagent/__init__.py": "e674fd0a"
+    },
+    "new": {
+      "svagent/human_gated_coordination.py": "547d9173",
+      "tests/test_human_gated_coordination_20261201.py": "07d55bd6"
+    },
+    "unchanged_frozen": {
+      "life_kernel/kernel.py": "b8a24ac6",
+      "life_kernel/baselines.json": "46a99d2c",
+      "life_kernel/constitution.sha256": "2ad148c7",
+      "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+      "svagent/compounding_archive_view.py": "842963c5",
+      "svagent/proof_claim_comparator.py": "3e82aa84",
+      "svagent/evolvable_keyframe.py": "4f8e8fd3",
+      "svagent/evidence_quality_audit.py": "272d43a4"
+    }
+  },
+  "decision": {
+    "flag": "HGC_VALUE_CONFIRMED__GATED_UNTOUCHED",
+    "result": "人类门控协作审计实现完成：dsh-superagent五机制(授权门allowed+addressed→strength/observe只记录不执行would_accept/mandate随策略版本失效须重校验/人类停止优先/注意预算speak-only-when-needed)编译为只读语义分类层,负向自咬六类+literal全检出+正向不误报。",
+    "key_finding": "原文'It acts only when asked, or when a written rule allows it'+observe模式'positive assessment is recorded as ignore marked would accept, and nothing is accepted'编译成 strength=inferred且mode=observe且decision=accept→WOULD_ACCEPT_ONLY(记不执行);'Stop in the panel is a command... recorded as a manual stop'编译成 human_stop=yes且executor_decided=yes→STOP_OVERRIDDEN。与用户删仓否决权/终局裁定权在用户同构。",
+    "self_bites_fixed": [
+      "check_authorization_gate 初版把 addressed 误纳入 yes/no/partial 校验致正向('yes','direct','explicit')被判INVALID_INPUT；改为 yes/no/direct/mention/partial 独立枚举后 HGC_GREEN"
+    ]
+  },
+  "verification": {
+    "special_tests": "43 passed",
+    "selfcheck": "LIVE_SELFCHECK_GREEN total=92 pass=56 no_contract=36 viol=0",
+    "blindspot": "90/90/90 unregistered=() ghost=()",
+    "frozen_zero_drift": true,
+    "decision_state_unchanged": true,
+    "egress": "零出域，未推送GitHub"
+  }
+}

@@ -9,7 +9,7 @@
 - 救济 5 条含 residual_accepted、C1 十条替代接线台账且诚实标 GATED；
 - 干预/否决通道一等公民 5 项恒 True、撤销演练可证、利益冲突披露；
 - 回执可复现、未知动作/条款拒判、7+ 视图边界红线 0 违规；
-- 守恒（自检 77 / 盲区 75）+ 地基字节零漂移 + 预注册 pre 锁 + 零副作用文件。
+- 守恒（自检 81 / 盲区 79）+ 地基字节零漂移 + 预注册 pre 锁 + 零副作用文件。
 """
 import hashlib
 import json
@@ -237,20 +237,24 @@ class TestBoundaryAndConsistency(unittest.TestCase):
 
 
 class TestConservationAndZeroDrift(unittest.TestCase):
-    """守恒（自检 77 / 盲区 75）+ 地基字节零漂移 + 预注册 pre 锁 + 零副作用。"""
+    """守恒（自检 81 / 盲区 79）+ 地基字节零漂移 + 预注册 pre 锁 + 零副作用。"""
 
     def test_22_selfcheck_and_blindspot_conserved(self):
         v = run_mechanism_selfcheck()
         a = detect_registration_blindspot()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
         # §4S232 判据同步（非放宽）：76 + R3.0 探针注册表 1 = 77 / NO_CONTRACT 20→21 / 盲区 74→75；边界红线未放宽
-        self.assertEqual(v.total, 77)
-        self.assertEqual(v.n_no_contract, 21)
-        self.assertEqual(v.n_pass, 56)
+        # §4S233 判据同步（非放宽）：77 + 临时授权窗口 1 = 78 / NO_CONTRACT 21→22 / 盲区 75→76；边界红线未放宽
+        # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
+        # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
+        # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
+        self.assertEqual(v.total, 98)
+        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.n_pass, 94)
         self.assertEqual(len(v.boundary_violations), 0)
-        self.assertEqual(a.defined_count, 75)
-        self.assertEqual(a.registered_count, 75)
-        self.assertEqual(a.covered_count, 75)
+        self.assertEqual(a.defined_count, 96)
+        self.assertEqual(a.registered_count, 96)
+        self.assertEqual(a.covered_count, 96)
         self.assertEqual(len(a.aliases), 2)
 
     def test_23_seven_piece_and_foundation_zero_drift(self):

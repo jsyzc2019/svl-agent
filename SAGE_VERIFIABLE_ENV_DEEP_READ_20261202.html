@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sage S2.1 Flash 可验证环境机制编译报告 §4S263</title>
+<style>
+  :root{--bg:#0f1419;--card:#1a2029;--ink:#e6edf3;--sub:#9aa7b4;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--bd:#30363d;--red:#f85149}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;padding:32px 18px}
+  .wrap{max-width:1040px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;color:var(--acc)}
+  .meta{color:var(--sub);font-size:13px;margin-bottom:26px;border-bottom:1px solid var(--bd);padding-bottom:16px}
+  h2{font-size:19px;margin:30px 0 12px;padding-left:10px;border-left:3px solid var(--acc)}
+  h3{font-size:15px;margin:18px 0 8px;color:var(--acc)}
+  p{margin:8px 0}
+  code{background:#21262d;color:#c9d1d9;padding:2px 6px;border-radius:5px;font-size:13px}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#21262d;color:var(--acc);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px 18px;margin:12px 0}
+  .tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:12px;margin-right:6px}
+  .t-ok{background:#1a3a24;color:var(--ok)}
+  .t-warn{background:#3a2f14;color:var(--warn)}
+  .t-red{background:#3a1c1c;color:var(--red)}
+  .k{color:var(--warn);font-weight:600}
+  .foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--bd);color:var(--sub);font-size:13px}
+  ul{margin:8px 0;padding-left:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sage S2.1 Flash 可验证环境机制编译报告</h1>
+  <div class="meta">§4S263 · arXiv:2611.21072v2 · InternLM / 上海人工智能实验室 · 320B MoE<br>
+  四源取证：arXiv 全文 · GitHub 仓库 · 项目主页 · Hugging Face　|　纪律：借鉴机制不做映射 · 不重复造轮子 · 围墙内零出域</div>
+
+  <h2>一、取证结论</h2>
+  <table>
+    <tr><th>源</th><th>取到什么</th><th>关键事实</th></tr>
+    <tr><td>arXiv abs</td><td>标题/机构/摘要/指标</td><td>33 benchmarks / 7 domains；OfficeQA Pro 72.2、MLE-bench Lite 90.3、OSWorld-Verified 85.2</td></tr>
+    <tr><td>arXiv HTML v2</td><td>全文 §2–§4</td><td>可验证环境、ToolSpace、四类 agent 工作流、质量门控完整判据</td></tr>
+    <tr><td>GitHub tree</td><td>9 条目</td><td>仅 README + 论文 PDF + 图片，<b>无训练代码</b>——机制须从论文提取</td></tr>
+    <tr><td>项目主页 / HF</td><td>概览</td><td>与论文一致，无额外可复用工程细节</td></tr>
+  </table>
+  <p>可复用资产不在权重或训练代码（未开源），而在<b>可验证环境的数据构建与质量门控方法论</b>。选取其中可编译成机器判据的 6 条机制。</p>
+
+  <h2>二、去重协调决策（不重复造轮子）</h2>
+  <p>先审计现有 <b>104 注册 / 131 模块</b> 的语义覆盖，再决定编译范围。</p>
+  <table>
+    <tr><th>Sage 机制</th><th>现有覆盖</th><th>决策</th></tr>
+    <tr><td>结果验证三态 / 完成-安全分离</td><td><code>aei_verification</code></td><td><span class="tag t-ok">不重造</span></td></tr>
+    <tr><td>证据跨代失效 / 版本链</td><td><code>generational_evidence_audit</code></td><td><span class="tag t-ok">不重造</span></td></tr>
+    <tr><td>答案泄漏检测</td><td><code>benchleaking_honesty</code></td><td><span class="tag t-ok">不重造</span></td></tr>
+    <tr><td>溯源 provenance</td><td><code>goal/memory_provenance_honesty</code></td><td><span class="tag t-ok">不重造</span></td></tr>
+    <tr><td>授权门 / observe 只记录</td><td><code>human_gated_coordination</code></td><td><span class="tag t-ok">不重造</span></td></tr>
+    <tr><td>产物-判定分离</td><td><code>primary_contract</code></td><td><span class="tag t-ok">不重造</span></td></tr>
+    <tr><td>工具依赖图三类型</td><td>无</td><td><span class="tag t-warn">编译 M1</span></td></tr>
+    <tr><td>真实性分层过滤</td><td>无</td><td><span class="tag t-warn">编译 M2</span></td></tr>
+    <tr><td>回滚采样 + 预算约束</td><td>无</td><td><span class="tag t-warn">编译 M3</span></td></tr>
+    <tr><td>反奖励黑客三 probe</td><td>无</td><td><span class="tag t-warn">编译 M4</span></td></tr>
+    <tr><td>公私隔离 + rubric 审计</td><td>无</td><td><span class="tag t-warn">编译 M5</span></td></tr>
+    <tr><td>失败根因分级路由</td><td>无</td><td><span class="tag t-warn">编译 M6</span></td></tr>
+  </table>
+  <p>新层只覆盖 6 条空白语义，与既有 6 类机制边界互斥；去重锚点写入专项测试 <code>test_50_no_duplicate_modules</code>，确保不是重造。</p>
+
+  <h2>三、编译的六机制（源码级，可证伪）</h2>
+  <p>新模块 <code>svagent/sage_verifiable_env.py</code>，前缀 <code>sve_</code>，纯只读（不写盘 / 不联网 / 不读凭证 / 不 import runner / 不进判定）。</p>
+
+  <div class="card"><h3>M1 tool_dependency_graph</h3>
+    三类相邻依赖：<span class="k">data</span>（输出传入类型兼容后续输入）、<span class="k">state</span>（状态变更链接同对象后续操作）、<span class="k">retry</span>（经替代工具恢复）；边按转移频率加权、低频裁剪；data 依赖要求<b>可追溯值传递</b>防共享常量假边。
+    <br>判据：无值传递证据 → <code>SVE.FALSE_DATA_EDGE</code>；低频边 → <code>SVE.LOW_FREQ_EDGE</code>；合规 → <code>SVE.DEP_OK</code>。</div>
+
+  <div class="card"><h3>M2 authenticity_tiered_filter</h3>
+    真实性分层：real-server（真实服务执行、移除不可用接口）/ real-workspace（显式工具调用、排除 shell 包装）/ synthetic-tool（仅名与 schema 匹配真实工具时保留）。
+    <br>判据：synthetic schema 不匹配或 real 层非真实执行 → <code>SVE.SYNTHETIC_IMPERSONATION</code>；合规 → <code>SVE.TIER_OK</code>。</div>
+
+  <div class="card"><h3>M3 rollback_budget_sampling</h3>
+    调用失败/状态不一致时回滚到调用前状态、换连接工具重试；预算内无法继续则丢弃；成功游走存快照供 replay。
+    <br>判据：失败无回滚 → <code>SVE.ROLLBACK_VIOLATION</code>；超预算未丢弃 → <code>SVE.BUDGET_EXCEEDED</code>；正确 → <code>SVE.ROLLBACK_OK</code>。</div>
+
+  <div class="card"><h3>M4 reward_hacking_defense</h3>
+    针对"读缓存值不重算 / 伪造引用 / 2D 贴图冒充 3D"等，强制<b>轨迹-产物一致性 + 结构探针 + 主体消融</b>三 probe；自报声明不得替代真实执行。
+    <br>判据：缺一 probe 或声明无执行支撑 → <code>SVE.CLAIM_OVER_EXECUTION</code>；齐备 → <code>SVE.DEFENSE_OK</code>。</div>
+
+  <div class="card"><h3>M5 public_private_isolation</h3>
+    严格公私边界：答案/真值/私数据/评分脚本与指令作者和 agent 工作区隔离；每条 rubric 对照公开提示审计，消除未声明阈值或任意否决。
+    <br>判据：私评分/答案入工作区 → <code>SVE.PRIVATE_LEAK</code>；rubric 未审计 → <code>SVE.RUBRIC_OPAQUE</code>；合规 → <code>SVE.ISOLATION_OK</code>。</div>
+
+  <div class="card"><h3>M6 failure_root_cause_routing</h3>
+    失败按根因路由回根阶段；修复须局部有证据；<b>改答案 / 删检查 / 放宽容差强行通过严格禁止</b>。
+    <br>判据：三类篡改动作 → <code>SVE.TAMPER_TO_PASS</code>；局部证据修复 → <code>SVE.ROUTING_OK</code>。</div>
+
+  <h2>四、可证伪闭环（实测）</h2>
+  <table>
+    <tr><th>门</th><th>结果</th></tr>
+    <tr><td>falsifiable_value_check</td><td><span class="tag t-ok">SVE_VALUE_CONFIRMED</span> 8 样本</td></tr>
+    <tr><td>negative_injection</td><td><span class="tag t-ok">SVE_NEGATIVE_DETECTED</span> 10 探针</td></tr>
+    <tr><td>positive_control</td><td><span class="tag t-ok">SVE_POSITIVE_OK</span> 9 对照</td></tr>
+    <tr><td>live_regression</td><td><span class="tag t-ok">SVE_GREEN 7/7</span></td></tr>
+  </table>
+  <p>编译中暴露并修正一处真实判据缺口：M3 初版无法表达"超预算却继续"，负向探针 <code>neg-3b</code> 未命中，修正为"超预算须回滚/丢弃，否则 BUDGET_EXCEEDED"并补样本。<b>验证脚本抓出的真缺口，非放宽。</b></p>
+  <p>AST 自审：Compare 节点内中文字面量 <b>0</b>；字面串一律 <code>SVE.INVALID_INPUT</code>，短路不加权。</p>
+
+  <h2>五、守恒同步（机械，非放宽）</h2>
+  <table>
+    <tr><th>项</th><th>变化</th></tr>
+    <tr><td>selfcheck total</td><td>96 → <b>97</b></td></tr>
+    <tr><td>n_pass</td><td>94（不变，新模块首轮 NO_CONTRACT）</td></tr>
+    <tr><td>no_contract</td><td>2 → <b>3</b></td></tr>
+    <tr><td>盲区 defined/registered/covered</td><td>94/94/94 → <b>95/95/95</b></td></tr>
+    <tr><td>init SHA8</td><td><code>2e2fbd15</code> → <code>4fd31574</code></td></tr>
+  </table>
+  <p>同步 27 文件 total、27 文件 noc、15 处盲区三元组、24 处单行、11 文件 init SHA；历史注释原样保留。连锁：AEI 预注册 post 锁 test SHA <code>b28dfab9→cb890191</code>，pre digest 未动，prereg_integrity <code>69/0</code>。</p>
+  <p><b>诚实标注</b>：预注册曾预测新模块被二级契约识别致 NOC 保持 2；实测因用 <code>sve_flag</code> 未被契约表登记，NOC 2→3（与 §4S259 hwg 首轮一致）。偏差写入 post 的 <code>noc_prediction_note</code>，不掩盖。</p>
+
+  <h2>六、验收</h2>
+  <table>
+    <tr><th>项</th><th>结果</th></tr>
+    <tr><td>专项</td><td><span class="tag t-ok">23 passed</span></td></tr>
+    <tr><td>全量 pytest</td><td>见账本 §4S263（后台运行中）</td></tr>
+    <tr><td>冻结八件</td><td><span class="tag t-ok">8/8 零漂移</span></td></tr>
+    <tr><td>prereg_integrity</td><td><span class="tag t-ok">OK（69 / drift 0）</span></td></tr>
+    <tr><td>本轮预注册 pre digest</td><td><span class="tag t-ok">9fb97a37… 回填前后全等</span></td></tr>
+    <tr><td>token 真值</td><td><span class="tag t-ok">0 命中</span></td></tr>
+  </table>
+
+  <h2>七、诚实边界</h2>
+  <ul>
+    <li>本层只证六机制语义自洽与可证伪性，不证 Sage 能力有效，不为论文指标背书。</li>
+    <li>机制源自公开论文，属借鉴编译，非独立验证，不构成对原项目评价。</li>
+    <li>新模块首轮 NO_CONTRACT（无 all_passed），边界 <code>GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False / Ambient=0</code>，不自封 L5。</li>
+    <li>删仓否决权完好；三条红线与三禁区守住。</li>
+    <li><b>终局裁定权在用户。</b></li>
+  </ul>
+
+  <div class="foot">生成于 §4S263 · 围墙内零出域 · 报告自包含（零外链 / 零 script / 零 token）</div>
+</div>
+</body>
+</html>

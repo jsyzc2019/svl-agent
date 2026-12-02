@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dive into Embodied AI「小脑机制」深度研究</title>
+<style>
+  :root { --bg:#0f1420; --card:#1a2233; --card2:#222c40; --ink:#e8edf6; --sub:#a8b6cf; --acc:#5ec8ff; --warn:#ffb454; --ok:#57d98b; --bad:#ff6b7a; --line:#31405c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(160deg,#0d1119 0%,#131b2b 55%,#0f1623 100%); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif; line-height:1.75; }
+  .wrap { max-width:1080px; margin:0 auto; padding:40px 26px 80px; }
+  header { border-bottom:1px solid var(--line); padding-bottom:26px; margin-bottom:34px; }
+  h1 { font-size:27px; margin:0 0 10px; line-height:1.35; }
+  .meta { color:var(--sub); font-size:13px; }
+  .meta a { color:var(--acc); text-decoration:none; }
+  h2 { font-size:20px; margin:44px 0 16px; padding-left:12px; border-left:4px solid var(--acc); }
+  h3 { font-size:16px; margin:26px 0 10px; color:#cfe0f7; }
+  p { margin:10px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 22px; margin:16px 0; }
+  .lead { background:linear-gradient(135deg,#1b2a42,#18233a); border:1px solid #35507a; }
+  .lead b { color:var(--acc); }
+  .verdict { background:#16241c; border:1px solid #2f6b47; }
+  .verdict b { color:var(--ok); }
+  .warn { background:#251d10; border:1px solid #6b5127; }
+  .warn b { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13.5px; }
+  th,td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+  th { background:var(--card2); color:#cfe0f7; font-weight:600; }
+  tr:nth-child(even) td { background:rgba(255,255,255,.02); }
+  code { background:#0c1220; color:#8fe0ff; padding:1px 5px; border-radius:4px; font-family:"SF Mono",Consolas,monospace; font-size:12.5px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; margin-right:5px; }
+  .t-ok { background:#1c3d2a; color:var(--ok); }
+  .t-warn { background:#3d3018; color:var(--warn); }
+  .t-bad { background:#3d1c22; color:var(--bad); }
+  .t-info { background:#1c2f3d; color:var(--acc); }
+  ul,ol { padding-left:22px; }
+  li { margin:5px 0; }
+  .equation { background:#0c1220; border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin:8px 0; font-family:"SF Mono",Consolas,monospace; color:#bfe3ff; font-size:13px; overflow-x:auto; }
+  .small { font-size:12.5px; color:var(--sub); }
+  .foot { margin-top:50px; padding-top:20px; border-top:1px solid var(--line); color:var(--sub); font-size:12.5px; }
+  .k { color:var(--warn); font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Dive into Embodied AI「小脑机制」深度研究</h1>
+  <div class="meta">
+    研究对象：<a href="https://github.com/datawhalechina/dive-into-embodied-ai">github.com/datawhalechina/dive-into-embodied-ai</a>（master 分支）<br>
+    一手取证：GitHub Contents/Tree API 拉取 master 树（2916 blobs / 56.2 MB），逐字下载并阅读「小脑」栏全部控制器文档 9 篇 + 运动规划文档 2 篇 + 核心代码 4 个文件。研究时间 2026-11-30。<br>
+    仓库快照：918 star / 91 fork / CC BY-NC-SA 4.0 / Python 主体 / 创建 2026-04-28 / 最近推送 2026-11-30。
+  </div>
+</header>
+
+<div class="card lead">
+  <b>一句话结论：</b>这不是一个"实现了小脑机制"的系统，而是一套开源具身智能教程——它把"控制器 + 运动规划 + RL 控制"用认知隐喻命名为<b>「小脑：运动控制」</b>，与"大脑（决策）/感官（感知）/工程底座"并列。它的真正价值不在理论原创（PID/LQR/MPC/阻抗全是教科书内容），而在<b>把控制理论降到入门门槛、并做成文档-代码一致、工程细节诚实的可运行教学链</b>。生物小脑的计算机制它并未实现，也无意实现。
+</div>
+
+<h2>1. 「小脑」到底是什么：一个教学隐喻的定位与边界</h2>
+
+<p>先澄清最重要的概念边界。仓库的 <code>docs/foundations/intro.md</code> 与 <code>sidebars.ts</code> 原文把理论技能树分成四大块，用的是<b>功能类比</b>，不是神经科学主张：</p>
+
+<table>
+  <tr><th>隐喻块</th><th>侧边栏原文模块</th><th>核心问题（原文）</th><th>服务的实践项目</th></tr>
+  <tr><td><span class="tag t-info">大脑：智能决策</span></td><td>强化学习决策 / VLA 大模型 / 世界模型</td><td>策略怎么学、具身大模型在做什么、世界模型怎么落地</td><td>四足、双足、机械臂、VLA 项目</td></tr>
+  <tr><td><span class="tag t-ok">小脑：运动控制</span></td><td><b>强化学习控制 / 控制器 / 运动规划</b></td><td>策略如何接到连续控制；PID→LQR→MPC→阻抗→ROS2 集成；模型→坐标树→MoveIt 2 规划闭环</td><td>关节控制、轨迹跟踪、移动机器人、机械臂、移动操作</td></tr>
+  <tr><td><span class="tag t-info">感官：感知系统</span></td><td>VLM / 定位触觉 / 标定 / ODO 时间戳 / 外参投影 / 在线标定</td><td>多模态理解、环境与自身接触状态、传感器可信度</td><td>移动操作、四足、人形、真机部署</td></tr>
+  <tr><td><span class="tag t-info">工程底座</span></td><td>仿真工具 / ROS2 / CAN 与 MCU / 机械结构 / 模仿学习</td><td>怎么在仿真里跑、坐标与 URDF 怎么串、上下位机怎么通信</td><td>所有实践项目</td></tr>
+</table>
+
+<div class="card warn">
+  <b>关键判断：</b>"小脑"在这里是<b>组织教程的标签</b>，不是对生物小脑的建模。真实小脑的核心计算（运动学习、时序预测、前馈误差校正、内部模型）在教程里被<b>拆散</b>到不同章节——误差校正在 PID（§1）、预测在 MPC（§5）、节律运动在 CPG 控制器（代码层）——但教程<b>从未把这些统一成一个"小脑计算模型"</b>来讲。把它当作"小脑机制的实现"会高估；当作"把运动控制能力归位的教学地图"则准确。
+</div>
+
+<h2>2. 小脑栏第一件：控制器 9 篇的递进链条</h2>
+
+<p><code>docs/foundations/controllers/</code> 是第一手核心，9 篇文档（intro + 8 章）构成一条刻意设计的工程学习线。intro 原文给出的递进路径：</p>
+
+<div class="equation">误差反馈 → PID / PD → 离散控制与限幅 → 状态空间与 LQR → 轨迹跟踪 → MPC → 阻抗控制与力控 → ROS2 / 仿真 / RL / VLA 集成</div>
+
+<table>
+  <tr><th>章节</th><th>主题</th><th>核心公式 / 机制</th><th>强调的工程要点</th></tr>
+  <tr><td>intro</td><td>控制器导览</td><td><code>u_t = f(x_t, x*_t, ẋ*_t, θ)</code></td><td>控制栈四层定位；"核心职责是缩小期望与真实状态的差距"</td></tr>
+  <tr><td>1</td><td>闭环与 PID</td><td><code>τ = Kp(q*−q) + Kd(ẋ*−ẋ)</code></td><td>开环局限；P 弹簧 / D 避震 / I 补稳态误差；关节多用 PD 或小 I</td></tr>
+  <tr><td>2</td><td>PID 工程</td><td>离散积分 <code>I_k=I_{k−1}+e_k·Δt</code>；<code>D_k=(e_k−e_{k−1})/Δt</code></td><td>采样率、限幅、三种抗积分饱和、微分滤波、derivative-on-measurement、单位检查</td></tr>
+  <tr><td>3</td><td>LQR</td><td><code>J=Σ(xᵀQx+uᵀRu)</code>，<code>u=−Kx</code></td><td>由 A/B/Q/R 求 K；"模型化、优化化的多变量 PD"；适用边界坦白</td></tr>
+  <tr><td>4</td><td>轨迹跟踪</td><td><code>τ=M(q)q̈*+C(q,q̇)q̇*+g(q) + PD</code></td><td>前馈按计划用力、反馈纠偏；时间戳同步；<code>time_from_start</code> 插值</td></tr>
+  <tr><td>5</td><td>MPC</td><td><code>min Σ‖x−x*‖²_Q+Σ‖u‖²_R</code> s.t. 动力学/输入/状态约束</td><td>滚动时域、只执行第一步；显式约束；简化模型；warm start；超时回退 PD</td></tr>
+  <tr><td>6</td><td>阻抗与力控</td><td><code>F=K(x*−x)+D(ẋ*−ẋ)</code>，<code>τ=J(q)ᵀF</code></td><td>接触任务不能只做位置控制；阻抗 vs 导纳；足式"关节 PD + 足端阻抗 + 质心 MPC"</td></tr>
+  <tr><td>7</td><td>系统集成</td><td>ros2_control / MoveIt2 / MuJoCo / RL / VLA 接口</td><td>频率不匹配（VLA 5Hz vs 电机 1kHz）；VLA 动作适配层；调试顺序</td></tr>
+  <tr><td>8</td><td>练习路线</td><td>单关节→多关节→接触→系统集成四阶段</td><td>PID 网格扫描；面试问题；最小作品集项目</td></tr>
+</table>
+
+<h3>2.1 控制栈四层：小脑的"位置感"</h3>
+<p>intro 把典型机器人系统拆成四层，这是理解"小脑边界"的关键——控制器只在第三层：</p>
+<table>
+  <tr><th>层级</th><th>输入 → 输出</th><th>常见模块</th><th>归属隐喻</th></tr>
+  <tr><td>任务层</td><td>指令/目标物体/场景状态 → 子任务或目标位姿</td><td>VLA、LLM planner、有限状态机</td><td>大脑</td></tr>
+  <tr><td>规划层</td><td>目标位姿/地图/模型 → 路径/轨迹/接触序列</td><td>MoveIt 2、RRT、CHOMP、步态规划</td><td>小脑（运动规划）</td></tr>
+  <tr><td>控制层</td><td>期望轨迹/当前状态 → 位置/速度/力矩命令</td><td>PID、LQR、MPC、阻抗控制</td><td>小脑（控制器）</td></tr>
+  <tr><td>执行层</td><td>控制命令 → 电机电流/关节运动</td><td>电机驱动器、MCU、CAN、EtherCAT</td><td>工程底座</td></tr>
+</table>
+
+<h2>3. 文档理论 vs 代码实现：逐字对拍</h2>
+
+<p>教程声称"把原理落到可运行的代码上"。我逐字读了 4 个核心代码文件，核对文档承诺是否真在代码里兑现——这是判断教程诚实度的硬指标：</p>
+
+<table>
+  <tr><th>文档承诺 / 机制</th><th>代码实证（一手文件）</th><th>结论</th></tr>
+  <tr><td>§2.3 抗积分饱和：输出饱和时暂停积分</td><td><code>run_pid_demo.py</code> PID 类：<code>leaving_upper_limit / leaving_lower_limit</code> 判据，未饱和或有利于退出饱和才累积 <code>integral</code></td><td><span class="tag t-ok">真实现</span> 甚至比文档更细（含退出饱和方向判断）</td></tr>
+  <tr><td>§2.2 输出限幅</td><td>同文件 <code>output = max(min, min(max, raw))</code>；<code>output_limits=(0,2)</code></td><td><span class="tag t-ok">真实现</span></td></tr>
+  <tr><td>§1.6 离散 PD</td><td><code>pd_controller.py</code> 脚手架给出 <code>PDGains / JointTarget / SimulationConfig(dt=0.005, max_torque=3.0)</code>，但<b>刻意把 PD 公式留在学生 TODO 里</b></td><td><span class="tag t-info">教学诚实</span> 代码注释明说"不把学生该亲手写的控制律藏起来"</td></tr>
+  <tr><td>闭环辨识需稳态正弦拟合</td><td><code>estimate_sine_response()</code> 用 <code>np.linalg.lstsq</code> 拟合 sin/cos 系数，注释说明"不用峰值拾取，采样不齐也稳定"</td><td><span class="tag t-ok">真实现</span> 有工程考量</td></tr>
+  <tr><td>§7.5 RL 策略输出目标关节角 + PD 执行；§6.6 CPG 节律</td><td><code>gait_controller.py</code>（phase_rad + cosine_duty 波形 + heading PD 转向）、<code>cpg_controller.py</code>（查表 CPG，每腿 amp/freq/phase/skew，相位钟全局连续，"CPG 时间反演=倒挡"）</td><td><span class="tag t-ok">真实现</span> 与"小脑=节律+稳定执行"叙事一致</td></tr>
+  <tr><td>§7.3 MoveIt 2 规划 + ros2_control 执行</td><td><code>10.moveit2_basics.md</code>（708 行）用 <code>mock_components/GenericSystem</code> 假硬件，含 Setup Assistant / joint_limits / ros2_controllers.yaml / moveit_py 客户端</td><td><span class="tag t-ok">文档完整</span> 可运行教学闭环</td></tr>
+</table>
+
+<div class="card">
+  <b>对拍结论：</b>文档与代码的一致性<b>相当高</b>，且代码不是"摆设"——抗积分饱和、正弦响应拟合、CPG 查表、PD 脚手架都真写了。最值得称道的是 <code>pd_controller.py</code> 的教学设计：<b>把核心 PD 律留空让学生自己写</b>，只提供可复用脚手架（类型、目标信号、数值工具），这与"教程"定位完全一致，避免了"给个黑箱跑通但没学会"的陷阱。
+</div>
+
+<h2>4. 小脑栏第二件：运动规划闭环（MoveIt 2）</h2>
+
+<p>小脑栏的第三个模块"运动规划"由 MoveIt 2 两篇承载。原文反复强调一个区分：</p>
+
+<div class="equation">"动起来"（给关节角，模型跟着显示） ≠ "规划运动"（给末端目标，系统自动算出无碰撞路径）</div>
+
+<table>
+  <tr><th>组件</th><th>职责（原文）</th><th>关键点</th></tr>
+  <tr><td>URDF / SRDF</td><td>身体结构 / 使用说明书</td><td>URDF 描述 link/joint/几何；SRDF 描述规划组/末端/禁用碰撞，由 Setup Assistant 生成</td></tr>
+  <tr><td>move_group</td><td>核心节点，协调各插件</td><td>接收规划请求</td></tr>
+  <tr><td>OMPL / KDL</td><td>路径规划算法库 / 默认 IK 求解器</td><td>MoveIt 2 不是一个算法，是能力组合框架</td></tr>
+  <tr><td>Planning Scene</td><td>维护机器人状态与环境障碍物</td><td>障碍物管理节点在 project 篇实现</td></tr>
+  <tr><td>ros2_control</td><td>控制器与硬件接口解耦</td><td><code>mock_components/GenericSystem</code> 假硬件让 RViz2 里真动</td></tr>
+</table>
+
+<p>教程给出一句很有价值的排障原则：<b>"规划成功只是上半场，控制器执行成功才是完整闭环"</b>——MoveIt 2 规划成功但机器人不动时，优先查控制器是否启动、名字是否匹配、关节名是否一致、command interface 是否匹配、时间戳是否合理。这正是把"规划层"与"控制层"职责分清的工程直觉。</p>
+
+<h2>5. 批判性分析：六个不夸大也不放过的判断</h2>
+
+<ol>
+  <li><b>它是教学隐喻，不是机制实现（最重要边界）</b>：把"控制器+运动规划"命名为"小脑"是认知友好，但不要误读为教程实现了生物小脑或统一的小脑计算模型。真实小脑的前馈内部模型、运动学习，在教程里只是散见于 PID/MPC/CPG 的局部机制。</li>
+  <li><b>零理论原创，价值在"工程化串联 + 降门槛"</b>：PID/LQR/MPC/阻抗/CPG/MoveIt 全是成熟教科书内容，教程没有提出新算法。它的贡献是把散落的知识按"用得上什么补什么"组织成可运行链，并配交互 demo（Category: matplotlib 滑块、MuJoCo 步态、在线仿真）。这不是缺点，但要如实定位为"教程"而非"研究"。</li>
+  <li><b>工程诚实度罕见地高</b>：反复强调限幅、单位（rad/degree、rpm/rad·s⁻¹、mm/m、ms/s）、抗积分饱和、微分噪声、"参数离谱先查单位别继续调"、"不要一上来就上 MPC"、"仿真好真机抖"排错表。这类内容在追求"跑分"的材料里常被删掉，教程却放在显眼位置。</li>
+  <li><b>明确的能力边界声明</b>：LQR 专列"适用边界/不适合"（强非线性、复杂约束、大模型误差）；MPC 明说"模型误差累积""求解超时回退 PD""入门项目别一开始上 MPC"；阻抗章明说"调得很硬很准不一定是好控制器"。这种克制与学术论文的 Limitations 同构。</li>
+  <li><b>覆盖广度靠"链接拼装"，深度不均</b>：小脑栏 9 篇 controller 文档总字节约 42 KB，MoveIt 2 单篇就 16 KB；部分模块（如机械结构、定位触觉）仍是 <code>placeholder.md</code> 占位。教程自称"需要什么学什么、认领占位章节"，诚实但意味着内容仍在填充中。</li>
+  <li><b>许可与工程约束</b>：CC BY-NC-SA 4.0（非商业 + 相同方式共享），对商业落地有约束；<code>AGENTS.md</code> 明确 <code>codes/</code> 下项目需各自环境，"不要假设网站安装会装上仿真/训练/GPU/硬件依赖"——这是负责任的边界声明，避免用户误以为 clone 即可全跑。</li>
+</ol>
+
+<h2>6. 与本仓不变量纪律的同构对照</h2>
+
+<table>
+  <tr><th>教程小脑机制的做法</th><th>本仓对应纪律</th><th>同构/差异</th></tr>
+  <tr><td>控制栈四层分层、职责清晰（规划 ≠ 控制 ≠ 执行）</td><td>系统分层、内核/外围分类施治</td><td>同构：分层不越界</td></tr>
+  <tr><td>高频误差反馈闭环（每周期比较目标与真实状态）</td><td>心跳 dispatch + 自检 runner 的持续验证</td><td>同构：靠反馈而非一次性断言</td></tr>
+  <tr><td>限幅 / 单位检查 / 异常跳过 / 超时回退安全控制器</td><td>核心不变量不可断、外围失败默认脱落+标记</td><td>同构：先保安全边界再谈性能</td></tr>
+  <tr><td>VLA 动作适配层：反归一化→坐标转换→限幅安全检查→IK/轨迹→控制器</td><td>verdict 恒 GAP_INCONCLUSIVE / consumed=False / 不进判定</td><td>同构：上层输出不直接执行，须经安全适配层</td></tr>
+  <tr><td>调试顺序：先底层后上层，系统不稳先断开上层用固定目标验证</td><td>系统先于局部、分类治疗不等于放过局部</td><td>同构：先确证底座再叠加能力</td></tr>
+  <tr><td>教程是教学材料，诚实标注占位/依赖/许可边界</td><td>本仓把诚实硬化成可执行判据（双闸门、逐 blob 对拍、盲区守恒）</td><td>差异：教程靠文档披露，本仓靠可执行断言</td></tr>
+</table>
+
+<h2>7. 诚实边界</h2>
+
+<div class="card verdict">
+  <b>本研究的边界（如实声明）：</b>
+  <ul>
+    <li>研究对象是<b>开源教程仓库</b>，不是论文/产品/生物机制实现；"小脑"是教程自身的教学隐喻标签。</li>
+    <li>取证方式：GitHub API 拉取 master 树 + 逐字下载 15 个一手文件（文档 11 + 代码 4）阅读；<b>未运行</b>任何仿真/训练/ROS2 项目，未构建 Docusaurus 站点，代码行为基于源码静态阅读而非动态执行。</li>
+    <li>未通读全部 2916 个 blob（含 646 py / 382 stl / 298 md），结论聚焦于"小脑"栏相关的一手材料。</li>
+    <li>仓库数据为其自身快照（918 star / 2026-11-30 push），star 数随时间变化；教程仍在活跃更新（部分章节为占位）。</li>
+    <li>本研究<b>不进本仓判定、未改任何字节</b>，七件套/三锁/KB/判定权零漂移，Ambient=0、零出域。</li>
+  </ul>
+</div>
+
+<div class="foot">
+  报告文件：CEREBELLUM_DEEP_RESEARCH_20261130.html ｜ 一手来源：github.com/datawhalechina/dive-into-embodied-ai（master）｜ 研究方法：GitHub Contents/Tree API 逐字回源 + 文档-代码对拍 ｜ 敏感扫描 0 命中。
+</div>
+
+</div>
+</body>
+</html>

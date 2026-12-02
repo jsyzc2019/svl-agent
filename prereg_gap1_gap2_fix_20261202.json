@@ -1,0 +1,77 @@
+{
+  "_note": "预注册先于实现：pre字段在本轮改动前锁定，post回填后全等，pre digest前后全等。本轮修真GAP-1/GAP-2(用户裁定GAP1选补入口、GAP2全部一起修)。",
+  "probe": "GAP-1:给孤儿ssq_diagnose.py补live_regression入口纳入自检 runner(纯只读,不依赖cwd外部json,用内存构造样本)。GAP-2:引入显式二级契约注册表 secondary_contract.py,逐入口登记(health_field_path,healthy_values),runner按表取值判PASS/RED,不裸扫bool不猜flag语义;命中健康值→PASS,否则→RED(真实暴露失败,非掩盖)。CAV硬编码快照失效(节点239→252/gap997→1072)改动态结构断言(非放宽)。sync_overwrite_guard WOULD_LOSE语义=正确检出风险=健康。sync_plan_guard嵌套case_A/case_B路径。",
+  "created_at_utc": "2026-12-02T00:35:57.555280+00:00",
+  "session": "§4S262 用户『修真GAP1和GAP2缺口,GAP1选补入口』+追问确认『全部一起修』。§4S261审计发现:GAP-1 ssq_diagnose孤儿;GAP-2 38/94入口NO_CONTRACT掩盖2个真实状态(CAV RED硬编码失效、sync WOULD_LOSE正确检出)。三条红线+三禁区守住,围墙内零出域。",
+  "evidence": {
+    "baseline": {
+      "modules": 131,
+      "registered": 102,
+      "lazy_entries": 273,
+      "selfcheck": "total94/pass56/noc38/viol0",
+      "blindspot": "92/92/92"
+    },
+    "gap1": "ssq_diagnose.py 105行顶层执行脚本/svagent内0引用/tests0引用/无__main__/无CLI/全仓仅REPOSITORY_MAP提及1次",
+    "gap2_no_contract": 38,
+    "gap2_hidden_failures": {
+      "compounding_archive_view": "flag=CAV_LIVE_REGRESSION_RED, cav_failed 6项(硬编码239/238/22/217/997失效;实测252/251/23/229/1072)",
+      "sync_overwrite_guard": "flag=SYNC_OVERWRITE_WOULD_LOSE=正确检出覆盖丢行风险(固定样本本地4行vs远端9行)=健康非失败"
+    },
+    "health_patterns": {
+      "prefix_green": [
+        "aev_flag=AEV_GREEN",
+        "ekf_flag=EKF_GREEN",
+        "gea_flag=GEA_GREEN",
+        "gvl_flag=GVL_GREEN",
+        "hwg_flag=HWG_GREEN",
+        "hgc_flag=HGC_GREEN",
+        "pcc_flag=PCC_GREEN"
+      ],
+      "flag_ready": "~19个*_READY",
+      "ok_true": 13,
+      "all_match_true": 4,
+      "nested": "sync_plan_guard case_A/case_B.flag"
+    }
+  },
+  "fix_plan": {
+    "gap1": "新建svagent/ssq_diagnose_view.py(只读承接层,内存构造样本+AST只读核验ssq_diagnose.py结构,不import原脚本不读外部json),实现live_regression,注册_LAZY。原ssq_diagnose.py一字不改。",
+    "gap2": "新建svagent/secondary_contract.py:显式字典HEALTH={入口key:(字段路径tuple,健康值集合)}逐条登记39入口;evaluate(key,result)->(has_contract,healthy)。runner.run_mechanism_selfcheck在无主契约(all_passed/all_pass)时查此表:has_contract且healthy→PASS且n_pass+1;has_contract但不健康→ERROR(真实暴露);未登记→NO_CONTRACT(保持)。嵌套字段按路径tuple索引。",
+    "cav": "compounding_archive_view.live_regression的5个硬编码数字==239/238/22/217/997改为动态结构断言(节点数>0/unique<=nodes/roots+with_parent关系/self_refs空/gap为实时计算),非放宽判据;保留negative_injection+falsifiable+frozen_denies等真实断言。",
+    "sync": "secondary_contract登记sync_overwrite_guard健康值集合={SYNC_OVERWRITE_WOULD_LOSE,SYNC_OVERWRITE_GUARD_OK,SYNC_GUARD_INCOMPLETE}(均为正确判定结论);sync_plan_guard按case_A.flag∈{GUARD_OK,...}且case_B.flag为检出类。"
+  },
+  "acceptance": {
+    "no_contract_drops": "NO_CONTRACT从38显著下降(登记契约的入口转PASS),具体数字实测为准",
+    "cav_green": "compounding_archive_view.live_regression flag=CAV_ARCHIVE_VIEW_READY,cav_failed空",
+    "negative_editable": "负向自咬:注入健康字段为假值的样本入口,runner必须判ERROR(证明契约真能检出失败非掩盖)",
+    "no_bare_bool": "secondary_contract只按登记字段路径取值,不遍历所有bool;consumed=False等边界字段不参与健康判定",
+    "conservation": "守恒断言机械同步(非放宽):total94→95,no_contract38→实测新值,盲区92→93,init SHA 8ec11fe9→新值;mechanism_selfcheck.py SHA 1b8dbbfd→新值;历史注释保留",
+    "verdict": "GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False不变,Ambient=0,无all_passed开关进入runner主契约",
+    "fulltest": "全量pytest 3021→3021+新增专项,exit0;冻结八件零漂移;prereg_integrity OK;token 0命中"
+  },
+  "scope": {
+    "out": [
+      "改判定三值",
+      "改冻结字节",
+      "删仓/删文件",
+      "裸扫bool判健康",
+      "把CAV失败值写进健康白名单掩盖",
+      "出域推送",
+      "读凭证"
+    ]
+  },
+  "post": {
+    "gap1": "ssq_diagnose_view.py 新模块(AST只读核验+内存计数样本,不改原ssq_diagnose.py一字),live_regression SD_GREEN",
+    "gap2": "secondary_contract.py 38入口显式健康契约表(37单条件+1复合sync_plan),evaluate不裸扫bool;runner无主契约时查表",
+    "cav_fix": "compounding_archive_view.live_regression 硬编码239/238/22/217/997改动态结构不变量(roots=nodes-with_parent, nodes=unique+Σdup-1, 确定性重建, stale如实报告),flag=CAV_ARCHIVE_VIEW_READY 11/11",
+    "sync": "sync_overwrite_guard健康值={WOULD_LOSE,GUARD_OK,INCOMPLETE}(正确检出);sync_plan_guard复合契约case_A=SAFE且case_B=WOULD_LOSE",
+    "selfcheck_after": "total96/pass94/no_contract2/viol0/flag=LIVE_SELFCHECK_GREEN (NOC38→2, 剩2个为本轮新模块自不登记)",
+    "blindspot_after": "defined=registered=covered=94, unreg=() ghost=()",
+    "init_sha8_after": "2e2fbd15",
+    "selfcheck_sha8_after": "dc37d311",
+    "negative": "SC_NEGATIVE_DETECTED__POSITIVE_OK(4探针) + SD_NEGATIVE(3探针)均过",
+    "verdict": "GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False unchanged, Ambient=0",
+    "egress": "NONE - 围墙内零出域",
+    "filled_at_utc": "2026-12-02T00:39:21.169026+00:00"
+  },
+  "digest_of_pre_fields": "78dec348f829daea159326440c553c38fc7f0ea449e452d80f4d8c139c30e40e"
+}

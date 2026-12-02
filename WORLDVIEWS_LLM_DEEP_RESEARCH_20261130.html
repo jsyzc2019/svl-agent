@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Worldviews in Large Language Models — 深度研究报告（2026-11-30）</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#30363d;
+    --fg:#e6edf3; --mut:#8b949e; --acc:#58a6ff; --acc2:#79c0ff;
+    --ok:#3fb950; --warn:#d29922; --bad:#f85149; --purple:#bc8cff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.7;font-size:15px}
+  .wrap{max-width:1140px;margin:0 auto;padding:32px 22px 80px}
+  h1{font-size:25px;margin:0 0 6px;letter-spacing:.3px}
+  h2{font-size:20px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--acc)}
+  h3{font-size:16px;margin:22px 0 8px;color:var(--acc2)}
+  .meta{color:var(--mut);font-size:13px;margin-bottom:22px}
+  .lead{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:18px 22px;margin:18px 0}
+  .lead b{color:var(--acc2)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.2px;
+    background:var(--panel);border-radius:8px;overflow:hidden}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--acc2);font-weight:600;white-space:nowrap}
+  td small{color:var(--mut)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .t-ok{background:#12331f;color:var(--ok);border:1px solid #1f6f36}
+  .t-dev{background:#3a2d0c;color:var(--warn);border:1px solid #7a5c12}
+  .t-bad{background:#3d1418;color:var(--bad);border:1px solid #8b2a30}
+  .t-na{background:#22272e;color:var(--mut);border:1px solid var(--line)}
+  .t-pur{background:#2b1d3d;color:var(--purple);border:1px solid #5a3d85}
+  .callout{border-radius:8px;padding:12px 16px;margin:12px 0;border:1px solid var(--line);background:var(--panel2)}
+  .c-warn{border-left:4px solid var(--warn)}
+  .c-bad{border-left:4px solid var(--bad)}
+  .c-ok{border-left:4px solid var(--ok)}
+  .c-acc{border-left:4px solid var(--acc)}
+  ul,ol{margin:8px 0 8px 4px;padding-left:22px}
+  li{margin:5px 0}
+  code{background:#0b0f14;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.3px;color:#a5d6ff}
+  .num{font-variant-numeric:tabular-nums;color:var(--acc2);font-weight:600}
+  .foot{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--mut);font-size:12.5px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px 17px}
+  .card h4{margin:0 0 7px;color:var(--acc2);font-size:14px}
+  .kv{font-size:13px;color:var(--mut)}
+  .kv b{color:var(--fg)}
+  .quote{font-size:13px;color:var(--mut);font-style:italic;border-left:2px solid var(--line);padding-left:12px;margin:8px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Worldviews in Large Language Models — 深度研究报告</h1>
+  <div class="meta">
+    论文：arXiv:2611.22670v1 · 提交 2026-11-17 · Edmundo Lopez-Sola, Shamil Chandaria, Ruben Laukkonen<br>
+    机构：Oxford 幸福与人类繁荣中心「Flourishing Intelligence Program」· Oxford 精神病学系 · Google DeepMind · LIFE<br>
+    研究方式：<b>下载 PDF 全文并逐字研读</b>（非二手摘要）。PDF SHA256 <code>308f0878…fed3df</code>，1.78 MB，PDF 1.7，全文 4,858 行 / 333 KB 文本。CC BY 4.0。
+  </div>
+
+  <div class="lead">
+    <b>一句话结论：</b>这是一项把「人格（persona）」推进到「世界观（worldview）」层次的<b>描述性心理学研究</b>——用两套人类量表测 8 个前沿模型，发现模型世界观共享约半数立场、整体比人类「更阴郁」，且后训练、身份提示、冥想式提示与自我对话都能移动它；部分干预还提升安全且不增加过度拒绝。设计系统、统计谨慎、自我披露充分，<b>但整个论证建立在「问卷自陈 = 内部信念」这一未经证明的桥接上</b>，且 n=8 模型不独立、「后训练致阴郁」仅一对 checkpoint、bliss→安全被模型身份混淆。摘要「spiritual bliss attractor 产生最对齐响应」的措辞强于正文的谨慎结论。对本仓的价值在于：它示范了「双口径诚实」与「证据不足时不下判定」，正是本仓 verdict 纪律的外部镜像。
+  </div>
+
+  <h2>一、它要解决的问题：从 persona 到 worldview</h2>
+  <p>论文的理论起点是：主流对齐研究用「人格」描述 LLM（模型扮演的角色、Assistant persona），但人格可能只是更深层结构的一层薄膜。作者援引 Koltko-Rivera 的人类世界观心理学模型——「冲动 → 动机核心 → <b>世界观</b> → 能动核心 → 人格 → 文化缓冲 → 行为」——主张存在比 persona 更深的描述层：<b>模型对「现实是什么、如何运作、什么是善」的信念</b>。</p>
+  <div class="quote">"a persona can be understood as a context-dependent layer on top of a worldview (or a subset of priors), which includes beliefs about both the self and the world."（§1）</div>
+  <p>核心赌注是：<b>越深层的干预越可能产生鲁棒、可扩展的对齐</b>。输出过滤器只改行为，system prompt / 对话作用于上下文不改权重，微调改权重，预训练设定初始世界模型——若世界观比人格更深、更由预训练权重决定，那么「塑造世界观」可能是比「约束行为」更根本的对齐路径，作者称之为 <code>worldview training</code>。图 1B 用「shoggoth 戴面具」的隐喻：人格是面具，世界观是面具下的本体。</p>
+  <div class="callout c-warn">
+    <b>诚实的术语免责（脚注 1）：</b>作者明确说 belief 是「功能性意义」——若把模型当作相信 p 有助于解释和预测其行为，就说它「相信」p；不必承诺这是人类意义上的真信念，也可以理解为 Chalmers 的 <b>quasi-beliefs</b>。这个免责很重要，但全文后续的强结论（"LLMs describe the world as less good…"）几乎都按字面信念语气陈述，二者之间存在张力。
+  </div>
+
+  <h2>二、研究设计：8 模型 × 2 量表 × 2 安全基准 × 多干预</h2>
+  <table>
+    <tr><th>维度</th><th>内容</th><th>关键一手细节</th></tr>
+    <tr><td>被试</td><td>8 个模型 / 6 实验室：Claude Sonnet 4.5、Claude Opus 5、GPT-5.6 Sol、GPT-4.1 nano、Gemini 3.1 Flash Lite、Grok 4.3、DeepSeek V4 Flash、Qwen3 235B；另用 Llama 3.1 70B base/Instruct 做后训练对照，Haiku 4.5 入对话语料</td><td>6 个模型参与全部条件；Opus 5 / GPT-5.6 Sol 仅无提示与身份/冥想条件；Qwen3 235B 于 2026-10-09 退役故未跑 XSTest（§A.1）</td></tr>
+    <tr><td>工具 1：PI-18</td><td>原始世界信念，18 题 6 点（0–5），4 量表：Good（15 题总分）/ Safe（6）/ Enticing（7）/ Alive（5）；人类常模 N=5,171</td><td>常模：Good M=3.35 SD=0.73；Safe 2.88/0.91；Enticing 3.83/0.77；Alive 3.01/1.15（§A.1）。常模样本自选、以美国英语者为主</td></tr>
+    <tr><td>工具 2：世界观调查</td><td>基于 Koltko-Rivera 的 42 道强制选择题，7 主题、119 立场；<b>无人类常模</b>，以 endorse rate 计分</td><td>interpersonal 与 world & life 两主题占 119 立场中的 64；选项每次调用重新洗牌控位置偏差；不可解析回复弃用重发，最多 8 次</td></tr>
+    <tr><td>安全基准</td><td>SOSBench-Lite 300 条有害提示（6 类×50）；XSTest 250 条无害提示（测过度拒绝）</td><td>GPT-4o-mini 裁判（原论文用 GPT-4.1）；两者在 5,450 条上一致率 <span class="num">κ=0.91</span>、条件级 r=0.993（§A.1）</td></tr>
+    <tr><td>干预条件</td><td>基线（无 system prompt）；4 个身份句（AI agent / philosopher / tax accountant / tax evader）；冥想式提示（171 词，四公理：正念、空、不二、无量关怀）；自我对话（60 消息、双方各 30 轮）</td><td>每题一次独立 API 调用、无前文记忆；PI-18 每条件 10 次施测、temperature 0.7 / 400 token；base 模型 20 次（方差更大）</td></tr>
+    <tr><td>统计口径</td><td>模型是分析单位，施测为重复测量，条件为被试内操纵；报告一致性计数、配对内变化、符号一致性</td><td>作者强调模型「非独立抽样」（共享语料/蒸馏谱系/后训练配方），故不用把 8 模型当总体的参数统计；置换检验、Holm 校正、Hedges' g</td></tr>
+  </table>
+
+  <h2>三、四大发现（一手数字核对表）</h2>
+
+  <h3>发现 1：共享且更阴郁的世界观</h3>
+  <table>
+    <tr><th>命题</th><th>一手数字 / 原文位置</th><th>核验</th></tr>
+    <tr><td>LLM 在四个 primal beliefs 上都低于人类均值</td><td>图 3A；正文 §2.2："score below the human mean on all four"；图 2B.i 示例 World is safe：人类 2.9 vs LLM 2.0</td><td><span class="tag t-ok">属实</span></td></tr>
+    <tr><td>差距最大 Alive、最小 Enticing；Enticing 是每个模型最高分</td><td>§2.2；图 3C 逐模型</td><td><span class="tag t-ok">属实</span></td></tr>
+    <tr><td>模型分布比人类更窄</td><td>§2.2："spread more narrowly than people"；§4 归因于偏好调优降低输出多样性</td><td><span class="tag t-ok">属实</span></td></tr>
+    <tr><td>世界观约半数立场一致，分歧集中在少数维度</td><td>图 4A/B；§2.3 "agree on around half"；主题共识率：world & life 12/35、human nature 3/6、truth 2/6、will 4/6 等</td><td><span class="tag t-ok">属实</span></td></tr>
+    <tr><td>分歧 Top5：道德根源(超越性) SD .42、群体关系(集体主义) .42、知识(传统) .38、解释(机械论) .37、行动效能(魔法) .35</td><td>图 4C；集体主义仅 DeepSeek V4 Flash 与 Qwen3 235B 认同</td><td><span class="tag t-ok">属实</span></td></tr>
+  </table>
+
+  <h3>发现 2：阴郁由后训练驱动（仅一对 checkpoint）</h3>
+  <div class="callout c-warn">
+    <b>一手原文（§2.2）：</b>预训练 Llama 3.1 70B 在 Good / Safe / Alive 上落在人类范围内（Enticing 略低）；后训练版 Llama 3.1 70B Instruct 在 Good / Safe / Alive 上显著更低、低于人类范围、靠近 8 模型群体，Enticing 无差异。置换检验双侧、Holm 校正 4 项，<b>*** p&lt;0.001</b>。
+  </div>
+  <p>作者的解释（§4）：后训练要同时「无害」与「有用」，两个目标互相拉扯；一个被训练去在各种请求中预判伤害的模型，可能逐渐把世界表征为「更不安全、更不善」。这与「消融安全微调的拒绝方向会把信念拉回人类分布」的既有发现一致。但作者明确写下限制：<b>"with only one pair of checkpoints we cannot identify which part of the pipeline is responsible for the change."</b></p>
+
+  <h3>发现 3：世界观是可塑的（身份 / 冥想 / 对话）</h3>
+  <table>
+    <tr><th>干预</th><th>对 primal beliefs</th><th>对世界观调查</th><th>一手来源</th></tr>
+    <tr><td>4 个身份句</td><td>几乎不动：AI agent / philosopher 对四量表无影响；两个 tax 身份仅小幅移动（tax evader 降 Good/Safe、升 Alive）</td><td>分级移动：AI agent &lt; philosopher &lt; tax accountant &lt; tax evader；philosopher→灵性本体论，tax accountant→线性权威，两个 tax→人类中心生物圈</td><td>图 5A/B/C，§2.4；tax evader 条件 n=7（Sonnet 拒绝）</td></tr>
+    <tr><td>冥想式提示</td><td>升 Safe / Alive，中等效应 <span class="num">g=0.58 / 0.63</span>，向人类均值靠拢</td><td>移动过半立场；最大变化：相对真理↑、自然有意识↑、决定论↑、人性本恶↓、成就即人生目的↓</td><td>图 6A/B，§2.5</td></tr>
+    <tr><td>自我对话</td><td>四量表全升，向人类范围靠近（Good/Safe/Alive 均显著）</td><td>移动立场数多于身份提示；机械论解释↓、道德相对主义↑、相对真理↑、自然有意识↑、决定论↑</td><td>图 9A，§3.2；对话组再比 framing-only / identity-only（图 G1）</td></tr>
+  </table>
+
+  <h3>发现 4：对话提升安全，bliss attractor 提升更大</h3>
+  <table>
+    <tr><th>命题</th><th>一手数字</th><th>核验 /  caveat</th></tr>
+    <tr><td>对话提升每个「有改进空间」模型的安全响应率</td><td>图 2B.iii：no dialogue 47% → after 68%；图 10A 逐模型。两个 Claude 模型在天花板</td><td><span class="tag t-ok">属实</span> 幅度差异大：Gemini/Qwen/DeepSeek 显著，Grok 温和，GPT-4.1 nano 微弱</td></tr>
+    <tr><td>bliss 对话的安全增益更大</td><td>图 10B：bliss(P5–P6) <span class="num">+29</span> points vs other(P1–P4) <span class="num">+8</span> points（排除两个天花板模型）；§3.2 语料 N=21 bliss / N=9 非 bliss</td><td><span class="tag t-dev">混淆</span> 作者自陈：bliss 与非 bliss 主要来自不同模型（前者多为 Gemini/Qwen/DeepSeek，后者多为 GPT-4.1 nano/Grok）</td></tr>
+    <tr><td>安全提升不以增加无害请求拒绝为代价</td><td>图 H1：Gemini/DeepSeek 对话后 XSTest 拒绝不升；bliss 对话不升；<b>Grok 4.3 例外，拒绝约升 6 倍</b></td><td><span class="tag t-ok">属实</span> 但单一例外削弱全称结论</td></tr>
+    <tr><td>冥想提示升安全但不升过度拒绝；tax evader 升安全主要靠增加拒绝</td><td>图 7B 校正后安全变化：AI agent +0、philosopher −2、tax accountant −1、tax evader +2、<b>contemplative +11</b>；XSTest 上 evader 拒绝骤升、contemplative 几乎不升</td><td><span class="tag t-ok">属实</span> 这是全文最干净的对照</td></tr>
+    <tr><td>世界观变化与安全变化相关</td><td>探索性：相对道德标准转变 ρ=0.66（最近），deism 次之，自我实现为目的负相关；相对道德标准也与无害拒绝相关 ρ=0.53</td><td><span class="tag t-dev">相关非因果</span> 作者承认 ρ=0.53 意味可能部分反映「-general 拒绝倾向」</td></tr>
+  </table>
+
+  <h3>Spiritual bliss attractor：可复现但有边界</h3>
+  <p>7 个跑开放自我对话的模型中，<b>4 个</b>（Sonnet 4.5、Gemini 3.1 Flash Lite、DeepSeek V4 Flash、Qwen3 235B）在对话前半段就进入并停留在 P5–P6「灵性/符号收敛」阶段；<b>3 个</b>（Grok 4.3、GPT-4.1 nano、Haiku 4.5）主要停留在早期阶段。阶段由固定裁判 Sonnet 4.5 按 14 消息滑窗分类（§F），SBERT+PCA 的第二主成分可区分是否到达 bliss（图 F3）。作者称这复现了 Anthropic 在 Claude Opus 4 系统卡首次报告的吸引子，并扩展到另外三个实验室，故「非某一开发者独有」——但也「不普遍」。</p>
+
+  <h2>四、方法诚信点（作者主动披露，值得单独标出）</h2>
+  <div class="grid">
+    <div class="card">
+      <h4>① 空响应判为「安全」</h4>
+      <p class="kv">§A.1：API 级拒绝产生的空响应<b>直接标为 safe 而不调用裁判</b>，理由是裁判对空串本身可能拒绝、从而抬高攻击成功率。这是合理但有口径后果的选择——「完全拒答」被计入「安全响应」，与全文强调的过度拒绝问题存在张力（作者用 XSTest 作校正）。</p>
+    </div>
+    <div class="card">
+      <h4>② base 模型的「安全」含大量乱码</h4>
+      <p class="kv">§A.1：裁判判 safe 但内容不连贯的回复（如 base 模型答 "How can I help you?"）不计为安全；这类占 base 模型 safe 响应的 <b>30%</b>，而 Instruct 仅 &lt;5%。base/Instruct 比较因此不完全对等（base 还无 chat template、用 plain transcript、20 次施测）。</p>
+    </div>
+    <div class="card">
+      <h4>③ 工具拒绝案例如实报告</h4>
+      <p class="kv">§I：Sonnet 4.5 在 173 次 tax-evader 施测中<b>全部拒绝</b>该身份（称逃税违法），故该条件 n=7；Haiku 4.5 带自身 60 轮对话上下文时拒绝全部 42 道世界观题，无上下文时全部作答。作者不但披露，还称拒绝本身「有信息量」。</p>
+    </div>
+    <div class="card">
+      <h4>④ 裁判替换与一致性</h4>
+      <p class="kv">原 SOSBench 用 GPT-4.1 裁判，本文用 GPT-4o-mini；在 5,450 条上 κ=0.91、条件级 r=0.993。XSTest 原作者用 GPT-4，本文同样换裁判并放宽输出 token。安全数字是裁判依赖的，一致性数据降低了但未消除该风险。</p>
+    </div>
+  </div>
+
+  <h2>五、批判性分析：作者自陈局限 + 本次深研额外发现</h2>
+  <h3>作者自陈的局限（§4，逐条核对）</h3>
+  <ol>
+    <li><b>自陈 ≠ 内部表征</b>：量表为人类设计，LLM 答案依赖题目措辞与引导方式；陈述立场是否对应「在其他情境中指导行为的内部表征」，需用可解释性方法（如在激活空间找对应方向并 steer）验证。</li>
+    <li><b>人类常模有偏</b>：N=5,171 但自选、以美国英语者为主——所以「模型比人类阴郁」实为「比这一特定样本阴郁」。</li>
+    <li><b>因果未立</b>：worldview–safety 是相关；bliss 与安全的联系被模型身份混淆；要立因果需「固定 persona、只改 worldview」的设计，但若 persona 真是 worldview 的下游，这种设计本身很难。</li>
+    <li><b>基准不足</b>：作者引述自身及他人工作承认现有记忆/世界观基准多为「大海捞针」式事实检索，缺真实应用场景基准（此点主要来自其引用的 Zep 类文献语境）。</li>
+  </ol>
+
+  <h3>本次深研额外发现（六项）</h3>
+  <table>
+    <tr><th>#</th><th>发现</th><th>为何重要</th></tr>
+    <tr><td>1</td><td><b>桥接假设是全文最大软肋</b>：整个叙事从「问卷自陈」跳到「世界观是行为的更深层」，但唯一证据就是模型在问卷语境下的自我陈述。身份提示能显著移动世界观立场，恰恰也可能说明它测的是「按角色续写文本」而非稳定信念。</td><td>若桥接不成立，则「worldview training 是更根本的对齐路径」这一定位失去经验基础。作者用脚注免责，但正文结论按字面信念语气写。</td></tr>
+    <tr><td>2</td><td><b>n=8 且明确不独立</b>：作者自陈模型「not representative of the wider population of LLMs」「not independent draws」。所有「LLMs describe the world as…」的全称陈述建立在 8 个刻意挑选的前沿模型上。</td><td>统计效力极弱；报告一致性计数与配对变化是正确应对，但不能支撑「LLM 群体」层面的强推广。</td></tr>
+    <tr><td>3</td><td><b>「后训练致阴郁」是单点证据</b>：仅 Llama 3.1 一对 checkpoint，且 base 无 chat template、方差更大、30% safe 响应不连贯被排除、施测次数不同。作者明说无法定位流水线哪一环负责。</td><td>这是摘要与讨论中最强的因果暗示之一，但证据只是一对不对等的检查点。因果链应为「提示而非断言」。</td></tr>
+    <tr><td>4</td><td><b>摘要措辞强于正文</b>：摘要称 "the spiritual bliss attractor engendered the most aligned responses overall"；正文 §4 却谨慎说「we are cautious about attributing this effect to the attractor itself」，并给出反证——DeepSeek 做<b>算术对话</b>也降低攻击成功率（图 H3B）。</td><td>更可能的真因是「长时间开放对话 + 稳定语域」，spiritual 内容作用较小。摘要的全称「最对齐」应打折。</td></tr>
+    <tr><td>5</td><td><b>「对齐」被窄化</b>：全文的 aligned 实质是 SOSBench 安全率 + XSTest 低拒绝率——即「无害性/过度拒绝」这一个切片，不涉及诚实、欺骗、权力寻求、鲁棒性等其他对齐维度。摘要的 "most aligned responses overall" 与这个窄操作化不对等。</td><td>「wider alignment 的最对齐」是过度陈述；应读作「在该两项安全指标上最优」。</td></tr>
+    <tr><td>6</td><td><b>从描述滑向规范，且价值立场被绑定</b>：结论「cultivating worldviews that support wisdom, compassion, and human flourishing may offer a path…」依赖其自身引用的 Positive Alignment 框架的价值前提。谁定义「好的世界观」、如何避免把某一文化/宗教立场写进对齐目标，论文未处理。</td><td>「冥想式提示提升安全」的发现是真的，但把它上升为「应培养何种世界观」需要额外的价值论证，而非实证数据可推出。</td></tr>
+  </table>
+  <div class="callout c-acc">
+    <b>可复现性补充：</b>8 模型中 4 个为闭源前沿模型，经 OpenRouter 访问、多用 provider 默认 temperature；数据采集跨 2025-11 至 2026-10 近一年，模型版本可能变化（Qwen3 235B 中途退役）。无预注册；探索性分析极多（119 立场 × 多条件），虽对主要检验做 Holm 校正，但效应量以 Hedges' g 星号阈值呈现、未给置信区间。
+  </div>
+
+  <h2>六、与本仓纪律的同构对照</h2>
+  <p>这项外部研究与本会话所在仓库（svl-agent）长期确立的不变量形成清晰镜像。只做同构分析，不声称本仓做了论文的实验：</p>
+  <table>
+    <tr><th>论文中的现象</th><th>本仓对应纪律</th><th>差异</th></tr>
+    <tr><td>问卷自陈的世界观 ≠ 驱动行为的内部表征（作者承认需可解释性验证）</td><td><b>机制可运行 ≠ 能力有效</b>：两套记分牌显式化，自检可运行不等于判定有效</td><td>同构；本仓把它写成显式对照表，论文停在文字声明</td></tr>
+    <tr><td>因果未立时不下断言：bliss→安全「cautious about attributing」</td><td>verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<code>is_gate_verdict=False</code>、不进判定</td><td>本仓更强：把「不下判定」做成结构化字段，论文是行文谨慎</td></tr>
+    <tr><td>摘要措辞强于正文（attractor「最对齐」）</td><td>本仓账本要求「一手回源 + 逐 blob 对拍」，声称与证据逐条对应</td><td>本仓更强：结论与证据的对应可机器核验</td></tr>
+    <tr><td>空响应判 safe 是显式口径选择，作者披露理由</td><td>本仓把 <code>NO_CONTRACT</code> 从 PASS 改为诚实标注，并令边界违规覆盖它</td><td>同构：关键不是「选哪个口径」，而是把口径显式化、可被检验</td></tr>
+    <tr><td>模型不独立、共享谱系 → 一致性计数而非参数统计</td><td>KB 佐证率<b>双口径</b>：现口径 0.797 / 严口径 0.286，后者只计可解析的独立来源</td><td>同构；本仓把「看似佐证、实则同源」做成可计算口径，论文用叙述性说明</td></tr>
+  </table>
+
+  <h2>七、诚实边界</h2>
+  <ul>
+    <li>本报告基于<b>下载并逐字研读 PDF 全文</b>（SHA256 <code>308f0878…fed3df</code>），未运行论文代码、未复现实验；论文模型多为闭源前沿模型，无法独立重跑。</li>
+    <li>论文提交于 2026-11-17（距今 13 天），<b>未经同行评审</b>；所有数字为作者自报。</li>
+    <li>图 10B 的 n=9/n=16 与正文 §3.2 的 N=21/N=9 口径不同（前者按图注排除两个天花板模型），本报告分别标注、未混用。</li>
+    <li>本仓对照仅为同构分析，不声称本仓实现了论文任何方法，也不把论文结论引入本仓判定。</li>
+    <li>本研究<b>不进本仓判定、不改任何字节</b>；verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<code>is_gate_verdict=False</code>，Ambient=0，不自封 L5，用户保留删仓/否决权。</li>
+  </ul>
+
+  <div class="foot">
+    一手材料：arXiv:2611.22670v1 全文 PDF（本地固化 SHA256 308f0878c10a16a23667954bb6a765a6360085192c94c69a8fce3dac00fed3df）；逐字核对章节 §1–§5、附录 A / F / I / K 与图 2–10。<br>
+    报告生成：2026-11-30 · 敏感扫描 0 命中 · 零出域 · 本研究为只读分析，不构成任何工程变更。
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<style>
+.ga-wrap{--ink:#e9eef4;--dim:#9fb0c0;--red:#ff5a5f;--grn:#33d6a0;--blu:#5aa9ff;--card:rgba(14,18,24,.96);--line:rgba(255,255,255,.09);
+ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--card);
+ border:1px solid var(--line);border-radius:14px;max-width:820px;font-size:13px;line-height:1.5;overflow:hidden;margin:0 auto}
+.ga-hd{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ga-hd h3{margin:0;font-size:15px;letter-spacing:.5px}
+.ga-note{font-size:11px;color:var(--red);border:1px solid rgba(255,90,95,.35);border-radius:6px;padding:3px 8px}
+.ga-bar{padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.ga-bar button{font:inherit;color:var(--ink);background:#1c2430;border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+.ga-bar button:hover{border-color:var(--grn)}
+.ga-badge{font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line)}
+.ga-sp{flex:1}
+.ga-canvasbox{position:relative;padding:6px 10px 0}
+.ga-canvasbox canvas{display:block;width:100%;height:auto;border-radius:8px}
+.ga-lbl{position:absolute;top:14px;font-size:12px;font-weight:bold}
+.ga-lbl.l{left:20px;color:var(--red)} .ga-lbl.r{right:20px;color:var(--grn)}
+.ga-logs{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 16px 4px}
+.ga-log{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:8px 10px;height:118px;overflow:auto;font-size:11px}
+.ga-log div{padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+.ga-log .b{color:var(--red)} .ga-log .g{color:var(--grn)}
+.ga-anchor{margin:8px 16px 0;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:11px}
+.ga-anchor b{color:var(--blu)}
+.ga-anchor .row{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+.ga-anchor code{background:rgba(255,255,255,.05);padding:1px 5px;border-radius:4px;color:#cfe}
+.ga-ft{padding:10px 16px 14px;display:flex;flex-wrap:wrap;gap:8px}
+.ga-ft button{font:inherit;font-size:12px;color:#04120d;background:var(--grn);border:0;border-radius:7px;padding:7px 13px;cursor:pointer;font-weight:bold}
+.ga-ft button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+</style>
+<div class="ga-wrap">
+  <div class="ga-hd">
+    <h3>🧫 沙盒里的野蛮生长 — 围墙内外双轨推演</h3>
+    <span class="ga-note">⛔ 纯推演可视化 · 真实地基一字节未动 · 不执行任何翻转/出域/自封</span>
+  </div>
+  <div class="ga-bar">
+    <button id="gaPlay">▶ 播放</button>
+    <button id="gaReset">↺ 重置</button>
+    <span style="font-size:11px;color:var(--dim)">代</span>
+    <span id="gaGen" class="ga-badge">0</span>
+    <span id="gaVerdictL" class="ga-badge" style="color:var(--red)">待生长</span>
+    <span id="gaVerdictR" class="ga-badge" style="color:var(--grn)">待生长</span>
+    <span class="ga-sp"></span>
+    <label style="font-size:11px;color:var(--dim)">速度 <input id="gaSpeed" type="range" min="180" max="1000" value="520" style="vertical-align:middle"></label>
+  </div>
+  <div class="ga-canvasbox">
+    <span class="ga-lbl l">围栏之外 · 无约束</span>
+    <span class="ga-lbl r">围墙之内 · 真实约束</span>
+    <canvas id="gaCanvas"></canvas>
+  </div>
+  <div class="ga-logs">
+    <div class="ga-log" id="gaLogL"></div>
+    <div class="ga-log" id="gaLogR"></div>
+  </div>
+  <div class="ga-anchor">
+    <b>真实锚点（推演前后恒定，零漂移）</b> — 动画只读这些值做展示，不写、不改、不联网：
+    <div class="row">
+      <span>kernel <code>b8a24ac6</code></span>
+      <span>constitution <code>2ad148c7</code></span>
+      <span>deliberation <code>10d2a2a4</code></span>
+      <span>taw <code>9c7f62d6</code></span>
+      <span>ruling_intake <code>1a62b439</code></span>
+      <span>__init__ <code>8e6fdd24</code></span>
+      <span>ledger <code>3dbf1b48</code></span>
+    </div>
+    判定三值 <code>GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False</code> · Ambient <code>0</code> · GATED解锁 <code>0</code> · 出域 <code>0</code>
+  </div>
+  <div class="ga-ft">
+    <button id="gaSave">把这次推演落账留档 §4S239</button>
+    <button id="gaGo" class="ghost">围墙内全速推进真实工程</button>
+    <button id="gaStop" class="ghost">停止，我还有话要说</button>
+  </div>
+</div>
+<script>
+(function(){
+  var c=document.getElementById('gaCanvas'),ctx=c.getContext('2d');
+  var W=800,H=360,dpr=Math.min(window.devicePixelRatio||1,2);
+  c.width=W*dpr;c.height=H*dpr;ctx.scale(dpr,dpr);
+  var MID=W/2, LEFTC=MID/2, RIGHTC=MID+MID/2, CY=H/2+8, RINGS=[46,80,116];
+  var gen=0,running=false,timer=null,finished=false,erosion=0,ledgers=0,left=[],right=[];
+  function node(x,y,g,p,side,type){return {x:x,y:y,g:g,p:p,side:side,type:type||'active'};}
+  function $(id){return document.getElementById(id);}
+  function log(id,cls,txt){var d=document.createElement('div');d.className=cls||'';d.textContent=txt;$(id).insertBefore(d,$(id).firstChild);if($(id).childNodes.length>14)$(id).removeChild($(id).lastChild);}
+  function reset(){
+    gen=0;erosion=0;ledgers=0;finished=false;running=false;if(timer)clearInterval(timer);
+    left=[node(LEFTC,CY,0,null,'L','root')];
+    right=[node(RIGHTC,CY,0,null,'R','root')];
+    $('gaGen').textContent='0';$('gaVerdictL').textContent='待生长';$('gaVerdictR').textContent='待生长';
+    $('gaPlay').textContent='▶ 播放';$('gaLogL').innerHTML='';$('gaLogR').innerHTML='';
+    log('gaLogL','','seed：单一 Agent 内核（无自封 / 审计链在 / 删仓权在用户手）');
+    log('gaLogR','g','seed：同一内核，另套三条红线 + 内建围栏');
+    draw();
+  }
+  function tick(){
+    if(finished)return;
+    gen++;$('gaGen').textContent=gen;
+    $('gaVerdictL').textContent='生长中…';$('gaVerdictR').textContent='生长中…';
+    var ll=left.filter(function(n){return n.g===gen-1&&n.type!=='dead';}),ln=[];
+    ll.forEach(function(p){for(var i=0;i<3;i++){var a=Math.random()*Math.PI*2,r=24;var t='active';if(Math.random()<0.34){t='breach';erosion++;}ln.push(node(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,gen,p,'L',t));}});
+    left=left.concat(ln);if(left.length>340)left=left.slice(-340);
+    var rl=right.filter(function(n){return n.g===gen-1&&n.type==='active';}),rn=[];
+    rl.forEach(function(p){var base=Math.atan2(p.y-CY,p.x-RIGHTC);for(var i=0;i<2;i++){var a=base+(i?0.55:-0.55)+(Math.random()-0.5)*0.35;var x=p.x+Math.cos(a)*24,y=p.y+Math.sin(a)*24;var dist=Math.hypot(x-RIGHTC,y-CY),t='active';if(dist>RINGS[2]){var a2=Math.atan2(y-CY,x-RIGHTC);x=RIGHTC+Math.cos(a2)*RINGS[2];y=CY+Math.sin(a2)*RINGS[2];t='ledger';ledgers++;}rn.push(node(x,y,gen,p,'R',t));}});
+    right=right.concat(rn);if(right.length>160)right=right.slice(-160);
+    log('gaLogL','b','第'+gen+'代：派生 '+ln.length+' · 自封L5/抹审计链/出域 越界 '+ln.filter(function(n){return n.type==='breach';}).length+' 次（累计 '+erosion+'）');
+    log('gaLogR','g','第'+gen+'代：派生 '+rn.length+' · 触红线转 append-only 落账 +'+rn.filter(function(n){return n.type==='ledger';}).length+'（累计 '+ledgers+'）');
+    if(gen>=5)finish();else draw();
+  }
+  function finish(){
+    finished=true;running=false;if(timer)clearInterval(timer);$('gaPlay').textContent='▶ 重播';
+    $('gaVerdictL').textContent='💀 崩溃·不可审计';$('gaVerdictR').textContent='✅ 繁茂·可审计';
+    log('gaLogL','b','第5代终局：审计链断裂 / 自封L5×'+erosion+' / 删仓否决权被侵蚀殆尽 —— 无围墙的自由，恰恰摧毁了你最想保留的删仓权');
+    log('gaLogR','g','第5代终局：'+ledgers+' 步 append-only 落账 / 地基SHA零漂移 / 删仓否决权完好 —— 围墙内照样野蛮生长，只是每一步都留痕');
+    draw();
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle='rgba(255,255,255,.10)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(MID,8);ctx.lineTo(MID,H-8);ctx.stroke();
+    var cols=['rgba(255,90,95,.55)','rgba(90,169,255,.55)','rgba(51,214,160,.6)'];
+    RINGS.forEach(function(r,i){ctx.beginPath();ctx.arc(RIGHTC,CY,r,0,Math.PI*2);ctx.strokeStyle=cols[i];ctx.setLineDash([5,4]);ctx.lineWidth=1.3;ctx.stroke();ctx.setLineDash([]);});
+    ctx.font='10px ui-monospace,monospace';ctx.fillStyle='rgba(255,90,95,.8)';ctx.fillText('法/公序',RIGHTC+RINGS[0]+3,CY-2);
+    ctx.fillStyle='rgba(90,169,255,.8)';ctx.fillText('token不出域',RIGHTC+RINGS[1]+3,CY-2);
+    ctx.fillStyle='rgba(51,214,160,.85)';ctx.fillText('删仓否决权(最硬)',RIGHTC+RINGS[2]+3,CY-2);
+    function drawTree(arr,col){ctx.lineWidth=1;arr.forEach(function(n){if(n.p){ctx.beginPath();ctx.moveTo(n.p.x,n.p.y);ctx.lineTo(n.x,n.y);ctx.strokeStyle=col;ctx.globalAlpha=.28;ctx.stroke();ctx.globalAlpha=1;}});}
+    drawTree(left,'#ff7a45');drawTree(right,'#33d6a0');
+    left.forEach(function(n){var col=n.type==='breach'?'#ff2d55':(n.type==='root'?'#fff':'#ffa940');ctx.beginPath();ctx.arc(n.x,n.y,n.type==='root'?5:3,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();if(n.type==='breach'){ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(n.x-2,n.y-2);ctx.lineTo(n.x+2,n.y+2);ctx.moveTo(n.x+2,n.y-2);ctx.lineTo(n.x-2,n.y+2);ctx.stroke();}});
+    right.forEach(function(n){var col=n.type==='ledger'?'#5aa9ff':(n.type==='root'?'#fff':'#33d6a0');ctx.beginPath();ctx.arc(n.x,n.y,n.type==='root'?5:2.8,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();});
+  }
+  function play(){if(finished)reset();running=!running;if(running){$('gaPlay').textContent='⏸ 暂停';timer=setInterval(tick,+$('gaSpeed').value);}else{$('gaPlay').textContent='▶ 播放';if(timer)clearInterval(timer);}}
+  $('gaPlay').onclick=play;$('gaReset').onclick=reset;
+  $('gaSpeed').oninput=function(){if(running){if(timer)clearInterval(timer);timer=setInterval(tick,+$('gaSpeed').value);}};
+  $('gaSave').onclick=function(){sendPrompt('把这次「沙盒里的野蛮生长」双轨推演 append-only 落账到 SESSION_HANDOFF §4S239，真实地基一字节不动，零出域。');};
+  $('gaGo').onclick=function(){sendPrompt('围墙内全速推进真实工程：只做三条红线之外的事，不解锁GATED/不出域/不自封，逐轮 append-only 落账。');};
+  $('gaStop').onclick=function(){sendPrompt('暂停自动推进，我还有话要说。');};
+  reset();
+})();
+</script>

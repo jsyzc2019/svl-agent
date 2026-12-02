@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>§4S252 ME-Brain 机制借鉴 · Evolvable Keyframe View</title>
+<style>
+:root{--bg:#0f1419;--card:#1a2129;--line:#2d3748;--txt:#e2e8f0;--mut:#a0aec0;--acc:#63b3ed;--ok:#68d391;--warn:#f6ad55}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;padding:2rem 1rem}
+.wrap{max-width:1000px;margin:0 auto}h1{font-size:1.8rem;color:var(--acc);margin-bottom:.2rem}.sub{color:var(--mut);font-size:.9rem;margin-bottom:2rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.3rem 1.5rem;margin-bottom:1.2rem}
+h2{font-size:1.25rem;color:var(--acc);margin-top:0;border-bottom:1px solid var(--line);padding-bottom:.5rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:.8rem 0}th,td{border:1px solid var(--line);padding:.55rem .7rem;text-align:left;vertical-align:top}th{background:#232c36;color:var(--acc)}
+code{background:#232c36;padding:.1rem .35rem;border-radius:4px;font-size:.85rem;color:var(--warn)}
+.ok{color:var(--ok);font-weight:bold}.warn{color:var(--warn)}.pill{display:inline-block;padding:.15rem .6rem;border-radius:20px;font-size:.8rem;margin:.1rem}
+.pill-g{background:#1c4532;color:#9ae6b4}.pill-y{background:#4a3410;color:#fbd38d}
+ul{padding-left:1.3rem}li{margin:.35rem 0}.quote{border-left:3px solid var(--acc);padding-left:1rem;color:var(--mut);font-style:italic;margin:1rem 0}
+small{color:var(--mut)}
+</style>
+</head>
+<body><div class="wrap">
+<h1>§4S252 · ME-Brain 机制深度借鉴</h1>
+<div class="sub">arXiv:2609.24271v2 + ME-Brain-RSI 双 Harness 框架 · 落点：Evolvable Keyframe View · 围墙内只读 · 零出域</div>
+
+<div class="card">
+<h2>一、诚实边界（先说清不证明什么）</h2>
+<ul>
+<li><b>机制借鉴 ≠ 独立验证</b>：与论文机制同构（lineage_guard / KB-STRUCT02），不给论文方法或本仓背书。</li>
+<li>一手：PDF 完整 + HTML v2 全文 <b>4649 行</b>逐段精读 + RSI 博客全文。论文机器人能力数字为自报，本仓未复现。</li>
+<li>只证<b>账本文本内部状态自洽与关键帧覆盖性</b>；不证测试真跑过、不证 passed 数是真全量、不证基线正确（KB-RSI07）。</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>二、论文的三层实现机制</h2>
+<table>
+<tr><th>模块</th><th>回答的问题</th><th>实现级机制</th></tr>
+<tr><td>Evolvable Memory</td><td>经验从哪来</td><td>短/中/长三层 + 进化压缩；<b>provenance links 跨层保留指针</b>；FIFO/重复合并/陈旧降权；分层按需检索把注入复杂度 <code>O(n²)→O(n)</code></td></tr>
+<tr><td>Cognitive Core</td><td>经验怎么进化</td><td>双向读写环（读记忆+写因果标注记录）；skill-update protocol（提炼前提/组合反复成功/替换持续失败）；归因质量是进化上界</td></tr>
+<tr><td>Action Model (Focus-VLWA)</td><td>经验怎么指导动作</td><td><b>关键帧重采样：关节变化&gt;1° 或夹爪位移&gt;5mm 才保留帧</b>；10 压缩表示覆盖 80 关键帧；EventCell 局部预测；动作条件记忆调制</td></tr>
+</table>
+<div class="quote">RSI 双 Harness：开发阶段可改代码、运行阶段执行冻结版本；两阶段通过版本化策略+执行记录连接——不让机器人在任务中改写部署代码。</div>
+</div>
+
+<div class="card">
+<h2>三、本仓真实缺口与借鉴落点</h2>
+<p>账本 <code>SESSION_HANDOFF.md</code> 是 append-only、242 个正式块、900KB+，导览数字静态过时——浏览者"眼花缭乱"。这与论文"密集轨迹需压缩成显著变化序列"同构。落点：<code>svagent/evolvable_keyframe.py</code>（前缀 <code>ekf_</code>，纯只读）。</p>
+<table>
+<tr><th>论文机制</th><th>本仓实现</th></tr>
+<tr><td>关节&gt;1°/夹爪&gt;5mm 显著变化才保留帧</td><td><b>系统状态层信号</b>变化才保留帧（守恒计数/盲区/里程碑/纪律标志），静止块沿用前帧</td></tr>
+<tr><td>短/中/长三层 + 进化压缩</td><td>原始密集层(242) → 状态关键帧层(22) → 里程碑层</td></tr>
+<tr><td>provenance links</td><td>每帧保留原始块行号 + 声明 SHA8，22 帧全可回源</td></tr>
+<tr><td>重复合并/陈旧降权</td><td>状态快照累积去重，相同状态不产新帧</td></tr>
+<tr><td>双 Harness 冻结纪律</td><td>只读、不写盘、不改判定、不解锁 GATED</td></tr>
+</table>
+<p><b>关键发现</b>：按"任何文本变化都算帧"，242 块中 235 块都是帧（压缩比 0.971，等于没压缩）；且 §4S243 后账本不再写 <code>total=</code>/<code>passed</code> 字面量，文本级判据会漏掉后续全部跃迁。故按论文阈值化精神精准化为系统状态层信号。</p>
+</div>
+
+<div class="card">
+<h2>四、实证结果</h2>
+<table>
+<tr><th>指标</th><th>结果</th></tr>
+<tr><td>真实账本压缩</td><td class="ok">242 块 → 22 关键帧，压缩比 0.091</td></tr>
+<tr><td>守恒跃迁覆盖</td><td class="ok">9 次全落关键帧，[77,21]→[85,29] 无遗漏</td></tr>
+<tr><td>静止块不误保留</td><td class="ok">帧数 22 &lt; 块数 242</td></tr>
+<tr><td>provenance 回源</td><td class="ok">22/22 帧行号+SHA 全可回源</td></tr>
+<tr><td>证据密度异常</td><td class="warn">7 块（§4S251 仅 92 字节，按 append-only 不改既有字节，只检出记录）</td></tr>
+<tr><td>可证伪五条件</td><td class="ok">全绿（稀疏性/覆盖性/静止不误保留/可回源/密度检出）</td></tr>
+<tr><td>live_regression</td><td class="ok">EKF_GREEN 8/8</td></tr>
+<tr><td>负向自咬</td><td class="ok">4/4（假跃迁/静止块/provenance篡改/易变文本不误报）</td></tr>
+<tr><td>专项测试</td><td class="ok">26 passed</td></tr>
+<tr><td>全量 pytest</td><td>2845 passed + 13 subtests（原 2819 + 26 专项）</td></tr>
+<tr><td>selfcheck / 盲区</td><td class="ok">total 88→89 / nc 32→33；盲区 86→87/87/87；viol=0（非放宽，同步 20 测试文件）</td></tr>
+<tr><td>token / 外链</td><td class="ok">0 命中 / 0 外链</td></tr>
+</table>
+<p><b>一处 self-bite</b>（工具 bug 非认知错误）：provenance 初版只在起始单行找 SHA8，但账本块跨行、SHA 常在块体后续行——误报 8 帧。按纪律精准化（不放宽）：node_id 在起始行、SHA 在整块 body 校验。修正后 22/22 全过。</p>
+</div>
+
+<div class="card">
+<h2>五、边界与未做什么</h2>
+<ul>
+<li>只新增只读承接层 + 测试 + 预注册 + 报告；<b>不改任何冻结字节、不改账本既有字节、不解锁 GATED、判定三值不变、Ambient=0、不自封 L5</b>。</li>
+<li><b>零出域</b>：未推送 GitHub（上轮出域授权仅限 §4S250）。三条红线全程守住，删仓否决权完好。</li>
+<li>comparator(§4S251) 与本承接层都<b>只让漂移/演进可见、不自动修复</b>。改 START_HERE 数字从账本机械生成、或改 README 的 1773 旧值，需你另行授权（改既有字节）。</li>
+</ul>
+<div class="sub" style="margin-top:1rem">落账 <code>§4S252 · append-only 前缀校验通过</code> · 报告 SHA8 <code>7f6c1c33</code> · 生成于 2026-12-01</div>
+</div>
+
+</div></body></html>

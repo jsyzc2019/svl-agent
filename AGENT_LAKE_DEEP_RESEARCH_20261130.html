@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Lake 深度研究：把 trace 当作系统记录</title>
+<style>
+  :root{
+    --bg:#0f1419; --card:#1a2129; --card2:#212a34; --line:#2c3845;
+    --fg:#e6edf3; --dim:#9aa9b8; --accent:#4fc3f7; --red:#ff6b6b;
+    --green:#51cf66; --amber:#ffd43b; --purple:#b197fc;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.7;font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:36px 22px 80px}
+  h1{font-size:30px;line-height:1.3;margin:0 0 8px;letter-spacing:.3px}
+  .sub{color:var(--dim);font-size:14px;margin-bottom:26px}
+  h2{font-size:20px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+  h3{font-size:16px;margin:22px 0 8px;color:var(--accent)}
+  p{margin:9px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+  .lead{background:linear-gradient(135deg,#1a2129,#1d2b38);border:1px solid #2f4756}
+  .lead b{color:var(--accent)}
+  .verdict{background:#20262a;border-left:4px solid var(--amber)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card2);color:var(--dim);font-weight:600;white-space:nowrap}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .ok{color:var(--green);font-weight:600}
+  .bad{color:var(--red);font-weight:600}
+  .warn{color:var(--amber);font-weight:600}
+  .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;margin-right:5px}
+  .t-ok{background:#1b3a24;color:#8ce99a}
+  .t-warn{background:#3d3416;color:#ffe066}
+  .t-bad{background:#3d1c1c;color:#ff9d9d}
+  code{background:#0d1116;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12.5px;color:#a5d6ff}
+  .quote{border-left:3px solid var(--purple);padding:6px 14px;color:var(--dim);font-style:italic;margin:10px 0;background:#171d24}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:5px 0}
+  .foot{color:var(--dim);font-size:12.5px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .stat .k{font-size:25px;font-weight:700;color:var(--accent)}
+  .stat .l{font-size:12.5px;color:var(--dim)}
+  .small{font-size:12.5px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Agent Lake 深度研究：把 trace 当作系统记录</h1>
+<div class="sub">
+  The Agent Lake · Sam Crowder · LangChain 官方博客 · 2026-11-24 · 研究日期 2026-11-30
+</div>
+
+<div class="card lead">
+<p><b>一句话结论.</b> 这是一篇<b>产品概念文（不是论文、不是独立评测）</b>，把 LangSmith 已有的零件——SmithDB 存储 + 在线评估/AI Search/Engine/SmithTune——打包成一个新名词「Agent Lake」：<b>为 agent trace 优化的存储 + 跑在其上的「智能计算」</b>，类比传统 data lake。概念本身是对已有架构的命名收敛，不是新技术；但它踩中了真问题（trace 是非结构化、海量、嵌套的），且它的<b>第三方引用（TypeSafe 的 decision model）一手诚实度很高</b>——而 LangChain 自己的数字几乎全是 self-reported 内部口径。</p>
+</div>
+
+<div class="card verdict">
+<p><b>回源范围（八路，全部到手）：</b>主文 + 它引用的 SmithDB / Engine / SmithTune / AI Search 四篇自家博客 + decision models 官方文档 + 唯一的第三方技术来源 TypeSafe「System One Models & Jev」官方博客 + SmithTune 的 GitHub 仓库线索。凡数字均逐字核到原始发布页，并区分「主文声称」与「原始出处是否支持」。</p>
+</div>
+
+<h2>一、概念拆解：Agent Lake 是什么</h2>
+<p>作者的定义逐字是：</p>
+<div class="quote">"Agent Lake: a platform that combines storage optimized for agent traces with intelligent compute to query, analyze, and learn from them, powering continuous agent improvement"</div>
+<p>架构分两层，把「agent 改进循环」数据化：</p>
+<table>
+  <tr><th>层</th><th>组件</th><th>作用（原文口径）</th></tr>
+  <tr><td rowspan="2"><b>存储</b></td><td>SmithDB</td><td>专为 agent trace 构建的分布式数据库；Rust + DataFusion + Vortex，对象存储 + LSM + 无状态服务</td></tr>
+  <tr><td>trace + outcome</td><td>trace 记录过程（thread 归组），outcome 记录影响（点踩、合并的 PR、复制的代码片段、LLM-as-judge 代理标签、人工标注）</td></tr>
+  <tr><td rowspan="3"><b>智能计算</b></td><td>在线评估 + AI Search</td><td>「找高信号 trace」：在线评估器打标签后过滤；AI Search 用自然语言搜行为</td></tr>
+  <tr><td>Insights + Engine</td><td>「自动改进循环」：Insights 按主题聚类用户怎么用；Engine 扫 trace、把反复失败聚成 issue、诊断根因、提 PR、附 eval 覆盖</td></tr>
+  <tr><td>SmithTune</td><td>用最好的轨迹微调模型，再在 LangSmith 里对比 base model</td></tr>
+</table>
+
+<div class="grid">
+  <div class="stat"><div class="k"> billions </div><div class="l">每月摄入的 agent run（原文 "billions"，无确数）</div></div>
+  <div class="stat"><div class="k">数亿/天</div><div class="l">Clay 每天发的事件数（SmithDB 博客客户引语印证）</div></div>
+  <div class="stat"><div class="k">60M+</div><div class="l">Engine 声称分析的生产 trace（主文声称，原始博客未载）</div></div>
+  <div class="stat"><div class="k">96 / 90 / 87</div><div class="l">IssueBench 子集：微调 Kimi K3 / 基座 Kimi K3 / GPT-5.6 Sol</div></div>
+</div>
+
+<h2>二、八路来源核验对照表</h2>
+<table>
+  <tr><th>主文声称 / 数字</th><th>原始出处</th><th>一手核验</th></tr>
+  <tr><td>trace 作为系统记录、thread 归组、outcome 四类来源</td><td>主文</td><td><span class="ok">✓ 概念自洽</span>：outcome 1对1/多对多、用户/观测/LLM-judge/人工四来源，属设计陈述</td></tr>
+  <tr><td>SmithDB 是「行业最快」；core 体验快 15x</td><td>SmithDB 博客 05-13</td><td><span class="warn">△ 数字打架</span>：Key Takeaways 写「up to 15x」，正文写「up to 12x」；P50 延迟（trace tree 92ms / FTS 400ms / 过滤 82ms）属实</td></tr>
+  <tr><td>Clay 每天数亿事件</td><td>SmithDB 客户引语</td><td><span class="ok">✓ 属实</span>：Clay 的 Head of AI 原话 "hundreds of millions ... every day"</td></tr>
+  <tr><td>Engine 分析 60M+ 生产 trace；v2 可先测 fix 再给人看</td><td>主文</td><td><span class="warn">△ 未核到</span>：Engine 原始发布博客（05-13）无 60M 数字、无 "v2" 提法；属后续状态，无一手出处</td></tr>
+  <tr><td>IssueBench：96 / 90 / 87</td><td>SmithTune 博客 09-24</td><td><span class="ok">✓ 数字属实</span>，但 <span class="bad">✗ 内部口径</span>：IssueBench 自陈 "our internal benchmark"，测的是 Engine 自己的 issue 检测/聚类任务</td></tr>
+  <tr><td>OpenSWE：F1 48.9→53.7、调用少 29.8%</td><td>SmithTune 博客</td><td><span class="ok">✓ 属实</span>：Precision 62.9→81.5、Recall 40.0→40.0（<b>未变</b>）；且明说早期数据集「反而降低 F1」</td></tr>
+  <tr><td>用 decision model 降低在线评估成本</td><td>TypeSafe 官方博客 + LangSmith 文档</td><td><span class="ok">✓ 属实且有 nuance</span>：Jev 已作为 provider 接入 LLM Gateway（model <code>typesafe/jev-1.13.0</code>），三种题型 noul/choice/score</td></tr>
+  <tr><td>AI Search 语义搜 trace</td><td>AI Search 博客 10-13</td><td><span class="ok">✓ 属实</span>：decision model 读 trajectory；8K token 预算按优先级填充；150 条 Open SWE 抽样中位 72K token、约 85% 是工具输出</td></tr>
+</table>
+
+<h2>三、六个核心判断</h2>
+
+<h3>1. 最有价值的发现：被引用方的诚实度高于引用方</h3>
+<p>主文唯一的第三方技术引用是 TypeSafe AI 的 System One Model / Jev（Diogo Almeida，前 OpenAI）。我把这篇一手博客读完，它<b>主动披露了大量对己不利的 nuance</b>，这在营销材料里极罕见：</p>
+<ul>
+  <li>「we can't prove it isn't subsidized」——无法证明定价不是补贴，需长期验证可持续性；</li>
+  <li>主页的 <b>193.6x 更快 / 444.6x 更便宜</b>「these are on the higher end of real world gains」——作者自称偏高端；</li>
+  <li>workflow eval「made by individuals on our model capabilities team, so some bias could exist」——基准由自家能力团队做的；</li>
+  <li>参考答案是 GPT-6 Astra + Fable 5.1 的均值「biases answers towards OpenAI and Anthropic's models」；</li>
+  <li>「0% 幻觉」<b>不是实测</b>，而是 schema 匹配在数学上保证——「Our number is not empirical」；</li>
+  <li>LLM 数字来自 OpenRouter「there almost certainly is bias here」。</li>
+</ul>
+<p>对比之下，LangChain 主文把 Jev 简洁表述为「低成本评估的新方式」，未携带这些折扣。<b>诚实度在引用链上衰减了</b>——这是本研究最值得记的一笔。</p>
+
+<h3>2. IssueBench 是「自证循环」：自己出题、自己策展、自己微调、自己打分</h3>
+<p>96/90/87 这组数字成立，但归属要划清：IssueBench 是 LangSmith <b>内部 benchmark</b>，测的是 Engine 自己的任务（issue 检测与聚类）；微调用的是 <code>smithtune</code> 从 Engine 轨迹里「策展的好样本」，而且是在 "a stripped-down version of one of the agents in Engine" 上测的。原始博客还承认：<b>"we had exhausted our ability to push it or GPT-5.6 Sol further via harness engineering"</b>——即基线是被刻意「压到不能再压」的。这不是作弊，但<b>不能外推为「微调普遍优于前沿模型」</b>。</p>
+
+<h3>3. 数字内部不一致：15x vs 12x</h3>
+<p>SmithDB 博客的 Key Takeaways 称「core LangSmith experiences up to <b>15x</b> faster」，同一篇正文 Performance 段却写「up to <b>12x</b> faster」。此外「industry-leading / most performant」无任何第三方 benchmark 支撑，P50/P99 均为自家环境自报。这类小不一致不改变结论，但提示<b>营销文案与工程正文不是同一支笔</b>。</p>
+
+<h3>4. AI Search 的能力边界被自己写清了</h3>
+<p>AI Search 不用向量检索（embedding 有损压缩，分不清「agent 真做了」与「agent 只说做了」），改用 decision model 逐条读 trajectory。代价是<b>8K token 预算</b>：150 条 Open SWE 抽样中，中位对话 72K token、约 85% 是工具输出，只留 2K 用户+回复。博客明说：答案在用户/agent 话里时好用；<b>「agent 忽略工具错误」只在工具结果里出现，当前抓不到</b>，正在探索按问题选上下文。这是罕见的「哪里不行」自述。</p>
+
+<h3>5. 概念原创性：名字是新的，零件不是</h3>
+<p>「Agent Lake」= data lake 类比（Snowflake/Databricks 没为 agent 数据优化）+ 已有组件的命名收敛。SmithDB（05-13）、Engine（05-13）、SmithTune（09-24）、AI Search（10-13）都比主文（11-24）早发布数月。真正新的只有<b>把「trace + outcome + 智能计算闭环」打包成一个平台叙事</b>。传统 data lake 确实缺乏嵌套 span、跨小时开放 span、多模态 payload 的原生支持——这块是真工程问题，不是空概念。</p>
+
+<h3>6. 全文是销售漏斗，不是独立评估</h3>
+<p>结尾直白 CTA「Try LangSmith today」。所有性能/收益数字均为 self-reported，<b>无公开数据集、无第三方复现、无同行评审</b>。Engine 博客自己说目标是「well-understood issue types resolve without human review」的未来——即<b>当前仍需 human review</b>。把它当作「agent 自我改进的现状」会高估；当作「一家可观测性厂商的产品路线图」则准确。</p>
+
+<h2>四、与本仓纪律的同构</h2>
+<table>
+  <tr><th>维度</th><th>Agent Lake</th><th>本仓做法</th></tr>
+  <tr><td>trace = 系统记录</td><td>trace 是 agent 行为的 system of record</td><td>append-only 账本（SESSION_HANDOFF §4S…）+ 预注册 SHA 锁</td></tr>
+  <tr><td>信号 ≠ 判定</td><td>在线评估器「leave feedback」，Engine 提 fix 供「review and merge」</td><td>verdict 恒 <code>GAP_INCONCLUSIVE</code>、不进判定、用户保留否决权</td></tr>
+  <tr><td>诚实边界</td><td>AI Search 自述抓不到工具错误；TypeSafe 自曝补贴/偏差</td><td>「机制可运行 ≠ 能力有效」；NO_CONTRACT 诚实标注、双口径并列</td></tr>
+  <tr><td>可追溯性</td><td>SmithTune「数据可作 persistent artifact 审计」</td><td>Git Data API 双闸门 + 逐 blob 对拍 + 落账</td></tr>
+</table>
+<p>方向高度一致（都把「数据→信号→改进」闭环化，都把判定权留给人），但本仓把诚实硬化成<b>可执行判据</b>，Agent Lake 主要靠产品文档披露。</p>
+
+<h2>五、诚实边界</h2>
+<ul>
+  <li>本研究基于 LangChain 与 TypeSafe <b>官方一手页面</b>，非独立评测；全部性能数字为厂商自报，未复现、无第三方 benchmark；</li>
+  <li>「60M+ traces」「Engine v2」为主文声称，其原始发布博客未载，标为未核；15x/12x 不一致如实保留；</li>
+  <li>未使用 LangSmith 产品、未调用 Jev、未跑 SmithTune；decision model 的成本/速度数字来自 TypeSafe 自报且自带 nuance；</li>
+  <li>本研究不进本仓判定、未改任何字节，verdict 恒 <code>GAP_INCONCLUSIVE</code>、Ambient=0、不自封 L5、零出域。</li>
+</ul>
+
+<div class="foot">
+  生成：2026-11-30 · 回源八路：The Agent Lake / SmithDB / LangSmith Engine / SmithTune / AI Search / LangSmith decision models 文档 / TypeSafe System One & Jev / smithtune GitHub 线索 · 数字逐字核到原始发布页
+</div>
+
+</div>
+</body>
+</html>

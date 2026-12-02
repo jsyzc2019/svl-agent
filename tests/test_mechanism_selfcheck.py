@@ -35,18 +35,25 @@ def test_selfcheck_real_all_pass_green():
     # 判据用守恒关系而非魔法数，避免每次新增入口都要改断言。
     assert v.total == v.n_pass + getattr(v, "n_no_contract", 0)
     assert v.total >= 63
-    assert getattr(v, "n_no_contract", 0) >= 7
+    # §4S262 二级契约接入：38 个历史 NO_CONTRACT 入口被显式契约识别，
+    # 仅剩本轮 2 个新模块自不登记契约（避免自指），故下限从 7 调整为 2。
+    assert getattr(v, "n_no_contract", 0) >= 2
     assert v.boundary_violations == ()
     assert v.verdict_unchanged is True and v.ambient_still_zero is True
     assert v.consumed is False and v.is_gate_verdict is False
 
 
 def test_selfcheck_contract_notes_is_seven():
-    # 基础 7 个无契约入口；§4S217 audit_backlog 入口无 pass 字段 → 8。
-    # diagnostic_mode_honesty 用 all_pass(已识别)不计入。
+    # §4S262 二级契约接入：38 个历史无契约入口已登记显式健康契约，
+    # 只剩 2 个本轮新模块（secondary_contract / ssq_diagnose_view）自不登记
+    # 契约（避免自指循环），保持 NO_CONTRACT 诚实标注。
     v = run_mechanism_selfcheck()
-    assert len(v.contract_notes) >= 7
-    assert "sync_plan_guard_live_regression" in v.contract_notes
+    assert len(v.contract_notes) >= 2
+    assert "secondary_contract_live_regression" in v.contract_notes
+    assert "ssq_diagnose_view_live_regression" in v.contract_notes
+    # 已契约化的历史入口不再出现在 contract_notes
+    assert "sync_plan_guard_live_regression" not in v.contract_notes
+    assert "compounding_archive_view_live_regression" not in v.contract_notes
     assert "diagnostic_mode_honesty_live_regression" not in v.contract_notes
 
 

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Agent 记忆系统设计 — 深度研究报告（2026-11-30）</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#30363d;
+    --fg:#e6edf3; --mut:#8b949e; --acc:#58a6ff; --acc2:#79c0ff;
+    --ok:#3fb950; --warn:#d29922; --bad:#f85149; --purple:#bc8cff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.7;font-size:15px}
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 22px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.3px}
+  h2{font-size:20px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--acc)}
+  h3{font-size:16px;margin:22px 0 8px;color:var(--acc2)}
+  .meta{color:var(--mut);font-size:13px;margin-bottom:22px}
+  .meta code{color:var(--acc2)}
+  .lead{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:18px 22px;margin:18px 0}
+  .lead b{color:var(--acc2)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;
+    background:var(--panel);border-radius:8px;overflow:hidden}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--acc2);font-weight:600;white-space:nowrap}
+  td small{color:var(--mut)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .t-ok{background:#12331f;color:var(--ok);border:1px solid #1f6f36}
+  .t-dev{background:#3a2d0c;color:var(--warn);border:1px solid #7a5c12}
+  .t-bad{background:#3d1418;color:var(--bad);border:1px solid #8b2a30}
+  .t-na{background:#22272e;color:var(--mut);border:1px solid var(--line)}
+  .t-pur{background:#2b1d3d;color:var(--purple);border:1px solid #5a3d85}
+  .callout{border-radius:8px;padding:12px 16px;margin:12px 0;border:1px solid var(--line);background:var(--panel2)}
+  .c-warn{border-left:4px solid var(--warn)}
+  .c-bad{border-left:4px solid var(--bad)}
+  .c-ok{border-left:4px solid var(--ok)}
+  .c-acc{border-left:4px solid var(--acc)}
+  ul,ol{margin:8px 0 8px 4px;padding-left:22px}
+  li{margin:5px 0}
+  code{background:#0b0f14;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px;color:#a5d6ff}
+  .num{font-variant-numeric:tabular-nums;color:var(--acc2);font-weight:600}
+  .foot{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--mut);font-size:12.5px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px 17px}
+  .card h4{margin:0 0 7px;color:var(--acc2);font-size:14px}
+  .kv{font-size:13px;color:var(--mut)}
+  .kv b{color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Personal Agent 记忆系统：设计主张 vs 一手事实</h1>
+  <div class="meta">
+    深度研究报告 · 2026-11-30 · 研究对象：微信公众号「丁师兄大模型」《做Personal Agent，难的是记忆系统~》（2026-11-30 21:03）<br>
+    方法：<b>一手回源</b> — 对文章引用的每一项外部技术/研究，回到论文原文、官方仓库与产品文档核对，区分「属实 / 术语转述 / 概念挪用 / 未能核验」。本研究不进本仓判定、不改任何字节。
+  </div>
+
+  <div class="lead">
+    <b>一句话结论：</b>文章是一份结构清晰、工程嗅觉良好的 <b>8 模块设计主张（design proposal）</b>，不是论文、不是产品、也没有开源实现或任何实测数据。它把「准入 / 分层 / 双路径 / 检索 / 演化 / 时序 / 安全 / 存储」串成了一条完整链路，方向正确；但对外部研究的引用存在 <b>1 处实质概念挪用（Sleep-time Compute）</b>、<b>2 处术语与机制表述偏差（valid/transaction time、supersedes）</b>，且最关键的安全治理部分<b>恰恰不是</b>其引用对象 Zep/Graphiti 所具备的能力——Graphiti 官方 README 明确声明自己没有认证、授权与 Prompt Injection 防护。文章最有价值的治理思想（尤其「历史可回看、权限不可回退」）全部停留在原则陈述，<b>没有给出任何可执行判据</b>，这正是本仓已形式化的部分更强之处。
+  </div>
+
+  <h2>一、文章方案拆解：8 个模块</h2>
+  <p>文章主张在 Harness 中构建一套<b>可插拔的独立记忆子系统</b>，八个模块如下（「引用来源」列是本文回源核对的落点）：</p>
+  <table>
+    <tr><th>#</th><th>模块</th><th>核心主张</th><th>文章引用来源</th><th>回源结论</th></tr>
+    <tr><td>1</td><td>记忆准入</td><td>LLM+Structured Output 抽取用户偏好/决策/经验；区分「明确陈述/外部观察/模型推断」三类来源；<b>未验证推断只进候选池</b>；留存授权与跨会话用途授权分开</td><td>无具体来源（文章自创）</td><td><span class="tag t-pur">设计主张</span> 与本仓「候选/证据链」纪律同构</td></tr>
+    <tr><td>2</td><td>层次化记忆</td><td><code>L0</code> 核心记忆常驻+索引 / <code>L1</code> 结构化事实按需检索 / <code>L2</code> 原始会话可回溯；渐进式披露；L0 固定 Token 预算；<b>层级不代表可信度</b></td><td>「类似 skill 加载」</td><td><span class="tag t-pur">设计主张</span> 无 L0/L1/L2 的产品原型被点名</td></tr>
+    <tr><td>3</td><td>双路径写入</td><td>用户显式要求→同步提交；获授权的普通会话→后台 Worker 异步提取；事务/幂等键/乐观锁；<b>主体—属性—条件—时间</b>四元组冲突识别；无法裁决保留争议态</td><td>Hermes Frozen Snapshot</td><td><span class="tag t-dev">部分属实</span> 见 §三·2（含文章自行加的增强）</td></tr>
+    <tr><td>4</td><td>记忆检索</td><td>BM25+Embedding 并行召回+RRF 融合；<b>权限/作用域参与 Top-K 召回而非事后过滤</b>；暴露 memory_search / memory_read / session_search 三工具；检索相关性与可信度分开</td><td>无具体来源（文章自创）</td><td><span class="tag t-pur">设计主张</span> session_search 与 Hermes 同名但语义不同</td></tr>
+    <tr><td>5</td><td>后台记忆演化</td><td>独立 Memory Worker 做 <code>Consolidation/Reflection/Promotion/Demotion</code>；持久化任务队列+增量游标；变更与任务同事务</td><td><b>Sleep-time Compute</b></td><td><span class="tag t-bad">概念挪用</span> 见 §三·1（最实质偏差）</td></tr>
+    <tr><td>6</td><td>时序记忆与遗忘</td><td><code>Valid Time</code> / <code>Transaction Time</code> 双时间轴；版本与 <code>supersedes</code> 关系；权重衰减+失效；<b>Tombstone 删除</b>；<b>历史可回看，权限不可回退</b></td><td>Zep / Graphiti</td><td><span class="tag t-dev">属实但转述</span> 见 §三·3</td></tr>
+    <tr><td>7</td><td>隔离与安全治理</td><td>User/Agent/Project/Team 四维组合式访问控制；Harness 统一鉴权；事实可信度与指令权限分离；防 Prompt Injection 经记忆持久化污染</td><td>（隐含 Zep/Graphiti 语境）</td><td><span class="tag t-bad">反证</span> 见 §三·4（Graphiti 官方明说自己没有）</td></tr>
+    <tr><td>8</td><td>存储架构</td><td>本地优先：SQLite 唯一权威源 + Markdown 可重建视图 + FTS5 + sqlite-vec + RRF + SQLite Task Queue + Git；派生视图最终一致，删除/撤权立即生效</td><td>sqlite-vec 等</td><td><span class="tag t-ok">属实</span> 见 §三·5（sqlite-vec pre-v1 风险文章未提）</td></tr>
+  </table>
+
+  <h2>二、一手来源核验总表</h2>
+  <p>对文章提到的每一项外部对象逐一回源。两个我最初凭记忆尝试的 arXiv ID 经证实<b>与文章引用无关</b>（2503.09516 是 Search-R1、2504.03165 是 EDC2-RAG），已弃用并改为搜索定位正确论文——这本身说明「不凭记忆、必须一手回源」的必要性。</p>
+  <table>
+    <tr><th>引用对象</th><th>一手来源</th><th>真实身份 / 关键事实</th><th>文章表述核对</th></tr>
+    <tr>
+      <td>Zep / Graphiti 双时态</td>
+      <td><a href="https://arxiv.org/abs/2501.13956">arXiv:2501.13956</a>（Zep 论文，2025-01-20）+ <a href="https://github.com/getzep/graphiti">getzep/graphiti</a> README</td>
+      <td>DMR 94.8% vs MemGPT 93.4%；LongMemEval accuracy +18.5%、latency −90%；图分三层 episode/semantic entity/community 子图</td>
+      <td><span class="tag t-dev">术语转述</span> 概念对，但论文无「valid time/transaction time」字面词、无 supersede 字样，见 §三·3</td>
+    </tr>
+    <tr>
+      <td>Sleep-time Compute</td>
+      <td><a href="https://arxiv.org/abs/2504.13171">arXiv:2504.13171</a>（Kevin Lin, Charlie Snell, …, Ion Stoica, Joseph E Gonzalez，2025-04-17）</td>
+      <td>在 query 到来前对 context 离线预推理；test-time compute 节省 <span class="num">~5×</span>；scaling 后 accuracy +13%/+18%；多 query 分摊降本 <span class="num">2.5×</span>； predictability 与效果正相关</td>
+      <td><span class="tag t-bad">概念挪用</span> 论文做的是「预推演有用的量」，不是记忆合并去重，见 §三·1</td>
+    </tr>
+    <tr>
+      <td>Hermes Frozen Snapshot</td>
+      <td><a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/memory">Hermes Agent 官方 Persistent Memory 文档</a></td>
+      <td>MEMORY.md 2,200 字符(~800 tok) / USER.md 1,375 字符(~500 tok)；session start 注入 frozen snapshot；会话内写入立即落盘但下个 session 才进 prompt；目的=保留 prefix cache；per-profile 隔离；字符超限不自动压缩</td>
+      <td><span class="tag t-ok">属实</span> + 文章自行加了「增量上下文同步/重建 snapshot」（非 Hermes 原生）与「Token 预算」（Hermes 用字符上限），见 §三·2</td>
+    </tr>
+    <tr>
+      <td>Claude Code memory</td>
+      <td><a href="https://code.claude.com/docs/en/memory">Claude Code 官方 memory 文档</a>（docs.anthropic.com 已重定向）</td>
+      <td>CLAUDE.md + auto memory(MEMORY.md 前 200 行或 25KB)；四级 scope(managed/user/project/local)；<code>@import</code> 最多 4 跳；<b>官方明确："CLAUDE.md and auto memory are context, not enforced configuration"</b>，强制用 PreToolUse hook</td>
+      <td><span class="tag t-dev">关键差异未点明</span> 文章主张强鉴权，Claude Code 现实是「上下文建议 + hook 强制」分离，见 §三·6</td>
+    </tr>
+    <tr>
+      <td>sqlite-vec</td>
+      <td><a href="https://github.com/asg017/sqlite-vec">asg017/sqlite-vec</a> README</td>
+      <td>纯 C 无依赖、vec0 虚拟表、float/int8/binary；runs anywhere SQLite runs（含 WASM 浏览器、树莓派）；Mozilla Builders 项目；<b>pre-v1，"expect breaking changes"</b>；不做 BM25（那是 FTS5 的能力）</td>
+      <td><span class="tag t-ok">属实</span> 文章并列 FTS5/RRF/sqlite-vec 正确；但未提 pre-v1 稳定性风险</td>
+    </tr>
+    <tr>
+      <td>Codex 记忆机制</td>
+      <td>developers.openai.com/codex/guides/agents-md/</td>
+      <td>返回 <code>Forbidden</code>，无有效正文</td>
+      <td><span class="tag t-na">未能一手核验</span> 文章仅说「研究过 Codex」，未展开具体主张，不影响主线</td>
+    </tr>
+  </table>
+
+  <h2>三、三处引用偏差 + 一处反证，逐项说清</h2>
+
+  <h3>1. Sleep-time Compute 被等同于「记忆整理 Worker」——最实质的概念挪用</h3>
+  <div class="callout c-bad">
+    <b>文章 §5：</b>「借鉴 Sleep-time Compute 思想，引入独立的 Memory Worker 异步整理跨会话记忆，承担 Consolidation / Reflection / Promotion / Demotion 四类任务。」
+  </div>
+  <p>论文原文对 sleep-time 的定义是：模型在<b>用户不交互的空闲期，针对已有 context 预推理「未来可能被问到的东西」</b>，把 test-time compute 前移——<code>"inference is done between interactions with the model while it would otherwise be idle in sleep-time"</code>，做法是 <code>"prompting the model to generate a new context consisting of inferences about the existing context"</code>。它的产物是<b>对 context 的预推演表示</b>，不是记忆的合并去重。</p>
+  <p>文章 §5 的四类任务里，<b>Consolidation / Promotion / Demotion</b> 属于记忆生命周期管理，<b>Reflection</b>（回溯原始证据修正归纳）接近 Generative Agents 式的反思——这些都不是 Sleep-time Compute 论文的内容。文章借的是「异步、空闲时、后台计算」这个<b>外壳思想</b>，却把一套不同的具体任务塞进了这个引用名下。方向不算错（都是后台离线计算），但引用不准确：若按论文原意实现，得到的是「预推演缓存」，不是「去重整合worker」。</p>
+  <p><b>诚实的说法应是：</b>「借鉴 sleep-time 的『空闲期离线计算』思想，结合 Generative Agents 的 reflection 与分层管理，设计 Memory Worker」——文章省略了后半段来源。</p>
+
+  <h3>2. Hermes Frozen Snapshot：属实，但混入了文章自己的增强</h3>
+  <div class="callout c-ok">
+    <b>属实部分：</b>官方原文 <code>"The system prompt injection is captured once at session start and never changes mid-session. This is intentional — it preserves the LLM's prefix cache for performance."</code>——文章「持久化与 Prompt 更新分离、复用 Prompt Cache」的转述准确。
+  </div>
+  <ul>
+    <li><b>文章新增、非 Hermes 原生：</b>「关键更正通过增量上下文同步，必要时重建 snapshot」。Hermes 的实际行为是会话内 prompt 永不改变、工具响应显示实时状态，并没有「增量同步/重建快照」的动态机制。这是文章在借鉴基础上的<b>原创增强</b>，但未标注。</li>
+    <li><b>术语偏差：</b>文章说「L0 固定 <b>Token 预算</b>」。Hermes 官方用的是<b>字符上限</b>（2,200 / 1,375 chars），并明确「限制的是字符数不是 token 数，这样实现更简单、与模型无关」。文章用 token 预算作为自己的设计可以，但不能归到 Hermes 名下。</li>
+    <li><b>文章未提的 Hermes 硬边界：</b>① per-profile 隔离——两个 agent 不能指向同一 Hermes home，否则互相污染；② 超限不自动压缩，工具报错让 agent 自己腾空间（<code>"Memory does not auto-compact"</code>）；③ session_search 用 FTS5，约 20ms 查询、不耗 LLM。这些恰是工程落地的关键约束。</li>
+  </ul>
+
+  <h3>3. 「Valid/Transaction Time」与「supersedes 关系」：概念对，术语与机制名不对</h3>
+  <div class="callout c-warn">
+    Zep 论文全文检索结果：出现 <code>bi-temporal</code>，但<b>没有</b>出现字面短语 <code>valid time</code> / <code>transaction time</code>，也<b>没有</b> <code>supersede</code> 字样。
+  </div>
+  <ul>
+    <li>论文原文用两条时间线：<code>T</code>（事件时序）与 <code>T′</code>（<code>"the transactional order of Zep's data ingestion"</code>）；边上四个时间戳是 <code>tvalid / tinvalid / t′created / t′expired</code>，附录叫 <code>valid_at / invalid_at</code>。文章的「Valid Time≈T、Transaction Time≈T′」<b>概念映射正确</b>，只是用了数据库教材的通用术语转述，而非论文原词——这属于可接受的表述转换，但严格回源时应标注。</li>
+    <li>事实演进机制，论文叫 <b>edge invalidation</b>：当新边与旧边存在时间重叠的矛盾时，把旧边的 <code>tinvalid</code> 设为新边的 <code>tvalid</code>，并按 transactional timeline 让新信息优先。Graphiti README 用了 <code>superseded</code> 一词，但也<b>没有</b>定义专门的 <code>supersedes</code> 边/字段。文章说「通过版本及 <code>supersedes</code> 关系维护事实演进」，把一个一致性概念说得像一个具名机制，实现层面并不存在这样的显式关系。</li>
+  </ul>
+
+  <h3>4. 反证：文章最有价值的安全治理，恰恰不是 Zep/Graphiti 的能力</h3>
+  <div class="callout c-bad">
+    Graphiti 官方 README（逐字）：<code>"Neither is an agent memory product"</code>；安全警告 <code>"Any caller can read, change, or delete data in any group_id."</code>、<code>"no authentication, no authorization, and no prompt-injection protection"</code>。
+  </div>
+  <p>文章 §6 说「参考 Zep/Graphiti 双时态模型」，§7 紧接着给出四维访问控制、用途授权、删除传播、Prompt Injection 防护。若读者把 §7 也理解成「SOTA 研究已具备/已验证」的能力，那是误解——Graphiti 官方明确声明自己<b>没有</b>认证、授权与 Prompt Injection 防护，且这是「由调用方负责」的开放框架，甚至 Zep 自己也说「两者都不是 agent memory product」。文章 §7 的整套治理是<b>文章原创主张</b>（或来自其他产品的设计思想），不能算在它引用对象的账上。</p>
+
+  <h3>5. sqlite-vec：文章选型正确，但漏了稳定性风险</h3>
+  <p>文章 §8 把 FTS5（BM25）、sqlite-vec（向量）、RRF（融合）、SQLite Task Queue 并列，选型与官方能力一致，且「runs anywhere SQLite runs、可跑到端上」属实。但 README 明确标注 <code>"sqlite-vec is a pre-v1, so expect breaking changes!"</code>——生产级 Personal Agent 若以 pre-v1 扩展为向量底座，需锁版本并预留迁移成本，文章未提。</p>
+
+  <h3>6. Claude Code：文章说「研究过」，但漏了最关键的「context ≠ enforcement」</h3>
+  <p>Claude Code 官方文档明确：<code>"Claude treats CLAUDE.md files and auto memory as context. They aren't enforced configuration. To block an action regardless of what Claude decides, use a PreToolUse hook instead."</code> 也就是说，主流产品把「记忆」当作<b>上下文建议</b>，把「强制阻断」交给<b>独立的 hook 层</b>。文章 §7 主张「由 Harness 统一执行记忆写入、检索、注入、后台整理及派生数据访问的权限与用途授权检查」——这是更强的<b>强制访问控制</b>设计，方向与 Claude Code 的 context-enforcement 分离不同。文章没有点明这一差异，容易让人以为这是现有产品的既有能力。</p>
+
+  <h2>四、批判性分析：这篇文章缺什么</h2>
+  <div class="grid">
+    <div class="card">
+      <h4>① 无任何实测 / 消融 / 成本数据</h4>
+      <p class="kv">八个模块全是「应该怎么做」。对比 Zep 有 DMR/LongMemEval、Hermes 有字符上限与缓存收益、Sleep-time 有 5×/2.5× 数字——文章<b>没有一个延迟、准确率、成本或召回质量数据</b>，也没有开源实现或生产案例。它是设计直觉的集合，不是验证过的方案。</p>
+    </div>
+    <div class="card">
+      <h4>② 「权限不可回退」深刻但无判据</h4>
+      <p class="kv">「历史可以回看，权限不能回退」是全文最深刻的一句。落地需要把<b>事实版本</b>（按查询时点选）与<b>授权状态</b>（永远按当前读）放在不同时间语义下存储。文章没给 schema，也没说如何<b>验证</b>这一点没被违背——原则正确，不可证伪。</p>
+    </div>
+    <div class="card">
+      <h4>③ 安全治理无形式化</h4>
+      <p class="kv">§7 是文章最有价值也最危险的部分：四维访问控制、用途授权、删除覆盖派生关系、Prompt Injection 防护——全部是原则陈述。<b>如何证明「删除约束覆盖了被排除的原始证据片段及其派生关系」？如何证明旧后台任务删除后不会用新 ID 写回？</b>文章没有可执行判据。</p>
+    </div>
+    <div class="card">
+      <h4>④ 本地优先的隐性成本未计</h4>
+      <p class="kv">SQLite+FTS5+sqlite-vec+Task Queue+Git 确实单机可运维，但文章未计：embedding 生成成本、Consolidation/Reflection 的 LLM 调用成本、SQLite 并发写竞争、全文/向量索引最终一致性的实现复杂度、以及本地优先的必然代价——<b>跨设备同步缺失</b>。</p>
+    </div>
+  </div>
+  <div class="callout c-acc">
+    <b>补一个 Zep 论文自陈的诚实点，文章完全没提：</b>Zep 论文虽报了 94.8% / +18.5%，但明确写了 DMR 基准的严重缺陷——每对话仅 60 条消息、全是单轮事实检索、问题措辞模糊、<b>现代 LLM 用 full-context 就能拿高分</b>；与 MemGPT 在 LongMemEval 上的对比甚至<b>未能成功产生回答</b>；single-session-assistant 类问题还出现 17.7%(gpt-4o) / 9.06%(gpt-4o-mini) 的性能下降。文章引用「SOTA 研究」时没有带上这些局限，读者会高估双时态方案的成熟度。
+  </div>
+
+  <h2>五、与本仓纪律的同构对照</h2>
+  <p>本会话所在仓库（svl-agent）长期确立的不变量与文章的治理思想高度同构，且<b>多做了一层「可执行化」</b>。这不意味着本仓实现了文章全部模块——只做同构分析，不夸大：</p>
+  <table>
+    <tr><th>文章主张</th><th>本仓对应纪律</th><th>差异（本仓更强/更弱处）</th></tr>
+    <tr><td>§1 未验证推断只进候选池</td><td>账本中「候选」贯穿 43 处；KB 条目附 provenance + support</td><td>本仓更强：候选是否可进判定有明确门槛，文章只说「不直接作为事实」</td></tr>
+    <tr><td>§1/§4 证据链可追溯、检索相关性与可信度分开</td><td>KB 双口径：<code>corroborated</code> / <code>corroborated_strict</code>（507 条，现口径 0.797 / 严口径 0.286）</td><td>本仓更强：把「可信度」落成两个可计算的口径，文章未给量化</td></tr>
+    <tr><td>§7 事实可信度与指令权限分离</td><td><b>判定权在用户</b>：verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<code>is_gate_verdict=False</code>、不进判定（账本 164 处）</td><td>本仓更强：判定权归属被宪法锁写死，文章只说「记忆不能自行提升指令权限」</td></tr>
+    <tr><td>§7 删除覆盖派生关系、撤权立即生效</td><td>零出域（26 处）+ 删明文纪律 + 三锁校验函数 <code>verify_three_locks()</code></td><td>本仓更强：入口结构化停机守卫；文章无形式化校验</td></tr>
+    <tr><td>§8 SQLite 唯一权威源、派生视图最终一致</td><td><code>baselines.json</code> 七件套单一基线源 + loader 接入（4 处）</td><td>同构；本仓把「单一真相源」用于信任根，文章用于存储性能</td></tr>
+    <tr><td>§5 后台 Worker 幂等/可恢复增量</td><td>takeover 幂等（同 nonce 已执行返回 <code>ALREADY_EXECUTED</code>）+ exec SHA 锁</td><td>本仓更强：幂等有 nonce 级判据与回执，文章只说「幂等键」</td></tr>
+    <tr><td>§6 历史可回看、权限不可回退</td><td>本仓<b>尚未</b>实现双时态政策回退模型</td><td>本仓更弱：这是文章比本仓想得更远的一点，值得吸收为长期议题（但不改字节）</td></tr>
+  </table>
+
+  <h2>六、诚实边界</h2>
+  <ul>
+    <li>文章是<b>个人技术博主的设计主张</b>，非论文、非产品、非开源项目；本报告未运行代码、未复现任何论文数字。</li>
+    <li>Codex 一手文档返回 <code>Forbidden</code>，<b>未能一手核验</b>；文章对 Codex 未展开具体主张，不影响主线。</li>
+    <li>两组 arXiv ID（2503.09516 / 2504.13171 之外的误试 2503.09516、2504.03165）教训：不存在「凭记忆引用」，本报告所有论文结论均来自实际抓取的原文。</li>
+    <li>本仓对照仅做<b>同构分析</b>，不声称本仓已实现文章全部模块；§六末行明确标出本仓更弱的一点。</li>
+    <li>本研究<b>不进本仓判定、不改任何字节</b>；verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<code>is_gate_verdict=False</code>，Ambient=0，不自封 L5，用户保留删仓/否决权。</li>
+  </ul>
+
+  <div class="foot">
+    一手来源清单：微信原文（mp.weixin.qq.com/s/FYaU6tDGeVYQONRWVD6Psw）· arXiv:2501.13956（Zep）· arXiv:2504.13171（Sleep-time Compute）· getzep/graphiti README · Hermes Agent 官方 Persistent Memory 文档 · Claude Code 官方 memory 文档 · asg017/sqlite-vec README · 本仓 SESSION_HANDOFF.md / svagent/knowledge_base.py。<br>
+    报告生成：2026-11-30 · 敏感扫描 0 命中 · 零出域 · 本研究为只读分析，不构成任何工程变更。
+  </div>
+
+</div>
+</body>
+</html>

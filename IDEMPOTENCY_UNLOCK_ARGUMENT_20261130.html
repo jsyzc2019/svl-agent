@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Takeover 幂等锁「解锁方向」只读论证</title>
+<style>
+  :root { --bg:#0f1420; --card:#1a2233; --card2:#222c40; --ink:#e8edf6; --sub:#a8b6cf; --acc:#5ec8ff; --warn:#ffb454; --ok:#57d98b; --bad:#ff6b7a; --line:#31405c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(160deg,#0d1119 0%,#131b2b 55%,#0f1623 100%); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif; line-height:1.75; }
+  .wrap { max-width:1100px; margin:0 auto; padding:40px 26px 80px; }
+  header { border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:30px; }
+  h1 { font-size:26px; margin:0 0 10px; line-height:1.35; }
+  .meta { color:var(--sub); font-size:13px; }
+  h2 { font-size:20px; margin:42px 0 14px; padding-left:12px; border-left:4px solid var(--acc); }
+  h3 { font-size:16px; margin:24px 0 8px; color:#cfe0f7; }
+  p { margin:10px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin:14px 0; }
+  .lead { background:linear-gradient(135deg,#1b2a42,#18233a); border:1px solid #35507a; }
+  .lead b { color:var(--acc); }
+  .okbox { background:#16241c; border:1px solid #2f6b47; }
+  .okbox b { color:var(--ok); }
+  .warnbox { background:#251d10; border:1px solid #6b5127; }
+  .warnbox b { color:var(--warn); }
+  .badbox { background:#251318; border:1px solid #6b2832; }
+  .badbox b { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--card2); color:#cfe0f7; font-weight:600; }
+  tr:nth-child(even) td { background:rgba(255,255,255,.02); }
+  code { background:#0c1220; color:#8fe0ff; padding:1px 5px; border-radius:4px; font-family:"SF Mono",Consolas,monospace; font-size:12px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; margin:1px 3px 1px 0; white-space:nowrap; }
+  .t-ok { background:#1c3d2a; color:var(--ok); }
+  .t-warn { background:#3d3018; color:var(--warn); }
+  .t-bad { background:#3d1c22; color:var(--bad); }
+  .t-info { background:#1c2f3d; color:var(--acc); }
+  ul,ol { padding-left:22px; margin:8px 0; }
+  li { margin:5px 0; }
+  .equation { background:#0c1220; border:1px solid var(--line); border-radius:8px; padding:9px 13px; margin:8px 0; font-family:"SF Mono",Consolas,monospace; color:#bfe3ff; font-size:12.5px; overflow-x:auto; }
+  .foot { margin-top:46px; padding-top:18px; border-top:1px solid var(--line); color:var(--sub); font-size:12.5px; }
+  .small { font-size:12px; color:var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Takeover 幂等锁「解锁方向」：只读论证与裁定就绪</h1>
+  <div class="meta">
+    承接《BRAIN_CODE_MECHANISM_BORROW_20261130》末节的唯一只读提案。用户 23:45「可以推进」授权：核验 <code>execute_takeover</code> 幂等锁定是否存在"旧回执失效/被否决后如何回到可执行态"的显式路径，参照教程 <code>dispatch.is_fallen()</code> 硬拦截与 ReCap <code>sample_actions()</code> 拒绝服务两个元模式。<br>
+    一手证据：静态扫描 <code>kernel.py</code> 源码文本（<b>不执行</b> <code>execute_takeover</code>），逐字读幂等块 6005-6031 行、撤销先例 113/1922/1935/1948/1977 行、nonce 路径；只读统计 <code>takeover_exec_log.jsonl</code>（1 条）。预注册 <code>prereg_idempotency_unlock_20261130.json</code> 实现前锁 kernel SHA=<code>4842dcb7</code>，事后未变。
+  </div>
+</header>
+
+<div class="card lead">
+  <b>结论：</b>确证幂等锁是<b>单向阈值锁</b>——同 nonce + <code>executed is True</code> 即永久 <code>ALREADY_EXECUTED</code>，锁体不含任何"失效/否决/撤销/解锁"令牌；而仓内已有的撤销先例 <code>revoked_nonces</code> 只服务外部注意力审计通道，<b>与 exec_log 幂等锁不连通</b>。即"无解锁方向"是<b>当前设计取舍</b>（非已修复缺陷）。四视图全部 <code>ARGUMENT_READY_NO_BYTE</code>，8 项新测试 + 全量 100% 通过，<b>kernel.py 零字节修改、七件套零漂移、判定权未动</b>。是否引入解锁方向触及 <code>execute_takeover</code> 判定语义，属用户裁定。
+</div>
+
+<h2>1. 锁定方向取证：单向阈值锁（视图1）</h2>
+
+<p>静态定位 <code>execute_takeover</code> 函数体（127 行），幂等块 6005-6031 行的判定逐字为：</p>
+<div class="equation">if (str(prev.get("source_nonce", "")) == pending_nonce
+        and prev.get("executed") is True):
+    already_executed = True
+    break
+if already_executed:
+    return {"executed": False, "reason": "ALREADY_EXECUTED", ...}</div>
+
+<table>
+  <tr><th>取证项</th><th>实测</th><th>含义</th></tr>
+  <tr><td><code>has_ALREADY_EXECUTED</code></td><td><span class="tag t-warn">True</span></td><td>单向锁回执存在</td></tr>
+  <tr><td><code>idempotent_pair_check</code></td><td>True</td><td>判定确为「同 nonce + executed=True」成对条件</td></tr>
+  <tr><td><code>unlock_tokens_in_body</code></td><td>[]（空）</td><td>锁体内 revoked/revoke/invalidate/unlock/失效/否决/撤销/解锁/supersede/stale 全部 0 命中</td></tr>
+  <tr><td><code>reads_executed_false</code></td><td>False</td><td>从不读 executed=False 回执重放——无"旧回执失效后重试"路径</td></tr>
+  <tr><td><code>lock_kind</code></td><td><span class="tag t-bad">ONE_WAY_THRESHOLD_LOCK</span></td><td>只看阈值不看变化方向</td></tr>
+</table>
+
+<div class="card warnbox">
+  <b>对照教程元模式：</b>PID 抗饱和的"退出方向判断"（<code>leaving_upper = raw&gt;max and error&lt;0</code>）是状态机<b>既看阈值也看变化方向</b>；本仓幂等锁只看"有成功回执"这一阈值，不看"该回执是否已失效/被否决"——正是提案要核验的缺口。<b>但这是设计取舍：幂等的初衷就是防重复执行，"不解锁"是保守选择，不应被自动判为缺陷。</b>
+</div>
+
+<h2>2. 解锁先例连通性：撤销通道与幂等锁不连通（视图2）</h2>
+
+<p>仓内确实存在一条"撤销/否决"先例——<code>revoked_nonces</code>：</p>
+<ul>
+  <li>位置：kernel.py 第 113（常量注释）、1922/1935/1948/1977 行，均属 <code>external_attention_policy</code>（外部注意力审计通道）。</li>
+  <li>语义：nonce 列入 <code>revoked_nonces</code> 即拒采信（第 1986 行 <code>if nonce in revoked → 拒绝</code>）。</li>
+  <li>连通性实测：<code>takeover_body_mentions_revoked = False</code>、<code>connected = False</code>——<b>execute_takeover 的 exec_log 幂等块完全不引用它</b>。</li>
+  <li>策略文件 <code>external_attention_policy.json</code> 当前不落盘（<code>policy_file_exists=False</code>，属同目录派生），如实标注。</li>
+</ul>
+
+<div class="card badbox">
+  <b>缺口精确表述：</b>一个 nonce 若已被外部注意力通道列入撤销名单（视为否决），但它在 <code>takeover_exec_log</code> 里已有 <code>executed=True</code> 回执，则 <code>execute_takeover</code> 仍会返回 <code>ALREADY_EXECUTED</code> 跳过——<b>外部否决信号无法解锁本机幂等锁</b>。教程的两个参照：ReCap <code>sample_actions()</code> 直接拒绝值模型服务动作（职责隔离不越界）、<code>dispatch.is_fallen()</code> 每步硬拦截跌倒态（状态可恢复则可继续），都提供了"评估与执行分离 / 退出方向"的设计对照。
+</div>
+
+<h2>3. nonce 格式与空串边界（视图3）</h2>
+
+<table>
+  <tr><th>取证项</th><th>实测</th><th>含义</th></tr>
+  <tr><td><code>takeover_nonce_optional</code></td><td>True</td><td><code>takeover_request(nonce=None)</code> 可选</td></tr>
+  <tr><td><code>empty_nonce_compatible</code></td><td>True</td><td><code>nonce or ""</code> 历史兼容空串</td></tr>
+  <tr><td><code>idempotent_scan_guarded_by_nonempty</code></td><td>True</td><td>守卫 <code>if pending_nonce and os.path.exists(exec_log)</code></td></tr>
+  <tr><td><code>no_format_validation</code></td><td>True</td><td>无 nonce 格式正则约束——任意串合法</td></tr>
+  <tr><td>exec_log 现状</td><td>1 条（<code>VERIFY-EXEC-20261125-0845</code>, executed=True）</td><td>executed_false=0，只读统计未写盘</td></tr>
+</table>
+
+<p class="small">Notable 边界：空 nonce 不触发幂等扫描（走原路径），因此"无解锁方向"缺口对空 nonce 反而不可见——若未来引入解锁，需同时明确空 nonce 的处置口径。</p>
+
+<h2>4. 受控 SOP：若裁定引入解锁方向（视图4，不执行）</h2>
+
+<div class="card">
+  <ol>
+    <li><b>用户裁定</b>：是否引入"解锁方向"——涉及 <code>execute_takeover</code> 判定语义，判定权归用户，不自封 L5。</li>
+    <li><b>边界定义</b>：明确何种信号构成解锁（exec 回执被标注失效 / 宪法三锁变更 / 用户显式否决），须先定义而非默认。</li>
+    <li><b>通道选择</b>：若复用 <code>revoked_nonces</code>，须显式接线 <code>external_attention_policy → exec_log</code> 幂等锁并全量对拍两通道。</li>
+    <li><b>预注册先行</b>：锁实现前 SHA + invariants + 不变量清单，改码前再锁一次防漂移。</li>
+    <li><b>原子写</b>：最小必要集改 <code>execute_takeover</code>，同步七件套哈希（若触及基线）并全量对拍。</li>
+    <li><b>双闸门</b>：<code>SYNC_PLAN_SAFE</code> + <code>LIVE_SELFCHECK_GREEN</code> 全绿才允许 Git Data API 同步。</li>
+    <li><b>回滚声明</b>：解锁方向一旦引入即改变幂等语义，不可逆；写明回滚不可行，只可反向再基线。</li>
+    <li><b>落账</b>：SESSION_HANDOFF 记新语义 + 旧单向锁历史锚点保留。</li>
+  </ol>
+</div>
+<div class="card badbox"><b>本轮执行状态：</b><code>executed=False</code>。SOP 仅为裁定就绪清单，未接线、未改码、未写回执。</div>
+
+<h2>5. 验证与边界</h2>
+
+<table>
+  <tr><th>验收项</th><th>结果</th></tr>
+  <tr><td>新增测试 <code>tests/test_idempotency_unlock_view.py</code></td><td><span class="tag t-ok">8/8 通过</span></td></tr>
+  <tr><td>全量 pytest</td><td><span class="tag t-ok">100% 通过</span>（基线 2330 + 新增 8）</td></tr>
+  <tr><td><code>idempotency_unlock_live_regression</code></td><td><span class="tag t-ok">IDEMPOTENCY_UNLOCK_READY 6/6</span></td></tr>
+  <tr><td>自检 / 盲区</td><td>GREEN 69=56+13；盲区 67/67/67 归零无 ghost，违规 0</td></tr>
+  <tr><td>kernel.py 字节</td><td><span class="tag t-ok">4842dcb7 零漂移</span>（预注册锁值不变）</td></tr>
+  <tr><td>七件套 / 宪法三锁 / KB</td><td><span class="tag t-ok">全部零漂移</span>（5f7a2584 等七项 + fe56291b/425e4c64/4c3ab311 + 0938b3df）</td></tr>
+  <tr><td>敏感 / 出域</td><td>敏感 0 命中，零出域</td></tr>
+</table>
+
+<div class="card okbox">
+  <b>诚实边界：</b>本轮只做只读论证，<b>不动任何判定语义</b>；确证"无解锁方向"是当前设计取舍而非缺陷已修复。是否引入解锁方向（接线 <code>revoked_nonces</code> / 定义失效信号）触及 <code>execute_takeover</code> 判定语义，属用户裁定，不自封 L5。verdict 恒 <code>GAP_INCONCLUSIVE</code>、<code>consumed=False</code>、<code>is_gate_verdict=False</code>、<code>enters_verdict=False</code>、不进判定，Ambient 恒 0，用户保留删仓/否决权。
+</div>
+
+<div class="foot">
+  报告文件：IDEMPOTENCY_UNLOCK_ARGUMENT_20261130.html ｜ 一手来源：svl-agent 本仓 kernel.py（静态文本扫描 + exec_log 只读统计）｜ 预注册 prereg_idempotency_unlock_20261130.json（锁 kernel SHA 4842dcb7 事后未变）｜ 本研究不进判定、kernel 零字节修改、七件套零漂移、零出域、Ambient=0 ｜ 敏感扫描 0 命中。
+</div>
+
+</div>
+</body>
+</html>

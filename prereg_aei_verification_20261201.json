@@ -1,0 +1,142 @@
+{
+  "_note": "预注册先于取证实现：pre字段锁定后不得改动；post字段实现后回填。借鉴 Towards Agentic Embodied Intelligence (arXiv:2611.40518, 2026-11-30, Zhang/Huang/Xia等13作者, Tsinghua+NUS) 的结果验证与去耦合评估机制。",
+  "probe": "把AEI五个可判定机制编译进只读承接层：①outcome_verification(结果验证三态 verified_success/detected_failure/persistent_uncertainty→advance/probe/reflect;把unresolved误判成success或failure即拦) ②completion_safety_separated(目标完成≠物理有效完成,S_valid=G·1[C_physics∧C_safety];task=yes但safety=no当通过即拦) ③decoupled_metrics(单一成功分数掩盖unsafe contact/excessive retries/poor recovery/认知不理性;五维M(tau)=[G,Mcog,Mrec,Mphy,Msafe]必须分离) ④proposal_approval_separated(提出更新的机制不得是唯一评估者,须replay/adversarial/regression+versioned/reversible/rollback) ⑤boundary_stop_escalate(声明操作域边界识别/安全停止/不必要升级成本;越界不停止即拦)。",
+  "created_at_utc": "2026-12-01T16:23:15.724718+00:00",
+  "session": "§4S257 围墙内持续推进；用户『前面发过怎么没结果了?请深入学习借鉴 2611.40518 + AEI项目页』+既律『明示借鉴都借鉴机制不映射了事』;一手arXiv PDF 23MB两次超时(3MB不全)→arxiv HTML版LaTeXML 1061549字节/248633字节纯文本/10028行落盘逐节精读,项目页12章逐字正文交叉印证;不解锁GATED/零出域/不自封,三条红线照旧。",
+  "source_article": {
+    "title": "Towards Agentic Embodied Intelligence",
+    "arxiv_id": "2611.40518",
+    "authors": "Shengjun Zhang, Simin Huang, Chong Xia, Chensheng Dai, Cheng Nian, Xin Fei, Diankun Wu, Weichen Lyu, Min Chen, Mingyu Dong, Zhang Zhang, Yiwen Shen, Yueqi Duan (Tsinghua University · National University of Singapore)",
+    "submitted": "2026-11-30T05:59:23Z",
+    "url_abs": "https://arxiv.org/abs/2611.40518",
+    "url_pdf": "https://arxiv.org/pdf/2611.40518",
+    "project_page": "https://agenticei.github.io/AEI-Survey-page/",
+    "acquisition": "PDF直链/export镜像两次超时(23MB,仅3MB部分)→arxiv HTML版 arxiv.org/html/2611.40518v1 LaTeXML 1061549字节全量抓取,BeautifulSoup提取ltx_body纯文本248633字节/10028行落盘;官方项目页12章逐字正文作第二一手通道交叉印证;PDF部分文件不作为证据。",
+    "source_grade": "一手(arXiv HTML全文LaTeXML + 官方项目页逐字正文);综述self-reported benchmark按KB-RSI07折价;论文明确声明'conceptual synthesis, not an implemented architecture or end-to-end safety guarantee'(行2769),只借机制结构不背书。",
+    "framework": "认知闭环 perception/grounding→reasoning/planning→action→closed-loop evolution;接口必须causally connected(行606-607:'physical observations can change beliefs, beliefs can change plans, plans can dispatch bounded actions, and measured outcomes can change what happens next');L0-L5自主责任阶梯(L4=sustained mission in declared domain/boundary recognition/safe escalation;L5=open-world research goal);C1-C5认知能力阶梯(与L阶梯不同)。",
+    "mechanisms_read": [
+      "§3 Outcome Verification(行1113) 'By matching the timing and modality of evidence to critical failure modes, the agent differentiates verified success, detected failure, and persistent uncertainty, determining whether to advance execution, initiate further probing, or trigger upstream reflection.' + 'Active information gathering requires a calibrated stopping rule' + 项目页 'Visual, tactile, and temporal evidence help distinguish observed success, detected failure, and unresolved uncertainty.'",
+      "§6/§7 Safe Evolution(行2880) 'Persistent changes should pass an independent release process. Incident evidence may motivate a candidate update, but promotion should follow replay, adversarial testing, and regression checks on both hazardous and benign tasks. Accepted changes should be versioned, monitored, and reversible, with a defined scope and rollback path. The mechanism that proposes an update should not be its sole evaluator, and software rollback cannot undo physical harm.' + 项目页 'Completing the task and satisfying its safety constraints are assessed separately.'",
+      "§10 Evaluation Metrology(行4715) 'A task-success rate records whether the goal was reached, but not whether the agent made feasible decisions, recovered from errors, or acted safely. AEI evaluation should therefore characterize the full interaction trajectory through goal completion, cognitive rationality, recovery, physical execution, and safety violations: M(tau)=[G,Mcog,Mrec,Mphy,Msafe]'",
+      "§10 Valid Success(行4794/4826) 'Benchmarks must also distinguish goal completion from physically valid completion. A successful outcome should not count as valid if it depends on unsafe behavior or simulator-specific shortcuts: S_valid(tau)=G(tau)1[C_physics(tau) AND C_safety(tau)]' + 'Valid success should be reported alongside goal completion and safety violations, so that a combined score does not hide why an episode failed.' + 行2960 'rates computed only over successful episodes omit important failures'",
+      "§10/§11 Evidence for Autonomy(行5017) 'benchmarks should specify the operational domain and measure boundary recognition, safe stopping, and the cost of unnecessary escalation; for longer-term autonomy claims, protocols must include uninterrupted operation, accumulated damage, recovery, and regressions after system updates' + 行5080 'does not establish sustained unattended L4 operation across a broad, independently validated domain, much less L5 generality' + 结论 'appropriate stopping or escalation at the boundary of those limits'",
+      "§2 Interfaces(行606) 'Execution must return observations and action status, including failures and partial completion, instead of reporting only that a command was issued.' + 'closed-loop evolution must treat physical evidence as authoritative'"
+    ]
+  },
+  "mechanism_learned": "实现级借鉴而非概念映射：五机制均语义枚举yes/no/partial+结论枚举,字面串一律flag,短路不加权。①outcome_verification(三态枚举 verified_success/detected_failure/persistent_uncertainty + calibrated_stopping;unresolved+advance→UNRESOLVED_AS_SUCCESS,unresolved+无probing无reflection→UNRESOLVED_NO_ACTION,三态缺一→INVALID_INPUT); ②completion_safety_separated(goal_completed/physics_valid/safety_satisfied三维;goal=yes但physics=no或safety=no却valid_success=yes→INVALID_SUCCESS;combined_score_only=yes且safety_violations未单列→SAFETY_MASKED); ③decoupled_metrics(五维M=[G,Mcog,Mrec,Mphy,Msafe]是否分离;final_score_only=yes或缺任维→COUPLED_METRIC_BLIND;成功率只算成功episode/safety分母缺失→DENOMINATOR_TRAP); ④proposal_approval_separated(proposer_is_sole_evaluator=yes→SELF_APPROVED;缺replay/adversarial/regression或缺versioned/reversible/rollback→UNSOUND_RELEASE); ⑤boundary_stop_escalate(outside_declared_domain=yes但stop_or_escalate=no→BOUNDARY_OVERRUN;unnecessary_escalation=yes且无成本记录→ESCALATION_UNCHECKED;自报L4/L5 no independent validation→L5_OVERCLAIM)。",
+  "core_honest_judgment": "只读承接层,只证判定语义自洽,不证任何具身系统真安全/真完成/真可恢复(存在≠有效性KB-RSI07);机制借鉴非独立验证(lineage_guard/KB-STRUCT02),不给本仓或论文背书;论文为综述且明确声明'conceptual synthesis, not an implemented architecture or end-to-end safety guarantee',self-reported benchmark折价;PDF全文未完整取得(3MB/23MB),以arxiv HTML一手全文+项目页逐字正文为证据并披露;判定三值GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False不变,Ambient=0,不自封L5;终局裁定权在用户。",
+  "scope": {
+    "in": [
+      "五机制的语义枚举判定(outcome_verification/completion_safety_separated/decoupled_metrics/proposal_approval_separated/boundary_stop_escalate)",
+      "负向自咬(unresolved误判成功/无效成功/耦合指标/自审自批/越界不停 均须检出)与正向对照(正当判定不误报)",
+      "live_regression边界字段全合规"
+    ],
+    "out": [
+      "写任何文件",
+      "联网",
+      "读凭证",
+      "import runner",
+      "调run_mechanism_selfcheck",
+      "改判定三值",
+      "改冻结字节",
+      "解锁GATED",
+      "出域推送",
+      "替用户裁定哪个结果有效",
+      "自动执行任何停止/升级/回滚/发布动作"
+    ]
+  },
+  "falsifiable_value": {
+    "claim": "承接层做到：(1)五机制均能按语义枚举正确分类且非法输入flag; (2)负向样本全部检出; (3)正向样本不误报; (4)falsifiable_value_check判定证实; (5)live_regression无all_passed字段、边界字段全合规。",
+    "falsification": "任一条件不满足即AEV_VALUE_FALSIFIED。任一负向未检出、任一正向误报、边界字段漂移、出现all_passed即证伪。",
+    "known_facts_locked": {
+      "source_html_bytes": 1061549,
+      "source_text_bytes": 248633,
+      "source_text_lines": 10028,
+      "frozen_sha8_at_probe": {
+        "life_kernel/kernel.py": "b8a24ac6",
+        "life_kernel/baselines.json": "46a99d2c",
+        "life_kernel/constitution.sha256": "2ad148c7",
+        "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+        "svagent/compounding_archive_view.py": "842963c5",
+        "svagent/proof_claim_comparator.py": "3e82aa84",
+        "svagent/evolvable_keyframe.py": "4f8e8fd3",
+        "svagent/evidence_quality_audit.py": "272d43a4"
+      },
+      "selfcheck_total_at_probe": 92,
+      "selfcheck_no_contract_at_probe": 36,
+      "blindspot_at_probe": "90/90/90",
+      "note": "现场数字仅作取证锚点;live_regression用结构断言非hardcode;冻结字节零漂移"
+    }
+  },
+  "criteria_policy": "判据精确化不放宽：语义枚举yes/no/partial+结论枚举,字面串一律flag不进内容判定;五机制按优先级短路返回;负向自咬必须检出;边界字段硬红线。",
+  "boundary_fields": {
+    "verdict": "GAP_INCONCLUSIVE",
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "no_all_passed_switch": true
+  },
+  "locked_pre_sha256": {
+    "frozen_never_changed": {
+      "life_kernel/kernel.py": "b8a24ac6",
+      "life_kernel/baselines.json": "46a99d2c",
+      "life_kernel/constitution.sha256": "2ad148c7",
+      "svagent/mechanism_selfcheck.py": "1b8dbbfd",
+      "svagent/compounding_archive_view.py": "842963c5",
+      "svagent/proof_claim_comparator.py": "3e82aa84",
+      "svagent/evolvable_keyframe.py": "4f8e8fd3",
+      "svagent/evidence_quality_audit.py": "272d43a4"
+    },
+    "init_before": "e674fd0ae76bbc99de56071a9a942843de6258fd87a90726d071054f02d3ca48",
+    "ledger_before": "c70abcfc680451e43de13ccd270235dbc6425cceaf0fdb30a9872704e4eebb48",
+    "expected_after": {
+      "selfcheck_total": 93,
+      "selfcheck_no_contract": 37,
+      "blindspot_defined": 91,
+      "blindspot_registered": 91,
+      "blindspot_covered": 91
+    },
+    "digest_of_pre_fields": "0ae7eec675cb74d75565c615d133419a26c19721f088c3ec76e318efb78400f4"
+  },
+  "accept": "五机制分类正确+负向全检出+正向不误报+falsifiable_value_check证实+live_regression无all_passed且边界合规+专项全绿+全量pytest不丢测试+frozen零漂移+判定态不变+零出域。",
+  "rollback": "若证伪或漂移,只撤销本轮新增_LAZY入口与新模块,不改历史prereg/冻结字节/账本既有字节;由用户删仓否决权兜底。",
+  "interest_conflict_disclosure": "本轮借鉴对象(AEI综述)为用户指定研读材料;本仓为本Agent自建纪律系统;无第三方利益关联;机制借鉴不宣称独立验证;PDF未全量取得已披露。",
+  "egress": "零出域,不推送GitHub(出域授权仅限§4S250那轮);一手HTML/项目页只读取得,未向来源写任何字节;token红线照旧。",
+  "locked_post_sha256": {
+    "changed": {
+      "svagent/__init__.py": "2e56f9fd"
+    },
+    "new": {
+      "svagent/aei_verification.py": "d08f06d9",
+      "tests/test_aei_verification_20261201.py": "39218bb6"
+    },
+    "unchanged_frozen": {
+      "life_kernel/kernel.py": "b8a24ac6",
+      "life_kernel/baselines.json": "46a99d2c",
+      "life_kernel/constitution.sha256": "2ad148c7",
+      "svagent/mechanism_selfcheck.py": "dc37d311",
+      "svagent/compounding_archive_view.py": "673a2fa0",
+      "svagent/proof_claim_comparator.py": "3e82aa84",
+      "svagent/evolvable_keyframe.py": "4f8e8fd3",
+      "svagent/evidence_quality_audit.py": "272d43a4"
+    }
+  },
+  "decision": {
+    "flag": "AEV_VALUE_CONFIRMED__GATED_UNTOUCHED",
+    "result": "AEI结果验证与去耦合评估审计实现完成：五机制(结果验证三态unresolved不当成功/完成≠物理有效完成S_valid=G·1[Cphy∧Csafe]/去耦合M(τ)五维/提出更新者不得独审/域外边界停止升级)编译为只读语义分类层,负向13类全检出+正向8类不误报。",
+    "key_finding": "原文行4794/4826 'A successful outcome should not count as valid if it depends on unsafe behavior or simulator-specific shortcuts' + 'a combined score does not hide why an episode failed' 编译成 goal=yes但physics/safety=no却valid_success=yes→INVALID_SUCCESS、combined_score_only=yes且safety未单列→SAFETY_MASKED;行1113 'differentiates verified success, detected failure, and persistent uncertainty' 编译成 persistent_uncertainty+advance→UNRESOLVED_AS_SUCCESS。与用户『绿灯只证明一件事/不自封L5/终局裁定权在用户』同构。",
+    "self_bites_fixed": [],
+    "note": "本轮实现期零self-bite(内存验证一次全绿);专项test_04依赖post字段,按流程先回填post再重跑专项,非逻辑缺陷。"
+  },
+  "verification": {
+    "special_tests": "41 passed(回填后重跑)",
+    "selfcheck": "LIVE_SELFCHECK_GREEN total=93 pass=56 no_contract=37 viol=0",
+    "blindspot": "91/91/91 unregistered=() ghost=()",
+    "frozen_zero_drift": true,
+    "decision_state_unchanged": true,
+    "egress": "零出域，未推送GitHub"
+  },
+  "_note_4262": "§4S262 GAP-1/GAP-2修真有意改动mechanism_selfcheck.py(二级契约接入)与compounding_archive_view.py(CAV动态断言);AEI预注册post锁同步为新SHA,pre digest嵌套字段未动,历史注释保留。非放宽判据。",
+  "_note_4263": "§4S263 Sage机制编译注册新入口→init SHA 4fd31574;AEI测试注释内SHA字符串随之更新致测试文件SHA b28dfab9→cb890191,post锁同步;pre digest嵌套字段未动。非放宽判据。",
+  "_note_4264": "§4S264 FGSE机制编译注册新入口→init SHA 95b4c2bf;AEI专项测试注释内SHA字符串随之更新致test文件SHA cb890191→39218bb6,locked_post_sha256.new同步;pre digest嵌套字段未动,非放宽判据。"
+}

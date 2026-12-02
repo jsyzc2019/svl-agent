@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>§4S241 对抗判据审计报告</title>
+<style>
+body{font-family:-apple-system,'Segoe UI',sans-serif;background:#0f1115;color:#d8dee9;margin:0;padding:28px;line-height:1.6}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:24px;color:#ebdbb2;border-bottom:2px solid #458588;padding-bottom:10px}
+h2{font-size:17px;color:#83a598;margin-top:28px}
+.badge{display:inline-block;padding:4px 12px;border-radius:6px;font-size:13px;font-weight:600;margin:4px 4px 4px 0}
+.g{background:#1d3b24;color:#a3be8c}.b{background:#3b1d1d;color:#f48771}.y{background:#3b3320;color:#fabd2f}
+table{width:100%%;border-collapse:collapse;margin:12px 0;font-size:14px}
+th,td{border:1px solid #3c3836;padding:8px 12px;text-align:left}
+th{background:#282828;color:#ebdbb2}
+td.good{color:#a3be8c}td.bad{color:#f48771}
+ul{list-style:none;padding:0}li{padding:3px 0;font-family:monospace;font-size:13px}
+li.ok{color:#a3be8c}li.bad{color:#f48771}
+.note{background:#1d2021;border-left:4px solid #d79921;padding:12px 16px;margin:16px 0;font-size:14px}
+.anchor{font-family:monospace;font-size:12px;color:#928374;margin-top:24px}
+</style></head><body><div class="wrap">
+<h1>§4S241 对抗判据审计 · Adversarial Criteria Audit</h1>
+<p>用户 18:23「继续」· 围墙内持续推进 · 承接 §4S240 实证质量审计的未验证边界</p>
+
+<div>
+<span class="badge g">ADVERSARIAL_CRITERIA_AUDITED</span>
+<span class="badge y">原判据绕过 4/4</span>
+<span class="badge g">严格判据检出 4/4</span>
+<span class="badge g">当前入口误杀 0</span>
+</div>
+
+<h2>一、发现：§4S240 判据可被诱饵 Call 绕过</h2>
+<p>§4S240 把「纯字面量自证」判为可疑的条件是 <code>literal_only and not calls</code>。
+只要在纯字面量 return 前塞一个诱饵 Call（结果不参与判断），非空 calls 就让自证跳过可疑、
+被误归为合法的 <code>LIVE_FUNCTION</code>。这意味着 §4S240「0 自证可疑」的结论
+是在一个<b>可绕过的判据</b>下得出的，可靠性存疑。</p>
+
+<table><tr><th>诱饵样本</th><th>原判据（§4S240）</th><th>严格判据（本轮）</th></tr><tr><td>dummy_call</td><td class='bad'>LIVE_FUNCTION</td><td class='good'>SELF_EVIDENCE_DECOY_SUSPECT</td></tr><tr><td>print_call</td><td class='bad'>LIVE_FUNCTION</td><td class='good'>SELF_EVIDENCE_DECOY_SUSPECT</td></tr><tr><td>unused_assign</td><td class='bad'>LIVE_FUNCTION</td><td class='good'>SELF_EVIDENCE_DECOY_SUSPECT</td></tr><tr><td>attribute_call</td><td class='bad'>LIVE_FUNCTION</td><td class='good'>SELF_EVIDENCE_DECOY_SUSPECT</td></tr></table>
+<p class="note">4 组诱饵：原判据 <b class="bad">BYPASS_REPRODUCED__STRICT_DETECTS</b>——全部误判为 LIVE_FUNCTION，漏洞真实；
+严格判据 <b class="good">4/4 全检出</b>——增强有效。</p>
+
+<h2>二、严格判据与正控</h2>
+<p>严格规则：<code>return 全字面量 AND 有 Call AND 无真实 I/O → SELF_EVIDENCE_DECOY_SUSPECT</code>（可疑，交人工）。
+正控必须不误杀：真读现场（含 I/O）判 LIVE_FIELD、纯函数回归（Call 结果参与 return）判 LIVE_FUNCTION。</p>
+<span class="badge g">STRICT_POSITIVE_CONTROLS_OK</span>
+
+<h2>三、当前入口重审：误杀 0</h2>
+<p>严格判据重审全部 83 个 live_regression 入口，诱饵可疑 <b>0</b>——
+说明增强不滥杀当前合法探针。诚实边界：只证结构分类误杀 0，不宣称任何探针语义有效（KB-RSI07）。</p>
+<span class="badge g">STRICT_REAUDIT_ZERO_FALSE_POSITIVE</span>
+
+<h2>四、纪律与验收</h2>
+<span class="badge g">ACA_NEGATIVE_DETECTED__CONTROLS_OK</span><span class="badge g">ACA_CONSISTENT</span><span class="badge g">ACA_ADVERSARIAL_CRITERIA_AUDIT_READY</span>
+<ul><li class='ok'>consistency — PASS</li><li class='ok'>bypass_reproduced — PASS</li><li class='ok'>positive_controls — PASS</li><li class='ok'>reaudit_zero_fp — PASS</li><li class='ok'>negative_injection — PASS</li><li class='ok'>foundation_zero_drift — PASS</li></ul>
+
+<div class="note">
+<b>严格诚实边界：</b>不改 §4S240 已落账的 <code>evidence_quality_audit.py</code> 一个字节
+（SHA <code>272d43a4</code> 恒定，已写入上一轮预注册 post + 账本，改它=篡改历史）。
+本轮只新增独立承接层 + 1 个 _LAZY 入口 + 专项测试。可疑只标记交人工，机器不下「探针有效/无效」能力结论。
+GATED 解锁 0 · 零出域 · 不自封 · 判定三值未动 · 删仓否决权完好。
+</div>
+
+<div class="anchor">预注册 prereg_adversarial_criteria_audit_20261201.json · digest 279d6d4e（实现前锁存，实现前后全等）· 侧车 sha256 全等</div>
+</div></body></html>

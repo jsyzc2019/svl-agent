@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>§4S254 Jason Liu Codex Control Model 机制借鉴</title>
+<style>
+:root{--bg:#0f1419;--card:#1a2129;--line:#2d3748;--txt:#e2e8f0;--mut:#a0aec0;--acc:#63b3ed;--ok:#68d391;--warn:#f6ad55;--red:#fc8181}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;padding:2rem 1rem}
+.wrap{max-width:1040px;margin:0 auto}h1{font-size:1.7rem;color:var(--acc);margin-bottom:.2rem}.sub{color:var(--mut);font-size:.9rem;margin-bottom:1.8rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.2rem 1.5rem;margin-bottom:1.1rem}
+h2{font-size:1.2rem;color:var(--acc);margin-top:0;border-bottom:1px solid var(--line);padding-bottom:.5rem}
+h3{font-size:1rem;color:var(--warn);margin:.9rem 0 .3rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem;margin:.7rem 0}th,td{border:1px solid var(--line);padding:.5rem .65rem;text-align:left;vertical-align:top}th{background:#232c36;color:var(--acc)}
+code{background:#232c36;padding:.1rem .35rem;border-radius:4px;font-size:.83rem;color:var(--warn)}
+.ok{color:var(--ok);font-weight:bold}.warn{color:var(--warn)}.pill{display:inline-block;padding:.15rem .6rem;border-radius:20px;font-size:.8rem;margin:.1rem}
+.pill-g{background:#1c4532;color:#9ae6b4}.pill-y{background:#4a3410;color:#fbd38d}
+ul{padding-left:1.3rem}li{margin:.3rem 0}.quote{border-left:3px solid var(--acc);padding-left:1rem;color:var(--mut);font-style:italic;margin:.8rem 0}
+small{color:var(--mut)}
+</style>
+</head>
+<body><div class="wrap">
+<h1>§4S254 · Jason Liu《Getting the most out of Codex》机制深度借鉴</h1>
+<div class="sub">一手 X 长文（@jxnlco，2026-05-20）· Goal-Verifier Loop 只读承接层 · 围墙内 · 零出域 · 判定三值未动</div>
+
+<div class="card">
+<h2>一、诚实边界（先说清不证明什么）</h2>
+<ul>
+<li><b>机制借鉴 ≠ 独立验证</b>：与原文机制同构（lineage_guard / KB-STRUCT02），不给原文方法或本仓背书。</li>
+<li>一手：X 直连反爬，经 fxtwitter 镜像取 <b>article.content 全文 109 块 / 12009 字节</b>逐段精读；二手转述仅交叉印证主题。</li>
+<li>只证<b>判定语义自洽 + 真实 prereg 完成线分布机械可复现</b>；不证任何工作流真有 verifier 在跑/真被人类裁定（存在≠有效性，KB-RSI07）。</li>
+<li>140 份 prereg 无显式 <code>accept</code> 字段是<b>发现项不是失败项</b>，不替用户补写。</li>
+<li>平台自报 views 561694 / likes 2832 按 KB-RSI07 折价。</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>二、原文四个可判定机制（实现级，非概念映射）</h2>
+<table>
+<tr><th>机制</th><th>原文硬锚点</th><th>本仓编译</th></tr>
+<tr><td><b>M1 goal+verifier</b></td><td>"Ambition matters, but without verification it's just a wish." 弱目标=<code>Implement the plan in this Markdown file</code>（无完成线）；强目标 tests pass</td><td><code>check_goal_finishline</code> 四维：verifier=none 或 run=no → <span class="pill pill-y">WISH_ONLY</span>；三要素齐 → <span class="pill pill-g">GOAL_DEFINED</span></td></tr>
+<tr><td><b>M2 steering/queuing</b></td><td>"Steering changes what Codex is doing <b>now</b>. Queuing changes what should happen <b>next</b>."</td><td><code>classify_instruction_channel</code> 双通道：同时 yes → <span class="pill pill-y">AMBIGUOUS_BOTH</span>；单 yes → STEER/QUEUE</td></tr>
+<tr><td><b>M3 draft-not-send</b></td><td>"draft a reply for me, <b>but do not send it</b>... <b>The human still decides</b> what gets sent."</td><td><code>check_draft_boundary</code>：external=yes+human=no → <span class="pill pill-y">AUTONOMY_OVERREACH</span>；draft=yes+external=no → DRAFT_HELD</td></tr>
+<tr><td><b>M4 thread automation</b></td><td>"Heartbeat-style recurring wake-up calls that <b>return to the same Codex thread</b>... with its running context."</td><td><code>check_automation_mode</code>：need_context=yes+return=no → <span class="pill pill-y">CONTEXT_LOST</span>；带 context 回线程 → THREAD_OK</td></tr>
+</table>
+<p class="quote">本仓哲学同构：用户"删仓否决权 / 最终裁定权在用户 / verdict 不进判定 / 不自封 L5"正是 "the human still decides what gets sent" 的本仓版本——原文是工作流建议，本仓编译成会拦的动作。</p>
+</div>
+
+<div class="card">
+<h2>三、真实缺口取证：愿望 vs 目标</h2>
+<p>把 M1 判据跑在真实 <code>prereg_*.json</code> 的 <code>accept</code> 字段（现场 142 份，含本轮新 prereg 后 143 份）：</p>
+<table>
+<tr><th>分类</th><th>判据</th><th>现场数量</th></tr>
+<tr><td>GOAL</td><td>accept 含机械 verifier 锚点（pytest/live_regression/SHA/零漂移/全绿/守恒…）</td><td class="ok">3（本轮前 2）</td></tr>
+<tr><td>WISH</td><td>纯自然语言完成声明，无机械锚点</td><td>0</td></tr>
+<tr><td>NO_ACCEPT</td><td>无 <code>accept</code> 字段</td><td class="warn">140</td></tr>
+</table>
+<p><b>发现</b>：绝大多数 prereg 把完成判据写在 <code>accept</code> 之外，不是缺完成线，而是完成判据未结构化为单一可扫描字段。本承接层只做机械可复现的扫描，不判定哪个对。</p>
+<p><b>动态守恒</b>：扫描总数从 142→143 是因本轮新 prereg 自身被正确识别为第 3 个 GOAL——<b>不是漂移</b>。判据用"三分类之和==目录实际数 + 已知 GOAL 存在即检查"，append-only 增长自动吸收；若用硬编码快照又会像 §4S253 的 EKF 那样 self-bite，本轮从设计规避。</p>
+</div>
+
+<div class="card">
+<h2>四、验收结果</h2>
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>gvl 专项</td><td class="ok">37 passed</td></tr>
+<tr><td>全量 pytest</td><td class="ok">exit 0，100% 无失败（原 2845 + 37 专项）</td></tr>
+<tr><td>falsifiable_value</td><td class="ok">GVL_VALUE_CONFIRMED</td></tr>
+<tr><td>negative_injection</td><td class="ok">GVL_NEGATIVE_DETECTED__POSITIVE_OK（越权/混淆/无验证愿望/上下文丢失+literal flag 全检出）</td></tr>
+<tr><td>positive_control</td><td class="ok">GVL_POSITIVE_OK（七类正当样本不误报）</td></tr>
+<tr><td>live_regression</td><td class="ok">GVL_GREEN 6/6</td></tr>
+<tr><td>selfcheck</td><td class="ok">LIVE_SELFCHECK_GREEN total 89→90 / no_contract 33→34 / viol 0</td></tr>
+<tr><td>盲区</td><td class="ok">87/87/87 → 88/88/88，unregistered=() ghost=()</td></tr>
+<tr><td>冻结 8 件</td><td class="ok">零漂移</td></tr>
+<tr><td>token 扫描</td><td class="ok">0 命中（负向注入假 PAT 可检出）</td></tr>
+<tr><td>预注册</td><td class="ok">pre digest <code>6fd1a297…</code> 回填前后全等</td></tr>
+<tr><td>判定态</td><td class="ok">GAP_INCONCLUSIVE / consumed=False / is_gate=False / Ambient=0 未动</td></tr>
+<tr><td>出域</td><td class="ok">零出域，未推送 GitHub</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>五、价值递减的诚实评估</h2>
+<p>若本承接层不改变任何具体决策，边际价值接近"无增量加层"。它实际改变的是让三件事<b>可见且可拦</b>：</p>
+<ul>
+<li>让"愿望 vs 目标"可分：完成声明无机械 verifier 现在有机器标签，不靠人读。</li>
+<li>让"通道混淆"可拦："改现在"与"改下一步"混成一句时有 flag，而非静默执行。</li>
+<li>让"越权外发"可拦：无人类裁定即外发有机器码 <code>AUTONOMY_OVERREACH</code>。</li>
+</ul>
+<p>它<b>不自动修复</b>任何一项——补完成线、真加 verifier、改成人类裁定都需另行授权。终局裁定权在用户，不在 agent。</p>
+</div>
+
+<small>本页为展示层，HTML 在 GitHub 不渲染源码；对应 MD 版与 SESSION_HANDOFF.md 账本记录为准。用户删仓否决权全程完好，可随时一键删仓。</small>
+</div></body></html>

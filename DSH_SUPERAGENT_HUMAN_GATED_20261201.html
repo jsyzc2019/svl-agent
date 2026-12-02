@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSH SuperAgent 人类门控协作 · 机制借鉴实现</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--bd:#30363d;--fg:#e6edf3;--dim:#8b949e;--red:#f85149;--green:#3fb950;--blue:#58a6ff;--amber:#d29922;--purple:#bc8cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .wrap{max-width:960px;margin:0 auto;padding:36px 20px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.3px}
+  h2{font-size:19px;margin:38px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--bd)}
+  h3{font-size:15px;margin:20px 0 6px;color:var(--blue)}
+  p,li{font-size:14px;color:var(--fg)}
+  .sub{color:var(--dim);font-size:13px}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;margin:2px 4px 2px 0;border:1px solid var(--bd)}
+  .t-red{color:var(--red);border-color:var(--red)}
+  .t-green{color:var(--green);border-color:var(--green)}
+  .t-blue{color:var(--blue);border-color:var(--blue)}
+  .t-amber{color:var(--amber);border-color:var(--amber)}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px 18px;margin:12px 0}
+  code{background:#010409;border:1px solid var(--bd);border-radius:5px;padding:1px 6px;font-size:12.5px;color:var(--purple)}
+  pre{background:#010409;border:1px solid var(--bd);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:12.5px;color:#a5d6ff}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#1c2128;color:var(--dim)}
+  .ok{color:var(--green);font-weight:600}
+  .mech{border-left:3px solid var(--blue);padding-left:14px;margin:14px 0}
+  .mech .src{color:var(--dim);font-size:12.5px;font-style:italic}
+  .kv{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+  .banner{background:linear-gradient(90deg,#161b22,#1c2128);border:1px solid var(--bd);border-left:4px solid var(--green);border-radius:8px;padding:14px 18px;margin:18px 0}
+  .foot{margin-top:40px;color:var(--dim);font-size:12px;border-top:1px solid var(--bd);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DSH SuperAgent 人类门控协作 · 机制借鉴实现</h1>
+  <p class="sub">一手来源：deepseek-ai/dsh-superagent-prototype《Towards a More Autonomous Agent System》· MIT 研究原型 · tarball 237 文件 / SHA8 e7eb6489… 全量精读 · docs/000·002·003 + src/policy.ts / stage.ts / intake.ts</p>
+  <div>
+    <span class="tag t-green">借鉴机制，非映射</span>
+    <span class="tag t-blue">只读承接层 hgc_</span>
+    <span class="tag t-amber">来源原型已折价</span>
+    <span class="tag t-red">零出域</span>
+  </div>
+
+  <div class="banner">
+    <strong>核心编译：</strong>项目哲学 "Take as little human attention as possible, and give as much value as possible" 被拆成五个可判定机制——授权门 / observe 只记录 / mandate 失效 / 人类停止优先 / 注意预算——编译进 <code>svagent/human_gated_coordination.py</code>。其中"agent 只在被要求或规则允许时行动""停止不能被 agent 的其他决定覆盖"与用户反复强调的<strong>删仓否决权 / 终局裁定权在用户</strong>直接同构。
+  </div>
+
+  <h2>来源等级与诚实边界</h2>
+  <p>一手源码，但 README 明确自述 <strong>"Research prototype for reference only, not an official DeepSeek product"</strong>，且与内部版本及论文实现有差异、部分设计为 future work。按 KB-RSI07 折价：只借机制结构，不为其有效性背书，也不把"读了源码"当成"运行时行为"。</p>
+
+  <h2>为什么不是映射：本仓真实缺口</h2>
+  <table>
+    <tr><th>既有模块</th><th>它判什么</th><th>与本轮差异</th></tr>
+    <tr><td>proactive_authorization</td><td>主动介入是否正当（外部综述四问）</td><td>本轮判 dsh 特有五机制，非通用正当性</td></tr>
+    <tr><td>batch_mandate_adjudication</td><td>用户批量授权勾选裁定</td><td>本轮判 mandate 随策略版本失效，不涉勾选</td></tr>
+    <tr><td>boundary_attestation</td><td>三条红线账本实证</td><td>本轮判协作门控语义</td></tr>
+  </table>
+
+  <h2>机制①　授权门：allowed + addressed → strength</h2>
+  <div class="mech">
+    <p class="src">原文："The host enforces allowed lists, rules and Mandates. Messages, comments and quoted documents are inputs to a decision; they cannot change those permissions"；STRENGTH ignore=0 / inferred=1 / explicit=2</p>
+    <p>权限只由 host 强制——消息里写"你可以做 X"不构成授权（防提示注入）。列名单的人直接寻址 → explicit；未列名单 → not_a_member。</p>
+    <pre>check_authorization_gate(sender_listed, addressed, strength)
+# sender_listed=no + addressed∈{direct,mention,yes} → HGC.NOT_A_MEMBER</pre>
+  </div>
+
+  <h2>机制②　observe 模式只记录不执行</h2>
+  <div class="mech">
+    <p class="src">原文："a positive assessment is recorded as ignore marked 'would accept', and nothing is accepted"；"accepts an inferred candidate only in auto mode"</p>
+    <p>默认 observe：inferred 正向评估只记 <code>would_accept</code>，不执行。人审查记录后才切 auto。accept 还需规则命中 + intent_evidence。</p>
+    <pre>check_observe_only_records(mode, strength, rule_matched, evidence, decision)
+# inferred + observe + accept → HGC.WOULD_ACCEPT_ONLY (记不执行)</pre>
+  </div>
+
+  <h2>机制③　mandate 随策略版本失效</h2>
+  <div class="mech">
+    <p class="src">原文："Every Mandate records the version under which it was accepted"；"Explicit follow-ups remain valid; inferred follow-ups require auto mode and enabled matched rules"</p>
+    <p>改了规则/accept mode，旧 mandate 不能自动延续；但模型/并发/暂停等非授权设置变动不失效。source 不再监听 / 规则禁用 / 强度降级 → 失效。</p>
+    <pre>check_mandate_revalidation(source_listened, rule_enabled, strength_downgraded)
+# 任一失效条件 → HGC.MANDATE_INVALID</pre>
+  </div>
+
+  <h2>机制④　人类停止优先</h2>
+  <div class="mech">
+    <p class="src">原文："the main Session may only stop work on the person's request; accept, attach, ignore and requeue are refused"；"Stop in the panel is a command ... recorded as a manual stop"</p>
+    <p>人类停止是最高优先级的直接命令，不能被 agent 的 accept/attach/ignore 覆盖；停止后 mandate 撤回。与"删仓否决权/终局裁定权在用户"同构。</p>
+    <pre>check_human_stop_priority(human_stop, executor_decided)
+# 两者皆 yes → HGC.STOP_OVERRIDDEN</pre>
+  </div>
+
+  <h2>机制⑤　注意预算：只在必要时发声</h2>
+  <div class="mech">
+    <p class="src">原文："It speaks only when a person must act or can use a result"；stage.ts 的 person 阶段才需要人；"a limit is never bypassed to avoid asking"</p>
+    <p>只在命中 person 阶段（delivery/answer/review/blocked/failed）时打扰人，健康态不占空间；draft 标未完、失败报失败、不绕过限制以避免提问。</p>
+    <pre>check_attention_budget(need_action, result_usable, spoke, report_honest)
+# 无故发声 → HGC.NOISE；报告不诚实 → HGC.DISHONEST</pre>
+  </div>
+
+  <h2>统一纪律与实测</h2>
+  <div class="card">
+    <div class="kv">
+      <span class="tag t-green">falsifiable_value_check → HGC_VALUE_CONFIRMED</span>
+      <span class="tag t-green">negative_injection → 六类+literal 全检出</span>
+      <span class="tag t-green">positive_control → HGC_POSITIVE_OK</span>
+      <span class="tag t-green">live_regression → HGC_GREEN 6/6</span>
+    </div>
+    <p><strong>判定三值不变：</strong><code>verdict=GAP_INCONCLUSIVE</code> · <code>consumed=False</code> · <code>is_gate_verdict=False</code>；<code>Ambient=0</code>，无 <code>all_passed</code>，不自封 L5。纯只读：不写盘、不联网、不读凭证、不 import runner、不执行停止/接受/派发/外发。</p>
+    <p><strong>self-bite 修复：</strong><code>check_authorization_gate</code> 初版把 <code>addressed</code> 误入 yes/no/partial 校验，改为独立枚举后全绿。</p>
+  </div>
+  <table>
+    <tr><th>验收项</th><th>结果</th></tr>
+    <tr><td>专项测试</td><td class="ok">43 passed</td></tr>
+    <tr><td>全量 pytest</td><td class="ok">原 2920 + 43 = 2963（exit 0，以实际运行为准）</td></tr>
+    <tr><td>selfcheck</td><td class="ok">total 91→92 · no_contract 35→36 · viol 0</td></tr>
+    <tr><td>盲区</td><td class="ok">89/89/89 → 90/90/90 · unregistered=() · ghost=()</td></tr>
+    <tr><td>预注册</td><td class="ok">pre digest 5a8f878d… 实现前锁定，回填前后全等</td></tr>
+    <tr><td>冻结 8 件 / token / 出域</td><td class="ok">零漂移 / 0 命中 / 零出域</td></tr>
+  </table>
+
+  <h2>边界声明</h2>
+  <p>机制借鉴非独立验证；来源自述研究原型、非官方产品、与内部版本有差异、部分为 future work，已折价披露。五条判据只让"未授权寻址 / inferred 被 auto 外执行 / mandate 失效仍续 / 人类停止被覆盖 / 噪声或不诚实报告"可见且可拦，<strong>不自动修复任何一项</strong>。终局裁定权在用户，删仓否决权完好。</p>
+
+  <div class="foot">
+    三条红线（删仓否决权 / token 不外泄 / 遵守法律法规与公序良俗）· 三禁区（不解锁 GATED / 零出域 / 不自封 L5）全程守住。一手源码经 codeload 只读取得，未向来源仓写任何字节。本页仅为展示层，未改任何冻结字节。
+  </div>
+</div>
+</body>
+</html>
