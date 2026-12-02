@@ -1,0 +1,30 @@
+name: TEMP recursion probe
+on:
+  workflow_dispatch:
+    inputs:
+      depth:
+        required: false
+        default: '1'
+permissions:
+  actions: write
+  contents: read
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - name: recurse
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPTH: ${{ github.event.inputs.depth }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "PROBE_DEPTH=$DEPTH ACTOR=$ACTOR"
+          D=$DEPTH
+          if [ "$D" = "1" ] || [ "$D" = "2" ]; then
+            ND=$((D+1))
+            WID=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/jsyzc2019/svl-agent/actions/workflows | python3 -c "import sys,json;d=json.load(sys.stdin);print([w['id'] for w in d['workflows'] if w['name']=='TEMP recursion probe'][0])")
+            code=$(curl -sS -o /tmp/r -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/jsyzc2019/svl-agent/actions/workflows/$WID/dispatches -d "{\"ref\":\"main\",\"inputs\":{\"depth\":\"$ND\"}}")
+            echo "PROBE_NEXT depth=$ND HTTP=$code"
+          else
+            echo "PROBE_STOP at depth=$D"
+          fi
