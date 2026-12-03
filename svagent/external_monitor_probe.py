@@ -32,6 +32,8 @@ def _boundary_fields() -> dict:
         "consumed": False,
         "is_gate_verdict": False,
         "ambient_still_zero": True,
+        "enters_verdict": False,
+        "never_self_declare_L5": True,
     }
 
 

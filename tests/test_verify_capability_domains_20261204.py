@@ -90,3 +90,40 @@ def test_ranking_is_descending():
     ranking = sorted([(d["domain"], d["total"]) for d in ds], key=lambda x: -x[1])
     vals = [t for _, t in ranking]
     assert vals == sorted(vals, reverse=True)
+
+
+def test_v1_legacy_code_bracket_writing_not_false_low():
+    # P4自纠:老探针用 ["code"] == _A[...] 判定式,旧正则漏匹配致 V1=1 误报;
+    # evaluation_rigor 有 8+ 红绿对,修正后应 V1=2。
+    r = v._score_probe("evaluation_rigor")
+    assert r["V1"] == 2
+
+
+def test_v1_ok_boolean_assignment_is_boundary_case():
+    # truthfulness_boundary/llm_capability 的红绿对是 "ok": match 布尔字段赋值
+    # (非 == 比较式),评估器 V1 正则不覆盖此类写法,判 V1=1。
+    # 这是判据口径边界而非探针缺陷:不自欺地扩大正则(会把普通 ok 字段放水),
+    # 如实记录为已知边界,待独立评估口径时再定夺。
+    for m in ("truthfulness_boundary", "llm_capability"):
+        r = v._score_probe(m)
+        assert r["V1"] == 1, (m, r["evidence"]["V1"])
+        assert ("红绿对不足" in r["evidence"]["V1"][0]
+                or "缺可证伪红绿对" in r["evidence"]["V1"][0])
+
+
+def test_v1_real_no_falsifiability_still_detected():
+    # 反向用例(检查手段可证伪):构造一个无 selfcheck/无红绿对的临时源码,
+    # 评估器仍须给 V1=0——扩展正则不能以"全仓都满分"削弱检出能力。
+    import tempfile
+    from pathlib import Path as _P
+    src = '"""无判定式占位探针"""\nX = 1\n'
+    with tempfile.TemporaryDirectory() as d:
+        p = _P(d) / "fake_probe.py"
+        p.write_text(src, encoding="utf-8")
+        orig = v._probe_path
+        v._probe_path = lambda m: str(p)
+        try:
+            r = v._score_probe("fake")
+            assert r["V1"] == 0
+        finally:
+            v._probe_path = orig

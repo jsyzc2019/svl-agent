@@ -24,6 +24,10 @@ _BOUNDARY = {
     "ambient_still_zero": True,
     "consumed": False,
     "is_gate_verdict": False,
+    # P3(2026-12-04,prereg_p3_boundary_six_keys):与P1六字段口径统一。
+    # 语义仍为"若k在obj则校验值"(缺键不报),不强制61个无边界入口声明六键。
+    "enters_verdict": False,
+    "never_self_declare_L5": True,
 }
 _SEVERITY = {"PASS": 0, "NO_CONTRACT": 0, "TIMEOUT": 1, "BAD_RETURN": 2, "ERROR": 3, "BOUNDARY_VIOLATION": 4}
 

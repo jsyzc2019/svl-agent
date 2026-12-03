@@ -254,3 +254,32 @@ def test_registry_has_15_new_keys():
         assert k in reg, k
         assert reg[k] == ("svagent." + m, "live_regression"), k
         assert callable(getattr(svagent, k)), k  # 惰性加载可解析
+
+
+# --- P3 地基六字段口径(2026-12-04, prereg_p3_boundary_six_keys_20261204) ---
+def test_p3_boundary_is_six_keys():
+    from svagent.mechanism_selfcheck import _BOUNDARY
+    assert _BOUNDARY == {
+        "verdict_unchanged": True, "ambient_still_zero": True,
+        "consumed": False, "is_gate_verdict": False,
+        "enters_verdict": False, "never_self_declare_L5": True,
+    }
+
+
+def test_p3_enters_verdict_true_detected():
+    v = []
+    ok = _check_boundaries({"enters_verdict": True}, v, "fake")
+    assert ok is False and any("enters_verdict" in x for x in v)
+
+
+def test_p3_never_self_declare_l5_false_detected():
+    v = []
+    ok = _check_boundaries({"never_self_declare_L5": False}, v, "fake")
+    assert ok is False and any("never_self_declare_L5" in x for x in v)
+
+
+def test_p3_absent_two_keys_not_false_positive():
+    # 反向:61个入口不含边界字段,缺键不应误报
+    v = []
+    ok = _check_boundaries({"some_field": 1}, v, "fake")
+    assert ok is True and v == []

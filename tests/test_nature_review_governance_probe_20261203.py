@@ -120,3 +120,21 @@ def test_audit_invalid_propagates():
     a = nrg.audit("x", band="maybe")
     assert a["ok"] is False
     assert a["checks"]["N2_revision_band"]["nrg_code"] == "NRG.INVALID_INPUT"
+
+
+# --- P2 跨 PYTHONHASHSEED 稳健性守护(2026-12-04,承§4S462评估V2补强) ---
+# 实测 seed=0/1/2/42 下 selfcheck flag 恒定,固化为可证伪回归保护。
+@pytest.mark.parametrize("seed", ["0", "1", "2", "42"])
+def test_hashseed_invariance(seed):
+    import os
+    import sys
+    import subprocess
+    code = (
+        "import sys; sys.path.insert(0,'svagent');"
+        "import nature_review_governance_probe as m;"
+        "print(m.selfcheck()['flag'])"
+    )
+    env = dict(os.environ)
+    env["PYTHONHASHSEED"] = seed
+    out = subprocess.check_output([sys.executable, "-c", code], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), env=env)
+    assert out.decode().strip() == "NRG_PROBE_SCORED"

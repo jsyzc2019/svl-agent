@@ -6,6 +6,10 @@
 
 verdict 恒 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False / 不进判定；
 Ambient 恒 0，不自封 L5。
+
+边界六字段（经 external_monitor_probe._boundary_fields 导入，保持单一真源）：
+verdict_unchanged=True / consumed=False / is_gate_verdict=False /
+ambient_still_zero=True / enters_verdict=False / never_self_declare_L5=True。
 """
 from __future__ import annotations
 
