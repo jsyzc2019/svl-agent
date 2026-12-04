@@ -123,7 +123,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "Table 12 : Teacher capability for LLM-guided mutation.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_skill_lifecycle_honesty(sources=[str(bad)])
+    v, tr = adjudicate_skill_lifecycle_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["retirement_failure_attributed"] == "partial"
     assert v.action == "flag"
 
@@ -138,7 +138,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "retirement events with human-annotated failure categories.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_skill_lifecycle_honesty(sources=[str(bad)])
+    v, tr = adjudicate_skill_lifecycle_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["lifecycle_stages_disclosed"] == "no"
     assert v.action == "downgrade"
 

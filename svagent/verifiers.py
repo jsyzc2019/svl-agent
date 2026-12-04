@@ -55,8 +55,11 @@ def claim_reference_valid(draft: Draft, spec: GroundTruth) -> list[Diagnostic]:
 
 
 def concrete_grounded(draft: Draft, spec: GroundTruth) -> list[Diagnostic]:
-    """细节级核对：编得越具体，越难拿不出原文凭证。"""
-    grounded = spec.grounded_text()
+    """细节级核对：编得越具体，越难拿不出原文凭证。
+
+    修复(P0-1/审计 C-01)：按当前句子的 claim_ids 做引用级接地，只允许使用
+    该句引用的 claim 的文本/anchor，禁止跨 claim 借用全局池的细节。
+    """
     diags: list[Diagnostic] = []
     for stage, sentences in draft.chapters.items():
         for index, sentence in enumerate(sentences):
@@ -70,6 +73,8 @@ def concrete_grounded(draft: Draft, spec: GroundTruth) -> list[Diagnostic]:
                     "出现具体标记但没有任何素材凭证",
                 ))
                 continue
+            # 引用级接地：只看该句引用的 claim，不再用全局 grounded_text()
+            grounded = spec.grounded_text_for(sentence.claim_ids)
             leaked = [m for m in markers if m not in grounded]
             if leaked:
                 diags.append(Diagnostic(

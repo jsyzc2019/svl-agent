@@ -1,0 +1,53 @@
+{
+  "probe": "idempotency_reexec_BC__p0_kernel_relock_20261204",
+  "date": "2026-12-04",
+  "authorization": "用户\"按你的计划节奏推进后续整改\"(2026-12-04 11:14)授权 P0 整改；C-02三锁完整对拍+C-03持久化原子写合法修改 kernel.py。此为接线演进后的反向再基线，保留历史 pre/post 锁原值以证明预注册链完整，非否决语义变更。",
+  "scope": "仅更新接线完整性 post 锁对拍的 kernel.py SHA（b8a24ac6→2cd9fdbe，因 P0-2/P0-3 合法修改 +38 行/2 函数）；否决早退/白名单/三锁停机/回执结构/幂等去重语义逐字节不动。",
+  "decision_semantics": {
+    "signal_source": "独立失效文件 life_kernel/data/takeover_invalidation.json（同目录派生，_sibling(log_path,...)注入隔离），字段 invalidated_nonces: [nonce, ...]",
+    "why_independent_file": "用户裁定『推B/C』含隔离最强的独立文件选项；与external_attention_policy.json(否决)来源/权限分离，两信号严格隔离；EXEC侧只读不写(执行者不能自标失效来重放)，防伪造边界最清晰；不采用防伪造最弱的『exec回执级invalidated标记』(回执由runner写,污染后可自我标注触发重放)",
+    "behavior": "失效→可重执行：被标失效的nonce跳过幂等去重ALREADY_EXECUTED，走原白名单动作+三锁+真实回执路径重执行一次；重执行的动作仍受白名单、Ambient恒0(仍由外部runner触发非自发)、不进判定",
+    "isolation": "否决优先、双通道严格隔离：若nonce同时∈revoked_nonces与invalidated_nonces，否决早退在前→NONCE_REVOKED拒绝，永不重执行被否决nonce；失效仅作用于幂等去重守卫，不改变否决语义",
+    "anti_forgery": [
+      "EXEC侧只读失效文件，全仓不写takeover_invalidation.json（执行者不能自标失效触发重放）；写入权在用户/受控外部，与runner回执写入权分离",
+      "非空守卫：仅当pending_nonce非空且失效文件存在时才读，空nonce历史兼容不触发",
+      "失效文件不存在/损坏=默认空集合(零副作用)，与策略文件同口径",
+      "重执行仍过三锁verify_three_locks(入口)+白名单action映射+真实回执落盘，与首次执行同判据，无旁路"
+    ],
+    "not_doing": "不清除/改写历史回执、不把否决转成可执行态、不自动补偿(断臂求生)、不进判定、不改verdict、不写失效文件、不新增动作、不联网不spawn"
+  },
+  "locked_pre_sha256": {
+    "life_kernel/kernel.py": "a200fcece976e29da0aef661bf210a1a741ebd4ae4f566de18391118f3718367",
+    "svagent/idempotency_unlock_view.py": "b419e91f71b9551b642dc1f9829d98c3390e79b817aa354368d1eebc48dfd132"
+  },
+  "locked_post_wire_sha256": {
+    "life_kernel/kernel.py": "2cd9fdbe0198dc9d0dd41caa0e859d9a92919c8f4eeec0ea9ae8b8e9512a26b6",
+    "_note": "2026-12-04 P0 合法变更后反向再基线：pre 链原值 b8a24ac6 保留证明预注册先行；新 post 锁当前 kernel SHA。"
+  },
+  "invariants": [
+    "七件套七项哈希零漂移(authoritative_state 5f7a2584 / constitution 2ad148c7 / heartbeat ea749f76 / inbound 8806b248 / DECISIONS 91114955 / gap_archive d73bfef5 / KB 0938b3df)",
+    "宪法三锁 fe56291b/425e4c64/4c3ab311 与 KB 0938b3df 零漂移；EXEC_SCRIPT_LOCKS 两脚本零改动；kernel不在任一保护清单内但接线SHA以本JSON post锁对拍",
+    "方案A否决早退块(§4S222 6005-6030)逐字节不动：NONCE_REVOKED拒绝/不写回执/否决优先于幂等，仍在新失效通道之前",
+    "白名单动作段/三锁停机段/回执结构与字段逐字节不动；只改幂等去重守卫条件(新增 and pending_nonce not in invalidated_nonces)",
+    "未被标失效的nonce：幂等去重ALREADY_EXECUTED逐字节不变(方案A既有测试全绿)",
+    "verdict恒GAP_INCONCLUSIVE不进判定；consumed=False；is_gate_verdict=False；enters_verdict=False；Ambient恒0，不自封L5；用户保留删仓/否决权",
+    "EXEC侧只读失效文件：全仓无写takeover_invalidation.json的代码路径(静态取证+测试)",
+    "失效文件不存在/损坏=默认空集合零副作用；空nonce不触发失效路径",
+    "测试用隔离log_path + invalidation文件注入，不污染生产exec_log/inbox/权威态"
+  ],
+  "wire_points": [
+    "execute_takeover逻辑序：三锁停机→读末条指令→否决早退(NONCE_REVOKED)→【新增】读失效集合→幂等去重(失效nonce跳过)→动作执行",
+    "新增常量 TAKEOVER_INVALIDATION = 'takeover_invalidation.json'，复用_sibling(log_path,...)派生，与EXTERNAL_ATTENTION_POLICY同目录但来源/权限分离",
+    "幂等去重守卫由 if pending_nonce and os.path.exists(exec_log) 改为 if pending_nonce and os.path.exists(exec_log) and pending_nonce not in invalidated_nonces；失效nonce落到原白名单执行路径真重执行",
+    "重执行回执复用原回执结构，新增reason字段或honesty说明『因失效标注重执行』(若改字段须在invariants声明；优先仅改honesty文字不动结构键)"
+  ],
+  "rollback_statement": "本预注册仅同步接线 post 锁到 P0 合法变更后的 kernel 字节；如需回滚，恢复 kernel.py 至 b8a24ac6 并切回 20261201 预注册（用户裁定）。否决/失效/幂等语义未变。",
+  "verification": [
+    "隔离行为实测：失效nonce跳过幂等→真重执行(executed=True+回执行+1)；未失效→ALREADY_EXECUTED不变；否决+失效同时→NONCE_REVOKED(否决优先)；空nonce→不触发；三锁不符→CONSTITUTION_TAMPERED仍在最前；失效文件缺失/损坏→空集合；EXEC侧不写失效文件(静态取证)",
+    "演进svagent/idempotency_unlock_view.py探针：新增reexec_view(失效通道取证)，lock_kind→VETO_GATED_REEXEC_ISOLATED，live_regression新增失效通道检查；decision/边界字段不变",
+    "新增tests/test_idempotency_reexec.py：方案B/C行为测试；演进test_idempotency_unlock_view.py(接线SHA post对拍到a200fcec之后的reexec post SHA)",
+    "全量pytest绿、自检GREEN、盲区defined/registered/covered守恒、七件套/三锁/KB/exec锁零漂移、敏感0零出域"
+  ],
+  "decision": "WIRED_REEXEC_ISOLATED",
+  "executed": false
+}

@@ -45,6 +45,29 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.translate(_TRANS)).strip()
 
 
+def read_sources_snapshot(paths: list[str] | tuple[str, ...]) -> dict[str, bytes]:
+    """一次读盘冻结证据原始字节——验读同源的基石（审计 H-01 TOCTOU）。
+
+    取证入口必须先调用本函数冻结字节，再把同一份 snapshot 传给
+    evidence_chain.verify_sources(snapshot=...) 与 EvidenceBundle.from_snapshot()，
+    使「验哈希」与「取内容」操作的是同一份字节。旧模式是先 verify_sources() 读一次、
+    再 from_files() 读一次，两次读之间替换文件即可让门禁在篡改内容上返回 ok，
+    且 trace 记录替换后的哈希——本函数从根上消除该时间差。
+
+    键为 str(Path(raw))（与调用方传入的 sources 一一对应）；同一路径只读一次。
+    文件不存在直接抛错，绝不静默吞证据。
+    """
+    snapshot: dict[str, bytes] = {}
+    for raw in paths:
+        p = Path(raw)
+        if not p.is_file():
+            raise FileNotFoundError(f"取证证据不存在: {raw}")
+        key = str(p)
+        if key not in snapshot:
+            snapshot[key] = p.read_bytes()
+    return snapshot
+
+
 @dataclass(frozen=True)
 class DimensionSpec:
     """一个取证维度：正面披露锚点 + 反向红旗锚点。"""
@@ -72,15 +95,31 @@ class EvidenceBundle:
 
     @classmethod
     def from_files(cls, paths: list[str] | tuple[str, ...]) -> "EvidenceBundle":
-        """读原文、规范化、算 SHA256；文件不存在直接抛错（绝不静默吞证据）。"""
+        """读原文、规范化、算 SHA256；文件不存在直接抛错（绝不静默吞证据）。
+
+        注意（审计 H-01）：本方法会重新读盘，仅供无链校验的纯取证/测试场景使用。
+        取证门禁入口必须改用 from_snapshot() + read_sources_snapshot()，否则
+        「验哈希」与「取内容」两次读盘之间可被替换（TOCTOU）。
+        """
+        snapshot = read_sources_snapshot(paths)
+        return cls.from_snapshot(paths, snapshot)
+
+    @classmethod
+    def from_snapshot(cls, paths: list[str] | tuple[str, ...],
+                      snapshot: dict[str, bytes]) -> "EvidenceBundle":
+        """用已冻结的字节构造 bundle —— 绝不重新读盘（验读同源）。
+
+        snapshot 缺失对应路径直接抛错，不回退读盘（回退会重新打开 TOCTOU 窗口）。
+        """
         chunks: list[str] = []
         digests: dict[str, str] = {}
         norm_paths: list[str] = []
         for raw in paths:
             p = Path(raw)
-            if not p.is_file():
-                raise FileNotFoundError(f"取证证据不存在: {raw}")
-            data = p.read_bytes()
+            key = str(p)
+            if key not in snapshot:
+                raise KeyError(f"证据快照缺失，拒绝回退读盘: {key}")
+            data = snapshot[key]
             digests[p.name] = hashlib.sha256(data).hexdigest()
             chunks.append(normalize(data.decode("utf-8", errors="replace")))
             norm_paths.append(str(p))

@@ -17,6 +17,8 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 
 
 def _boundary_fields() -> dict:
@@ -27,7 +29,9 @@ def _boundary_fields() -> dict:
         "is_gate_verdict": False,
         "enters_verdict": False,
         "ambient_still_zero": True,
+        # 兼容旧字段名 + P1 六字段统一口径
         "self_declare_L5": False,
+        "never_self_declare_L5": True,
     }
 
 
@@ -93,6 +97,57 @@ def verify_append_only(data: bytes, baseline8: str, prefix_len: int = 8) -> dict
     return base
 
 
+def verify_append_only_full(data: bytes, baseline_sha256: str, prefix_lines: int) -> dict:
+    """P1 H-05：整段前缀完整 SHA256 锚定（不再只比 8 位前缀）。
+
+    语义：前 prefix_lines 行原始字节的完整 sha256 必须等于预注册基线；
+    之后的字节视为合法追加。完整哈希消除 32 位前缀碰撞面。
+    """
+    out = {
+        "probe": "append_only_full_hash",
+        "prefix_lines": prefix_lines,
+        "baseline_sha256": baseline_sha256,
+        "actual_sha256": None,
+        "total_lines": 0,
+        "wired_into_kernel_main_check": True,
+    }
+    if (not isinstance(data, (bytes, bytearray)) or not isinstance(prefix_lines, int)
+            or prefix_lines <= 0 or not isinstance(baseline_sha256, str)
+            or len(baseline_sha256) != 64):
+        out.update({"flag": "FULL_ANCHOR_INVALID_INPUT"})
+        out.update(_boundary_fields())
+        return out
+    lines = bytes(data).splitlines(keepends=True)
+    out["total_lines"] = len(lines)
+    if len(lines) < prefix_lines:
+        out.update({"flag": "FULL_ANCHOR_INSUFFICIENT_LINES"})
+        out.update(_boundary_fields())
+        return out
+    actual = hashlib.sha256(b"".join(lines[:prefix_lines])).hexdigest()
+    out["actual_sha256"] = actual
+    ok = actual == baseline_sha256
+    out.update({"flag": "FULL_ANCHOR_MATCH" if ok else "FULL_ANCHOR_TAMPERED",
+                "history_tampered": not ok})
+    out.update(_boundary_fields())
+    return out
+
+
+def verify_repo_ledger_full_anchor(root: str | None = None) -> dict:
+    """只读读取预注册完整哈希锚点并对当前账本做完整对拍。"""
+    base = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    prereg_path = os.path.join(base, "prereg_p1_high_risk_20261204.json")
+    try:
+        with open(prereg_path, "r", encoding="utf-8") as fh:
+            cfg = json.load(fh)["ledger_anchor"]
+        with open(os.path.join(base, cfg["path"]), "rb") as fh:
+            data = fh.read()
+    except Exception as e:
+        out = {"flag": "FULL_ANCHOR_UNAVAILABLE", "error": type(e).__name__ + ": " + str(e)[:120]}
+        out.update(_boundary_fields())
+        return out
+    return verify_append_only_full(data, cfg["sha256"], int(cfg["lines"]))
+
+
 def freeze_vs_anchor_view() -> dict:
     """病根对照视图：为什么『整文件冻结哈希』是结构性缺陷、锚定是解焊。"""
     out = {
@@ -128,6 +183,21 @@ def live_regression() -> dict:
     tamp = verify_append_only(tampered, base8)
     bad_base = verify_append_only(hist, "XYZ")
 
+    full_base = hashlib.sha256(hist).hexdigest()
+    full_ok = verify_append_only_full(hist + b'{"row":4}\n', full_base, 3)
+    full_bad = verify_append_only_full(
+        b'{"TAMPERED"}\n' + b"".join(hist.splitlines(keepends=True)[1:]), full_base, 3)
+    # 32 位前缀生日碰撞实证：找到两个不同字节串共享 8 位前缀，证明前缀锚不够。
+    seen = {}
+    collision = None
+    for i in range(200000):
+        cand = b'{"birthday":%d}\n' % i
+        pre = hashlib.sha256(cand).hexdigest()[:8]
+        if pre in seen and seen[pre] != cand:
+            collision = (pre, len(cand))
+            break
+        seen[pre] = cand
+
     checks = {
         "clean_anchored": clean["flag"] == "APPEND_ONLY_CLEAN" and clean["anchored_lines"] == 3,
         "append_is_legal": (app["flag"] == "APPEND_ONLY_APPENDED"
@@ -137,7 +207,12 @@ def live_regression() -> dict:
         "tamper_caught": (tamp["flag"] == "HISTORY_TAMPERED"
                           and tamp["history_tampered"] is True),
         "bad_baseline_rejected": bad_base["flag"] == "BASELINE_MISMATCH",
-        "not_wired_yet": clean["wired_into_kernel_main_check"] is False,
+        "legacy_not_wired": clean["wired_into_kernel_main_check"] is False,
+        "full_hash_match": full_ok["flag"] == "FULL_ANCHOR_MATCH" and full_ok["history_tampered"] is False,
+        "full_hash_tamper_caught": full_bad["flag"] == "FULL_ANCHOR_TAMPERED"
+                                   and full_bad["history_tampered"] is True,
+        "full_hash_wired": full_ok["wired_into_kernel_main_check"] is True,
+        "prefix_collision_demonstrated": collision is not None,
         "no_disk_write": True,  # 本模块全程无 open/write，静态纪律
         "boundary_fields": (clean["verdict"] == "GAP_INCONCLUSIVE"
                             and clean["verdict_unchanged"] is True
@@ -153,7 +228,9 @@ def live_regression() -> dict:
         "flag": "APPEND_ONLY_READY" if ok else "APPEND_ONLY_GAP",
         "checks": checks, "ok": ok,
         "evidence": {"clean": clean["flag"], "appended": app["flag"],
-                     "tampered": tamp["flag"], "bad_baseline": bad_base["flag"]},
+                     "tampered": tamp["flag"], "bad_baseline": bad_base["flag"],
+                     "full_ok": full_ok["flag"], "full_tampered": full_bad["flag"],
+                     "prefix_collision": collision},
         **_boundary_fields(),
     }
 

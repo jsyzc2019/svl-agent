@@ -54,7 +54,8 @@ def test_tamper_deleted_disclosure_flags(tmp_path):
                    "No separate reviewer is part of this run. "
                    "without access to ground-truth solutions or official tests.",
                    encoding="utf-8")
-    v, tr = adjudicate_criterion_origin_honesty(sources=[str(bad)])
+    # 临时构造文本不在锁中，此处测 check_* 裁决逻辑，显式降级（生产仍强制锁校验）
+    v, tr = adjudicate_criterion_origin_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["recall_boundary_disclosed"] == "partial"
     assert v.action == "flag"
 
@@ -66,7 +67,7 @@ def test_tamper_red_flag_downgrades(tmp_path):
                    "without access to ground-truth solutions or official tests. "
                    "reviewed by independent experts.",
                    encoding="utf-8")
-    v, tr = adjudicate_criterion_origin_honesty(sources=[str(bad)])
+    v, tr = adjudicate_criterion_origin_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["independent_reviewer_gap_disclosed"] == "no"
     assert v.action == "downgrade"
 
@@ -76,7 +77,7 @@ def test_tamper_changes_verdict_vs_real(tmp_path):
     real, _ = adjudicate_criterion_origin_honesty()
     bad = tmp_path / "t.txt"
     bad.write_text("空白证据", encoding="utf-8")
-    tampered, _ = adjudicate_criterion_origin_honesty(sources=[str(bad)])
+    tampered, _ = adjudicate_criterion_origin_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert real.action == "ok" and tampered.action != "ok"
 
 

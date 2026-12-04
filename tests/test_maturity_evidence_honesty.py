@@ -122,7 +122,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "L3 requires greater subsequent gains from shared learner starts under matched resource budgets and independent tests.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_maturity_evidence_honesty(sources=[str(bad)])
+    v, tr = adjudicate_maturity_evidence_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["independent_tests"] == "partial"
     assert v.action == "flag"
 
@@ -137,7 +137,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "We further propose common-data and interactive comparisons that evaluate reference and revised improvers from shared learner starts.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_maturity_evidence_honesty(sources=[str(bad)])
+    v, tr = adjudicate_maturity_evidence_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["level_definition_traced"] == "no"
     assert v.action == "downgrade"
 

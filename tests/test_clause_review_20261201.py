@@ -226,13 +226,13 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(v.n_pass, 94)
         self.assertEqual(len(v.boundary_violations), 0)
-        self.assertEqual(a.defined_count, 96)
-        self.assertEqual(a.registered_count, 96)
-        self.assertEqual(a.covered_count, 96)
+        self.assertEqual(a.defined_count, 98)
+        self.assertEqual(a.registered_count, 98)
+        self.assertEqual(a.covered_count, 98)
 
     def test_22_seven_piece_and_foundation_zero_drift(self):
         b = json.load(open("life_kernel/baselines.json"))["seven_piece"]
@@ -244,7 +244,7 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         for n in names:
             self.assertEqual(_sha8(n), b.get(n) or b.get(os.path.basename(n)))
         self.assertTrue(open("life_kernel/constitution.sha256").read().startswith("fe56291b"))
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "b8a24ac6")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
         self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")
         self.assertEqual(_sha8("svagent/value_foundation.py"), "9d59cbe5")
         self.assertEqual(_sha8("svagent/value_adjudication.py"), "d577d47d")
@@ -256,7 +256,7 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         self.assertFalse(d["any_clause_released_this_round"])
         self.assertTrue(d["remote_sync_pending_user_authorization"])
         pre = d["locked_pre_sha256"]
-        self.assertEqual(pre["life_kernel/kernel.py"], "b8a24ac6")
+        self.assertEqual(pre["life_kernel/kernel.py"], "2cd9fdbe")
         self.assertEqual(pre["svagent/value_foundation.py"], "9d59cbe5")
         self.assertEqual(pre["svagent/value_adjudication.py"], "d577d47d")
         mi = d["mandate_interpretation"]

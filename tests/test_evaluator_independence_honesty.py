@@ -127,7 +127,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "a stateful orchestrator holds all tool access.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_evaluator_independence_honesty(sources=[str(bad)])
+    v, tr = adjudicate_evaluator_independence_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["frozen_holdout_canary"] == "partial"
     assert v.action == "flag"
 
@@ -142,7 +142,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "capability-disjoint roles.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_evaluator_independence_honesty(sources=[str(bad)])
+    v, tr = adjudicate_evaluator_independence_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["judge_demoted_to_advisor"] == "no"
     assert v.action == "downgrade"
 

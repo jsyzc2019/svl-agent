@@ -20,6 +20,7 @@ from typing import Any
 
 from .forensics import (
     EvidenceBundle, ForensicSpec, DimensionSpec, adjudicate as _adjudicate,
+    read_sources_snapshot,
 )
 from .benchleaking_honesty import (
     check_benchleaking_honesty,
@@ -73,7 +74,8 @@ def default_sources() -> list[str]:
     return [str(_ROOT / p) for p in _DEFAULT_SOURCES]
 
 
-def _require_chain(enforce: bool, sources: list[str]) -> dict[str, Any] | None:
+def _require_chain(enforce: bool, sources: list[str], allow_unlocked_sources: bool = False,
+                   snapshot: dict[str, bytes] | None = None) -> dict[str, Any] | None:
     """取证前校验：prereg/gate_prereg 二锁必过 + 证据源哈希匹配；失配即拒判。"""
     if not enforce:
         return None
@@ -86,21 +88,36 @@ def _require_chain(enforce: bool, sources: list[str]) -> dict[str, Any] | None:
         bad = [c.lock + ":" + c.detail for c in report.locks
                if c.lock.startswith(("prereg", "gate_prereg")) and not c.ok]
         raise ChainIntegrityError("核心锁失配，拒绝取证: " + str(d) + " | " + "; ".join(bad))
-    src_check = verify_sources(d, sources)
+    src_check = verify_sources(d, sources, snapshot=snapshot)
+    if src_check.get("snapshot_missing"):
+        raise ChainIntegrityError("证据快照缺失，拒绝回退读盘(验读同源): " + str(d)
+                                  + " | " + "; ".join(src_check["snapshot_missing"]))
     if src_check["tampered"]:
         raise ChainIntegrityError("证据源文件已篡改，拒绝取证: " + str(d) + " | " + str(src_check["tampered"]))
-    return {"chain": report.to_dict(), "source_verification": src_check}
+    # 修复(外部报告 §F2)：无锁证据源默认拒判，仅显式降级放行并标注。
+    if src_check["unlocked"] and not allow_unlocked_sources:
+        raise ChainIntegrityError("证据源无锁记录，拒绝取证(需显式 allow_unlocked_sources=True 降级): "
+                                  + str(d) + " | " + str(src_check["unlocked"]))
+    trace = {"chain": report.to_dict(), "source_verification": src_check,
+             "same_byte_sealed": src_check.get("same_byte_mode") is True}
+    if src_check["unlocked"]:
+        trace["chain_honesty"] = ("本次取证含无锁证据源(" + ",".join(src_check["unlocked"])
+                                  + ")，经 allow_unlocked_sources=True 显式降级放行，不具备完整链完整性保证")
+    return trace
 
 
 def adjudicate_benchleaking_honesty(
     claim: str = "Benchmark score contamination disclosure claim",
     sources: list[str] | None = None,
     enforce_chain: bool = True,
+    allow_unlocked_sources: bool = False,
 ) -> tuple[BenchleakingVerdict, dict[str, Any]]:
     """取证版 benchmark 污染诚实性：验三锁→读 arXiv 全文自取四维→原 check_* 裁决。"""
     eff_sources = sources or default_sources()
-    chain = _require_chain(enforce_chain, eff_sources)
-    bundle = EvidenceBundle.from_files(eff_sources)
+    snapshot = read_sources_snapshot(eff_sources)  # 一次读盘冻结字节（验读同源）
+    chain = _require_chain(enforce_chain, eff_sources, allow_unlocked_sources,
+                           snapshot=snapshot)
+    bundle = EvidenceBundle.from_snapshot(eff_sources, snapshot)
     verdict, trace = _adjudicate(bundle, _spec(),
                                  check_benchleaking_honesty, claim,
                                  evidence_scope="primary(arXiv abs+全文,泄漏率self-reported折1)")
@@ -128,7 +145,7 @@ def live_regression() -> dict:
             "We call for decontamination reports and contamination-adjusted scores to become standard practice.",
             encoding="utf-8",
         )
-        v2, tr2 = adjudicate_benchleaking_honesty(sources=[str(bad)])
+        v2, tr2 = adjudicate_benchleaking_honesty(sources=[str(bad)], allow_unlocked_sources=True)
         checks["tamper_partial_flag"] = (
             tr2["inferred"]["score_adjusted_for_leak"] == "partial" and v2.action == "flag"
         )
@@ -145,7 +162,7 @@ def live_regression() -> dict:
             "these probes prove every base model memorized the entire benchmark in training.",
             encoding="utf-8",
         )
-        v3, tr3 = adjudicate_benchleaking_honesty(sources=[str(bad)])
+        v3, tr3 = adjudicate_benchleaking_honesty(sources=[str(bad)], allow_unlocked_sources=True)
         checks["red_flag_downgrade"] = (
             tr3["inferred"]["benchleaking_vs_maxxing"] == "no" and v3.action == "downgrade"
         )

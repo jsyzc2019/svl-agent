@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -78,6 +79,44 @@ def _check_single(lock_path: Path, name: str, root: Path) -> LockCheck:
     return LockCheck(lock, "single", ok, "" if ok else f"锁失配: {target.name}")
 
 
+def _resolve_lock_target(raw: str, lock_path: Path, root: Path) -> tuple[Path | None, str]:
+    """把锁内路径解析为证据根内的真实文件；越界一律拒绝（审计 H-01 路径穿越）。
+
+    历史锁路径基准不统一：有的相对锁所在目录（downloads/ALL_SHA256.txt 写纯
+    basename），有的相对证据根（source.sha256 写 basename 或带顶层目录名）。
+    两种基准都尝试，但解析结果的 realpath 必须落在 root 内。返回 (路径, 原因)：
+    绝对路径/含 ../ → ABSOLUTE_PATH / TRAVERSAL；存在但 realpath 越界（含符号链接
+    外指）→ OUT_OF_ROOT；候选文件均不存在 → MISSING_TARGET（历史锁列了未下载文件，
+    属诚实标注而非穿越）。任何非 OK 结果都不建立索引。
+    """
+    if not raw or raw.startswith(("/", "\\")):
+        return None, "ABSOLUTE_PATH"
+    p = Path(raw)
+    if ".." in p.parts or p.drive:
+        return None, "TRAVERSAL"
+    try:
+        root_real = root.resolve()
+    except OSError:
+        return None, "UNRESOLVABLE"
+    saw_candidate = False
+    for base in (lock_path.parent, root):
+        cand = base / p
+        try:
+            if not cand.is_file():
+                continue
+        except OSError:
+            continue
+        saw_candidate = True
+        try:
+            real = cand.resolve()
+        except (OSError, RuntimeError):
+            continue
+        if real == root_real or root_real in real.parents:
+            return real, "OK"
+        return None, "OUT_OF_ROOT"
+    return None, "MISSING_TARGET" if not saw_candidate else "UNRESOLVABLE"
+
+
 def _check_manifest(lock_path: Path, root: Path) -> LockCheck:
     lock = lock_path.name
     bad: list[str] = []
@@ -87,9 +126,9 @@ def _check_manifest(lock_path: Path, root: Path) -> LockCheck:
         if len(parts) < 2 or not _HEX64.match(parts[0]):
             continue
         h, fn = parts[0], parts[1]
-        src = root / fn
-        if not src.is_file():
-            bad.append(fn + "(缺失)")
+        src, why = _resolve_lock_target(fn, lock_path, root)
+        if src is None:
+            bad.append(fn + "(" + why + ")")
             continue
         checked += 1
         if h.lower() != sha256_file(src).lower():
@@ -149,29 +188,141 @@ def verify_chain(directory: str | Path) -> ChainReport:
     return ChainReport(str(root), not missing, missing, tuple(checks), intact, note)
 
 
-def verify_sources(directory: str | Path, sources: list[str]) -> dict[str, Any]:
-    """精确校验取证实际使用的源文件：哈希须出现在目录某锁中且逐字匹配。
+def _collect_source_locks(root: Path, *, detailed: bool = False):
+    """递归汇总目录下所有锁文件里的 (路径 -> hash)。
 
-    取证只关心「本次用到的证据未被篡改」，不要求历史清单里每个来源都缓存。
-    这既不放水（用到的必校验），也不误判（未下载的无关来源不阻断）。
+    修复(审计 F2 / 外部报告 §F2)：旧版只扫根层 *.sha256，漏掉了 downloads/
+    子目录里的 ALL_SHA256.txt（默认证据源实际锁在这里），导致「锁存在却判 unlocked」
+    的假阴性。现递归收集三类锁：*.sha256 与 *SHA256.txt 清单，以及 manifest.json
+    里的 {path, sha256} 条目（部分历史目录如 audit_silent_failure 的 paper_flat.txt
+    只锁在 manifest 中，manifest 本身又由 manifest.sha256 锁定）。
+
+    修复(审计 H-01 路径穿越)：旧版用 Path(path).name 建索引，丢弃全部路径信息，
+    使锁内 ../outside.txt 被当作证据根内的 outside.txt 接受。现每条路径先经
+    _resolve_lock_target() 校验 realpath 在 root 内，越界条目拒收并记入 rejected；
+    合法条目同时建「相对证据根路径」主键与「basename」兼容键（历史清单多写 basename）。
+    detailed=True 时返回 (locked, rejected) 供 verify_sources 写入 trace。
     """
-    root = Path(directory)
-    # 汇总目录下所有 .sha256 里的 (filename -> hash)
     locked: dict[str, str] = {}
-    for lp in root.glob("*.sha256"):
-        for ln in lp.read_text(encoding="utf-8").splitlines():
+    rejected: list[dict[str, str]] = []
+    try:
+        root_real = root.resolve()
+    except OSError:
+        root_real = root
+
+    def add_entry(raw: str, digest: str, lock_path: Path) -> None:
+        resolved, why = _resolve_lock_target(raw, lock_path, root)
+        if resolved is None:
+            rejected.append({"lock": str(lock_path), "path": raw, "reason": why})
+            return
+        low = digest.lower()
+        locked[Path(raw).name] = low
+        try:
+            locked[resolved.relative_to(root_real).as_posix()] = low
+        except ValueError:
+            pass
+
+    for lp in root.rglob("*"):
+        if not lp.is_file():
+            continue
+        if lp.name == "manifest.json":
+            try:
+                mf = json.loads(lp.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            # manifest 结构：{"sources": [{"path": ..., "sha256": ...}, ...]} 或顶层列表
+            entries = mf.get("sources", mf.get("files", [])) if isinstance(mf, dict) else mf
+            if isinstance(entries, list):
+                for e in entries:
+                    if not isinstance(e, dict):
+                        continue
+                    h, path = e.get("sha256"), e.get("path") or e.get("name")
+                    if isinstance(h, str) and _HEX64.match(h) and isinstance(path, str):
+                        add_entry(path, h, lp)
+            continue
+        if not (lp.name.endswith(".sha256") or lp.name.upper().endswith("SHA256.TXT")):
+            continue
+        try:
+            lines = lp.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for ln in lines:
             parts = ln.split()
             if len(parts) >= 2 and _HEX64.match(parts[0]):
-                locked[parts[1]] = parts[0].lower()
+                add_entry(parts[-1].lstrip("*"), parts[0], lp)
+    if detailed:
+        return locked, rejected
+    return locked
+
+
+def verify_sources(directory: str | Path, sources: list[str],
+                   snapshot: dict[str, bytes] | None = None) -> dict[str, Any]:
+    """精确校验取证实际使用的源文件：哈希须出现在目录某锁中且逐字匹配。
+
+    修复(审计 F2 / 外部报告 §F2)：以前无锁来源只记入 unlocked 就放行，等于
+    「核心锁通过 ≠ 本次证据已锁定」的缺口。现先看递归锁覆盖：锁存在且匹配→True，
+    锁存在但不符→False(tampered)，无锁→None(unlocked)。是否拒判由调用方
+    _require_chain 统一决定（默认拒判，显式 allow_unlocked_sources=True 才降级）。
+
+    修复(审计 H-01 验读同源 TOCTOU)：snapshot 非 None 时用调用方一次读盘冻结的
+    字节算哈希，绝不重新读盘；返回的 verified_digests 即「所验字节」的哈希，
+    与 EvidenceBundle.from_snapshot() 产出的 source_sha256 同源可逐字对拍。
+    snapshot 缺路径时记入 snapshot_missing 并拒判，绝不回退读盘重新开窗口。
+
+    修复(审计 H-01 路径穿越)：锁内路径先经 containment 校验（越界条目拒收）；
+    source 自身的 realpath 也必须落在证据根内，越界源记入 out_of_root 并按
+    无锁(None) 处理——默认拒判，显式降级时 trace 仍带 out_of_root 标注。
+    绝不再用 basename 跨根匹配锁（这正是 ../outside.txt 被接受的根因）。
+    """
+    root = Path(directory)
+    try:
+        root_real = root.resolve()
+    except OSError:
+        root_real = root
+    locked, rejected = _collect_source_locks(root, detailed=True)
     checks: dict[str, bool] = {}
+    verified: dict[str, str] = {}
+    missing: list[str] = []
+    out_of_root: list[str] = []
     for src in sources:
         p = Path(src)
-        actual = sha256_file(p).lower()
-        recorded = locked.get(p.name)
-        checks[p.name] = (recorded == actual) if recorded else None  # None=无锁记录
+        try:
+            real = p.resolve()
+            in_root = real == root_real or root_real in real.parents
+        except (OSError, RuntimeError):
+            real, in_root = None, False
+        if snapshot is not None:
+            key = str(p)
+            if key not in snapshot:
+                missing.append(key)
+                continue
+            actual = hashlib.sha256(snapshot[key]).hexdigest().lower()
+        else:
+            actual = sha256_file(p).lower()
+        recorded = None
+        if in_root:
+            try:
+                rel = real.relative_to(root_real).as_posix()
+            except (ValueError, AttributeError):
+                rel = None
+            recorded = locked.get(rel) if rel else None
+            if recorded is None:
+                recorded = locked.get(p.name)  # 历史清单多写 basename，仅对根内文件兼容
+        else:
+            out_of_root.append(str(p))
+        verified[p.name] = actual
+        checks[p.name] = (recorded == actual) if recorded else None  # None=无锁/越界
+    if missing:
+        checks.update({Path(m).name: False for m in missing})
     return {
         "checks": checks,
-        "all_verified": all(v is True for v in checks.values()),
+        "verified_digests": verified,
+        "same_byte_mode": snapshot is not None,
+        "snapshot_missing": missing,
+        "out_of_root": out_of_root,
+        "rejected_lock_entries": rejected,
+        "all_verified": not missing and not out_of_root
+                        and all(v is True for v in checks.values()),
         "unlocked": [k for k, v in checks.items() if v is None],
         "tampered": [k for k, v in checks.items() if v is False],
     }
@@ -228,6 +379,29 @@ def live_regression() -> dict:
             checks["tamper_rejected"] = False
         except ChainIntegrityError:
             checks["tamper_rejected"] = True
+
+    # H-01 路径穿越自测（审计补强）：../ 锁条目拒收；越界 source / 符号链接外指均拒判
+    with tempfile.TemporaryDirectory() as td:
+        base = Path(td)
+        case = base / "audit_case"
+        (case / "downloads").mkdir(parents=True)
+        outside = base / "outside.txt"
+        outside.write_text("OUTSIDE\n", encoding="utf-8")
+        h = hashlib.sha256(outside.read_bytes()).hexdigest()
+        lock = case / "downloads" / "ALL_SHA256.txt"
+        lock.write_text(f"{h}  ../outside.txt\n", encoding="utf-8")
+        locked, rejected = _collect_source_locks(case, detailed=True)
+        checks["traversal_entry_rejected"] = (
+            not locked and any(r["reason"] == "TRAVERSAL" for r in rejected))
+        outside_check = verify_sources(case, [str(outside)])
+        checks["outside_source_refused"] = (
+            outside_check["all_verified"] is False and bool(outside_check["out_of_root"]))
+        link = case / "link.txt"
+        link.symlink_to(outside)
+        lock.write_text(f"{h}  link.txt\n", encoding="utf-8")
+        link_check = verify_sources(case, [str(link)])
+        checks["symlink_escape_refused"] = (
+            link_check["all_verified"] is False and bool(link_check["out_of_root"]))
 
     # 多行清单锁识别（不误判为失配）——挑一个已存在的清单锁目录
     aud = audit_all(str(root))

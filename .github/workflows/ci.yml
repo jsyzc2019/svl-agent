@@ -1,0 +1,79 @@
+name: CI · PR/push 全量测试门禁 (F4)
+
+# 修复(外部报告 §F4 / 本仓审计 §4S473 C6)：仓库地图/README 声明有 ci.yml，
+# 但此前只有心跳/attest/recompute 三个工作流，PR/push 从无全量测试门禁。
+# 本工作流为只读验证：最小权限 contents: read，不推送、不改账本、不联网取数。
+# 失败即阻断合并（GitHub 分支保护可将此 job 设为 required）。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install project (dev + network extras)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,network]"
+
+      - name: AST parse all modules (no bytecode writes)
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python - <<'PY'
+          import ast, pathlib, sys
+          bad = []
+          for p in list(pathlib.Path('svagent').rglob('*.py')) + list(pathlib.Path('life_kernel').rglob('*.py')):
+              try:
+                  ast.parse(p.read_text(encoding='utf-8'))
+              except Exception as e:
+                  bad.append((str(p), repr(e)))
+          print('AST_PARSED', sum(1 for _ in pathlib.Path('svagent').rglob('*.py')), 'svagent modules')
+          if bad:
+              for p, e in bad: print('BAD', p, e)
+              sys.exit(1)
+          PY
+
+      - name: Full test suite
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider -q
+
+      - name: Evidence chain lock smoke (read-only)
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python -m svagent.cli chain > /tmp/svl_chain.json
+          python - <<'PY'
+          import json
+          d = json.load(open('/tmp/svl_chain.json'))
+          # 只做存在性/结构冒烟；历史目录齐全度不一，如实报告不强制全绿。
+          assert isinstance(d, dict), 'chain 输出非 dict'
+          print('CHAIN_SMOKE_OK', len(d), 'entries')
+          PY
+
+      - name: Wheel build + data-file presence
+        run: |
+          python -m pip wheel --no-deps --no-build-isolation -w /tmp/svl_wheel .
+          python - <<'PY'
+          import glob, zipfile
+          whl = glob.glob('/tmp/svl_wheel/*.whl')[0]
+          with zipfile.ZipFile(whl) as z:
+              names = z.namelist()
+          for needed in ('financials.json', 'knowledge_base_store.json'):
+              assert any(needed in n for n in names), f'wheel 缺 {needed}'
+          print('WHEEL_DATA_OK', whl, len(names), 'entries')
+          PY

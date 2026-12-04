@@ -176,9 +176,9 @@ class TestStatusUnlockAndConservation(unittest.TestCase):
         # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)
+        self.assertEqual(v.total, 100)
         # 13 基线 + R0 2 + R1/V0 2 + V1 1 + V1b 1 + V2 1 = 20
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(len(v.blindspot_unregistered), 0)
 
@@ -196,7 +196,7 @@ class TestZeroDriftAndPrereg(unittest.TestCase):
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "b8a24ac6")  # kernel 字节零改
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")  # kernel 字节零改
         self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")  # baselines 值零改
         c = open(os.path.join(_ROOT, "life_kernel/constitution.sha256")).read()
         self.assertTrue(c.startswith("fe56291b"))

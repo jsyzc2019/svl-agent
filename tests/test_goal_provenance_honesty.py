@@ -122,7 +122,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "equilibria are Nash equilibria of a mutual-adjustment game.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_goal_provenance_honesty(sources=[str(bad)])
+    v, tr = adjudicate_goal_provenance_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["action_attributable"] == "partial"
     assert v.action == "flag"
 
@@ -137,7 +137,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "certificates that attribute each action to the sources whose commitments drove it.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_goal_provenance_honesty(sources=[str(bad)])
+    v, tr = adjudicate_goal_provenance_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["value_source_attributed"] == "no"
     assert v.action == "downgrade"
 

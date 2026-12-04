@@ -28,14 +28,14 @@ SEVEN = {
     "knowledge_base_store.json": "0938b3df",
 }
 FOUNDATION = {
-    "life_kernel/kernel.py": "b8a24ac6",
+    "life_kernel/kernel.py": "2cd9fdbe",
     "life_kernel/baselines.json": "46a99d2c",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
     "svagent/value_foundation.py": "9d59cbe5",
     "svagent/value_adjudication.py": "d577d47d",
     "svagent/clause_review_board.py": "3332a34b",
-    "svagent/deliberation_engine.py": "10d2a2a4",
+    "svagent/deliberation_engine.py": "c42faa5d",
 }
 
 
@@ -60,8 +60,8 @@ class TestR3ProbeRegistry(unittest.TestCase):
         d, lines = self.pr._snapshot()
         self.assertEqual(d["probe"], "kernel_dependency_map")
         self.assertEqual(d["kernel_path"], "life_kernel/kernel.py")
-        self.assertEqual(d["lines"], 8239)
-        self.assertEqual(d["n_functions"], 128)
+        self.assertEqual(d["lines"], 8277)
+        self.assertEqual(d["n_functions"], 130)
         self.assertEqual(len(d["source_self_probe_lines"]), d["n_source_self_probes"])
         for ln in d["source_self_probe_lines"]:
             self.assertGreater(ln, 0)
@@ -282,18 +282,18 @@ class TestR3ProbeRegistry(unittest.TestCase):
         # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)          # 81 + §4S238 目标值受理 1 = 82
+        self.assertEqual(v.total, 100)          # 81 + §4S238 目标值受理 1 = 82
         self.assertEqual(v.n_pass, 94)         # PASS 数不变
-        self.assertEqual(v.n_no_contract, 4)  # 25 + §4S238 目标值受理 1 = 26
+        self.assertEqual(v.n_no_contract, 6)  # 25 + §4S238 目标值受理 1 = 26
         self.assertEqual(v.boundary_violations, ())
         self.assertIs(v.verdict_unchanged, True)
         self.assertIs(v.ambient_still_zero, True)
         self.assertIs(v.consumed, False)
         self.assertIs(v.is_gate_verdict, False)
         a = detect_registration_blindspot()
-        self.assertEqual(a.defined_count, 96)
-        self.assertEqual(a.registered_count, 96)
-        self.assertEqual(a.covered_count, 96)
+        self.assertEqual(a.defined_count, 98)
+        self.assertEqual(a.registered_count, 98)
+        self.assertEqual(a.covered_count, 98)
         self.assertEqual(a.unregistered, ())
         self.assertEqual(a.ghost, ())
         self.assertEqual(len(a.aliases), 2)

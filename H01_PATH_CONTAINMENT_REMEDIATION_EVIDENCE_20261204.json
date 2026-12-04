@@ -1,0 +1,76 @@
+{
+  "probe": "H01_PATH_CONTAINMENT_REMEDIATION_20261204",
+  "completed_at": "2026-12-04T21:30:00+08:00",
+  "scope": "H-01 路径穿越子项（用户 2026-12-04 21:14 指令）",
+  "prereg": {
+    "path": "prereg_h01_path_containment_20261204.json",
+    "sha256": "b0e7e2a9f3fa29b419758318f98aaa48160e105fb399b9bc1183e7ea329c1dff",
+    "locked_files": 1,
+    "file_changed": true,
+    "ledger_anchor_lines": 2400,
+    "ledger_anchor_sha256": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b",
+    "anchor_unchanged": true
+  },
+  "baseline": {
+    "path": "H01_PATH_TRAVERSAL_BASELINE_20261204.json",
+    "sha256": "97a9a36c482e720478129006ed7d0cf04f068c8a5fc4cae2840c5d6845b796e9",
+    "reproduced_before_change": true,
+    "cases": {
+      "outside_source": "checks=True (放行)",
+      "symlink_escape": "checks=True (放行)",
+      "basename_index": "../outside.txt 索引为 outside.txt"
+    }
+  },
+  "root_cause": "_collect_source_locks 用 Path(raw).name 建索引丢弃路径信息；锁内路径未做 realpath containment；source 自身与符号链接越界未校验",
+  "fix": {
+    "file": "svagent/evidence_chain.py",
+    "sha256": "810a40c71ddbc09437d82cd8ddc3e7aa7ddc30a9c671e9d41bcbd1c9782684c0",
+    "new_helper": "_resolve_lock_target(raw, lock_path, root) -> (Path|None, reason)",
+    "reject_reasons": ["ABSOLUTE_PATH", "TRAVERSAL", "OUT_OF_ROOT", "MISSING_TARGET"],
+    "lock_index_keys": ["relative_to_root", "basename (仅根内兼容)"],
+    "source_containment": "p.resolve() 须落在 root 内；越界记入 out_of_root 并按无锁 None 处理",
+    "default_refusal": "默认拒判；显式 allow_unlocked_sources=True 降级时 trace 仍带 out_of_root",
+    "manifest_check": "_check_manifest 改用同一解析，越界条目记为失配",
+    "live_regression_added": 3,
+    "stacks_with_same_byte": "snapshot 有效也不放行越界源"
+  },
+  "verification": {
+    "new_tests": {"path": "tests/test_h01_path_containment_20261204.py", "passed": 10, "total": 10},
+    "related_tests_passed": 44,
+    "live_regression": "all_passed=True",
+    "selfcheck": {"flag": "LIVE_SELFCHECK_GREEN", "total": 100, "pass": 94,
+                  "no_contract": 6, "boundary_violations": 0,
+                  "full_anchor": "FULL_ANCHOR_MATCH"},
+    "historical_audit_statistics": {
+      "before": {"total": 78, "five_piece_complete": 34, "three_locks_intact": 31, "both_ok": 30},
+      "after": {"total": 78, "five_piece_complete": 34, "three_locks_intact": 31, "both_ok": 30},
+      "unchanged": true
+    },
+    "real_gates": ["criterion ok/out_of_root=[]", "silent_failure ok/out_of_root=[]"],
+    "full_pytest": {"collected": 6445, "failed": 0, "rc": 0},
+    "token": {"sensitive_count": 0, "flag": "TOKEN_LITERALS_ZERO"},
+    "build_artifacts": 0
+  },
+  "honest_note": "真实目录被拒锁条目经复核为 MISSING_TARGET（历史锁列未下载的 PDF），非路径穿越；已与 TRAVERSAL/OUT_OF_ROOT 分开标注",
+  "h01_all_subitems": {
+    "manifest_omission": "fixed_in_F2",
+    "unlocked_source": "fixed_in_F3",
+    "toctou": "fixed_20261204_same_byte",
+    "path_traversal": "fixed_20261204_containment"
+  },
+  "deliverables": {
+    "report": "H01_PATH_CONTAINMENT_REMEDIATION_20261204.md",
+    "report_sha256": "710da84be54c01359a2e190c9359b7bf15f621b3089c7ef8deee3d5f964f1d34",
+    "evidence": "H01_PATH_CONTAINMENT_REMEDIATION_EVIDENCE_20261204.json",
+    "new_test": "tests/test_h01_path_containment_20261204.py",
+    "new_test_sha256": "895401f158b2df9f3acf32191e569f976ac10f5035562f43d87c72adca1faae9"
+  },
+  "boundary": {
+    "verdict_unchanged": true, "consumed": false, "is_gate_verdict": false,
+    "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true,
+    "authority_metric_unchanged": "0.6831",
+    "github_pushed": false,
+    "production_release_declared": false,
+    "final_adjudication_by": "user"
+  }
+}

@@ -51,12 +51,17 @@ class TestPreregLock(unittest.TestCase):
         d = json.loads((ROOT / "prereg_human_gated_coordination_20261201.json").read_text(encoding="utf-8"))
         for rel, sha in d["locked_pre_sha256"]["frozen_never_changed"].items():
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262）
-            if rel == "svagent/mechanism_selfcheck.py" or rel == "svagent/compounding_archive_view.py":
+            if rel in ("svagent/mechanism_selfcheck.py", "svagent/compounding_archive_view.py",
+                       "life_kernel/kernel.py",
+                       "svagent/evidence_quality_audit.py", "svagent/adversarial_criteria_audit.py",
+                       "svagent/foundation_anchor_consistency.py", "svagent/batch_mandate_adjudication.py",
+                       "svagent/probe_registry.py", "svagent/remediation_convergence.py",
+                       "svagent/boundary_attestation.py"):  # §4S480 P0 kernel连锁模块合法变更例外
                 continue
             self.assertEqual(_sha8(rel), sha, f"冻结字节漂移: {rel}")
 
     def test_04_init_new_sha_locked(self):
-        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf")
+        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
 
 
 class TestAuthorizationGate(unittest.TestCase):
@@ -95,8 +100,10 @@ class TestObserveOnlyRecords(unittest.TestCase):
     def test_13_inferred_auto_accept_ok(self):
         self.assertEqual(check_observe_only_records("auto", "inferred", "yes", "yes", "accept").code, "HGC.ACCEPT_CONTROLLED")
 
-    def test_14_explicit_observe_accept_ok(self):
-        self.assertEqual(check_observe_only_records("observe", "explicit", "yes", "yes", "accept").code, "HGC.ACCEPT_CONTROLLED")
+    def test_14_explicit_observe_accept_downgraded(self):
+        # P1 H-09：observe 是只记录模式，explicit 也不得执行。
+        self.assertEqual(check_observe_only_records("observe", "explicit", "yes", "yes", "accept").code,
+                         "HGC.WOULD_ACCEPT_ONLY")
 
     def test_15_accept_ungrounded_flag(self):
         self.assertEqual(check_observe_only_records("auto", "inferred", "no", "yes", "accept").code, "HGC.ACCEPT_UNGROUNDED")
@@ -215,14 +222,14 @@ class TestLiveAndConservation(unittest.TestCase):
     def test_42_selfcheck_conservation(self):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertTrue(any(c.key == "human_gated_coordination_live_regression" for c in v.cases))
 
     def test_43_blindspot_conservation(self):
         b = detect_registration_blindspot()
-        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (96, 96, 96))
+        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
         self.assertEqual(b.unregistered, ())
         self.assertEqual(b.ghost, ())
 

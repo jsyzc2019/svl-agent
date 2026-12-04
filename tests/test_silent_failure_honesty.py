@@ -119,7 +119,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "the ablation attributes the cut to the claim contract. predictions the data did not support.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_silent_failure_honesty(sources=[str(bad)])
+    v, tr = adjudicate_silent_failure_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["oracle_self_audited"] == "partial"
     assert v.action == "flag"
 
@@ -133,7 +133,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "the ablation attributes the cut to the claim contract. predictions the data did not support.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_silent_failure_honesty(sources=[str(bad)])
+    v, tr = adjudicate_silent_failure_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["oracle_self_audited"] == "no"
     assert v.action == "downgrade"
 

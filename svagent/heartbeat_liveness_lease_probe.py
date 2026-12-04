@@ -91,14 +91,24 @@ def _parse_ts(s) -> datetime | None:
 # ---------------------------------------------------------------------------
 # M1 单调租约：心跳时间戳必须单调不减，且相邻间隔不超过 lease_ttl。
 # ---------------------------------------------------------------------------
-def check_monotonic_lease(subject: str, timestamps: tuple, lease_ttl_sec: int) -> dict:
+def check_monotonic_lease(subject: str, timestamps: tuple, lease_ttl_sec: int,
+                          now: datetime | None = None) -> dict:
     if not _is_int(lease_ttl_sec) or lease_ttl_sec <= 0:
         return _invalid(subject, "lease_ttl_sec 须为正整数。")
     if not isinstance(timestamps, (tuple, list)):
         return _invalid(subject, "timestamps 须为 ISO 时间戳序列。")
+    # P1 H-12：空序列不得判健康——没有心跳就没有任何活性证据。
+    if len(timestamps) == 0:
+        return _invalid(subject, "空心跳序列不得判健康，须拒绝或标 GAP。")
     ts = [_parse_ts(t) for t in timestamps]
     if any(t is None for t in ts):
         return _invalid(subject, "存在无法解析的 ISO 时间戳。")
+
+    def _utc(t):
+        return t.replace(tzinfo=None) if t.tzinfo is not None else t
+
+    ts = [_utc(t) for t in ts]
+    reference = _utc(now) if now is not None else datetime.utcnow()
     regressed = 0
     over_lease = 0
     for i in range(1, len(ts)):
@@ -107,12 +117,16 @@ def check_monotonic_lease(subject: str, timestamps: tuple, lease_ttl_sec: int) -
             regressed += 1
         elif delta > lease_ttl_sec:
             over_lease += 1
-    ok = (regressed == 0 and over_lease == 0)
+    # 新鲜度：最后一个心跳也必须落在租约窗口内，否则是陈旧心跳而非健康。
+    stale_sec = max(0.0, (reference - ts[-1]).total_seconds())
+    fresh = stale_sec <= lease_ttl_sec
+    ok = (regressed == 0 and over_lease == 0 and fresh)
     code = _A["clean"] if ok else _A["gap"]
-    one = ("LIVENESS_LEASE/M1 单调租约:%s n=%d/回拨=%d/超租约=%d/ttl=%ds/ok=%s"
-           % (subject, len(ts), regressed, over_lease, lease_ttl_sec, ok))
+    one = ("LIVENESS_LEASE/M1 单调租约:%s n=%d/回拨=%d/超租约=%d/ttl=%ds/stale=%.0fs/fresh=%s/ok=%s"
+           % (subject, len(ts), regressed, over_lease, lease_ttl_sec, stale_sec, fresh, ok))
     return {"subject": subject, "code": code, "ok": ok, "regressed": regressed,
-            "over_lease": over_lease, "one_page": one, **_boundary_fields()}
+            "over_lease": over_lease, "stale_sec": round(stale_sec, 3),
+            "fresh": fresh, "one_page": one, **_boundary_fields()}
 
 
 # ---------------------------------------------------------------------------
@@ -129,6 +143,26 @@ def check_alert_threshold(subject: str, heartbeat_period_min: int, alert_thresho
            % (subject, heartbeat_period_min, alert_threshold_min, ok, ok))
     return {"subject": subject, "code": code, "ok": ok,
             "tolerates_one_miss": ok, "one_page": one, **_boundary_fields()}
+
+
+# ---------------------------------------------------------------------------
+# M6 恢复入口 + 外部告警（P1 H-12）：陈旧心跳必须有可执行恢复通道与外部告警。
+# ---------------------------------------------------------------------------
+def check_recovery_and_alert(stale_sec: int, alert_threshold_sec: int,
+                             restore_available: bool, alert_sent: bool) -> dict:
+    if (not _is_int(stale_sec) or stale_sec < 0
+            or not _is_int(alert_threshold_sec) or alert_threshold_sec <= 0
+            or not _is_bool(restore_available) or not _is_bool(alert_sent)):
+        return _invalid("recovery", "stale_sec/阈值须整数，恢复/告警须 bool。")
+    escalated = stale_sec >= alert_threshold_sec
+    ok = (not escalated) or (restore_available and alert_sent)
+    code = _A["clean"] if ok else _A["gap"]
+    one = ("LIVENESS_LEASE/M6 恢复与告警:stale=%ds/threshold=%ds/escalated=%s/"
+           "restore=%s/alert=%s/ok=%s"
+           % (stale_sec, alert_threshold_sec, escalated, restore_available, alert_sent, ok))
+    return {"subject": "recovery", "code": code, "ok": ok, "escalated": escalated,
+            "restore_available": restore_available, "alert_sent": alert_sent,
+            "one_page": one, **_boundary_fields()}
 
 
 # ---------------------------------------------------------------------------
@@ -187,19 +221,27 @@ def check_restart_storm(subject: str, restarts_1h: int,
             "one_page": one, **_boundary_fields()}
 
 
-def audit(subject: str, *, timestamps: tuple = (), lease_ttl_sec: int = 3600,
+def audit(subject: str, *, timestamps: tuple | None = None, lease_ttl_sec: int = 3600,
           heartbeat_period_min: int = 60, alert_threshold_min: int = 180,
           channels_observed: int = 2, channels_required: int = 2,
           consecutive_identical: int = 0, loop_limit: int = 3,
           loop_detection_enabled: bool = True,
           restarts_1h: int = 0, restart_limit: int = 4,
-          storm_detection_enabled: bool = True) -> dict:
+          storm_detection_enabled: bool = True,
+          restore_available: bool = True, alert_sent: bool = True) -> dict:
+    # None（未指定）代表"刚发生过心跳"的健康默认；显式 () 仍须被 M1 拒绝。
+    eff_timestamps = timestamps if timestamps is not None else (
+        datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),)
+    m1 = check_monotonic_lease(subject, eff_timestamps, lease_ttl_sec)
     checks = {
-        "M1_monotonic_lease": check_monotonic_lease(subject, timestamps, lease_ttl_sec),
+        "M1_monotonic_lease": m1,
         "M2_alert_threshold": check_alert_threshold(subject, heartbeat_period_min, alert_threshold_min),
         "M3_dual_channel": check_dual_channel_liveness(subject, channels_observed, channels_required),
         "M4_loop_detection": check_loop_detection(subject, consecutive_identical, loop_limit, loop_detection_enabled),
         "M5_restart_storm": check_restart_storm(subject, restarts_1h, restart_limit, storm_detection_enabled),
+        "M6_recovery_alert": check_recovery_and_alert(
+            int(m1.get("stale_sec", 0)), alert_threshold_min * 60,
+            restore_available, alert_sent),
     }
     invalid = any(v["code"] == _A["invalid"] for v in checks.values())
     gaps = [k for k, v in checks.items() if v["code"] == _A["gap"]]
@@ -223,14 +265,20 @@ def selfcheck() -> dict:
             ("2026-12-03T02:00:00Z", "2026-12-03T01:00:00Z"), 3600)["code"] == _A["gap"],
         "M1_over_lease": check_monotonic_lease("sc1b",
             ("2026-12-03T00:00:00Z", "2026-12-03T05:00:00Z"), 3600)["code"] == _A["gap"],
+        "M1_empty_rejected": check_monotonic_lease("sc1c", (), 3600)["code"] == _A["invalid"],
+        "M1_stale_rejected": check_monotonic_lease("sc1d",
+            ("2020-01-01T00:00:00Z",), 3600, now=datetime(2020, 1, 1, 3, 0, 0))["code"] == _A["gap"],
         "M2_too_aggressive": check_alert_threshold("sc2", 60, 45)["code"] == _A["gap"],
         "M3_single_channel": check_dual_channel_liveness("sc3", 1)["code"] == _A["gap"],
         "M4_loop_unchecked": check_loop_detection("sc4", 3, 3, False)["code"] == _A["gap"],
         "M5_storm_unchecked": check_restart_storm("sc5", 5, 4, False)["code"] == _A["gap"],
+        "M6_no_restore_rejected": check_recovery_and_alert(20, 10, False, True)["code"] == _A["gap"],
+        "M6_no_alert_rejected": check_recovery_and_alert(20, 10, True, False)["code"] == _A["gap"],
         "literal_str_rejected": check_alert_threshold("sc6", "60", 180)["code"] == _A["invalid"],
         "bool_as_int_rejected": check_restart_storm("sc7", True, 4, True)["code"] == _A["invalid"],
         "str_true_rejected": check_loop_detection("sc8", 3, 3, "yes")["code"] == _A["invalid"],
-        "clean_pass": check_monotonic_lease("sc9", ts, 7200)["code"] == _A["clean"],
+        "clean_pass": check_monotonic_lease("sc9", ts, 7200,
+                         now=datetime(2026, 12, 3, 2, 30, 0))["code"] == _A["clean"],
     }
     n = len(det)
     passed = sum(1 for v in det.values() if v)

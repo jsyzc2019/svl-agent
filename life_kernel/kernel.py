@@ -56,8 +56,37 @@ import math
 import os
 import random
 import re
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _atomic_write(path, text):
+    """P0-3/审计 C-03：同目录临时文件→flush→fsync→os.replace。
+
+    崩溃后 path 必为旧内容或新内容之一，不留半写残片。kernel 不依赖 svagent，
+    故本地实现，语义与 svagent.atomic_io.atomic_write_text 一致。
+    """
+    d = os.path.dirname(os.path.abspath(path))
+    os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".",
+                               suffix=".tmp", dir=d)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _atomic_write_json(path, obj):
+    _atomic_write(path, json.dumps(obj, ensure_ascii=False, indent=2))
 ROOT = os.path.dirname(HERE)
 
 
@@ -159,9 +188,12 @@ def verify_constitution():
 def verify_three_locks():
     """§4S213 C-3LOCK：统一校验宪法三锁（本体+A1修正案+A2否决修正案）。
 
-    verify_constitution 只校本体 fe56291b；本函数补齐 A1(425e4c64)/A2(4c3ab311)，
-    返回 {ok, detail, broken}，供写路径入口做结构化停机（不裸 sys.exit，保留证据链）。
-    纯只读：任何读取失败按不符处理（unseen 不计正常）。不改判定、不联网、不 spawn。
+    修复(P0-2/审计 C-02)：旧版只检查锁文件里的哈希是否以历史前缀开头，
+    篡改 constitution*.json 正文、保留锁文件仍返回 ok=True → L0 不可变宪法层
+    不是真安全边界。现改为完整 SHA256 对拍：解析每个锁文件的 <完整sha> <路径>，
+    重新计算该路径正文文件的 sha256，两者逐字相等才 ok；任一正文/锁文件
+    读取失败或失配即结构化停机（broken 列出），不裸 sys.exit，保留证据链。
+    纯只读；不改判定、不联网、不 spawn。
     """
     checks = {}
     spec = (
@@ -171,9 +203,20 @@ def verify_three_locks():
     )
     for name, lock_path, prefix in spec:
         try:
-            lock_val = open(lock_path, encoding="utf-8").read().split()[0]
-            checks[name] = bool(lock_val.startswith(prefix))
-        except (OSError, IndexError):
+            parts = open(lock_path, encoding="utf-8").read().split()
+            lock_val = parts[0]
+            # 锁记录的正文路径：优先用锁文件第二列，缺省按约定命名
+            rel = parts[1] if len(parts) >= 2 else {
+                "body": "life_kernel/constitution.json",
+                "amendment_a1": "life_kernel/constitution_amendment.json",
+                "veto_a2": "life_kernel/constitution_amendment_veto.json",
+            }[name]
+            target = rel if os.path.isabs(rel) else os.path.join(
+                os.path.dirname(HERE), rel)
+            actual = hashlib.sha256(open(target, "rb").read()).hexdigest()
+            # 完整对拍为准；历史前缀只是锁文件自身来源的辅助佐证
+            checks[name] = bool(lock_val == actual and lock_val.startswith(prefix))
+        except (OSError, IndexError, KeyError):
             checks[name] = False
     broken = tuple(sorted(k for k, v in checks.items() if not v))
     return {"ok": not broken, "detail": checks, "broken": broken}
@@ -218,8 +261,7 @@ def _archive_snapshot(policy, note="", archive_dir=None):
     h = hashlib.sha256(json.dumps(policy, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     path = os.path.join(arc, h + ".json")
     entry = {"snapshot_sha": h, "archived_at": _utcnow(), "note": note, "policy": policy}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(entry, f, ensure_ascii=False, indent=2)
+    _atomic_write_json(path, entry)
     return path
 
 
@@ -448,16 +490,15 @@ def prune_unused(kind="footprint", stale_days=STALE_DAYS, dry_run=True, log_path
             path = log_path or PATH_TRACES
             survivors = [t for i, t in enumerate(traces)
                          if t.get("id", "P%d" % i) not in stale_ids]
-            with open(path, "w", encoding="utf-8") as f:
-                for t in survivors:
-                    f.write(json.dumps(t, ensure_ascii=False) + "\n")
+            _atomic_write(path, "\n".join(
+                json.dumps(t, ensure_ascii=False) for t in survivors) +
+                ("\n" if survivors else ""))
         else:
             policy = _load_policy()
             policy["registered_frontier_seeds"] = [s for s in policy.get("registered_frontier_seeds", [])
                                                     if s not in stale_ids]
             policy["updated_at"] = _utcnow()
-            with open(POLICY, "w", encoding="utf-8") as f:
-                json.dump(policy, f, ensure_ascii=False, indent=2)
+            _atomic_write_json(POLICY, policy)
         result.update({"pruned": True, "archive_before": before})
     else:
         result["pruned"] = False
@@ -1779,9 +1820,8 @@ def self_modify(reason="自主心跳诊断：检测收敛并决定摄食注册",
         os.makedirs(arc_dir, exist_ok=True)
         h = hashlib.sha256(json.dumps(p, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
         path = os.path.join(arc_dir, h + ".json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"snapshot_sha": h, "archived_at": _utcnow(), "note": note, "policy": p},
-                      f, ensure_ascii=False, indent=2)
+        _atomic_write_json(path, {"snapshot_sha": h, "archived_at": _utcnow(),
+                                  "note": note, "policy": p})
         return path
 
     accepted = validation["all_pass"] and candidate_ids != registered
@@ -1807,8 +1847,7 @@ def self_modify(reason="自主心跳诊断：检测收敛并决定摄食注册",
             "last_self_modify": result,
             "note": "L1 可进化外层；经 self_modify() 经验验证通过；宪法层永不可触碰。",
         }
-        with open(pol_path, "w", encoding="utf-8") as f:
-            json.dump(new_policy, f, ensure_ascii=False, indent=2)
+        _atomic_write_json(pol_path, new_policy)
         result["archive_after"] = _snap(new_policy, "self_modify after (accepted)")
         result["policy_written"] = True
     else:
@@ -2769,8 +2808,7 @@ def wake_contract(now=None, latitude=DEFAULT_LATITUDE, longitude=DEFAULT_LONGITU
     }
     if wake_path:
         os.makedirs(os.path.dirname(os.path.abspath(wake_path)), exist_ok=True)
-        with open(wake_path, "w", encoding="utf-8") as f:
-            json.dump(contract, f, ensure_ascii=False, indent=2)
+        _atomic_write_json(wake_path, contract)
         contract["contract_written"] = True
     return contract
 

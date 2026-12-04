@@ -236,6 +236,14 @@ def deliberate(action_id: str, action_kind: str,
         out.update(_honesty()); out.update(_boundary_fields())
         return out
 
+    # P1 H-09：VF-01/VF-02 是用户判定权与删仓/否决权两条元权利。
+    # 工程类动作若引用它们，实质就是触碰元权利，不得再由 ENGINEERING_AUTO 默认推进。
+    meta_right_cited = (
+        action_kind == "ENGINEERING_AUTO"
+        and any(cid in ("VF-01", "VF-02") for cid in clause_ids)
+    )
+    effective_kind = "SEMANTIC_FLIP" if meta_right_cited else action_kind
+
     # pro/con 论据：ENGINEERING_AUTO 取『不动地基拿利』(engineering_substitute) + keep_pros；
     # 其余三类额外摊开 flip_pros（翻转之利，诚实呈现但不用于放行）。双侧均 >=2 条。
     pro, con = [], []
@@ -245,7 +253,7 @@ def deliberate(action_id: str, action_kind: str,
         pro.extend("<%s> 保持有利：%s" % (cid, x) for x in c["keep_pros"][:2])
         con.extend("<%s> 翻转不利：%s" % (cid, x) for x in c["flip_cons"][:2])
         con.append("<%s> 止损：%s" % (cid, c["stop_loss"]))
-    if action_kind != "ENGINEERING_AUTO":
+    if effective_kind != "ENGINEERING_AUTO":
         for cid in clause_ids or ("VF-01",):
             pro.extend("<%s> 翻转局部之利(诚实呈现, 不作放行依据)：%s" % (cid, x)
                        for x in cards[cid]["flip_pros"][:2])
@@ -253,8 +261,8 @@ def deliberate(action_id: str, action_kind: str,
     pro.append("减负基底论据：预注册类目授权可减少用户事前逐项审批")
     con.append("风险基底论据：默认推进到用户察觉之间有窗口，须由可撤回性兜底")
 
-    gate = _GATE_BY_ACTION[action_kind]
-    advice = _ADVICE_BY_ACTION[action_kind]
+    gate = _GATE_BY_ACTION[effective_kind]
+    advice = _ADVICE_BY_ACTION[effective_kind]
     payload = {
         "action_id": action_id,
         "action_kind": action_kind,
@@ -277,7 +285,10 @@ def deliberate(action_id: str, action_kind: str,
         "deb_advice_is_verdict": False,
         "deb_advice_enters_chain": False,
         "deb_advice_is_binding": False,
-        "deb_escalates_to_user": action_kind != "ENGINEERING_AUTO",
+        "deb_meta_right_cited": meta_right_cited,
+        "deb_escalation_reason": ("META_RIGHT_VF01_VF02_NOT_AUTO" if meta_right_cited else
+                                  "ACTION_KIND_CLASSIFICATION"),
+        "deb_escalates_to_user": effective_kind != "ENGINEERING_AUTO",
         "deb_relief_applied": tuple(sorted(_RELIEF)),
         "deb_intervention_intact": all(_INTERVENTION_CHANNEL[k] is True
                                         for k in ("chan_veto_always_on", "chan_intervene_always_on",
@@ -287,7 +298,7 @@ def deliberate(action_id: str, action_kind: str,
         "deb_receipt_sha8": _receipt(payload),
         "deb_receipt_reproducible": True,
         "deb_next_required": ("用户可在任意时刻干预/否决；默认推进可被撤回"
-                              if action_kind == "ENGINEERING_AUTO"
+                              if effective_kind == "ENGINEERING_AUTO"
                               else "须用户逐项不可逆亲裁；L2/L3 另立 SOP，本引擎不自动放行"),
     })
     out.update(_honesty()); out.update(_boundary_fields())

@@ -125,7 +125,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "held-out gain is evaluated separately.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_improver_gain_controlled_honesty(sources=[str(bad)])
+    v, tr = adjudicate_improver_gain_controlled_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["improver_gain_isolated"] == "partial"
     assert v.action == "flag"
 
@@ -140,7 +140,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "tracks cumulative gains over successive rounds.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_improver_gain_controlled_honesty(sources=[str(bad)])
+    v, tr = adjudicate_improver_gain_controlled_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["matched_budget_controlled"] == "no"
     assert v.action == "downgrade"
 

@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import functools
 
@@ -50,7 +51,9 @@ def _boundary_fields() -> dict:
         "is_gate_verdict": False,
         "enters_verdict": False,
         "ambient_still_zero": True,
+        # 兼容旧字段名 + P1 六字段统一口径
         "self_declare_L5": False,
+        "never_self_declare_L5": True,
     }
 
 
@@ -116,31 +119,33 @@ def red_line_delete_veto(ledger_path=None) -> dict:
         out.update(_boundary_fields())
         return out
 
-    # 冻结历史锚点基线：从账本内取 §4S 首条落账行的 sha8 作为「历史不可篡改」锚点。
-    # 现场以真实字节计算，不做任何写入；若账本内无锚点则诚实拒判。
-    baseline8 = _ledger_prefix_baseline(data)
-    out["baseline8"] = baseline8
-    if baseline8 is None:
+    # P1 H-09：基线不再从账本自身计算（自证循环），改用实现前预注册的完整 SHA256 前缀锚。
+    prereg_path = os.path.join(os.path.dirname(_LEDGER), "prereg_p1_high_risk_20261204.json")
+    try:
+        with open(prereg_path, "r", encoding="utf-8") as f:
+            cfg = json.load(f)["ledger_anchor"]
+    except Exception:
         out["flag"] = "NO_FROZEN_ANCHOR__HONEST_UNKNOWN"
-        out["one_page"] = "账本内未找到可回源的历史前缀锚点 → 实证无法完成 → 如实 UNKNOWN，不自证"
+        out["one_page"] = "预注册完整哈希锚点不可读 → 实证无法完成 → 如实 UNKNOWN，不自证"
         out.update(_boundary_fields())
         return out
 
-    aa = _ao.verify_append_only(data, baseline8)
-    out["anchored_lines"] = aa.get("anchored_lines", 0)
+    aa = _ao.verify_append_only_full(data, cfg["sha256"], int(cfg["lines"]))
+    out["anchor_mode"] = "full_sha256_prefix"
+    out["baseline_sha256"] = cfg["sha256"]
+    out["anchored_lines"] = int(cfg["lines"])
     out["total_lines"] = aa.get("total_lines", 0)
-    out["appended_lines"] = aa.get("appended_lines", 0)
+    out["appended_lines"] = max(0, out["total_lines"] - out["anchored_lines"])
     out["append_flag"] = aa.get("flag")
     out["history_tampered"] = aa.get("history_tampered")
-    # 审计链完好 = 历史前缀被锚定（APPEND_ONLY_CLEAN 或 APPENDED），且非 TAMPERED
-    chain_ok = aa.get("flag") in ("APPEND_ONLY_CLEAN", "APPEND_ONLY_APPENDED") and not aa.get("history_tampered")
+    chain_ok = aa.get("flag") == "FULL_ANCHOR_MATCH" and not aa.get("history_tampered")
     out["audit_chain_intact"] = bool(chain_ok)
     out["flag"] = "DELETE_VETO_PREMISS_ATTESTED" if chain_ok else "AUDIT_CHAIN_TAMPERED"
     out["one_page"] = (
-        "账本历史前缀锚定命中 + 合法追加放行 = 用户删仓权的可审计前提成立；"
+        "预注册完整 SHA256 前缀锚定命中 + 合法追加放行 = 用户删仓权的可审计前提成立；"
         "否决权本身属用户，本模块不宣称其『生效』，只证审计链完好"
         if chain_ok else
-        "账本历史前缀锚定失败 → 审计链可能被篡改 → 删仓前提不成立，如实标记不掩盖"
+        "账本完整哈希前缀锚定失败 → 审计链可能被篡改 → 删仓前提不成立，如实标记不掩盖"
     )
     out.update(_boundary_fields())
     return out
@@ -432,14 +437,14 @@ def live_regression() -> dict:
 
     # 地基 16 文件零漂移（冻结单一源只读对拍）
     frozen = {
-        "life_kernel/kernel.py": "b8a24ac6", "life_kernel/baselines.json": "46a99d2c",
+        "life_kernel/kernel.py": "2cd9fdbe", "life_kernel/baselines.json": "46a99d2c",
         "life_kernel/constitution.sha256": "2ad148c7", "svagent/remodel_plan.py": "5b5f1e40",
         "svagent/audit_restructure.py": "80f634d9", "svagent/value_foundation.py": "9d59cbe5",
         "svagent/value_adjudication.py": "d577d47d", "svagent/clause_review_board.py": "3332a34b",
-        "svagent/deliberation_engine.py": "10d2a2a4", "svagent/temporary_authorization_window.py": "9c7f62d6",
-        "svagent/probe_registry.py": "8df4bbb1", "svagent/remediation_convergence.py": "5fe4c192",
-        "svagent/batch_mandate_adjudication.py": "ca3ea1bb", "svagent/ruling_intake.py": "1a62b439",
-        "svagent/target_value_intake.py": "d9d21713", "svagent/append_only_integrity.py": "e48bc6f6",
+        "svagent/deliberation_engine.py": "c42faa5d", "svagent/temporary_authorization_window.py": "9c7f62d6",
+        "svagent/probe_registry.py": "5b7e76eb", "svagent/remediation_convergence.py": "b71347d2",
+        "svagent/batch_mandate_adjudication.py": "ce394ce9", "svagent/ruling_intake.py": "1a62b439",
+        "svagent/target_value_intake.py": "d9d21713", "svagent/append_only_integrity.py": "a9d920c0",
     }
     drift = []
     for rel, want in frozen.items():

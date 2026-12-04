@@ -32,7 +32,7 @@ def _sha8(p):
 
 
 FROZEN = {
-    "life_kernel/kernel.py": "b8a24ac6",
+    "life_kernel/kernel.py": "2cd9fdbe",
     "life_kernel/baselines.json": "46a99d2c",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
@@ -40,14 +40,14 @@ FROZEN = {
     "svagent/value_foundation.py": "9d59cbe5",
     "svagent/value_adjudication.py": "d577d47d",
     "svagent/clause_review_board.py": "3332a34b",
-    "svagent/deliberation_engine.py": "10d2a2a4",
+    "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "8df4bbb1",
-    "svagent/remediation_convergence.py": "5fe4c192",
-    "svagent/batch_mandate_adjudication.py": "ca3ea1bb",
+    "svagent/probe_registry.py": "5b7e76eb",
+    "svagent/remediation_convergence.py": "b71347d2",
+    "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
     "svagent/target_value_intake.py": "d9d21713",
-    "svagent/append_only_integrity.py": "e48bc6f6",
+    "svagent/append_only_integrity.py": "a9d920c0",
 }
 
 
@@ -226,9 +226,9 @@ class TestBoundaryAttestation(unittest.TestCase):
     def test_21_conservation(self):
         v = run_mechanism_selfcheck()
         a = detect_registration_blindspot()
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
-        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (96, 96, 96))
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (98, 98, 98))
 
     # ---- 判定态纪律 ----
     def test_22_boundary_discipline(self):

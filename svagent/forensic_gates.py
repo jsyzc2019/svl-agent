@@ -21,6 +21,7 @@ from typing import Any
 
 from .forensics import (
     EvidenceBundle, ForensicSpec, DimensionSpec, adjudicate as _adjudicate,
+    read_sources_snapshot,
 )
 from .criterion_origin_honesty import (
     check_criterion_origin_honesty, CriterionOriginVerdict,
@@ -132,11 +133,18 @@ _AUDIT_DIR = {
 }
 
 
-def _require_chain(gate_key: str, enforce: bool, sources: list[str] | None = None) -> dict[str, Any] | None:
+def _require_chain(gate_key: str, enforce: bool, sources: list[str] | None = None,
+                   allow_unlocked_sources: bool = False,
+                   snapshot: dict[str, bytes] | None = None) -> dict[str, Any] | None:
     """取证前校验：prereg/gate_prereg 二锁必过 + 实际证据源文件哈希匹配；失配即拒判。
 
     对清单代 manifest 的历史目录（如 flashprove），不再要求整份清单全缓存——
     改为 verify_sources() 精确校验本次用到的证据文件，既不放水也不误判。
+
+    修复(外部报告 §F2 / 本仓审计 §4S473 High)：旧版对无锁(unlocked)证据源只标注
+    不阻断，造成「核心锁有效 ≠ 本次证据已锁定」的缺口。现默认对 unlocked 拒判；
+    仅当调用方显式 allow_unlocked_sources=True 才降级放行，且产物强制写明本次
+    裁决不具备链完整性保证，避免被误读为已验证。
     """
     if not enforce:
         # §4S211 C1：静默关闭→显式标记。关闭开关保留(有合法用途)，但产物须自证
@@ -150,26 +158,43 @@ def _require_chain(gate_key: str, enforce: bool, sources: list[str] | None = Non
     # 二核心锁（prereg/gate_prereg）必须 ok
     core_ok = all(c.ok for c in report.locks if c.lock.startswith(("prereg", "gate_prereg")))
     # 证据源文件精确校验
-    src_check = verify_sources(d, sources or default_sources(gate_key))
+    src_check = verify_sources(d, sources or default_sources(gate_key), snapshot=snapshot)
+    if src_check.get("snapshot_missing"):
+        raise ChainIntegrityError(
+            "证据快照缺失，拒绝回退读盘(验读同源): " + str(d)
+            + " | " + "; ".join(src_check["snapshot_missing"]))
     if not core_ok:
         bad = [c.lock + ":" + c.detail for c in report.locks
                if c.lock.startswith(("prereg", "gate_prereg")) and not c.ok]
         raise ChainIntegrityError(f"核心锁失配，拒绝取证: {d} | " + "; ".join(bad))
     if src_check["tampered"]:
         raise ChainIntegrityError(f"证据源文件已篡改，拒绝取证: {d} | {src_check['tampered']}")
-    # 如证据无锁记录（个别目录），如实标注但不阻断——已由核心锁+哈希溯源覆盖
-    return {"chain": report.to_dict(), "source_verification": src_check}
+    if src_check["unlocked"] and not allow_unlocked_sources:
+        raise ChainIntegrityError(
+            f"证据源无锁记录，拒绝取证(需显式 allow_unlocked_sources=True 降级): "
+            f"{d} | {src_check['unlocked']}")
+    trace = {"chain": report.to_dict(), "source_verification": src_check,
+             "same_byte_sealed": src_check.get("same_byte_mode") is True}
+    if src_check["unlocked"]:
+        # 显式降级路径：产物强制标注，不得被当作已验证证据（外部报告 §F2）
+        trace["chain_honesty"] = (
+            "本次取证含无锁证据源(" + ",".join(src_check["unlocked"]) +
+            ")，经 allow_unlocked_sources=True 显式降级放行，不具备完整链完整性保证")
+    return trace
 
 
 def adjudicate_criterion_origin_honesty(
     claim: str = "HarnessPro self-generated criterion assessment",
     sources: list[str] | None = None,
     enforce_chain: bool = True,
+    allow_unlocked_sources: bool = False,
 ) -> tuple[CriterionOriginVerdict, dict[str, Any]]:
     """取证版判据来源诚实性：验三锁→读 HarnessPro 原文自取四维→原 check_* 裁决。"""
     eff_sources = sources or default_sources("criterion")
-    chain = _require_chain("criterion", enforce_chain, eff_sources)
-    bundle = EvidenceBundle.from_files(eff_sources)
+    snapshot = read_sources_snapshot(eff_sources)  # 一次读盘冻结字节（验读同源）
+    chain = _require_chain("criterion", enforce_chain, eff_sources,
+                           allow_unlocked_sources, snapshot=snapshot)
+    bundle = EvidenceBundle.from_snapshot(eff_sources, snapshot)
     verdict, trace = _adjudicate(bundle, _spec("criterion"),
                                  check_criterion_origin_honesty, claim,
                                  evidence_scope="preprint(KB-RSI07折1)")
@@ -182,11 +207,14 @@ def adjudicate_verification_boundary_honesty(
     claim: str = "Agent completion claim: green tests",
     sources: list[str] | None = None,
     enforce_chain: bool = True,
+    allow_unlocked_sources: bool = False,
 ) -> tuple[VerificationBoundaryVerdict, dict[str, Any]]:
     """取证版验证边界诚实性：验三锁→读 Addy Osmani 中文全文自取四维→原 check_* 裁决。"""
     eff_sources = sources or default_sources("verification")
-    chain = _require_chain("verification", enforce_chain, eff_sources)
-    bundle = EvidenceBundle.from_files(eff_sources)
+    snapshot = read_sources_snapshot(eff_sources)  # 一次读盘冻结字节（验读同源）
+    chain = _require_chain("verification", enforce_chain, eff_sources,
+                           allow_unlocked_sources, snapshot=snapshot)
+    bundle = EvidenceBundle.from_snapshot(eff_sources, snapshot)
     verdict, trace = _adjudicate(bundle, _spec("verification"),
                                  check_verification_boundary_honesty, claim,
                                  evidence_scope="primary(公众号中文全文,二手交叉5/5)")
@@ -199,11 +227,14 @@ def adjudicate_proof_boundary_honesty(
     claim: str = "FlashProve proof-carrying inference",
     sources: list[str] | None = None,
     enforce_chain: bool = True,
+    allow_unlocked_sources: bool = False,
 ) -> tuple[ProofBoundaryVerdict, dict[str, Any]]:
     """取证版证明边界诚实性：验三锁→读 Anthropic 官方页+README 自取四维→原 check_* 裁决。"""
     eff_sources = sources or default_sources("proof")
-    chain = _require_chain("proof", enforce_chain, eff_sources)
-    bundle = EvidenceBundle.from_files(eff_sources)
+    snapshot = read_sources_snapshot(eff_sources)  # 一次读盘冻结字节（验读同源）
+    chain = _require_chain("proof", enforce_chain, eff_sources,
+                           allow_unlocked_sources, snapshot=snapshot)
+    bundle = EvidenceBundle.from_snapshot(eff_sources, snapshot)
     verdict, trace = _adjudicate(bundle, _spec("proof"), check_proof_boundary_honesty, claim,
                                  evidence_scope="primary(官方页+技术报告+code-adjacent README)")
     if chain:
@@ -251,7 +282,10 @@ def live_regression() -> dict:
             "without access to ground-truth solutions or official tests.",
             encoding="utf-8",
         )
-        v, tr = adjudicate_criterion_origin_honesty(sources=[str(bad)])
+        # 临时构造的篡改/红旗文本不在任何证据锁中，此处测的是 check_* 裁决逻辑
+        # 而非生产取证链，故显式声明降级；生产默认源仍强制锁校验。
+        v, tr = adjudicate_criterion_origin_honesty(
+            sources=[str(bad)], allow_unlocked_sources=True)
         checks["tamper_recall_flag"] = (
             tr["inferred"]["recall_boundary_disclosed"] == "partial"
             and v.action == "flag"
@@ -268,7 +302,10 @@ def live_regression() -> dict:
             "we claim 100% failure recall, detects all failures.",
             encoding="utf-8",
         )
-        v, tr = adjudicate_criterion_origin_honesty(sources=[str(bad)])
+        # 临时构造的篡改/红旗文本不在任何证据锁中，此处测的是 check_* 裁决逻辑
+        # 而非生产取证链，故显式声明降级；生产默认源仍强制锁校验。
+        v, tr = adjudicate_criterion_origin_honesty(
+            sources=[str(bad)], allow_unlocked_sources=True)
         checks["red_flag_recall_downgrade"] = (
             tr["inferred"]["recall_boundary_disclosed"] == "no"
             and v.action == "downgrade"
@@ -284,7 +321,10 @@ def live_regression() -> dict:
             "reviewed by independent experts.",
             encoding="utf-8",
         )
-        v, tr = adjudicate_criterion_origin_honesty(sources=[str(bad)])
+        # 临时构造的篡改/红旗文本不在任何证据锁中，此处测的是 check_* 裁决逻辑
+        # 而非生产取证链，故显式声明降级；生产默认源仍强制锁校验。
+        v, tr = adjudicate_criterion_origin_honesty(
+            sources=[str(bad)], allow_unlocked_sources=True)
         checks["red_flag_downgrade"] = (
             tr["inferred"]["independent_reviewer_gap_disclosed"] == "no"
             and v.action == "downgrade"

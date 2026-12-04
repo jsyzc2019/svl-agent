@@ -13,10 +13,41 @@ from __future__ import annotations
 import ast
 import glob
 import os
+import signal
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import svagent as _S
+from svagent import append_only_integrity as _AO
+
+
+class HardTimeout(Exception):
+    """真实中断信号：SIGALRM 到期时从被测函数内部抛出。"""
+
+
+@contextmanager
+def _hard_timeout(sec: float):
+    """P1 H-06：用 SIGALRM 真的中断卡死入口，不再只做事后统计。
+
+    非主线程/无 setitimer 平台退化为 yield(False)，仍保留事后 TIMEOUT 判据。
+    """
+    supported = hasattr(signal, "setitimer") and hasattr(signal, "SIGALRM")
+    if not supported:
+        yield False
+        return
+
+    def _handler(signum, frame):
+        raise HardTimeout("hard timeout %.3fs" % sec)
+
+    old = signal.signal(signal.SIGALRM, _handler)
+    signal.setitimer(signal.ITIMER_REAL, max(float(sec), 0.001))
+    try:
+        yield True
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+
 
 # 边界字段硬红线：这些是纪律值，不是普通布尔，绝不能裸扫 bool 判真伪
 _BOUNDARY = {
@@ -83,6 +114,8 @@ class MechanismSelfCheckVerdict:
     ambient_still_zero: bool = True
     consumed: bool = False
     is_gate_verdict: bool = False
+    # P1 H-05：主自检接线的账本完整哈希锚定状态（带默认值兼容旧构造）
+    ledger_full_anchor_flag: str = "FULL_ANCHOR_NOT_RUN"
     # §4S213 C-SELFCHECK：无显式 pass 契约的入口数（带默认值兼容旧构造）
     n_no_contract: int = 0
 
@@ -170,7 +203,15 @@ def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
         start = time.time()
         try:
             fn = getattr(_S, key)
-            result = fn()
+            with _hard_timeout(timeout_sec) as hard:
+                result = fn()
+                if hard:
+                    pass  # 信号未触发即正常返回
+        except HardTimeout:
+            elapsed = time.time() - start
+            cases.append(SelfCheckCase(
+                key, "TIMEOUT", "硬超时中断于 %.2fs > %.1fs" % (elapsed, timeout_sec)))
+            continue
         except Exception as e:
             elapsed = time.time() - start
             cases.append(SelfCheckCase(key, "ERROR", "%s: %s" % (type(e).__name__, str(e)[:120])))
@@ -242,6 +283,13 @@ def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
     # §4S213 C-SELFCHECK：NO_CONTRACT 独立计数，不再混入 PASS。
     n_no_contract = sum(1 for c in cases if c.status == "NO_CONTRACT")
 
+    # P1 H-05：账本完整 SHA256 前缀锚点接入主自检（双闸门使用的 LIVE_SELFCHECK）。
+    # 只用预注册基线对拍前 2400 行原始字节；后续合法 append 不影响锚点。
+    full_anchor = _AO.verify_repo_ledger_full_anchor()
+    full_anchor_flag = full_anchor["flag"]
+    if full_anchor_flag != "FULL_ANCHOR_MATCH":
+        boundary_violations.append("ledger_full_anchor.flag=%s" % full_anchor_flag)
+
     elapsed = time.time() - t0
     # §4S213：NO_CONTRACT（只读探针无失败语义）不算失败；PASS/NO_CONTRACT 均健康。
     overall = all(c.status in ("PASS", "NO_CONTRACT") for c in cases)
@@ -249,12 +297,13 @@ def run_mechanism_selfcheck(timeout_sec=10.0, registry=None):
 
     # 盲区发现（prereg 694c308a…）：只读 AST 扫描，发现项不改 pass/fail。
     audit = detect_registration_blindspot(registry=reg)
-    one_page = ("LIVE_SELFCHECK:total=%d/pass=%d/no_contract=%d/contract_notes=%d/boundary_violations=%d/flag=%s|%s"
+    one_page = ("LIVE_SELFCHECK:total=%d/pass=%d/no_contract=%d/contract_notes=%d/boundary_violations=%d/flag=%s/full_anchor=%s|%s"
                 % (len(cases), n_pass, n_no_contract, len(contract_notes), len(boundary_violations), flag,
-                   audit.one_page))
+                   full_anchor_flag, audit.one_page))
     return MechanismSelfCheckVerdict(
         flag=flag, overall_healthy=overall, total=len(cases), n_pass=n_pass,
         n_no_contract=n_no_contract,
+        ledger_full_anchor_flag=full_anchor_flag,
         contract_notes=tuple(contract_notes),
         boundary_violations=tuple(boundary_violations),
         cases=tuple(cases), elapsed_sec=round(elapsed, 3), one_page=one_page,

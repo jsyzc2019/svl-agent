@@ -29,7 +29,7 @@ PREREG = "prereg_temporary_authorization_window_20261201.json"
 MODULE = "svagent/temporary_authorization_window.py"
 
 FROZEN = {
-    "life_kernel/kernel.py": "b8a24ac6",
+    "life_kernel/kernel.py": "2cd9fdbe",
     "life_kernel/baselines.json": "46a99d2c",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
@@ -37,9 +37,9 @@ FROZEN = {
     "svagent/value_foundation.py": "9d59cbe5",
     "svagent/value_adjudication.py": "d577d47d",
     "svagent/clause_review_board.py": "3332a34b",
-    "svagent/deliberation_engine.py": "10d2a2a4",
+    "svagent/deliberation_engine.py": "c42faa5d",
 }
-CHANGED_INIT = "95b4c2bf"   # §4S233 注册 1 入口后的 __init__.py 新 SHA
+CHANGED_INIT = "c56ab526"   # §4S233 注册 1 入口后的 __init__.py 新 SHA
 
 GOOD_MANDATE = {
     "source": "USER",
@@ -338,14 +338,14 @@ class TestTemporaryAuthorizationWindow(unittest.TestCase):
         # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)          # 81 + §4S238 目标值受理 1 = 82
+        self.assertEqual(v.total, 100)          # 81 + §4S238 目标值受理 1 = 82
         self.assertEqual(v.n_pass, 94)         # PASS 数不变
-        self.assertEqual(v.n_no_contract, 4)  # 21 + 新增只读探针 1
+        self.assertEqual(v.n_no_contract, 6)  # 21 + 新增只读探针 1
         self.assertEqual(v.boundary_violations, ())
         a = detect_registration_blindspot()
-        self.assertEqual(a.defined_count, 96)
-        self.assertEqual(a.registered_count, 96)
-        self.assertEqual(a.covered_count, 96)
+        self.assertEqual(a.defined_count, 98)
+        self.assertEqual(a.registered_count, 98)
+        self.assertEqual(a.covered_count, 98)
         self.assertEqual(a.unregistered, ())
         self.assertEqual(a.ghost, ())
         self.assertEqual(len(a.aliases), 2)

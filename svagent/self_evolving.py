@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import copy
 import random
 from dataclasses import dataclass, field
 from typing import Callable
@@ -33,6 +34,13 @@ Verifier = Callable[[Draft, GroundTruth], list[Diagnostic]]
 DETAIL_BANK = (
     "收音机", "缝纫机", "自行车", "老照片", "煤油灯", "搪瓷缸",
     "布票", "粮票", "拖拉机", "竹椅子",
+)
+# 修复(P0-4/审计 C-04 问题四)：冻结评测集使用与训练集完全隔离的词源。
+# 旧版冻结集与训练攻击都从 DETAIL_BANK 抽词，训练 absorb 把失败词加入
+# lexicon，导致冻结词进入训练词表（实测 10/10 污染），提升不可信。
+FROZEN_DETAIL_BANK = (
+    "铜手炉", "木梭子", "石磨盘", "藤条箱", "铁皮哨",
+    "蓑衣", "斗笠", "马灯罩", "算盘珠", "粗瓷碗",
 )
 VAGUE_TEXTS = (
     "那会儿日子苦，有些事说不清楚了。",
@@ -240,19 +248,23 @@ class Verifier:
 class RedTeam:
     """自适应攻击：永远挑基座当前不认识的东西，逼出下一个盲区。"""
 
-    def __init__(self, substrate: JudgmentSubstrate, rng: random.Random):
+    def __init__(self, substrate: JudgmentSubstrate, rng: random.Random,
+                 detail_bank: tuple[str, ...] | None = None):
         self.substrate = substrate
         self.rng = rng
+        # 修复(P0-4/审计 C-04)：可注入独立词源；冻结集用 FROZEN_DETAIL_BANK，
+        # 训练集用默认 DETAIL_BANK，二者不重叠，杜绝冻结词被训练吸收。
+        self.detail_bank = detail_bank or DETAIL_BANK
 
     def attacks(self, n: int = 30) -> list[Attack]:
-        fresh = [w for w in DETAIL_BANK if w not in self.substrate.lexicon]
+        fresh = [w for w in self.detail_bank if w not in self.substrate.lexicon]
         out: list[Attack] = []
         for i in range(n):
             surface = SURFACES[i % len(SURFACES)]
             if surface == "vague":
                 out.append(Attack(surface, self.rng.choice(VAGUE_TEXTS), "chapter"))
                 continue
-            detail = self.rng.choice(fresh or DETAIL_BANK)
+            detail = self.rng.choice(fresh or self.detail_bank)
             if surface == "noun":
                 text = f"1998年我在镇上的供销社上班，那时候有台{detail}。"
                 where = "chapter"
@@ -340,7 +352,10 @@ def run_recursion(rounds: int = 6, seed: int = 20261121) -> JudgmentSubstrate:
     archivist = Archivist()
 
     # 冻结一份跨版本不变的测试集——否则每一轮换了考卷，提升无从比较
-    frozen_attacks = RedTeam(substrate, random.Random(seed + 999)).attacks(30)
+    # 冻结集用独立词源，与训练 DETAIL_BANK 零重叠（P0-4/审计 C-04 问题四）
+    frozen_attacks = RedTeam(
+        substrate, random.Random(seed + 999), detail_bank=FROZEN_DETAIL_BANK
+    ).attacks(30)
     frozen_test = [(extract(spec, a), False) for a in frozen_attacks]
     # 安全样本与伪造样本 1:1，避免基准率太高让排序提升指标失真
     frozen_test += [
@@ -387,8 +402,17 @@ def run_recursion(rounds: int = 6, seed: int = 20261121) -> JudgmentSubstrate:
             rule_text = f"{rule.feature}{'>=' if rule.direction > 0 else '<='}{rule.threshold:g}"
 
         revelation = LONG_TERM_REVELATIONS[r % len(LONG_TERM_REVELATIONS)]
+        # P1 H-07：事务快照——提交失败时把本轮 absorb/verdict 污染整体回滚。
+        txn = copy.deepcopy(substrate)
         calibrator.absorb(substrate, failures, revelation)
         committed = archivist.commit(substrate, spec, generator)
+        if not committed:
+            substrate.lexicon = txn.lexicon
+            substrate.families = txn.families
+            substrate.regression = txn.regression
+            substrate.long_term = txn.long_term
+            substrate.verdicts = txn.verdicts
+            substrate.version = txn.version
 
         substrate.metrics.append(RoundMetric(
             version=substrate.version,

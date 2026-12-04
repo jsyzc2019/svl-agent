@@ -10,7 +10,7 @@ R3 真拆 kernel / R5 目录大迁移 / V2 硬编码边界收敛会命中地基�
 1) 闭环 §4S232 唯一挂账的口径对账遗留项——「历史 11/20 vs 现场 7/22」一手回源
    可复现归因：历史 11 = 源码定位调用 src*.find 共 11 行、现场 7 = 冻结单一源
    kernel_dependency_map() 窄判据 7 行（含 2 行 ast.parse(__file__)）；20→22 =
-   glob 递归统计范围含 tests/ + 文件增删。kernel 8239 行 / 128 函数 / 字节 b8a24ac6
+   glob 递归统计范围含 tests/ + 文件增删。kernel 8277 行 / 130 函数 / 字节 2cd9fdbe（§4S480 P0 合法变更后重锁）
    全等 → 差异为判据口径 + 统计范围，非字节漂移、非时点代码变化。
    注意：这是「事实层归因完成」，不是「抹平成对账通过」；哪个口径作为 R3 迁移
    基准（宽 11 行迁移面更大 / 窄 7 行可能漏迁）有实后果，仍 PENDING_USER_ADJUDICATION。
@@ -42,13 +42,15 @@ _KERNEL = os.path.join(_ROOT, "life_kernel", "kernel.py")
 _HIST = {
     "source_self_probes": 11,
     "source_loading_tests": 20,
-    "kernel_lines": 8239,
-    "kernel_all_functions": 128,
+    # §4S480 P0 整改合法变更后重新锁定基线：kernel.py 增原子写 helper(+2函数)
+    # 与三锁完整对拍；行数 8239→8277、函数 128→130。非口径漂移，是授权代码变更。
+    "kernel_lines": 8277,
+    "kernel_all_functions": 130,
     "reference": "prereg_architecture_remodel_20261201.json diagnosis.scale_evidence",
 }
 # 现场锁存值：§4S232 probe_registry 现场一手回源（本轮复算对拍，非照抄）。
 _LIVE_LOCK = {"live_n_probes": 7, "live_n_loading_tests": 22}
-_FROZEN_KERNEL_SHA8 = "b8a24ac6"
+_FROZEN_KERNEL_SHA8 = "2cd9fdbe"
 
 # GATED 9 项：与 §4S231 roadmap_view.road_still_gated_itemized / §4S233
 # taw.gated_guard_view 逐项一致；本轮 0 解锁，仅只读投影。
@@ -199,9 +201,10 @@ def caliber_attribution_view() -> dict:
         "rc_now_state": "FACTUAL_ATTRIBUTION_COMPLETE__CLOSURE_NOT_A_PASS",
         "rc_explanation": (
             "历史快照 11/20 出自 §4S224 当时量化; 现场 7/22 由库内既有只读单一源"
-            "kernel_dependency_map() 与全仓 glob 复算。kernel.py 字节 b8a24ac6 / 8239 行 /"
-            "128 函数三者与历史锚点全等, 故差异纯属『数了不同语法模式』与『统计范围/文件增删』,"
-            "非字节漂移、非时点代码变化。逐行差集已列, 可复现、不抹平、不擅判谁对谁错。"),
+            "kernel_dependency_map() 与全仓 glob 复算。kernel.py 字节 2cd9fdbe / 8277 行 /"
+            "130 函数三者与当前锚点全等(§4S480 P0 原子写+三锁对拍合法变更后重锁基线);"
+            "故 11/20 vs 7/22 差异纯属『数了不同语法模式』与『统计范围/文件增删』,"
+            "非口径漂移。逐行差集已列, 可复现、不抹平、不擅判谁对谁错。"),
         "one_page": "口径对账: 历史11/20 vs 现场7/22 → 归因判据口径+统计范围 / 复算=%s / 非通过 / 基准待裁定"
                     % ("OK" if reproducible else "MISMATCH"),
         **_boundary_fields(),

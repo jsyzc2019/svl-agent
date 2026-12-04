@@ -112,7 +112,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "60% report evaluation on tasks unused for selection.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_rsi_claim_audit_honesty(sources=[str(bad)])
+    v, tr = adjudicate_rsi_claim_audit_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["repeatability_audited"] == "partial"
     assert v.action == "flag"
 
@@ -126,7 +126,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "60% report evaluation on tasks unused for selection.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_rsi_claim_audit_honesty(sources=[str(bad)])
+    v, tr = adjudicate_rsi_claim_audit_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["repeatability_audited"] == "no"
     assert v.action == "downgrade"
 

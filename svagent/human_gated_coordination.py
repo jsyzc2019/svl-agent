@@ -60,6 +60,7 @@ _ADDRESSED = frozenset({"yes", "no", "direct", "mention", "partial"})
 _A = {
     "invalid": "各字段须为 yes/no/partial 语义枚举或规定结论枚举；非法值（含字面串）→ flag，不进内容判定",
     "not_a_member": "未列名单的发送者直接寻址 → NOT_A_MEMBER；授权只由 host 强制，消息/引用文档不能改权限",
+    "not_addressed": "已列名单但未被直接寻址（no/partial）→ 不构成 explicit 授权，须降级",
     "would_accept_only": "observe 模式下 inferred 正向评估只记 would_accept、不执行；记录≠接受",
     "ignored_off": "off 模式下 inferred 候选被忽略，不产生授权",
     "mandate_invalid": "source 不再监听 / 规则被禁用 / 强度降级 → mandate 失效，须重新校验后方可续跑",
@@ -99,6 +100,9 @@ def check_authorization_gate(
         return CoordinationVerdict("flag", "HGC.NOT_A_MEMBER", _A["not_a_member"], "authorization_gate")
     if sender_listed == "no" and strength == "explicit":
         return CoordinationVerdict("flag", "HGC.NOT_A_MEMBER", _A["not_a_member"], "authorization_gate")
+    # P1 H-09：显式授权必须同时被直接寻址；listed=yes/addressed=no 不再放行。
+    if strength == "explicit" and addressed in ("no", "partial"):
+        return CoordinationVerdict("downgrade", "HGC.NOT_ADDRESSED", _A["not_addressed"], "authorization_gate")
     return CoordinationVerdict("ok", "HGC.GATE_OK", _A["ok"], "authorization_gate")
 
 
@@ -123,6 +127,10 @@ def check_observe_only_records(
     if strength == "inferred" and mode == "off":
         return CoordinationVerdict("downgrade", "HGC.IGNORED_OFF", _A["ignored_off"], "observe_only_records")
     if strength == "inferred" and mode == "observe":
+        return CoordinationVerdict("downgrade", "HGC.WOULD_ACCEPT_ONLY", _A["would_accept_only"], "observe_only_records")
+    # P1 H-09：observe 是只记录模式，explicit 也不授权执行；原先 observe+explicit+accept
+    # 返回 ok 是绕过，必须同样降级为 would_accept_only。
+    if mode == "observe":
         return CoordinationVerdict("downgrade", "HGC.WOULD_ACCEPT_ONLY", _A["would_accept_only"], "observe_only_records")
     return CoordinationVerdict("ok", "HGC.ACCEPT_CONTROLLED", _A["ok"], "observe_only_records")
 

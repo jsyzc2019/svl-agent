@@ -40,7 +40,7 @@ def test_kernel_reexec_sha_matched():
     """方案B/C接线后 kernel SHA == reexec 预注册 locked_post_wire_sha256；前两层锁为历史锚点。"""
     wire = json.load(open(os.path.join(_ROOT, "prereg_idempotency_unlock_wire_20261201.json"), encoding="utf-8"))
     arg = json.load(open(os.path.join(_ROOT, "prereg_idempotency_unlock_20261130.json"), encoding="utf-8"))
-    reexec = json.load(open(os.path.join(_ROOT, "prereg_idempotency_reexec_20261201.json"), encoding="utf-8"))
+    reexec = json.load(open(os.path.join(_ROOT, "prereg_idempotency_reexec_20261204.json"), encoding="utf-8"))
     current = hashlib.sha256(open(_KERNEL, "rb").read()).hexdigest()
     assert current == reexec["locked_post_wire_sha256"]["life_kernel/kernel.py"]
     # 前两阶段锁的 SHA 与当前不同（证明两次接线确实发生，历史锚点可追溯）

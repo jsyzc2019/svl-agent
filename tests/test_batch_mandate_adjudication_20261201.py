@@ -32,7 +32,7 @@ MODULE = "svagent/batch_mandate_adjudication.py"
 UTTERANCE = "我明白了，现在授权你持续推进Tier B 3 项 + GATED 9 项，这些事项完毕后，临时授权失效。"
 
 FROZEN = {
-    "life_kernel/kernel.py": "b8a24ac6",
+    "life_kernel/kernel.py": "2cd9fdbe",
     "life_kernel/baselines.json": "46a99d2c",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
@@ -40,10 +40,10 @@ FROZEN = {
     "svagent/value_foundation.py": "9d59cbe5",
     "svagent/value_adjudication.py": "d577d47d",
     "svagent/clause_review_board.py": "3332a34b",
-    "svagent/deliberation_engine.py": "10d2a2a4",
+    "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "8df4bbb1",
-    "svagent/remediation_convergence.py": "5fe4c192",
+    "svagent/probe_registry.py": "5b7e76eb",
+    "svagent/remediation_convergence.py": "b71347d2",
 }
 SEVEN = {
     "authoritative_state.json": "5f7a2584",
@@ -54,7 +54,7 @@ SEVEN = {
     "gap_archive_20261128.json": "d73bfef5",
     "knowledge_base_store.json": "0938b3df",
 }
-CHANGED_INIT = "95b4c2bf"   # §4S236 注册 1 入口后的 __init__.py 新 SHA
+CHANGED_INIT = "c56ab526"   # §4S236 注册 1 入口后的 __init__.py 新 SHA
 
 
 def _sha8(rel: str) -> str:
@@ -79,7 +79,7 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         for p, want in frozen.items():
             self.assertEqual(_sha8(p), want, "%s 漂移" % p)
         # f0c1d9e8 是 §4S235 复核脚本手敲笔误, 权威值 5fe4c192 已锁定
-        self.assertEqual(frozen["svagent/remediation_convergence.py"], "5fe4c192")
+        self.assertEqual(frozen["svagent/remediation_convergence.py"], "b71347d2")
         self.assertIn("f0c1d9e8", d["locked_pre_sha256"]["authority_note"])
         self.assertEqual(len(d["three_instruction_conflicts"]) - 1, 3)
         self.assertEqual(len(d["three_structural_blockers"]) - 1, 3)
@@ -335,12 +335,12 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         v = svagent.run_mechanism_selfcheck()
         a = detect_registration_blindspot()
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)
+        self.assertEqual(v.total, 100)
         self.assertEqual(v.n_pass, 94)
-        self.assertEqual(v.n_no_contract, 4)
-        self.assertEqual(a.defined_count, 96)
-        self.assertEqual(a.registered_count, 96)
-        self.assertEqual(a.covered_count, 96)
+        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(a.defined_count, 98)
+        self.assertEqual(a.registered_count, 98)
+        self.assertEqual(a.covered_count, 98)
         self.assertEqual(len(a.unregistered), 0)
         self.assertEqual(len(a.ghost), 0)
         self.assertEqual(len(a.aliases), 2)
@@ -355,7 +355,7 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         d = self.prereg
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
         self.assertEqual(len(frozen), 12)
-        self.assertEqual(frozen["life_kernel/kernel.py"], "b8a24ac6")
+        self.assertEqual(frozen["life_kernel/kernel.py"], "2cd9fdbe")
         self.assertIn("PREGISTERED_PRIOR_TO_IMPLEMENTATION", d["decision"])
 
 

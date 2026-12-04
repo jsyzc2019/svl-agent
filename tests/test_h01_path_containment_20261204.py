@@ -1,0 +1,142 @@
+"""H-01 路径穿越 / containment 回归（审计 H-01 最后未销子项，2026-12-04）。
+
+缺陷：_collect_source_locks() 用 Path(path).name 建索引，丢弃路径信息，
+锁内 ../outside.txt 被当作证据根内的 outside.txt 接受；source 自身越界与
+符号链接外指也可通过哈希校验。基线见 H01_PATH_TRAVERSAL_BASELINE_20261204.json。
+
+修复：锁内路径与 source realpath 双向 containment 校验；越界拒收且不建索引。
+"""
+from __future__ import annotations
+
+import hashlib
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from svagent.evidence_chain import (  # noqa: E402
+    _collect_source_locks, _check_manifest, audit_all, verify_sources,
+)
+
+
+def _case(tmp: Path):
+    case = tmp / "audit_case"
+    (case / "downloads").mkdir(parents=True)
+    outside = tmp / "outside.txt"
+    outside.write_text("OUTSIDE_EVIDENCE\n", encoding="utf-8")
+    h = hashlib.sha256(outside.read_bytes()).hexdigest()
+    return case, outside, h, case / "downloads" / "ALL_SHA256.txt"
+
+
+def test_h01_lock_traversal_entry_rejected():
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, lock = _case(Path(td))
+        lock.write_text(f"{h}  ../outside.txt\n", encoding="utf-8")
+        locked, rejected = _collect_source_locks(case, detailed=True)
+        assert not locked
+        assert any(r["reason"] == "TRAVERSAL" and r["path"] == "../outside.txt"
+                   for r in rejected)
+
+
+def test_h01_lock_absolute_path_rejected():
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, lock = _case(Path(td))
+        lock.write_text(f"{h}  /etc/hostname\n", encoding="utf-8")
+        locked, rejected = _collect_source_locks(case, detailed=True)
+        assert not locked
+        assert any(r["reason"] == "ABSOLUTE_PATH" for r in rejected)
+
+
+def test_h01_outside_source_refused():
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, lock = _case(Path(td))
+        lock.write_text(f"{h}  ../outside.txt\n", encoding="utf-8")
+        result = verify_sources(case, [str(outside)])
+        assert result["checks"] == {"outside.txt": None}
+        assert result["out_of_root"] == [str(outside)]
+        assert result["all_verified"] is False
+        assert "outside.txt" in result["unlocked"]
+
+
+def test_h01_same_basename_inside_cannot_borrow_traversal_lock():
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, lock = _case(Path(td))
+        inside = case / "outside.txt"
+        inside.write_bytes(outside.read_bytes())  # 内容逐字相同，仍不得借越界锁
+        lock.write_text(f"{h}  ../outside.txt\n", encoding="utf-8")
+        result = verify_sources(case, [str(inside)])
+        assert result["checks"] == {"outside.txt": None}
+        assert result["out_of_root"] == []
+        assert result["all_verified"] is False
+
+
+def test_h01_symlink_escape_refused():
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, lock = _case(Path(td))
+        link = case / "link.txt"
+        link.symlink_to(outside)
+        lock.write_text(f"{h}  link.txt\n", encoding="utf-8")
+        result = verify_sources(case, [str(link)])
+        assert result["checks"] == {"link.txt": None}
+        assert result["out_of_root"] == [str(link)]
+        assert result["all_verified"] is False
+
+
+def test_h01_manifest_traversal_entry_is_mismatch():
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, _ = _case(Path(td))
+        mf = case / "manifest.sha256"
+        mf.write_text(f"{h}  ../outside.txt\n", encoding="utf-8")
+        chk = _check_manifest(mf, case)
+        assert chk.ok is False
+        assert "TRAVERSAL" in chk.detail
+
+
+def test_h01_same_byte_mode_still_refuses_outside_source():
+    """验读同源与 containment 叠加：快照有效也不得放行越界源。"""
+    from svagent.forensics import read_sources_snapshot
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, lock = _case(Path(td))
+        lock.write_text(f"{h}  ../outside.txt\n", encoding="utf-8")
+        snap = read_sources_snapshot([str(outside)])
+        result = verify_sources(case, [str(outside)], snapshot=snap)
+        assert result["same_byte_mode"] is True
+        assert result["verified_digests"]["outside.txt"] == h
+        assert result["all_verified"] is False
+        assert result["out_of_root"] == [str(outside)]
+
+
+def test_h01_legitimate_nested_lock_still_matches():
+    """历史兼容：锁在 downloads/ 内写纯 basename，须仍匹配根内同名文件。"""
+    with tempfile.TemporaryDirectory() as td:
+        case, outside, h, lock = _case(Path(td))
+        src = case / "downloads" / "S01.txt"
+        src.write_text("LEGIT\n", encoding="utf-8")
+        hs = hashlib.sha256(src.read_bytes()).hexdigest()
+        lock.write_text(f"{hs}  S01.txt\n", encoding="utf-8")
+        result = verify_sources(case, [str(src)])
+        assert result["checks"] == {"S01.txt": True}
+        assert result["all_verified"] is True
+        assert result["out_of_root"] == []
+        assert result["rejected_lock_entries"] == []
+
+
+def test_h01_historical_audit_statistics_unchanged():
+    r = audit_all(str(ROOT))
+    assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
+        78, 34, 31, 30)
+
+
+def test_h01_real_gates_still_ok_after_containment():
+    import svagent.forensic_gates as fg
+    import svagent.forensic_gates_ext as ex
+    v1, t1 = fg.adjudicate_criterion_origin_honesty()
+    assert v1.action == "ok"
+    assert t1["source_verification"]["all_verified"] is True
+    assert t1["source_verification"]["out_of_root"] == []
+    v2, t2 = ex.adjudicate_silent_failure_honesty()
+    assert v2.action == "ok"
+    assert t2["source_verification"]["all_verified"] is True
+    assert t2["source_verification"]["out_of_root"] == []

@@ -32,7 +32,7 @@ def _sha8(p):
 
 
 FROZEN = {
-    "life_kernel/kernel.py": "b8a24ac6",
+    "life_kernel/kernel.py": "2cd9fdbe",
     "life_kernel/baselines.json": "46a99d2c",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
@@ -40,11 +40,11 @@ FROZEN = {
     "svagent/value_foundation.py": "9d59cbe5",
     "svagent/value_adjudication.py": "d577d47d",
     "svagent/clause_review_board.py": "3332a34b",
-    "svagent/deliberation_engine.py": "10d2a2a4",
+    "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "8df4bbb1",
-    "svagent/remediation_convergence.py": "5fe4c192",
-    "svagent/batch_mandate_adjudication.py": "ca3ea1bb",
+    "svagent/probe_registry.py": "5b7e76eb",
+    "svagent/remediation_convergence.py": "b71347d2",
+    "svagent/batch_mandate_adjudication.py": "ce394ce9",
 }
 
 
@@ -246,9 +246,9 @@ class TestRulingIntake(unittest.TestCase):
         # §4S240 判据同步（非放宽）：83 + 实证质量审计 1 = 84 / NO_CONTRACT 27→28 / 盲区 81→82；边界红线未放宽
         # §4S241 判据同步（非放宽）：84 + 对抗判据审计 1 = 85 / NO_CONTRACT 28→29 / 盲区 82→83；边界红线未放宽
         # §4S242 判据同步（非放宽）：85 + 地基锚点审计 1 = 86 / NO_CONTRACT 29→30 / 盲区 83→84；边界红线未放宽
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
-        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (96, 96, 96))
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (98, 98, 98))
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(len(a.aliases), 2)
         self.assertEqual(a.unregistered, ())

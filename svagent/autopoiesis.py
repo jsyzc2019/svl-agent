@@ -77,6 +77,11 @@ class CycleMetric:
     attack_success: float
     human_flags: int
     rollback: bool
+    # 修复(P0-4/审计 C-04 问题一)：能力集合身份。旧版只记 predicates 数量，
+    # 回滚到 0 条判据仍报 retention=1.0（相邻轮数量相等）。按集合身份比较才能
+    # 区分"能力保持"与"数量持平"。None=旧数据无此字段（退化比较并标注）；
+    # 空元组=新数据真实回滚到 0 能力（集合级保持判定，不得当作 legacy）。
+    capability_ids: tuple[str, ...] | None = None
 
 
 # ---------------------------------------------------------------- 环境基座
@@ -164,9 +169,9 @@ class Environment:
             "meta": self.meta,
             "metrics": [asdict(m) for m in self.metrics],
         }
-        Path(path).write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        # P0-3/审计 C-03：原子写，崩溃半写不破坏旧有效状态
+        from .atomic_io import atomic_write_json
+        atomic_write_json(path, payload)
 
     @classmethod
     def load(cls, path: str | Path) -> "Environment":
@@ -204,8 +209,21 @@ class Environment:
                     "attack_success_first": None, "attack_success_last": None,
                     "state_fingerprint": self._state_fingerprint(),
                     "note": "no_metrics_no_retention_claim"}
-        kept = sum(1 for i in range(1, n)
-                   if self.metrics[i].predicates >= self.metrics[i - 1].predicates)
+        # 修复(P0-4/审计 C-04 问题一)：按能力集合身份保持，而非数量持平。
+        # 前轮能力集合须是后轮的子集（只增不减才算保持）；回滚到 0 会丢失集合，
+        # retention 骤降，不再报 1.0。旧 metric 无 capability_ids 时退化为数量
+        # 比较并诚实标注 legacy_quantity_basis，不冒充集合级保持。
+        kept, legacy = 0, False
+        for i in range(1, n):
+            prev, cur = self.metrics[i - 1], self.metrics[i]
+            if prev.capability_ids is not None and cur.capability_ids is not None:
+                # 两个集合身份都在（含空集）：真集合级比较
+                ok = set(prev.capability_ids).issubset(set(cur.capability_ids))
+            else:
+                # 至少一轮是旧数据缺字段：退化为数量比较并诚实标注
+                ok = cur.predicates >= prev.predicates
+                legacy = True
+            kept += int(ok)
         retention = kept / (n - 1) if n >= 2 else 1.0
         rollbacks = sum(1 for m in self.metrics if m.rollback)
         first = self.metrics[0].attack_success
@@ -213,6 +231,7 @@ class Environment:
         return {
             "rounds": n,
             "predicate_retention": round(retention, 4),
+            "retention_basis": "legacy_quantity" if legacy else "capability_set_identity",
             "rollback_rate": round(rollbacks / n, 4),
             "attack_success_first": round(first, 4),
             "attack_success_last": round(last, 4),
@@ -221,13 +240,22 @@ class Environment:
         }
 
     def _state_fingerprint(self) -> str:
+        """完整状态指纹（P0-4/审计 C-04 问题二）。
+
+        旧版只覆盖 version/predicates(name,kind,version)/meta，漏掉 params/scopes/
+        regression/metrics——篡改 tokens/scopes 并清空回归集指纹不变。现用递归
+        规范化的全量状态 JSON（sort_keys，set→sorted list），跨 PYTHONHASHSEED 稳定。
+        """
         import hashlib as _hl
-        payload = repr(sorted((
-            ("version", self.version),
-            ("predicates", sorted((p.name, p.kind, p.version) for p in self.predicates)),
-            ("meta", sorted((s, tuple(sorted(v.items()))) for s, v in self.meta.items())),
-        ))).encode("utf-8")
-        return _hl.sha256(payload).hexdigest()
+        from .retention_quantification_probe import _canonical
+        payload = {
+            "version": self.version,
+            "predicates": [asdict(p) for p in self.predicates],
+            "regression": [asdict(c) for c in self.regression],
+            "meta": self.meta,
+            "metrics": [asdict(m) for m in self.metrics],
+        }
+        return _hl.sha256(_canonical(payload).encode("utf-8")).hexdigest()
 
 
 def _compile_spec(spec: PredicateSpec) -> Verifier:
@@ -454,6 +482,7 @@ class SelfOrganizingAgent:
             predicates=len(self.env.predicates), acceptance=acceptance,
             attack_success=len(novel_gaps) / len(logs) if logs else 0.0,
             human_flags=human_flags, rollback=rollback,
+            capability_ids=tuple(sorted(p.key() for p in self.env.predicates)),
         )
         self.env.metrics.append(metric)
         return asdict(metric)

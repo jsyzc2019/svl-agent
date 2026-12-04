@@ -229,7 +229,7 @@ def _tickets_from_frozen_source():
     tier_b_spec = {
         "R3": ("改 kernel.py 11 处源码文本自审探针 + 39 probe 分 3 批迁出",
                "探针迁移基准口径(宽11行/窄7行)与每批目标字节",
-               "改 kernel.py(七件套基线 b8a24ac6)破零漂移",
+               "改 kernel.py(七件套基线 2cd9fdbe)破零漂移",
                "按批恢复探针源码文本 + 反再基线",
                "每批双闸门+全量绿+逐blob对拍, 失败即停"),
         "R5": ("571 根项分批迁 src/evidence/reports/archive + 10 gates ForensicSpec",

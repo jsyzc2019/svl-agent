@@ -13,7 +13,9 @@ import os
 import time
 from dataclasses import dataclass, asdict, field
 
-import requests
+# 修复(外部报告 §F5 / 本仓审计 §4S473 C6)：requests 仅联网取数时才需要。
+# 顶层硬导入会让离线审计(finance_audit / load_all)在干净环境整模块不可用。
+# 现改为 _fetch 内延迟导入，离线路径零第三方依赖；缺依赖时明确中文报错。
 
 API = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
 SOURCE = "东方财富公开数据接口 datacenter.eastmoney.com（非官方授权源）"
@@ -68,6 +70,13 @@ class FetchResult:
 
 
 def _fetch(report_name: str, secucode: str, pagesize: int = 60) -> list[dict]:
+    try:
+        import requests
+    except ImportError as exc:
+        raise RuntimeError(
+            "联网取数需要 requests：请 pip install 'svl-agent[network]' 或 pip install requests；"
+            "离线审计(load_all/finance_audit 读取本地 financials.json)不依赖此包。"
+        ) from exc
     p = {
         "reportName": report_name,
         "columns": "ALL",

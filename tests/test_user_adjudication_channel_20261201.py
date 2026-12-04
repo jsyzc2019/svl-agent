@@ -414,13 +414,13 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
         # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(v.n_pass, 94)
         self.assertEqual(len(v.boundary_violations), 0)
-        self.assertEqual(a.defined_count, 96)
-        self.assertEqual(a.registered_count, 96)
-        self.assertEqual(a.covered_count, 96)
+        self.assertEqual(a.defined_count, 98)
+        self.assertEqual(a.registered_count, 98)
+        self.assertEqual(a.covered_count, 98)
         self.assertEqual(len(a.aliases), 2)
         tree = ast.parse(open("svagent/deliberation_engine.py", encoding="utf-8").read())
         n = sum(1 for x in ast.walk(tree)
@@ -437,7 +437,7 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
         for nm in names:
             self.assertEqual(_sha8(nm), b.get(nm) or b.get(os.path.basename(nm)))
         self.assertTrue(open("life_kernel/constitution.sha256").read().startswith("fe56291b"))
-        for p, e in [("life_kernel/kernel.py", "b8a24ac6"),
+        for p, e in [("life_kernel/kernel.py", "2cd9fdbe"),
                      ("life_kernel/baselines.json", "46a99d2c"),
                      ("svagent/value_foundation.py", "9d59cbe5"),
                      ("svagent/value_adjudication.py", "d577d47d"),
@@ -447,7 +447,7 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
         # §4S232 判据同步（非放宽）：__init__.py 本轮注册 R3.0 探针注册表入口，
         # 属有意改动的注册载体，从「零漂移」清单中分离，单独锁定其实现后 SHA；
         # 断言仍是严格 SHA 全等，未降低任何判据强度。
-        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf",
+        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526",
                          "§4S232 注册入口锁定 SHA DRIFT")
 
     def test_32_prereg_pre_lock_and_mandate_boundary(self):
@@ -465,7 +465,7 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
         self.assertTrue(d["remote_sync_pending_user_authorization"])
         pre = d["locked_pre_sha256"]
         self.assertEqual(pre["svagent/deliberation_engine.py"], "35749346")
-        self.assertEqual(pre["life_kernel/kernel.py"], "b8a24ac6")
+        self.assertEqual(pre["life_kernel/kernel.py"], "2cd9fdbe")
         self.assertEqual(pre["svagent/remodel_plan.py"], "5b5f1e40")
         self.assertEqual(len(pre), 21)
         mi = d["mandate_interpretation"]

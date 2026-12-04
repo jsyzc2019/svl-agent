@@ -50,7 +50,11 @@ _POLICY = os.path.join(_ROOT, "life_kernel", "data", "external_attention_policy.
 _INVALIDATION = os.path.join(_ROOT, "life_kernel", "data", "takeover_invalidation.json")
 _PREREG = os.path.join(_ROOT, "prereg_idempotency_unlock_20261130.json")
 _PREREG_WIRE = os.path.join(_ROOT, "prereg_idempotency_unlock_wire_20261201.json")
-_PREREG_REEXEC = os.path.join(_ROOT, "prereg_idempotency_reexec_20261201.json")
+_PREREG_REEXEC_LEGACY = os.path.join(_ROOT, "prereg_idempotency_reexec_20261201.json")
+# P0 合法变更 kernel 后的反向再基线预注册（保留 20261201 历史文件证明预注册链完整）
+_PREREG_REEXEC = os.path.join(_ROOT, "prereg_idempotency_reexec_20261204.json")
+if not os.path.exists(_PREREG_REEXEC):
+    _PREREG_REEXEC = _PREREG_REEXEC_LEGACY
 
 
 def _sha256(path: str) -> str:

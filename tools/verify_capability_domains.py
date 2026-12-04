@@ -18,20 +18,22 @@ ambient_still_zero=True / enters_verdict=False / never_self_declare_L5=True。
 评分证据：每维附 evidence 字符串列表，可人工复核，不接受无证据的高分。
 
 用法：
-  python3 tools/verify_capability_domains.py                    # 静态评估，输出 JSON 到 stdout
+  python3 tools/verify_capability_domains.py                    # 默认静态+动态反例执行，输出 JSON 到 stdout
   python3 tools/verify_capability_domains.py --out FILE         # 同时写 JSON 文件
   python3 tools/verify_capability_domains.py --domains A,G      # 只评估指定域
-  python3 tools/verify_capability_domains.py --dynamic           # 追加动态 selfcheck 实跑（较慢）
+  python3 tools/verify_capability_domains.py --static-only      # 兼容旧静态模式（不推荐，恒真空壳可伪满分）
 """
 from __future__ import annotations
 
 import argparse
 import ast
 import glob
+import importlib.util
 import json
 import os
 import re
 import sys
+import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SVA = os.path.join(ROOT, "svagent")
@@ -153,6 +155,43 @@ def _test_files(mod: str) -> list[str]:
     return out
 
 
+def _dynamic_counterexample(path: str, fname: str) -> dict:
+    """P1 H-10：动态反例执行——污染模块级单一源后再跑 selfcheck。
+
+    若恒真空壳只比较局部常量，污染后结论不变 → not falsifiable → V1 下调。
+    污染仅在隔离导入的模块对象上进行，不改磁盘、不改全局 sys.modules。
+    """
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "_p1_eval_" + uuid.uuid4().hex[:10], path)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        base = m.selfcheck()
+        base_flag = base.get("flag") if isinstance(base, dict) else None
+        base_sig = json.dumps(base, sort_keys=True, default=str)
+    except Exception as e:
+        return {"falsifiable": True, "base_flag": None, "poisoned_flag": "BASE_ERROR",
+                "changed": True, "error": type(e).__name__}
+
+    saved = {}
+    for name, val in list(vars(m).items()):
+        if name.startswith("_") and isinstance(val, dict) and 0 < len(val) <= 500:
+            saved[name] = val
+            setattr(m, name, {k: "__P1_COUNTEREXAMPLE__" for k in val})
+    try:
+        poisoned = m.selfcheck()
+        poisoned_flag = poisoned.get("flag") if isinstance(poisoned, dict) else None
+        changed = json.dumps(poisoned, sort_keys=True, default=str) != base_sig
+    except Exception as e:
+        poisoned_flag = "POISON_ERROR:" + type(e).__name__
+        changed = True  # 显式拒绝非法现场也是可证伪证据
+    finally:
+        for name, val in saved.items():
+            setattr(m, name, val)
+    return {"falsifiable": changed, "base_flag": base_flag,
+            "poisoned_flag": poisoned_flag, "changed": changed}
+
+
 def _score_probe(mod: str, dynamic: bool = False) -> dict:
     """单探针五维评分（每维 0–2）。"""
     path = _probe_path(mod)
@@ -193,6 +232,16 @@ def _score_probe(mod: str, dynamic: bool = False) -> dict:
     else:
         v1 = 0
         ev["V1"].append("无selfcheck且非诚实骨架")
+
+    # P1 H-10：动态反例=True 才承认满分可证伪性；恒真空壳下调到 1。
+    dyn_counter = None
+    if dynamic and has_sc and not is_skeleton:
+        dyn_counter = _dynamic_counterexample(path, fname)
+        if dyn_counter["falsifiable"]:
+            ev["V1"].append("动态反例改变结论→可证伪")
+        else:
+            v1 = min(v1, 1)
+            ev["V1"].append("动态反例未改变结论→恒真空壳嫌疑,V1封顶1")
 
     # ---- V2 稳健性（静态证据）----
     tf = _test_files(mod)
@@ -297,7 +346,7 @@ def _score_probe(mod: str, dynamic: bool = False) -> dict:
         "probe": mod, "exists": True, "file": os.path.basename(path),
         "V1": v1, "V2": v2, "V3": v3, "V4": v4, "V5": v5,
         "total": v1 + v2 + v3 + v4 + v5,
-        "dynamic_flag": dyn_flag, "evidence": ev,
+        "dynamic_flag": dyn_flag, "dynamic_counterexample": dyn_counter, "evidence": ev,
     }
 
 
@@ -357,8 +406,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="能力域五维成色只读评估器")
     ap.add_argument("--out", help="输出 JSON 文件路径")
     ap.add_argument("--domains", help="逗号分隔的域键，如 A,G,I")
-    ap.add_argument("--dynamic", action="store_true", help="追加动态 selfcheck 实跑（较慢）")
+    ap.add_argument("--static-only", action="store_true", help="仅静态证据（兼容旧模式，不推荐）")
+    ap.add_argument("--dynamic", action="store_true", help="兼容旧参数：默认已启用动态反例执行")
     args = ap.parse_args()
+    dynamic = not args.static_only
 
     keys = list(DOMAINS)
     if args.domains:
@@ -368,8 +419,8 @@ def main() -> int:
             print(f"未知域: {bad}", file=sys.stderr)
             return 2
 
-    domains = [_score_domain(k, args.dynamic) for k in keys]
-    layers = _score_nonprobe_layers(args.dynamic)
+    domains = [_score_domain(k, dynamic) for k in keys]
+    layers = _score_nonprobe_layers(dynamic)
     ranking = sorted(
         [(d["domain"], d["name"], d["total"]) for d in domains],
         key=lambda x: -x[2],
@@ -378,8 +429,8 @@ def main() -> int:
         "_meta": {
             "tool": "verify_capability_domains.py",
             "model": "V1可证伪/V2稳健/V3可回源/V4覆盖/V5边界, 每维0-2, 总分0-10",
-            "dynamic": args.dynamic,
-            "note": "纯只读评估; V2稳健性为静态证据(有跨hashseed测试),动态实跑用--dynamic",
+            "dynamic": dynamic,
+            "note": "纯只读评估; 默认含动态反例执行(污染单一源后再跑selfcheck); --static-only为兼容旧模式",
             **BOUNDARY,
         },
         "domains": domains,

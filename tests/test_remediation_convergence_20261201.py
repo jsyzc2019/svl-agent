@@ -26,7 +26,7 @@ PREREG = "prereg_remediation_convergence_20261201.json"
 MODULE = "svagent/remediation_convergence.py"
 
 FROZEN = {
-    "life_kernel/kernel.py": "b8a24ac6",
+    "life_kernel/kernel.py": "2cd9fdbe",
     "life_kernel/baselines.json": "46a99d2c",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
@@ -34,9 +34,9 @@ FROZEN = {
     "svagent/value_foundation.py": "9d59cbe5",
     "svagent/value_adjudication.py": "d577d47d",
     "svagent/clause_review_board.py": "3332a34b",
-    "svagent/deliberation_engine.py": "10d2a2a4",
+    "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "8df4bbb1",
+    "svagent/probe_registry.py": "5b7e76eb",
 }
 SEVEN = {
     "authoritative_state.json": "5f7a2584",
@@ -46,7 +46,7 @@ SEVEN = {
     "gap_archive_20261128.json": "d73bfef5",
     "knowledge_base_store.json": "0938b3df",
 }
-CHANGED_INIT = "95b4c2bf"   # §4S234 注册 1 入口后的 __init__.py 新 SHA
+CHANGED_INIT = "c56ab526"   # §4S234 注册 1 入口后的 __init__.py 新 SHA
 
 
 def _sha8(rel: str) -> str:
@@ -105,20 +105,20 @@ class TestRemediationConvergence(unittest.TestCase):
         self.assertEqual(c["rc_hist_n"], 11)
         self.assertEqual(c["rc_live_n"], 7)
         self.assertEqual(c["rc_hist_probe_lines"],
-                         (6377, 6479, 6480, 6508, 6509, 6519, 6520, 7458, 7459, 7610, 7613))
-        self.assertEqual(c["rc_live_probe_lines"], (6377, 6508, 6509, 6519, 6520, 7882, 8120))
-        self.assertEqual(c["rc_hist_only_lines"], (6479, 6480, 7458, 7459, 7610, 7613))
-        self.assertEqual(c["rc_live_only_lines"], (7882, 8120))
-        self.assertEqual(c["rc_shared_lines"], (6377, 6508, 6509, 6519, 6520))
+                         (6415, 6517, 6518, 6546, 6547, 6557, 6558, 7496, 7497, 7648, 7651))
+        self.assertEqual(c["rc_live_probe_lines"], (6415, 6546, 6547, 6557, 6558, 7920, 8158))
+        self.assertEqual(c["rc_hist_only_lines"], (6517, 6518, 7496, 7497, 7648, 7651))
+        self.assertEqual(c["rc_live_only_lines"], (7920, 8158))
+        self.assertEqual(c["rc_shared_lines"], (6415, 6546, 6547, 6557, 6558))
         self.assertTrue(c["rc_live_recomputed_equals_single_source"])
         self.assertIn("= 7(现场窄)", c["rc_probe_delta_equation"])
 
     # 4. 口径差异根因 + kernel 字节未变（非漂移、非时点代码变化）
     def test_04_caliber_root_cause_not_byte_drift(self):
         c = self.rc.caliber_attribution_view()
-        self.assertEqual(c["rc_kernel_lines"], 8239)
-        self.assertEqual(c["rc_kernel_functions"], 128)
-        self.assertEqual(c["rc_kernel_sha8"], "b8a24ac6")
+        self.assertEqual(c["rc_kernel_lines"], 8277)
+        self.assertEqual(c["rc_kernel_functions"], 130)
+        self.assertEqual(c["rc_kernel_sha8"], "2cd9fdbe")
         self.assertTrue(c["rc_kernel_bytes_unchanged"])
         self.assertTrue(c["rc_metadata_matches_hist_anchor"])
         self.assertIn("NOT_BYTE_DRIFT", c["rc_root_cause"])
@@ -321,12 +321,12 @@ class TestRemediationConvergence(unittest.TestCase):
         a = detect_registration_blindspot()
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)
+        self.assertEqual(v.total, 100)
         self.assertEqual(v.n_pass, 94)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
-        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (96, 96, 96))
+        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (98, 98, 98))
         self.assertEqual(a.unregistered, ())
         self.assertEqual(a.ghost, ())
         self.assertEqual(len(a.aliases), 2)

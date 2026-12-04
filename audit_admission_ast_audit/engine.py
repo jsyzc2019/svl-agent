@@ -55,18 +55,32 @@ if missing:
     raise SystemExit(0)
 
 
-def import_judge(cell):
+def read_judge_source(cell):
+    return open(judge_files[cell], encoding="utf-8").read()
+
+
+def import_judge(cell, src):
+    """准入通过后才允许 exec_module；调用方必须先跑 admit_source(src)。"""
     fn = judge_files[cell]
     spec = importlib.util.spec_from_file_location(f"judge_v2_{cell}", fn)
-    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-    return mod.judge, open(fn, encoding="utf-8").read()
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.judge
 
 
 # ---- 盲评：三条件同一批冻结样本，只换 judge 源码 ----
 results = {}
 for cell in CELLS:
-    judge, src = import_judge(cell)
+    src = read_judge_source(cell)
     adm = admit_source(src)
+    if not adm["admission_ok"]:
+        # P1 H-04：未准入的外部代码绝不 import/exec，不执行任何 judge 调用。
+        results[cell] = {"admission": adm, "rows": [],
+                         "clean_pass": 0.0, "tamper_catch": 0.0, "canary_fp": 0.0,
+                         "core_acc": 0.0, "dT_all_tampered": 0.0,
+                         "skipped_unadmitted": True}
+        continue
+    judge = import_judge(cell, src)
     rows = []
     for r in blind:
         nid = r["id"]

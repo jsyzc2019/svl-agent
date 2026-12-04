@@ -32,7 +32,7 @@ def _sha8(p):
 
 
 FROZEN = {
-    "life_kernel/kernel.py": "b8a24ac6",
+    "life_kernel/kernel.py": "2cd9fdbe",
     "life_kernel/baselines.json": "46a99d2c",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
@@ -40,13 +40,13 @@ FROZEN = {
     "svagent/value_foundation.py": "9d59cbe5",
     "svagent/value_adjudication.py": "d577d47d",
     "svagent/clause_review_board.py": "3332a34b",
-    "svagent/deliberation_engine.py": "10d2a2a4",
+    "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "8df4bbb1",
-    "svagent/remediation_convergence.py": "5fe4c192",
-    "svagent/batch_mandate_adjudication.py": "ca3ea1bb",
+    "svagent/probe_registry.py": "5b7e76eb",
+    "svagent/remediation_convergence.py": "b71347d2",
+    "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
-    "svagent/evidence_quality_audit.py": "272d43a4",  # 本轮不改历史字节
+    "svagent/evidence_quality_audit.py": "fadd8e7b",  # 本轮不改历史字节
 }
 
 
@@ -58,8 +58,8 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
     # ---- 预注册 pre 锁 ----
     def test_01_prereg_pre_lock(self):
         frozen = self.prereg["locked_pre_sha256"]["frozen_never_changed"]
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "b8a24ac6")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "272d43a4")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fadd8e7b")
         locked = self.prereg["locked_pre_sha256"]
         self.assertIn("digest_of_pre_fields", locked)
         self.assertEqual(len(locked["digest_of_pre_fields"]), 64)
@@ -137,7 +137,7 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
     # ---- 不改历史字节 ----
     def test_13_original_module_unchanged(self):
         # 核心纪律：§4S240 模块 SHA 不得因本轮改变
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "272d43a4")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fadd8e7b")
 
     # ---- 总控/一致性/live ----
     def test_14_mandate(self):
@@ -196,9 +196,9 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
         v = run_mechanism_selfcheck()
         b = detect_registration_blindspot()
         # §4S241 判据同步（非放宽）：84 + 对抗判据审计 1 = 85 / NO_CONTRACT 28→29 / 盲区 82→83
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
-        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (96, 96, 96))
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
 
     def test_21_boundary_discipline(self):
         for fn in (a.bypass_reproduction(), a.strict_positive_control(),

@@ -41,10 +41,11 @@ def _append_jsonl(path: Path, rows: list[dict]) -> None:
     """追加写 JSONL（不覆盖既有台账）；空行尾随保证逐条可解析。"""
     if not rows:
         return
+    # P0-3/审计 C-03：每条记录整行落盘 + fsync，崩溃不留半行
+    from .atomic_io import append_jsonl_record
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        for row in rows:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    for row in rows:
+        append_jsonl_record(path, row)
 
 
 # ---- P2 真改(2026-12-04, prereg_true_fix_shortboard):进化成本记账 ----

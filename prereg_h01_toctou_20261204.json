@@ -1,0 +1,88 @@
+{
+  "probe": "H01_TOCTOU_SAME_BYTE_REMEDIATION_20261204",
+  "created_before_code_change": true,
+  "scope": [
+    "svagent/forensics.py",
+    "svagent/evidence_chain.py",
+    "svagent/forensic_gates.py",
+    "svagent/forensic_gates_ext.py",
+    "svagent/forensic_gates_ext2.py",
+    "svagent/forensic_gates_ext3.py",
+    "svagent/forensic_gates_ext4.py",
+    "svagent/forensic_gates_ext5.py",
+    "svagent/forensic_gates_ext6.py",
+    "svagent/forensic_gates_ext7.py",
+    "svagent/forensic_gates_ext8.py",
+    "svagent/forensic_gates_ext9.py",
+    "svagent/forensic_gates_ext10.py"
+  ],
+  "pre_sha256": {
+    "svagent/forensics.py": "61e494f3c38ee3c25a37c4a1a7af5089aa0567d6f0e3bcc4aba9f13651a91c44",
+    "svagent/evidence_chain.py": "c80213997051852dec62b6f5b82c68c50fe32da9a5db8bf77a4f35cf5dd904ce",
+    "svagent/forensic_gates.py": "5625471343b888c03c3bd7001cdfc6ccc9d6fffaac4fb1e9ced4c76e86f2ba26",
+    "svagent/forensic_gates_ext.py": "2e228bd1006d76b3cdfdbc631e2fca2e4837cb4e24065b5904213fb5113ff9eb",
+    "svagent/forensic_gates_ext2.py": "4def01bd03949e7277685e26f60b9b08eae427c39bbb5c97f6fc274f3a34b0bb",
+    "svagent/forensic_gates_ext3.py": "e4e651493b264c0c9474bed6122a0072f9215cb8eb1f22be4304bfaf658da8ab",
+    "svagent/forensic_gates_ext4.py": "6c6619d2e4306102d426cb3367076f11dfc82f5580fcb4198cbfea9e09041d64",
+    "svagent/forensic_gates_ext5.py": "7190bb0450c12f63c83e531eb577fec0d23de7335ed89b3df6840ea23f2354e2",
+    "svagent/forensic_gates_ext6.py": "f5e0473d17363e1b78381c3c33d2f853fe0d3abf3a0f7ffc797785047fd4e641",
+    "svagent/forensic_gates_ext7.py": "f375fb6d61548dfaad112436945c83ec8519744c53ca82877e7c5e77f9eb4666",
+    "svagent/forensic_gates_ext8.py": "7004bf15c984dff4e25b96977ae249f441fc12a946965b5d9ec5c2c4abb35ec9",
+    "svagent/forensic_gates_ext9.py": "bd27f3f6c10deecd0fb9d25456851e64d1aa03125563e8fa785f7ab78ae8320d",
+    "svagent/forensic_gates_ext10.py": "3563e919e63a2d32a5888ffa4b3c3af844f2590986fcdb6f4af7408fd4e7b4a4"
+  },
+  "ledger_anchor": {
+    "path": "SESSION_HANDOFF.md",
+    "lines": 2400,
+    "sha256": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b"
+  },
+  "vulnerability": {
+    "site": "_require_chain -> verify_sources(读盘验哈希) ; adjudicate_* -> EvidenceBundle.from_files(二次读盘取内容)",
+    "impact": "两次读之间替换证据文件仍放行，trace.source_sha256记录替换后哈希而source_verification声称校验通过",
+    "reproduced_result": {
+      "baseline_scenario": "验哈希后、读内容前替换证据文件(追加无害行)",
+      "verdict_action": "ok",
+      "verdict_code": "CRITERION_ORIGIN.SELF_CONSISTENT",
+      "original_sha256": {
+        "/tmp/tmpu1axjpu0/audit_harnesspro/downloads/S01_arxiv_pdf.txt": "6cc23e37ede5b315ab63c4834f16a5606cf93637c761fa2612b85e6d5793a78e",
+        "/tmp/tmpu1axjpu0/audit_harnesspro/downloads/S03_evaluation_raw.md": "ed99c5c96f665a1b44dd2c1f658c9fb4049bc323128309901d33ca1a05b1e457"
+      },
+      "after_injection_sha256": {
+        "/tmp/tmpu1axjpu0/audit_harnesspro/downloads/S01_arxiv_pdf.txt": "6fd7f7eb6ae73943c3944be2844dd0488c600f35f0f0d2e459d17bf63f88a946",
+        "/tmp/tmpu1axjpu0/audit_harnesspro/downloads/S03_evaluation_raw.md": "a8dc25cff0b07b013ebdef1a00ded31256f444ec8fe848067ebeaa17e89ae357"
+      },
+      "trace_source_sha256": {
+        "S01_arxiv_pdf.txt": "6fd7f7eb6ae73943c3944be2844dd0488c600f35f0f0d2e459d17bf63f88a946",
+        "S03_evaluation_raw.md": "a8dc25cff0b07b013ebdef1a00ded31256f444ec8fe848067ebeaa17e89ae357"
+      },
+      "trace_source_verification": {
+        "checks": {
+          "S01_arxiv_pdf.txt": true,
+          "S03_evaluation_raw.md": true
+        },
+        "all_verified": true,
+        "unlocked": [],
+        "tampered": []
+      },
+      "trace_chain_intact": true,
+      "sha_mismatch": true,
+      "verification_claims_ok": true
+    }
+  },
+  "acceptance": [
+    "一次读盘冻结字节，链校验与证据规范化共用同一份字节",
+    "trace.source_sha256 与 source_verification.checks 所验字节哈希自洽一致",
+    "验后替换不再产生放行：不存在二次读盘入口",
+    "13个取证入口全部改造，无 EvidenceBundle.from_files 残留绕过",
+    "snapshot 模式不重新读盘（禁读盘探针仍可校验）",
+    "既有真证据裁决 action 不变，篡改证据仍拒判"
+  ],
+  "boundary": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  }
+}

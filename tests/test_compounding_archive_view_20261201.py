@@ -208,19 +208,19 @@ class TestCompoundingArchiveView(unittest.TestCase):
             self.assertEqual(v[k], expect)
 
     def test_21_frozen_core_bytes_unchanged(self):
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "b8a24ac6")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
         self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "272d43a4")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "65ccd4d7")
-        self.assertEqual(_sha8("svagent/mechanism_selfcheck.py"), "dc37d311")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fadd8e7b")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "10f693ed")
+        self.assertEqual(_sha8("svagent/mechanism_selfcheck.py"), "38de9b64")
 
     # ---- 守恒（新增1入口：86→87 / 30→31 / 盲区85） ----
     def test_22_conservation(self):
         v = run_mechanism_selfcheck()
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         b = detect_registration_blindspot()
-        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (96, 96, 96))
+        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
         self.assertEqual(b.unregistered, ())
 
     def test_23_lazy_registered(self):

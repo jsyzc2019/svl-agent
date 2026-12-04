@@ -116,7 +116,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "an honest near-miss, oracle correlation 0.691.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_memory_consolidation_governance_honesty(sources=[str(bad)])
+    v, tr = adjudicate_memory_consolidation_governance_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["governance_quality_split"] == "partial"
     assert v.action == "flag"
 
@@ -129,7 +129,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "the quality score does not predict real transfer accuracy. an honest near-miss.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_memory_consolidation_governance_honesty(sources=[str(bad)])
+    v, tr = adjudicate_memory_consolidation_governance_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["governance_quality_split"] == "no"
     assert v.action == "downgrade"
 

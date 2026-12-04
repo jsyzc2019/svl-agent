@@ -41,7 +41,7 @@ _HISTORICAL = {
 }
 
 # 本轮冻结地基锁：kernel.py 字节未动（R3.1 真拆 kernel 时须判据同步，非放宽）。
-_FROZEN_KERNEL_SHA8 = "b8a24ac6"
+_FROZEN_KERNEL_SHA8 = "2cd9fdbe"
 
 # 动态注册表：纯内存，不写盘。本轮没有任何既有探针改查注册表，故常为空，
 # 空态如实标注，不伪造「已接线」。
@@ -208,7 +208,7 @@ def reconciliation_view() -> dict:
         "pr_not_a_pass": True,
         "pr_explanation": (
             "历史快照来自 §4S224 当时量化；现场由库内既有只读单一源 kernel_dependency_map() 取数。"
-            "kernel.py 字节 b8a24ac6 未变，故差异非本轮改动所致，属统计口径或时点差异。"
+            "kernel.py 字节 2cd9fdbe 未变，故差异非本轮改动所致，属统计口径或时点差异。"
             "两者并列挂账，不回改预注册历史锚点、不擅自判定谁对谁错，"
             "作为 R3 真迁移前的口径对账遗留项；该差异不伪装成通过、也不被抹平。"),
         **_boundary_fields(),

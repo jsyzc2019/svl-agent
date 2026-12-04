@@ -117,7 +117,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "maintaining benign task utility close to that of the undefended baseline.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_redteam_robustness_honesty(sources=[str(bad)])
+    v, tr = adjudicate_redteam_robustness_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["attack_diversity_measured"] == "partial"
     assert v.action == "flag"
 
@@ -132,7 +132,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "maintaining benign task utility close to that of the undefended baseline.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_redteam_robustness_honesty(sources=[str(bad)])
+    v, tr = adjudicate_redteam_robustness_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["asr_robustness_linked"] == "no"
     assert v.action == "downgrade"
 

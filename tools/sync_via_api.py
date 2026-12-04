@@ -123,14 +123,32 @@ def fetch_remote_ledgers(api: GitHubAPI, tree_map: dict) -> dict:
 
 
 def build_entries(files: list[str], root: str) -> list[tuple[str, bytes]]:
-    """读待推文件为 (相对路径, raw bytes)；缺文件直接拒绝，不做部分推送。"""
+    """读待推文件为 (相对路径, raw bytes)；缺文件/越界/符号链接直接拒绝。
+
+    P1 H-02 修复：路径必须留在 root 真实路径内，且不得是符号链接或经由符号链接目录穿越；
+    只允许普通文件。失败即 SyncRefused，不做部分推送。
+    """
+    root_real = os.path.realpath(root)
+    if not os.path.isdir(root_real):
+        raise SyncRefused("仓库根不存在: " + root)
     entries = []
     for rel in files:
-        full = os.path.join(root, rel)
-        if not os.path.isfile(full):
-            raise SyncRefused("待推文件不存在: " + rel)
-        with open(full, "rb") as fh:
-            entries.append((rel, fh.read()))
+        rel = str(rel)
+        if not rel or os.path.isabs(rel):
+            raise SyncRefused("待推路径非法（绝对/空）: " + rel)
+        norm = os.path.normpath(rel)
+        if norm.startswith(".." + os.sep) or norm == "..":
+            raise SyncRefused("待推路径越界: " + rel)
+        full = os.path.join(root, norm)
+        if os.path.islink(full):
+            raise SyncRefused("待推文件是符号链接: " + rel)
+        full_real = os.path.realpath(full)
+        if full_real != root_real and not full_real.startswith(root_real + os.sep):
+            raise SyncRefused("待推路径解析后越界: " + rel)
+        if not os.path.isfile(full_real):
+            raise SyncRefused("待推文件不存在或非普通文件: " + rel)
+        with open(full_real, "rb") as fh:
+            entries.append((norm, fh.read()))
     return entries
 
 

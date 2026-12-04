@@ -21,6 +21,7 @@ PDCA 六个动作与本仓库已有能力的对应：
 """
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -292,9 +293,9 @@ class PDCALoop:
         # 有采纳：必须「严格降低」漏网才算真改进；持平也算无效
         if after.open_gaps < before.open_gaps and after.version > before.version:
             return "adopt", f"安装 {adopted}，可修缺口 {before.open_gaps}→{after.open_gaps}，版本 v{before.version}→v{after.version}"
-        # 装了却没改善：回滚该提案，元层权重已由 install 更新
-        self.env.rollback(adopted)
-        return "rollback", f"{adopted} 未降低漏网，已回滚，版本回到 v{self.env.version}"
+        # 装了却没改善：只给回滚决策；真正回滚由 cycle() 对全部已安装提案做事务恢复，
+        # 避免旧实现只回滚首个代表提案、残留其余提案（P1 H-07）。
+        return "rollback", f"{adopted} 未降低漏网，须由 cycle 原子回滚全部已安装提案"
 
     def cycle(self) -> CycleRecord:
         """执行一轮完整 PDCA。外部无需干预，调用一次前进一步。"""
@@ -308,6 +309,13 @@ class PDCALoop:
         proposals = self.research(opps)
 
         # C 验证 + A 改进（逐个提案过门禁并安装）
+        # P1 H-07：先留事务快照；非 adopt 决策须整体回滚，不留残留提案。
+        txn = {
+            "predicates": copy.deepcopy(self.env.predicates),
+            "meta": copy.deepcopy(self.env.meta),
+            "version": self.env.version,
+            "adopted_signals": set(self._adopted_signals),
+        }
         verified: list[str] = []
         adopted_list: list[str] = []
         for p in proposals:
@@ -342,6 +350,15 @@ class PDCALoop:
         )
         if adopted_all and decision == "adopt":
             rationale = f"安装 {adopted_all}，可修缺口 {before.open_gaps}→{after.open_gaps}，版本 v{before.version}→v{after.version}"
+        elif adopted_list and decision != "adopt":
+            # 原子恢复：本轮所有已安装提案、元层计数、版本与采纳信号一起回退。
+            self.env.predicates = txn["predicates"]
+            self.env.meta = txn["meta"]
+            self.env.version = txn["version"]
+            self._adopted_signals = txn["adopted_signals"]
+            after = self.snapshot(self.identify())
+            rationale = (f"{adopted_all} 未降低漏网，已原子回滚全部 {len(adopted_list)} 项提案，"
+                         f"版本回到 v{self.env.version}")
 
         if decision == "adopt":
             self.stagnant = 0
@@ -390,10 +407,11 @@ class PDCALoop:
     # -------------------------------------------------------------- 审计与持久化
     def save_audit(self, path: str | Path) -> None:
         """审计日志落盘：每轮 P/D/C/A 的输入输出与决策理由都可追溯。"""
-        Path(path).write_text(
-            "\n".join(json.dumps(r.to_dict(), ensure_ascii=False) for r in self.history),
-            encoding="utf-8",
-        )
+        # P0-3/审计 C-03：原子写审计日志
+        from .atomic_io import atomic_write_text
+        atomic_write_text(path,
+                          "\n".join(json.dumps(r.to_dict(), ensure_ascii=False)
+                                    for r in self.history))
 
     def save_environment(self, path: str | Path) -> None:
         self.env.save(path)

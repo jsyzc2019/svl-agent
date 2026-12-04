@@ -116,7 +116,7 @@ def test_forensic_tamper_partial_flag(tmp_path):
         "We call for decontamination reports and contamination-adjusted scores to become standard practice.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_benchleaking_honesty(sources=[str(bad)])
+    v, tr = adjudicate_benchleaking_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["score_adjusted_for_leak"] == "partial"
     assert v.action == "flag"
 
@@ -131,7 +131,7 @@ def test_forensic_redflag_downgrade(tmp_path):
         "these probes prove every base model memorized the entire benchmark in training.",
         encoding="utf-8",
     )
-    v, tr = adjudicate_benchleaking_honesty(sources=[str(bad)])
+    v, tr = adjudicate_benchleaking_honesty(sources=[str(bad)], allow_unlocked_sources=True)
     assert tr["inferred"]["benchleaking_vs_maxxing"] == "no"
     assert v.action == "downgrade"
 

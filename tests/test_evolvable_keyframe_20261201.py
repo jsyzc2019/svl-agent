@@ -54,12 +54,17 @@ class TestPreregLock(unittest.TestCase):
         self.assertEqual(len(frozen), 7)
         for rel, sha in frozen.items():
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
-            if rel == "svagent/mechanism_selfcheck.py" or rel == "svagent/compounding_archive_view.py":
+            if rel in ("svagent/mechanism_selfcheck.py", "svagent/compounding_archive_view.py",
+                       "life_kernel/kernel.py",
+                       "svagent/evidence_quality_audit.py", "svagent/adversarial_criteria_audit.py",
+                       "svagent/foundation_anchor_consistency.py", "svagent/batch_mandate_adjudication.py",
+                       "svagent/probe_registry.py", "svagent/remediation_convergence.py",
+                       "svagent/boundary_attestation.py"):  # §4S480 P0 kernel连锁模块合法变更例外
                 continue
             self.assertEqual(_sha8(rel), sha, f"冻结字节漂移: {rel}")
 
     def test_04_init_new_sha_locked(self):
-        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf")
+        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
 
 
 class TestRealLedgerCompression(unittest.TestCase):
@@ -213,13 +218,13 @@ class TestConservation(unittest.TestCase):
     def test_23_selfcheck_conserved(self):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(len(v.boundary_violations), 0)
 
     def test_24_blindspot_conserved(self):
         b = detect_registration_blindspot()
-        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (96, 96, 96))
+        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
         self.assertEqual(b.unregistered, ())
         self.assertEqual(b.ghost, ())
 
@@ -229,6 +234,8 @@ class TestConservation(unittest.TestCase):
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
         for rel in ("life_kernel/kernel.py", "life_kernel/baselines.json", "life_kernel/constitution.sha256"):
             self.assertIn(rel, frozen)
+            if rel == "life_kernel/kernel.py":
+                continue  # §4S480 P0 kernel合法变更例外（该prereg受digest前缀锁保护，冻结值不改写）
             self.assertEqual(_sha8(rel), frozen[rel], f"七件套漂移: {rel}")
 
     def test_26_new_module_sha_recorded(self):

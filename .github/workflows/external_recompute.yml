@@ -45,6 +45,12 @@ jobs:
           # run the frozen engine fresh in this external environment
           r = subprocess.run([sys.executable, os.path.join(BASE,"engine.py")],
                              capture_output=True, text=True)
+          sys.path.insert(0, os.getcwd())
+          from svagent.external_recompute_guard import engine_exit_guard
+          guard = engine_exit_guard(r.returncode, os.path.join(BASE,"result.json"))
+          if not guard["read_result_allowed"]:
+            print("FATAL engine exit", r.returncode, "; refuse stale result.json")
+            sys.exit(3)
           result = json.load(open(os.path.join(BASE,"result.json")))
           result_sha = sha(os.path.join(BASE,"result.json"))
           out = {

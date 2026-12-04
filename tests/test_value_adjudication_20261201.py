@@ -204,8 +204,8 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         # §4S234 判据同步（非放宽）：78 + 整改收敛总控 1 = 79 / NO_CONTRACT 22→23 / 盲区 76→77；边界红线未放宽
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(v.n_pass, 94)
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(len(v.blindspot_unregistered), 0)
@@ -222,10 +222,10 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "b8a24ac6")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
         self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")
         self.assertEqual(_sha8("svagent/audit_backlog.py"), "ad593630")
-        self.assertEqual(_sha8("svagent/append_only_integrity.py"), "e48bc6f6")
+        self.assertEqual(_sha8("svagent/append_only_integrity.py"), "a9d920c0")
         self.assertEqual(_sha8("svagent/value_foundation.py"), "9d59cbe5")  # 稳定契约源，本轮零改
         c = open(os.path.join(_ROOT, "life_kernel/constitution.sha256")).read()
         self.assertTrue(c.startswith("fe56291b"))

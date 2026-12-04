@@ -13,14 +13,49 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
-_ROOT = Path(__file__).resolve().parent.parent
+_PKG_PARENT = Path(__file__).resolve().parent.parent
+
+
+def _resolve_root() -> Path:
+    """解析数据根：优先 SVL_REPO_ROOT，其次源码父目录。
+
+    修复(外部报告 §F3 / 本仓审计 §4S473 C6)：wheel 安装后 __file__ 位于
+    site-packages/svagent/，其父目录并无 audit_* / knowledge_base_store.json 等
+    仓库数据。旧版静默用 site-packages 当根，导致 chain 空跑、bridge 找不到 KB。
+    现支持显式环境变量指向源码仓；安装态缺数据时在 _require_data 里明确报错。
+    """
+    env = os.environ.get("SVL_REPO_ROOT")
+    if env:
+        return Path(env).expanduser().resolve()
+    return _PKG_PARENT
+
+
+_ROOT = _resolve_root()
+
+# adjudicate/chain 需要的仓库级证据目录（wheel 不含这些历史档案）
+_EVIDENCE_DIRS = ("audit_harnesspro", "audit_addy_critical_thinking", "audit_flashprove")
+
+
+def _require_data(kind: str) -> None:
+    """安装态缺仓库数据时明确失败，避免静默产出空裁决（F3）。"""
+    if kind == "evidence":
+        missing = [d for d in _EVIDENCE_DIRS if not (_ROOT / d).is_dir()]
+        if missing:
+            raise FileNotFoundError(
+                "取证/链审需要仓库证据目录，但未找到: " + ", ".join(missing) +
+                "。当前数据根=" + str(_ROOT) +
+                "。请设置 SVL_REPO_ROOT 指向含 audit_* 的源码仓，"
+                "或从源码检出运行（wheel 安装不含历史证据档案）。"
+            )
 
 
 def cmd_adjudicate(args: argparse.Namespace) -> dict[str, Any]:
+    _require_data("evidence")
     from .forensic_gates import adjudicate_all
     result = adjudicate_all()
     out = {
@@ -34,6 +69,7 @@ def cmd_adjudicate(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def cmd_chain(args: argparse.Namespace) -> dict[str, Any]:
+    _require_data("evidence")
     from .evidence_chain import audit_all
     result = audit_all(str(_ROOT))
     summary = {k: v for k, v in result.items() if k != "reports"}
@@ -43,11 +79,18 @@ def cmd_chain(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def cmd_bridge(args: argparse.Namespace) -> dict[str, Any]:
+    _require_data("evidence")
     from .growth_bridge import bridge_into_pdca, save_consumption
     from .knowledge_base import KnowledgeBase
     from .pdca import PDCALoop, Budget
     from .forensic_gates import adjudicate_all
-    kb = KnowledgeBase.load(_ROOT / "knowledge_base_store.json")
+    kb_path = _ROOT / "knowledge_base_store.json"
+    if not kb_path.is_file():
+        raise FileNotFoundError(
+            "bridge 需要 knowledge_base_store.json，未找到于数据根 " + str(_ROOT) +
+            "。请设置 SVL_REPO_ROOT 指向含该文件的源码仓。"
+        )
+    kb = KnowledgeBase.load(kb_path)
     adj = adjudicate_all()
     loop = PDCALoop(budget=Budget(max_cycles=2, patience=1, max_attempts=1))
     rep = bridge_into_pdca(loop, kb=kb, adjudications=adj)

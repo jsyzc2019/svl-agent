@@ -414,8 +414,34 @@ _LEDGER_PATH_RE = re.compile(r"^life_kernel/data/.+\.jsonl$")
 
 
 def _content_lines(text):
-    """§4S211 B2 行级内容比对：返回 strip 后的非空行集合。"""
+    """§4S211 B2 行级内容比对：返回 strip 后的非空行集合（旧接口保留）。"""
     return {ln.strip() for ln in str(text).splitlines() if ln.strip()}
+
+
+def _ordered_content_lines(text):
+    """P1 H-08：保序、保重复的非空行列表。"""
+    return [ln.strip() for ln in str(text).splitlines() if ln.strip()]
+
+
+def _missing_ordered_lines(remote_text, pushed_text):
+    """远端行须作为待推行序列的子序列逐字出现；漏行按出现次序返回。
+
+    集合差会把 `a,a,b` 与 `a,b` 误判为相等；子序列对拍保留顺序与重复次数。
+    """
+    pushed = _ordered_content_lines(pushed_text)
+    j = 0
+    lost = []
+    for line in _ordered_content_lines(remote_text):
+        found = False
+        while j < len(pushed):
+            if pushed[j] == line:
+                j += 1
+                found = True
+                break
+            j += 1
+        if not found:
+            lost.append(line)
+    return tuple(lost)
 
 _A5 = {
     "would_lose": "待推台账内容比远端少行:用其覆盖远端会丢的run行(拦下)",
@@ -479,13 +505,11 @@ def check_sync_plan_guard(push_entries, remote_ledgers):
             would_lose_by_path[p] = tuple(sorted(wl))
         if lo:
             local_only_by_path[p] = tuple(sorted(lo))
-        # §4S211 B2：行级内容差——远端每一行须逐字出现在待推内容中。
-        # 捕获三类原绕过：①空内容覆盖 ②行内篡改(保留 run id)③无锚点台账(17/21本零锚点)。
-        remote_lines = _content_lines(remote[p])
-        pushed_lines = _content_lines(content)
-        line_lost = remote_lines - pushed_lines
+        # §4S211 B2 + P1 H-08：行级内容差升级为保序子序列对拍。
+        # 捕获四类绕过：①空内容覆盖 ②行内篡改 ③无锚点台账 ④重复/顺序丢失。
+        line_lost = _missing_ordered_lines(remote[p], content)
         if line_lost:
-            line_lost_by_path[p] = tuple(sorted(line_lost))
+            line_lost_by_path[p] = line_lost
 
     id_lost_total = sum(len(v) for v in would_lose_by_path.values())
     line_lost_total = sum(len(v) for v in line_lost_by_path.values())
@@ -504,6 +528,8 @@ def check_sync_plan_guard(push_entries, remote_ledgers):
         flag = "SYNC_PLAN_INCOMPLETE"
     elif would_lose_total > 0:
         flag = "SYNC_PLAN_WOULD_LOSE"
+    elif missing > 0:
+        flag = "SYNC_PLAN_INCOMPLETE"
     else:
         flag = "SYNC_PLAN_SAFE"
 

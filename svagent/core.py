@@ -7,7 +7,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-NON_USER_SOURCES = {"topic", "agent", "system"}
+# 判据输入的来源白名单排除集。修复(P0-1/审计 C-01)：旧版只排
+# topic/agent/system，source="assistant" 在 role="user" 下仍被当作用户原话，
+# 违反"生成内容不能回灌真值"。assistant/llm/model 等生成源一律拒收。
+NON_USER_SOURCES = {
+    "topic", "agent", "system",
+    "assistant", "llm", "model", "bot", "generated", "synthetic",
+}
 
 
 def strip_punctuation(text: str) -> str:
@@ -122,8 +128,22 @@ class GroundTruth:
         return {c.stage for c in self.claims.values()}
 
     def grounded_text(self) -> str:
-        """所有已核验素材的文本池，用于细节级核对。"""
+        """所有已核验素材的文本池（保留向后兼容；细节核对请按 claim 级使用下法）。"""
         return "\n".join(c.text + " " + c.anchor for c in self.claims.values())
+
+    def grounded_text_for(self, claim_ids: tuple[str, ...] | list[str]) -> str:
+        """引用级接地：只返回这些 claim 自己的文本/anchor。
+
+        修复(P0-1/审计 C-01)：旧版 concrete_grounded 用全局 grounded_text()，
+        一句话只要引用任一 claim，就能借用其它 claim 的细节，造成跨 claim 借细节
+        （构造样本：草稿"我妈妈有肺病"只引用 cook claim，却从全局池借到"肺病"）。
+        """
+        parts = []
+        for cid in claim_ids:
+            c = self.claims.get(cid)
+            if c is not None:
+                parts.append(c.text + " " + c.anchor)
+        return "\n".join(parts)
 
     def claim(self, claim_id: str) -> Claim | None:
         return self.claims.get(claim_id)
