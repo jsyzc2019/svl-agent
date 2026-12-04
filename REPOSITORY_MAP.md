@@ -5,6 +5,30 @@
 > 本文件按主题归位，帮助读者快速定位；文件路径刻意保持平铺，因为脚本内与锁存文件内
 > 记录了这些精确路径，移动文件会破坏可复现性。
 
+<!-- DOCSTATS:START -->
+## 仓库现状（自动生成 · 运行 `python3 build_readme_stats.py --write` 刷新，勿手改）
+
+| 指标 | 数值 | 来源（现场实测） |
+|---|---|---|
+| 推导进度 | §1–§115 | `commentary.md` 最高节 |
+| 交接账本 | §4S493 | `SESSION_HANDOFF.md` 最高节标记 |
+| 知识库条目 | 507 | `knowledge_base_store.json` |
+| 会拦门禁 check_* | 962 | `svagent/*.py` AST 扫描 |
+| 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
+| 现场测试项 | 6605 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 338 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 275 | `svagent/*.py`（不含 `__init__.py`） |
+| 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
+| 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
+| 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
+| 边界违规 | 0 | `run_mechanism_selfcheck()` |
+| 预注册完整性 | 86/86，drift 0 | `check_prereg_integrity()` |
+| 证据目录 | 78（五件套齐全 34） | `audit_*/` 实测 |
+
+> 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
+> 的输出均标注 `evidence_scope: synthetic`，是方法演示，不外推为真实世界自进化能力。
+<!-- DOCSTATS:END -->
+
 ---
 
 ## 0. 阅读顺序（建议）
@@ -15,8 +39,8 @@
 | 1.5 | `SESSION_HANDOFF.md` | **新旧会话接续**：现状、用户意图、纪律、未完成推送任务（换会话先读此） |
 | 2 | `commentary.md` | 完整推导日志，§1–§105 逐节记录机制如何长出来（§89 = FJ 取证法官化工程；§90 = 自主运维首日 Pilot Day；§91 = 自主运维第二轮 RSI 声称审计；§92 = 自主运维第三轮记忆巩固治理；§93–§97 = 清单扩展安全合规 / benchmark 污染 / 目标来源 / 技能演化 / 成熟度自审；§98 = shared-start 受控对照执行 + L3 诚实重审；§99 = 评估器独立性 + 本仓评估器自审 + 系统安全红线落档；§100 = 冻结 held-out 独立性验证 + canary 抓到判据设计缺陷；§101 = 元 canary 投毒检测 + §100 canary 缺陷闭合 + Trusting Trust 无限回归诚实停手；§102 = 判据设计权外移 + 独立设计判据 D 交叉核验 + 不编译新门禁的最高杠杆示范；§103 = 设计者约束消融（去引导：抽 prompt 规则词 + id 中性化 + gt 文本反查物理隔离）→ D1b 无引导全对强加固 / D1a 暴露任务解释自由度 → DESTEER_PARTIAL；§104 = 字段名语义消融（claim/evidence→text_a/text_b，唯一变量=字段名方向语义）→ D2a tamper0.0 / D2b tamper0.5 均过准入但未恢复上游判据 → FIELD_NEUTRAL_DEPENDENT（结论首次翻转，定位可迁移边界）；§105 = 跨数据域字段名消融 2×2（换全新论文 2611.14326 检验 §104 外部效度，出题权外移独立标注者；四设计者全 core0.5 地板效应、field_gap 新0.0旧0.667→CROSS_DOMAIN_INCONCLUSIVE；根因取证=同构算法相反正类，真杠杆是正类语义取向）） |
 | 3 | `REPOSITORY_MAP.md`（本文件） | 文件按主题归位 |
-| 4 | `svagent/` | 可执行代码（59 个模块，惰性导入） |
-| 5 | `tests/` | 回归测试（1380 项，`python3 -m pytest -q`） |
+| 4 | `svagent/` | 可执行代码（模块数见本页顶部 DOCSTATS 自动块，惰性导入） |
+| 5 | `tests/` | 回归测试（测试项数见本页顶部 DOCSTATS 自动块，`python3 -m pytest -q`） |
 
 > 自主运维三清单（§90）：`WORKPLACES.md`（取料渠道地图）· `WORK_ITEMS.md`（话题版图）· `TIME_PLAN.md`（一日闭环+守恒条款）。
 

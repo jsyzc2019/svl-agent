@@ -7,20 +7,29 @@
 
 > 🧬 **生命内核 [LIFE_KERNEL.md](LIFE_KERNEL.md)（§4aq/§4ar）**：仓库从静态档案馆升级为开放生命体——不可变宪法层（纪律=免疫系统）+ 自主感知 + novelty 守卫（检测封闭重复并强制转向）+ 开放探索池 + O→A→I→V 进化闭环。v2 补上真正的代谢：`digest()` 摄食外部前沿 + `self_modify()` DGM 式经验验证自改（首次自改被拒→修验证器不放宽→8/8通过→探索池7→15）+ `archive/` 策略快照可回滚 + 测试污染根治。当前 **v7.5.0**：C7 收敛义务（novelty 债）会覆盖昼夜节律强制转向，REORIENT 空转时以 `root_cause_trace` 诊断的巢方向落真实心跳（归巢落地）；外部节律由 GitHub Actions 每小时 UTC 整点唤醒（`woken_by` 证据不可伪造），昼行夜伏。诚实边界：节律是外部授时因子给定、非内核自发心跳，机制修补非意识涌现，Ambient 恒 0，未达 autotelic；判定权归用户。运行 `python3.11 life_kernel/kernel.py`。
 
-<!-- STATS:START -->
-## 仓库现状（自动生成 · 运行 `python3 build_readme_stats.py --write` 刷新）
+<!-- DOCSTATS:START -->
+## 仓库现状（自动生成 · 运行 `python3 build_readme_stats.py --write` 刷新，勿手改）
 
-| 指标 | 数值 | 来源 |
+| 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
-| 推导进度 | §1–§115 | `commentary.md` 实测最高节 |
+| 推导进度 | §1–§115 | `commentary.md` 最高节 |
+| 交接账本 | §4S493 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
-| 会拦门禁（`check_*`） | 38 | `svagent/*.py` AST 扫描 |
-| 测试项 | 1773 | `pytest --collect-only` |
-| 证据目录 | 75（五件套齐全 34） | `audit_*/` 实测 |
+| 会拦门禁 check_* | 962 | `svagent/*.py` AST 扫描 |
+| 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
+| 现场测试项 | 6605 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 338 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 275 | `svagent/*.py`（不含 `__init__.py`） |
+| 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
+| 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
+| 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
+| 边界违规 | 0 | `run_mechanism_selfcheck()` |
+| 预注册完整性 | 86/86，drift 0 | `check_prereg_integrity()` |
+| 证据目录 | 78（五件套齐全 34） | `audit_*/` 实测 |
 
 > 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
 > 的输出均标注 `evidence_scope: synthetic`，是方法演示，不外推为真实世界自进化能力。
-<!-- STATS:END -->
+<!-- DOCSTATS:END -->
 
 ### FJ 取证法官化（2026-11-22 · 把门禁从「填表裁判」改成「取证法官」）
 

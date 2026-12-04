@@ -10,18 +10,33 @@
 
 ## 一眼看全貌
 
-下列数字由只读盘点脚本现场统计；测试通过数取自最新交接账本 §4S242 实跑。README 顶部 STATS 表仍显示旧值 1773，属未刷新的静态快照，以账本为准。
+下列数字由只读盘点脚本（`build_readme_stats.py`）现场重算并写入下方自动块，勿手改。
 
-| 指标 | 数值 | 说明 |
+<!-- DOCSTATS:START -->
+## 仓库现状（自动生成 · 运行 `python3 build_readme_stats.py --write` 刷新，勿手改）
+
+| 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
-| 研究线 | **14** 条 | A–N，彼此独立、同一纪律 |
-| 可执行模块 | **124** 个 | `svagent/` 惰性导入 |
-| 测试文件 | **147** 个 | 全量 2770 passed |
-| 会拦门禁 | **38** 道 | `check_*` 会拦、会判、会降级 |
-| 根级报告 | **159** 份 | HTML 研究/审计报告 |
-| 取料审计目录 | **78** 个 | 预注册 + SHA256 锁存 |
+| 推导进度 | §1–§115 | `commentary.md` 最高节 |
+| 交接账本 | §4S493 | `SESSION_HANDOFF.md` 最高节标记 |
+| 知识库条目 | 507 | `knowledge_base_store.json` |
+| 会拦门禁 check_* | 962 | `svagent/*.py` AST 扫描 |
+| 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
+| 现场测试项 | 6605 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 338 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 275 | `svagent/*.py`（不含 `__init__.py`） |
+| 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
+| 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
+| 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
+| 边界违规 | 0 | `run_mechanism_selfcheck()` |
+| 预注册完整性 | 86/86，drift 0 | `check_prereg_integrity()` |
+| 证据目录 | 78（五件套齐全 34） | `audit_*/` 实测 |
 
-> 口径：每条线遵循同一纪律——**预注册 → SHA256 锁存 → 证据 → 结果 → 报告**。2770 passed 为账本实跑，非 README 静态快照。
+> 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
+> 的输出均标注 `evidence_scope: synthetic`，是方法演示，不外推为真实世界自进化能力。
+<!-- DOCSTATS:END -->
+
+> 口径：每条线遵循同一纪律——**预注册 → SHA256 锁存 → 证据 → 结果 → 报告**。数字以本页自动块为准（运行 `python3 build_readme_stats.py --write` 刷新）。
 
 ---
 
