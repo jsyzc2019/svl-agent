@@ -47,6 +47,50 @@ def _append_jsonl(path: Path, rows: list[dict]) -> None:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+# ---- P2 真改(2026-12-04, prereg_true_fix_shortboard):进化成本记账 ----
+# 诚实边界:无真实成本来源时一律 None + cost_status=unrecorded,绝不填0冒充真实;
+# 字段类型:token_in/out/wall_ms 非负int或None;human_decision 受控枚举或None。
+_HUMAN_DECISION_ENUM = frozenset({
+    "auto", "human_approve", "human_reject", "human_defer"})
+
+
+def _cost_fields(cost: dict | None) -> dict:
+    """从调用方传入的真实成本字典生成五字段;无来源则不伪造。"""
+    if not isinstance(cost, dict) or not cost:
+        return {"token_in": None, "token_out": None, "wall_ms": None,
+                "human_decision": None, "cost_status": "unrecorded"}
+    out = {}
+    for k in ("token_in", "token_out", "wall_ms"):
+        v = cost.get(k)
+        # 只接受真非负int(bool排除);其余视为未提供→None
+        out[k] = v if (isinstance(v, int) and not isinstance(v, bool) and v >= 0) else None
+    hd = cost.get("human_decision")
+    out["human_decision"] = hd if hd in _HUMAN_DECISION_ENUM else None
+    provided = any(out[k] is not None for k in ("token_in", "token_out", "wall_ms")) \
+        or out["human_decision"] is not None
+    out["cost_status"] = "recorded" if provided else "unrecorded"
+    return out
+
+
+def annotate_legacy_cost(rows: list[dict]) -> list[dict]:
+    """只读派生标注:历史行缺成本字段时标 unrecorded_legacy,不改写原文件字节。
+
+    供读取方/ECA 探针区分"历史不可追溯"与"新记录真缺失";绝不回填伪造数字。
+    """
+    result = []
+    for r in rows:
+        if not isinstance(r, dict):
+            result.append(r)
+            continue
+        annotated = dict(r)
+        if "cost_status" not in annotated:
+            annotated["cost_status"] = "unrecorded_legacy"
+            for k in ("token_in", "token_out", "wall_ms", "human_decision"):
+                annotated.setdefault(k, None)
+        result.append(annotated)
+    return result
+
+
 def _proposal_key(row: dict) -> tuple[str, str]:
     """P2-1 去重键：提案台账现有字段 (item_id, source_kind)，不引入新 schema。
 
@@ -103,6 +147,7 @@ def run_evolution_closure(
     adjudications: dict[str, dict[str, Any]] | None = None,
     force_kb_drift: bool = False,
     kb_baseline_prefix: str | None = None,
+    cost: dict | None = None,
 ) -> dict:
     """真实跑一次进化闭环：读 KB → 机会 → PDCA → 提案 → 独立台账落账。
 
@@ -179,10 +224,13 @@ def run_evolution_closure(
         "status": "proposed",
         "note": "进化闭环产出提案；采纳需裁定，不自动写回 KB（判定权归用户）",
     } for c in merged.consumption]
+    # P2 真改:每条落账记录附带真实成本字段(无来源则unrecorded,不伪造)
+    cost_f = _cost_fields(cost)
     consumption_rows = [{
         "at": c.injected_at, "run_at": ts,
         "source_kind": c.source_kind, "source_id": c.source_id,
         "mechanism": c.mechanism, "addressable": c.addressable,
+        **cost_f,
     } for c in merged.consumption]
     cycle_rows = [{
         "at": ts, "decision": rec.decision, "cycle": rec.cycle,

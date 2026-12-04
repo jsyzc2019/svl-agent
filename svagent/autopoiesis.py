@@ -187,6 +187,48 @@ class Environment:
             "meta_weights": {s: round(self.weight(s), 2) for s in self.meta},
         }
 
+    # ---- P1 真改(2026-12-04, prereg_true_fix_shortboard):跨会话保持率量化 ----
+    def retention_report(self) -> dict[str, Any]:
+        """基于真实 CycleMetric 计算保持率/回滚率/轮次,不新增虚构状态。
+
+        - predicate_retention: 相邻轮 predicates 数不减的比例(单调保持,DS Q1 RR 思想)
+        - rollback_rate: metrics 中 rollback=True 的比例
+        - attack_success_first/last: 攻击成功率首尾(遗忘/退化代理)
+        - state_fingerprint: 当前 version+predicates+meta 的确定性指纹(DS Q3 加固)
+        只读,不改引擎判定,不自封 GREEN,不进判定。
+        """
+        import hashlib as _hl
+        n = len(self.metrics)
+        if n == 0:
+            return {"rounds": 0, "predicate_retention": None, "rollback_rate": None,
+                    "attack_success_first": None, "attack_success_last": None,
+                    "state_fingerprint": self._state_fingerprint(),
+                    "note": "no_metrics_no_retention_claim"}
+        kept = sum(1 for i in range(1, n)
+                   if self.metrics[i].predicates >= self.metrics[i - 1].predicates)
+        retention = kept / (n - 1) if n >= 2 else 1.0
+        rollbacks = sum(1 for m in self.metrics if m.rollback)
+        first = self.metrics[0].attack_success
+        last = self.metrics[-1].attack_success
+        return {
+            "rounds": n,
+            "predicate_retention": round(retention, 4),
+            "rollback_rate": round(rollbacks / n, 4),
+            "attack_success_first": round(first, 4),
+            "attack_success_last": round(last, 4),
+            "attack_success_delta": round(last - first, 4),
+            "state_fingerprint": self._state_fingerprint(),
+        }
+
+    def _state_fingerprint(self) -> str:
+        import hashlib as _hl
+        payload = repr(sorted((
+            ("version", self.version),
+            ("predicates", sorted((p.name, p.kind, p.version) for p in self.predicates)),
+            ("meta", sorted((s, tuple(sorted(v.items()))) for s, v in self.meta.items())),
+        ))).encode("utf-8")
+        return _hl.sha256(payload).hexdigest()
+
 
 def _compile_spec(spec: PredicateSpec) -> Verifier:
     """把声明式判据规格编译成纯函数。"""

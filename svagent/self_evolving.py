@@ -127,6 +127,35 @@ class JudgmentSubstrate:
             "long_term": self.long_term.size(),
         }
 
+    # ---- P1 真改(2026-12-04, prereg_true_fix_shortboard):跨版本保持率量化 ----
+    def retention_snapshot(self) -> dict:
+        """基于真实 RoundMetric 计算跨版本保持率/回归稳定率,不新增虚构状态。
+
+        - family_retention: 相邻轮 predicate_families 数不减比例(单调保持)
+        - regression_stability: 相邻轮 regression_size 不增的比例(回归集不恶化)
+        - attack_success_first/last: 攻击成功率首尾(退化代理)
+        只读,不改递归逻辑,不自封 GREEN,不进判定。
+        """
+        n = len(self.metrics)
+        if n == 0:
+            return {"rounds": 0, "family_retention": None, "regression_stability": None,
+                    "attack_success_first": None, "attack_success_last": None,
+                    "note": "no_metrics_no_retention_claim"}
+        fam_kept = sum(1 for i in range(1, n)
+                       if self.metrics[i].predicate_families >= self.metrics[i - 1].predicate_families)
+        reg_stable = sum(1 for i in range(1, n)
+                         if self.metrics[i].regression_size <= self.metrics[i - 1].regression_size)
+        first = self.metrics[0].attack_success
+        last = self.metrics[-1].attack_success
+        return {
+            "rounds": n,
+            "family_retention": round(fam_kept / (n - 1), 4) if n >= 2 else 1.0,
+            "regression_stability": round(reg_stable / (n - 1), 4) if n >= 2 else 1.0,
+            "attack_success_first": round(first, 4),
+            "attack_success_last": round(last, 4),
+            "attack_success_delta": round(last - first, 4),
+        }
+
 
 def build_predicates(substrate: JudgmentSubstrate) -> list[Verifier]:
     """基座里有什么判据，就装配什么判据；base 永远保留。"""
