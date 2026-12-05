@@ -1,0 +1,61 @@
+{
+  "prereg_id": "prereg_agent_memory_bitter_lesson_20261205",
+  "request": "请阅读:知乎专栏《关于 Agent 记忆的苦涩的教训》(zhuanlan.zhihu.com/p/2112247590549038911)→用户裁定选B精研并借鉴+推送github。一手溯源链:知乎二手转述→Hatchery官方博客Arjun Kumar《The bitter lesson for agent memory》(2026-12-02)→Anthropic官方《The components of agent memory》(2026-11-06,Lance Martin)。核心:把Sutton bitter lesson套到memory——defer compression until query time,不可变事件日志+查询时SQL/FTS5检索,三级派生视图L0热缓存/L1索引/L2事件日志。抽取可借鉴结构纪律,严格去重命中本仓真空缺才代码化只读探针。",
+  "discipline": "只读体检探针;不进判定/不注册_LAZY/不读key/不发网络/不写外部/不定义live_regression用live_shots;受控枚举+真bool;字面串/整数伪装一律INVALID_INPUT;中文锚点集中;短路返回;六字段边界固定;flag SCORED不自封GREEN;终局裁定权在用户",
+  "base_state_locked": {
+    "ledger_lines": 2438,
+    "ledger_first2400_sha256": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b",
+    "lazy_count": 279,
+    "selfcheck": {"PASS": 100, "NO_CONTRACT": 6, "flag": "LIVE_SELFCHECK_GREEN", "anchor": "FULL_ANCHOR_MATCH", "boundary_violations": 0},
+    "blindspot": [98, 98, 98],
+    "prereg_integrity": [93, 93, 0],
+    "tests_collected": 6826,
+    "note": "全部用项目自带口径复现:svagent.prereg_integrity(93/93/0);first2400用每行含\\n的join复现b7a34ffd;collected用pytest--collect-only得6826"
+  },
+  "frozen_anchors_sha8": {
+    "life_kernel/kernel.py": "2cd9fdbe",
+    "life_kernel/baselines.json": "46a99d2c",
+    "svagent/evidence_quality_audit.py": "fadd8e7b",
+    "svagent/mechanism_selfcheck.py": "38de9b64"
+  },
+  "new_modules_absent_before": {
+    "compression_timing_gate": true,
+    "information_scent_gate": true,
+    "cache_invalidation_link": true
+  },
+  "literature_sources": {
+    "primary": [
+      "Hatchery官方博客(hatchery.build/blog/the-bitter-lesson-for-agent-memory,2026-12-02,作者Arjun Kumar),WebFetch全文279行逐段精读;标题The bitter lesson for agent memory;副题'Letting an agent query its own event logs achieves SOTA in all major memory benchmarks and scales with intelligence'",
+      "Anthropic官方研究(anthropic.com/research/components-of-agent-memory,2026-11-06,Lance Martin等),WebFetch全文182行逐段精读;The components of agent memory;dreaming/salience判断/wiki纠错与构建/记忆层级提升;明确'transcript search as the foundation of Claude's memory'与representation+search结合",
+      "知乎专栏(2026-12-04,北京)二手转述+解读,全文56行;调停sleep-time compute vs test-time compute权衡——'when queries were predictable from context'时预计算才划算,难预测时把算力留到提问当下"
+    ],
+    "core_mechanisms": [
+      "defer compression until query time(把压缩推迟到查询时):'memory systems lose valuable task-relevant information during compression...agentic search over an event log defers compression until query time';写入时压缩=盲猜未来查询(押题),丢掉看似不重要后续恰好用得上的细节;查询时压缩=无损保留原始Event Log,问题到来后写SQL/FTS5现找现提炼",
+      "三级派生视图层级(hierarchy of derived views over an immutable event log):L0 Hot Cache物化视图零跳按访问频率定量(带原始日志引用以便失效更新);L1 Index高信息气味(information scent)指针一跳防Agent过早放弃搜索;L2 Event Log无损不可变source of truth无限容量;每下一层多存一跳;类比CPU cache→RAM→disk",
+      "查询可预测性决定预计算价值(Anthropic/Letta sleep-time compute paper):'offline pre-computation of a memory store helped most when queries were predictable from context; when queries are hard to predict, test-time compute is preferable';可预测(如用户说搬去里斯本→时区)时提前提炼收益大;历史杂乱难预测(如DB迁移后突然问价格平均偏差,漏记新列名prc_v2)时押题压缩反而丢证据",
+      "information scent降低检索跳数:'Information scent refers to proximal cues that a searcher can use to find information...High information scent reduces the cost of information by reducing the number of hops...prevents the class of problem where an agent gives up search too early';FTS5片段/查询结果/表名/情节摘要都是scent;无scent觅食者wanders eight hops and gives up,有scent三跳到达",
+      "缓存矛盾事件失效联动:'When a new event contradicts something stored in cache(e.g.,user moves to new location),it could be invalidated and linked to the new event';缓存物化视图必须携带其派生自的原始事件引用,新事件矛盾时失效且链接到新事件,也支持时间段失效等模式",
+      "wiki规模自我节制(Anthropic):wiki增长到比原文还大时'effectively abstracted nothing'(Borges地图寓言);注入层(top layer)须保持小,Claude Code auto memory只加载MEMORY.md前200行/25KB作索引;告诉模型memory用来做什么但不要告诉它怎么做;强制'只记失败'反而削弱强模型收益"
+    ],
+    "caveat": "所有benchmark数字(DolphinBench 85.7%@$4.73/Graphon 84.0%/Mem0 70.7%@$96.21、LongMemEval V1 94.6%/92.2%、BEAM 100K-10M、CL-Bench reward 0.422→0.768、dreaming增量+0.227→-0.011、模型代号GPT-6.x/Opus5.5等)全是特定benchmark+特定模型的toy值,一律不采信不映射判定;本仓不做memory产品探针,只判声明自洽不承诺真有不可变日志/L0L1L2/缓存在跑(KB-META01/KB-RSI07存在≠有效性);生物记忆类比不证成AI设计(KB-STRUCT05主体错位)"
+  },
+  "gap_modules_to_build": [
+    "compression_timing_gate",
+    "information_scent_gate",
+    "cache_invalidation_link"
+  ],
+  "dedup_rationale": {
+    "ALREADY_COVERED_do_not_rebuild": {
+      "append_only_integrity": "append_only_integrity.py(§4S224)判'前缀哈希append-only不可篡改历史+合法追加',是日志完整性工具;本轮三探针不重建日志完整性",
+      "compounding_archive_view": "compounding_archive_view.py(§4S249)从append-only账本原子重建只读lineage视图+机械检出导览数字过时,判'派生视图重建';本轮不重建SQLite视图机制",
+      "memory_lifecycle_probe": "memory_lifecycle_probe.py判'压缩前judge筛查保全/credit-preservation/UCB防exposure lock-in'(MEMOIR),是压缩内容保真;本轮compression_timing_gate判'压缩时机是否依查询可预测性选择',拦截面不同",
+      "memory_curation_memory_consolidation": "memory_curation判内容质量治理;memory_consolidation_governance_honesty判巩固决策可信性(epistemics);均非'时机选择/scent/缓存失效联动'",
+      "adaptive_compute_routing_probe": "adaptive_compute_routing_probe.py(§4S?)判'按prompt难度自适应分配推理算力(compute-optimal/test-time compute)',是算力预算路由;compression_timing_gate判'写入时压缩vs查询时检索的时机二选一依查询是否可预测',非算力分配,拦截面不同",
+      "memory_provenance_honesty": "memory_provenance_honesty.py判'抽象记忆保留回到证据的可用路径/压缩不可恢复/源证据丢弃',是抽象记忆溯源;cache_invalidation_link判'物化缓存携带原始事件引用+新事件矛盾时失效并链接到新事件',是缓存层失效联动语义,拦截面不同"
+    },
+    "compression_timing_gate": "全仓grep 'predictable from context/查询时压缩/写入时压缩/defer.*compress/compress.*predict'——svagent下仅adaptive_compute_routing_probe命中test-time compute(算力路由非压缩时机);README/深读文档无专门判据;文章核心'写入时盲猜压缩丢证据vs查询时按需检索+预计算价值取决于查询可预测性'——判'系统是否声明压缩时机策略、是否依查询可预测性选择预计算vs查询时检索、难预测场景是否保留原始日志、预计算是否有源引用可回退',代码化只读体检",
+    "information_scent_gate": "全仓grep 'information scent/信息气味/检索跳数/give up.*search/过早放弃/scent'——零命中(仅'Workshop'含'shop'噪声);文章核心'高信息气味指针减少跳数+防Agent过早放弃搜索+FTS5片段/表名/摘要作scent'——判'是否提供高scent索引线索、是否降低检索跳数、是否有防过早放弃机制、scent是否指向原始日志',代码化只读体检",
+    "cache_invalidation_link": "全仓grep 'cache invalid/失效/矛盾事件/物化视图/hot cache/热缓存'——memory_provenance_honesty的'invalidated'是记忆证据源失效非缓存矛盾联动,其余为授权失效/跨代证据失效语义;文章核心'L0物化视图带原始事件引用+新事件矛盾时invalidate并link到新事件+可按时间段失效'——判'缓存是否携带源事件引用、矛盾事件是否触发失效、失效是否链接新事件、是否有时间段/条件失效',代码化只读体检"
+  },
+  "scope": "仅新增svagent只读探针+测试+深读报告+账本append;不改冻结锚点/权威口径/门禁/判定;prereg先锁后改;本轮完成后按用户裁定推送github"
+}
