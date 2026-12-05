@@ -143,7 +143,7 @@ class TestCAVDynamicAssertions(unittest.TestCase):
 class TestRunnerIntegration(unittest.TestCase):
     def test_40_no_contract_dropped(self):
         v = run_mechanism_selfcheck()
-        self.assertEqual(v.n_no_contract, 4)  # 38→2，剩2个为本轮新模块自不登记
+        self.assertEqual(v.n_no_contract, 6)  # 38→2，剩2个为本轮新模块自不登记
         self.assertGreaterEqual(v.n_pass, 94)
 
     def test_41_no_real_failure_exposed(self):
@@ -154,10 +154,10 @@ class TestRunnerIntegration(unittest.TestCase):
     def test_42_blindspot_conserved(self):
         v = run_mechanism_selfcheck()
         a = detect_registration_blindspot()
-        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (96, 96, 96))
+        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (98, 98, 98))
         self.assertEqual(a.unregistered, ())
         self.assertEqual(a.ghost, ())
-        self.assertEqual(v.total, 98)
+        self.assertEqual(v.total, 100)
 
 
 class TestSynthesis(unittest.TestCase):

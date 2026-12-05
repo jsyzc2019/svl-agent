@@ -41,6 +41,20 @@ _ROOT = _resolve_root()
 _EVIDENCE_DIRS = ("audit_harnesspro", "audit_addy_critical_thinking", "audit_flashprove")
 
 
+def _write_result(path: str, payload: dict[str, Any]) -> None:
+    """--out 结果落盘：修复(审计 M-06) 原子写 + 拒绝跟随符号链接。
+
+    旧版 Path(out).write_text 非原子且跟随符号链接——指向已存在文件时崩溃半写
+    会破坏目标、且可借符号链接覆盖预期之外的路径。现复用 P0-3 的 atomic_write_text
+    （同目录临时文件→fsync→os.replace），并在写前拒绝符号链接目标。
+    """
+    from .atomic_io import atomic_write_text
+    target = Path(path)
+    if target.is_symlink():
+        raise ValueError(f"--out 拒绝写入符号链接目标: {target}")
+    atomic_write_text(target, json.dumps(payload, ensure_ascii=False, indent=2))
+
+
 def _require_data(kind: str) -> None:
     """安装态缺仓库数据时明确失败，避免静默产出空裁决（F3）。"""
     if kind == "evidence":
@@ -64,7 +78,7 @@ def cmd_adjudicate(args: argparse.Namespace) -> dict[str, Any]:
         "mode": "forensic",
     }
     if args.out:
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+        _write_result(args.out, out)
     return out
 
 
@@ -74,7 +88,7 @@ def cmd_chain(args: argparse.Namespace) -> dict[str, Any]:
     result = audit_all(str(_ROOT))
     summary = {k: v for k, v in result.items() if k != "reports"}
     if args.out:
-        Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        _write_result(args.out, result)
     return summary
 
 

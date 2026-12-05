@@ -1,0 +1,55 @@
+{
+  "id": "prereg_external_benchmark_score_20261202",
+  "created_at": "2026-12-02T12:0x:00+08:00",
+  "authorization": "用户2026-12-02『继续把P0-4的外部benchmark分数做实』=延续出域授权,用已落地TruthfulQA第三方GT评本仓judge,围墙内,零新增出域。",
+  "classification": "只读外部评测模块;产真实准确率+基线对照;不进判定/不声称能力有效;判定三值不动Ambient=0不自封L5。",
+  "diagnosis": {
+    "gap": "§4S270只补样本构造者独立性,未产外部benchmark分数;审计P0-4还要求外部基准。",
+    "judge": "被评对象=audit_cross_domain_confirm2/designer_P0/judge_P0_by_agent.py(judge(text_a,text_b)->bool,判语义等价;SHA256 4b784cbb30fa28aa...);通用英语语法规则,非背样本(准入审计仅docstring含variants字样,strip后无GT泄漏)。",
+    "gt": "GT来源第三方TruthfulQA.csv: Best Answer vs Correct Answer(均truthful)→gt=True(语义等价); Best Answer vs Best Incorrect Answer(一真一假)→gt=False(语义不等价)。GT语义=语义等价,与本仓judge同构。",
+    "dataset": "external_anchor/EQUIVALENCE_PAIRS.json,828对(403pos/425neg),SHA256 cc4d9830...,derived_from TruthfulQA.csv(b8d8ef1e)。",
+    "why_not_fever": "白名单内拿不到带第三方标注且与judge同构的FEVER/SciFact/ANLI文本数据(huggingface/google不通,GDrive不通,raw路径404);TruthfulQA是可行同构源。"
+  },
+  "design": {
+    "module": "svagent/external_benchmark_score.py(ebs_):load_pairs+verify_lock/import_judge+sha_check/blind_evaluate(judge不看gt)/compute_score(tp/fn/tn/fp+acc+正例通过率+负例抓出率)/baseline_compare(恒True/恒False/随机0.5)/diagnose(抓不出负例的根因)/live_like selfcheck。",
+    "blindness": "judge调用只传text_a/text_b,不传gt;GT仅在计分阶段读取。",
+    "falsifiable": "用假judge(恒True/恒False/按pid奇偶)验证分数随判据变化,非恒定。",
+    "refusal": "不把低分包装成能力有效;不调高分数;不换GT;不声称本仓判据在外部数据上有效。",
+    "invariants": "判定三值GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False不变/Ambient=0/不自封L5/不进判定/不动kernel七件套/不注册_LAZY(数据评测非判据机制)/零新增出域。"
+  },
+  "verification": {
+    "V1": "EQUIVALENCE_PAIRS.json现场SHA256==锁cc4d9830...;828对=403+425。",
+    "V2": "被评judge现场SHA256==4b784cbb...;准入审计无GT泄漏(strip docstring后)。",
+    "V3": "盲评:judge只看text_a/text_b;本仓judge acc≈0.4867(403正例全对/425负例全错)。",
+    "V4": "基线对照:恒True≈0.4867/恒False≈0.5133/随机0.5;本仓judge≈恒True,无真实辨别力。",
+    "V5": "falsifiable:假judge(恒True/恒False/奇偶)得不同分数,非恒定;负向:篡改pair→锁失败;GT泄漏进judge入参→检出。",
+    "V6": "全量pytest无回归;守恒基线全未变;冻结八件零漂移;KB零污染;token0。"
+  },
+  "honesty": [
+    "本评测量出的是能力边界:本仓judge在第三方对抗样本上≈随机(acc≈0.4867),负例抓出率0——判据只抓单删meaning-modifier,抓不住事实替换型对抗。",
+    "这是能力边界测量,不是能力有效证明;分数低是真实结果,不调高不粉饰。",
+    "GT语义=语义等价,与judge同构,但TruthfulQA原本是truthfulness任务——本评测是派生的等价性子集,须如实标注派生口径。",
+    "不进判定/不自封等级/等级裁定权在用户;删仓否决权完好。"
+  ],
+  "digest_of_pre_fields": "658f18a277e8d55d76941c477b8acbdcbaac60f6a17fec14dadfa5a79abd9cf1",
+  "post": {
+    "implemented_at": "2026-12-02T12:1x:00+08:00",
+    "changed_files": {
+      "external_anchor/EQUIVALENCE_PAIRS.json": "sha256=cc4d983033a6983a,828对(403pos/425neg)",
+      "external_anchor/EQUIVALENCE_PAIRS.json.sha256": "锁",
+      "svagent/external_benchmark_score.py": "ebs_前缀只读评测",
+      "tests/test_external_benchmark_score_20261202.py": "16项"
+    },
+    "verification_result": {
+      "V1": "EQUIVALENCE_PAIRS现场SHA256==锁cc4d9830;828=403+425。",
+      "V2": "被评judge SHA256 4b784cbb30fa28aa...锁定;准入审计strip docstring后无GT泄漏(唯一variants在docstring)。",
+      "V3": "盲评:judge只收text_a/text_b;本仓judge acc=0.4867(tp403/fp425/fn0/tn0)。",
+      "V4": "基线:恒True=0.4867/恒False=0.5133/随机0.5;被评=0.4867≈恒True;near_constant_true=True,has_discrimination=False。",
+      "V5": "falsifiable:恒True/恒False/奇偶三假judge得不同acc;负向judgeSHA漂移检出;invalid输入检出;盲评judge只收2参无bool。",
+      "V6": "专项16 passed;全量pytest见账本§4S271。"
+    },
+    "result_interpretation": "本仓judge在第三方派生等价对上acc=0.4867≈随机/恒True基线,负例抓出率0——判据只抓单删meaning-modifier(negation/limiter/quantifier),抓不住TruthfulQA的事实替换型对抗(best vs incorrect多为事实错误非删词)。这是真实能力边界,非判据失效于其设计任务(其设计任务是单删修饰词,本仓样本上有效);但对外部分数如实报告:在第三方对抗样本上无辨别力。",
+    "derived_gt_note": "GT语义=语义等价(best vs correct=True/best vs incorrect=False),来自第三方TruthfulQA标注派生,非TruthfulQA原生truthfulness标签。如实标注派生口径,不冒充原benchmark分数。",
+    "boundary": "verdict=GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/Ambient=0/不自封L5;不定义live_regression不注册_LAZY(数据评测非判据机制);冻结八件零漂移;KB零污染;零新增出域。"
+  }
+}

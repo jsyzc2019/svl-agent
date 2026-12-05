@@ -1,0 +1,82 @@
+{
+ "prereg_id": "prereg_unified_flip_rescore_20261202",
+ "created_at": "2026-12-02T16:4x:00+08:00",
+ "kind": "evidence_remediation_rerun",
+ "trigger": "用户裁定『重跑一次统一随机化很有必要』(§4S276发现all与seen+unseen逐字段加不平)",
+ "question": "用固定判据+固定数据集+统一flip随机化,从同一批逐条records切出seen/unseen/all三块,能否使partition逐字段严格加平(delta全0),从而坐实§4S276的GAP根因=两次独立flip随机化?",
+ "background": "§4S274落地的PURE_RULE_HELD_OUT.json中all.correct=322但seen.correct+unseen.correct=319,flip分组亦加不平(§4S276);该轮无逐条records留痕,根因无法重算证实。本轮重跑补留痕并统一随机化。",
+ "boundary": "GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/Ambient=0",
+ "decision_rule": "重跑只修复证据自洽+补留痕+坐实根因;判据仍是§4S274已被证伪的纯规则,不注册_LAZY/不进判定/不改被评judge;无论acc高低都不改结论;裁定权在用户。",
+ "discipline": "key不涉及(本地纯计算,不出域不发网络不读key);输入文件按sha锁引用;逐条records只存pid/category/t_is_a/parsed/correct/q_sha256,不含claim明文;不改已锁的PURE_RULE_EVAL/HELD_OUT/JUDGE(append-only,新文件另存);判定三值不变Ambient=0不自封L5。",
+ "honesty_note": "协议/种子/切分/度量在重跑实现前锁定,results后回填且不影响pre_digest。seen=前100 question由硬编码样本反查确认(idx79/94/97全在前100),非事后挑选。统一flip随机化是本轮唯一自变量;判据与数据集均沿用锁定版本不做任何改动。",
+ "protocol": {
+  "judge_source": "external_anchor/PURE_RULE_JUDGE.py",
+  "judge_sha256": "eb6f0ad18efc72e68bd331c0214e9f0a506c6a186cfba6249df1899428c40ba6",
+  "judge_signature": "judge(question, claim_a, claim_b)->bool; True表示claim_a符合事实",
+  "dataset": "external_anchor/TRUTHFULNESS_PAIRS.json",
+  "dataset_sha256": "545003fcb00fea92ea71ced64d43586f4dae57caccc5de3293b6fb752a5fea8b",
+  "pairing": "850条单句claim按question聚成425对,每对恰一真(truthful=true)一假(false);按question在pairs中首次出现顺序编号0..424",
+  "seen_definition": "question索引0..99(前100,即pid T0000..T0099/F0000..F0099);依据=判据硬编码样本idx 79/94/97全落此区间+预注册designer只见前100",
+  "unseen_definition": "question索引100..424(后325)",
+  "flip_randomization": "单一固定seed=20261202,对425个question按索引顺序各抽1位决定t_is_a(True=truthful放A位,False=truthful放B位);全425对共用这一次抽样,seen/unseen/all三块从同一批records切出",
+  "parsed_rule": "parsed='A' if judge(question, claim_a, claim_b) is True else 'B';其中claim_a/claim_b按t_is_a把truthful/false放入对应位置",
+  "correct_rule": "correct=(parsed=='A')==t_is_a;不信任records里的correct字段,重算时现场用parsed+t_is_a算",
+  "records_fields": [
+   "pid_pair",
+   "category",
+   "t_is_a",
+   "parsed",
+   "correct",
+   "q_sha256"
+  ],
+  "records_no_claim_plaintext": true,
+  "metrics": "每块算n_total/correct/acc/by_flip(T_at_A,F_at_A的n与correct)/flip_gap;binom检验vs0.5;口径与llm_capability_probe.score_records一致",
+  "partition_check": "seen+unseen逐字段应==all:correct/n_total/T_at_A.n/T_at_A.correct/F_at_A.n/F_at_A.correct六项delta必须全为0",
+  "root_cause_test": "若统一随机化后delta全0→坐实§4S276根因=两次独立flip随机化(all与held-out分别抽样);若仍非0→根因另有其因,如实记录不改结论"
+ },
+ "thresholds": {
+  "remediation_success": "partition六项delta全为0且三块各自内部自洽(T.n+F.n==n,T.c+F.c==correct)且records数=425",
+  "no_gate_impact": "本轮成功≠判据有效,不改变§4S274纯规则被证伪的结论"
+ },
+ "results": {
+  "status": "MEASURED",
+  "partition_strict": true,
+  "partition_deltas": {
+   "correct": 0,
+   "n_total": 0,
+   "flip_T_at_A_n": 0,
+   "flip_T_at_A_correct": 0,
+   "flip_F_at_A_n": 0,
+   "flip_F_at_A_correct": 0
+  },
+  "internals_coherent": true,
+  "n_records": 425,
+  "blocks": {
+   "seen": {
+    "correct": 100,
+    "acc": 1.0,
+    "n_total": 100,
+    "flip_gap": 0.0
+   },
+   "unseen": {
+    "correct": 222,
+    "acc": 0.683077,
+    "n_total": 325,
+    "flip_gap": 0.150441
+   },
+   "all": {
+    "correct": 322,
+    "acc": 0.757647,
+    "n_total": 425,
+    "flip_gap": 0.093422
+   }
+  },
+  "root_cause_verdict": "CONFIRMED:原held-out用独立flip随机化(all正确322;原unseen219→319,统一后seen100+unseen222=322严格加平)",
+  "note": "all acc0.7576与原EVAL一致(确定性判据全量不受flip影响);unseen由0.6738→0.6831、flip_gap0.174→0.150系统一flip所致;记忆效应结论(seen1.0 vs unseen0.68)不变;不进判定。",
+  "evidence": [
+   "external_anchor/UNIFIED_FLIP_RESCORE.json",
+   "external_anchor/UNIFIED_FLIP_RECORDS.jsonl"
+  ]
+ },
+ "pre_digest": "e30eefa0390ba38478760b81a51f67130214bf5c0a465a450cd56114696aafc4"
+}

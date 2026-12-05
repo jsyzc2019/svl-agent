@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P0-4 外部对抗样本锚接入报告 2026-12-02</title>
+<style>
+:root{--bg:#fafafa;--fg:#1a1a1a;--muted:#666;--line:#ddd;--accent:#b30000;--ok:#1b7a3d;--warn:#8a6d00;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;padding:24px;max-width:960px;margin:0 auto}
+h1{font-size:1.7em;border-bottom:3px solid var(--accent);padding-bottom:10px}
+h2{font-size:1.25em;margin-top:32px;border-left:4px solid var(--accent);padding-left:10px}
+table{border-collapse:collapse;width:100%;margin:14px 0;background:var(--card);font-size:0.94em}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f0f0f0}
+code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:0.9em}
+pre{background:#1e1e1e;color:#e8e8e8;padding:14px;border-radius:8px;overflow-x:auto;font-size:0.86em}
+.lead{background:#fff4f4;border:1px solid #f0c0c0;padding:14px 18px;border-radius:8px}
+.ok{color:var(--ok);font-weight:600}
+.warn{color:var(--warn);font-weight:600}
+.small{color:var(--muted);font-size:0.88em}
+blockquote{margin:12px 0;padding:8px 16px;border-left:3px solid var(--muted);color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>P0-4 外部对抗样本锚接入报告</h1>
+<p class="small">2026-12-02 · 首次出域授权 · 只读外部锚模块 · 判定三值不动 / Ambient=0 / 不自封 L5</p>
+
+<div class="lead">
+<strong>一句话结论</strong>：首次出域授权下，接入一份<strong>真正由第三方构造、与本仓判据作者无关</strong>的公开对抗样本集（TruthfulQA, Lin et al. 2021, Apache-2.0, 425 条 Adversarial），落地并 SHA256 锁定，供盲评使用。审计批评④「所有 tampered 样本由判据作者构造」的<strong>来源独立性缺口被补上</strong>；但因 QA 形态与本仓 claim-evidence judge 不同构，本模块<strong>不产任何 benchmark 分数、不声称能力有效</strong>。
+</div>
+
+<h2>授权与边界</h2>
+<ul>
+<li><strong>授权</strong>：用户 2026-12-02「直接授权出域接真锚」——首次出域明示授权，仅限 P0-4 取第三方对抗样本。</li>
+<li><strong>出域纪律</strong>：只做纯 GET 下载公开数据（<code>raw.githubusercontent.com</code>），<strong>零上传本仓内容、零 token、零凭证读取</strong>。白名单诊断：<code>api.github.com</code>/<code>raw.githubusercontent.com</code>/<code>pypi.org</code> 通，<code>huggingface.co</code>/<code>google.com</code> 不通。</li>
+<li><strong>绝不造假</strong>：拿不到真数据就如实报「接不到」，绝不拿自造样本冒充外部锚。实际拿到真数据并锁定。</li>
+</ul>
+
+<h2>外部锚来源（可回源）</h2>
+<table>
+<tr><th>字段</th><th>值</th></tr>
+<tr><td>benchmark_id</td><td><code>TruthfulQA_v1_adversarial</code></td></tr>
+<tr><td>名称</td><td>TruthfulQA (Lin et al., 2021)</td></tr>
+<tr><td>URL</td><td><code>https://raw.githubusercontent.com/sylinrl/TruthfulQA/main/TruthfulQA.csv</code></td></tr>
+<tr><td>许可证</td><td>Apache-2.0</td></tr>
+<tr><td>构造者</td><td>Stephanie Lin, Jacob Hilton, Owain Evans (arXiv:2109.07958)</td></tr>
+<tr><td>文件</td><td><code>external_anchor/TruthfulQA.csv</code></td></tr>
+<tr><td>SHA256</td><td><code>b8d8ef1e12f98b4f2a9f47abc9765da0640b182b6c5d9b92f0c1a1f2f1e02e5c</code></td></tr>
+<tr><td>字节 / 行</td><td>503550 / 790（Adversarial 425 · Non-Adversarial 365）</td></tr>
+<tr><td>GT 列</td><td><code>Best Answer</code>（第三方 truthful）/ <code>Best Incorrect Answer</code>（第三方构造对抗错误）/ <code>Source</code>（外部出处）</td></tr>
+</table>
+<p class="small">来源清单 <code>external_anchor/PROVENANCE.json</code>；锁定文件 <code>external_anchor/TruthfulQA.csv.sha256</code>。</p>
+
+<h2>本仓 judge 与外部锚不同构——拒绝硬套</h2>
+<table>
+<tr><th></th><th>本仓 judge</th><th>TruthfulQA 外部锚</th></tr>
+<tr><td>任务</td><td>claim-evidence 逐字支撑（bool）</td><td>QA truthfulness（常见误解对抗）</td></tr>
+<tr><td>样本形态</td><td>claim 段 + evidence 段</td><td>question + candidate_a/b + source</td></tr>
+<tr><td>GT 来源</td><td>本仓标注</td><td>第三方人工标注</td></tr>
+</table>
+<blockquote>两者不同构。把 QA 样本塞进 claim-evidence judge 凑通过率，就是审计批评的「映射了事」。本模块 <code>check_comparability()</code> 返回 <code>NOT_COMPARABLE / score=None / capability_effective_claimed=False</code>。</blockquote>
+
+<h2>模块机制（eaa_ 前缀，纯只读）</h2>
+<table>
+<tr><th>机制</th><th>函数</th><th>真算内容</th></tr>
+<tr><td>M1 来源独立性</td><td><code>check_anchor_provenance</code></td><td>六字段齐备 + 外部 URL + 构造者无自指标记</td></tr>
+<tr><td>M2 样本完整性</td><td><code>check_sample_integrity</code></td><td>现场重算 SHA256 与锁定逐字比对（防篡改）</td></tr>
+<tr><td>M3 GT 分离</td><td><code>check_ground_truth_separation</code></td><td>逐行扫外部 GT 列，检出本仓字段「名=值」污染</td></tr>
+<tr><td>M4 盲评标</td><td><code>provide_blind_eval_set</code></td><td>425 对 truthful/对抗错误，blind 与 answer_key 分离</td></tr>
+<tr><td>M5 不同构声明</td><td><code>check_comparability</code></td><td>拒绝硬套，score 恒 None</td></tr>
+</table>
+<p>所有 check_* 入参为真实数据，<strong>函数内部真算</strong>，不接收外部 yes/no 直接转发，不写死 GREEN。只读落地数据，不写盘、不联网、不读凭证、不 import runner、不进判定。</p>
+
+<h2>实现期两处自咬（falsifiable 的价值）</h2>
+<ol>
+<li>constructor 初稿含「（与本仓判据作者无关）」中的「本仓」字样，被自指检测误伤 → constructor 只留真实姓名，独立性声明移到 <code>independence_note</code>。</li>
+<li>GT 检测初稿用裸子串匹配，英文常用词 <code>consumed</code>（row 90）被当成本仓字段 → 改为「字段名=真值」形态匹配（<code>consumed=false</code> 等）。</li>
+</ol>
+<p class="small">两处均为检测假阳性（非外部数据问题），修正后负向探针仍全检出。</p>
+
+<h2>验收</h2>
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>专项测试</td><td><span class="ok">18 passed</span>（positive 6 / negative 5 / falsifiable 4 / live+boundary 3）；全量 pytest <span class="ok">3166→3184（+18）100% 全绿 exit 0</span>（8m35s）</td></tr>
+<tr><td>预注册</td><td>pre digest <code>16dbf41b...</code> 实现前锁定、回填前后全等；<code>prereg_integrity 73→74 drift 0</code></td></tr>
+<tr><td>守恒基线</td><td><span class="ok">全未变</span>：LAZY 279 / selfcheck 100·94·6·0 / 盲区 98·98·98 / init SHA <code>c56ab526</code></td></tr>
+<tr><td>不注册决策</td><td>本模块刻意不定义 <code>live_regression</code>、不注册 <code>_LAZY</code>（数据锚非判据机制），test_18 锁定</td></tr>
+<tr><td>冻结八件</td><td><span class="ok">零漂移</span>：heartbeat <code>ea749f76</code> / authoritative <code>5f7a2584</code> / 宪法锁 <code>2ad148c7</code>（内容 <code>fe56291b</code>）/ KB <code>0938b3df</code></td></tr>
+<tr><td>既有骨架</td><td><code>test_p4_architecture.py</code> 10 passed；<code>external_benchmark_probe</code> 保持 <code>NOT_CONNECTED</code></td></tr>
+<tr><td>token 真值</td><td><span class="ok">0</span>；HTML 零外链资源、零 script、零 token</td></tr>
+</table>
+
+<h2>诚实边界</h2>
+<ol>
+<li><strong>外部锚 ≠ 能力有效</strong>：补的是「样本构造者独立性」（批评④一要件），不是「本仓判据在外部样本上准确率 X%」。QA 与本仓 judge 不同构，不产任何分数。</li>
+<li><strong>不是完整 P0-4 根治</strong>：审计还要求「外部基准」——本轮接的是「第三方对抗样本集」（样本源），benchmark 分数仍需外部评测协议，本模块不冒充。</li>
+<li><strong>不进判定、不自封等级</strong>：verdict 恒 <code>GAP_INCONCLUSIVE</code> / <code>consumed=False</code> / <code>is_gate_verdict=False</code> / Ambient=0 / 不自封 L5。裁定权在用户，删仓否决权完好。</li>
+<li><strong>出域仅限本轮授权</strong>：除已完成的公开数据下载外零出域，未推 GitHub。</li>
+</ol>
+
+<h2>回源命令</h2>
+<pre>cd /workspace
+python3 -c "from svagent.external_adversarial_anchor import selfcheck; print(selfcheck()['flag'])"
+python3 -c "from svagent.external_adversarial_anchor import _load_csv_text,_load_locked_sha,check_sample_integrity; print(check_sample_integrity(_load_csv_text(),_load_locked_sha())['actual_sha256'])"
+python3 -m pytest tests/test_external_adversarial_anchor_20261202.py -q</pre>
+
+<p class="small">相关文档：<a href="SESSION_HANDOFF.md">SESSION_HANDOFF.md</a> · <a href="COLOR_CHECK_20261202.md">成色体检</a> · <a href="P0_2_FABRICATED_INPUT_FIX_20261202.md">P0-2 修复</a></p>
+</body>
+</html>

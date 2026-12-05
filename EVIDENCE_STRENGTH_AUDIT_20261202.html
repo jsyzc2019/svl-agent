@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>证据强度分级元审计 · 科学成色补强 20261202</title><style>
+:root{--bg:#0f1117;--fg:#e6e8ee;--muted:#9aa3b2;--acc:#6ea8fe;--bd:#2a2f3a;--card:#161a22}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,"PingFang SC",sans-serif;padding:32px 20px;max-width:960px}
+h1{font-size:26px;color:var(--acc);border-bottom:2px solid var(--bd);padding-bottom:12px}h2{font-size:19px;color:var(--acc);margin-top:34px}h3{font-size:16px}
+blockquote{border-left:3px solid var(--acc);margin:16px 0;padding:10px 16px;background:var(--card);color:var(--muted)}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13px}th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--card);color:var(--acc)}
+code{background:var(--card);padding:2px 6px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px;color:#a8d5a2}strong{color:#fff}hr{border:0;border-top:1px solid var(--bd);margin:28px 0}
+.meta{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--bd);padding-top:14px}
+</style></head><body><h1>证据强度分级元审计 — 审计报告"科学成色不足"的机制化补强</h1>
+<blockquote>
+<p>2026-12-02，账本 §4S267。针对 INDEPENDENT_AUDIT_20261130（六专家独立审计）"工程成色中等，科学成色接近零"的批评，做只读机制层补强。架构层改进只提案不擅动。判据三值不动，Ambient=0，终局裁定权在用户。</p>
+</blockquote>
+<hr />
+<h2>一、诊断：把"科学成色不足"坐实成四个可复现病灶</h2>
+<p>批评不是泛泛的"不够科学"，而是四个带代码证据的 P0 病灶：</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>审计原话（P0）</th>
+<th>代码证据</th>
+<th>共同结构</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>①</td>
+<td>诚实字段是常量</td>
+<td><code>brain_e2e.py</code>/<code>mechanism_selfcheck.py</code> 直接写 <code>True</code>，测试对常量 <code>assertTrue</code>；"字符串扫描不是统计条件独立（石头也能通过）"</td>
+<td>GREEN 无计算来源</td>
+</tr>
+<tr>
+<td>②</td>
+<td>14/14 GREEN 是冒烟测试</td>
+<td><code>ok=未抛异常</code>；第 7 步输入编造 <code>{"applied":True}</code>；<code>chosen=SEEK</code> 恒定兜底</td>
+<td>结论不随输入变化</td>
+</tr>
+<tr>
+<td>③</td>
+<td>审计读自产 result 再断言</td>
+<td>大量审计读自产 <code>result.json</code>；预注册 SHA 与被锁文件同目录共存</td>
+<td>证据自指循环</td>
+</tr>
+<tr>
+<td>④</td>
+<td>对抗样本全由判据作者构造</td>
+<td>"所有 tampered 样本均由判据作者构造"；建议引入外部基准与第三方对抗样本</td>
+<td>缺独立锚</td>
+</tr>
+</tbody>
+</table>
+<p>审计的三类系统性模式总结：<strong>判据=不抛异常+边界字段恒定 / 审计读自产 result.json 再断言 / 预注册 SHA 与被锁文件同目录</strong>。</p>
+<h2>二、现状取证：本仓已有覆盖与真空白</h2>
+<p>严格审计 136 个模块，避免重复造轮子：</p>
+<table>
+<thead>
+<tr>
+<th>已有模块</th>
+<th>覆盖到哪</th>
+<th>为何不覆盖本需求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>evidence_quality_audit</code></td>
+<td>单函数 LIVE_FIELD/LIVE_FUNCTION/SELF_EVIDENCE 结构分类</td>
+<td>只分"有无读现场"，不分证据强度四级，不检出冒烟/循环/记分牌</td>
+</tr>
+<tr>
+<td><code>adversarial_criteria_audit</code></td>
+<td>判据绕过复现 + 严格重审</td>
+<td>审判据是否可绕过，不分级证据强度</td>
+</tr>
+<tr>
+<td><code>external_benchmark_probe</code></td>
+<td>"未接入外部基准"的诚实声明骨架</td>
+<td>是占位契约，不产出分级</td>
+</tr>
+<tr>
+<td><code>computation_saturation_honesty</code> / <code>criterion_origin_honesty</code> / <code>evaluator_independence_honesty</code></td>
+<td>各自的单点诚实边界</td>
+<td>单点披露，非统一元判据</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>真空白</strong>：没有一个模块把四类病灶统一成"证据强度分级 + 冒烟检出 + 循环检出 + 两套记分牌分离"的元判据。</p>
+</blockquote>
+<h2>三、关键设计：让补强自身不落入审计批评</h2>
+<p>新模块最容易犯的错，是又造一个"接收外部传入 yes/no、内部硬编码返回 GREEN"的判据——这恰是批评①。因此本模块的核心纪律：</p>
+<blockquote>
+<p><strong>每个 check 的入参是源码字符串，函数内部真 <code>ast.parse</code> 做结构分析，结论随源码结构变化。</strong></p>
+</blockquote>
+<ul>
+<li>不接收外部传入的 yes/no/partial 直接转发（避开 <code>reads_evidence=0</code> 陷阱）。</li>
+<li>不写死返回常量 GREEN；<code>falsifiable_value_check</code> 用"同构不同源 → 四级结论互异"证明分级非恒定。</li>
+<li>字段全部 <code>esa_</code> 前缀隔离，无 <code>all_passed</code>，边界三值固定。</li>
+</ul>
+<h2>四、编译的四机制（源码级，可证伪）</h2>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>函数</th>
+<th>判据内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M1 四级证据强度</td>
+<td><code>check_evidence_grade</code></td>
+<td>由 AST 结构短路推导：<code>L0_CONSTANT_SELF_PROOF</code>（纯字面返回无 call）→ <code>L1_STRING_SCAN</code>（字符串比较冒充语义）→ <code>L2_SELF_CONSTRUCTED</code>（有 call 无 I/O）→ <code>L3_EXTERNAL_ANCHORED</code>（有真实 I/O 读 + call）</td>
+</tr>
+<tr>
+<td>M2 冒烟 GREEN</td>
+<td><code>check_smoke_green</code></td>
+<td>三图案检出：裸 <code>except: pass</code> / 编造输入 <code>{'applied':True}</code> / 恒定兜底 <code>chosen='SEEK'</code></td>
+</tr>
+<tr>
+<td>M3 自指循环</td>
+<td><code>check_self_reference_loop</code></td>
+<td>三图案检出：读 <code>result.json</code> 再断言 / <code>prereg</code> 与 <code>sha256</code> 同目录共现 / 同源术语共谋</td>
+</tr>
+<tr>
+<td>M4 两套记分牌</td>
+<td><code>check_scoreboard_separation</code></td>
+<td>"机制可运行"与"能力有效"分离；无外部锚却把二者桥接 → <code>SCORECARD_CONFLATED</code>；含"未经/不声称/未验证"否定语境为正当分离</td>
+</tr>
+</tbody>
+</table>
+<h2>五、可证伪闭环（实测）</h2>
+<table>
+<thead>
+<tr>
+<th>四件套</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>falsifiable_value_check</code></td>
+<td><code>ESA_VALUE_CONFIRMED</code> — 四份同构源码分别落 L0/L1/L2/L3，四值互异，证分级非恒定</td>
+</tr>
+<tr>
+<td><code>negative_injection</code></td>
+<td><code>ESA_NEGATIVE_DETECTED</code> 10/10 — 常量冒充、三类冒烟、两类循环、记分牌混用、三处非法输入全检出</td>
+</tr>
+<tr>
+<td><code>positive_control</code></td>
+<td><code>ESA_POSITIVE_OK</code> 6/6 — 真外部锚/真 I+O/独立来源/两套分离不误报</td>
+</tr>
+<tr>
+<td><code>live_regression</code></td>
+<td><code>ESA_GREEN</code> 8/8 — 可证伪+负向+正向+四函数健康+判定三值</td>
+</tr>
+</tbody>
+</table>
+<p>专项测试 <code>test_evidence_strength_audit_20261202.py</code> 30 passed。实现期修正 3 处 self-bite（Dict key 检测、否定语境识别、测试断言口径），均已留痕 post，负向探针仍全检出、非放宽。</p>
+<h2>六、守恒与验收</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>守恒（机械同步非放宽）</td>
+<td>total 99→100 / noc 5→6 / 盲区 97→98 三等 / init SHA <code>1c51f9b4</code>→<code>c56ab526</code></td>
+</tr>
+<tr>
+<td>全量 pytest</td>
+<td>3124→3154 collected，100% 全绿（exit 0）</td>
+</tr>
+<tr>
+<td>预注册</td>
+<td>pre digest <code>5369ba3d</code> 前后全等；prereg integrity 72/72 drift 0</td>
+</tr>
+<tr>
+<td>冻结八件 / token</td>
+<td>11 passed 零漂移 / 0 命中</td>
+</tr>
+</tbody>
+</table>
+<p>NOC 5→6 如实标注：新模块 <code>esa_flag</code> 首轮未登记 <code>secondary_contract</code>，与 hwg/sve/fgm/clg 首轮同口径，非失败。连锁同步 AEI/FGSE/corpus 三份预注册 post 锁，pre digest 均未动。</p>
+<h2>七、只提案不擅动（架构层 · 须裁定）</h2>
+<p>审计还提了三项架构级改进，均触碰冻结字节/权威态或需出域，本轮<strong>只提案不实施</strong>：</p>
+<ol>
+<li><strong>台账迁出 git</strong>：append-only 对象存储 + 每日快照 + 可验证 content hash 链，git 只存代码。</li>
+<li><strong>结构分离</strong>：<code>src/</code>（代码）、<code>evidence/</code>（不可变证据）、<code>reports/</code>（可再生）三类分离。</li>
+<li><strong>外部独立 monitor</strong>：公开仓 + 匿名 API 每小时比对三锁与 workflow 哈希，漂移外部通知，不依赖仓内自检。</li>
+<li><strong><code>@register_probe</code> 注册表</strong>替代硬编码字符串。</li>
+</ol>
+<h2>八、诚实边界</h2>
+<ul>
+<li>本模块是<strong>对审计批评的机制化回应</strong>，不是对四个 P0 原始代码（<code>brain_e2e.py</code>/<code>kernel.py</code> 等冻结区）的独立复核——它们未被修改，本模块只引用审计已报告的证据。</li>
+<li>只证四元判据语义自洽与可证伪，<strong>不证本模块真提升全仓科学成色</strong>。证据强度分级是 AST 结构分级，不是语义真值判定——AST 只证"代码结构上有/无读现场/调用/字面量返回"。</li>
+<li>本模块输入为内存构造源码，<strong>不自动扫描全库</strong>；审计批评④"外部对抗样本"的彻底解决仍需真外部基准（架构层，须裁定）。</li>
+<li>判定三值 <code>GAP_INCONCLUSIVE</code>/<code>consumed=False</code>/<code>is_gate_verdict=False</code> 不动，Ambient=0，不自封 L5；删仓否决权完好；三条红线＋三禁区守住；本轮零出域。终局裁定权在用户。</li>
+</ul><div class="meta">只读承接层 · 零外链 · 零脚本 · 判定三值 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False · Ambient=0 · 终局裁定权在用户</div></body></html>

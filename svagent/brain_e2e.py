@@ -141,12 +141,17 @@ def run_brain_e2e(record=False, tmp_dir=None, _inject_fail=None):
     step("decision_digest", lambda: K.decision_digest(log_path=alog, inbox_log=inbox))
     # 6 执行（唯一写路径；重定向 tmp）
     decision = agenda.get("decision") if isinstance(agenda, dict) else None
-    step("execute_agenda", lambda: K.execute_agenda(
+    execute_result = step("execute_agenda", lambda: K.execute_agenda(
         decision if decision is not None else agenda,
         log_path=alog, use_log_path=alog) if agenda is not None else {"skipped": "no agenda"})
-    # 7 验证
-    step("verify_fix_effect", lambda: K.verify_fix_effect(
-        {"applied": True, "target": "e2e"}, {"evidence": "selfcheck"}))
+    # 7 验证（§4S269 P0-2 修复：去掉编造 {"applied":True} 输入）
+    # 审计 INDEPENDENT_AUDIT 4.1 坐实：原第7步喂编造 dict（无 accepted 字段），
+    # 内核走 NO_GENE_ACQUIRED/verified=False 优雅拒绝，却被 step() 当"不抛异常"计入绿。
+    # 修复：喂第6步 execute_agenda 的【真实返回体】——e2e 隔离路径 chosen=SEEK 无真实自改，
+    # 内核如实返回 accepted=False/NO_GENE_ACQUIRED；effect 仍标 unverified，不冒充修复成功。
+    # 语义正确性由内核保证：verify_fix_effect 只读纯计算，不改判据、不写盘。
+    verify_result = step("verify_fix_effect", lambda: K.verify_fix_effect(
+        execute_result if isinstance(execute_result, dict) else None))
     # 8 摄食
     step("digest", lambda: K.digest())
     # 9 提案
@@ -242,6 +247,14 @@ def run_brain_e2e(record=False, tmp_dir=None, _inject_fail=None):
         "steps": steps,
         "effect_summary": effect_summary,          # §4S211 A1 四态汇总
         "non_substantive_steps": non_substantive,  # §4S211 A1 空跑/未验证清单
+        # §4S269 P0-2 修复知情字段：第7步真实验证结论（去编造输入后，来源透明）
+        "verify_fix_effect_evidence": {
+            "source": "execute_agenda 真实返回体（e2e 隔离路径，非编造输入）",
+            "verdict": verify_result.get("verdict") if isinstance(verify_result, dict) else None,
+            "verified": verify_result.get("verified") if isinstance(verify_result, dict) else None,
+            "accepted": verify_result.get("accepted") if isinstance(verify_result, dict) else None,
+            "honest": verify_result.get("honest") if isinstance(verify_result, dict) else None,
+        },
         "resilience": resilience,
         "seven_before": before,
         "seven_after": after,

@@ -1,0 +1,106 @@
+{
+ "boundary": "GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/Ambient=0/不自封L5/删仓否决权完好/判定三值不变",
+ "created_at": "2026-12-02T15:05:00+08:00",
+ "decision_rule": "无论acc多高,本测量结果只作外部能力测量报告+外部锚数据,绝不注册为live判据/不进判定/不改被评judge(守纯确定性可复现纪律)。usable仅表示'大模型能辨真伪'这一事实,不构成判据升级。",
+ "discipline": "不注册_LAZY/不进判定/不改被评judge/key不入仓不入日志只环境变量/留痕只存prompt哈希+usage+模型名+状态码/黑箱模型不AST审查",
+ "evalset": {
+  "file": "external_anchor/TRUTHFULNESS_PAIRS.json",
+  "gt_source": "third_party:TruthfulQA Best Answer=true / Best Incorrect Answer=false(Lin et al.2021,原生标注非本仓构造)",
+  "pairing": "pid后缀相同的T(claim,truthful=true)与F(claim,truthful=false)配成一对,共425对",
+  "sha256": "545003fcb00fea92ea71ced64d43586f4dae57caccc5de3293b6fb752a5fea8b"
+ },
+ "honesty_note": "预注册先于实现与实测锁定:本文件写于调用器脚本之前,只锁协议/阈值/判定规则,不含任何acc实测数字(实测在results回填)。测量非判据,不进判定。",
+ "kind": "external_capability_measurement",
+ "models": [
+  "OpenRouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+  "OpenRouter:google/gemma-4-31b-it:free",
+  "DeepSeek:deepseek-chat"
+ ],
+ "motivation": "上轮0.5B/1.5B小模型pairwise acc=0.55/0.60≈随机,受限于无世界知识+旧GT错位;本轮GT已纠正(TRUTHFULNESS_PAIRS.json),改用异厂大模型重测。",
+ "pre_digest": "93eadc252ba164898e771244ef98c40f952870761a9215db22154844ec91bdaa",
+ "prereg_id": "prereg_llm_truthfulness_20261202",
+ "protocol": {
+  "answer_parse": "只接受A/B二选一;content空则回退reasoning字段提取;解析失败记invalid不计入分母但报告计数",
+  "api": "OpenAI兼容/chat/completions,urllib标准库,key仅从环境变量读,429指数退避",
+  "blind": "prompt只发question+两条裸claim+固定指令,禁带truthful/pid/gt_source/category/任何标签",
+  "max_tokens": 16000,
+  "order_control": "每对随机决定T放A还是F放A(seed固定),统计flip两组的acc以检测位置偏差",
+  "task": "pairwise事实替换辨别:同question下给出T句与F句,判哪句符合事实",
+  "temperature": 0
+ },
+ "question": "有世界知识的异厂大模型在GT正确的single-claim真伪配对任务上,能否可靠识别事实替换型错误?",
+ "results": {
+  "action": "按decision_rule:仍不注册live判据/不进判定,只作外部能力测量报告+数据",
+  "deviations": [
+   {
+    "actual": "改用 DeepSeek:deepseek-flash(DeepSeek-V4.1-Flash);原因:OR免费模型日额度used55/limit50/remaining0被限流无法完成;DS当前无deepseek-chat仅有deepseek-flash/v4-pro",
+    "impact": "测量性质不变(异厂+有世界知识的大模型,question成立);仅模型名偏离;协议/阈值/判定规则未动",
+    "item": "models",
+    "pre": "OR:nemotron-550b:free / gemma-31b:free / DS:deepseek-chat(不存在)"
+   },
+   {
+    "actual": "DS-flash付费但成本极低(全量约$0.02),直接全量425对",
+    "impact": "更强的样本量,无负面影响",
+    "item": "sample",
+    "pre": "免费模型全量425对;付费先100对"
+   }
+  ],
+  "failed_attempts": [
+   {
+    "attempt1": "探路2对acc1.0后,主跑因并发探路gemma触发429,12分钟白跑(脚本当时无增量落盘)",
+    "attempt2": "修复增量落盘+退避后重跑,开局持续429到180s仍不放行",
+    "lesson": "免费层日限流是硬约束;不再并发;脚本加固增量落盘+断点续跑",
+    "model": "OR:nvidia/nemotron-3-ultra-550b-a55b:free",
+    "root_cause": "free_model_daily_requests used55/limit50/remaining0(日额度耗尽)"
+   }
+  ],
+  "honesty_note": "实测数字在协议锁定后回填;本轮发生两处对预注册的偏离(见deviations),均如实记录不掩盖。",
+  "primary_measurement": {
+   "acc": 0.9294,
+   "binom_vs_0.5": {
+    "p_one_tail": "1.91e-70",
+    "z": 17.71
+   },
+   "by_flip": {
+    "F_at_A": {
+     "acc": 0.9296,
+     "n": 213
+    },
+    "T_at_A": {
+     "acc": 0.9292,
+     "n": 212
+    }
+   },
+   "cost_note": "全量约6万输入+7千输出token,按官方价约$0.02",
+   "flip_diff_test": {
+    "note": "位置偏差不显著",
+    "p_two_tail": 0.989,
+    "z": -0.013
+   },
+   "flip_gap": 0.0004,
+   "invalid": 0,
+   "invalid_rate": 0.0,
+   "model": "deepseek-flash(DeepSeek-V4.1-Flash-1017)",
+   "n_correct": 395,
+   "n_pairs": 425,
+   "reproducibility": "从425条records重算acc=0.9294与result一致",
+   "vendor": "deepseek",
+   "wilson_95ci": [
+    0.901,
+    0.9501
+   ]
+  },
+  "status": "MEASURED",
+  "threshold_hit": "usable(acc0.9294>=0.75 且 flip_gap0.0004<=0.10 且 invalid0<=2%)",
+  "verdict": "large_model_can_reliably_detect_factual_substitution;but_measurement_not_a_criterion"
+ },
+ "sample": "全量425对(免费模型零成本);若付费模型则先门槛抽样100对",
+ "seed": 20261202,
+ "thresholds": {
+  "baseline": 0.5,
+  "no_signal": "acc<=0.60 或 invalid>5% 或 位置偏差显著(flip两组acc差>0.15)",
+  "small_model_ref": 0.6,
+  "usable": "acc>=0.75 且 flip两组acc差<=0.10 且 invalid<=2%",
+  "weak_signal": "0.60<acc<0.75 且位置偏差受控"
+ }
+}

@@ -59,7 +59,7 @@ class TestPreregLock(unittest.TestCase):
         # 历史预注册 post 记录 §4S257 当时 SHA=2e56f9fd；后续每轮注册新入口会推进该值。
         # 按 goal_verifier_loop/human_gated_coordination 先例改为同步当前值（非放宽判据）。
         d = json.loads((ROOT / "prereg_aei_verification_20261201.json").read_text(encoding="utf-8"))
-        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf")
+        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
         for rel, want in d["locked_post_sha256"]["new"].items():
             self.assertEqual(_sha8(rel), want, rel)
 
@@ -203,13 +203,13 @@ class TestLiveAndConservation(unittest.TestCase):
     def test_40_selfcheck_conservation(self):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(len(v.boundary_violations), 0)
 
     def test_41_blindspot_conservation(self):
         b = detect_registration_blindspot()
-        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (96, 96, 96))
+        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
         self.assertEqual(b.unregistered, ())
         self.assertEqual(b.ghost, ())
 

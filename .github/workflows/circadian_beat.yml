@@ -9,10 +9,7 @@ on:
     # GitHub Actions cron 用 UTC；北京 = UTC+8。每小时一次，错峰到 UTC 37 分（=北京 XX:37），
     # 避开每小时开始的平台高峰——GitHub 官方文档：高负载含每小时开始时间，负载高会删除排队作业，
     # 安排在不同时间可降低延迟（§4S195 一手回源）。整点与非整点同为"每小时一次"，判据已按语义对齐。
-    # §4S300 双错峰触发：两个 cron 点提供重试机会，配合下方幂等守卫，每小时最多仍一跳。
-    # 对冲 GitHub 平台随机丢弃 schedule（12-02 曾停摆约 26h）。
-    - cron: '17 * * * *'
-    - cron: '47 * * * *'
+    - cron: '37 * * * *'
   workflow_dispatch:
     inputs:
       nonce:
@@ -21,11 +18,13 @@ on:
         default: 'DISPATCH-NO-NONCE'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   beat:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     # §4S211 B3 并发加固：同组心跳串行化，杜绝 schedule/dispatch 撞车时
     # 两 runner 同时 pull --rebase 卡冲突、行随 ephemeral runner 销毁(审计 §3.1 P0)。
     # cancel-in-progress=false：不取消正在跑的心跳，排队等待而非丢弃。
@@ -36,10 +35,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout shared repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
 
@@ -72,20 +71,6 @@ jobs:
               'generated_at_utc': utc,
           }
 
-          # §4S300 幂等守卫：同一 UTC 小时已有心跳则跳过，使双 cron 点仅提供重试机会、
-          # 不增加心跳频率。只读台账、不碰权威态、不进判定、Ambient 仍 0。
-          _bl = 'life_kernel/data/base_beat_log.jsonl'
-          if os.path.exists(_bl):
-              with open(_bl, encoding='utf-8') as _bf:
-                  _rows = [_r for _r in _bf if _r.strip()]
-              if _rows:
-                  try:
-                      _last_at = json.loads(_rows[-1]).get('at', '')
-                      if _last_at[:13] == utc[:13]:
-                          print(json.dumps({'skipped':'ALREADY_BEAT_THIS_HOUR','last_at':_last_at,'now':utc}))
-                          sys.exit(0)
-                  except Exception:
-                      pass
           # 下行执行：runner 真正执行本机收件箱末条可执行指令，落可追溯回执（v10.1）。
           # 白名单动作映射到内核只读/决策函数，不联网、不 spawn、不改判定。
           receipt = K.execute_takeover(now=now, woken_by=woken_by,

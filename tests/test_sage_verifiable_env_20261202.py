@@ -153,18 +153,18 @@ class TestBoundaryAndAustere(unittest.TestCase):
 class TestConservation(unittest.TestCase):
     def test_40_selfcheck_counts(self):
         v = run_mechanism_selfcheck()
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(len(v.boundary_violations), 0)
 
     def test_41_blindspot_conserved(self):
         a = detect_registration_blindspot()
-        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (96, 96, 96))
+        self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (98, 98, 98))
         self.assertEqual(a.unregistered, ())
         self.assertEqual(a.ghost, ())
 
     def test_42_init_sha_locked(self):
-        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf")
+        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
 
     def test_43_new_case_present(self):
         v = run_mechanism_selfcheck()

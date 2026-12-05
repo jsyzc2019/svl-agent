@@ -104,8 +104,8 @@ class TestClosure(unittest.TestCase):
 class TestConservation(unittest.TestCase):
     def test_15_selfcheck_counts(self):
         v = run_mechanism_selfcheck()
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(v.boundary_violations, ())
 
     def test_16_blindspot_dynamic(self):
@@ -116,7 +116,7 @@ class TestConservation(unittest.TestCase):
         self.assertEqual(a.ghost, ())
 
     def test_17_init_sha_locked(self):
-        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf")
+        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
 
 
 if __name__ == "__main__":

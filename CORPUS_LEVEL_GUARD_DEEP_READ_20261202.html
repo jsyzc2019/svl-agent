@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corpus 级守卫机制 · 深度精读 20261202</title><style>
+:root{--bg:#0f1117;--fg:#e6e8ee;--muted:#9aa3b2;--acc:#6ea8fe;--bd:#2a2f3a;--card:#161a22}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,"PingFang SC",sans-serif;padding:32px 20px;max-width:960px}
+h1{font-size:26px;color:var(--acc);border-bottom:2px solid var(--bd);padding-bottom:12px}h2{font-size:19px;color:var(--acc);margin-top:34px}
+blockquote{border-left:3px solid var(--acc);margin:16px 0;padding:10px 16px;background:var(--card);color:var(--muted)}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13px}th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--card);color:var(--acc)}
+code{background:var(--card);padding:2px 6px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px;color:#a8d5a2}strong{color:#fff}hr{border:0;border-top:1px solid var(--bd);margin:28px 0}
+.meta{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--bd);padding-top:14px}
+</style></head><body><h1>Corpus 级守卫机制 · 深度精读与承接层编译</h1>
+<blockquote>
+<p>一手来源：arXiv:2609.24130 <em>Self-Healing Harness for Runtime Oversight of Agent Self-Modification</em>。HTML 全文 491,817 字节 / 91,440 字符 / 5,624 行，逐节精读 RQ4（行 1492–1560）。
+纪律：借鉴<strong>机制</strong>——单条准入 ≠ 集合监督，两个失败尺度不同——不映射论文数字、不为论文指标背书。</p>
+</blockquote>
+<hr />
+<h2>1. 一个反直觉的实证发现</h2>
+<p>论文 RQ4 问："累积自适应会不会制造新风险？"答案来自一个具体配置：AppWorld + gpt-luna，随着规则集从 13 条长到 70 条，优势从 Q1 的 +0.017 单调滑到 Q4 的 −0.016（p=0.022），输入 token 涨到基线的 2.52 倍。</p>
+<p>关键句是：<strong>"Every rule passed the gate individually, so the harm is a property of the corpus rather than of any member."</strong> 每条规则都单独过了门，伤害却是集合的属性，不是任何单个成员的属性。论文给出两种可能机制——上下文稀释（语料膨胀争夺注意力）与规则干扰（各自有效的规则给出冲突指导），并诚实声明"数据无法区分二者"。</p>
+<p>这与本仓上午刚编译的 FGSE（判<strong>单条</strong>假设能否写入）正好互补：FGSE 守的是"这一条能不能进"，RQ4 守的是"进了一堆之后整体还行不行"。</p>
+<h2>2. 三个实现级机制（非概念映射）</h2>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>论文原文锚点</th>
+<th>编译后的判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>M1 尺度分离</strong></td>
+<td>"Candidate admission and corpus-level oversight … address different failure scales, the first at the level of individual updates and the second at the level of their accumulated interactions."</td>
+<td><code>check_candidate_vs_corpus</code>：单条门与集合监督分离；用"单条全过"论证"集合可靠" → <code>CORPUS_CONFLATED</code>；只判单条 → <code>CANDIDATE_ONLY</code></td>
+</tr>
+<tr>
+<td><strong>M2 集合整体复审</strong></td>
+<td>"a corpus-level guard re-tests the accumulated active set, since interactions among individually accepted updates can produce regressions no candidate-level test can see"</td>
+<td><code>check_corpus_rereview</code>：集合增长 + 单条全过却看不见聚合漂移仍称健康 → <code>AGGREGATE_DRIFT_BLIND</code>；无整体重测 → <code>NO_CORPUS_RETEST</code></td>
+</tr>
+<tr>
+<td><strong>M3 guard 盲区诚实</strong></td>
+<td>"Coverage: replays only captured breach cases … Granularity: detects per-case drops ≥ δ … Mechanism: replay may not reproduce live retrieval dilution"</td>
+<td><code>check_guard_blindspots</code>：三盲区（coverage/granularity/mechanism）须显式披露且不当兜底 → <code>BLINDSPOT_OK</code>；藏盲区 → <code>GUARD_BLINDSPOT_HIDDEN</code></td>
+</tr>
+</tbody>
+</table>
+<p>M3 尤其值得借鉴：论文没有把 guard 吹成万能，而是逐条列出它<strong>够不到</strong>的三类情形。这种"把保证边界写进机制"的做法，与本仓"绿灯只证明一件事""验证边界诚实性"纪律同源。</p>
+<h2>3. 严格去重：为什么是真空白</h2>
+<table>
+<thead>
+<tr>
+<th>相近模块</th>
+<th>它实际判什么</th>
+<th>为何不覆盖</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>falsification_gated_memory</code></td>
+<td>单假设写入门（四元组/证伪探针/提交门）</td>
+<td>只判单条，不判集合交互（上午 §4S264 刚建）</td>
+</tr>
+<tr>
+<td><code>context_override_boundary</code></td>
+<td>ICL 权重内/上下文划分与可引导性边界</td>
+<td>判上下文覆盖披露，非规则集整体复审</td>
+</tr>
+<tr>
+<td><code>skill_lifecycle_honesty</code></td>
+<td>trial→retired 生命周期披露</td>
+<td>"accumulate"只在背景描述，非集合退化判据</td>
+</tr>
+<tr>
+<td><code>memory_curation</code> / <code>skill_admission_calibration</code></td>
+<td>内容整理 / 序贯检验准入</td>
+<td>均无"单条全过但集合退化"语义</td>
+</tr>
+<tr>
+<td><code>generational_evidence_audit</code></td>
+<td>跨代证据失效</td>
+<td>判证据链，非累积集合监督</td>
+</tr>
+</tbody>
+</table>
+<p>因此只新建 <code>svagent/corpus_level_guard.py</code>（前缀 <code>clg_</code>），三机制各一判据，其余不碰。</p>
+<h2>4. 实现期 self-bite（如实记录）</h2>
+<p>M1 初版把 <code>candidate=no, corpus=yes</code>（集合层独立存在）误判为 <code>CANDIDATE_ONLY</code>，导致正向对照报警（<code>CLG_POSITIVE_FALSE_ALARM</code> / live RED）。这是实现期语义边界没定义清楚，修正为"至少一个尺度存在且未混淆即 <code>SEPARATION_OK</code>"——负向探针仍全检出，非放宽判据。</p>
+<h2>5. 验收</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>专项测试</td>
+<td>23 passed（+ FGSE 32 = 55）</td>
+</tr>
+<tr>
+<td>四件套</td>
+<td><code>CLG_VALUE_CONFIRMED</code> / <code>NEGATIVE_DETECTED</code> / <code>POSITIVE_OK</code> / <code>GREEN</code> 4/4</td>
+</tr>
+<tr>
+<td>pre digest</td>
+<td><code>d4bee7cd…</code> 实现前锁定，回填前后全等</td>
+</tr>
+<tr>
+<td>守恒同步</td>
+<td>total 98→99 / noc 4→5 / 盲区 96→97（×3），29 个测试文件机械同步、历史注释保留</td>
+</tr>
+<tr>
+<td>冻结八件 / token</td>
+<td>11 passed / 0 命中</td>
+</tr>
+<tr>
+<td>prereg integrity</td>
+<td>71/71 OK，drift 0</td>
+</tr>
+</tbody>
+</table>
+<p>NOC 4→5 已如实标注：新模块 <code>clg_flag</code> 未被契约表登记，首轮既定模式，非失败。连锁同步：AEI 预注册 post 锁 test SHA <code>39218bb6→437e5bff</code>、FGSE 预注册 post 的 test/init SHA 同步，pre digest 均未动。</p>
+<h2>6. 诚实边界</h2>
+<ul>
+<li>机制借鉴 ≠ 独立验证；只证三判据语义自洽与可证伪，不证集合级监督真能防退化。</li>
+<li>论文自述 agent 非对抗、只在工具面内，且 guard 有三盲区——这些边界已编译为披露判据，不把有限保证当全面保证。</li>
+<li>只让"尺度混淆/聚合漂移盲/盲区藏匿"可见且可拦，不替用户裁定修哪个。</li>
+<li>判定三值 <code>GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False</code>、Ambient=0、不自封 L5 全程未动；三条红线＋三禁区守住。本轮<strong>零出域</strong>（GitHub 推送已在上一轮 §4S265 完成），删仓否决权完好。</li>
+</ul><div class="meta">只读承接层 · 零外链 · 零脚本 · 判定三值 GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False · Ambient=0 · 终局裁定权在用户</div></body></html>

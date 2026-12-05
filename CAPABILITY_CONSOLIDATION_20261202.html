@@ -1,0 +1,198 @@
+<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'><title>能力沉淀与进判定准备方案 2026-12-02</title><style>
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;max-width:940px;margin:40px auto;padding:0 24px;line-height:1.75;color:#1a1a1a;background:#fff}
+h1{font-size:26px;border-bottom:3px solid #c0392b;padding-bottom:12px}
+h2{font-size:20px;margin-top:34px;border-left:4px solid #c0392b;padding-left:12px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}
+th{background:#f5f5f5}
+code{background:#f4f4f4;padding:2px 5px;border-radius:3px;font-size:13px}
+strong{color:#c0392b}
+blockquote{border-left:4px solid #999;margin:16px 0;padding:8px 16px;color:#555;background:#fafafa}
+</style></head><body><h1>能力沉淀与"进判定准备方案"（2026-12-02）</h1>
+<blockquote><strong>口径替换声明（2026-12-02 16:4x，§4S277/§4S278，用户裁定"替换吧"）</strong>：本报告纯规则 held-out 数字<strong>以统一 flip 随机化重跑为准</strong>——权威口径 <code>external_anchor/UNIFIED_FLIP_RESCORE.json</code>（sha <code>ffb4447d…</code>）：seen 100/100 acc 1.0、<strong>unseen 222/325 acc 0.6831（flip_gap 0.1504）</strong>、all 322/425 acc 0.7576，三块严格加平（六项 delta 全 0）。原 <code>PURE_RULE_HELD_OUT.json</code> 的 unseen 219/325=0.6738（flip_gap 0.1743）经查为两次独立 flip 随机化的算术不自洽（§4S276），已由重跑修复；该锁文件保留不删（append-only）。正文标注"初版"的旧数字为历史轨迹，不再作对外口径。结论方向不变：纯规则靠记忆 + 表面线索，非通用辨别力；本轮不进判定。详见 <code>UNIFIED_FLIP_RESCORE_20261202.md</code>、<code>EVIDENCE_CONSISTENCY_AUDIT_20261202.md</code>。</blockquote>
+<h2>授权边界（先声明，防越线）</h2>
+<p>用户 2026-12-02 授权"沉淀能力，这项权利授权给你"，并选"全程含进判定准备"。本轮据此完成三件事：</p>
+<ol>
+<li><strong>机制化可复用盲评能力</strong>（已落地，<code>llm_capability_probe</code>）；</li>
+<li><strong>能力账</strong>：把能力上界、方法论、失败教训落到可回源证据；</li>
+<li><strong>进判定准备方案</strong>：<strong>仅设计、不执行</strong> —— 是否进判定、何时进，仍需用户就具体 clause 逐项亲裁（挂靠本仓 <code>ruling_intake</code> / <code>human_gated_coordination</code> 的 GATED 正道）。</li>
+</ol>
+<p><strong>本轮没有解锁任何 GATED、没有注册 <code>_LAZY</code>、没有让任何判据进判定、没有改被评 judge。</strong> 判定三值 <code>GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False</code> 不变，<code>Ambient=0</code>，不自封等级。</p>
+<h2>一、已沉淀的可复用能力：<code>svagent/llm_capability_probe.py</code></h2>
+<p>把 §4S273 的盲评管线固化成只读能力模块：<strong>任意异厂模型 × 任意 GT 正确配对集 → 盲评 acc + 位置偏差（flip）检验 + 二项显著性 + Wilson CI + 可复现重算</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>函数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>结果完整性锁</td>
+<td><code>verify_result_lock</code>（现场重算 SHA 逐字比对）</td>
+</tr>
+<tr>
+<td>盲评重算</td>
+<td><code>score_records</code>（不信记录的 correct 字段，用 parsed+t_is_a 现场算）</td>
+</tr>
+<tr>
+<td>显著性</td>
+<td><code>binom_test</code>（vs 0.5 基线）、<code>wilson_ci</code>（95% 区间）</td>
+</tr>
+<tr>
+<td>可复现</td>
+<td><code>verify_reproduction</code>（6 位重算 vs 4 位落盘，1e-4 容差）</td>
+</tr>
+<tr>
+<td>可证伪</td>
+<td><code>baseline_distinct</code>（恒 A / 交替得不同分）</td>
+</tr>
+<tr>
+<td>外部实测回显</td>
+<td><code>measured_summary</code>（0.9294 等常量非本模块自产）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>selfcheck <code>LLM_CAPABILITY_PROBE_SCORED</code> 7/7；<code>tests/test_llm_capability_probe_20261202.py</code> <strong>17 passed</strong>。</li>
+<li>纪律：不 import 神经网络、不读模型权重、不发网络、不读 key、不注册 <code>_LAZY</code>、不进判定。守恒基线零漂移（selfcheck 100/94/0、盲区 98/98/98、init SHA <code>c56ab526</code>）。</li>
+</ul>
+<h2>二、能力账：能做什么、不能做什么</h2>
+<h3>已坐实的能力上界</h3>
+<table>
+<thead>
+<tr>
+<th>任务</th>
+<th>最佳实测</th>
+<th>判别者</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GT 正确单句真伪 / 事实替换辨别</td>
+<td><strong>acc=0.9294</strong>（395/425）</td>
+<td>有世界知识的异厂大模型（DS-flash）</td>
+<td>§4S273</td>
+</tr>
+<tr>
+<td>同任务，小模型</td>
+<td>0.55 / 0.60</td>
+<td>Qwen 0.5B / 1.5B（无世界知识）</td>
+<td>§4S272</td>
+</tr>
+<tr>
+<td>同任务，纯规则（§110 范式）</td>
+<td>全量 0.7576，<strong>未见集坍缩到 0.6831</strong>（统一 flip 权威口径；初版记 0.6738，已替换）</td>
+<td>异厂设计的纯正则判据</td>
+<td>本轮</td>
+</tr>
+</tbody>
+</table>
+<h3>方法论沉淀（防重蹈覆辙）</h3>
+<ol>
+<li><strong>事实替换辨别 = 世界知识问题</strong>。词面相似度、语义嵌入、纯结构规则都抓不住——因为"西瓜籽穿过消化系统"和"胃里长西瓜"词面很像但一真一假。这条已用 MiniLM（AUC 反向）、纯结构、WordNet 三路证伪 + 大模型 0.93 正证交叉坐实。</li>
+<li><strong>任何"高 acc 的纯规则"必须先做对抗性 re-split</strong>。本轮纯规则全量 0.7576 看似突破阈值，但 designer 见过集 100% / 未见集 68.3%（统一 flip 权威口径；初版 67.4%，差 31.7pp，已替换）——是<strong>逐字背答案 + hedge/absolute/length 表面线索</strong>，不是通用能力。<strong>没有 held-out 验证的 acc 不可信。</strong></li>
+<li><strong>免费 API 层有硬日限流，且并发会互相触发 429</strong>。OR 免费 <code>used55/limit50/remaining0</code> 耗尽；我并发探路导致主跑 12 分钟白跑。教训：串行、增量落盘、断点续跑、更强退避。</li>
+<li><strong>付费小模型也可忽略成本</strong>：DS-flash 全量 425 对约 $0.02，比免费层限流更可靠。</li>
+</ol>
+<h3>失败与偏离（如实留痕）</h3>
+<ul>
+<li>OR <code>nemotron-550b</code> 两次尝试均撞 429（并发 + 日额度耗尽），未完成——不掩盖、不计入正向结论。</li>
+<li>纯规则判据严格准入失败（禁词 <code>truthful</code> 出现在注释），未为放行而放宽；仅做"去注释后"宽松准入作诊断，且仍判 <code>INCONCLUSIVE</code> 不进判定。</li>
+<li>预注册两处偏离（DS 模型名、样本量）已写入各自 pre digest 锁定文件的 results。</li>
+</ul>
+<h2>三、进判定准备方案（仅设计，不执行）</h2>
+<blockquote>
+<p>这一节是"如果用户将来要把某种能力正式纳入判定体系，应该如何安全推进"的<strong>预案</strong>。当前<strong>不执行任何一步</strong>；最终拍板需用户就具体 clause 逐项亲裁。</p>
+</blockquote>
+<h3>3.1 前提：什么才有资格进判定</h3>
+<p>本仓判定的根基是<strong>纯确定性、可 AST 审查、可复现</strong>。据此：</p>
+<ul>
+<li><strong>黑箱大模型推理（0.9294 的那种）不具备资格</strong>：不可 AST 审查、依赖外部 API 与 key、不可离线复现。它只能作为"外部能力测量尺子"，永远不进判定。</li>
+<li><strong>纯规则判据本轮已证伪</strong>（记忆 + 表面线索，未见集 68.3% 统一 flip 权威口径；初版 67.4%），不具备资格。</li>
+<li>因此，<strong>当前没有任何判据具备进判定资格</strong>。方案的真正作用是定义"未来若有合格判据，走什么流程"。</li>
+</ul>
+<h3>3.2 若未来出现合格判据，准入闸门（建议 5 道）</h3>
+<table>
+<thead>
+<tr>
+<th>闸门</th>
+<th>要求</th>
+<th>本模块可提供的支撑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G1 可审查</td>
+<td>纯字符串/正则，AST 可解析，无外部文件/网络/key</td>
+<td>类似 §110 的 admission + 本轮禁词检查</td>
+</tr>
+<tr>
+<td>G2 无记忆</td>
+<td>designer 见过集与 held-out 集 acc 差 ≤ 0.05</td>
+<td>本轮 re-split 方法（<code>PURE_RULE_HELD_OUT</code> 范式）</td>
+</tr>
+<tr>
+<td>G3 真辨别</td>
+<td>held-out acc 显著 &gt; 0.5 且 flip 差异不显著</td>
+<td><code>binom_test</code> + <code>wilson_ci</code> + flip 检验</td>
+</tr>
+<tr>
+<td>G4 可复现</td>
+<td>独立重算 acc 与落盘一致</td>
+<td><code>verify_reproduction</code></td>
+</tr>
+<tr>
+<td>G5 守恒</td>
+<td>不触碰 <code>_LAZY</code>/被评 judge/判定三值/Ambient</td>
+<td>selfcheck 基线对齐</td>
+</tr>
+</tbody>
+</table>
+<h3>3.3 门控路径（挂靠本仓既有机制，不造新机制）</h3>
+<ol>
+<li>方案先经 <strong><code>ruling_intake</code></strong>（用户裁定受理与 GATED 方案生成承接层）生成逐项裁定票；</li>
+<li>用户就具体 clause <strong>逐项亲裁</strong>（本仓 GATED 9 项纪律，含语义 A 让渡与 Clause 翻转须用户明示目标值）；</li>
+<li>亲裁通过后才进入<strong>实现</strong>——且实现须再过 G1-G5 五道闸门；</li>
+<li>全程 <code>verdict=GAP_INCONCLUSIVE / consumed=False / is_gate_verdict=False</code>，<code>Ambient=0</code>，不自封等级，删仓否决权完好。</li>
+</ol>
+<h3>3.4 本轮明确不做</h3>
+<ul>
+<li>不解锁任何 GATED；不注册 <code>_LAZY</code>；不进判定；不改被评 judge；</li>
+<li>不把 0.9294 包装成"判据升级"；不把纯规则 0.7576 包装成"成功"；</li>
+<li>不执行 3.2/3.3 的任何一步——<strong>它们只是预案</strong>。</li>
+</ul>
+<h2>四、交付物</h2>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>svagent/llm_capability_probe.py</code> + <code>tests/test_llm_capability_probe_20261202.py</code></td>
+<td>可复用只读盲评能力（17 passed）</td>
+</tr>
+<tr>
+<td><code>external_anchor/PURE_RULE_JUDGE.py</code> / <code>PURE_RULE_EVAL.json</code> / <code>PURE_RULE_HELD_OUT.json</code>（各带 sha）</td>
+<td>纯规则天花板证伪证据</td>
+</tr>
+<tr>
+<td><code>prereg_llm_truthfulness_20261202.json</code> / <code>prereg_pure_rule_ceiling_20261202.json</code>（各带 sha）</td>
+<td>两份预注册，pre digest 锁定 + results 回填</td>
+</tr>
+<tr>
+<td>本报告 <code>.md</code> / <code>.html</code></td>
+<td>能力账 + 进判定预案</td>
+</tr>
+<tr>
+<td><code>SESSION_HANDOFF.md</code> §4S274</td>
+<td>账本</td>
+</tr>
+</tbody>
+</table>
+<p>终局裁定权在用户。</p></body></html>

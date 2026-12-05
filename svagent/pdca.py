@@ -27,7 +27,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .core import Draft, Sentence
+from .core import Draft, Sentence, repo_root
 from .autopoiesis import (
     CycleMetric, Environment, LogIngestor, LogRecord, MetaLearner,
     PredicateInducer, PredicateSpec, _lab_ground_truth,
@@ -381,7 +381,9 @@ class PDCALoop:
     # -------------------------------------------------------------- 自动运转
     def run(self, max_cycles: int | None = None) -> list[CycleRecord]:
         """自动跑到收敛或预算耗尽——这是「自动化运行机制」的主入口。"""
-        limit = max_cycles or self.budget.max_cycles
+        # 修复(审计 M-10)：max_cycles=0 是合法的「跑 0 轮」显式意图，
+        # 旧版 `max_cycles or ...` 会因 0 假值回退到预算，静默违背调用方。
+        limit = self.budget.max_cycles if max_cycles is None else max_cycles
         out: list[CycleRecord] = []
         for _ in range(limit):
             record = self.cycle()
@@ -512,8 +514,9 @@ def main() -> None:
     print()
     report(loop)
 
-    env_path = "/workspace/.svl_env.json"
-    audit_path = "/workspace/.svl_pdca_audit.jsonl"
+    # 修复(审计 M-05)：默认落仓库根，支持 SVL_REPO_ROOT 覆盖。
+    env_path = str(repo_root() / ".svl_env.json")
+    audit_path = str(repo_root() / ".svl_pdca_audit.jsonl")
     loop.save_environment(env_path)
     loop.save_audit(audit_path)
     print(f"\n持久化: 环境 → {env_path}；审计 → {audit_path}（{len(loop.history)} 轮）")

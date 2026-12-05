@@ -27,6 +27,8 @@
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 _A = {
     "invalid": ("ECA.INVALID_INPUT", "入参非真bool/非负int/受控枚举/合法records——字面串或整数伪装一律flag,不体检"),
     "C1_full": ("ECA.DIMENSIONS_COMPLETE", "token/time/human三维齐全——成本可全景"),
@@ -109,7 +111,15 @@ def check_records_complete(subject: str, *, expected_events: int,
         return EcaVerdict(subject, *_A["invalid"])
     if not all(isinstance(r, dict) for r in records):
         return EcaVerdict(subject, *_A["invalid"])
-    ids = [r.get("event_id") for r in records]
+    # 修复(审计 M-01)：event_id 必须是非空 str 或非 bool int；None/空/不可哈希
+    # (list/dict)/bool 一律 INVALID_INPUT，不再让 [{}] 或重复 None 蒙混 COMPLETE。
+    ids = []
+    for r in records:
+        eid = r.get("event_id")
+        valid_id = (isinstance(eid, str) and bool(eid.strip())) or _is_int(eid)
+        if isinstance(eid, bool) or not valid_id:
+            return EcaVerdict(subject, *_A["invalid"])
+        ids.append(eid)
     dup = len(ids) != len(set(ids))
     ans = (len(records) == expected_events) and not dup
     code, msg = _A["C3_complete"] if ans else _A["C3_missing"]
@@ -126,17 +136,39 @@ def check_scale_consistency(subject: str, *, token_out: int, wall_ms: int) -> Ec
     return EcaVerdict(subject, code, msg, {"token_out": token_out, "wall_ms": wall_ms})
 
 
+def _ts_key(text: str):
+    """把 ISO8601 时间戳归一为可比较键。
+
+    修复(审计 M-01)：带时区偏移的等价时刻（如 08:00+08:00 与 00:00+00:00）
+    字典序不等，会误判回退。统一转成 UTC naive datetime 比较；无法解析的
+    非空字符串退回原字符串（保留「不校验完整格式」的边界，由生成端负责格式）。
+    """
+    t = text.strip()
+    try:
+        dt = datetime.fromisoformat(t.replace("Z", "+00:00"))
+    except ValueError:
+        return t
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 def check_time_monotonic(subject: str, *, timestamps: list) -> EcaVerdict:
-    """C5 时间戳单调不减（ISO8601 字符串可比较）。"""
+    """C5 时间戳单调不减（ISO8601 归一到 UTC 后比较）。"""
     if not isinstance(timestamps, list) or not all(isinstance(t, str) for t in timestamps):
         return EcaVerdict(subject, *_A["invalid"])
     if not timestamps:
         return EcaVerdict(subject, *_A["invalid"])
-    # 只要求非空字符串；ISO8601 同格式下字典序即时间序。
-    # 不在此校验完整格式（那是时间戳生成端职责，非记账探针边界）。
     if not all(t.strip() for t in timestamps):
         return EcaVerdict(subject, *_A["invalid"])
-    ans = all(timestamps[i] <= timestamps[i + 1] for i in range(len(timestamps) - 1))
+    keys = [_ts_key(t) for t in timestamps]
+    # 混合类型（部分可解析 datetime、部分 fallback 字符串）不可直接比较；
+    # 此时退回全字符串字典序，保持旧边界语义而非抛异常。
+    if all(isinstance(k, datetime) for k in keys) or not any(isinstance(k, datetime) for k in keys):
+        ordered = keys
+    else:
+        ordered = [t.strip() for t in timestamps]
+    ans = all(ordered[i] <= ordered[i + 1] for i in range(len(ordered) - 1))
     code, msg = _A["C5_monotonic"] if ans else _A["C5_nonmonotonic"]
     return EcaVerdict(subject, code, msg, {"n_ts": len(timestamps)})
 

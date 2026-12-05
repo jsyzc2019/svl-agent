@@ -63,11 +63,28 @@ def test_v5_p1_backfilled_probes_now_full():
 
 
 def test_v5_real_missing_fields_detected():
-    # 反向用例(检查手段可证伪):external_monitor 是诚实骨架,源码真只有4键,
-    # 评估器仍须检出 V5=1——P1 补键后不能以"全仓都满分"削弱此检出能力。
-    r = v._score_probe("external_monitor")
-    assert r["V5"] == 1
-    assert any("六字段4/6" in e for e in r["evidence"]["V5"])
+    # 反向用例(检查手段可证伪):上一轮裁定项1已把全仓探针补成六键,
+    # 无真实4键锚点。改用临时构造4键源码(同 V1 反向用例 monkeypatch 法),
+    # 评估器仍须检出 V5=1——不能以"全仓都满分"削弱检出能力。
+    import tempfile
+    from pathlib import Path as _P
+    src = (
+        '"""4键探针占位"""\n'
+        'def _boundary_fields():\n'
+        '    return {"verdict_unchanged": True, "consumed": False,\n'
+        '            "is_gate_verdict": False, "ambient_still_zero": True}\n'
+    )
+    with tempfile.TemporaryDirectory() as d:
+        p = _P(d) / "fourkey_probe.py"
+        p.write_text(src, encoding="utf-8")
+        orig = v._probe_path
+        v._probe_path = lambda m: str(p)
+        try:
+            r = v._score_probe("fourkey")
+            assert r["V5"] == 1
+            assert any("六字段4/6" in e for e in r["evidence"]["V5"])
+        finally:
+            v._probe_path = orig
 
 
 def test_all_domains_have_no_missing_probes():
@@ -85,11 +102,44 @@ def test_domain_scores_in_range():
 
 
 def test_ranking_is_descending():
-    keys = list(v.DOMAINS)
-    ds = [v._score_domain(k) for k in keys]
-    ranking = sorted([(d["domain"], d["total"]) for d in ds], key=lambda x: -x[1])
-    vals = [t for _, t in ranking]
-    assert vals == sorted(vals, reverse=True)
+    """修复(审计 M-12)：旧版用同一 sorted(key=-total) 生成再断言降序，是同义反复，
+    没验证评估器真实排名行为。现直接调用评估器 main() 产出的 ranking 字段，
+    用固定的已知分数表注入 _score_domain 后检查 main 输出的顺序与绑定关系。
+    """
+    import json as _json
+    import tempfile as _tf
+    # 固定分数：让 A/G/I 三域总分确定为 9/3/6，唯一正确排名是 A,I,G。
+    fixed = {"A": 9.0, "G": 3.0, "I": 6.0}
+    orig = v._score_domain
+
+    def fake_score(key, dynamic=False):
+        total = fixed[key]
+        return {"domain": key, "name": key, "total": total,
+                "dims": {}, "probe_count": 0, "extra_unlisted": [],
+                "missing": [], "weakest_probes": [], "probes": []}
+
+    selected = list(fixed)
+    v._score_domain = fake_score
+    orig_domains = v.DOMAINS
+    v.DOMAINS = {k: (k, []) for k in selected}
+    try:
+        with _tf.TemporaryDirectory() as d:
+            out = str(Path(d) / "rank.json")
+            save_argv = sys.argv
+            sys.argv = ["verify_capability_domains", "--domains", ",".join(selected),
+                        "--out", out]
+            try:
+                rc = v.main()
+            finally:
+                sys.argv = save_argv
+            assert rc == 0
+            result = _json.loads(Path(out).read_text(encoding="utf-8"))
+            ranking = result["ranking"]
+            assert [k for k, _, _ in ranking] == ["A", "I", "G"]
+            assert [t for _, _, t in ranking] == [9.0, 6.0, 3.0]
+    finally:
+        v._score_domain = orig
+        v.DOMAINS = orig_domains
 
 
 def test_v1_legacy_code_bracket_writing_not_false_low():

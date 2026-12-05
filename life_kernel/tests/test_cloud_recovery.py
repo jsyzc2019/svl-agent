@@ -146,7 +146,8 @@ def test_12_inject_overclaim_and_readonly(K):
     # §4S198 方案B错峰 0→37 分（判据同步收紧到每小时任意分钟），SHA→e94b8c1c（按规则成长，非放宽判据）
     # §4S211 B3 并发加固：加 concurrency/timeout/push重试+吞错改退出，SHA→859cbe49（韧性增强，cron仍37）
     # §4S258 写回链修复：commit后stash非白名单运行时写入再rebase，SHA→7717142b（写回韧性增强，cron仍37）
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("7717142b")
+    # §4S488 P2-5 供应链加固：actions 锁 40 位 SHA + 顶层 read/job 级 write 最小权限，SHA→f3fdba7e（cron 仍 37，判据不放宽）
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("f3fdba7e")
 
 
 # ---- 7. §4S198 判据精度：负向注入证明判别力保持（不放宽断言） ----

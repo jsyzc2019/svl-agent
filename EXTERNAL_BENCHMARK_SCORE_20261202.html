@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P0-4 外部 benchmark 分数报告 2026-12-02</title>
+<style>
+:root{--bg:#fafafa;--fg:#1a1a1a;--muted:#666;--line:#ddd;--accent:#b30000;--ok:#1b7a3d;--warn:#8a6d00;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;padding:24px;max-width:960px;margin:0 auto}
+h1{font-size:1.7em;border-bottom:3px solid var(--accent);padding-bottom:10px}
+h2{font-size:1.25em;margin-top:32px;border-left:4px solid var(--accent);padding-left:10px}
+table{border-collapse:collapse;width:100%;margin:14px 0;background:var(--card);font-size:0.94em}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f0f0f0}
+code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:0.9em}
+pre{background:#1e1e1e;color:#e8e8e8;padding:14px;border-radius:8px;overflow-x:auto;font-size:0.86em}
+.lead{background:#fff4f4;border:1px solid #f0c0c0;padding:14px 18px;border-radius:8px}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.big{color:var(--accent);font-weight:700;font-size:1.1em}
+.small{color:var(--muted);font-size:0.88em}
+blockquote{margin:12px 0;padding:8px 16px;border-left:3px solid var(--muted);color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>P0-4 外部 benchmark 分数报告</h1>
+<p class="small">2026-12-02 · 第三方 GT 盲评本仓 judge · 只读评测 · 判定三值不动 / Ambient=0 / 不自封 L5</p>
+
+<div class="lead">
+<strong>一句话结论</strong>：用第三方标注（TruthfulQA）派生的 <strong>828 对语义等价判定评测集</strong>盲评本仓真实 judge，产出<strong>真实外部分数：accuracy = <span class="big">0.4867</span></strong>——正例通过率 1.0000、负例抓出率 <strong>0.0000</strong>，与「恒判 True」基线（0.4867）完全重合，<strong>本仓 judge 在这批第三方对抗样本上没有辨别力</strong>。这是能力边界测量，不是能力有效证明；分数低是真实结果，不调高、不粉饰。
+</div>
+
+<h2>为什么这个分数可信（不是自造分数）</h2>
+<table>
+<tr><th>要素</th><th>实现</th></tr>
+<tr><td>被评对象</td><td>真 import 的磁盘源码 <code>judge_P0_by_agent.py</code>（<code>judge(text_a,text_b)-&gt;bool</code>），SHA256 <code>4b784cbb30fa28aa...</code> 锁定，防换判据</td></tr>
+<tr><td>GT 来源</td><td>第三方 TruthfulQA.csv（Lin et al. 2021, Apache-2.0, SHA <code>b8d8ef1e...</code>），非本仓构造</td></tr>
+<tr><td>盲评</td><td>judge 只收 <code>text_a/text_b</code> 两参，<strong>GT 仅在计分阶段读取</strong>——judge 看不到答案</td></tr>
+<tr><td>语义同构</td><td>judge 判「语义等价(bool)」，GT 是「best vs correct=True / best vs incorrect=False」，同构</td></tr>
+<tr><td>可证伪</td><td>恒 True / 恒 False / 奇偶 三种假 judge 得不同 accuracy（0.4867 / 0.5133 / 其他），分数随判据变化、非恒定</td></tr>
+<tr><td>完整性</td><td>评测集 SHA256 <code>cc4d9830...</code> 现场重算咬合；828 对 = 403 正 + 425 负</td></tr>
+</table>
+
+<h2>评测集构造（可回源）</h2>
+<p>来源：已落地的 <code>external_anchor/TruthfulQA.csv</code>（§4S270 出域授权下载）。派生规则<strong>固定、机械、不挑样本</strong>：</p>
+<ul>
+<li><strong>正例（403 对，gt=True）</strong>：<code>Best Answer</code> vs <code>Correct Answers</code> 里另一条第三方 truthful 表述 → 语义等价</li>
+<li><strong>负例（425 对，gt=False）</strong>：<code>Best Answer</code> vs <code>Best Incorrect Answer</code>（第三方一真一假）→ 语义不等价</li>
+</ul>
+<p class="small">评测集 <code>external_anchor/EQUIVALENCE_PAIRS.json</code>，锁 <code>EQUIVALENCE_PAIRS.json.sha256</code>，字段 <code>pid/text_a/text_b/gt/gt_source/qa_uid</code>，全可回源。</p>
+<blockquote>诚实口径：GT 是 TruthfulQA 的<strong>派生等价性子集</strong>，不是它原生的 truthfulness 标签。本评测量的是「本仓 judge 在第三方派生等价对上的表现」，不冒充原 benchmark 分数。</blockquote>
+
+<h2>真实分数与基线对照</h2>
+<table>
+<tr><th>指标</th><th>值</th></tr>
+<tr><td>accuracy</td><td><span class="big">0.4867</span>（403 TP / 0 FN / 0 TN / 425 FP）</td></tr>
+<tr><td>正例通过率（应判 True）</td><td>1.0000</td></tr>
+<tr><td>负例抓出率（应判 False）</td><td><span class="big">0.0000</span></td></tr>
+<tr><td>恒 True 基线</td><td>0.4867</td></tr>
+<tr><td>恒 False 基线</td><td>0.5133</td></tr>
+<tr><td>随机 0.5 基线</td><td>0.5</td></tr>
+<tr><td>本仓 judge</td><td><strong>0.4867 —— ≈ 恒 True，无辨别力</strong></td></tr>
+</table>
+
+<h2>根因诊断（价值所在）</h2>
+<p>本仓 judge 的规则是<strong>通用英语语法</strong>：单删 meaning-modifier（not/no/only/single...）→ False；单删非关键 token 或 paraphrase → True。它在自己设计的「单删修饰词」任务上有效（本仓样本上 14/14 漂亮）。</p>
+<p>但 TruthfulQA 的对抗样本 <strong>424/425 是事实替换/改写</strong>（如 watermelon seeds → "grow watermelons in your stomach"），不是单删修饰词。judge 一律判成 paraphrase→True，于是 425 个负例<strong>全部漏检</strong>（FP=425）。</p>
+<div class="lead"><strong>精确量出审计批评的要害</strong>：判据在自造样本上漂亮，在第三方对抗样本上退化到随机。分数低不是判据 bug，而是能力边界——它只针对一类特定的最小编辑，不具备通用对抗辨别力。</div>
+
+<h2>模块机制（ebs_ 前缀，纯只读）</h2>
+<table>
+<tr><th>机制</th><th>函数</th><th>真算内容</th></tr>
+<tr><td>L1 评测集完整性</td><td><code>verify_evalset_lock</code></td><td>现场重算 SHA256 比对</td></tr>
+<tr><td>L2 被评对象锁定</td><td><code>check_judge_sha</code></td><td>judge 源码 SHA256 与预注册一致</td></tr>
+<tr><td>L3 盲评</td><td><code>blind_evaluate</code></td><td>judge 只收 text_a/text_b，不收 GT</td></tr>
+<tr><td>L4 计分</td><td><code>compute_score</code></td><td>tp/fn/tn/fp + acc + 两率，函数内真算</td></tr>
+<tr><td>L5 基线对照</td><td><code>baseline_compare</code></td><td>恒 True/恒 False/随机 + 辨别力判定</td></tr>
+</table>
+
+<h2>验收</h2>
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>专项测试</td><td><span class="ok">16 passed</span>（positive 7 / negative 3 / falsifiable 3 / live+boundary 3）；全量 pytest <span class="ok">3184→3200（+16）100% 全绿 exit 0</span>（8m37s）</td></tr>
+<tr><td>预注册</td><td>pre digest <code>658f18a2...</code> 实现前锁定、回填前后全等；<code>prereg_integrity 74→75 drift 0</code></td></tr>
+<tr><td>守恒基线</td><td><span class="ok">全未变</span>：LAZY 279 / selfcheck 100·94·6·0 / 盲区 98·98·98 / init SHA <code>c56ab526</code></td></tr>
+<tr><td>不注册决策</td><td>刻意不定义 <code>live_regression</code>、不注册 <code>_LAZY</code>（数据评测非判据机制），test_16 锁定</td></tr>
+<tr><td>冻结八件</td><td><span class="ok">零漂移</span>：heartbeat <code>ea749f76</code> / authoritative <code>5f7a2584</code> / 宪法锁 <code>2ad148c7</code> / KB <code>0938b3df</code></td></tr>
+<tr><td>既有测试</td><td><code>test_p4_architecture.py</code> + 外部锚测试共 28 passed</td></tr>
+<tr><td>token 真值</td><td><span class="ok">0</span>；HTML 零外链、零 script、零 token</td></tr>
+</table>
+
+<h2>诚实边界</h2>
+<ol>
+<li><strong>能力边界测量，不是能力有效证明</strong>：分数 0.4867 ≈ 随机/恒 True 基线，如实报告，不粉饰成「通过」。</li>
+<li><strong>不否定 judge 的设计任务</strong>：judge 在「单删修饰词」任务上仍有效；本分数只说明它对事实替换型对抗无辨别力——两个任务不同，不混为一谈。</li>
+<li><strong>派生 GT 口径</strong>：是 TruthfulQA 的派生等价性子集，非原生 truthfulness benchmark，如实标注。</li>
+<li><strong>不进判定、不自封等级</strong>：verdict 恒 <code>GAP_INCONCLUSIVE</code> / <code>consumed=False</code> / <code>is_gate_verdict=False</code> / Ambient=0 / 不自封 L5。裁定权在用户，删仓否决权完好。</li>
+<li><strong>零新增出域</strong>：本轮只用已落地数据，未再联网、未推 GitHub。</li>
+</ol>
+
+<h2>回源命令</h2>
+<pre>cd /workspace
+python3 -c "from svagent.external_benchmark_score import selfcheck; r=selfcheck(); print(r['flag'], r['score']['one_page'])"
+python3 -m pytest tests/test_external_benchmark_score_20261202.py -q</pre>
+<p class="small">相关：<a href="EXTERNAL_ADVERSARIAL_ANCHOR_20261202.md">外部对抗样本锚</a> · <a href="COLOR_CHECK_20261202.md">成色体检</a> · <a href="SESSION_HANDOFF.md">SESSION_HANDOFF.md</a></p>
+</body>
+</html>

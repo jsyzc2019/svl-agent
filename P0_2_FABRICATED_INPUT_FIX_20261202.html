@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P0-2 编造输入修复 2026-12-02</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--bd:#30363d;--fg:#e6edf3;--mut:#8b949e;--red:#f85149;--grn:#3fb950;--yel:#d29922;--blu:#58a6ff;--acc:#a371f7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:19px;margin:32px 0 12px;padding-left:11px;border-left:3px solid var(--acc)}
+.sub{color:var(--mut);font-size:13px;margin-bottom:22px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:16px 18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#1c2128;color:var(--blu);font-weight:600}
+tr:nth-child(even) td{background:#12171e}
+code{background:#1f2630;padding:1px 5px;border-radius:4px;font-size:12.5px;color:#79c0ff}
+b{color:#fff}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.ok{background:#1a3a24;color:#56d364}.warn{background:#3a2d12;color:#e3b341}.p0{background:#5a1d1d;color:#ff7b72}
+.note{border-left:3px solid var(--yel);padding:8px 14px;background:#1c1a12;color:#e3b341;margin:14px 0;border-radius:0 6px 6px 0}
+.good{border-left:3px solid var(--grn);padding:8px 14px;background:#122a1a;color:#56d364;margin:14px 0;border-radius:0 6px 6px 0}
+.foot{margin-top:38px;color:var(--mut);font-size:13px;border-top:1px solid var(--bd);padding-top:16px}
+a{color:var(--blu);text-decoration:none}a:hover{text-decoration:underline}
+ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>P0-2 编造输入修复报告</h1>
+<div class="sub">2026-12-02 · 账本 §4S269 · 用户"先修 P0-2"明示授权 · 去掉 brain_e2e 第 7 步的伪造 GREEN · 围墙内零出域</div>
+
+<div class="card">
+<b>一句话</b>：审计 INDEPENDENT_AUDIT 4.1 坐实的 <code>{"applied":True}</code> 编造输入已去掉，第 7 步改喂 <code>execute_agenda</code> 真实返回体；内核如实返回 <code>NO_GENE_ACQUIRED/verified=False</code>，A1 flag 承诺（14 步 GREEN / 二值）不变，只增知情字段。
+</div>
+
+<h2>一、病灶（审计原话 + 现场坐实）</h2>
+<div class="card">
+<p>审计 4.1 综合者亲自复现：<code>brain_e2e.py</code> 第 7 步 <code>verify_fix_effect</code> 喂编造 <code>{"applied": True, "target": "e2e"}</code>，实返 <code>accepted=False/verified=False</code>，但 <code>step()</code> 只看"不抛异常"就标 <code>ok=True</code>，把优雅拒绝混进 14/14 全绿。§4S268 体检中 ESA 全库扫描独立命中同一行 <code>SMOKE_FABRICATED_INPUT</code>。</p>
+<div class="note">病灶结构：编造输入（无 accepted 字段）→ 内核走 NO_GENE_ACQUIRED 优雅拒绝 → step() 当"不抛异常"计入绿 → 评审者看到 14/14 GREEN，误以为修复效果已验证。</div>
+</div>
+
+<h2>二、为什么这样修（合法性边界）</h2>
+<div class="card">
+<p>历史预注册 <code>prereg_audit_remediation</code> 的 A1 已记载此病灶，当时取保守方案"保留输入 + 标注 unverified"，invariants 钉死：<b>14 步清单不变 / flag 二值不变 / 零污染不变 / verdict 不进判定不变 / 只增字段不改判定结论</b>。合法修复空间是"去掉编造输入本身，但不碰 flag 承诺"。</p>
+<p><code>verify_fix_effect</code> 内核真实语义（<code>kernel.py:2394</code>）：验证 <code>self_modify</code> 修复是否真生效（HGT 三层），入参必须是真实 <code>apply_result</code>。e2e 隔离路径 <code>chosen=SEEK</code>、无真实自改，"修复效果"本就无法验证——内核如实返回 <code>NO_GENE_ACQUIRED</code> 正是不编造后的诚实结论。</p>
+</div>
+
+<h2>三、改动（严格最小）</h2>
+<div class="card">
+<table>
+<tr><th>项</th><th>改前</th><th>改后</th></tr>
+<tr><td>第 6 步</td><td><code>step("execute_agenda", ...)</code> 丢弃返回值</td><td><code>execute_result = step(...)</code> 保存真实返回体</td></tr>
+<tr><td>第 7 步</td><td><code>K.verify_fix_effect({"applied":True,...}, {...})</code> 编造输入</td><td><code>K.verify_fix_effect(execute_result)</code> 喂真实返回体</td></tr>
+<tr><td>知情字段</td><td>无</td><td>新增 <code>verify_fix_effect_evidence</code>（source/verdict/verified/accepted/honest）</td></tr>
+<tr><td><code>step()</code> ok 语义</td><td>只看不抛异常</td><td><b>不变</b>（保 A1 flag 承诺）</td></tr>
+<tr><td><code>_classify_effect</code></td><td>四态分类</td><td><b>不变</b></td></tr>
+</table>
+<div class="good">实测：verify_fix_effect_evidence = {verdict: NO_GENE_ACQUIRED, verified: False, accepted: False}——内核真实说"未接受，无从谈功能验证，不伪造 VERIFIED"。effect 实测 rejected（比 unverified 更精确：连外源基因都未获得），仍在 non_substantive_steps、不改 flag 二值。</div>
+</div>
+
+<h2>四、可证伪闭环（专项 12 项全过）</h2>
+<div class="card">
+<table>
+<tr><th>四件套</th><th>结果</th></tr>
+<tr><td>可证伪</td><td>修复前源码 → <code>SMOKE_FABRICATED_INPUT</code>；修复后 → <code>PATTERN_ABSENT</code>（结论随源码变化，非恒定）</td></tr>
+<tr><td>负向</td><td>三种编造输入变体全被 ESA 检出</td></tr>
+<tr><td>正向</td><td>真实 <code>execute_result</code> 喂入不误报</td></tr>
+<tr><td>live</td><td>真跑 flag GREEN / 14 步 / 七件套不变；负向注入 sense → GAP；零污染；边界三值</td></tr>
+</table>
+<p>专项 <code>tests/test_p0_2_fabricated_input_fix_20261202.py</code> 12 passed。预注册 <code>digest_of_pre_fields=3d159bcf</code> 回填前后全等；<code>.sha256</code> 锁 raw 口径通过，<code>prereg_integrity 73/73 drift 0</code>（72→73 因新增一锁）。全量 pytest <b>3154→3166 collected（+12），100% 全绿 exit 0（8m39s）</b>；守恒基线未变（LAZY 279 / selfcheck 100·94·6·0 / 盲区 98 三等 / init SHA <code>c56ab526</code>）；冻结八件零漂移（heartbeat_log <code>ea749f76</code> / authoritative_state <code>5f7a2584</code> / 宪法锁 <code>2ad148c7</code>）；KB <code>0938b3df</code> 零污染；token 真值 0 命中。</p>
+</div>
+
+<h2>五、一处预测偏差（如实留痕，非放宽）</h2>
+<div class="card">
+<div class="note">预注册 V3 预测 <code>effect=unverified</code>，实测 <code>effect=rejected</code>：内核对无 accepted 的真实返回体先判 <code>accepted=False</code>，<code>_classify_effect</code> 优先返回 rejected——比 unverified 更精确。两者都在 non_substantive、都不改 flag 二值，A1 不变式守住。已写入 post 的 <code>prediction_note</code>，不掩盖、不放宽。</div>
+</div>
+
+<h2>六、诚实边界</h2>
+<div class="card">
+<ul>
+<li>本修复<b>去掉编造输入</b>，但端到端绿仍只证 14 步机制链可运行 + 零污染（A1 承诺），<b>不等于能力有效</b>（KB-RSI07）；第 7 步如实标注"无真实自改可验证"。</li>
+<li>不动 <code>step()</code> ok 语义、不动 flag 二值、不动 kernel 判据——守 A1 预注册承诺的<b>刻意选择</b>；若要让 unverified/rejected 步骤真正拉低 GREEN，属改判定语义，需另行裁定。</li>
+<li><code>prereg_brain_e2e_20261130.json</code> 仍 <code>b40f1042</code>（历史 JSON 未改）；本轮新预注册独立建锁。</li>
+<li>判定三值 <code>GAP_INCONCLUSIVE</code>/<code>consumed=False</code>/<code>is_gate_verdict=False</code> 不变，Ambient=0，不自封 L5；删仓否决权完好；三条红线 + 三禁区守住；<b>零出域</b>。终局裁定权在用户。</li>
+</ul>
+</div>
+
+<div class="foot">
+深入请读 <a href="SESSION_HANDOFF.md">SESSION_HANDOFF.md</a> · <a href="COLOR_CHECK_20261202.md">COLOR_CHECK_20261202.md</a> · <a href="EVIDENCE_STRENGTH_AUDIT_20261202.md">EVIDENCE_STRENGTH_AUDIT_20261202.md</a>。<br>
+本页为自包含静态页：零外链资源、零 script、零 token。
+</div>
+
+</div></body></html>

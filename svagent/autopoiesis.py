@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from .core import Claim, Draft, Diagnostic, GroundTruth, Locus, Message, Sentence
+from .core import Claim, Draft, Diagnostic, GroundTruth, Locus, Message, Sentence, repo_root
 from .verifiers import default_verifiers
 
 Verifier = Callable[[Draft, GroundTruth], list[Diagnostic]]
@@ -101,10 +101,24 @@ class Environment:
         self.metrics: list[CycleMetric] = []
 
     # ---------- 编译 ----------
+    def _compile_signature(self) -> tuple:
+        """判据编译缓存键：版本 + 每条 spec 的 key。
+
+        修复(审计 M-03)：check/regression 每次调用都重编译全部判据，长日志/大词表
+        会放大为热点。签名纳入 predicates 的 key 序列，load()/rollback()/install()
+        改了判据集合即失效，无判据变化时复用已编译 verifier（语义等价）。
+        """
+        return (self.version, tuple(p.key() for p in self.predicates))
+
     def compile(self) -> list[Verifier]:
+        sig = self._compile_signature()
+        cached = getattr(self, "_compile_cache", None)
+        if cached is not None and cached[0] == sig:
+            return list(cached[1])          # 返回浅拷贝，防调用方就地改列表污染缓存
         predicates = list(default_verifiers())
         for spec in self.predicates:
             predicates.append(_compile_spec(spec))
+        self._compile_cache = (sig, list(predicates))
         return predicates
 
     def check(self, draft: Draft, ground_truth: GroundTruth) -> list[Diagnostic]:
@@ -409,10 +423,15 @@ class MetaLearner:
 
 # ---------------------------------------------------------------- 角色隔离
 class IsolatedView:
-    """每个角色只拿到自己该看的状态投影，防止「自己判自己」。"""
+    """每个角色只拿到自己该看的状态投影，防止「自己判自己」。
+
+    修复(审计 M-02)：_latest_records 从类属性改为实例属性，避免多个
+    SelfOrganizingAgent 实例共享同一列表造成跨实例串扰。
+    """
 
     def __init__(self, environment: Environment):
         self._env = environment
+        self._latest_records: list[LogRecord] = []
 
     def for_inducer(self) -> list[LogRecord]:
         return list(self._latest_records)
@@ -425,8 +444,6 @@ class IsolatedView:
 
     def for_evaluator(self) -> list[PredicateSpec]:
         return [PredicateSpec(**asdict(p)) for p in self._env.predicates]
-
-    _latest_records: list[LogRecord] = []
 
 
 # ---------------------------------------------------------------- 自组织 Agent
@@ -444,7 +461,8 @@ class SelfOrganizingAgent:
     def cycle(self, logs: list[LogRecord]) -> dict[str, Any]:
         self.cycle_no += 1
         self.ingestor.absorb(logs)
-        IsolatedView._latest_records = logs
+        # 修复(审计 M-02)：写入本实例自己的视图，不再写类属性（跨实例串扰）。
+        self.view._latest_records = list(logs)
 
         candidates = self.inducer.induce(self.view.for_inducer(), self.env)
         installed_keys = {p.key() for p in self.env.predicates}
@@ -552,7 +570,8 @@ def main() -> None:
         agent.cycle(simulate_session(session))
     report(agent)
 
-    path = "/workspace/.svl_env.json"
+    # 修复(审计 M-05)：默认落仓库根，支持 SVL_REPO_ROOT 覆盖。
+    path = str(repo_root() / ".svl_env.json")
     agent.env.save(path)
     reloaded = SelfOrganizingAgent(Environment.load(path))
     print(f"\n跨会话持久化: 保存到 {path} 后重载，"

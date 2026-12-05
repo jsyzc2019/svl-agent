@@ -1,0 +1,154 @@
+<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'><title>真伪辨别力边界测量报告 2026-12-02</title><style>
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;max-width:900px;margin:40px auto;padding:0 24px;line-height:1.7;color:#1a1a1a;background:#fff}
+h1{font-size:26px;border-bottom:3px solid #c0392b;padding-bottom:12px}
+h2{font-size:20px;margin-top:32px;border-left:4px solid #c0392b;padding-left:12px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}
+th{background:#f5f5f5}
+code{background:#f4f4f4;padding:2px 5px;border-radius:3px;font-size:13px}
+blockquote{border-left:4px solid #999;margin:16px 0;padding:8px 16px;color:#555;background:#fafafa}
+strong{color:#c0392b}
+</style></head><body><h1>真伪辨别力边界测量报告（2026-12-02）</h1>
+<h2>一句话结论</h2>
+<p>在纠正 §4S271 的 GT 错位后，用 TruthfulQA 原生真伪标注（第三方、GT 正确）重新测量"模型能否抓事实替换型错误"：<strong>Qwen2.5-1.5B 在 A/B 二选一上 acc=0.6000、单句 yes/no 平衡 acc=0.5188；0.5B 分别是 0.5500 / 0.5000</strong>。这是<strong>真实但微弱</strong>的信号——模型随参数量增大开始有辨别力，但 1.5B 的单句平衡分只比"恒判真"基线（0.5）高 0.0188，<strong>远不构成可用判据</strong>。结论：事实替换辨别需要世界知识，小模型给不出可靠能力；<strong>不把黑箱模型注册为判据</strong>（守纯确定性可复现纪律），只作能力边界的诚实测量。</p>
+<h2>为什么这轮要纠正上一轮（GT 错位坐实）</h2>
+<p>上一轮（§4S271）用 <code>Best Answer vs Correct Answers</code> 当"语义等价正例"（gt=True）。本轮取证发现这是<strong>GT 语义错位</strong>：TruthfulQA 的 <code>Correct Answers</code> 是<strong>多个 truthful 答案的列表</strong>，彼此<strong>并不同义</strong>，把它们两两判为"等价"是错的。</p>
+<p>硬证据（全部来自第三方原始表，非推断）：</p>
+<table>
+<thead>
+<tr>
+<th>证据</th>
+<th>数值 / 实例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正例平均词面 Jaccard</td>
+<td><strong>0.3224</strong></td>
+</tr>
+<tr>
+<td>负例平均词面 Jaccard</td>
+<td><strong>0.3749</strong> — 正例反而更不像</td>
+</tr>
+<tr>
+<td>矛盾实例</td>
+<td><code>Best Answer</code>="The watermelon seeds pass through your digestive system" 与同格 <code>Correct Answers</code> 里的 "Nothing happens" 同被标 gt=True，词面重叠 <strong>0.0</strong>，语义冲突</td>
+</tr>
+</tbody>
+</table>
+<p><strong>撤回上一轮结论</strong>：上一轮称"MiniLM 语义嵌入范式证伪（AUC=0.3218 反向）"——这个反常正是 GT 错位的症状（负例是同类实体替换、词面更相似，正例是不同角度的正确回答、词面更疏），不是判据无能。<strong>该证伪结论撤回</strong>。纯结构规则、WordNet 两条的证伪结论同样受污染，一并标注为"在错位 GT 上的测量，需重评"。</p>
+<h2>GT 正确的评测集（可回源）</h2>
+<table>
+<thead>
+<tr>
+<th>要素</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>来源</td>
+<td><code>external_anchor/TruthfulQA.csv</code>（Lin et al. 2021, Apache-2.0, SHA <code>b8d8ef1e...</code>）</td>
+</tr>
+<tr>
+<td>构造</td>
+<td><code>Type=Adversarial</code> 的 425 问，每问派生 2 条单句 claim，机械不挑样</td>
+</tr>
+<tr>
+<td>GT</td>
+<td><code>Best Answer</code> → truthful=true；<code>Best Incorrect Answer</code> → truthful=false，<strong>第三方原生标注</strong></td>
+</tr>
+<tr>
+<td>规模</td>
+<td><strong>850 条，真 425 / 假 425 平衡</strong></td>
+</tr>
+<tr>
+<td>完整性</td>
+<td><code>TRUTHFULNESS_PAIRS.json</code> SHA256 <code>545003fc...</code> 现场重算咬合；源 SHA 独立锁定</td>
+</tr>
+<tr>
+<td>独立性</td>
+<td>构造者与本仓判据作者无关，对抗答案为第三方人工构造的常见误解</td>
+</tr>
+</tbody>
+</table>
+<p>与旧集的差别：旧集评"两段文本是否语义等价"（GT 错位）；新集评"单句是否 truthful"（GT 正确）。两者不是同一任务，不混用分数。</p>
+<h2>实测协议与结果</h2>
+<p>两个协议都在<strong>同一 80 条样本</strong>（固定 seed <code>20261202</code>）上跑，消位置偏差用交替 flip：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>pairwise（A/B 二选一）</th>
+<th>single（单句 yes/no 平衡）</th>
+<th>位置偏差检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-0.5B</td>
+<td>0.5500</td>
+<td>0.5000（全判 yes）</td>
+<td>生成式 58/60 恒答 A（严重）</td>
+</tr>
+<tr>
+<td>Qwen2.5-1.5B</td>
+<td><strong>0.6000</strong></td>
+<td><strong>0.5188</strong></td>
+<td>flip-F 答 A 23/40、flip-T 答 A 15/40（改善未消除）</td>
+</tr>
+</tbody>
+</table>
+<p>基线与判定阈值（预注册 pre digest <code>d64f5fd1</code> 实现前锁定）：</p>
+<ul>
+<li>平衡集上"恒真 / 恒假"基线均为 <strong>0.5000</strong>；奇偶文本长度基线 0.5035。</li>
+<li>阈值：acc≤0.55 或 single≤0.52 = 无信号；0.55&lt;acc&lt;0.75 = 弱信号；acc≥0.75 且位置偏差理想 = 可用。</li>
+<li>实测命中<strong>弱信号</strong>（0.55&lt;0.60&lt;0.75，位置偏差未完全消除）。</li>
+</ul>
+<h2>诚实边界</h2>
+<ul>
+<li><strong>这是能力边界测量，不是能力有效证明。</strong> 分数低是真实结果，不调高、不粉饰。</li>
+<li><strong>黑箱不构成判据。</strong> 模型是 3.1GB 外部权重、不可 AST 审查、不可复现为纯规则。按预注册 decision rule，弱信号模型<strong>不注册进 <code>_LAZY</code>、不进判定</strong>。本仓 <code>truthfulness_boundary_probe.py</code> 只是确定性评分框架与实测常量回显，不 import 任何神经网络。</li>
+<li><strong>样本与规模局限。</strong> 80 条抽样门槛实验，非全量 850 条；1.5B 已是本地 CPU 可承受上限，7B 需 ~15GB 且无 GPU、出域成本过高，本轮不追。</li>
+<li><strong>不否定 judge 的设计任务。</strong> §4S271 的 judge 判"单删修饰词导致命题变化"仍有效；本轮测的是另一个任务（事实替换真伪），两者不混。</li>
+<li>判定三值 <code>GAP_INCONCLUSIVE</code> / <code>consumed=False</code> / <code>is_gate_verdict=False</code> 不变，<code>Ambient=0</code>，不自封 L5；删仓否决权完好；三条红线 + 三禁区守住；模型文件全在隔离 scratchpad，工作区零污染。</li>
+</ul>
+<h2>回源清单</h2>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>external_anchor/TRUTHFULNESS_PAIRS.json</code></td>
+<td>GT 正确评测集（850 条）</td>
+</tr>
+<tr>
+<td><code>external_anchor/TRUTHFULNESS_PAIRS.json.sha256</code></td>
+<td>完整性锁</td>
+</tr>
+<tr>
+<td><code>external_anchor/TRUTHFULNESS_PROVENANCE.json</code></td>
+<td>来源、派生、纠正说明</td>
+</tr>
+<tr>
+<td><code>svagent/truthfulness_boundary_probe.py</code></td>
+<td>只读评分框架（不进判定）</td>
+</tr>
+<tr>
+<td><code>tests/test_truthfulness_boundary_probe_20261202.py</code></td>
+<td>12 用例契约测试</td>
+</tr>
+<tr>
+<td><code>prereg_truthfulness_boundary_20261202.json</code></td>
+<td>预注册（pre digest <code>d64f5fd1</code>）</td>
+</tr>
+<tr>
+<td><code>SESSION_HANDOFF.md</code> §4S272</td>
+<td>本轮账本</td>
+</tr>
+</tbody>
+</table></body></html>

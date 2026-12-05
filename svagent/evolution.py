@@ -133,29 +133,41 @@ def learn_stump(items: list[tuple[Features, bool]]) -> Rule:
     base_rate = sum(not accepted for _, accepted in items) / len(items)
     top_n = max(1, len(items) // 5)
 
-    def score(name: str, threshold: float, direction: int) -> tuple[float, float]:
-        flagged = []
-        for feat, accepted in items:
-            value = getattr(feat, name)
+    # 修复(审计 M-03)：原 score 对每个阈值都 sorted(flagged, key=pred, reverse=True)
+    # 再截 top_n，是 O(N²logN) 热点。排序键只有布尔 pred，True 稳定排在 False 前，
+    # 等价于「按原始顺序取前 top_n 个 pred=True」。改写为一次线性分区，语义完全一致：
+    # caught=前 top_n 个 pred=True 中的 fake 数，acc=pred==fake 命中率。
+    # 同时把 getattr 提到阈值循环外，按 feature 预取列，避免重复属性访问。
+    fakes = [not accepted for _, accepted in items]
+    n_items = len(items)
+
+    def score(column: list[float], threshold: float, direction: int) -> tuple[float, float]:
+        n_true = 0
+        caught = 0
+        acc_hits = 0
+        for value, fake in zip(column, fakes):
             pred = value >= threshold if direction > 0 else value <= threshold
-            flagged.append((pred, not accepted))
-        # 按 flag 优先排序后取前 top_n
-        ordered = sorted(flagged, key=lambda x: x[0], reverse=True)[:top_n]
-        caught = sum(1 for pred, fake in ordered if pred and fake)
+            if pred:
+                if n_true < top_n and fake:
+                    caught += 1
+                n_true += 1
+            if pred == fake:
+                acc_hits += 1
         lift = (caught / top_n) / base_rate if base_rate else 0.0
-        acc = sum(1 for pred, fake in flagged if pred == fake) / len(items)
+        acc = acc_hits / n_items
         return lift, acc
 
     best: Rule | None = None
     best_score = -1.0
     for name in FEATURE_NAMES:
-        values = sorted({getattr(f, name) for f, _ in items})
+        column = [getattr(f, name) for f, _ in items]
+        values = sorted(set(column))
         if len(values) < 2:
             continue
         thresholds = [(a + b) / 2 for a, b in zip(values, values[1:])]
         for threshold in thresholds:
             for direction in (1, -1):
-                lift, acc = score(name, threshold, direction)
+                lift, acc = score(column, threshold, direction)
                 better = (
                     lift > best_score + 1e-9
                     or (abs(lift - best_score) <= 1e-9 and best is not None and acc > best.train_acc)

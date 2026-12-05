@@ -314,6 +314,10 @@ _LAZY: dict[str, tuple[str, str]] = {
     "sage_verifiable_env_live_regression": ("svagent.sage_verifiable_env", "live_regression"),
     # §4S264 FGSE 证伪门控记忆写入承接层（只读，不进判定）
     "falsification_gated_memory_live_regression": ("svagent.falsification_gated_memory", "live_regression"),
+    # §4S266 corpus级守卫承接层（单条全过≠集合安全，只读不进判定）
+    "corpus_level_guard_live_regression": ("svagent.corpus_level_guard", "live_regression"),
+    # §4S267 证据强度分级元审计（审计"科学成色≈0"补强，只读不进判定）
+    "evidence_strength_audit_live_regression": ("svagent.evidence_strength_audit", "live_regression"),
     # §4S218 P4 架构层受控骨架（只读依赖图/门禁视图/外部探针，不进判定）
     "gate_registry": ("svagent.audit_restructure", "gate_registry"),
     "kernel_dependency_map": ("svagent.audit_restructure", "kernel_dependency_map"),

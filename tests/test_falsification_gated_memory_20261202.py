@@ -166,13 +166,13 @@ class TestAstSelfAudit(unittest.TestCase):
 class TestConservation(unittest.TestCase):
     def test_selfcheck_totals(self):
         v = run_mechanism_selfcheck()
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(v.boundary_violations, ())
 
     def test_blindspot_conservation(self):
         v = run_mechanism_selfcheck()
-        self.assertEqual((v.blindspot_defined_count, v.blindspot_registered_count, v.blindspot_covered_count), (96, 96, 96))
+        self.assertEqual((v.blindspot_defined_count, v.blindspot_registered_count, v.blindspot_covered_count), (98, 98, 98))
         self.assertEqual(v.blindspot_unregistered, ())
         self.assertEqual(v.blindspot_ghost, ())
 

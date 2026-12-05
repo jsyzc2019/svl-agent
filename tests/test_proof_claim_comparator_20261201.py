@@ -174,20 +174,20 @@ class TestBoundaryAndConservation(unittest.TestCase):
         from svagent.mechanism_selfcheck import run_mechanism_selfcheck
         v = run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
-        self.assertEqual(v.total, 98)
-        self.assertEqual(v.n_no_contract, 4)
+        self.assertEqual(v.total, 100)
+        self.assertEqual(v.n_no_contract, 6)
         self.assertEqual(len(v.boundary_violations), 0)
 
     def test_41_blindspot_conservation(self):
         from svagent.mechanism_selfcheck import detect_registration_blindspot
         b = detect_registration_blindspot()
-        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (96, 96, 96))
+        self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
         self.assertEqual(b.unregistered, ())
         self.assertEqual(b.ghost, ())
 
     def test_42_init_sha_locked(self):
         # §4S251 注册后 init SHA = 2e56f9fd
-        self.assertEqual(_sha8("svagent/__init__.py"), "95b4c2bf")
+        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
 
 
 if __name__ == "__main__":

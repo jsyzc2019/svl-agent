@@ -39,8 +39,14 @@ class EvaluationContext:
         return f"{self.model or '?'}@{self.benchmark or self.dataset or '?'}#r{self.round}"
 
     def transferable_to(self, target: "EvaluationContext") -> bool:
-        """模型不同则不可直接迁移（论文实测：换模型会让改进失效甚至倒退）。"""
-        return (self.model == target.model and self.benchmark == target.benchmark)
+        """跨上下文迁移判断。
+
+        修复(审计 M-11)：旧版只比 model/benchmark，忽略 dataset 与 round——
+        A 数据集/r1 的改进被错误 retain 到 B 数据集/r99。论文(SIM)明确跨数据集、
+        跨轮次会让改进失效甚至倒退，故四要素全部一致才判可直接迁移。
+        """
+        return (self.model == target.model and self.benchmark == target.benchmark
+                and self.dataset == target.dataset and self.round == target.round)
 
 
 # ---------------------------------------------------------------- 单条改进记录

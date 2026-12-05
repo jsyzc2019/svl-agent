@@ -1,0 +1,79 @@
+{
+  "title": "P2 工程债改动前一手基线证据",
+  "date": "2026-12-04",
+  "discipline": "预注册→SHA锁→真跑复现→改动→后验；历史pre值不回改；token真值0；六字段边界固定",
+  "prereg": "prereg_p2_engineering_debt_20261204.json",
+  "prereg_sha256": "92fe8af2f6b666c3c30f2e38538f99a2d527e3a9661f9b40cc981266cc2fd920",
+  "ledger_first2400_sha256": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b",
+  "baseline_full_pytest": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python -m pytest -p no:cacheprovider -q",
+    "result": "全绿（输出全为点，无 F/E；9m48s）",
+    "note": "改动前 H-13 冻结哈希已与当前锚点一致（38de9b64），故 P2-1 聚焦反向用例而非修失败测试"
+  },
+  "frozen_anchor_hashes_current": {
+    "life_kernel/kernel.py": "2cd9fdbe",
+    "life_kernel/baselines.json": "46a99d2c",
+    "svagent/evidence_quality_audit.py": "fadd8e7b",
+    "svagent/adversarial_criteria_audit.py": "10f693ed",
+    "svagent/mechanism_selfcheck.py": "38de9b64"
+  },
+  "reproductions": {
+    "M-01-evolution-cost-probe": {
+      "empty_dict_id": {"input": "expected_events=1, records=[{}]", "ecode": "ECA.RECORDS_COMPLETE", "expected": "缺失 event_id 不应判 COMPLETE"},
+      "list_id": {"input": "records=[{'event_id':[]}]", "result": "TypeError: unhashable type: 'list'", "expected": "应 ECA.INVALID_INPUT"},
+      "timezone_equal": {"input": "timestamps=['2026-01-01T08:00:00+08:00','2026-01-01T00:00:00+00:00']", "ecode": "ECA.TIME_NONMONOTONIC", "expected": "等价时刻应单调（归一到 UTC 比较）"}
+    },
+    "M-02-autopoiesis-shared-state": {
+      "IsolatedView._latest_records": "类属性 list，实例共享；SelfOrganizingAgent.cycle 以 IsolatedView._latest_records = logs 写入→跨实例串扰",
+      "expected": "实例级隔离"
+    },
+    "M-03-hotspot": {
+      "Environment.check": "每次调用 self.compile() 重编译全部判据（default_verifiers + 所有 spec）",
+      "Environment.regression_check": "同样每次重编译",
+      "expected": "按 predicates 版本缓存，语义等价"
+    },
+    "M-04-doc-drift": {
+      "README.md": "会拦门禁 38 / 测试项 1773（STATS 段虽标自动生成但为旧快照；其余正文亦有旧值）",
+      "START_HERE.md": "124 / 2770 / 38",
+      "MECHANISM_MAP.md": "137 / 3154 / 36",
+      "REPOSITORY_MAP.md": "59 / 1380",
+      "expected": "来源自动重算，不再手工维护"
+    },
+    "M-05-hardcoded-workspace": {
+      "svagent/autopoiesis.py:555": "\"/workspace/.svl_env.json\"",
+      "svagent/pdca.py:515-516": "\"/workspace/.svl_env.json\", \"/workspace/.svl_pdca_audit.jsonl\"",
+      "svagent/finance_audit.py:238": "\"/workspace/financials.json\"",
+      "expected": "基于仓库根/环境变量的可配置路径"
+    },
+    "M-06-cli-out": {
+      "svagent/cli.py:31": "--out 非原子写且跟随符号链接",
+      "expected": "原子写 + 拒符号链接覆盖"
+    },
+    "M-07-workflows": {
+      "actions": "actions/checkout@v4 / actions/setup-python@v5 未锁 SHA（4 个 workflow）",
+      "permissions": "circadian_beat / external_orchestrator_attest / external_recompute 均 contents: write 全局写",
+      "pip": "ci.yml python -m pip install --upgrade pip + -e .[dev,network] 未锁版本",
+      "expected": "动作锁 SHA、最小权限、依赖锁版本"
+    },
+    "M-09-no-git": {
+      ".git": "不存在",
+      "expected": "不伪造 git 历史；提供可验证发布 manifest（逐文件 SHA256 + 汇总 digest + 校验脚本）"
+    },
+    "M-10-max-cycles": {
+      "svagent/pdca.py:384": "limit = max_cycles or self.budget.max_cycles",
+      "expected": "显式 max_cycles=0 应生效（0 轮）"
+    },
+    "M-11-transferable": {
+      "EvaluationContext.transferable_to": "只比 model/benchmark，dataset=B/round=99 仍 transferable=True",
+      "expected": "dataset 与 round 纳入迁移判断"
+    },
+    "M-12-ranking-test": {
+      "tests/test_verify_capability_domains_20261204.py:104-109": "用同一 sorted(key=-total) 生成再断言降序，同义反复",
+      "expected": "对固定已知分数验证真实排名输出"
+    },
+    "M-08-cost-retention-reverse": {
+      "tests/test_evolution_cost_accounting_probe_20261204.py / test_retention_quantification_probe_20261204.py": "缺 after_fp、缺失/None/非哈希 ID、跨时区反向用例",
+      "expected": "补反向用例"
+    }
+  }
+}

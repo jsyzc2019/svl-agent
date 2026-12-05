@@ -4,8 +4,23 @@
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def repo_root() -> Path:
+    """解析仓库数据根——修复(审计 M-05) 移除三处 /workspace 硬编码。
+
+    优先环境变量 SVL_REPO_ROOT（wheel 安装态指向源码仓），其次取本包父目录
+    （源码树 checkout 运行态）。非 /workspace 路径安装不再写宿主根目录。
+    只读解析，不检查存在性；调用方按自身需要处理缺失。
+    """
+    env = os.environ.get("SVL_REPO_ROOT")
+    if env:
+        return Path(env).expanduser().resolve()
+    return Path(__file__).resolve().parent.parent
 
 # 判据输入的来源白名单排除集。修复(P0-1/审计 C-01)：旧版只排
 # topic/agent/system，source="assistant" 在 role="user" 下仍被当作用户原话，

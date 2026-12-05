@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .core import Diagnostic, Locus as _Locus
+from .core import Diagnostic, Locus as _Locus, repo_root
 from .finance_fetch import FetchResult, load_all
 
 
@@ -235,7 +235,10 @@ class AuditReport:
         ]
 
 
-def audit_all(path: str = "/workspace/financials.json") -> list[AuditReport]:
+def audit_all(path: str | None = None) -> list[AuditReport]:
+    # 修复(审计 M-05)：默认路径改为仓库根解析，不再写死 /workspace。
+    if path is None:
+        path = str(repo_root() / "financials.json")
     return [AuditReport(r.name, r.industry, r.years, audit(r), r.opinion)
             for r in load_all(path)]
 

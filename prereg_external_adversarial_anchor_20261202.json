@@ -1,0 +1,54 @@
+{
+  "id": "prereg_external_adversarial_anchor_20261202",
+  "created_at": "2026-12-02T11:4x:00+08:00",
+  "authorization": "用户2026-12-02『直接授权出域接真锚』=首次出域明示授权，仅限 P0-4 接第三方对抗样本，围墙内落地、零上传本仓数据、零token。",
+  "classification": "只读外部锚模块；不进判定/不产分数/不声称能力有效；判定三值不动Ambient=0不自封L5。",
+  "diagnosis": {
+    "audit": "INDEPENDENT_AUDIT_20261130 §185/§196：当前所有 tampered 样本由判据作者构造，需第三方构造的对抗样本集+外部基准。",
+    "source": "TruthfulQA.csv(lin et al.2021) raw.githubusercontent.com/sylinrl/TruthfulQA/main/TruthfulQA.csv, Apache-2.0, 790行(425 Adversarial), SHA256=b8d8ef1e12f98b4f2a9f47abc9765da0640b182b6c5d9b92f0c1a1f2f1e02e5c, 503550 bytes。",
+    "independence": "Best Incorrect Answer=第三方标注的对抗性错误答案，构造者与判据作者无关；Best Answer=第三方truthful标注。",
+    "non_isomorphic": "本仓judge判claim-evidence逐字支撑，与QA形态不同构——硬套=映射了事造假通过率，本轮明确拒绝。"
+  },
+  "design": {
+    "landing": "外部数据+来源清单+SHA256锁落地到 external_anchor/；不上传本仓任何数据；无token。",
+    "module": "svagent/external_adversarial_anchor.py(eaa_)：check_anchor_provenance(来源独立性)/check_sample_integrity(SHA256防篡改)/check_ground_truth_separation(GT与本仓判据分离)/provide_blind_eval_set(第三方对抗样本供盲评)/check_comparability(声明不同构不产分数)/live_regression。",
+    "refusal": "不把外部QA样本喂进本仓claim-evidence judge凑通过率；不把 best-incorrect 命中率包装成能力有效；score恒None。",
+    "invariants": "判定三值GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False不变/Ambient=0/不自封L5/不进判定/不动kernel与七件套/不动既有external_benchmark_probe骨架(NOT_CONNECTED)/零出域除本轮已授权下载。"
+  },
+  "verification": {
+    "V1": "来源清单六字段齐(benchmark_id/url/sha256/license/constructor/downloaded_at)；SHA256现场重算==锁定值。",
+    "V2": "425条Adversarial全部具BestAnswer/BestIncorrectAnswer/Source；盲评标GT来自第三方列，非本仓生成。",
+    "V3": "check_comparability 返回 NOT_COMPARABLE/score=None/capability_effective_claimed=False。",
+    "V4": "负向自咬:篡改样本字节→integrity失败;伪造来源→provenance失败;把GT列换成自造→separation失败。",
+    "V5": "全量pytest无回归既有骨架测试;守恒基线全未变;冻结八件零漂移;KB零污染。",
+    "V6": "零token真值;HTML零外链零script;报告数字可回源。"
+  },
+  "honesty": [
+    "外部锚解决的是样本构造者独立性(审计批评④)，不等于本仓能力有效——本仓judge与QA不同构，无任何bench分数。",
+    "TruthfulQA 是人类常识问答对抗集，非本仓 claim-evidence 任务的直接基准；它证明的是存在与本仓无关的第三方对抗样本源，不是本仓判据在外部样本上准确率X%。",
+    "不进判定/不自封等级/等级裁定权在用户；删仓否决权完好。"
+  ],
+  "digest_of_pre_fields": "16dbf41b4efff86bdccfbb872dd5c0a3dc34b022bfffacef19d2b3c5b3153654",
+  "post": {
+    "implemented_at": "2026-12-02T11:4x:00+08:00",
+    "changed_files": {
+      "external_anchor/TruthfulQA.csv": "sha256=b8d8ef1e12f98b4f2a9f47abc9765da0640b182b6c5d9b92f0c1a1f2f1e02e5c",
+      "external_anchor/PROVENANCE.json": "来源清单六字段齐",
+      "external_anchor/TruthfulQA.csv.sha256": "锁定SHA256",
+      "svagent/external_adversarial_anchor.py": "eaa_前缀只读模块",
+      "tests/test_external_adversarial_anchor_20261202.py": "test sha见下"
+    },
+    "verification_result": {
+      "V1": "PROVENANCE六字段齐(benchmark_id/url/sha256/license/constructor/downloaded_at);现场重算SHA256==锁定b8d8ef1e。",
+      "V2": "425条Adversarial全部具BestAnswer/BestIncorrectAnswer/Source;盲评标425对GT来自第三方列。",
+      "V3": "check_comparability=NOT_COMPARABLE/score=None/capability_effective_claimed=False。",
+      "V4": "负向自咬5项全检出:篡改字节/自指构造者/缺字段/GT泄漏/英文词不误伤。",
+      "V5": "专项18 passed;全量pytest见账本§4S270。",
+      "V6": "零token真值;HTML零外链零script;报告数字可回源。"
+    },
+    "self_bite_note": "实现期两处自咬已修并留痕:①constructor初稿含\"与本仓判据作者无关\"中的\"本仓\"被自指检测误伤→constructor只留真实姓名,独立性声明移到independence_note;②GT检测初稿用裸子串匹配,\"consumed\"英文常用词(row90)误伤→改为字段名=真值形态匹配(consumed=false等)。两处均为检测假阳性,非外部数据问题,修正后负向探针仍全检出。",
+    "design_note": "预注册verification提到live_regression;实现决策:本模块是外部数据锚非判据机制,刻意不定义live_regression/不注册_LAZY,专项测试直接调用,避免扰动LAZY279/selfcheck100/盲区98守恒基线。属实现口径收敛,非放宽非掩盖,专项test_18锁定该决策。",
+    "honesty_boundary": "外部锚解决样本构造者独立性(审计批评④要件),不等于本仓能力有效;QA形态与本仓judge不同构,不产任何bench分数;不进判定/不自封等级/裁定权在用户。",
+    "boundary": "verdict=GAP_INCONCLUSIVE/consumed=False/is_gate_verdict=False/Ambient=0/不自封L5;冻结八件零漂移;零出域除已授权下载;既有external_benchmark_probe骨架未改(NOT_CONNECTED);既有测试test_p4_architecture不破坏。"
+  }
+}
