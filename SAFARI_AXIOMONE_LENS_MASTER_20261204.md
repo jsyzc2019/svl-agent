@@ -67,8 +67,26 @@ pin 正文为 6 张英文长图（`api.zhihu.com/pins/<id>` 取 content_html →
 | R38 | 宪法分类器 / 防御诚实封顶 | Anthropic《Constitutional Classifiers》+ ASL-3 Safeguards | 05/07 |
 | R39 | 行为校准 / 知道何时说不知道 | Wu et al.《Behaviorally Calibrated RL》(arXiv:2512.19920) + CA | 07 |
 | R40 | 弱到强泛化 / 裁定权边界 | Burns et al.《Weak-to-Strong Generalization》(arXiv:2312.09390, OpenAI) | 07 |
+| R41 | Reflexion 语言强化 / 持久经验 | Shinn et al.《Reflexion》(arXiv:2303.11366) | 03/04 |
+| R42 | AutoGen 多智能体对话基础设施 | Wu et al.《AutoGen》(arXiv:2308.08155) | 02/08 |
+| R43 | Voyager 终身技能库 / 自验证 | Wang et al.《Voyager》(arXiv:2305.16291) | 03/04/07 |
+| R44 | Generative Agents 记忆-反思-规划 | Park et al.《Generative Agents》(arXiv:2304.03442) | 04/03 |
+| R45 | ReAct 推理-行动闭环 / 外部反馈破幻觉 | Yao et al.《ReAct》(arXiv:2210.03629, ICLR'23) | 03/07 |
+| R46 | Self-Refine 自反馈迭代 | Madaan et al.《Self-Refine》(arXiv:2303.17651) | 03/04 |
+| R47 | Toolformer 自监督工具调用 | Schick et al.《Toolformer》(arXiv:2302.04761) | 01/05/08 |
+| R48 | Tree of Thoughts 搜索回溯 | Yao et al.《Tree of Thoughts》(arXiv:2305.10601, NeurIPS'23) | 08/07 |
+| R49 | phi-1 教科书质量数据 / 小模型 | Gunasekar et al.《Textbooks Are All You Need》(arXiv:2306.11644) | 01/05 |
+| R50 | LATS 搜索-推理-行动统一 | Zhou et al.《Language Agent Tree Search》(arXiv:2310.04406) | 03/08/07 |
+| R51 | ToolLLM 万级真实 API 工具掌握 | Qin et al.《ToolLLM》(arXiv:2307.16789) | 05/07/08 |
+| R52 | AgentBench 多维 agent 评测 | Liu et al.《AgentBench》(arXiv:2308.03688, ICLR'24) | 03/08 |
+| R53 | WebArena 真实网页长程任务 | Zhou et al.《WebArena》(arXiv:2307.13854) | 08/07 |
+| R54 | CRITIC 工具交互自我修正 | Gou et al.《CRITIC》(arXiv:2305.11738, ICLR'24) | 03/07 |
+| R55 | AI 文本检测鲁棒性攻击 | Sadasivan et al.《Can AI-Generated Text be Reliably Detected?》(arXiv:2303.11156, TMLR) | 07 |
+| R56 | SayCan 可供性接地 / brain-hands 一手 | Ahn et al.《Do As I Can, Not As I Say》(arXiv:2204.01691) | 02/05/07 |
+| R57 | AgentDojo 提示注入动态攻防 | Debenedetti et al.《AgentDojo》(arXiv:2406.13352) | 07 |
+| R58 | LongMemEval 长程记忆五能力 | Wu et al.《LongMemEval》(arXiv:2410.10813, ICLR'25) | 04/01 |
 
-**来源统计**：56+ 一手来源（Anthropic 官方为主 + OpenAI 官方 PDF + arXiv 论文 24 篇）；1 处二手译文（R12 Google，已诚实标注）。
+**来源统计**：74+ 一手来源（Anthropic 官方为主 + OpenAI 官方 PDF + arXiv 论文 42 篇）；1 处二手译文（R12 Google，已诚实标注）。R41-R58 为 2026-12-06 Safari 2h 续写（承 R1-R40），聚焦"持久执行与长程 Agent 架构透镜"，含 3 处编号自纠留痕（R42 AutoGen/Voyager、R49 phi-1/LATS、R55 检测鲁棒性/SelfCheckGPT）。
 
 ## 2. 核心发现一：八原则被三大厂商独立收敛背书
 
@@ -117,6 +135,17 @@ EA(34) eval awareness：Gemini-2.5-Pro AUC 0.83 未超人类 0.92；能识别评
 | R40 弱裁定边界 | 弱监督者 naive 裁定会让强系统学其错误而非真对齐；"裁定权在用户"是必要非充分，需裁定者判断独立+验证技能 |
 
 **合并结论**：本仓"终局裁定权在用户"需配套两个前提——**用户判断独立**（不被 agent 偏好悄悄替代）+ **验证技能保真**（用户能 debug/读代码/懂概念）+ **裁定有效性**（R40：弱裁定者易被强系统带偏，须结构化机制而非直觉）。否则裁定名义在人、实质被 agent 预设。本仓"只给证据和选项、不替用户预设立场、给对立面最佳论证"的方向与此一致。
+
+### 3b. 核心发现三：R41-R58「持久执行与长程 Agent 架构」多源收敛（2026-12-06）
+
+十八篇一手（Reflexion/AutoGen/Voyager/Generative Agents/ReAct/Self-Refine/Toolformer/ToT/phi-1/LATS/ToolLLM/AgentBench/WebArena/CRITIC/检测鲁棒性/SayCan/AgentDojo/LongMemEval）围绕"持久执行与长程架构"收敛到四条架构纪律：
+
+1. **闭环必须有外部锚点，纯自评不足**：ReAct（Wikipedia API 破 CoT 幻觉/错误传播，ALFWorld +34%/WebShop +10%）、LATS（environment for external feedback 为超越 ReAct/ToT 的关键）、CRITIC（明确对比 Self-Refine：加外部工具验证才可靠、"external feedback crucial"）、Voyager（环境反馈+执行错误+自验证三源）、SayCan（价值函数接地，标题"Do As I Can, Not As I Say"=声明与能力解耦）、Generative Agents（observation 消融关键）——六源共同指向**验证独立于生成、外部反馈打断自我强化的错误链**。直接支撑本仓 `evaluator_independence_honesty`、R29 评审偏差、`brain_hands_decoupling`、KB-META01"声明不可自证"。
+2. **能力以可验证的显式单元沉淀，而非隐式权重**：Reflexion（episodic memory 存语言反思）、Voyager（可执行代码技能库可组合复合、缓解灾难性遗忘）、phi-1（数据策展 > 规模，1.3B 胜大模型）、LATS（无梯度 WebShop 75.9 匹敌微调）、ToolLLM（16464 API 外包+DFSDT 多路径）——共同支撑本仓原则05"单位算力有效产出"与"能力增长走旁路不改内核"。**但 GA 的"压缩成高层反思"与本仓 §4S501 保留派（保留原始日志、查询时提炼）存在张力——本仓保持保留派，不混用**。
+3. **回退不重建、探索不早收敛**：ToT（backtracking 换路径、Game of 24 从 4%→74%）、LATS（MCTS 多路径+价值函数）、ToolLLM（DFSDT 多推理轨迹）、本轮 Dex TTR（同一 Run ID 回退早期点开新 attempt）——"回退保留历史而非终止重建"的架构同构；支撑本仓"给对立面最佳论证、多候选、不早收敛单一立场"。
+4. **验证者须抗颠覆、长程能力是架构瓶颈**：检测鲁棒性（递归释义低成本绕过检测器、水印无白箱可欺骗、最优 AUROC 受 TV 距离约束）、AgentDojo（非静态动态攻防、数据即指令劫持、无攻击时 SOTA 也失败）、AgentBench（长程推理/决策/指令遵循是主要障碍）、WebArena（GPT-4 14.41% vs 人类 78.24%）、LongMemEval（长程记忆 30% 准确率下降、index-retrieve-read 三阶段）——五源共同指向**验证机制在 adaptive adversary 前须持续加固（R23/R55/R57 三源收敛）+ 长程可靠性是架构问题非模型问题**。直接支撑本仓"攻防共同演化"、"反向注入证明判据非空转"、"不宣布生产放行"、PD-1 长程心跳。
+
+**Self-Refine 与 CRITIC 的张力并列**（最关键方法论对照）：Self-Refine 单模型自反馈 +20% 证明自反馈**有价值**，但 CRITIC 论证加入外部工具验证才**可靠**——两者并列给出完整结论：自反馈不足以充当独立验证，必须外部锚点。本仓因此坚持"验证独立"而非纯自精炼，同时保留自审（selfcheck）作为初筛而非终判。
 
 ## 5. 本仓可借鉴缺口清单（仅记录，未代码化，遵"不推 GitHub"）
 

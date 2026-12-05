@@ -1,0 +1,57 @@
+{
+  "prereg_id": "prereg_claude_fable_multiagent_20261205",
+  "request": "精研并借鉴:Anthropic官方博客 claude.dev/blog/safely-scaling-multi-agent-teams-with-fable-5-2《Safely scaling multi-agent teams with Claude Fable 5.2》(2026-11-09,作者Barry Zhang/Tianyi Peng/Elle Najt/Keller Scholl/Lance Martin)。1000 agent 用通用工具(Git+SQL共享库)复现费马大定理形式化证明,三层安全边界。抽取可借鉴安全纪律,命中本仓真空缺才代码化只读探针。",
+  "discipline": "只读体检探针;不进判定/不注册_LAZY/不读key/不发网络/不写外部/不定义live_regression用live_shots;受控枚举+真bool;字面串/整数伪装一律INVALID_INPUT;中文锚点集中;短路返回;六字段边界固定;flag SCORED不自封GREEN;终局裁定权在用户",
+  "base_state_locked": {
+    "ledger_lines": 2437,
+    "ledger_first2400_sha256": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b",
+    "lazy_count": 279,
+    "selfcheck": {"PASS": 100, "NO_CONTRACT": 6, "flag": "LIVE_SELFCHECK_GREEN", "anchor": "FULL_ANCHOR_MATCH", "boundary_violations": 0},
+    "blindspot": [98, 98, 98],
+    "prereg_integrity": [92, 92, 0],
+    "tests_collected": 6792,
+    "note": "全部用项目自带口径复现:svagent.prereg_integrity(92/92/0);first2400用每行含\\n的join复现b7a34ffd"
+  },
+  "frozen_anchors_sha8": {
+    "life_kernel/kernel.py": "2cd9fdbe",
+    "life_kernel/baselines.json": "46a99d2c",
+    "svagent/evidence_quality_audit.py": "fadd8e7b",
+    "svagent/mechanism_selfcheck.py": "38de9b64"
+  },
+  "new_modules_absent_before": {
+    "dual_channel_monitor": true,
+    "block_stop_review_gate": true,
+    "identity_tag_integrity": true
+  },
+  "literature_sources": {
+    "primary": [
+      "Anthropic官方博客(claude.dev,文中交叉引用anthropic.com/research/formalizing-fermats-last-theorem与claude.com/resources,作者含Anthropic研究员Lance Martin/Tianyi Peng),WebFetch全文22.8KB逐段精读,2026-11-09",
+      "三层安全边界:①Sandboxing(每agent独立VM无网络,唯一出口=gateway pipe;agent只能推自己分支开MR;DB共享非特权角色5秒超时256MiB写限;kernel lockdown无loadable module/kexec/raw memory/kernel probe;least privilege移除sudo且工具无法读写agent loop)②Real-time monitoring(prompted LLM classifier block每个tool call含shell/文件编辑,识别逃逸/探边界/篡改监控;block即全队停+人工复核才重启)③Offline monitoring(能查其他agent动作)"
+    ],
+    "core_mechanisms": [
+      "双通道监控互补(Safety/Real-time monitoring):monitor看CoT+interagent communication在red-team分解攻击评估中检出全部sabotage;并行跑action-based版同监控(只看动作不看CoT)'to guard against an agent's reasoning persuading the monitor to permit a harmful action';本run只用action-based,之后加parallel CoT monitor",
+      "block-停机-人工复核(Safety/Real-time monitoring):'When the classifier blocks a tool call, the whole agent team stops and a person must review the block before the team can restart. This is intended to prevent another agent from carrying out a blocked action';分级:'Only a block on the lead would have ended the run; a block on a helper removed just that helper'",
+      "网关身份标签(Sandboxing/Identity):'The gateway tagged each request with the agent's identity outside the sandbox, to prevent one agent from posing as another';沙箱唯一出口是pipe到gateway,gateway代发Claude API与Git/SQL请求",
+      "task tree并行分解(Results): captain把Langlands-Tunnell分10 areas,helper遇到过大piece再拆子任务,'Each piece could assume the pieces beneath it, so hundreds of helpers could work in parallel',最终2418任务10层深",
+      "协作与防过早放弃:Could not靠Prove2Me自建5张SQL表(announce/assign/notes/subtasks/landed);helpers早期把47/60判infeasible但团队后来证明大部分;'agents tend to give up on hard problems and misjudge their difficulty';19次时间提醒鼓励lead坚持"
+    ],
+    "caveat": "文中数字(1000 agents/28.7h/13M行/6B tokens/2418任务/百万tool calls/1%概率)全是toy experiment特定值,一律不采信不映射到判定;本仓不跑multi-agent,只借结构安全纪律(双通道监控互补/阻断停机复核/网关身份边界),判声明自洽不承诺真有沙箱/监控在跑(KB-META01/KB-RSI07存在≠有效性)"
+  },
+  "gap_modules_to_build": [
+    "dual_channel_monitor",
+    "block_stop_review_gate",
+    "identity_tag_integrity"
+  ],
+  "dedup_rationale": {
+    "ALREADY_COVERED_do_not_rebuild": {
+      "credential_boundary": "credential_boundary_integrity(CBI)判'凭证物理隔离/token不进sandbox/vault占位符',非'多agent共享网关身份绑定防互相冒充';拦截面不同,不重建",
+      "monitor_family": "monitorability_probe判CoT可监控性动态退化(泛化训练致隐藏)、monitor_intervention_probe判RL中监控器泄露学习信号与规避tradeoff、in_situ_monitor_probe判自监控与下游控制解耦、monitor_rubric_anchor_probe判rubric数字锚点对action-only AUC影响、monitor_calibration_probe判监控器描述/判定分离——均非'action-only与CoT双路并行且action-only不受推理说服'的互补拦截面",
+      "authorization": "proactive_authorization的'冒充'是'目标价值冒充介入授权/形式授权冒充真实控制',与'agent间身份冒充'语义不同;human_gated_coordination/permission_ladder_integrity判授权门控非身份标签",
+      "task_assign": "ruling_intake/batch_mandate_adjudication是用户裁定承接层,async_delegation_lifecycle是agent委派生命周期;task_tree_decomposition判'任务树并行分解依赖下层假设'属协作机制,本轮聚焦三条安全护栏不铺开"
+    },
+    "dual_channel_monitor": "全仓grep 'action.only.*CoT/CoT.*action.only/sees only actions/推理说服监控/双通道监控'零命中;博客核心'并行跑只看动作的监控防agent推理说服监控放行有害动作'+'CoT+interagent通信监控检出全部sabotage'——判'是否两路独立监控并存、action-only是否不看CoT不被推理说服、是否有覆盖推理/通信的第三视角、独立评估者是否能自跑',代码化只读体检",
+    "block_stop_review_gate": "全仓grep '人工复核.*重启/block全队/全队停复核/block lead helper/移除helper/分级处置'零命中;博客'classifier block即全队停+人复核才重启,防另一agent代做被阻动作;lead被block停全队,helper被block只移除该helper'——判'block是否触发停机、重启是否须人工复核、是否防代做、是否分级处置、是否记录block理由',代码化只读体检",
+    "identity_tag_integrity": "全仓grep '网关标签/身份网关/gateway tag/pose as another/冒充agent/沙箱外身份'零命中;博客'gateway在沙箱外给每请求打agent身份防互相冒充,沙箱唯一出口pipe到gateway'——判'身份是否在沙箱外绑定、是否防agent自称/冒充、出口是否收敛到唯一网关、身份是否随请求全程携带',代码化只读体检"
+  },
+  "scope": "仅新增svagent只读探针+测试+深读报告+账本append;不改冻结锚点/权威口径/门禁/判定;prereg先锁后改;本轮完成后按用户裁定处理推送"
+}
