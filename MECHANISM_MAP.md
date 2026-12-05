@@ -22,18 +22,18 @@
 | 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
 | 推导进度 | §1–§115 | `commentary.md` 最高节 |
-| 交接账本 | §4S503 | `SESSION_HANDOFF.md` 最高节标记 |
+| 交接账本 | §4S504 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
-| 会拦门禁 check_* | 1071 | `svagent/*.py` AST 扫描 |
+| 会拦门禁 check_* | 1085 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 6923 | `pytest --collect-only` 现场实测 |
-| 测试文件 | 348 | `tests/` + `life_kernel/tests/` |
-| 可执行模块 | 303 | `svagent/*.py`（不含 `__init__.py`） |
+| 现场测试项 | 6957 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 349 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 306 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
 | 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
 | 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
 | 边界违规 | 0 | `run_mechanism_selfcheck()` |
-| 预注册完整性 | 96/96，drift 0 | `check_prereg_integrity()` |
+| 预注册完整性 | 97/97，drift 0 | `check_prereg_integrity()` |
 | 证据目录 | 78（五件套齐全 34） | `audit_*/` 实测 |
 | 注册入口动词分层 | adjudicate_7 / audit_5 / check_36 / detect_2 / guard_1 / other226 / verify_2 | `svagent._LAZY` key 前缀 |
 

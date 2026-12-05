@@ -1,0 +1,73 @@
+{
+  "prereg_id": "prereg_dex_durable_execution_20261206",
+  "created_at": "2026-12-06T00:30:00+08:00",
+  "source": {
+    "user_request": "请精研并借鉴: https://github.com/superdurable/dex ; 此条任务执行完毕后请Safari二小时",
+    "primary": [
+      "github.com/superdurable/dex README.md (全文355行逐段精读, 'developer demo not production ready', Sustainable Use License 1.0)",
+      "docs.superdurable.io/evaluate-dex/dex-vs-temporal (官方对比全文精读, saved Step results vs replay, terms map, history limit)"
+    ],
+    "unavailable": [
+      "developers.openai.com/mcp 类外链不在本轮范围; dex 性能数字为 self-reported, 按 KB-RSI07 不采信"
+    ]
+  },
+  "baseline_locked": {
+    "ledger_lines": 2444,
+    "first2400_sha256": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b",
+    "anchors": {
+      "life_kernel/kernel.py": "2cd9fdbe",
+      "life_kernel/baselines.json": "46a99d2c",
+      "svagent/evidence_quality_audit.py": "fadd8e7b",
+      "svagent/mechanism_selfcheck.py": "38de9b64"
+    },
+    "lazy_count": 279,
+    "blindspot": "98/98/98",
+    "selfcheck": "100/6/0",
+    "prereg_integrity_before": "96/96/0",
+    "collected": 6923
+  },
+  "new_modules_must_be_absent_at_lock": [
+    "svagent/no_replay_recovery.py",
+    "svagent/durable_task_persistence.py",
+    "svagent/time_travel_rerun.py"
+  ],
+  "dedup_findings": {
+    "candidate_1_no_replay_recovery": "session_continuity 管 Anthropic always-on event 重拾+会话续跑; brain_hands_decoupling.no_replay_interface 管 harness 无状态接口; idempotency_unlock_view 管 nonce 拒绝重放; overview_delivery_integrity 管 cursor 精确重放幂等; aei_verification 管验证 replay——均非 Dex 的'保存每步结果+Attribute+decision,从下一步继续,不需代码确定性/无 continueAsNew/无 sticky cache'。真缺项,判据写清对象。",
+    "candidate_2_durable_task_persistence": "session_continuity 的 source_of_truth/single_consumer/nonblocking_defer 是 inbox event 幂等重拾(always-on agent 会话); Dex 是 workflow task queue 无 worker 时持久化+start request ID 去重+每步幂等+不占 worker 的 durable timer。对象不同,文档写清重叠边界。真缺项。",
+    "candidate_3_time_travel_rerun": "memory_provenance_honesty 的 checkpoint 是记忆版本可逆,非 Flow run 时间旅行; Temporal Reset 终止旧 run 新建 vs Dex 同一 Run ID 新 run attempt。零直接命中,真缺项。"
+  },
+  "probes_to_build": [
+    {
+      "module": "svagent/no_replay_recovery.py",
+      "judges": "保存Step结果+Attribute写入+decision;从下一步继续而非从头重放;每步幂等声明;无continueAsNew/无sticky缓存依赖;恢复依据saved state而非重跑代码"
+    },
+    {
+      "module": "svagent/durable_task_persistence.py",
+      "judges": "任务在无worker时持久化等待;durable timer不占worker;start request ID去重;每步幂等;单run ID并发限制"
+    },
+    {
+      "module": "svagent/time_travel_rerun.py",
+      "judges": "时间旅行保持同一Run ID;回退到早期点开新attempt而非终止重建;被丢弃的迟到结果不污染;回退点可追溯"
+    }
+  ],
+  "discipline": {
+    "six_fields_fixed": {
+      "verdict_unchanged": true,
+      "consumed": false,
+      "is_gate_verdict": false,
+      "ambient_still_zero": true,
+      "enters_verdict": false,
+      "never_self_declare_L5": true
+    },
+    "controlled_enum": "受控枚举+真bool;字面串/整数伪装→INVALID_INPUT;中文锚点集中;短路返回;flag不自封GREEN",
+    "registration": "不注册 _LAZY;不用 live_regression;用 live_shots()",
+    "authority": "只读声明自洽,不改权威口径/门禁/判定,不自封L5,不承诺真有持久执行在跑(存在≠有效性 KB-META01/KB-RSI07)"
+  },
+  "closure_order": "账本append→四文档显式定稿(build_readme_stats --write,幂等)→manifest build+verify→稳定态全量pytest→最终核验→双闸门推送(排除bot台账,注入大timeout/retries)→Safari二小时",
+  "expected_after": {
+    "collected_delta": ">=+N (本轮测试数)",
+    "prereg_integrity": "96→97/97/0",
+    "manifest_verify": "OK, 零漂移",
+    "first2400_unchanged": true
+  }
+}
