@@ -1,0 +1,101 @@
+{
+  "task_id": "4S510",
+  "date": "2026-12-06",
+  "subject": "《别只盯着Reward：RL训练的真相藏在Trajectory里》研读并借鉴（只读声明自洽三探针）",
+  "one_hand_source": {
+    "url": "https://mp.weixin.qq.com/s/v-TmU51TCrnzBOIso9PLBw",
+    "title": "别只盯着Reward：RL训练的真相藏在Trajectory里",
+    "account": "机器学习算法与自然语言处理（MLNLP）转载，来源 青稞AI",
+    "author": "Jiaqi Wang（香港中文大学博士生）",
+    "publish": "2026-12-06 00:07 吉林",
+    "nature": "个人 RL post-training 实习经验分享，非论文/非实验报告，无自报性能数字",
+    "key_quotes": [
+      "reward 曲线只能告诉我们结果发生了什么变化，却无法完整反映模型在训练过程中究竟做了什么。",
+      "Reward 反映最终结果。Trajectory 反映模型实现这个结果的具体过程。",
+      "两层审计：指标负责「该不该看」，轨迹负责「看到了什么」。",
+      "Search / Localization → Planning → Execution → Verification",
+      "模型完成了自己认为正确的验证，并不等于任务在真实环境中已经正确完成。",
+      "文本重复并不直接等于 entropy collapse。要进一步判断是否存在熵下降，还需要结合 token-level entropy 和生成分布的变化进行分析。",
+      "并不是所有 loop 都意味着模型出现了严重问题。真正值得关注的是 loop 的比例是否随训练持续增加。",
+      "这些映射更多是排查方向，而不是直接的因果结论。",
+      "Metric Monitoring → Trajectory Inspection → Diagnosis → Intervention → Verification",
+      "会看数据的下一步，是会指挥 agent 看数据。",
+      "如果 prompt 中已经包含了明确的先验假设，agent 可能只会寻找我们预期看到的问题，而忽略其他没有被提前指定的异常。"
+    ]
+  },
+  "author_experience_discount": "全文为作者个人实习经验与观察，非对照实验；'100次搜索vs10次''GRPO组内advantage≈0''loop自我强化'等均为机制假设/经验判断，按 KB-RSI07/KB-META01 不采信为普遍规律、不映射任何判定、不承诺真有 RL 训练在跑",
+  "strict_dedup": {
+    "already_covered_not_rebuilt": {
+      "anchor_2_sparse_reward_behavior_invisible": "shortcut_supervision_probe/trajectory_paired_discrimination_probe/goodhart_internalization_probe/skill_shaping_fidelity/efficiency_penalty_ordering — '成功≠好示范/行为结果分离/正负序保持'已完整覆盖，不重建",
+      "anchor_3_four_stage": "plan_step_conflation_probe/evidence_acquisition_probe/diagnose_intervene_probe/loop_closure_probe — 部分重叠，四阶段成套判据本轮并入 rl_loop_quality_gate 维度，不单建",
+      "anchor_5_attribution_non_causal": "failure_causal_identifiability/safeguard_scope_misread/error_first_attribution — 部分重叠，文档沉淀不单建",
+      "anchor_6_intervention_loop": "diagnose_intervene_probe(placebo阴性对照)/plan_step_conflation_probe — 部分重叠，文档沉淀不单建",
+      "anchor_7_checkpoint_compare": "rsi_claim_audit_honesty/recursive_gain_probe/capability_release_gate — 部分重叠，文档沉淀不单建"
+    },
+    "vacuum_chosen": [
+      "rl_loop_quality_gate.py — 锚点4唯一完全零覆盖：token-level/tool-level loop 分类 + token-level entropy≠entropy collapse + GRPO 组内 reward 全同致 advantage≈0 + '并非所有loop有害'的频率/持续/信息增益/趋势判据",
+      "trajectory_audit_trigger_gate.py — 锚点1：第一层 metric monitoring 只判'该不该看'(token length/step/reward/timeout/think占比)，触发第二层 trajectory inspection，指标不得直接当诊断结论",
+      "open_ended_audit_gate.py — 锚点8：hypothesis-driven 先验假设 blindspot 披露 + 保留 open-ended audit + 归因回到证据而非 agent 自述"
+    ]
+  },
+  "baseline_locked": {
+    "ledger_lines": 2456,
+    "first_2400_sha256_12": "b7a34ffd95bb",
+    "four_anchors": ["2cd9fdbe", "46a99d2c", "fadd8e7b", "38de9b64"],
+    "manifest_files": 3184,
+    "manifest_digest_12": "cb09517b497d",
+    "lazy": 279,
+    "blindspot": "98/98/98",
+    "selfcheck": "100/6/0",
+    "prereg_integrity_before": "100/100/0",
+    "collected_before": 7058,
+    "new_modules_absent": true
+  },
+  "three_probes": {
+    "rl_loop_quality_gate.py": {
+      "code": "RLQ",
+      "checks": [
+        "check_loop_level_distinguished: token-level 与 tool-level loop 须区分，禁把文本重复直接等同 entropy collapse",
+        "check_entropy_evidence_required: 判 entropy collapse 须有 token-level entropy/生成分布证据，仅凭文本重复=失败",
+        "check_advantage_collapse: GRPO 组内 rollout 全陷同 loop 且 reward 全同须识别 advantage≈0 无学习信号",
+        "check_self_reinforcing_risk: 重复模式自我强化风险须结合趋势，禁单步存在即判有害",
+        "check_not_all_loops_harmful: 须按频率/持续/信息增益/趋势判危害，禁'存在loop即有害'一刀切"
+      ],
+      "flag": "RLQ_PROBE_SCORED / RLQ_LIVE_GREEN"
+    },
+    "trajectory_audit_trigger_gate.py": {
+      "code": "TAT",
+      "checks": [
+        "check_metric_only_triggers: 第一层 metric 只判'该不该看'，禁直接当诊断结论",
+        "check_trigger_metrics_declared: 须声明 token length/step/reward/timeout/think占比 等触发指标",
+        "check_trajectory_follows: 指标异常须触发第二层 trajectory inspection 并留痕，禁只停指标层",
+        "check_reward_up_also_audited: reward 上涨也须查 shortcut，禁只看 reward 不涨时查轨迹",
+        "check_trigger_not_diagnosis: 指标异常→可能原因须标为排查方向非因果结论"
+      ],
+      "flag": "TAT_PROBE_SCORED / TAT_LIVE_GREEN"
+    },
+    "open_ended_audit_gate.py": {
+      "code": "OEA",
+      "checks": [
+        "check_prior_bias_disclosed: hypothesis-driven 的先验假设须披露其 blindspot，禁只看预期问题",
+        "check_open_channel_kept: 须保留 open-ended audit 通道，禁只有先验驱动单一通道",
+        "check_attribution_evidence_based: 归因须回到具体证据，禁直接接受 agent 解释",
+        "check_human_decides: 人负责提问/判断证据/决定下一步，agent 只扩大检查范围，禁 agent 自封归因",
+        "check_no_self_declare_gate: 探针不自封门禁、不宣布生产放行"
+      ],
+      "flag": "OEA_PROBE_SCORED / OEA_LIVE_GREEN"
+    }
+  },
+  "discipline": {
+    "controlled_enum": true,
+    "real_bool_only": true,
+    "literal_mask_is_invalid_input": true,
+    "chinese_anchors_centralized": true,
+    "blocked_at_short_circuit": true,
+    "six_fields_fixed": true,
+    "flag_not_self_green": true,
+    "not_registered_in_lazy": true,
+    "use_live_shots_not_live_regression": true
+  },
+  "boundary": "只借结构纪律，作者个人经验非对照实验、不采信为普遍规律、不承诺真有 RL 训练在跑（存在≠有效性 KB-META01/KB-RSI07）；文章中'也是一种 RSI'仅作线索不调用 RSI 权威口径；未改权威口径/门禁/判定；不自封 L3/L5；终局裁定权在用户"
+}

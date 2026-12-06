@@ -93,3 +93,35 @@
 - 报告零外链、零 script、零 token；未读/未打印 DS/OR key、未驻留环境变量。
 - 守恒 selfcheck：`total=100/pass=94/noc=6/viol=0`，盲区 `98/98/98`，三值不变，`Ambient=0`，零漂移。
 - 账本追加 §4S283。终局裁定权在用户。
+
+## 7. 源码级增量印证（2026-12-06，append-only）
+
+> 本轮用户再次提交同一对象。按「已覆盖不重建」纪律先做去重复核：§4S283 已完整精研全部 10 锚点、产出 C1-C7 草案且裁定「仅设计不实现、不注册 _LAZY、不进判定」；本轮去重调研判定 **0 个新探针值得建**（joint/Δt 属范畴错误、meta-model 自改 judge 属红线、speedrun 计时需真引擎），故**不新建探针、不改权威口径/门禁/判定**。§4S283 仅读 README/RULES/博客，未逐文件读源码；本轮补做源码级一手印证。仓库 tarball 下载超时（18MB/约99MB，exit 28），改用 API raw 取核心文件，全部只读、不执行。
+
+### 7.1 源码清单与 SHA256 前 12（一手）
+| 文件 | SHA12 | 关键内容 |
+|---|---|---|
+| train/runtime/policy_dag.py | f022fcf9f8aa | Joint token DAG 策略实现（124 行） |
+| tools/verify_records.py | 721d27d2e755 | 现场重算与跨文件一致性校验（约 150 行） |
+| train/recipe.json | b277409482e7 | Muon 配方：pi/wm 优化器、lr 1.2e-3、1600 iter |
+| train/runtime/boundary_fix.py | f3af1a9cbbb2 | 终端 bin 起点修复（RNG 守恒） |
+| train/engine/wm_graph.py | 6d901e0d1ebb | 世界模型更新的 CUDA graph capture |
+| records/2026-11-26_joint_muon/RECORD.json | e73cae8d8380 | 当前记录一手数字 |
+| records/.../optimizer_audit.json | 3cd68123ce2f | 优化器参数分布审计 |
+| RULES.md | 4d31a54516f8 | 固定规则全文 |
+
+### 7.2 源码级新发现（文档层此前未记录，均为自洽性/守恒机制，非性能主张）
+1. **架构 spec 稳定哈希 + 参数量现场审计**：`policy_dag.py:123 architecture_hash(spec)` 用 `json.dumps(sort_keys=True, separators=(",",":"))` 的稳定序列化做 SHA256；`:96-97` 构造时 `actual=sum(p.numel()...)` 必须与 spec 声明参数数相等，否则 `raise ValueError("Parameter audit mismatch")`。声明的参数量必须可现场重算核对，不是自报。
+2. **「先交互后细化」在代码层的精确实现**：`position(axis)` 中参考帧 R 用 `arange(1,11)`、历史帧 H 用 `arange(-9,1)` 固定符号时间轴；`Attention(joint=True)` 两组各自独立 Q/K/V 投影后拼接 attend，输出按 `y[:,:10]`/`y[:,10:]` 分回各自残差。这正是博客「先让两侧见面再各自细化」的可核对实现。
+3. **工程修复不得改变随机性契约**：`boundary_fix.py` 只把终点 bin 的无效起点 clip 到 `ends-1`，docstring 明确 `unchanged: bin IDs, probabilities and RNG draws`（bin ID/概率/RNG 消耗守恒）。
+4. **capture 不得改变训练数学**：`wm_graph.py:59-61` 在 CUDA graph 捕获后断言 `after == before+1`（捕获本身不增加额外优化器步数）；per-update 指标用 `tuple(v.clone()...)` 避免静态输出缓冲被后续 replay 覆盖。
+5. **现场重算 + 防逃逸 + 完整性**：`verify_records.py` 的 `check_manifest()` 有路径逃逸防护（`if folder.resolve() not in path.parents: raise`）；`clip_mean()` 校验 129,487 clips 完整、scores.keys()==flags、重复/非有限值检测、`math.fsum` 双精度重算对 1e-6 容差；`verify()` 交叉核对 7 项（完成态/最终迭代/双种子/评测范围/分数/时间/资格）任一不符即 `raise`。
+6. **一手记录数字（self-reported，不采信不映射判定）**：`RECORD.json` 为 speedrun_seconds 964.8375（16.0806 min）、norm_return 0.9393044 > target 0.9363、n_failed 590、gpu 2、device H100 80GB HBM3、prefill_seconds 5.1748；`optimizer_audit.json` 为 policy muon 1,622,016 参数 + adam 43,165（`capturable:false`）、wm muon 8,388,608 + adam 434,246（`capturable:true`）。
+
+### 7.3 对 C1-C7 草案的证据强化（仍仅设计、不实现、不进判定）
+- **C2（实现前锁定）** 强化：架构 spec 稳定序列化 SHA + 参数数现场审计（对应本仓 prereg pre_digest + 输入 `.sha256` 锁，同构更硬）。
+- **C5（独立复核与现场重算）** 强化：工程改动守恒条款（RNG 消耗不变、capture 不增优化器步数、跨精度 1e-6 容差、checksum 路径逃逸防护）——可直接映射为本仓「工程改动不得改变判定口径」的审查项。
+- **C6（可审计但不泄露）** 强化：`check_manifest()` 路径逃逸防护是「可校验但不可越界读」的工业级印证。
+
+### 7.4 不变项
+0 新探针、0 新测试、collected 7091 不变；冻结哈希 b7a34ffd、四锚点、盲区 98/98/98、自检 100/6/0、_LAZY 279 不变；判定三值/六字段不变；不自封 L5、不进判定、不改被评 judge；推送留裁定。

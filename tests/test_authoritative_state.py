@@ -55,15 +55,23 @@ def test_04_known_authority_numbers():
 
 
 def test_05_check_consistent():
+    """P0 整改：结构一致但 fragile 字段现实失真 → 必须降级，禁止裸 CONSISTENT。"""
     r = AS.check()
-    assert r["ok"] is True
-    assert r["verdict"] == "CONSISTENT"
+    assert r["ok"] is True          # 结构三方一致仍成立
+    assert r["verdict"] in ("CONSISTENT", "CONSISTENT_WITH_FRAGILE")
+    # 现场（§4S513/7172）与历史锚点（§4ij/1773）不同源，失真时必降级并暴露差值
+    assert isinstance(r["reality_ok"], bool)
+    assert isinstance(r["reality_drifts"], list)
+    if r["reality_ok"] is False:
+        assert r["verdict"] == "CONSISTENT_WITH_FRAGILE"
+        fields = {d["field"] for d in r["reality_drifts"]}
+        assert "round" in fields or "tests_passed" in fields
     assert r["sha256_ok"] is True
     assert r["drifts"] == [] and r["handoff_drifts"] == []
 
 
 def test_06_negative_selfbite_all_caught():
-    """三注入负向自咬全被抓。"""
+    """四注入负向自咬全被抓（P0 增第4注入：独立现实源篡改）。"""
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         r = AS.negative_selfbite(d)
@@ -71,6 +79,7 @@ def test_06_negative_selfbite_all_caught():
     assert r["drift_kb_caught"] is True
     assert r["handoff_drift_caught"] is True
     assert r["verdict_guard_rejects"] is True
+    assert r["reality_drift_caught"] is True
     assert r["all_caught"] is True
 
 

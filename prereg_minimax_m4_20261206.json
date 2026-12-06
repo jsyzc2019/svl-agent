@@ -1,0 +1,104 @@
+{
+  "task_id": "4S509",
+  "date": "2026-12-06",
+  "subject": "MiniMax-AI/MiniMax-M4 精研并借鉴（只读声明自洽三探针）",
+  "one_hand_sources": {
+    "repo": "github.com/MiniMax-AI/MiniMax-M4 (main, d9eb072, 15MB, 1024 stars @2026-12-06, weights soon)",
+    "readme_sha256_12": "cd39cb182d49",
+    "tech_report_pdf_sha256_12": "8d14062842a6",
+    "tech_report": "docs/MiniMax_M4_Technical_Report.pdf (78pp, 'MiniMax-M4: Scaling Model Intelligence Under Compute Constraints', 2026-12-03)",
+    "key_sections": [
+      "§2.4.1 Modality-Separated MoE Load Balancing (block-wise expert-choice for vision, text-only load stats)",
+      "§2.4.2 QAT (1M mid-training→SFT→RL shared quantization; routed MoE FP4, non-routed FP8, attn FP8 E4M3)",
+      "§2.4.3 DSpark draft model (5-layer dense, gradient not backprop to main)",
+      "§3.3.2 MFlashKV (SSD-backed KV, lookahead indexer, GPU-driven async I/O, 4KiB page)",
+      "§3.3.4 Power-Aware Kernel (power externality, accept throttling, energy-centric tuning)",
+      "§6.1 MSynth/Mill (Query-World-Verifier triplet, context-isolated Author→Solver→Reviewer, FN/FP/reward-hack)",
+      "§6.2.3 joint length+turn penalty (group-relative, C_max<1 positive-negative ordering)",
+      "§6.3 MOPD (student on-policy + expert log-prob gap, staged horizon expansion 10-15% GPU-h closes 80% gap, <40% budget)",
+      "§6.6.2 cryptanalysis footnote: internal cybersecurity checkpoint, NOT public version",
+      "§7 limitations: expert consolidation conflict, consolidated M4 not always match best expert"
+    ]
+  },
+  "self_reported_discount": "all numbers (2.74T/66B/1M, 1589tps/100tps, 4x, 20%/21%, 15%, 38.2, 10-15% GPU-h, 80%, 0.06s etc) are author self-reported; per KB-RSI07 not believed, not mapped into any verdict",
+  "media_correction": "媒体'公开版本限制密码能力/面向合规机构单独提供'措辞在 PDF 中未出现；一手仅有 §6.6.2 脚注'评估用内部 cybersecurity checkpoint 而非公开发布版本'——以一手为准，媒体二手不外推",
+  "strict_dedup": {
+    "already_covered_not_rebuilt": {
+      "anchor_10_self_reported": "secondary_source_probe/claim_rigor_probe/control_coverage_probe/benchmark_claim_probe — 已完整覆盖，不重建",
+      "anchor_2_rsi_audit": "rsi_claim_audit_honesty/improver_gain_controlled_honesty/recursive_gain_probe/feedback_compounding_probe + §4S503 三探针 — RSI 声明审计极密，早期版本参与本次不另建 RSI 探针",
+      "anchor_4_hw_layer": "hardware_compat_layering/unified_mem_fallback/compat_scope_honesty + compute_saturation_honesty — 分层/子集诚实/算力已覆盖",
+      "anchor_6_reward_hack": "shortcut_supervision_probe/goodhart_internalization_probe/selective_supervision_honesty/sage_verifiable_env — 防刷分族已密",
+      "anchor_7_compute_route": "adaptive_compute_routing_probe/equal_budget_band — 算力路由已覆盖；本轮只取'正负序保持/组相对 penalties'真空缺截断面"
+    },
+    "vacuum_chosen": [
+      "multi_teacher_consolidation_gate.py — 多教师 on-policy 收拢单模型 + 分阶段放开 horizon + 收拢后能力保持/冲突披露（锚点1，全仓无'多教师→统一模型+分阶段前缀'判据）",
+      "efficiency_penalty_ordering.py — 联合 token+turn 惩罚 + 组相对基线 + 正负序保持(C_max<1) + 效率不得篡改成败排序（锚点7真空缺截断面）",
+      "capability_release_gate.py — 评估 checkpoint 与发布版本分离披露 + 风险收敛审计(非单点找bug) + 责任披露(通知作者/发布验证脚本)（锚点8，全仓零命中）"
+    ],
+    "not_coded_noted_in_doc": [
+      "锚点3 KV卸载SSD/延迟诚实 — 多属 self-reported 性能声明，与锚点10 折扣族高度重叠，不另建探针，文档沉淀",
+      "锚点5 QAT 统一精度 — 本仓无量化训练引擎，只作结构借鉴，文档沉淀",
+      "锚点9 分模态路由均衡 — 判据本体在 M4 架构实现，本仓无 MoE 引擎，文档沉淀"
+    ]
+  },
+  "baseline_locked": {
+    "ledger_lines": 2454,
+    "first_2400_sha256_12": "b7a34ffd95bb",
+    "four_anchors": ["2cd9fdbe", "46a99d2c", "fadd8e7b", "38de9b64"],
+    "manifest_files": 3177,
+    "manifest_digest_12": "e4b93744ca9b",
+    "lazy": 279,
+    "blindspot": "98/98/98",
+    "selfcheck": "100/6/0",
+    "prereg_integrity_before": "99/99/0",
+    "collected_before": 7025,
+    "new_modules_absent": true
+  },
+  "three_probes": {
+    "multi_teacher_consolidation_gate.py": {
+      "code": "MTCG",
+      "checks": [
+        "check_on_policy_student_scored_by_expert: 学生 on-policy 采样 + 专家在同一交互上下文打分，禁止教师rollout替代学生采样",
+        "check_multi_teacher_routed: 多专家按域路由，禁止所有专家无差别混训",
+        "check_staged_horizon: 先截断前缀后按域扩展，禁止一开始全长度",
+        "check_prefix_dominates_early_gap: log-prob gap 集中在早期步，允许漂移尾段主导梯度=失败",
+        "check_consolidation_not_claimed_perfect: 收拢模型须声明可能不达单专家最优/存在教师冲突，禁止宣称全面超越"
+      ],
+      "flag": "MTCG_PROBE_SCORED / MTCG_LIVE_GREEN"
+    },
+    "efficiency_penalty_ordering.py": {
+      "code": "EPO",
+      "checks": [
+        "check_joint_token_turn: 须联合惩罚 token 与 turn，只压 token 致碎片化=失败",
+        "check_group_relative_baseline: 惩罚相对组内低分位基线，绝对惩罚致长尾饱和=失败",
+        "check_positive_negative_ordering: C_max 须小于成败奖励间隔，效率惩罚不得让失败轨迹排在成功之上",
+        "check_efficiency_not_override_reward: 效率收益须来自更少更完整交互，不得靠提前终止每轮",
+        "check_budget_disclosed: 效率声明须成对给出相对口径（约80%输出长度），禁绝对夸大"
+      ],
+      "flag": "EPO_PROBE_SCORED / EPO_LIVE_GREEN"
+    },
+    "capability_release_gate.py": {
+      "code": "CRG",
+      "checks": [
+        "check_eval_release_separation: 评估用 checkpoint 与公开发布版本须显式区分披露，禁混同",
+        "check_risk_convergence: 审计须覆盖整库尽量多漏洞而非单点找bug，且须控制误报",
+        "check_responsible_disclosure: 须先通知作者并发布验证脚本/artifact，禁只报不披露",
+        "check_scope_limited: 危险能力范围/受限发布须声明边界，禁无限外推媒体措辞",
+        "check_no_self_declare_gate: 探针不自封门禁、不宣布生产放行"
+      ],
+      "flag": "CRG_PROBE_SCORED / CRG_LIVE_GREEN"
+    }
+  },
+  "discipline": {
+    "controlled_enum": true,
+    "real_bool_only": true,
+    "literal_mask_is_invalid_input": true,
+    "chinese_anchors_centralized": true,
+    "blocked_at_short_circuit": true,
+    "six_fields_fixed": true,
+    "flag_not_self_green": true,
+    "not_registered_in_lazy": true,
+    "use_live_shots_not_live_regression": true
+  },
+  "boundary": "只借结构纪律，不采信任何 self-reported 数字，不承诺真有 2.74T 模型/RL 引擎在跑（存在≠有效性 KB-META01/KB-RSI07）；工程系统类比不证成 AI 设计(KB-STRUCT05)；未改权威口径/门禁/判定；不自封 L3/L5；终局裁定权在用户"
+}

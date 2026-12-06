@@ -30,6 +30,12 @@ START = "<!-- DOCSTATS:START -->"
 END = "<!-- DOCSTATS:END -->"
 DOCS = ("README.md", "START_HERE.md", "MECHANISM_MAP.md", "REPOSITORY_MAP.md")
 
+# 意见2治本（PRODUCTION_AUDIT_20261206 §1 修复方向第2条）：把权威态 round/tests 的
+# 现场值落为结构化机器可读快照，供 authoritative_state.extract_reality() 优先读取。
+# 字段稳定、不含时间戳——避免 runner/beat 抖动 manifest digest。
+SNAPSHOT_JSON = ROOT / "LIVE_STATE_SNAPSHOT.json"
+SNAPSHOT_SCHEMA = "live-state-snapshot/v1"
+
 
 def _collect_only() -> int:
     env = dict(os.environ)
@@ -190,6 +196,28 @@ def write_doc(doc: str, s: dict) -> bool:
     return True
 
 
+def write_snapshot(s: dict) -> dict:
+    """落结构化机器快照：round/tests 现场值来自 collect() 已真跑的机器源。
+
+    - tests_collected: `pytest --collect-only` 现场实测（_collect_only）
+    - live_round: 账本最高 `<!-- §4S\\d+ -->` 章节标记（ledger_section）
+    不含时间戳/随机字段，重复 --write 字节幂等，避免 manifest digest 抖动。
+    只读真实机器源，不手工录入数字。返回写入的快照 dict。
+    """
+    snap = {
+        "schema": SNAPSHOT_SCHEMA,
+        "tests_collected": s["tests_collected"],
+        "live_round": "§4S%d" % s["ledger_section"] if s["ledger_section"] else None,
+        "tests_source": "pytest --collect-only (build_readme_stats._collect_only)",
+        "round_source": "SESSION_HANDOFF.md 最高 <!-- §4S\\d+ --> 章节标记",
+    }
+    SNAPSHOT_JSON.write_text(
+        json.dumps(snap, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return snap
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true", help="回写四份文档的 DOCSTATS 块")
@@ -201,6 +229,10 @@ def main() -> None:
         for d in docs:
             ok = write_doc(d, s)
             print(f"{d}: {'已刷新' if ok else '不存在/跳过'}")
+        # 意见2治本：仅全量 --write（非 --doc 单文档）时落机器快照
+        if not args.doc:
+            snap = write_snapshot(s)
+            print("SNAPSHOT: " + json.dumps(snap, ensure_ascii=False))
     else:
         for d in docs:
             print(f"\n===== {d} =====")

@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -28,6 +29,10 @@ EXCLUDE_NAMES = {
 }
 EXCLUDE_DIRS = {"__pycache__", ".git", ".pytest_cache", "build"}
 EXCLUDE_SUFFIX = (".pyc", ".tmp", ".swp")
+# P1 整改（PRODUCTION_AUDIT_20261206）：发布指纹与推送范围同源。
+# 与 tools/sync_via_api.py 的 LEDGER_RE 同款——runner 运行态台账不随发布清单固定，
+# 否则每次心跳/beat 写入都会让 canonical_digest 抖动，且与推送排除口径冲突。
+LEDGER_RE = re.compile(r"^life_kernel/data/[^/]+\.jsonl$")
 MAX_FILE_BYTES = 32 * 1024 * 1024        # 单个文件上限（PDF/zip 等大件排除）
 
 
@@ -39,6 +44,8 @@ def _iter_files(root: Path):
                 continue
             full = Path(dirpath) / fn
             rel = full.relative_to(root).as_posix()
+            if LEDGER_RE.match(rel):
+                continue  # runner 台账：与推送排除同源
             if full.is_symlink():
                 raise ValueError(f"发布清单拒绝符号链接: {rel}")
             try:
@@ -69,6 +76,7 @@ def build(root: Path) -> dict:
         "policy": "不含 .git；逐文件 sha256 + 规范序列 digest；排除运行时产物与大件",
         "excluded_names": sorted(EXCLUDE_NAMES),
         "excluded_dirs": sorted(EXCLUDE_DIRS),
+        "excluded_ledger_pattern": LEDGER_RE.pattern,  # P1：与 sync_via_api 同源
         "max_file_bytes": MAX_FILE_BYTES,
         "file_count": len(files),
         "canonical_digest": digest,

@@ -1,0 +1,81 @@
+{
+  "schema": "svagent.prereg.v1",
+  "id": "prereg_production_audit_remediation_20261206",
+  "created": "2026-12-06",
+  "source": {
+    "type": "production_audit_findings",
+    "reports": [
+      "PRODUCTION_AUDIT_20261206.md (本轮端到端真跑审计, P0/P1/P2)",
+      "PRODUCTION_GRADE_E2E_AUDIT_20261204.md (历史六专家审计)",
+      "AUDIT_FINDINGS_REMEDIATION_20261204.md (历史合并整改模式)"
+    ],
+    "一手取证": "PRODUCTION_AUDIT_20261206.md 全部现场真跑(全量pytest 14m18s/check()输出/README DOCSTATS双行/远端只读API)；P0根因经读 authoritative_state.py:63-131,171-207 源码确认非推测"
+  },
+  "task": "用户'刚才专家又进行了生产级审计，请仔细研究这些报告，加强改进'。授权整改审计发现。P0/P1 代码化真修复，P2 推送留用户裁定不执行。",
+  "findings_scope": {
+    "P0": "authoritative_state.check() 报裸 CONSISTENT 但 round=§4ij/tests=1773 与现场 §4S513/7172 严重失真(差5399)；根因=check 只比对 JSON快照 vs extract_live_state 同源同错，权威行自§4ij未更新",
+    "P1": "RELEASE_MANIFEST.json 含 20 条 life_kernel/data/*.jsonl runner台账，而 sync_via_api.py:29 LEDGER_RE 明确排除，发布指纹与推送范围不同源、digest随运行态抖动",
+    "P2": "本地3205/远端3163双向漂移，§4S507-513未推；推送留用户裁定，本轮不执行"
+  },
+  "baseline_locked": {
+    "ledger_lines": 2464,
+    "first2400_sha256": "b7a34ffd95bb",
+    "four_anchors": ["2cd9fdbe", "46a99d2c", "fadd8e7b", "38de9b64"],
+    "lazy": 279,
+    "blindspot": [98, 98, 98],
+    "selfcheck": [100, 6, 0],
+    "collected": 7172,
+    "prereg_integrity": [103, 103, 0],
+    "check_verdict_before": "CONSISTENT",
+    "manifest_before": {"digest_prefix": "b5e292aba5e5", "file_count": 3205, "runner_ledger_entries": 20},
+    "verdict": "GAP_INCONCLUSIVE",
+    "l3_claimed": false,
+    "absolute_claimed": false,
+    "constitution_sha256": "fe56291b3aa036b6c14664bf7c6dc855dc2bf945fccb7ed8633c9dcd7e6b254e"
+  },
+  "files_to_modify_at_lock": [
+    "life_kernel/authoritative_state.py",
+    "tools/release_manifest.py",
+    "tests/test_authoritative_state.py"
+  ],
+  "new_files_must_be_absent_at_lock": [
+    "tests/test_production_audit_remediation_20261206.py",
+    "PRODUCTION_AUDIT_REMEDIATION_20261206.md"
+  ],
+  "remediation_plan": [
+    {
+      "id": "P0-check-fragile-downgrade",
+      "file": "life_kernel/authoritative_state.py",
+      "change": "check() 新增独立现实核验 reality_drifts：从 README DOCSTATS 现场测试项(7172) 与账本最高 §4S 节(§4S513) 读取，对比 state.round/tests_passed；fragile 字段失真时 verdict 降级为 CONSISTENT_WITH_FRAGILE / FRAGILE_STALE，ok 保持结构一致但新增 reality_ok 字段，禁止裸 CONSISTENT 掩盖失真；对传入 handoff_path 覆盖路径保持兼容",
+      "constraints": "不改 authoritative_state.json 的 round/tests(1773/§4ij 是历史 soundness 锚点, README 已标注勿改)；不改判定三值/宪法锁/门禁；negative_selfbite 三注入保持全抓并新增第4注入(现实源注入)验证降级"
+    },
+    {
+      "id": "P1-manifest-ledger-exclusion",
+      "file": "tools/release_manifest.py",
+      "change": "_iter_files 增加与 sync_via_api.LEDGER_RE 同款正则 ^life_kernel/data/[^/]+\\.jsonl$ 排除 runner 台账；manifest 新增 excluded_ledger_pattern 字段声明口径；verify 输出不变",
+      "constraints": "不改 sync_via_api.py；不改推送策略；只让发布指纹与推送范围同源"
+    },
+    {
+      "id": "P0-legacy-test-alignment",
+      "file": "tests/test_authoritative_state.py",
+      "change": "test_04 保留历史 soundness 锚点断言(1773/§4ij 为冻结值)并新增现实值断言注释；test_05 改断言 check 的现实核验字段与降级 verdict；不删既有断言",
+      "constraints": "不修改冻结基准的历史语义(与 test_p2_engineering_debt 的 soundness 锚点一致)"
+    }
+  ],
+  "new_tests": {
+    "file": "tests/test_production_audit_remediation_20261206.py",
+    "cases": [
+      "P0: check() 在无现实源覆盖时返回 reality_ok=False 且 verdict 为降级态(非裸 CONSISTENT)，reality_drifts 含 round/tests 差值",
+      "P0: 注入一份与现场一致的临时 state(round=§4S513/tests=7172) → check 实证 reality_ok=True",
+      "P0: negative_selfbite 第4注入(篡改现实源)被抓",
+      "P0: 权威行/历史锚点未被覆盖(authoritative_state.json 的 round=§4ij/tests=1773 原样)",
+      "P1: manifest 的 files 不含任何 life_kernel/data/*.jsonl",
+      "P1: 运行态台账文件字节变动后 manifest build digest 不变(口径同源实证)",
+      "P1: excluded_ledger_pattern 字段存在且与 sync_via_api.LEDGER_RE.pattern 相等",
+      "边界: 判定三值/宪法锁/冻结哈希/四锚点/盲区/_LAZY 未动",
+      "边界: prereg 回读 SHA 锁"
+    ]
+  },
+  "discipline": "prereg 先锁后改，SHA256 落 .json.sha256；只改 P0/P1 明确文件，不改判定三值/门禁/宪法锁/账本历史数字；P2 推送不执行留裁定；四文档显式定稿、manifest 重建、全量 pytest 真跑；append-only 账本回执。终局裁定权在用户。",
+  "boundary_global": "只借审计发现做真修复，不宣布生产放行、不自封 L5；对我不利的 P0 如实记(check 曾给错误安全感)；远端双向漂移只披露不推送；固定六字段 verdict_unchanged/consumed=false/is_gate_verdict=false/ambient_still_zero/enters_verdict=false/never_self_declare_L5。"
+}

@@ -30,6 +30,10 @@ CONST_SHA = os.path.join(HERE, "constitution.sha256")
 KB_JSON = os.path.join(ROOT, "knowledge_base_store.json")
 SAFARI_JSONL = os.path.join(HERE, "data", "safari_log.jsonl")
 STATE_JSON = os.path.join(ROOT, "authoritative_state.json")
+README_MD = os.path.join(ROOT, "README.md")
+# 意见2治本（PRODUCTION_AUDIT_20261206 §1 修复方向第2条）：机器可读现场快照
+LIVE_SNAPSHOT_JSON = os.path.join(ROOT, "LIVE_STATE_SNAPSHOT.json")
+LIVE_SNAPSHOT_SCHEMA = "live-state-snapshot/v1"
 
 # 已知稳定锚（来自现场核验 2026-11-27，非硬编码判定——仅作漂移检测的基线）
 KNOWN_RESULT_SHA = "0f3ccb1349bd75db"
@@ -168,9 +172,70 @@ def write_state(path=None):
     return state
 
 
-def check(path=None, handoff_path=None):
-    """三方一致性校验：结构化文件 vs 现场源 vs handoff 散文行。
-    返回 dict(ok, verdict, drifts, handoff_drifts)。只读。"""
+def extract_reality(reality_readme_path=None, handoff_path=None,
+                    snapshot_path=None):
+    """独立现实核验：优先读机器可读快照，降级才用 DOCSTATS 表格 + 账本章节正则。
+
+    与 extract_live_state()（读权威行散文）**不同源**——这是 P0 修复的关键。
+    意见2治本（PRODUCTION_AUDIT_20261206 §1）：现场真值来自机器快照
+    LIVE_STATE_SNAPSHOT.json（由 build_readme_stats.py 现场真跑 pytest --collect-only
+    + 账本最高 §4S 标记生成），不再依赖散文/表格正则作为主源。
+    - machine_snapshot: LIVE_STATE_SNAPSHOT.json（主源）
+    - docstats_fallback: README DOCSTATS "现场测试项" 行 + 账本章节标记（兜底）
+    只读，不改任何文件。缺失源返回 None（如实标注不可核）。
+    """
+    sp = snapshot_path or LIVE_SNAPSHOT_JSON
+    live_tests = None
+    live_round = None
+    source = None
+
+    # 主源：结构化机器快照
+    if os.path.exists(sp):
+        try:
+            snap = json.load(open(sp, encoding="utf-8"))
+            if snap.get("schema") == LIVE_SNAPSHOT_SCHEMA:
+                t = snap.get("tests_collected")
+                r = snap.get("live_round")
+                if isinstance(t, int) and t > 0:
+                    live_tests = t
+                if isinstance(r, str) and re.match(r"^§4S\d+$", r):
+                    live_round = r
+                if live_tests is not None or live_round is not None:
+                    source = "machine_snapshot"
+        except (ValueError, OSError):
+            pass  # 快照损坏 → 降级兜底，不抛异常
+
+    # 兜底：DOCSTATS 表格 + 账本章节正则（上轮行为，向后兼容）
+    if source is None:
+        rp = reality_readme_path or README_MD
+        hp = handoff_path or HANDOFF
+        if os.path.exists(rp):
+            txt = open(rp, encoding="utf-8").read()
+            m = re.search(r"\|\s*现场测试项\s*\|\s*(\d+)\s*\|", txt)
+            if m:
+                live_tests = int(m.group(1))
+        if os.path.exists(hp):
+            txt = open(hp, encoding="utf-8").read()
+            sections = [int(x) for x in re.findall(r"<!--\s*§4S(\d+)", txt)]
+            if sections:
+                live_round = "§4S%d" % max(sections)
+        source = "docstats_fallback" if (live_tests is not None or live_round is not None) else "unavailable"
+
+    return {"live_tests_passed": live_tests, "live_round": live_round,
+            "reality_source": source}
+
+
+def check(path=None, handoff_path=None, reality_readme_path=None,
+          reality_snapshot_path=None):
+    """四方一致性校验：结构化文件 vs 现场源 vs handoff 散文行 vs 独立现实源。
+
+    P0 修复（PRODUCTION_AUDIT_20261206）：原 check() 只比对 JSON 快照 vs
+    extract_live_state()（同源同错），fragile 字段 round/tests 自 §4ij 未更新却报
+    裸 CONSISTENT。本版新增 reality_drifts/reality_ok；当 fragile 字段与独立现实源
+    不一致时 verdict 降级为 CONSISTENT_WITH_FRAGILE，禁止裸 CONSISTENT。
+    意见2治本：独立现实源主源改为机器快照 LIVE_STATE_SNAPSHOT.json，
+    DOCSTATS 表格仅降级兜底；历史锚点值不改写。
+    """
     path = path or STATE_JSON
     state = json.load(open(path, encoding="utf-8"))
     live = extract_live_state()
@@ -198,11 +263,32 @@ def check(path=None, handoff_path=None):
         handoff_drifts.append({"field": "tests_passed", "handoff": int(mt.group(1)),
                                "state": state.get("tests_passed")})
 
+    # P0 新增 C4：独立现实核验（与权威行不同源）
+    reality = extract_reality(reality_readme_path=reality_readme_path,
+                              handoff_path=hp,
+                              snapshot_path=reality_snapshot_path)
+    reality_drifts = []
+    if reality["live_tests_passed"] is not None and \
+            state.get("tests_passed") != reality["live_tests_passed"]:
+        reality_drifts.append({"field": "tests_passed", "state": state.get("tests_passed"),
+                               "reality": reality["live_tests_passed"]})
+    if reality["live_round"] is not None and state.get("round") != reality["live_round"]:
+        reality_drifts.append({"field": "round", "state": state.get("round"),
+                               "reality": reality["live_round"]})
+    reality_ok = not reality_drifts
+
     ok = sha_ok and not drifts and not handoff_drifts
-    verdict = "CONSISTENT" if ok else ("DRIFT" if (drifts or not sha_ok) else "HANDOFF_DRIFT")
+    # fragile 字段现实失真 → 降级，禁止裸 CONSISTENT（P0 核心）
+    if not ok:
+        verdict = "DRIFT" if (drifts or not sha_ok) else "HANDOFF_DRIFT"
+    elif not reality_ok:
+        verdict = "CONSISTENT_WITH_FRAGILE"
+    else:
+        verdict = "CONSISTENT"
     return {"ok": ok, "verdict": verdict, "sha256_ok": sha_ok,
             "drifts": drifts, "handoff_drifts": handoff_drifts,
-            "fields_checked": len(_STATE_FIELDS) - 1}
+            "reality_drifts": reality_drifts, "reality_ok": reality_ok,
+            "reality": reality, "fields_checked": len(_STATE_FIELDS) - 1}
 
 
 def negative_selfbite(tmpdir):
@@ -252,8 +338,43 @@ def negative_selfbite(tmpdir):
         pass
     results["verdict_guard_rejects"] = guard_caught
 
+    # 注入④（P0）：篡改独立现实源现场测试项 → check 必须报告 reality_drifts 且 reality_ok=False
+    rp4 = os.path.join(tmpdir, "readme_mutated.md")
+    readme_txt = open(README_MD, encoding="utf-8").read()
+    with open(rp4, "w", encoding="utf-8") as f:
+        f.write(re.sub(r"(\|\s*现场测试项\s*\|\s*)\d+(\s*\|)",
+                       r"\g<1>4242\g<2>", readme_txt, count=1))
+    # 意见2治本后机器快照是主源，README 仅降级兜底：注入④须强制走兜底路径
+    # （快照指向不存在文件）才能验证 DOCSTATS 表格篡改仍能捕获。
+    missing_snap = os.path.join(tmpdir, "no_snapshot.json")
+    r4 = check(path=good_path, reality_readme_path=rp4,
+               reality_snapshot_path=missing_snap)
+    results["reality_drift_caught"] = (r4["reality"].get("reality_source") == "docstats_fallback"
+        and r4["reality_ok"] is False and
+        any(d.get("field") == "tests_passed" and d.get("reality") == 4242
+            for d in r4["reality_drifts"]))
+
+    # 注入⑤（意见2治本）：篡改机器快照 tests → 不可被 README 兜底掩盖，必须捕获
+    snap = json.load(open(LIVE_SNAPSHOT_JSON, encoding="utf-8")) \
+        if os.path.exists(LIVE_SNAPSHOT_JSON) else {
+            "schema": LIVE_SNAPSHOT_SCHEMA, "tests_collected": 100,
+            "live_round": "§4S1", "tests_source": "x", "round_source": "x"}
+    bad_snap = dict(snap)
+    bad_snap["tests_collected"] = 5555
+    sp5 = os.path.join(tmpdir, "snapshot_mutated.json")
+    with open(sp5, "w", encoding="utf-8") as f:
+        json.dump(bad_snap, f, ensure_ascii=False)
+    r5 = check(path=good_path, reality_snapshot_path=sp5)
+    results["machine_snapshot_drift_caught"] = (
+        r5["reality"].get("reality_source") == "machine_snapshot" and
+        r5["reality_ok"] is False and
+        any(d.get("field") == "tests_passed" and d.get("reality") == 5555
+            for d in r5["reality_drifts"]))
+
     results["all_caught"] = all([results["baseline_consistent"], results["drift_kb_caught"],
-                                 results["handoff_drift_caught"], results["verdict_guard_rejects"]])
+                                 results["handoff_drift_caught"], results["verdict_guard_rejects"],
+                                 results["reality_drift_caught"],
+                                 results["machine_snapshot_drift_caught"]])
     return results
 
 

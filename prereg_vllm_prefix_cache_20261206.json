@@ -1,0 +1,86 @@
+{
+  "schema": "svagent.prereg.v1",
+  "id": "prereg_vllm_prefix_cache_20261206",
+  "created": "2026-12-06",
+  "source": {
+    "type": "zhihu_article",
+    "url": "https://zhuanlan.zhihu.com/p/2101623881182212520",
+    "title": "谈谈vLLM 的 prefix cache",
+    "author": "junjun (rainjoeno1)",
+    "edited": "2026-11-05",
+    "一手抓取": "WebFetch 全文成功，标题/作者/日期/九节正文逐字锚点已留痕",
+    "性质": "推理引擎实现技术笔记；作者自述'手写之后gpt6检查润色'系self-reported写作流程非机制不采信；无任何性能数字"
+  },
+  "task": "用户'请阅读并借鉴'。严格去重后：本文从未精研过（全仓无同名深读，SESSION_HANDOFF 唯一 vLLM 命中 §4S382 属另一对象）。5 个真空缺，3 个已覆盖/部分重叠不重建或仅文档沉淀。",
+  "dedup_verdict": {
+    "anchor1_chain_hash": "部分重叠核心真空缺：retention_quantification_probe.check_state_hashchain 只判三段全量指纹相等无父hash分叉/token tuple/extra；memory_snapshot_integrity 身份绑定对象是持久化记忆；cache_prefix_stability 方向相反(前缀稳定非区分)→新建 PCI",
+    "anchor2_three_layer": "真空缺：hardware_compat_layering core/BSP 虚表无 BlockPool/请求manager/block table 三分离→并入 PRB 声明分层",
+    "anchor3_lookup_vs_adopt": "真空缺：speculative_execution_gate 是预执行确认门非 touch/ref_cnt；no_replay_recovery 仅抽象相似→新建 PRB",
+    "anchor4_free_vs_evict": "真空缺：governance_compaction G4/ memory_lifecycle 语义相反对象无引用计数→并入 PRB",
+    "anchor5_zero_copy_blocktable": "真空缺但范畴边界：unified_mem_fallback 明确零拷贝不在范围；只沉淀声明自洽不承诺真有PagedAttention→并入 PRB",
+    "anchor6_swa_boundary": "真空缺：speculative_execution_gate '投机'是overlay预执行非hidden state恢复；滑动窗口/从后向前恢复点零命中→并入 PRB",
+    "anchor7_linear_snapshot": "部分重叠截断面不同：no_replay_recovery/memory_snapshot_integrity/evolvable_keyframe 已覆盖快照续跑声明层；S_t=Update 递推与状态大小不随上下文增长未覆盖→文档沉淀不单建",
+    "anchor8_mixed_coordinator": "真空缺：responsibility_diffusion '协调者'是多agent安全规格非多组注意力恢复约束；取各组上限最小值不够/缩短候选复查/回退128 零命中→新建 MARC",
+    "anchor9_scope_honesty": "已完整覆盖不重建：claim_rigor_probe SCOPE_EXTRAPOLATED / claim_wording_ladder / capability_release_gate / compat_scope_honesty",
+    "anchor10_gpt6_polish": "非机制self-reported按KB-RSI07折扣不采信不建设"
+  },
+  "baseline_locked": {
+    "ledger_lines": 2460,
+    "first2400_sha256": "b7a34ffd95bb",
+    "four_anchors": ["2cd9fdbe", "46a99d2c", "fadd8e7b", "38de9b64"],
+    "lazy": 279,
+    "blindspot": [98, 98, 98],
+    "selfcheck": [100, 6, 0],
+    "collected": 7091,
+    "prereg_integrity": [101, 101, 0],
+    "manifest": {"file_count": 3191, "canonical_digest_prefix": "d2b4aed8ecb7"}
+  },
+  "new_modules_must_be_absent_at_lock": [
+    "svagent/prefix_chain_identity.py",
+    "svagent/prefix_recovery_boundary.py",
+    "svagent/mixed_attention_recovery_coordinator.py"
+  ],
+  "new_probes": [
+    {
+      "file": "svagent/prefix_chain_identity.py",
+      "abbr": "PCI",
+      "anchors": [1],
+      "checks": [
+        "check_chain_dependency: H_i 须依赖父hash H_{i-1}+当前token tuple+extra 多因子；仅token无父hash或仅父hash无token均拦截",
+        "check_fork_separation: 父hash分叉后子块hash必不同；分叉却同hash拦截",
+        "check_initial_parent: 首块用初始化父hash H_start，非普通token、不假定跨进程相同；假定跨进程相同拦截",
+        "check_extra_identity: extra 含 LoRA/多模态标识等影响缓存身份信息；忽略extra拦截"
+      ],
+      "boundary": "只读声明自洽，不承诺真有 vLLM/hash 引擎在跑；存在≠有效性 KB-META01/KB-RSI07"
+    },
+    {
+      "file": "svagent/prefix_recovery_boundary.py",
+      "abbr": "PRB",
+      "anchors": [2, 3, 4, 5, 6],
+      "checks": [
+        "check_three_layer: BlockPool公共物理资源 / 请求manager占用 / block table逻辑→物理 三职责须分离；混到一处拦截",
+        "check_contiguous_prefix: 停止查找因恢复需从头连续可用前缀，不得宣称'后续hash必不存在'；误判拦截",
+        "check_touch_adopt: 命中查询与正式占用两时刻分离，ref_cnt=0先移空闲队列再+1，刚命中块不得被后续分配当牺牲块；合一拦截",
+        "check_free_vs_evict: ref_cnt=0只可回收≠删除内容/hash索引，重分配才移除；free=evict 拦截",
+        "check_zero_copy_blocktable: 命中后不拷贝不拼连续tensor，经block table读；范畴声明自洽不承诺真引擎",
+        "check_swa_window: SWA只恢复覆盖窗口的连续后缀，从后向前找恢复点，不要求第0块连续，两块不连续不足；按full从头要求拦截",
+        "check_hidden_state: 投机解码需恢复hidden states，命中末尾时须额外回退/重算一块；忽略拦截"
+      ],
+      "boundary": "只读声明自洽，不承诺真有 PagedAttention/推理引擎在跑"
+    },
+    {
+      "file": "svagent/mixed_attention_recovery_coordinator.py",
+      "abbr": "MARC",
+      "anchors": [8],
+      "checks": [
+        "check_no_min_upper: 不得取各组恢复上限最小值即当共同恢复点；取min即止拦截",
+        "check_constraint_union: 须综合 full连续前缀/SWA恢复点窗口/linear状态快照 各组约束定共同恢复点；单组定夺拦截",
+        "check_recheck_after_shorten: 缩短候选前缀后须重新检查各组是否满足；不复查拦截",
+        "check_fallback_point: 允许回退到所有组都能恢复的点(如128)，不虚报更高恢复点；虚报拦截"
+      ],
+      "boundary": "只读声明自洽，不承诺真有混合attention引擎在跑"
+    }
+  ],
+  "discipline": "三探针均受控枚举 mode + 真 bool，字面串/整数伪装→INVALID_INPUT，中文锚点集中 _A，blocked_at 短路，六字段固定，flag *_PROBE_SCORED 不自封 GREEN，不注册 _LAZY，不定义 live_regression(用 live_shots)，盲区计数不变。终局裁定权在用户。",
+  "boundary_global": "只借结构纪律；不承诺真有 vLLM/KV cache/推理引擎在跑(存在≠有效性 KB-META01/KB-RSI07)；不安装不执行外部代码；self-reported 不采信不映射判定；未改权威口径/门禁/判定；四锚点全等；推送留裁定。"
+}
