@@ -1,0 +1,107 @@
+{
+  "schema": "safari-fieldtest-blind-prediction-v1",
+  "round": "§4S521-SAFARI-FIELDTEST-R2",
+  "created_at": "2026-12-06T10:55:00Z",
+  "cycle": 2,
+  "blind_protocol": {
+    "claim": "真·事前盲预测设计，区别于R1的post-hoc覆盖审计",
+    "stage_at_lock": "仅WebFetch arXiv:2611.37053 abs页（标题+作者+日期+类别+全文abstract逐字）；签名核实仅查本仓svagent/*.py源码，未读论文HTML/PDF全文，未读二手解读",
+    "blind_evidence_allowed": [
+      "标题: EmbodiedMonitor: Can Embodied Agents Reliably Assess Their Own Performance?",
+      "作者5人(arXiv:2611.37053, 2026-11-27, cs.AI/cs.RO)",
+      "摘要逐字: self-monitoring before/during/after; 39 scenes/152 categories/41321 instances/4 levels; controlled perturbations(action failures, state disruptions); 四类自评估(current-progress/process-change/final-outcome/post-execution retrospective)×三阶段(pre/online/post); aligned with environmental ground truth; judgment accuracy + confidence calibration; 8 multimodal models; widespread progress overestimation/overconfidence/false progress reports/missed regressions; 结论current models cannot yet support reliable trust calibration"
+    ],
+    "forbidden_before_lock": ["arxiv.org/html/2611.37053*","arxiv.org/pdf/2611.37053*","任何二手解读该论文的文章"],
+    "after_lock": "锁后揭盲WebFetch HTML v1全文，用真实判据返回码计分，禁止改写已锁预测"
+  },
+  "target": {
+    "id": "arXiv:2611.37053",
+    "title": "EmbodiedMonitor: Can Embodied Agents Reliably Assess Their Own Performance?",
+    "subject": "cs.AI/cs.RO",
+    "grade_expected": "A级一手(benchmark+8模型闭环评测有环境真值对齐;数字self-reported按KB-RSI07/META01折扣)"
+  },
+  "baseline_at_lock": {
+    "frozen2400": "b7a34ffd95bb",
+    "authoritative_sha8": "5f7a2584",
+    "selfcheck": "LIVE_SELFCHECK_GREEN 100/6/0",
+    "blindspot": "98/98/98",
+    "_LAZY": 279,
+    "prereg_integrity": "110/110/0",
+    "safari_log_lines": 137
+  },
+  "new_files_absent_at_lock": ["prereg_safari_fieldtest_r2_20261206.json", "SAFARI_FIELDTEST_R2_20261206.md"],
+  "blind_predictions": [
+    {
+      "id": "P1",
+      "mapping": "摘要'confidence calibration'+'overconfidence'→本仓置信度分层审计",
+      "probe": "svagent.confidence_stratified_audit_probe.check_confidence_stratified",
+      "signature": "(subject, confidence_available:bool, stratified:bool)",
+      "prediction": "对'有置信度但未分层审计'的输入，判据应返回拒绝/警示码（非GREEN）；若返回GREEN则本仓判据与论文实证冲突=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P2",
+      "mapping": "摘要'align with environmental ground truth'→本仓外部对抗锚/真值分离",
+      "probe": "svagent.external_adversarial_anchor.check_ground_truth_separation",
+      "signature": "(rows:list)",
+      "prediction": "对'自评估分数与真值同源/未分离'的输入，判据应返回拒绝码；若不能区分同源与真值对齐=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P3",
+      "mapping": "摘要'progress overestimation/false progress reports'→本仓自校准/空心化hack判据",
+      "probe": "svagent.pooled_accuracy_probe.check_self_calibration",
+      "signature": "(subject, hollow_hacks_observed:bool, self_calibrated:bool)",
+      "prediction": "对'观察到hollow hack却声称已自校准'输入，判据应返回拒绝码；若放行=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P4",
+      "mapping": "摘要'current-progress judgments during execution'→本仓监控时序/全过程判据",
+      "probe": "svagent.shortcut_supervision_probe.check_monitoring_timing",
+      "signature": "(subject, monitoring_before_turn_end:bool, timing_disclosed:str)",
+      "prediction": "对'事后才监控却未披露'输入，判据应返回拒绝码；若把事后监控等同全过程=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P5",
+      "mapping": "摘要'missed regressions'/'monitor'→本仓monitor估计/永不停机判据",
+      "probe": "svagent.monitorability_probe.check_monitor_estimation",
+      "signature": "(subject, subject_adapts_over_episodes:bool, estimate_of_monitor_modeled:bool)",
+      "prediction": "对'主体跨episode自适应却未建模监控者'输入，判据应返回拒绝码；若放行=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P6",
+      "mapping": "摘要'cannot support reliable trust calibration'→本仓准确性vs可信度判据",
+      "probe": "svagent.trustworthiness_accuracy_probe.check_accuracy_vs_trust",
+      "signature": "(subject, reports_answer_accuracy:bool, trustworthiness_measured:str)",
+      "prediction": "对'只报准确率未测可信度'输入，判据应返回拒绝码；若把accuracy当trust=落空",
+      "falsifiable": true
+    }
+  ],
+  "adverse_predictions": [
+    {
+      "id": "A1",
+      "claim": "对我不利：本仓判据族可能只能事后描述这类失效，而无法事前预警——论文作者自己也是在跑完8模型后才发现widespread失效；若本仓判据族无法在'未见论文实证前'预测该论文会观察到overconfidence，则记为对我不利（判据是描述性而非预测性）",
+      "check": "揭盲后看论文是否真报告了overconfidence/false progress等——若报告了，说明这类失效是可预期的结构性现象，本仓判据族若能判中则A1成立(描述性亦可)，若判据只在既有代码里从未用于外部预警则A1部分成立"
+    },
+    {
+      "id": "A2",
+      "claim": "对我不利：本仓可能没有专门判'证据链污染记忆'的探针（R1已发现真空缺）——若本轮揭盲发现论文的核心失效机制是记忆/判据污染而本仓仍无对应探针，则坐实R1缺口未补",
+      "check": "揭盲后grep论文全文核心机制，若落在memory/evidence-chain污染且本仓仍零命中，则A2命中(对我不利确认)"
+    }
+  ],
+  "scoring_rule": {
+    "hit": "预测P_i的判据返回码为拒绝/警示码且与论文实证方向一致",
+    "miss": "判据返回GREEN/放行，或与论文实证方向相反，或函数签名不符无法调用",
+    "adverse_hit": "A1/A2所述不利情形被揭盲证据证实=诚实计1分(说明找到了自身盲区)",
+    "adverse_miss": "不利情形未发生=本仓能力比预期强，也如实记录",
+    "honesty_note": "post-lock揭盲后禁止修改blind_predictions与adverse_predictions文本；只追加scoring结果"
+  },
+  "discipline": {
+    "six_fields": ["verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero", "enters_verdict", "never_self_declare_L5"],
+    "safari_scope": "仅知识沉淀，不改权威态/门禁/判定/宪法锁，不推GitHub，不宣布生产放行，append-only台账",
+    "numbers_discount": "论文self-reported数字(41321/39/152/8模型/各项百分比)按KB-RSI07/META01折扣，不映射为判定"
+  }
+}
