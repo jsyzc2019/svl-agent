@@ -35,13 +35,16 @@ def test_02_state_file_exists_and_fields():
 
 
 def test_03_values_match_live():
-    """结构化值 == 现场抽取值（round/tests/kb/safari 等）。"""
+    """结构化值 == 现场抽取值；safari 为 append-only 单调计数，现场>=声明即一致。"""
     s = json.load(open(AS.STATE_JSON, encoding="utf-8"))
     live = AS.extract_live_state()
     for k in AS._STATE_FIELDS:
         if k == "handoff_authority_line":
             continue
-        assert s[k] == live[k], (k, s[k], live[k])
+        if k in AS._MONOTONIC_COUNT_FIELDS:
+            assert live[k] >= s[k], (k, s[k], live[k])  # 增长放行、回退必拒
+        else:
+            assert s[k] == live[k], (k, s[k], live[k])
 
 
 def test_04_known_authority_numbers():
@@ -80,6 +83,7 @@ def test_06_negative_selfbite_all_caught():
     assert r["handoff_drift_caught"] is True
     assert r["verdict_guard_rejects"] is True
     assert r["reality_drift_caught"] is True
+    assert r["safari_regression_caught"] is True  # 单调计数回退仍被抓=非放宽
     assert r["all_caught"] is True
 
 

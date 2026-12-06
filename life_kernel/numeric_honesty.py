@@ -110,7 +110,18 @@ def check_handoff(handoff_text: str, truth: Dict[str, Any]) -> Dict[str, Any]:
             failed.append(field)
 
     cmp("kb_count", int(parsed["kb"]) if parsed["kb"] else None, truth["kb_count"])
-    cmp("safari_rounds", int(parsed["rounds"]) if parsed["rounds"] else None, truth["safari_rounds"])
+    # Safari 台账是 append-only 活动计数（非判定口径）：声明值 <= 现场值属预期增长，
+    # 放行；声明值 > 现场值才是账本缩水/篡改，判失败。判据不放宽。
+    declared_rounds = int(parsed["rounds"]) if parsed["rounds"] else None
+    actual_rounds = truth["safari_rounds"]
+    if declared_rounds is None or not isinstance(actual_rounds, int):
+        checks["safari_rounds"] = False
+        failed.append("safari_rounds")
+    elif declared_rounds <= actual_rounds:
+        checks["safari_rounds"] = True
+    else:
+        checks["safari_rounds"] = False
+        failed.append("safari_rounds")
     cmp("constitution_prefix",
         parsed["constitution"].lower() if parsed["constitution"] else None,
         str(truth["constitution_prefix"]).lower())
@@ -152,6 +163,11 @@ def live_regression() -> Dict[str, bool]:
     bad_l3 = good.replace("l3=false", "l3=true")
     r["l3_tamper_caught"] = "l3_claimed" in check_handoff(bad_l3, truth)["failed"]
     r["missing_anchor_caught"] = (not check_handoff("无权威行", truth)["ok"])
+    # 单调计数语义自咬：声明>现场（账本缩水）必抓；声明<现场（增长）放行——证明非放宽
+    shrunk = good.replace("Safari 台账 **133** 轮", "Safari 台账 **134** 轮")
+    r["safari_regression_caught"] = ("safari_rounds" in check_handoff(shrunk, truth)["failed"])
+    grown = good.replace("Safari 台账 **133** 轮", "Safari 台账 **132** 轮")
+    r["safari_growth_allowed"] = (check_handoff(grown, truth)["ok"] is True)
     r["wiring_connected_true"] = wiring_self_check(["tests/test_numeric_honesty.py::t"])
     r["wiring_disconnected_false"] = (not wiring_self_check(["tests/test_unrelated.py::t"]))
     # 历史快照行不得干扰：把旧值 466 塞进另一行，权威行仍正确 → PASS

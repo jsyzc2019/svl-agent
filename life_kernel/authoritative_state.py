@@ -39,6 +39,13 @@ LIVE_SNAPSHOT_SCHEMA = "live-state-snapshot/v1"
 KNOWN_RESULT_SHA = "0f3ccb1349bd75db"
 KNOWN_CONST_SHA_PREFIX = "fe56291b"
 
+# 单调增长的活动计数（append-only 台账行数）：不是判定口径，而是运行活动量。
+# 语义：live >= declared 属自然增长（允许）；live < declared 才是回退/篡改（判 DRIFT）。
+# 依据：safari_log.jsonl 是 append-only 账本，行数只增不减是本仓硬约束；快照冻结的
+# 136（§4S3 落档真值）与现场 139（三轮 Safari 试水 append）之差属预期增长，非口径失配。
+# 真正的判定口径（verdict/kb/l3/absolute/constitution/round/tests）仍严格相等比对。
+_MONOTONIC_COUNT_FIELDS = {"safari_rounds"}
+
 
 def _sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
@@ -245,9 +252,23 @@ def check(path=None, handoff_path=None, reality_readme_path=None,
 
     # C1/C2 结构化 vs 现场源
     drifts = []
+    growth = []  # 单调计数的良性增长，单独报告不判失败（透明）
     for k in _STATE_FIELDS:
         if k == "handoff_authority_line":
             continue  # 行号允许漂移
+        if k in _MONOTONIC_COUNT_FIELDS:
+            declared, current = state.get(k), live.get(k)
+            both_int = isinstance(declared, int) and isinstance(current, int)
+            if both_int and current > declared:
+                growth.append({"field": k, "declared": declared, "live": current,
+                               "delta": current - declared})
+                continue  # 只增不减是 append-only 账本不变量，增长不判漂移
+            if both_int and current == declared:
+                continue
+            # 回退 / 非整数 / 缺字段 → 真漂移，判据不放宽
+            drifts.append({"field": k, "state": declared, "live": current,
+                           "reason": "monotonic_count_regression_or_invalid"})
+            continue
         if state.get(k) != live.get(k):
             drifts.append({"field": k, "state": state.get(k), "live": live.get(k)})
 
@@ -288,7 +309,8 @@ def check(path=None, handoff_path=None, reality_readme_path=None,
     return {"ok": ok, "verdict": verdict, "sha256_ok": sha_ok,
             "drifts": drifts, "handoff_drifts": handoff_drifts,
             "reality_drifts": reality_drifts, "reality_ok": reality_ok,
-            "reality": reality, "fields_checked": len(_STATE_FIELDS) - 1}
+            "reality": reality, "growth": growth,
+            "fields_checked": len(_STATE_FIELDS) - 1}
 
 
 def negative_selfbite(tmpdir):
@@ -371,10 +393,25 @@ def negative_selfbite(tmpdir):
         any(d.get("field") == "tests_passed" and d.get("reality") == 5555
             for d in r5["reality_drifts"]))
 
+    # 注入⑥（单调计数语义）：声明值 > 现场（append-only 账本缩水=回退）→ 必须 DRIFT。
+    # 这是"增长语义不是放宽判据"的实证：良性增长放行，回退仍被抓。
+    bad6 = dict(good)
+    live_rounds = extract_live_state()["safari_rounds"]
+    bad6["safari_rounds"] = live_rounds + 100  # 声明高于现场 → 回退
+    bad6["sha256"] = _logical_sha(bad6)
+    p6 = os.path.join(tmpdir, "safari_regression.json")
+    with open(p6, "w", encoding="utf-8") as f:
+        json.dump(bad6, f, ensure_ascii=False, sort_keys=True)
+    r6 = check(path=p6)
+    results["safari_regression_caught"] = (
+        r6["verdict"] == "DRIFT" and
+        any(d.get("field") == "safari_rounds" for d in r6["drifts"]))
+
     results["all_caught"] = all([results["baseline_consistent"], results["drift_kb_caught"],
                                  results["handoff_drift_caught"], results["verdict_guard_rejects"],
                                  results["reality_drift_caught"],
-                                 results["machine_snapshot_drift_caught"]])
+                                 results["machine_snapshot_drift_caught"],
+                                 results["safari_regression_caught"]])
     return results
 
 

@@ -271,7 +271,9 @@ def test_selfcheck_blindspot_prereg_integrity_unchanged():
     assert (b.defined_count, b.registered_count, b.covered_count) == (98, 98, 98)
     assert len(getattr(svagent, "_LAZY", [])) == 279
     pi = importlib.import_module("svagent.prereg_integrity").check_prereg_integrity()
-    assert (pi.total, pi.ok, pi.drift) == (109, 109, 0)
+    # 本测试写于 SkillMaster 轮（当时 109）；其后每轮精研 prereg +1，
+    # 故锁不变量 drift==0 / ok==total / total>=109，而非会随轮次漂移的精确值。
+    assert pi.drift == 0 and pi.ok == pi.total and pi.total >= 109
 
 
 def test_manifest_verify_ok():
