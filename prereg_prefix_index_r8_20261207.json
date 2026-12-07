@@ -1,0 +1,47 @@
+{
+  "schema": "safari_fieldtest_prereg_v1",
+  "round": "R8-FOLLOWUP",
+  "created_at": "2026-12-07T10:34:00Z",
+  "kernel_version": "7.5.0",
+  "mission": "推进R8发现:把'返回码前缀→模块'检索索引落地成一个真实可查的只读器官,解决R6 A2/R8反复暴露的'判据检索缺失'。R8实测218前缀中208(95.4%)唯一指向单模块,证明前缀是有效检索键;已有PDG只判'检索契约是否存在'(元判据),没有真正的实体索引器官。本轮新增prefix_index_gate:真实从源码构建前缀→模块映射+查询+判索引契约。",
+  "strict_dedup": {
+    "pdg_existing": "probe_discovery_gate.py的4判据(category_indexed/best_match_reachable/signature_retrievable/miss_reported)判契约存在性,不构建/查询真实索引",
+    "global_search": "prefix_to_module/PREFIX_MODULE/code_prefix/返回码.*模块 全局零命中;tools/下零命中",
+    "conclusion": "真空缺,非重复造轮子"
+  },
+  "r8_evidence": {
+    "check_functions": 1255,
+    "modules": 262,
+    "prefix_kinds": 218,
+    "unique_prefix_to_single_module": 208,
+    "unique_ratio": 0.954,
+    "cross_module_shared": 10,
+    "param_pattern": "零参382(30.4%)+双bool758(60.4%)=90.8%;参数结构无法区分判据,前缀才是检索键"
+  },
+  "design": {
+    "module": "svagent/prefix_index_gate.py",
+    "real_index": "build_prefix_index():用ast+regex从svagent/*.py真实构建{prefix: [modules]}映射,幂等,返回不可变快照;resolve_prefix(prefix):查询唯一模块或返回歧义/未命中码",
+    "criteria": [
+      {"fn": "check_index_built", "contract": "索引已从真实源码构建(非空/幂等/前缀数达阈值)才放行,否则INDEX_NOT_BUILT"},
+      {"fn": "check_prefix_resolves", "contract": "给定前缀能唯一解析到单模块才放行;跨模块共享须显式歧义码PREFIX_AMBIGUOUS,未命中PREFIX_UNRESOLVED"},
+      {"fn": "check_ambiguity_disclosed", "contract": "跨模块共享前缀须披露共享模块数,隐藏共享→AMBIGUITY_HIDDEN"},
+      {"fn": "check_miss_reported", "contract": "查不到的前缀须显式未命中码,静默回退通用匹配→MISS_SILENT_FALLBACK"}
+    ],
+    "discipline": "受控枚举mode+真bool,字面串/整数伪装→PIG.INVALID_INPUT;blocked_at短路;flag PIG_PROBE_SCORED不自封GREEN;六字段固定边界;不注册进_LAZY;用live_shots;既有判据(含check_heldout_plus_attribution(False,False)→GOOD盲区)一字不改"
+  },
+  "blind_predictions": [
+    {"id":"P1","claim":"真实索引构建成功:前缀数≥200、唯一映射占比≥0.90(与R8实测218/95.4%一致)","if_true":"R8发现可被代码复现,不是一次性统计"},
+    {"id":"P2","claim":"resolve_prefix对唯一前缀返回唯一模块、对10个跨模块前缀返回歧义码、对虚构前缀返回未命中码,三态可分","if_true":"索引是可查实体,不是声明"},
+    {"id":"P3","claim":"新增器官不改变任何既有不变量:冻结哈希b7a34ffd95bb/权威态5f7a2584/自检GREEN/盲区98/98/98/_LAZY279全部不变","if_true":"符合只增不改铁律"}
+  ],
+  "adverse_predictions": [
+    {"id":"A1","claim":"真实索引是静态AST提取,源码变更后需重建;若某人缓存旧索引,检索结果会过时——器官本身无法保证索引新鲜度,只能声明构建时点","if_true":"索引是辅助检索工具,不是权威真相源"},
+    {"id":"A2","claim":"即便有索引,'找到最对口判据'仍需人判断语义是否真对口(95.4%唯一只是模块映射唯一,不代表判据命题唯一);检索效率提升≠判定正确性提升","if_true":"本器官解决R6 A2的检索效率,不解决判定能力"}
+  ],
+  "acceptance": {
+    "selfcheck": "PIG selfcheck全绿(每个判据clean+各降级码+字面串/整数INVALID+blocked_at+六字段+不自封)",
+    "tests": "tests/test_prefix_index_gate_20261207.py 专项全绿;全量pytest无新增失败",
+    "report": "SAFARI_PREFIX_INDEX_R8_20261207.md",
+    "no_modification": "不改权威态/门禁/判定/宪法/冻结哈希;既有判据一字不改;不推GitHub(留用户裁定)"
+  }
+}

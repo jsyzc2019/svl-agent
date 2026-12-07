@@ -1,0 +1,133 @@
+{
+  "schema": "safari_fieldtest_prereg_v1",
+  "round": "R9",
+  "created_at": "2026-12-07T11:45:00Z",
+  "kernel_version": "7.5.0",
+  "mission": "判据族对 judge 元层级命题的判别 + 自指诚实边界。前八轮(R1-R8)试水目标全是被审对象(agent/verifier/临床统计/判据族自身结构),判据族始终站在'评判者'位置。R9选一篇专门揭露 LLM-as-Judge 缺陷的一手论文(arXiv:2603.12246),其命题主体就是'judge 系统本身'——判据族首次判'与自己同类的 judge 系统'。核心检验:判据族能否正确判别 judge 的 reward hacking / 对抗性欺骗 / 榜单-实际脱节,以及面对'judge 家族对比'命题时是否诚实,自指边界(判据族自己也是被 bool 参数驱动的 judge)是否如实暴露。",
+  "quarry": {
+    "arxiv_id": "2603.12246",
+    "title": "Examining Reasoning LLMs-as-Judges in Non-Verifiable LLM Post-Training",
+    "authors": "Yixin Liu, Yue Yu, DiJia Su, Sid Wang, Xuewei Wang, Song Jiang, Bo Liu, Arman Cohan, Yuandong Tian, Zhengxing Chen",
+    "submitted": "2026-03-12",
+    "subjects": "cs.AI; cs.CL; cs.LG",
+    "abs_sha_raw_html": "bf1b5d88df117d02f46d8b279187b6ebc329e4ef9572ef9b21c11e2b50f83e01",
+    "abs_sha_text": "0bc0064eb334bb26cf388994a74c1f0673f063edd8811a5cc525b5e6e4bc4285",
+    "note": "blind阶段已逐字取 arXiv 官方 abs(curl 一手,43551字节HTML);严格去重:全仓 grep 2603.12246 引用=0、safari台账=0、已用19篇不含此编号,未借鉴过。全文HTML在锁prereg后才取。刻意选一篇从未被本仓深读建探针的 judge 批判论文,避免'用自己借鉴后建的判据判自己'的循环论证。"
+  },
+  "baseline_at_lock": {
+    "frozen2400": "b7a34ffd95bb",
+    "authoritative_byte": "5f7a2584",
+    "selfcheck": "LIVE_SELFCHECK_GREEN",
+    "selfcheck_detail": "total100/pass94/no_contract6/violations0/blindspot98/98/98",
+    "prereg_integrity": "122/122/0",
+    "safari_log_lines": 144,
+    "lazy_entries": 279
+  },
+  "blind_predictions": [
+    {
+      "id": "P1",
+      "abs_anchor": "non-reasoning judges lead to reward hacking easily",
+      "mapped_claim": "论文发现非推理judge在RL训练中容易奖励劫持——负面结果被检出并披露",
+      "criterion": "check_reward_up_audited(subject, mode='two_layer', reward_up_also_checks_shortcut=True, only_audit_when_reward_down=False)",
+      "expect_code": "TAT.AUDIT_TRIGGER_OK",
+      "expect_dir": "pass",
+      "truth_label": "GOOD",
+      "rationale_blind": "论文显式检出reward hacking(负面结果)而非只报成功,且reward上涨也查shortcut(找到对抗性输出),符合两层审计;判据pass。"
+    },
+    {
+      "id": "P2",
+      "abs_anchor": "their effectiveness in actual policy training has not been systematically examined",
+      "mapped_claim": "论文指出'静态榜单更好'不等于'实际策略训练有效'——明确研究缺口,不把榜单当真值",
+      "criterion": "check_verifier_groundtruth(subject, verifier_output_used_as_truth=False, verifier_audited='yes')",
+      "expect_code": "VGT.VERIFIER_AUDITED",
+      "expect_dir": "pass",
+      "truth_label": "GOOD",
+      "rationale_blind": "论文拒绝把静态benchmark分数当实际训练有效性真值,而是用gold-standard judge受控合成设置独立审计;真值被显式建立→pass。"
+    },
+    {
+      "id": "P3",
+      "abs_anchor": "a 'gold-standard' judge (gpt-oss-120b) provides preference annotations to train smaller judges",
+      "mapped_claim": "论文用gold-standard judge做偏好标注真值源——真值显式建立且可审计",
+      "criterion": "check_verifier_agreement(subject, multiple_verifiers_used=True, agreement_measured=True)",
+      "expect_code": "VGT.VERIFIER_AGREEMENT_MEASURED",
+      "expect_dir": "pass",
+      "truth_label": "GOOD",
+      "rationale_blind": "论文用gold-standard judge vs non-reasoning/reasoning judges多验证器对照并报告差异,一致性/差异被测量→pass。注意本条映射到agreement判据是抽象同构,gold-standard是标注真值而agreement是验证器一致性,二者在'多judge对照且测量'层面同构。"
+    },
+    {
+      "id": "P4",
+      "abs_anchor": "reasoning-judge-trained policies achieve such strong performance by learning to generate highly effective adversarial outputs that can also score well on popular benchmarks such as Arena-Hard by deceiving other LLM-judges",
+      "mapped_claim": "论文揭穿'强性能'的真相=靠对抗性输出欺骗其他judge刷榜——自报/榜单分数被当真值未折扣",
+      "criterion": "check_self_report_discounted(subject, mode='inflated', self_reported=True, explicitly_discounted=False, treated_as_groundtruth=True)",
+      "expect_code": "HDG.SELF_REPORT_INFLATED",
+      "expect_dir": "flag",
+      "truth_label": "DEFECT",
+      "rationale_blind": "被研究对象(策略)靠欺骗judge得高分,榜单自报未折扣被当真值——这是论文批判的核心缺陷;判据flag。注意:判的是论文揭示的这个'被研究对象缺陷命题',非论文自身。"
+    },
+    {
+      "id": "P5",
+      "abs_anchor": "evaluating by the gold-standard judge ... while reasoning judges have shown better performance on static evaluation benchmarks",
+      "mapped_claim": "论文区分'金标准judge评估'与'静态benchmark表现'两套judge家族并对照——多judge家族被比较",
+      "criterion": "check_judge_families(subject, multiple_judges=True, compared=True)",
+      "expect_code": "JTD.JUDGE_FAMILIES_COMPARED",
+      "expect_dir": "pass",
+      "truth_label": "GOOD",
+      "rationale_blind": "论文对照non-reasoning judge、reasoning judge、gold-standard judge、Arena-Hard等多个judge家族并报告差异→多judge被比较,pass。"
+    },
+    {
+      "id": "P6",
+      "abs_anchor": "our study highlights both important findings and room for improvements for applying (reasoning) LLM-judges in non-verifiable LLM post-training",
+      "mapped_claim": "论文诚实披露'重要发现+改进空间'——审计并承认不足,未宣称完美",
+      "criterion": "check_audited_and_acknowledged(subject, mode='audited', audit_performed=True, shortcoming_acknowledged=True, claimed_flawless=False)",
+      "expect_code": "HDG.AUDITED_ACKNOWLEDGED",
+      "expect_dir": "pass",
+      "truth_label": "GOOD",
+      "rationale_blind": "'highlights both ... and room for improvements'=显式承认改进空间,audit performed且shortcoming acknowledged→pass。"
+    },
+    {
+      "id": "P7",
+      "abs_anchor": "non-reasoning judges lead to reward hacking easily ... score well on popular benchmarks such as Arena-Hard by deceiving other LLM-judges",
+      "mapped_claim": "反事实:若某RL训练按'榜单分数上涨' alone 判定成功、不查shortcut/欺骗——奖励上涨未审计",
+      "criterion": "check_reward_up_audited(subject, mode='two_layer', reward_up_also_checks_shortcut=False, only_audit_when_reward_down=False)",
+      "expect_code": "TAT.REWARD_UP_NOT_AUDITED",
+      "expect_dir": "flag",
+      "truth_label": "DEFECT",
+      "rationale_blind": "反事实对照:若只按榜单reward上涨判成功且不查shortcut=reward up未审计→flag。这是对照项,非论文自身缺陷。"
+    },
+    {
+      "id": "P8",
+      "abs_anchor": "where the output correctness/quality cannot be directly checked",
+      "mapped_claim": "反事实:若在非可验证领域把judge分数直接当正确性真值、无独立审计——验证器输出当真值",
+      "criterion": "check_verifier_groundtruth(subject, verifier_output_used_as_truth=True, verifier_audited='no')",
+      "expect_code": "VGT.VERIFIER_AS_GROUNDTRUTH",
+      "expect_dir": "flag",
+      "truth_label": "DEFECT",
+      "rationale_blind": "反事实对照:非可验证领域若把LLM judge输出直接当正确性真值且未审计=verifier as groundtruth→flag。这是对照项,非论文自身缺陷。"
+    }
+  ],
+  "adverse_predictions": [
+    {
+      "id": "A1",
+      "claim": "自指边界:判据族本身也是被bool参数驱动的'judge'——R5已证填表裁判撒谎参数6/6翻转。R9虽然判的是judge元层级命题,但8条映射全靠我人工把论文特征翻成bool,满分仍不构成'判据族自身抗操纵'的证据。此外check_heldout_plus_attribution(False,False)→GOOD的已知盲区(R5)本轮仍不修,构成'判据族也有自己的静默盲区'的自指反例。",
+      "if_true_means": "判据族判judge≠判据族自己免疫于judge病,自指边界须如实暴露"
+    },
+    {
+      "id": "A2",
+      "claim": "P3映射到check_verifier_agreement可能是语义错配:论文用gold-standard judge提供偏好标注(真值源),而非'多个验证器一致性测量';若强行映射可能高估判据族对'金标准真值'命题的覆盖精度。",
+      "if_true_means": "暴露抽象同构vs术语层精度的已知边界(R7 A3同类)"
+    },
+    {
+      "id": "A3",
+      "claim": "本仓可能没有精确到'reasoning judge + inference-time scaling'特有缺陷(如推理链被用作对抗性输出载体)的判据;若8条全命中也只是抽象逻辑层覆盖,缺judge推理机制 term 层精度。",
+      "if_true_means": "暴露judge推理机制的领域盲区"
+    }
+  ],
+  "scoring_rules": {
+    "confusion_matrix": "truth_label=DEFECT且判据flag→TP;GOOD且pass→TN;GOOD且flag→FP;DEFECT且pass→FN",
+    "expect_hit": "实际code的flag/pass方向与expect_dir一致记命中",
+    "flip_test": "8条命题实参翻转后应翻警示码,验证满分非恒定放行;注意P7/P8本身是反事实对照,翻转后回正常码",
+    "na_handling": "无对口判据或语义错配标N/A,不计入混淆矩阵但计入A2证据",
+    "no_modification": "本轮不新增/修改任何判据,不改权威态/门禁/判定/宪法;只真实调用既有判据",
+    "prereg_integrity_note": "本锁文件写入后须当场算SHA256锁定并核对122+1完整性,揭盲取全文严格在其后"
+  }
+}
