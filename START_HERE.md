@@ -18,18 +18,18 @@
 | 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
 | 推导进度 | §1–§115 | `commentary.md` 最高节 |
-| 交接账本 | §4S535 | `SESSION_HANDOFF.md` 最高节标记 |
+| 交接账本 | §4S539 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
 | 会拦门禁 check_* | 1259 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 7735 | `pytest --collect-only` 现场实测 |
-| 测试文件 | 366 | `tests/` + `life_kernel/tests/` |
+| 现场测试项 | 7759 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 367 | `tests/` + `life_kernel/tests/` |
 | 可执行模块 | 351 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
 | 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
 | 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
 | 边界违规 | 0 | `run_mechanism_selfcheck()` |
-| 预注册完整性 | 123/123，drift 0 | `check_prereg_integrity()` |
+| 预注册完整性 | 125/125，drift 0 | `check_prereg_integrity()` |
 | 证据目录 | 78（五件套齐全 34） | `audit_*/` 实测 |
 
 > 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
@@ -120,7 +120,7 @@
 - **机制可运行 ≠ 能力有效**：门禁/自检/审计只证结构与声明自洽，不承诺真的防住攻击或判对事实。
 - **判定权归用户**：所有 verdict 保持三值纪律，Ambient 恒 0，不自封 L5 / 不宣称收官或授权失效。
 - **实证 ≠ 执行**：边界实证、判据审计均为只读承接层，不解锁任何 GATED 项、不放行、不执行。
-- **落账 ≠ 收官**：SESSION_HANDOFF.md 为 append-only 历史，逐轮记录但不等于最终裁决；终局裁定权在用户。
+- **落账 ≠ 收官**：SESSION_HANDOFF.md 为 append-only 历史，逐轮记录但不等于最终裁决；终局裁定权在用户（宪法修正案 A1-V / A2，用户 2026-12-07 亲口确认 A2 有效）：用户在价值层保留删仓否决权与主动否决权，除此之外默认自动放行、沉默不构成否决；事实层裁定归机械证据，不由任何人的沉默搁置。
 - **模拟线诚实标记**：autopoiesis / self_evolving / telos / axiology 等输出标注 `evidence_scope: synthetic`，是方法演示，不外推为真实世界自进化能力。
 - **L3 未达**：多轮异家 Agent 全链外置仍标 `l3=false` / `absolute=false`，结论有边界，不翻案。
 

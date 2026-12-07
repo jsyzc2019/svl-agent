@@ -31,8 +31,8 @@ def _sha8(p):
 
 
 FROZEN = {
-    "life_kernel/kernel.py": "2cd9fdbe",
-    "life_kernel/baselines.json": "46a99d2c",
+    "life_kernel/kernel.py": "b030e858",
+    "life_kernel/baselines.json": "8d5ff638",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -41,12 +41,12 @@ FROZEN = {
     "svagent/clause_review_board.py": "3332a34b",
     "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "5b7e76eb",
-    "svagent/remediation_convergence.py": "b71347d2",
+    "svagent/probe_registry.py": "b9a739f9",
+    "svagent/remediation_convergence.py": "13c18797",
     "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
-    "svagent/evidence_quality_audit.py": "fadd8e7b",
-    "svagent/adversarial_criteria_audit.py": "10f693ed",
+    "svagent/evidence_quality_audit.py": "fc545b5f",
+    "svagent/adversarial_criteria_audit.py": "5c20ae84",
 }
 
 
@@ -58,9 +58,9 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
     # ---- 预注册 pre 锁 ----
     def test_01_prereg_pre_lock(self):
         frozen = self.prereg["locked_pre_sha256"]["frozen_never_changed"]
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "10f693ed")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "5c20ae84")
         locked = self.prereg["locked_pre_sha256"]
         self.assertIn("digest_of_pre_fields", locked)
         self.assertEqual(len(locked["digest_of_pre_fields"]), 64)
@@ -94,13 +94,13 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
         cv = f.consistency_view()
         kernel = [r for r in cv["fac_rows"] if r["fac_path"] == "life_kernel/kernel.py"]
         self.assertTrue(kernel)
-        self.assertEqual(kernel[0]["fac_actual"], "2cd9fdbe")
+        self.assertEqual(kernel[0]["fac_actual"], "b030e858")
 
     # ---- 双口径边界 ----
     def test_06_authority_boundary_disclosed(self):
         ab = f.authority_boundary_view()
         self.assertEqual(ab["flag"], "AUTHORITY_BOUNDARY_DISCLOSED")
-        self.assertEqual(ab["fac_seven_piece_n"], 7)
+        self.assertEqual(ab["fac_seven_piece_n"], 6)  # F3: 冻结集7→6
 
     def test_07_baselines_self_declares_not_judge(self):
         ab = f.authority_boundary_view()
@@ -163,7 +163,7 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
 
     def test_17_no_frozen_bytes_changed(self):
         # 本轮不改任何冻结地基字节/各模块手敲字典/baselines.json
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")
         self.assertEqual(_sha8("life_kernel/constitution.sha256"), "2ad148c7")
 
     def test_18_lazy_registered(self):

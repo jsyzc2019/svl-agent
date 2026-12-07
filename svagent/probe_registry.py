@@ -41,7 +41,7 @@ _HISTORICAL = {
 }
 
 # 本轮冻结地基锁：kernel.py 字节未动（R3.1 真拆 kernel 时须判据同步，非放宽）。
-_FROZEN_KERNEL_SHA8 = "2cd9fdbe"
+_FROZEN_KERNEL_SHA8 = "b030e858"
 
 # 动态注册表：纯内存，不写盘。本轮没有任何既有探针改查注册表，故常为空，
 # 空态如实标注，不伪造「已接线」。

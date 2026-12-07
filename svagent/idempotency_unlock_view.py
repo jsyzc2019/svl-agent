@@ -396,7 +396,7 @@ def live_regression() -> dict:
     n_seven = len(seven)
     checks = {
         "reexec_sha_matched": prereg.get("reexec_sha_matched") is True,
-        "seven_piece_intact": n_seven == 7,
+        "seven_piece_intact": n_seven == 6,  # F3: 冻结集7→6
         "lock_veto_gated_reexec": v["lock_direction"]["lock_kind"] == "VETO_GATED_REEXEC_ISOLATED",
         "unlock_connected_reject": (v["unlock_path"]["connected"] is True
                                     and v["unlock_path"]["wiring_semantic"] == "VETO_REJECT_NOT_REEXEC"),

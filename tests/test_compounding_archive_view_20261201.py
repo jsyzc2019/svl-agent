@@ -208,10 +208,10 @@ class TestCompoundingArchiveView(unittest.TestCase):
             self.assertEqual(v[k], expect)
 
     def test_21_frozen_core_bytes_unchanged(self):
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fadd8e7b")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "10f693ed")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fc545b5f")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "5c20ae84")
         self.assertEqual(_sha8("svagent/mechanism_selfcheck.py"), "38de9b64")
 
     # ---- 守恒（新增1入口：86→87 / 30→31 / 盲区85） ----

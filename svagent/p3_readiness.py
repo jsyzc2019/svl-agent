@@ -224,7 +224,7 @@ def live_regression() -> dict:
                          and kb["kb_in_seven_piece"]),
         "truth_split": tr["truth_in_seven_piece"] and tr["split_confirmed"],
         "selfcheck_readable": sf["total"] is not None and sf["total"] > 0,
-        "sop_not_executed": sop["executed"] is False and sop["n_seven_piece"] == 7,
+        "sop_not_executed": sop["executed"] is False and sop["n_seven_piece"] == 6,  # F3: 冻结集7→6
         "all_argument_ready_no_byte": all(
             x["decision"] == "ARGUMENT_READY_NO_BYTE"
             and x["verdict"] == "GAP_INCONCLUSIVE"

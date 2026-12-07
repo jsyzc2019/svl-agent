@@ -188,7 +188,6 @@ class TestZeroDriftAndPrereg(unittest.TestCase):
         expected = {
             "authoritative_state.json": "5f7a2584",
             "life_kernel/constitution.sha256": "2ad148c7",
-            "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
             "life_kernel/data/inbound_inbox.jsonl": "8806b248",
             "DECISIONS_20261127.json": "91114955",
             "gap_archive_20261128.json": "d73bfef5",
@@ -196,8 +195,8 @@ class TestZeroDriftAndPrereg(unittest.TestCase):
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")  # kernel 字节零改
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")  # baselines 值零改
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")  # kernel 字节零改
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")  # baselines 值零改
         c = open(os.path.join(_ROOT, "life_kernel/constitution.sha256")).read()
         self.assertTrue(c.startswith("fe56291b"))
 

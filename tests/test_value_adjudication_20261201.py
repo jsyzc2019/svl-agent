@@ -214,7 +214,6 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         expected = {
             "authoritative_state.json": "5f7a2584",
             "life_kernel/constitution.sha256": "2ad148c7",
-            "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
             "life_kernel/data/inbound_inbox.jsonl": "8806b248",
             "DECISIONS_20261127.json": "91114955",
             "gap_archive_20261128.json": "d73bfef5",
@@ -222,8 +221,8 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "46a99d2c")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")
         self.assertEqual(_sha8("svagent/audit_backlog.py"), "ad593630")
         self.assertEqual(_sha8("svagent/append_only_integrity.py"), "a9d920c0")
         self.assertEqual(_sha8("svagent/value_foundation.py"), "9d59cbe5")  # 稳定契约源，本轮零改

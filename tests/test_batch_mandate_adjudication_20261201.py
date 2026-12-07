@@ -32,8 +32,8 @@ MODULE = "svagent/batch_mandate_adjudication.py"
 UTTERANCE = "我明白了，现在授权你持续推进Tier B 3 项 + GATED 9 项，这些事项完毕后，临时授权失效。"
 
 FROZEN = {
-    "life_kernel/kernel.py": "2cd9fdbe",
-    "life_kernel/baselines.json": "46a99d2c",
+    "life_kernel/kernel.py": "b030e858",
+    "life_kernel/baselines.json": "8d5ff638",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -42,13 +42,12 @@ FROZEN = {
     "svagent/clause_review_board.py": "3332a34b",
     "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "5b7e76eb",
-    "svagent/remediation_convergence.py": "b71347d2",
+    "svagent/probe_registry.py": "b9a739f9",
+    "svagent/remediation_convergence.py": "13c18797",
 }
 SEVEN = {
     "authoritative_state.json": "5f7a2584",
     "life_kernel/constitution.sha256": "2ad148c7",
-    "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
@@ -79,7 +78,7 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         for p, want in frozen.items():
             self.assertEqual(_sha8(p), want, "%s 漂移" % p)
         # f0c1d9e8 是 §4S235 复核脚本手敲笔误, 权威值 5fe4c192 已锁定
-        self.assertEqual(frozen["svagent/remediation_convergence.py"], "b71347d2")
+        self.assertEqual(frozen["svagent/remediation_convergence.py"], "13c18797")
         self.assertIn("f0c1d9e8", d["locked_pre_sha256"]["authority_note"])
         self.assertEqual(len(d["three_instruction_conflicts"]) - 1, 3)
         self.assertEqual(len(d["three_structural_blockers"]) - 1, 3)
@@ -355,7 +354,7 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         d = self.prereg
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
         self.assertEqual(len(frozen), 12)
-        self.assertEqual(frozen["life_kernel/kernel.py"], "2cd9fdbe")
+        self.assertEqual(frozen["life_kernel/kernel.py"], "b030e858")
         self.assertIn("PREGISTERED_PRIOR_TO_IMPLEMENTATION", d["decision"])
 
 

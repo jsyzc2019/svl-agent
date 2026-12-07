@@ -235,9 +235,9 @@ def test_blindspot_and_selfcheck_unchanged():
 def test_frozen_anchors_unchanged():
     def sha8(p):
         return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()[:8]
-    assert sha8("life_kernel/kernel.py") == "2cd9fdbe"
-    assert sha8("life_kernel/baselines.json") == "46a99d2c"
-    assert sha8("svagent/evidence_quality_audit.py") == "fadd8e7b"
+    assert sha8("life_kernel/kernel.py") == "b030e858"
+    assert sha8("life_kernel/baselines.json") == "8d5ff638"
+    assert sha8("svagent/evidence_quality_audit.py") == "fc545b5f"
     assert sha8("svagent/mechanism_selfcheck.py") == "38de9b64"
 
 

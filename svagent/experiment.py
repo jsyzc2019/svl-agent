@@ -168,6 +168,7 @@ def constrained_rework_example() -> None:
 
 
 def main() -> None:
+    from .evidence_scope import emit; emit("experiment")
     print("=" * 78)
     print("实验 1：三种策略的人工负担（p_bad=0.25, q=0.70, r=0.25, c_a=10, c_r=1）")
     print("=" * 78)

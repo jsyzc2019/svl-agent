@@ -77,7 +77,7 @@ class TestP3ArgumentReady(unittest.TestCase):
         self.assertEqual(v["item_id"], "P3-4")
         self.assertEqual(v["decision"], "ARGUMENT_READY_NO_BYTE")
         self.assertFalse(v["executed"])
-        self.assertEqual(v["n_seven_piece"], 7)
+        self.assertEqual(v["n_seven_piece"], 6)  # F3: 冻结集7→6
         self.assertTrue(any("预注册" in x for x in v["steps"]))
 
     def test_06_all_boundary_fields(self):

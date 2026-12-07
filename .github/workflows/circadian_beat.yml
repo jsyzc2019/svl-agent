@@ -105,19 +105,17 @@ jobs:
         run: |
           git config user.name "life-kernel-base[bot]"
           git config user.email "life-kernel-base[bot]@users.noreply.github.com"
-          # §4S258 冻结七件套 + 非台账脏文件守护：runner 运行时内核 circadian_live 在
-          # DAY/议程相位会调 evolve() 追加写 heartbeat_log.jsonl（七件套之一,冻结 ea749f76）,
-          # 还会写 agenda_log.jsonl 等非本次待提交台账的文件。这些文件属冻结权威态/旁路台账,
-          # 禁止随心跳 commit;但留在工作区即成 unstaged change,使 git pull --rebase 报
-          # 'cannot pull with rebase: You have unstaged changes' 连续失败→台账写不回→心跳链停滞
-          # （2026-12-01 run 46596998773/46764048167/46765074440 三次实证）。
-          # 修复：只把下面白名单的 4 本台账 add+commit；commit 后、rebase 前将其它所有
-          # unstaged 改动 stash 掉（内核运行时写入,不属持久化台账,丢弃即冻结字节零漂移）。
-          # 内核/判定一律不动。
-          # 只暂存存在的台账：git add 对不存在的路径会整体失败（曾因无 pending 时
-          # takeover_exec_log 不存在导致三文件 add 全失败、|| true 掩盖=真实丢账 bug）。
-          # 逐文件存在性判断，逐个 add，避免一个缺失连累其余。
-          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl; do
+          # §4S258 冻结集 + 非台账脏文件守护（§4S540 F2/F3 再基线更新）：
+          # F3 用户裁定 heartbeat_log.jsonl 已移出冻结七件套（变为可持久写入的进化台账），
+          # F2 用户裁定自检通道解耦——内核 circadian_live 在 DAY/议程相位调 evolve() 写的
+          # heartbeat_log.jsonl 现在是应持久留存的真实心跳，加入白名单 add+commit，不再 stash 丢弃。
+          # 这消除了旧机制"内核自写→自检报 SEVEN_DRIFT→workflow 丢弃写入"的自伤误报循环：
+          # 119 次自检 56 次假报警的根因（心跳写入被反复 stash/drop）随之解除。
+          # 其余旁路台账（agenda_log.jsonl 等）仍不属本次持久化内容，commit 后 stash 丢弃以
+          # 保证 git pull --rebase 工作区干净（避免 cannot pull with rebase 卡死→心跳链停滞）。
+          # 内核/判定/冻结六件套一律不动。
+          # 只暂存存在的台账：git add 对不存在的路径会整体失败，故逐文件存在性判断逐个 add。
+          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl; do
             if [ -f "life_kernel/data/$f" ]; then
               git add -- "life_kernel/data/$f"
             fi
@@ -126,11 +124,11 @@ jobs:
             echo "No ledger changes to commit."
           else
             git commit -m "Base beat §4ba run ${GITHUB_RUN_ID}: external woken_by + real takeover execution receipt"
-            # §4S258: commit 已锁定 4 本白名单台账；此时工作区若仍有 unstaged 改动，
-            # 必是内核运行时写入的冻结七件套(heartbeat_log)/旁路台账(agenda_log 等)，
-            # 不属本次持久化内容。stash 掉使工作区干净，rebase 才能进行。
-            # --include-untracked 兼顾可能新增的旁路文件；rebase/push 后丢弃该 stash。
-            git stash push --include-untracked -m "§4S258 runtime-nonledger $(date -u +%Y%m%dT%H%M%SZ)" >/dev/null 2>&1 || true
+            # §4S540 F2: commit 已锁定 5 本白名单台账（含 heartbeat_log）；此时工作区若有
+            # unstaged 改动，必是内核运行时写入的旁路台账(agenda_log 等)，不属本次持久化内容。
+            # heartbeat_log 已在白名单内被提交，不再被 stash 丢弃（F2 自伤循环解除）。
+            # stash 掉其余旁路使工作区干净，rebase 才能进行；rebase/push 后丢弃该 stash。
+            git stash push --include-untracked -m "§4S540 runtime-nonledger $(date -u +%Y%m%dT%H%M%SZ)" >/dev/null 2>&1 || true
             echo "§4S258 stashed runtime non-ledger changes (if any) before rebase"
             # §4S211 B3：push 重试 + 吞错改显式失败。
             # 旧版 `git pull --rebase || true; git push` 吞掉 rebase 冲突，push 非快进被拒→
@@ -144,11 +142,11 @@ jobs:
               echo "push attempt $i failed, retrying in $((i*3))s"
               sleep $((i*3))
             done
-            # §4S258: 无论成败，丢弃 stash 里内核运行时写入的非台账改动（ephemeral runner 随即销毁）。
+            # §4S540: 无论成败，丢弃 stash 里内核运行时写入的非台账旁路改动（ephemeral runner 随即销毁）。
             git stash drop >/dev/null 2>&1 || true
             if [ "$ok" -ne 1 ]; then
               echo "PUSH_FAILED_AFTER_RETRIES: salvaging ledgers to job log"
-              for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl; do
+              for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl; do
                 if [ -f "life_kernel/data/$f" ]; then
                   echo "LEDGER_SALVAGE_$f=$(base64 -w0 "life_kernel/data/$f")"
                 fi

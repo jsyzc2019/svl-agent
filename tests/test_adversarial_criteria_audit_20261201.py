@@ -32,8 +32,8 @@ def _sha8(p):
 
 
 FROZEN = {
-    "life_kernel/kernel.py": "2cd9fdbe",
-    "life_kernel/baselines.json": "46a99d2c",
+    "life_kernel/kernel.py": "b030e858",
+    "life_kernel/baselines.json": "8d5ff638",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -42,11 +42,11 @@ FROZEN = {
     "svagent/clause_review_board.py": "3332a34b",
     "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "5b7e76eb",
-    "svagent/remediation_convergence.py": "b71347d2",
+    "svagent/probe_registry.py": "b9a739f9",
+    "svagent/remediation_convergence.py": "13c18797",
     "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
-    "svagent/evidence_quality_audit.py": "fadd8e7b",  # 本轮不改历史字节
+    "svagent/evidence_quality_audit.py": "fc545b5f",  # 本轮不改历史字节
 }
 
 
@@ -58,8 +58,8 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
     # ---- 预注册 pre 锁 ----
     def test_01_prereg_pre_lock(self):
         frozen = self.prereg["locked_pre_sha256"]["frozen_never_changed"]
-        self.assertEqual(_sha8("life_kernel/kernel.py"), "2cd9fdbe")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fadd8e7b")
+        self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fc545b5f")
         locked = self.prereg["locked_pre_sha256"]
         self.assertIn("digest_of_pre_fields", locked)
         self.assertEqual(len(locked["digest_of_pre_fields"]), 64)
@@ -137,7 +137,7 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
     # ---- 不改历史字节 ----
     def test_13_original_module_unchanged(self):
         # 核心纪律：§4S240 模块 SHA 不得因本轮改变
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fadd8e7b")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fc545b5f")
 
     # ---- 总控/一致性/live ----
     def test_14_mandate(self):

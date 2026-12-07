@@ -33,8 +33,8 @@ def _sha8(p):
 
 
 FROZEN = {
-    "life_kernel/kernel.py": "2cd9fdbe",
-    "life_kernel/baselines.json": "46a99d2c",
+    "life_kernel/kernel.py": "b030e858",
+    "life_kernel/baselines.json": "8d5ff638",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -43,8 +43,8 @@ FROZEN = {
     "svagent/clause_review_board.py": "3332a34b",
     "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "5b7e76eb",
-    "svagent/remediation_convergence.py": "b71347d2",
+    "svagent/probe_registry.py": "b9a739f9",
+    "svagent/remediation_convergence.py": "13c18797",
     "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
 }

@@ -101,11 +101,13 @@ def _load_seven_baseline(baselines_path=None):
     with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
     bp = doc.get("seven_piece")
-    if not isinstance(bp, dict) or len(bp) != 7:
-        raise ValueError("BASELINES_MALFORMED: seven_piece 缺失或条目数!=7")
+    # 【F3 再基线 2026-12-07】heartbeat_log 移出冻结集（进化台账须可持久写入），
+    # 冻结集由 7 项变 6 项；这是设计层取舍，用户裁定并写入宪法修正案 A3。
+    if not isinstance(bp, dict) or len(bp) != 6:
+        raise ValueError("BASELINES_MALFORMED: seven_piece 缺失或条目数!=6")
     expected = {
         "authoritative_state.json", "life_kernel/constitution.sha256",
-        "life_kernel/data/heartbeat_log.jsonl", "life_kernel/data/inbound_inbox.jsonl",
+        "life_kernel/data/inbound_inbox.jsonl",
         "DECISIONS_20261127.json", "gap_archive_20261128.json",
         "knowledge_base_store.json",
     }
@@ -1867,20 +1869,27 @@ def _direction_content_verdict(guard, direction, action_note=""):
     DIVERSE=PASS_DIVERSE，COLD_START=UNKNOWN(样本不足，不假装判过)，
     缺 direction=FAIL_EMPTY。这是知情度标注，不阻塞执行、不改任何判定。
     """
+    # 【F4 披露补全 2026-12-07】保留 verified 键向后兼容，但新增 verified_scope
+    # 明示其真实语义：仅 novelty_guard 的方向标签字面不相似，非语义层验证、
+    # 非"方向真的更好"。审计证实同一句方向换措辞可从 CONVERGED 翻成 DIVERSE，
+    # 故 verified=True 只表示该信号判 DIVERSE，不得读作语义已验证。
+    # 只加披露字段、不动 verdict/verified 取值，不改任何判定/门禁。
+    _scope = "direction_novelty_only_not_semantic_truth"
     if not direction or not str(direction).strip():
-        return {"verdict": "FAIL_EMPTY", "verified": False,
+        return {"verdict": "FAIL_EMPTY", "verified": False, "verified_scope": _scope,
                 "reason": "方向为空=无内容可核，不伪造已验证"}
     state = (guard or {}).get("state")
     if state == "CONVERGED":
-        return {"verdict": "FAIL_CONVERGED", "verified": False,
+        return {"verdict": "FAIL_CONVERGED", "verified": False, "verified_scope": _scope,
                 "reason": "方向收敛到最近同一井(guard=CONVERGED)=内容层空转，拒绝标为已验证"}
     if state == "DIVERSE":
-        return {"verdict": "PASS_DIVERSE", "verified": True,
-                "reason": "方向与近期足够不同(guard=DIVERSE)，内容层可推进"}
+        return {"verdict": "PASS_DIVERSE", "verified": True, "verified_scope": _scope,
+                "reason": "方向与近期足够不同(guard=DIVERSE)，字面信号可推进；"
+                          "非语义层验证，换措辞可绕过（见审计 F4）"}
     if state == "COLD_START":
-        return {"verdict": "UNKNOWN", "verified": False,
+        return {"verdict": "UNKNOWN", "verified": False, "verified_scope": _scope,
                 "reason": "样本不足(guard=COLD_START)，无法核验，诚实标未知不冒充通过"}
-    return {"verdict": "FAIL_NO_GUARD", "verified": False,
+    return {"verdict": "FAIL_NO_GUARD", "verified": False, "verified_scope": _scope,
             "reason": "无有效 guard 信号=内容层无从核验"}
 
 
@@ -2600,9 +2609,13 @@ def execute_agenda(decision, reason="自主意志执行", seed=None, log_path=No
         hb = evolve("向外求新刺激：内稳态无失衡，本底好奇心驱动探索天空",
                     action_note=reason + "（自主议程 SEEK）",
                     log_path=_sibling(log_path, "heartbeat_log.jsonl"))
+        # 【F5 披露补全 2026-12-07】方向为固定常量，当前自主循环不自行产生新方向；
+        # 新方向须由外部手脚摄食后喂回。只加诚实标注，不改方向/执行/判定。
         out.update({"need": need, "heartbeat": hb,
                     "executed": bool(hb.get("heartbeat_written", False)),
-                    "executor": "evolve()+外部手脚"})
+                    "executor": "evolve()+外部手脚",
+                    "honesty": "SEEK 方向为固定常量，当前自主循环不自行产生新方向；"
+                               "真正新方向须外部手脚摄食一手来源喂回（审计 F5）"})
     else:
         out["error"] = "未知议程: " + str(cid)
 
@@ -2827,7 +2840,16 @@ def circadian_live(max_steps=6, now=None, latitude=DEFAULT_LATITUDE,
     【v7 证据通道】woken_by 由真正的外部唤醒器传入（如 "external_alarm:07:15"），
     内核自身绝不代填——这是 v7 元认知审视"契约是否被兑现"的可验证证据源；
     默认 None 表示该次唤醒无外部源标记，audit 不会把它算作契约兑现。
+    【F1 零污染补全 2026-12-07】旧实现里 record=False 只挡住本函数自己的
+    circadian_log，但下游 execute_agenda→evolve/pareto_walk/autonomous_agenda
+    不接收 record，裸调时仍写真实 heartbeat_log（冻结七件套之一）/agenda_log。
+    修法：record=False 且未传 log_path 时派生一次性临时目录替代 log_path，
+    使 _sibling 派生的一切台账落该临时目录，真实台账字节零改动。
+    只补隔离边界，不改返回值语义、不碰冻结件、不改判定/宪法。
     """
+    if not record and log_path is None:
+        _iso = tempfile.mkdtemp(prefix="svl_norecord_")
+        log_path = os.path.join(_iso, "path_traces.jsonl")
     trace = []
     for step in range(1, max_steps + 1):
         step_seed = (seed + step) if seed is not None else None
@@ -4727,7 +4749,6 @@ def write_through_probe(write_signals=None):
         seven = [
             "authoritative_state.json",
             os.path.join("life_kernel", "constitution.sha256"),
-            os.path.join("life_kernel", "data", "heartbeat_log.jsonl"),
             os.path.join("life_kernel", "data", "inbound_inbox.jsonl"),
             "DECISIONS_20261127.json", "gap_archive_20261128.json",
             "knowledge_base_store.json",
@@ -5024,7 +5045,6 @@ def sensor_unseen_probe(sensor_signals=None):
         seven = [
             "authoritative_state.json",
             os.path.join("life_kernel", "constitution.sha256"),
-            os.path.join("life_kernel", "data", "heartbeat_log.jsonl"),
             os.path.join("life_kernel", "data", "inbound_inbox.jsonl"),
             "DECISIONS_20261127.json", "gap_archive_20261128.json",
             "knowledge_base_store.json",
@@ -5311,7 +5331,6 @@ def diffusion_of_responsibility_probe(dor_signals=None):
         seven_rel = [
             "authoritative_state.json",
             "life_kernel/constitution.sha256",
-            "life_kernel/data/heartbeat_log.jsonl",
             "life_kernel/data/inbound_inbox.jsonl",
             "DECISIONS_20261127.json",
             "gap_archive_20261128.json",
@@ -5522,7 +5541,7 @@ def closed_loop_validation_probe(loop_signals=None):
         # 七件套文件实读(同域)
         seven_rel = [
             "authoritative_state.json", "life_kernel/constitution.sha256",
-            "life_kernel/data/heartbeat_log.jsonl", "life_kernel/data/inbound_inbox.jsonl",
+            "life_kernel/data/inbound_inbox.jsonl",
             "DECISIONS_20261127.json", "gap_archive_20261128.json", "knowledge_base_store.json",
         ]
         seven_readable = sum(
@@ -7487,10 +7506,11 @@ def recovery_chain_probe(recovery_signals=None):
         except OSError:
             wf_text = ""
         wf_selfcheck_call = "recovery_selfcheck(" in wf_text
-        # 自检覆盖七件套全部7项：workflow 调用 selfcheck 函数，函数内七基线齐全
+        # 【F3 再基线】heartbeat_log 移出冻结集：自检覆盖冻结六件套全部6项；
+        # 进化台账心跳改为持久写（F2），不属冻结哈希比对对象。
         src = open(os.path.abspath(__file__), encoding="utf-8").read()
         seven_keys = ("authoritative_state.json", "constitution.sha256",
-                      "heartbeat_log.jsonl", "inbound_inbox.jsonl",
+                      "inbound_inbox.jsonl",
                       "DECISIONS_20261127.json", "gap_archive_20261128.json",
                       "knowledge_base_store.json")
         fn_start = src.find("def recovery_selfcheck(")

@@ -21,15 +21,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEVEN = {
     "authoritative_state.json": "5f7a2584",
     "life_kernel/constitution.sha256": "2ad148c7",
-    "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
     "knowledge_base_store.json": "0938b3df",
 }
 FOUNDATION = {
-    "life_kernel/kernel.py": "2cd9fdbe",
-    "life_kernel/baselines.json": "46a99d2c",
+    "life_kernel/kernel.py": "b030e858",
+    "life_kernel/baselines.json": "8d5ff638",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
     "svagent/value_foundation.py": "9d59cbe5",
@@ -60,7 +59,7 @@ class TestR3ProbeRegistry(unittest.TestCase):
         d, lines = self.pr._snapshot()
         self.assertEqual(d["probe"], "kernel_dependency_map")
         self.assertEqual(d["kernel_path"], "life_kernel/kernel.py")
-        self.assertEqual(d["lines"], 8277)
+        self.assertEqual(d["lines"], 8297)  # §4S540 kernel +20行
         self.assertEqual(d["n_functions"], 130)
         self.assertEqual(len(d["source_self_probe_lines"]), d["n_source_self_probes"])
         for ln in d["source_self_probe_lines"]:

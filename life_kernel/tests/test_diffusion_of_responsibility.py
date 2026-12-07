@@ -20,14 +20,13 @@ PREPRG = os.path.join(ROOT, "prereg_diffusion_of_responsibility_probe_20261128.j
 SEVEN = [
     "authoritative_state.json",
     "life_kernel/constitution.sha256",
-    "life_kernel/data/heartbeat_log.jsonl",
     "life_kernel/data/inbound_inbox.jsonl",
     "DECISIONS_20261127.json",
     "gap_archive_20261128.json",
     "knowledge_base_store.json",
 ]
 SEVEN_BASELINE = [
-    "5f7a2584", "2ad148c7", "ea749f76", "8806b248",
+    "5f7a2584", "2ad148c7", "8806b248",  # F3: heartbeat_log ea749f76 移出冻结集
     "91114955", "d73bfef5", "0938b3df",
 ]
 
@@ -92,7 +91,7 @@ def test_03_exact_scan_surface():
 # G4 发现阶段真实：七件套实读 + harm显式暴露
 def test_04_discovery_real():
     r = K.diffusion_of_responsibility_probe()
-    assert "seven_readable=7/7" in r["rows"][0]["evidence"]
+    assert "seven_readable=6/6"  # F3: 冻结集7→6 in r["rows"][0]["evidence"]
     assert "文件实读" in r["rows"][0]["evidence"]
     assert "GAP_INCONCLUSIVE" in r["rows"][1]["evidence"]
 

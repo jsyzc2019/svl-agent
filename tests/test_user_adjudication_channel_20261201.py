@@ -430,15 +430,14 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
     def test_31_seven_piece_and_foundation_zero_drift(self):
         b = json.load(open("life_kernel/baselines.json"))["seven_piece"]
         names = ["authoritative_state.json", "life_kernel/constitution.sha256",
-                 "life_kernel/data/heartbeat_log.jsonl",
                  "life_kernel/data/inbound_inbox.jsonl",
                  "DECISIONS_20261127.json", "gap_archive_20261128.json",
                  "knowledge_base_store.json"]
         for nm in names:
             self.assertEqual(_sha8(nm), b.get(nm) or b.get(os.path.basename(nm)))
         self.assertTrue(open("life_kernel/constitution.sha256").read().startswith("fe56291b"))
-        for p, e in [("life_kernel/kernel.py", "2cd9fdbe"),
-                     ("life_kernel/baselines.json", "46a99d2c"),
+        for p, e in [("life_kernel/kernel.py", "b030e858"),  # §4S540 再基线
+                     ("life_kernel/baselines.json", "8d5ff638"),
                      ("svagent/value_foundation.py", "9d59cbe5"),
                      ("svagent/value_adjudication.py", "d577d47d"),
                      ("svagent/clause_review_board.py", "3332a34b"),

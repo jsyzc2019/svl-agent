@@ -43,14 +43,14 @@ _HIST = {
     "source_self_probes": 11,
     "source_loading_tests": 20,
     # §4S480 P0 整改合法变更后重新锁定基线：kernel.py 增原子写 helper(+2函数)
-    # 与三锁完整对拍；行数 8239→8277、函数 128→130。非口径漂移，是授权代码变更。
-    "kernel_lines": 8277,
+    # 与三锁完整对拍；行数 8239→8277→8297（§4S540 F1/F4/F5+F3 再基线，+20 行）、函数 128→130。非口径漂移，是授权代码变更。
+    "kernel_lines": 8297,
     "kernel_all_functions": 130,
     "reference": "prereg_architecture_remodel_20261201.json diagnosis.scale_evidence",
 }
 # 现场锁存值：§4S232 probe_registry 现场一手回源（本轮复算对拍，非照抄）。
 _LIVE_LOCK = {"live_n_probes": 7, "live_n_loading_tests": 22}
-_FROZEN_KERNEL_SHA8 = "2cd9fdbe"
+_FROZEN_KERNEL_SHA8 = "b030e858"
 
 # GATED 9 项：与 §4S231 roadmap_view.road_still_gated_itemized / §4S233
 # taw.gated_guard_view 逐项一致；本轮 0 解锁，仅只读投影。

@@ -26,8 +26,8 @@ PREREG = "prereg_remediation_convergence_20261201.json"
 MODULE = "svagent/remediation_convergence.py"
 
 FROZEN = {
-    "life_kernel/kernel.py": "2cd9fdbe",
-    "life_kernel/baselines.json": "46a99d2c",
+    "life_kernel/kernel.py": "b030e858",
+    "life_kernel/baselines.json": "8d5ff638",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -36,7 +36,7 @@ FROZEN = {
     "svagent/clause_review_board.py": "3332a34b",
     "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
-    "svagent/probe_registry.py": "5b7e76eb",
+    "svagent/probe_registry.py": "b9a739f9",
 }
 SEVEN = {
     "authoritative_state.json": "5f7a2584",
@@ -105,20 +105,20 @@ class TestRemediationConvergence(unittest.TestCase):
         self.assertEqual(c["rc_hist_n"], 11)
         self.assertEqual(c["rc_live_n"], 7)
         self.assertEqual(c["rc_hist_probe_lines"],
-                         (6415, 6517, 6518, 6546, 6547, 6557, 6558, 7496, 7497, 7648, 7651))
-        self.assertEqual(c["rc_live_probe_lines"], (6415, 6546, 6547, 6557, 6558, 7920, 8158))
-        self.assertEqual(c["rc_hist_only_lines"], (6517, 6518, 7496, 7497, 7648, 7651))
-        self.assertEqual(c["rc_live_only_lines"], (7920, 8158))
-        self.assertEqual(c["rc_shared_lines"], (6415, 6546, 6547, 6557, 6558))
+                         (6434, 6536, 6537, 6565, 6566, 6576, 6577, 7516, 7517, 7668, 7671))
+        self.assertEqual(c["rc_live_probe_lines"], (6434, 6565, 6566, 6576, 6577, 7940, 8178))
+        self.assertEqual(c["rc_hist_only_lines"], (6536, 6537, 7516, 7517, 7668, 7671))
+        self.assertEqual(c["rc_live_only_lines"], (7940, 8178))
+        self.assertEqual(c["rc_shared_lines"], (6434, 6565, 6566, 6576, 6577))
         self.assertTrue(c["rc_live_recomputed_equals_single_source"])
         self.assertIn("= 7(现场窄)", c["rc_probe_delta_equation"])
 
     # 4. 口径差异根因 + kernel 字节未变（非漂移、非时点代码变化）
     def test_04_caliber_root_cause_not_byte_drift(self):
         c = self.rc.caliber_attribution_view()
-        self.assertEqual(c["rc_kernel_lines"], 8277)
+        self.assertEqual(c["rc_kernel_lines"], 8297)  # §4S540 再基线 +20 行
         self.assertEqual(c["rc_kernel_functions"], 130)
-        self.assertEqual(c["rc_kernel_sha8"], "2cd9fdbe")
+        self.assertEqual(c["rc_kernel_sha8"], "b030e858")
         self.assertTrue(c["rc_kernel_bytes_unchanged"])
         self.assertTrue(c["rc_metadata_matches_hist_anchor"])
         self.assertIn("NOT_BYTE_DRIFT", c["rc_root_cause"])

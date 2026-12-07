@@ -92,7 +92,6 @@ def test_07_seven_piece_zero_pollution(K):
     expected = {
         "authoritative_state.json": "5f7a2584",
         "life_kernel/constitution.sha256": "2ad148c7",
-        "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
         "life_kernel/data/inbound_inbox.jsonl": "8806b248",
         "DECISIONS_20261127.json": "91114955",
         "gap_archive_20261128.json": "d73bfef5",
@@ -147,7 +146,7 @@ def test_12_inject_overclaim_and_readonly(K):
     # §4S211 B3 并发加固：加 concurrency/timeout/push重试+吞错改退出，SHA→859cbe49（韧性增强，cron仍37）
     # §4S258 写回链修复：commit后stash非白名单运行时写入再rebase，SHA→7717142b（写回韧性增强，cron仍37）
     # §4S488 P2-5 供应链加固：actions 锁 40 位 SHA + 顶层 read/job 级 write 最小权限，SHA→f3fdba7e（cron 仍 37，判据不放宽）
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("f3fdba7e")
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("0c922fd6")  # §4S540 F2 CI workflow 再基线
 
 
 # ---- 7. §4S198 判据精度：负向注入证明判别力保持（不放宽断言） ----

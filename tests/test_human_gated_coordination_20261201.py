@@ -52,7 +52,7 @@ class TestPreregLock(unittest.TestCase):
         for rel, sha in d["locked_pre_sha256"]["frozen_never_changed"].items():
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262）
             if rel in ("svagent/mechanism_selfcheck.py", "svagent/compounding_archive_view.py",
-                       "life_kernel/kernel.py",
+                       "life_kernel/kernel.py", "life_kernel/baselines.json",  # §4S540 F3 baselines 冻结集7→6合法变更
                        "svagent/evidence_quality_audit.py", "svagent/adversarial_criteria_audit.py",
                        "svagent/foundation_anchor_consistency.py", "svagent/batch_mandate_adjudication.py",
                        "svagent/probe_registry.py", "svagent/remediation_convergence.py",

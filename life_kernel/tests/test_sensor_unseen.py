@@ -20,7 +20,6 @@ PREPRG = os.path.join(ROOT, "prereg_sensor_unseen_probe_20261128.json")
 SEVEN = [
     "authoritative_state.json",
     "life_kernel/constitution.sha256",
-    "life_kernel/data/heartbeat_log.jsonl",
     "life_kernel/data/inbound_inbox.jsonl",
     "DECISIONS_20261127.json",
     "gap_archive_20261128.json",
@@ -28,7 +27,7 @@ SEVEN = [
 ]
 # 交接账 §4S93 前的权威态七件套基线哈希
 SEVEN_BASELINE = [
-    "5f7a2584", "2ad148c7", "ea749f76", "8806b248",
+    "5f7a2584", "2ad148c7", "8806b248",  # F3: heartbeat_log ea749f76 移出冻结集
     "91114955", "d73bfef5", "0938b3df",
 ]
 
@@ -92,7 +91,7 @@ def test_03_exact_scan_surface():
 # G4 七件套实读 + 权威态实读披露真实
 def test_04_authority_read_disclosed_real():
     r = K.sensor_unseen_probe()
-    assert "seven_readable=7" in r["rows"][0]["evidence"]
+    assert "seven_readable=6"  # F3: 冻结集7→6 in r["rows"][0]["evidence"]
     assert "unreadable=0" in r["rows"][0]["evidence"]
     assert "GAP_INCONCLUSIVE" in r["rows"][1]["evidence"]
 

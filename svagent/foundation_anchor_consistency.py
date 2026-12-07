@@ -250,7 +250,7 @@ def consistency_check() -> dict:
     ni = negative_injection()
     ck("current_consistent", cv["fac_consistent"])
     ck("n_paths_positive", cv["fac_n_paths"] > 0)
-    ck("seven_piece_is_single_source", ab["fac_seven_piece_n"] == 7)
+    ck("seven_piece_is_single_source", ab["fac_seven_piece_n"] == 6)  # F3: 冻结集7→6
     ck("baselines_self_declares_not_judge", ab["fac_baselines_self_declares_not_judge"])
     ck("baselines_needs_crosscheck", ab["fac_baselines_needs_independent_crosscheck"])
     ck("foundation_no_single_source_disclosed", ab["fac_foundation_single_source_exists"] is False)
@@ -276,15 +276,15 @@ def consistency_check() -> dict:
 def _foundation_snapshot() -> dict:
     """只读地基 17 文件 sha8，用于零漂移核验。"""
     paths = {
-        "life_kernel/kernel.py": "2cd9fdbe", "life_kernel/baselines.json": "46a99d2c",
+        "life_kernel/kernel.py": "b030e858", "life_kernel/baselines.json": "8d5ff638",
         "life_kernel/constitution.sha256": "2ad148c7", "svagent/remodel_plan.py": "5b5f1e40",
         "svagent/audit_restructure.py": "80f634d9", "svagent/value_foundation.py": "9d59cbe5",
         "svagent/value_adjudication.py": "d577d47d", "svagent/clause_review_board.py": "3332a34b",
         "svagent/deliberation_engine.py": "c42faa5d", "svagent/temporary_authorization_window.py": "9c7f62d6",
-        "svagent/probe_registry.py": "5b7e76eb", "svagent/remediation_convergence.py": "b71347d2",
+        "svagent/probe_registry.py": "b9a739f9", "svagent/remediation_convergence.py": "13c18797",
         "svagent/batch_mandate_adjudication.py": "ce394ce9", "svagent/ruling_intake.py": "1a62b439",
         "svagent/target_value_intake.py": None, "svagent/boundary_attestation.py": None,
-        "svagent/evidence_quality_audit.py": "fadd8e7b",
+        "svagent/evidence_quality_audit.py": "fc545b5f",
     }
     drift = []
     for p, want in paths.items():

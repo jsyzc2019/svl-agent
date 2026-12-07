@@ -501,6 +501,7 @@ def report(loop: PDCALoop) -> None:
 
 
 def main() -> None:
+    from .evidence_scope import emit; emit("pdca")
     loop = PDCALoop(budget=Budget(max_cycles=10, patience=2, max_attempts=3))
     print("在线日志持续注入，每批后自动 PDCA 到收敛：\n")
     for i, batch in enumerate(_sample_batches(), 1):

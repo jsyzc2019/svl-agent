@@ -238,6 +238,7 @@ def patched_verifiers(discovered: set[str]):
 
 # ---------------------------------------------------------------- 驱动
 def main() -> None:
+    from .evidence_scope import emit; emit("evolution")
     rng = random.Random(20261121)
     spec = lab_spec()
     attacks = make_attacks(rng)

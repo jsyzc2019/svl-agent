@@ -442,6 +442,7 @@ def report(loop: CognitiveLoop) -> None:
 
 
 def main() -> None:
+    from .evidence_scope import emit; emit("insight")
     import random
 
     corpus = _elder_corpus()

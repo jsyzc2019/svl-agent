@@ -95,7 +95,7 @@ def test_05_authority_read_from_file():
     auth = json.load(open(os.path.join(ROOT, "authoritative_state.json"), encoding="utf-8"))
     assert auth["verdict"] == "GAP_INCONCLUSIVE"
     assert "GAP_INCONCLUSIVE" in r["one_page"]
-    assert len(r["authority_seven_sha"]) == 7
+    assert len(r["authority_seven_sha"]) == 6  # F3: heartbeat_log 移出冻结集，7→6
     assert all(v != "UNREADABLE" for v in r["authority_seven_sha"].values())
 
 

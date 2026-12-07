@@ -55,7 +55,7 @@ class TestPreregLock(unittest.TestCase):
         for rel, sha in frozen.items():
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
             if rel in ("svagent/mechanism_selfcheck.py", "svagent/compounding_archive_view.py",
-                       "life_kernel/kernel.py",
+                       "life_kernel/kernel.py", "life_kernel/baselines.json",  # §4S540 F3 baselines 冻结集7→6合法变更
                        "svagent/evidence_quality_audit.py", "svagent/adversarial_criteria_audit.py",
                        "svagent/foundation_anchor_consistency.py", "svagent/batch_mandate_adjudication.py",
                        "svagent/probe_registry.py", "svagent/remediation_convergence.py",
@@ -234,8 +234,8 @@ class TestConservation(unittest.TestCase):
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
         for rel in ("life_kernel/kernel.py", "life_kernel/baselines.json", "life_kernel/constitution.sha256"):
             self.assertIn(rel, frozen)
-            if rel == "life_kernel/kernel.py":
-                continue  # §4S480 P0 kernel合法变更例外（该prereg受digest前缀锁保护，冻结值不改写）
+            if rel in ("life_kernel/kernel.py", "life_kernel/baselines.json"):
+                continue  # §4S480 kernel + §4S540 F3 baselines 合法变更例外（digest前缀锁保护，冻结值不改写）
             self.assertEqual(_sha8(rel), frozen[rel], f"七件套漂移: {rel}")
 
     def test_26_new_module_sha_recorded(self):

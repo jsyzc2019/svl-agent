@@ -15,7 +15,6 @@ from life_kernel import kernel as K
 EXPECTED = {
     "authoritative_state.json": "5f7a2584",
     "life_kernel/constitution.sha256": "2ad148c7",
-    "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
