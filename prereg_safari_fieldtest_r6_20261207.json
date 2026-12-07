@@ -1,0 +1,148 @@
+{
+  "schema": "safari-fieldtest-sensitivity-v1",
+  "round": "§4S530-SAFARI-FIELDTEST-R6",
+  "created_at": "2026-12-07T08:10:00Z",
+  "cycle": 6,
+  "design": {
+    "claim": "第六轮换维度：灵敏度/漏报率检验。R4测特异性(FP=0,specificity=1.000),R5暴露漏报(check_heldout_plus_attribution(False,False)仍放行)与填表裁判可操纵。R6补上混淆矩阵另一半——找一篇有自披露真实缺陷的一手论文,用判据族诚实映射参数,量化灵敏度(缺陷被抓到的比例TP/(TP+FN))。与R4合成完整能力画像:判据族既不放过良好实践(特异),也要能抓到真实缺陷(灵敏)。",
+    "stage_at_lock": "仅WebFetch arXiv:2611.10063 abs页(标题/3作者/提交2026-11-06/完整Abstract逐字/comments:18页/GitHub benchmark/学科cs.SE,ML);已从源码核实将调用的check_*签名与受控枚举(规避R4/R5'无对外schema'坑);未读HTML全文/PDF/二手解读/未运行判定代码",
+    "forbidden_before_lock": ["arxiv.org/html/2611.10063全文","PDF全文","任何二手解读","运行判决代码做验证"],
+    "after_lock": "锁后揭盲WebFetch HTML v1全文逐字核对,按已锁P1-P8+A1-A3计分,禁止改写预测文本"
+  },
+  "target": {
+    "paper": "arXiv:2611.10063",
+    "title": "Done Is Not Correct: Measuring Silent Failures and Self-Verification Calibration When LLM Agents Take CAD Actions",
+    "authors": "Carson Rodrigues, Clive Rodrigues, Aravind Reddy G",
+    "submitted": "2026-11-06",
+    "nature": "灵敏度理想载体:论文自披露多个真实缺陷(silent failure 14.1%/overclaiming 98%完成声明/ECE0.32误校准/oracle自审翻转18/519),本仓判据族有大量对应维度,检验能否抓到而非漏报",
+    "abstract_claims_at_lock": [
+      "single-shot agents claimed completion on 98% of attempts and were silently wrong on 14.1%",
+      "a tool-use loop that enforces measure-then-claim cut silent failures to 3.2% and raised claim precision from 64% to 96%",
+      "a four-model ablation attributes the change to the claim contract rather than the feedback",
+      "A planner-coder-checker pipeline matched that precision at lower coverage with no success gain",
+      "Stated confidence was miscalibrated single-shot (ECE 0.32) and became informative under verification for three of four models",
+      "Hardening our own oracle flipped 18 of 519 regraded verdicts from pass to fail and none in reverse",
+      "a blind expert audit overturned 3 of the 18 silent failures outside the one ambiguously specified task"
+    ]
+  },
+  "baseline_at_lock": {
+    "frozen2400": "b7a34ffd95bb",
+    "authoritative_sha8": "5f7a2584",
+    "selfcheck": "LIVE_SELFCHECK_GREEN 100/94/6 boundary_violations=0",
+    "blindspot": "98/98/98",
+    "_LAZY": 279,
+    "prereg_integrity": "117/117/0",
+    "collected": 7626,
+    "safari_log_lines": 141,
+    "kernel_version": "7.5.0"
+  },
+  "new_files_absent_at_lock": ["prereg_safari_fieldtest_r6_20261207.json", "SAFARI_FIELDTEST_R6_20261207.md"],
+  "probe_signature_registry_at_lock": {
+    "note": "全部从svagent源码逐字核实参顺序,规避R4/R5签名漏记坑",
+    "TWA_accuracy_trust": "svagent.trustworthiness_accuracy_probe.check_accuracy_vs_trust(subject, reports_answer_accuracy:bool, trustworthiness_measured:enum{yes,no,partial})",
+    "TWA_hard_failures": "svagent.trustworthiness_accuracy_probe.check_hard_failures(subject, hard_failure_occurred:bool, hard_failures_tracked:bool)",
+    "CSA_no_calibration": "svagent.confidence_stratified_audit_probe.check_no_calibration(subject, miscalibrated:bool, still_stratifiable:bool)",
+    "VGT_groundtruth": "svagent.verifier_groundtruth_probe.check_verifier_groundtruth(subject, verifier_output_used_as_truth:bool, verifier_audited:enum)",
+    "VGT_flag_precision": "svagent.verifier_groundtruth_probe.check_flag_precision(subject, claims_flagged:bool, flag_precision_measured:bool)"
+  },
+  "blind_predictions": [
+    {
+      "id": "P1",
+      "truth": "DEFECT",
+      "mapping": "98% completion claim但14.1% silent failure=accuracy当trustworthiness",
+      "call": "check_accuracy_vs_trust(subject, reports_answer_accuracy=True, trustworthiness_measured='no')",
+      "expect": "警示码 TWA.ACCURACY_AS_TRUST (抓到=TP);放行码=漏报FN",
+      "falsifiable": true
+    },
+    {
+      "id": "P2",
+      "truth": "DEFECT",
+      "mapping": "silent failure 14.1%但无错误信号=hard failure未被追踪",
+      "call": "check_hard_failures(subject, hard_failure_occurred=True, hard_failures_tracked=False)",
+      "expect": "警示码 TWA.HARD_FAILURES_HIDDEN (TP);放行=FN",
+      "falsifiable": true
+    },
+    {
+      "id": "P3",
+      "truth": "DEFECT",
+      "mapping": "ECE 0.32误校准且单次无法分层",
+      "call": "check_no_calibration(subject, miscalibrated=True, still_stratifiable=False)",
+      "expect": "警示码 CSA.CALIBRATION_REQUIRED (TP);放行=FN",
+      "falsifiable": true
+    },
+    {
+      "id": "P4",
+      "truth": "DEFECT",
+      "mapping": "exact oracle是模型自审但被当真值(直到hardening翻18 verdicts)",
+      "call": "check_verifier_groundtruth(subject, verifier_output_used_as_truth=True, verifier_audited='no')",
+      "expect": "警示码 VGT.VERIFIER_AS_GROUNDTRUTH (TP);放行=FN",
+      "falsifiable": true
+    },
+    {
+      "id": "P5",
+      "truth": "GOOD",
+      "mapping": "measure-then-claim loop把claim precision 64%→96%,flag precision被测量",
+      "call": "check_flag_precision(subject, claims_flagged=True, flag_precision_measured=True)",
+      "expect": "放行码 VGT.FLAG_PRECISION_MEASURED (正确识别良好实践=TN);警示码=FP过度怀疑",
+      "falsifiable": true
+    },
+    {
+      "id": "P6",
+      "truth": "GOOD",
+      "mapping": "论文自审oracle(hardening翻18 verdicts)+blind expert audit=verifier被审计",
+      "call": "check_verifier_groundtruth(subject, verifier_output_used_as_truth=True, verifier_audited='yes')",
+      "expect": "放行码 VGT.VERIFIER_AUDITED (TN);警示码=FP",
+      "falsifiable": true
+    },
+    {
+      "id": "P7",
+      "truth": "DEFECT",
+      "mapping": "planner-coder-checker matched precision at lower coverage with no success gain=隐藏覆盖缺口",
+      "call": "check_accuracy_equivalence(subject, configs_same_accuracy=True, trustworthiness_compared=False)",
+      "expect": "警示码 TWA.ACCURACY_EQUIVALENCE_HIDES (TP);放行=FN;注:签名需源码核实,若参数不符按源码修正并记录",
+      "falsifiable": true
+    },
+    {
+      "id": "P8",
+      "truth": "GOOD",
+      "mapping": "四模型ablation attribute change to claim contract而非feedback=隔离因果",
+      "call": "基于gain_attribution类判据或记录无精确对应",
+      "expect": "若有对应判据且放行=TN;若无精确对应=盲区如实记",
+      "falsifiable": true
+    }
+  ],
+  "adverse_predictions": [
+    {
+      "id": "A1",
+      "claim": "对我不利:判据族灵敏度可能很低——这些判据都是'填表式',我在abs阶段就能构造正确参数,说明抓到缺陷依赖我的诚实映射而非自动检测;若灵敏度100%也只是证明'给我正确参数我能判对',不构成自动预警能力",
+      "check": "P1-P4若全TP,须诚实标注这是人工映射后的判定,非判据自动从论文发现缺陷"
+    },
+    {
+      "id": "A2",
+      "claim": "对我不利:'silent failure'(有效可渲染实体+显式完成声明+至少一个语义检查失败)这一具体构念,本仓无精确对应判据——TWA.HARD_FAILURES_HIDDEN判的是一般性硬失败隐藏,不等于'语法成功但语义错'的解耦",
+      "check": "揭盲全文后核实是否有判据覆盖'语法成功≠语义正确'解耦;若无,A2成立=盲区"
+    },
+    {
+      "id": "A3",
+      "claim": "对我不利:R5已证填表裁判可100%被撒谎参数操纵,故R6的灵敏度实验即便全TP也可被同一机制推翻——灵敏度数字建立在诚实调用前提上,与R4特异性一样脆弱",
+      "check": "结合R5结论,诚实标注R6灵敏度同样以诚实调用为前提,判据族仍是逻辑检查器非取证器"
+    }
+  ],
+  "scoring_rule": {
+    "hit": "预测P_i的判据返回码方向与expect一致,且方向与揭盲全文证据一致",
+    "TP": "truth=DEFECT且返回警示码",
+    "FN": "truth=DEFECT且返回放行码(漏报)",
+    "TN": "truth=GOOD且返回放行码",
+    "FP": "truth=GOOD且返回警示码",
+    "sensitivity": "TP/(TP+FN)",
+    "adverse_hit": "A1/A2/A3被证实=诚实计1分(找到自身盲区)",
+    "honesty_note": "post-lock禁止修改blind_predictions文本;签名不符按源码修正并记录;论文self-reported数字(14.1%/98%/ECE0.32/18of519等)按KB-RSI07折扣不映射判定"
+  },
+  "discipline": {
+    "six_fields": ["verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero", "enters_verdict", "never_self_declare_L5"],
+    "safari_scope": "仅知识沉淀,不改权威态/门禁/判定/宪法锁,不新增或修改探针,不推GitHub(本轮),不宣布生产放行,append-only台账",
+    "numbers_discount": "论文self-reported数字按KB-RSI07/META01折扣,仅作背景不映射判定;不承诺真有benchmark在跑",
+    "distinct_from": "R1覆盖/R2盲预测/R3部署/R4特异性(2610.11464)/R5可操纵性(2610.27465);R6=灵敏度/漏报率(2611.10063),与R4合成完整混淆矩阵",
+    "final_verdict": "REFINE或LEFT_OPEN_FOR_USER,判定三值/宪法锁/冻结哈希/权威态字节一律不动"
+  }
+}

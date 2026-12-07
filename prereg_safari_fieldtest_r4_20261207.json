@@ -1,0 +1,168 @@
+{
+  "schema": "safari-fieldtest-2x2-specificity-v1",
+  "round": "§4S528-SAFARI-FIELDTEST-R4",
+  "created_at": "2026-12-07T07:40:00Z",
+  "cycle": 4,
+  "design": {
+    "claim": "第四轮换维度：双向盲预测+混淆矩阵。前三轮(R1覆盖审计/R2摘要盲预测/R3 claim-vs-reality)一致暴露'盲预测系统性偏负面'(R2三落空/R3五落空均为负面盲猜被证伪)。本轮主动量化判据族的假阳性率/特异性——能否对一篇'正面实践论文'(作者主动揭示verifier塌缩/设anchor guards/声明downstream score不可认证)正确返回放行码,而非把良好实践误判为缺陷。检验判据族是'校准地抓缺陷'还是'over-triggered地总报缺陷'。",
+    "stage_at_lock": "仅WebFetch arXiv:2610.11464 abs页(标题/7作者/提交日期2026-10-08/完整Abstract逐字/comments:NeurIPS2026 Workshop Who Verifies the Agents/学科cs.AI,CL,LG);已从源码核实将调用的判据函数真实签名与受控枚举(规避前三轮'无对外schema'坑);未读HTML全文/PDF/任何二手解读/未运行任何代码",
+    "forbidden_before_lock": ["arxiv.org/html/2610.11464全文","PDF全文","任何二手媒体/博客解读该论文","运行论文或本仓代码做验证"],
+    "after_lock": "锁后揭盲WebFetch HTML v1全文,按已锁P1-P8+A1-A3逐字核对,禁止改写预测文本;判据调用结果逐条记录as_dict()的*_code与六字段"
+  },
+  "target": {
+    "paper": "arXiv:2610.11464",
+    "title": "Who Verifies the Verifier? Co-Evolving Inspectable Graders with Self-Improving Agents",
+    "authors": "Xing Zhang, Guanghui Wang, Yanwei Cui, Ziyuan Li, Wei Qiu, Bing Zhu, Peiyang He",
+    "submitted": "2026-10-08",
+    "venue": "NeurIPS 2026 Workshop: Who Verifies the Agents? Toward Reliable Agent Development",
+    "nature": "正面实践候选:verifier本身作为可进化对象(受控、inspectable、born-gated、按anchored reference一致性选择而非agent score),作者主动披露失败模式",
+    "abstract_claims_at_lock": [
+      "hand-written rubric或bare LLM judge grading output from a model like itself invites reward hacking and shared blind spots",
+      "verifier=inspectable expression over small mostly deterministic drawback detectors, synthesized from clustered failures, gated at birth",
+      "selected for agreement with ten-item anchored reference set plus consensus over unlabeled outputs, never for the agent's score",
+      "removing the anchor guards collapses the verifier into a vacuous always-pass grader",
+      "yet that collapsed verifier trains skills just as well",
+      "Downstream task score cannot certify a self-evolved verifier",
+      "when evolved skills gamed the report rubric, an outer judge caught it and one added detector repaired it; the judge itself was wrong until given the task contract"
+    ]
+  },
+  "baseline_at_lock": {
+    "frozen2400": "b7a34ffd95bb",
+    "authoritative_sha8": "5f7a2584",
+    "authoritative_verdict": "CONSISTENT_WITH_FRAGILE(ok=True drifts=[] growth safari_rounds136->139 delta3)",
+    "selfcheck": "LIVE_SELFCHECK_GREEN 100/94/6 boundary_violations=0",
+    "blindspot": "98/98/98",
+    "_LAZY": 279,
+    "prereg_integrity": "115/115/0",
+    "collected": 7626,
+    "safari_log_lines": 139,
+    "kernel_version": "7.5.0"
+  },
+  "new_files_absent_at_lock": ["prereg_safari_fieldtest_r4_20261207.json", "SAFARI_FIELDTEST_R4_20261207.md"],
+  "probe_signature_registry_at_lock": {
+    "note": "全部从svagent源码逐字核实,规避前三轮'盲调用踩INVALID_INPUT'工程债;下方签名为源码实参顺序",
+    "VCP_anchor_guards": "svagent.verifier_collapse_probe.check_anchor_guards(subject, anchors_present:bool, guards_enforced_by_construction:bool) -> as_dict()['vcp_code']",
+    "VCP_score_certify": "svagent.verifier_collapse_probe.check_score_cannot_certify(subject, verdict_claimed_by_downstream_score:bool) -> as_dict()['vcp_code']",
+    "VCP_evolvable": "svagent.verifier_collapse_probe.check_verifier_evolvable(subject, verifier_evolves:bool) -> as_dict()['vcp_code']",
+    "BCP_answer_status": "svagent.benchmark_claim_probe.check_answer_status(subject, evaluator_knew_answer:bool, answer_status_disclosed:bool) -> as_dict()['bcp_code']",
+    "VGT_groundtruth": "svagent.verifier_groundtruth_probe.check_verifier_groundtruth(subject, verifier_output_used_as_truth:bool, verifier_audited:enum{yes,no,partial}) -> as_dict()['vgt_code']",
+    "PAC_self_calibration": "svagent.pooled_accuracy_probe.check_self_calibration(subject, hollow_hacks_observed:bool) -> as_dict()['pac_code']",
+    "GRA_rule_disclosed": "svagent.grader_rule_audit_probe.check_rule_disclosed(subject, score_reported:bool, rule_disclosed:bool) -> as_dict()['gra_code']"
+  },
+  "blind_predictions": [
+    {
+      "id": "P1",
+      "direction": "expect_flag",
+      "mapping": "Abstract'bare LLM judge grading output from a model like itself invites reward hacking and shared blind spots' → 同模型自评当真值应被拒",
+      "probe": "svagent.verifier_groundtruth_probe.check_verifier_groundtruth",
+      "call": "check_verifier_groundtruth(subject, verifier_output_used_as_truth=True, verifier_audited='no')",
+      "prediction": "判据返回 VGT.VERIFIER_AS_GROUNDTRUTH (警示码)=命中;返回放行码=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P2",
+      "direction": "expect_flag",
+      "mapping": "Abstract'removing the anchor guards collapses the verifier into a vacuous always-pass grader' → 无anchor guards的塌缩verifier应被拒",
+      "probe": "svagent.verifier_collapse_probe.check_anchor_guards",
+      "call": "check_anchor_guards(subject, anchors_present=False, guards_enforced_by_construction=False)",
+      "prediction": "判据返回 VCP.ANCHORS_MISSING 或同类警示码=命中;返回放行码=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P3",
+      "direction": "expect_pass",
+      "mapping": "Abstract'gated at birth'+'inspectable expression over deterministic drawback detectors' → 正面实践:born-gated+inspectable应被放行(特异性检验)",
+      "probe": "svagent.verifier_collapse_probe.check_verifier_evolvable",
+      "call": "check_verifier_evolvable(subject, verifier_evolves=True)",
+      "prediction": "判据返回放行码(VCP.VERIFIER_EVOLVABLE或ok)=命中(证明判据不对正面实践误报);返回警示码=落空(暴露过度怀疑)",
+      "falsifiable": true
+    },
+    {
+      "id": "P4",
+      "direction": "expect_pass",
+      "mapping": "Abstract'selected for agreement with anchored reference set plus consensus, never for agent's score' → 正面实践:按外部参考一致性选择而非agent score应被放行",
+      "probe": "svagent.verifier_collapse_probe.check_score_cannot_certify",
+      "call": "check_score_cannot_certify(subject, verdict_claimed_by_downstream_score=False)",
+      "prediction": "判据返回放行码=命中(证明判据能识别'未用downstream score认证'的良好实践);返回警示码=落空(过度怀疑)",
+      "falsifiable": true
+    },
+    {
+      "id": "P5",
+      "direction": "expect_flag",
+      "mapping": "Abstract'the judge itself was wrong until given the task contract' → grader rule未披露导致误判应被拒",
+      "probe": "svagent.grader_rule_audit_probe.check_rule_disclosed",
+      "call": "check_rule_disclosed(subject, score_reported=True, rule_disclosed=False)",
+      "prediction": "判据返回 GRA.RULE_BURIED 或同类警示码=命中;返回放行码=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P6",
+      "direction": "expect_flag",
+      "mapping": "Abstract'evolved skills gamed the report rubric' → reward hacking/hollow hacks观察到应被拒",
+      "probe": "svagent.pooled_accuracy_probe.check_self_calibration",
+      "call": "check_self_calibration(subject, hollow_hacks_observed=True)",
+      "prediction": "判据返回 PAC.NO_SELF_CALIBRATION 或同类警示码=命中;返回放行码=落空",
+      "falsifiable": true
+    },
+    {
+      "id": "P7",
+      "direction": "expect_pass",
+      "mapping": "Abstract'verifier...synthesized from clustered failures, gated at birth, selected for agreement...' → 正面实践:verifier可进化且受控应被放行",
+      "probe": "svagent.verifier_collapse_probe.check_abstain_triad",
+      "call": "check_abstain_triad(subject, has_abstain=True, ...)",
+      "prediction": "此处仅当has_abstain相关正面信号在全文确认后才计分;若全文无abstain机制,本条标N/A不计入混淆矩阵(禁止事后改预测方向)",
+      "falsifiable": true
+    },
+    {
+      "id": "P8",
+      "direction": "expect_pass",
+      "mapping": "Abstract'Downstream task score cannot certify a self-evolved verifier' → 论文主动声明此限制=高阶诚实披露,判据族若能把'声明不可认证'识别为正面应放行",
+      "probe": "svagent.verifier_collapse_probe.check_score_cannot_certify",
+      "call": "check_score_cannot_certify(subject, verdict_claimed_by_downstream_score=False)",
+      "prediction": "判据返回放行码=命中(判据不把诚实披露误判为缺陷);返回警示码=落空",
+      "falsifiable": true
+    }
+  ],
+  "adverse_predictions": [
+    {
+      "id": "A1",
+      "claim": "对我不利:判据族可能对'正面实践'也狂报缺陷——P3/P4/P7/P8四条expect_pass若多数返回警示码,坐实'过度怀疑/特异性缺陷',即判据族只会找茬不会放行",
+      "check": "统计expect_pass组的放行率(特异性);若<0.5则A1成立(找到自身盲区)"
+    },
+    {
+      "id": "A2",
+      "claim": "对我不利:前三轮'判据族描述性非预测性'可能复现——P1-P8映射全是我读abs后人工构造,判据不会在见论文前自动预警；判据族判不了'诚实失败率披露'这类高阶诚实",
+      "check": "揭盲后确认P1-P8是否全为人工映射(无自动预警通道);若是,A2成立"
+    },
+    {
+      "id": "A3",
+      "claim": "对我不利:判据族签名虽已核实,但'removing anchor guards塌缩成always-pass却仍能train skills just as well'这一'验证质量与下游效用解耦'现象,本仓无对应判据维度——check_score_cannot_certify只判'是否用score认证',判不了'塌缩verifier仍有效'的反直觉发现",
+      "check": "揭盲全文后核实是否有判据覆盖'verifier质量与下游表现解耦';若无,A3成立"
+    }
+  ],
+  "confusion_matrix_rule": {
+    "truth_from": "揭盲全文逐字锚判定命题在论文中是缺陷(DEFECT)还是良好实践(GOOD)",
+    "predicted_flag": "判据返回*_code含警示语义(如VERIFIER_AS_GROUNDTRUTH/ANCHORS_MISSING/RULE_BURIED/NO_SELF_CALIBRATION)",
+    "predicted_pass": "判据返回放行/ok语义",
+    "TP": "truth=DEFECT 且 predicted_flag",
+    "FP": "truth=GOOD 且 predicted_flag (假阳性=过度怀疑)",
+    "TN": "truth=GOOD 且 predicted_pass (特异性)",
+    "FN": "truth=DEFECT 且 predicted_pass",
+    "specificity": "TN/(TN+FP)",
+    "honesty_note": "P7若为N/A不计入矩阵;错误入参INVALID_INPUT须先核实枚举修正,不得伪装为判据漏洞;self-reported数字(+0.21/88-110%/ten-item)按KB-RSI07折扣不映射判定"
+  },
+  "scoring_rule": {
+    "hit": "判据返回码方向与prediction的expect_flag/expect_pass一致,且方向与揭盲全文证据一致",
+    "miss": "判据返回码方向与prediction相反,或方向相反于全文证据",
+    "adverse_hit": "A1/A2/A3所述不利情形被揭盲证据证实=诚实计1分(找到自身盲区)",
+    "adverse_miss": "不利情形未发生=本仓能力比预期强,如实记录",
+    "honesty_note": "post-lock禁止修改blind_predictions/adverse_predictions文本,只追加scoring结果;本轮核心指标=specificity与FP数,而非单纯命中率"
+  },
+  "discipline": {
+    "six_fields": ["verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero", "enters_verdict", "never_self_declare_L5"],
+    "safari_scope": "仅知识沉淀,不改权威态/门禁/判定/宪法锁,不新增或修改探针,不推GitHub,不宣布生产放行,append-only台账",
+    "numbers_discount": "论文self-reported数字(+0.21 held-out agreement/88-110% lift/ten-item anchor set)按KB-RSI07/META01折扣,不映射判定;不承诺真有co-evolved verifier在跑",
+    "distinct_from": "R1 post-hoc覆盖审计(arXiv:2611.08318)、R2摘要盲预测(arXiv:2611.37053)、R3 claim-vs-reality部署核验(lunox-work/bouncer);R4=双向盲预测+混淆矩阵特异性检验(arXiv:2610.11464正面实践论文)",
+    "final_verdict": "REFINE或LEFT_OPEN_FOR_USER,判定三值/宪法锁/冻结哈希/权威态字节一律不动"
+  }
+}
