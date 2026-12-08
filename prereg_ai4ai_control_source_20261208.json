@@ -1,0 +1,93 @@
+{
+  "prereg_id": "AI4AI_CONTROL_SOURCE_20261208",
+  "created_utc": "2026-12-08T10:18:49Z",
+  "locked_before_any_code_change": true,
+  "user_instruction": "请阅读借鉴: 论文主页 https://www.preprints.org/manuscript/202610.2999 ; 项目主页 https://ai4ai-research.github.io/assets/ai4ai_surver_latest.pdf",
+  "literature": {
+    "title": "AI4AI: Toward AI-Discovered Superintelligence",
+    "authors": "Siyuan Liu, Yifei Wang, Zheng Hu, et al. (16 authors; 7 institutions)",
+    "preprint": "Preprints.org 202610.2999 v1, posted 2026-10-29",
+    "doi": "10.20944/preprints202610.2999.v1",
+    "project_home": "https://ai4ai-research.github.io/",
+    "pdf_actual_url": "https://ai4ai-research.github.io/assets/AI4AI_survey_latest.pdf",
+    "pdf_note": "用户给的 ai4ai_surver_latest.pdf 为 404；项目主页 Read paper 链接给出正确文件名 AI4AI_survey_latest.pdf（大小写+拼写差异），已实测 200 并下载 80 页",
+    "pdf_sha256_prefix16": "21e8a201c6f33425",
+    "pdf_pages": 80,
+    "preprint_url": "https://www.preprints.org/manuscript/202610.2999"
+  },
+  "borrowed_concepts": [
+    {
+      "name": "control-source profile a=<aD,aS,aE>",
+      "source": "AI4AI survey §3 Preliminaries / §3.6",
+      "definition": "D=search direction (how to explore), S=search space (what can change), E=evaluation signal (what counts as progress); each coordinate source in {H (human-authored or externally fixed), A (AI-provided)}; 8 profiles.",
+      "classification": "precedence E>S>D: if aE=A assign L3; elif aS=A assign L2; elif aD=A assign L1; else L0. Full profile must accompany label.",
+      "critical_caveat": "Level describes SOURCE of operational control, NOT a ranking of intelligence/capability/reliability/alignment. Only <A,A,A> places all three under AI control."
+    },
+    {
+      "name": "four attribution properties",
+      "source": "AI4AI survey §3.5 control-strength vector r=<rD,rS,rE>",
+      "definition": "Origination (AI produces substantive content not explicitly supplied), Task specificity (adapts to present target evidence not generic template), Causal efficacy (changing the AI-produced decision changes candidate generation/selection/artifact), Revisability (system can update decision when feedback shows it ineffective). Plus counterfactual test (§3.6 step 3): removing/changing the AI component must materially alter downstream search trajectory.",
+      "use": "compile into read-only judge: high control credit requires all four properties; prevents credit for nominal AI component the trajectory ignores."
+    },
+    {
+      "name": "candidate generation is not control",
+      "source": "AI4AI survey §3.6",
+      "definition": "Generating candidates establishes neither AI-provided direction nor space. A generated score is L3 only when AI constructs/revises the operative selection criterion, not merely executes a fixed prompt/benchmark. Self-modification establishes L2 only when it changes space-defining objects/operators.",
+      "use": "negative cases in probe selfcheck."
+    },
+    {
+      "name": "recursive self-improvement needs cross-generation causal evidence",
+      "source": "AI4AI survey §8.1 Open Question 5 / §3.6",
+      "definition": "Successive artifact improvements do NOT establish the producing mechanism became more capable; recursive claim needs evidence earlier improvement strengthens production of later ones. Sustained != accelerating. Requires frozen/held-out evaluator, history-only control, selective rollback.",
+      "use": "align with repo's improver_gain_controlled_honesty and self-evolution audit's 'no L4'; do NOT claim recursive from generation count."
+    },
+    {
+      "name": "independently grounded validation path",
+      "source": "AI4AI survey §8.2 Independently grounded evaluator co-evolution",
+      "definition": "Internal evaluator revisions must be audited by a validation path NOT rewritable by the improving system during the run; measure false acceptance/rejection and divergence from external outcomes.",
+      "use": "align with repo's external adversarial anchor / independent validation; six-field boundary enters_verdict=False preserved."
+    }
+  ],
+  "repo_gap_analysis": {
+    "already_present_do_not_duplicate": [
+      "RSI B0/L1-L5 自主责任阶梯 (RSI_LEVELS_ANCHOR_20261203.md, l1_l5_readiness_probe.py) — different ruler: autonomy over what the system improves",
+      "审计能力标尺 L0-L4 (SELF_EVOLUTION_AUDIT_20261207.md) — different ruler: measured capability",
+      "成熟度证据诚实尺 L0-L3 (maturity_evidence_honesty.py) — different ruler: honesty of claims",
+      "external adversarial anchor / improver_gain_controlled_honesty — already covers independent validation & gain isolation"
+    ],
+    "true_gap": "No ruler attributes control SOURCE over the three discovery decisions D/S/E, and no mechanical 4-property + counterfactual attribution judge. This is a fourth orthogonal ruler, not a restatement of the other three.",
+    "why_it_matters": "Repo's open question 'does chain-provider daemon constitute L4?' can be answered precisely on this ruler: it changes DIRECTION (D=A) via real fetch, but S (allowlist) and E (kernel verdict/authoritative state) remain human-locked -> profile <A,H,H> = L1 on control-source ruler, NOT L3/L5. This is consistent with (and independently corroborates) the repo's 'no L4 / never self-declare L5' stance."
+  },
+  "implementation_plan": {
+    "new_files": [
+      "svagent/ai4ai_control_source_probe.py (prefix AICS; pure read-only; no live_regression so _LAZY stays 279)",
+      "tests/test_ai4ai_control_source_probe_20261208.py",
+      "AI4AI_CONTROL_SOURCE_DEEP_READ_20261208.md (knowledge sedimentation: full borrowing notes + repo self-audit on the new ruler)"
+    ],
+    "probe_api": {
+      "attribute_decision(properties: dict, counterfactual_changes_trajectory: bool) -> verdict": "4 properties must be yes + counterfactual true => A; any no/false => H; literal/invalid => flag. Prevents credit for nominal component.",
+      "assign_profile(aD, aS, aE) -> verdict": "each source in {H,A}; E>S>D precedence -> level L0-L3; always returns full profile + explicit caveat that level is source not capability; triple-A flagged as ALL_THREE_AI (not 'superintelligence', not L5).",
+      "audit_repo_self() -> dict": "read-only self-audit of this repo's A6/A7 chain: D from real egress fetch (A), S allowlist human-locked (H), E kernel verdict/authoritative state human-locked (H) => <A,H,H> L1; no write, no verdict change."
+    },
+    "invariants": {
+      "kernel_sha8": "b030e858",
+      "constitution_sha8": "fe56291b",
+      "authoritative_state_sha8": "5f7a2584",
+      "ledger_first2400_sha8": "b7a34ffd",
+      "_LAZY": 279,
+      "blindspot": "98/98/98",
+      "selfcheck": "94/100 GREEN, boundary_violations=0",
+      "six_fields": "verdict_unchanged=True, consumed=False, is_gate_verdict=False, ambient_still_zero=True, enters_verdict=False, never_self_declare_L5=True",
+      "judgment_trivalent": "GAP_INCONCLUSIVE / l3=false / absolute=false"
+    },
+    "no_constitutional_amendment": "This round is pure read-only borrowing (probe + test + knowledge); does not change kernel/constitution/authoritative state/daemon runtime, so no new amendment (A8) is created.",
+    "no_push_unless_instructed": "User did not request GitHub push this round; do not push without explicit instruction."
+  },
+  "adverse_predictions": [
+    "The new ruler will likely place this repo at L1 (<A,H,H>) on control-source — NOT progress evidence, just a different coordinate system; must not be used to claim capability gain.",
+    "The 4-property judge will likely fail 'causal efficacy' for most nominal self-modification history, corroborating the audit's 'net retention 0' finding.",
+    "Any attempt to map control-source L3 to audit L4 or RSI L5 would be a ruler mix-up and must be flagged.",
+    "Repo self-audit is self-reported and must be discounted (折1); only mechanical checks of frozen anchors count as hard evidence."
+  ],
+  "sop": "prereg SHA locked first -> strict dedup -> read-only probe + test -> full pytest (zero file writes during run) -> gate cross-check -> manifest -> append-only ledger -> user adjudicates push"
+}
