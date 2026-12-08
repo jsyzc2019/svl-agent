@@ -224,6 +224,12 @@ def audit() -> dict:
         "dual_layer_not_confused": _layer_fields()["kernel_ambient_still_zero"] is True and
                                    _layer_fields()["daemon_physical_autotelic"] is True,
         "host_supervisor_declared": set(_HOST_SUPERVISORS) == {"pm2", "systemd", "container"},
+        # A7：provider 受控枚举——default/chain 可用，非法值 None，不改 run_forever 签名
+        "a7_provider_default": callable(resolve_provider("default")),
+        "a7_provider_chain": callable(resolve_provider("chain")),
+        "a7_provider_illegal": resolve_provider("evil") is None,
+        "a7_provider_bad_type": resolve_provider(1) is None,
+        "a7_no_woken_by_still": "woken_by" not in sig.parameters,
     }
     ok = all(checks.values())
     return {"subject": "audit", "flag": "PAD_SCORED" if ok else "PAD_AUDIT_GAP",
@@ -287,6 +293,36 @@ def live_shots(log_path=None) -> dict:
             **_boundary_fields(), **_layer_fields()}
 
 
+def resolve_provider(kind="default", *, adoption_ledger=None, strategy_ledger=None):
+    """A7：把 daemon 的 state_provider 从 default_state 常量切到 chain provider。
+
+    受控枚举：仅 "default"（A5 默认常量，向后兼容）与 "chain"（A7 真实取料驱动）；
+    其余一律返回 None（不猜）。chain provider 由 chain_orchestrator 提供，
+    可选叠加已采纳提案的 strategy delta；取料失败时 provider 返回零驱力（不伪造自发）。
+    """
+    if type(kind) is not str:
+        return None
+    if kind == "default":
+        return default_state
+    if kind == "chain":
+        try:
+            import sys
+            p = os.path.dirname(os.path.abspath(__file__))
+            if p not in sys.path:
+                sys.path.insert(0, p)
+            import chain_orchestrator as co
+            if adoption_ledger is None:
+                # 生产默认：A7 采纳态台账存在则叠加（不存在时 latest_strategy 空，零影响）。
+                data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+                adoption_ledger = os.path.join(data_dir, "improvement_adoptions.jsonl")
+                strategy_ledger = os.path.join(data_dir, "adopted_strategy.jsonl")
+            return co.state_provider_from_chain(
+                adoption_ledger=adoption_ledger, strategy_ledger=strategy_ledger)
+        except Exception:
+            return None
+    return None
+
+
 def _main():
     """CLI 入口：--forever 真正常驻（max_ticks=None）；默认跑 selfcheck。"""
     args = sys.argv[1:]
@@ -307,13 +343,31 @@ def _main():
                 print(json.dumps(_mk("cli", _A["invalid"],
                                      reason="--log-path 需路径"), ensure_ascii=False))
                 return 2
+        # A7：--provider chain 把 state_provider 切到真实取料链；默认 default 向后兼容。
+        provider_kind = "default"
+        if "--provider" in args:
+            try:
+                provider_kind = args[args.index("--provider") + 1]
+            except IndexError:
+                print(json.dumps(_mk("cli", _A["invalid"],
+                                     reason="--provider 需 default|chain"), ensure_ascii=False))
+                return 2
+        provider = resolve_provider(provider_kind)
+        if provider is None:
+            print(json.dumps(_mk("cli", _A["invalid"],
+                                 reason="--provider 非法或 provider 不可用: " + str(provider_kind)),
+                             ensure_ascii=False))
+            return 2
         # 真正常驻：无 woken_by、自设 timer、崩溃由宿主 supervisor 自启
         print(json.dumps({"mode": "forever", "interval_sec": interval,
                           "woken_by": None, "supervisor_required": True,
-                          "note": "常驻循环启动；由 pm2/systemd 托管崩溃自启/开机自启",
+                          "provider": provider_kind,
+                          "note": "常驻循环启动；由 pm2/systemd 托管崩溃自启/开机自启" +
+                                  ("；A7 chain provider 真实取料驱动" if provider_kind == "chain" else ""),
                           **_boundary_fields(), **_layer_fields()}, ensure_ascii=False),
               flush=True)  # 常驻进程横幅立即刷出，不随 stdout 缓冲滞留
-        summary = run_forever(interval, max_ticks=None, record=True, log_path=log_path)
+        summary = run_forever(interval, max_ticks=None, record=True, log_path=log_path,
+                              state_provider=provider)
         print(json.dumps(summary, ensure_ascii=False))
         return 0
     print(json.dumps(selfcheck(), ensure_ascii=False, indent=2))

@@ -9,7 +9,9 @@ module.exports = {
     interpreter: 'python3.11',
     cwd: __dirname + '/..',
     // run_forever 由 __main__ 入口驱动：max_ticks=None 无限常驻，interval 5 分钟
-    args: '--forever --interval 300',
+    // A7 用户裁定：state_provider 从 default_state 常量切到 chain provider（真实只读取料驱动 tick）。
+    // 取料限 allowlist + 凭证边界；无 token/密钥注入（见下方 env: {}）。
+    args: '--forever --interval 300 --provider chain',
     instances: 1,
     autorestart: true,          // 崩溃自启：物理常驻的关键机制
     watch: false,
