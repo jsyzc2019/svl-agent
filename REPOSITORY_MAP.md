@@ -11,7 +11,7 @@
 | 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
 | 推导进度 | §1–§115 | `commentary.md` 最高节 |
-| 交接账本 | §4S553 | `SESSION_HANDOFF.md` 最高节标记 |
+| 交接账本 | §4S554 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
 | 会拦门禁 check_* | 1316 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |

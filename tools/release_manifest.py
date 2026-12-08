@@ -28,7 +28,7 @@ EXCLUDE_NAMES = {
     "RELEASE_MANIFEST.json",
 }
 EXCLUDE_DIRS = {"__pycache__", ".git", ".pytest_cache", "build"}
-EXCLUDE_SUFFIX = (".pyc", ".tmp", ".swp")
+EXCLUDE_SUFFIX = (".pyc", ".tmp", ".swp", ".log")  # pm2 运行日志属运行时产物，不随清单固定
 # P1 整改（PRODUCTION_AUDIT_20261206）：发布指纹与推送范围同源。
 # 与 tools/sync_via_api.py 的 LEDGER_RE 同款——runner 运行态台账不随发布清单固定，
 # 否则每次心跳/beat 写入都会让 canonical_digest 抖动，且与推送排除口径冲突。
