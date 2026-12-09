@@ -125,8 +125,9 @@ def test_h01_legitimate_nested_lock_still_matches():
 
 def test_h01_historical_audit_statistics_unchanged():
     r = audit_all(str(ROOT))
+    # P1-B 新增 audit_external_pin 证据目录（离线 pin pointer，非五件套）→ total 78→79，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        78, 34, 31, 30)
+        79, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

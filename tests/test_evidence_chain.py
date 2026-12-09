@@ -90,7 +90,9 @@ def test_audit_all_counts():
     #   门禁 context_self_edit_integrity+测试+报告，非五件套/无三锁）→ total 76→77，five_piece/three_locks不变
     # §4S144 Mind2Act World 精研目录（audit_mind2act_world，一手回源+prereg+gate_prereg+
     #   门禁 diagnostic_mode_honesty+测试+报告，非五件套/无三锁）→ total 77→78，five_piece/three_locks不变
-    assert a["total"] == 78
+    # P1-B 离线 pin 证据目录（audit_external_pin，仅 pin pointer 指纹对拍证据，非五件套/无三锁）
+    #   → total 78→79，five_piece/three_locks 不变
+    assert a["total"] == 79
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

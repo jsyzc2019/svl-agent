@@ -33,8 +33,8 @@
 | 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
 | 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
 | 边界违规 | 0 | `run_mechanism_selfcheck()` |
-| 预注册完整性 | 142/142，drift 0 | `check_prereg_integrity()` |
-| 证据目录 | 78（五件套齐全 34） | `audit_*/` 实测 |
+| 预注册完整性 | 143/143，drift 0 | `check_prereg_integrity()` |
+| 证据目录 | 79（五件套齐全 34） | `audit_*/` 实测 |
 | 注册入口动词分层 | adjudicate_7 / audit_5 / check_36 / detect_2 / guard_1 / other226 / verify_2 | `svagent._LAZY` key 前缀 |
 
 > 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
