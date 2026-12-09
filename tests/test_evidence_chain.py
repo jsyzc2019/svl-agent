@@ -92,7 +92,9 @@ def test_audit_all_counts():
     #   门禁 diagnostic_mode_honesty+测试+报告，非五件套/无三锁）→ total 77→78，five_piece/three_locks不变
     # P1-B 离线 pin 证据目录（audit_external_pin，仅 pin pointer 指纹对拍证据，非五件套/无三锁）
     #   → total 78→79，five_piece/three_locks 不变
-    assert a["total"] == 79
+    # 2026-12-09 Safari E1 门槛统计前提打靶目录（audit_external/safari_e1_threshold_20261209，
+    #   prereg+一手原文+引擎+result，非五件套/无三锁）→ total 79→80，five_piece/three_locks 不变
+    assert a["total"] == 80
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]
