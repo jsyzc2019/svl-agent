@@ -1,0 +1,19 @@
+# P0 修复 2026-12-09（第三方审阅 §4）
+# 问题：Windows 上 git core.autocrlf=true 检出时把 LF 转成 CRLF，而宪法/三锁/权威态
+#       校验是字节级 SHA256（hashlib.sha256(open(...,"rb").read())），CRLF 化后锁失配，
+#       导致 verify_constitution() / verify_three_locks() 失败、self_modify() fail-closed
+#       拒绝自改，生命内核自改链路在干净克隆上无法启动。
+#
+# 修复口径：保证 checkout 字节 == 仓库 blob 字节（仓库内均为 LF）。
+#   - 不放宽任何判据、不改校验逻辑、不改宪法正文；锁在有篡改时仍然拒绝（已实测）。
+#   - 审阅人建议只覆盖 life_kernel/；本仓权威态 authoritative_state.json（字节锚点
+#     5f7a2584）及七件套其余 JSON 同样被字节锁，故一并覆盖。
+
+# 1) 所有文本文件 checkout 统一 LF，杜绝 Windows CRLF 注入。
+* text=auto eol=lf
+
+# 2) 被字节级 SHA256 锁/取证逐行校验的文件：完全禁用行尾转换。
+#    -text 表示 checkout/checkin 都不做转换，字节与 blob 恒等。
+*.json    -text
+*.sha256  -text
+*.jsonl   -text

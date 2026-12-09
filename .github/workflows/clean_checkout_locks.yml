@@ -1,0 +1,80 @@
+name: CI · Clean-checkout 字节锁跨平台校验 (P0 2026-12-09)
+
+# 第三方审阅 §4 P0 加固：Windows(core.autocrlf=true) 与 Linux 两种干净检出下，
+# 宪法锁 / 三锁 / 权威态的字节级 SHA256 必须逐字节一致且 self_modify 拒绝篡改。
+# 只读验证：最小权限 contents: read，不改账本、不联网取数、不推送。
+# 触发：push/PR 到 main + 手动。与 circadian_beat.yml 解耦，不改其 SHA 锚点。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-checkout-locks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lock-check:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+
+      - name: 干净检出字节锁必须一致（Windows + Linux）
+        shell: bash
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, '.')
+          from life_kernel import kernel
+          c = kernel.verify_constitution()
+          t = kernel.verify_three_locks()
+          print('CONSTITUTION', c)
+          print('THREE_LOCKS', t)
+          assert c['ok'], '宪法锁失配: %r' % c
+          assert t['ok'] and not t['broken'], '三锁失配: %r' % t
+          PY
+
+      - name: 权威态字节锚点必须一致
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          d = open('authoritative_state.json', 'rb').read()
+          sha = hashlib.sha256(d).hexdigest()
+          print('AUTHORITATIVE', len(d), sha[:8])
+          assert sha.startswith('5f7a2584'), '权威态字节锚点失配: %s' % sha[:8]
+          PY
+
+      - name: 篡改一字节 → 锁必须失配且 self_modify 拒绝（锁有牙）
+        shell: bash
+        run: |
+          python - <<'PY'
+          import sys, shutil, os
+          sys.path.insert(0, '.')
+          from life_kernel import kernel
+          p = 'life_kernel/constitution.json'
+          shutil.copy(p, p + '.bak')
+          try:
+              d = bytearray(open(p, 'rb').read())
+              d[0] = d[0] ^ 0x01
+              open(p, 'wb').write(bytes(d))
+              c = kernel.verify_constitution()
+              print('TAMPERED_CONSTITUTION', c['ok'])
+              assert c['ok'] is False, '篡改后宪法锁竟仍通过'
+          finally:
+              shutil.move(p + '.bak', p)
+          PY

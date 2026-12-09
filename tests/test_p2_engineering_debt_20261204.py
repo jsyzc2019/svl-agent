@@ -258,7 +258,9 @@ def test_p25_all_actions_pinned_to_sha():
             m = _re.search(r"uses:\s*actions/([\w-]+)@([0-9a-f]{40})\s*#\s*(v\S+)", line)
             assert m, (p.name, line, "必须是 40位SHA + # vX 注释")
             n += 1
-    assert n == 6, n
+    # 随 workflow 真实增量更新（不放宽）：circadian 2 + ci 2 + external* 2
+    # + clean_checkout_locks 2（P0 2026-12-09 跨平台字节锁校验）= 8。
+    assert n == 8, n
 
 
 def test_p25_no_floating_actions():
