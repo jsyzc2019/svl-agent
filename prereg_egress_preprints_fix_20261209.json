@@ -1,0 +1,22 @@
+{
+  "prereg_id": "PREREG-EGRESS-PRINTS-FIX-20261209",
+  "created_at": "2026-12-09T09:40:00+08:00",
+  "trigger": "全量 pytest EXIT=1，5 项失败全在 life_kernel/tests/test_cloud_recovery.py，系上一轮 §4S563 改 cron 后未跑全量遗留，非本轮 preprints 改动引入。",
+  "diagnosis": {
+    "root_cause": "冻结 kernel _hourly_rule_any_minute() 正则只认单行单分钟 cron M * * * *；§4S563 改为逗号列表 7,22,37,52 * * * * 后判据返回 False，连锁 WORKFLOW face 降级 + test_12 workflow SHA 断言停留改前基线 0c922fd6。",
+    "no_kernel_change": "kernel.py SHA b030e858 冻结不动；通过 workflow 语法等价调整适配判据。",
+    "first_hand": "K._hourly_rule_any_minute(wf)=True、cloud_recovery_probe.flag=CLOUD_RECOVERY_READY 实测确认。"
+  },
+  "fix": {
+    "workflow": "circadian_beat.yml cron 由单行 7,22,37,52 * * * * 改为 4 条独立 cron（7/22/37/52 各一行），GitHub Actions 调度语义与逗号列表完全等价；每条为 M * * * * 满足内核判据。SHA b4bb57a1→f41c0212。",
+    "test_sha_sync": "test_cloud_recovery.py test_12 workflow SHA 断言 0c922fd6→f41c0212 按真值同步，注释记录 §4S563/§4S564 演进；非放宽判据。",
+    "scope": "仅 workflow 语法 + 测试字节锁；不改 kernel/宪法/权威态/verdict/ambient/凭证/daemon。"
+  },
+  "authorization": {
+    "basis": "用户 2026-12-09 指令『完善后，推送github』——『完善』含使全量回归通过，否则不满足可推送状态。",
+    "extension_within_scope": true,
+    "no_new_amendment": true
+  },
+  "gates": ["专项 42/42 绿", "全量 pytest 须全绿后方可推送", "双闸门 LIVE_SELFCHECK_GREEN + SYNC_PLAN_SAFE", "禁 force push"],
+  "rollback": "若异常：workflow 恢复 §4S563 逗号单行、test_12 断言回 0c922fd6；终裁权在用户。"
+}

@@ -45,8 +45,10 @@ _A = {
 # export.arxiv.org 200 / arxiv.org 200 / api.crossref.org 200 / api.github.com 200；
 # api.semanticscholar.org 429（可达但限流，纳入但标注）.
 # 不可达（000）不纳入默认：huggingface.co / datasets-server.huggingface.co / raw.githubusercontent.com。
+# 用户 2026-12-09 指令纳入 www.preprints.org：一手实测 manuscript/202610.2999 与首页均 HTTP 200；
+# 仅精确主机 www.preprints.org，裸域 preprints.org 未授权不纳入（不放宽）。
 ALLOWLIST = ("export.arxiv.org", "api.github.com", "arxiv.org",
-             "api.crossref.org", "api.semanticscholar.org")
+             "api.crossref.org", "api.semanticscholar.org", "www.preprints.org")
 _ARXIV_API = "https://export.arxiv.org/api/query"
 
 # A7 领域聚焦 query：AI / 前沿科技 / 金融工程 / 软件工程（arXiv 分类，真跑均有 entry）。
@@ -262,6 +264,10 @@ def audit() -> dict:
         "a7_allow_crossref": check_host("https://api.crossref.org/works?rows=1")["ef_code"] == _A["fetch_ok"],
         "a7_allow_semanticscholar": check_host("https://api.semanticscholar.org/graph/v1/paper")["ef_code"] == _A["fetch_ok"],
         "a7_deny_unreachable_hf": check_host("https://huggingface.co/api/datasets")["ef_code"] == _A["host_denied"],
+        # 用户 2026-12-09 指令：preprints 纳入，裸域/伪装一律拒绝
+        "allow_preprints": check_host("https://www.preprints.org/manuscript/202610.2999")["ef_code"] == _A["fetch_ok"],
+        "deny_bare_preprints": check_host("https://preprints.org/manuscript/202610.2999")["ef_code"] == _A["host_denied"],
+        "deny_preprints_smuggle": check_host("https://www.preprints.org.evil.com/x")["ef_code"] == _A["host_denied"],
         "a7_focus_ai": check_focus("ai")["query"] == "cat:cs.AI",
         "a7_focus_fin": check_focus("financial_engineering")["query"] == "cat:q-fin.CP",
         "a7_focus_sw": check_focus("software_engineering")["query"] == "cat:cs.SE",

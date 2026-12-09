@@ -146,7 +146,11 @@ def test_12_inject_overclaim_and_readonly(K):
     # §4S211 B3 并发加固：加 concurrency/timeout/push重试+吞错改退出，SHA→859cbe49（韧性增强，cron仍37）
     # §4S258 写回链修复：commit后stash非白名单运行时写入再rebase，SHA→7717142b（写回韧性增强，cron仍37）
     # §4S488 P2-5 供应链加固：actions 锁 40 位 SHA + 顶层 read/job 级 write 最小权限，SHA→f3fdba7e（cron 仍 37，判据不放宽）
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("0c922fd6")  # §4S540 F2 CI workflow 再基线
+    # §4S540 F2 CI workflow 再基线 SHA→0c922fd6（cron 仍 37）
+    # §4S563 根治加固：单 cron 37→多时点错峰，SHA→b4bb57a1（prereg f49b2d13）
+    # §4S564 语法等价调整为 4 条独立 cron（调度语义同逗号列表，使每条合 M * * * * 内核判据），SHA→f41c0212
+    # 说明：SHA 随用户授权的 cron 加固按真值同步，非放宽判据；内核 kernel.py 未改。
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("f41c0212")  # §4S564 真值同步
 
 
 # ---- 7. §4S198 判据精度：负向注入证明判别力保持（不放宽断言） ----
