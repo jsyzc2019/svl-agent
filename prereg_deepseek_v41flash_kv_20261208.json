@@ -1,0 +1,106 @@
+{
+  "prereg_id": "DEEPSEEK_V41FLASH_KV_COMPRESSION_20261208",
+  "created_utc": "2026-12-08T15:20:00Z",
+  "locked_before_any_code_change": true,
+  "user_instruction": "请检索精研借鉴: 《DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression》",
+  "literature": {
+    "title": "DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression",
+    "authors": "DeepSeek-AI (Anyi Xu, B. Li, Bangcai Lin et al., 500+ authors)",
+    "arxiv_id": "2609.19969",
+    "submitted": "2026-09-17",
+    "abs_url": "https://arxiv.org/abs/2609.19969",
+    "html_url": "https://arxiv.org/html/2609.19969",
+    "pdf_url": "https://arxiv.org/pdf/2609.19969",
+    "checkpoints": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+    "fetch": "三路一手直连 arxiv 均 200: abs 137426B SHA 20a85d60, html 549674B SHA 67315928, pdf 1277371B PDF v1.7 SHA 6a50528b; pdftotext 不可用但 HTML 全文 5999 行已解析, PDF SHA 已锁。注意: 初次试探 arxiv:2605.25762 为无关数学论文, 已纠正为 2609.19969。",
+    "abs_sha256_prefix8": "20a85d60",
+    "html_sha256_prefix8": "67315928",
+    "pdf_sha256_prefix8": "6a50528b",
+    "self_reported_numbers_discounted": [
+      "552B backbone MoE, 16B decode / 8B prefill activated params per token, 1M context, 45T multimodal pretrain tokens",
+      "global KV in HBM 890 bytes/token ~= 1/4 of V4-Flash, ~= 1/437 of V1",
+      "persistent KV on SSD/host ~= 1/8 of V4-Flash; SWA replay ~128 tokens (n_win)",
+      "FP4 main KV = E2M1 with one E4M3 scale per 16 channels (NVFP4 style, no second-level global scale); SWA KV kept FP8 due to quantization sensitivity",
+      "architecture: 20 encoder + 20 decoder layers; encoder first 2 SWA, remaining 18 CSA2 m=2 in 3 groups of 6 (1 Full + 5 Reuse); decoder 20 CSA2 m=1 in 5 groups of 4 (group1: 1 Full + 3 Reuse; groups2-5: 1 Reindex + 3 Reuse); top-k=512, 32 indexer Q heads, head dim 128"
+    ]
+  },
+  "borrowed_concepts": [
+    {
+      "name": "CSA2 cross-layer mode discipline (Full/Reindex/Reuse)",
+      "source": "paper §2.3.1 Cross-Layer KV and Index Reuse (html lines 703-729)",
+      "definition": "Each CSA2 layer statically assigned one of three modes. Full: computes own main KV + indexer Q, projects indexer K from own main KV, runs indexer -> fresh Top-K. Reindex: reuses preceding layer's main KV + indexer K, computes own indexer Q and RESCORES reused keys -> fresh Top-K (selection may change across layers while KV stays shared). Reuse: reuses both preceding main KV and the latest Top-K indices; does NOT compute indexer Q or evaluate scores. In ALL modes each layer computes its own query and SWA KV.",
+      "critical_caveat": "Sharing main KV/indexer K reduces cache storage; reusing Top-K avoids indexer compute; cache sharing and index reuse are DECOUPLED. Reindex must NOT reuse Top-K; Reuse must NOT rescore. Mixing responsibilities is a correctness violation.",
+      "use": "compile into a read-only judge: per-layer mode structure, first layer must be Full, Reindex/Reuse must reference a preceding Full/Reindex source, each layer retains own global Q + SWA KV."
+    },
+    {
+      "name": "hierarchical sparse indexer candidate-pool reuse",
+      "source": "paper §2.3.2 (html lines 731-744)",
+      "definition": "First Full layer scores all causally visible positions, produces Top-K, and builds a shared candidate pool via blockwise max index score. Later Reindex layers score ONLY candidate positions; Reuse layers do no new indexing. For fixed candidate-pool size, positions scored per query by later indexers is bounded independently of context length.",
+      "use": "read-only judge: later layers must not scan full causal range; candidate pool must come from an earlier Full/Reindex layer."
+    },
+    {
+      "name": "FP4 precision axis with format disclosures",
+      "source": "paper §2.4 FP4 Main KV Cache (html lines 1264-1307)",
+      "definition": "QAT extends to main KV cache; FP4 reduces STORAGE (not matmul speed); dequantize before attention. Format E2M1 + one E4M3 scale per 16 channels (NVFP4 style, second-level global scale omitted). Chosen for dynamic range up to 448x6=2688 vs cache magnitude bound ~22.6; quantize AFTER RoPE; SWA KV stays FP8 due to quantization sensitivity.",
+      "use": "read-only judge: a precision claim must disclose (a) which cache tensor (main/indexer/SWA), (b) format + scale granularity, (c) quantize position relative to RoPE, (d) whether precision is for storage vs compute, (e) which tensors are excluded and why."
+    },
+    {
+      "name": "SWA Bounded Replay reconstruct-not-persist discipline",
+      "source": "paper §3.2.2 (html lines 2041-2125)",
+      "definition": "Exact SWA reconstruction of L layers needs replaying L x n_win tokens. Bounded replay replays only the most recent n_win tokens and truncates SWA to replay segment, accepting APPROXIMATE states. Encoder: replayed tokens regenerate only SWA KV, reuse cached global KV without recompute/overwrite; uncached suffix generates both. Decoder: bound forward to n_win tokens, replay for decoding only NOT for prefix caching. By design reconstructed SWA KV is NOT mathematically equivalent to full forward; strategy validated empirically and simulated in post-training.",
+      "use": "read-only judge: detect (a) persisted=False assertion for SWA KV, (b) replay bound present and finite, (c) global KV reused-not-recomputed, (d) approximation explicitly declared (not claimed mathematically identical), (e) replay used for decode only not cache."
+    },
+    {
+      "name": "compression axes must not be double-counted",
+      "source": "paper abstract + §1 (joint optimization of architecture/precision/deployment)",
+      "definition": "890 B/token comes from CSA2 (cross-layer share) x FP4 (precision) jointly; persistent 1/8 comes from SWA Bounded Replay (deployment). Gains are from distinct axes; summing ratios across axes without declaring baseline is a metric integrity error.",
+      "use": "read-only judge: when multiple compression ratios are claimed, require per-axis baseline declaration and no cross-axis ratio addition."
+    }
+  ],
+  "repo_gap_analysis": {
+    "already_present_do_not_duplicate": [
+      "VLLM_PREFIX_CACHE_DEEP_READ_20261206.md + svagent/prefix_chain_identity.py + prefix_recovery_boundary.py + mixed_attention_recovery_coordinator.py — prefix cache identity/recovery/mixed coordination, NOT cross-layer KV mode discipline",
+      "MINIMAX_M4_DEEP_READ_20261206.md — MSA2 layer n-2 select blocks for layer n; FP4 appears only for MoE/indexer q,k not KV; self-adjudicated 'cross-layer sparse KV offload true gap but no code'",
+      "DEEPINFER_DEEP_READ_20261202.md + SESSION_HANDOFF.md:2076 — first-hand read of SWA bounded replay (128 token) but NOT code-instrumented",
+      "L3_METHODOLOGY_LESSONS_20261124.md:36 — doc-level 'KV global shared + sliding window independent, sparse index reuse', no probe",
+      "equal_budget_band.py:42,67 — kv_cache as budget dimension only",
+      "retention_quantification_probe / evolution_cost_accounting_probe / adaptive_compute_routing_probe / memory_lifecycle_probe / memory_scope_probe / decision_critical_memory_probe — agent memory/cost disciplines, NOT KV cache storage structure"
+    ],
+    "true_gap": "(A) No read-only judge for cross-layer KV reuse three-mode discipline (Full/Reindex/Reuse responsibilities + first-layer Full + source-layer dependency + per-layer own Q/SWA KV + hierarchical candidate pool). (B) No read-only judge for SWA bounded-replay reconstruct-not-persist discipline (persisted=False, finite replay bound, global KV reused, approximation declared, decode-only). (C) No read-only judge for compression-axis double-count guard + FP4 disclosure completeness. These are mechanically checkable structural disciplines absent from the repo.",
+    "why_it_matters": "Repo's memory/retention/prefix-cache work treats KV as a cost budget or prefix identity; this borrow adds a falsifiability layer on 'how a cache state was obtained' (computed/shared/reindexed/reused/reconstructed) — directly relevant to the repo's evidence-honesty and gain-attribution discipline, without claiming any real model runs here."
+  },
+  "implementation_plan": {
+    "new_files": [
+      "svagent/kv_compression_discipline_probe.py (prefix KVCD; pure read-only; no live_regression so _LAZY stays 279)",
+      "tests/test_kv_compression_discipline_probe_20261208.py",
+      "DEEPSEEK_V41FLASH_KV_DEEP_READ_20261208.md (knowledge sedimentation: full borrowing notes + repo self-audit)"
+    ],
+    "probe_api": {
+      "audit_cross_layer_modes(layers: list[dict]) -> dict": "each layer dict has mode in {full,reindex,reuse}, source_layer (optional int), owns_main_kv/indexer_k/q/swa_kv/topk bools. Validate: first CSA2 layer mode must be full; full must own main_kv+indexer_k+topk; reindex must reuse a preceding full/reindex main_kv+indexer_k but own indexer_q and recompute topk (must not reuse topk); reuse must reuse preceding main_kv+topk and must not own indexer_q; ALL must own q and swa_kv. Any responsibility mixup -> MODE_VIOLATION flag; literal/invalid -> KVCD.INVALID_INPUT.",
+      "audit_replay_reconstruction(state: dict) -> dict": "state has swa_persisted(bool), replay_bound(int>0), global_kv_reused(bool), approximation_declared(bool), decode_only(bool). Require swa_persisted False, finite replay_bound, global_kv_reused True, approximation_declared True, decode_only True. Reject persisted=True / unbounded / 'mathematically identical' claim -> RECONSTRUCTION_VIOLATION flag; bool-as-int -> INVALID_INPUT.",
+      "audit_precision_disclosure(claim: dict) -> dict": "claim must declare tensor in {main_kv,indexer_k,swa_kv}, format(str), scale_granularity(str), quantize_position(str), purpose in {storage,compute}, excluded_tensors(list). Missing field -> UNDISCLOSED_PRECISION flag. SWA KV with FP4 and no exclusion reason -> SWA_PRECISION_RISK. Pure structural check, no endorsement.",
+      "audit_compression_axes(axes: list[dict]) -> dict": "each axis {name(str), ratio(number>0), baseline(str)}. Require every axis has non-empty baseline; if any ratio combined by multiplication/addition without explicit baseline -> AXIS_DOUBLECOUNT flag. Never self-declare efficiency."
+    },
+    "invariants": {
+      "kernel_sha8": "b030e858",
+      "constitution_sha8": "fe56291b",
+      "authoritative_state_sha8": "5f7a2584",
+      "ledger_section_before": 558,
+      "tests_collected_before": 8078,
+      "_LAZY": 279,
+      "blindspot": "98/98/98",
+      "six_fields": "verdict_unchanged=True, consumed=False, is_gate_verdict=False, ambient_still_zero=True, enters_verdict=False, never_self_declare_L5=True",
+      "judgment_trivalent": "GAP_INCONCLUSIVE / l3=false / absolute=false"
+    },
+    "no_constitutional_amendment": "Pure read-only borrowing (probe + test + knowledge); no kernel/constitution/authoritative-state/daemon/runtime change, so no new amendment.",
+    "no_push_unless_instructed": "User did not request GitHub push this round; do not push without explicit instruction."
+  },
+  "adverse_predictions": [
+    "Repo self-audit will likely show its prefix-cache probes cover identity/recovery but NOT cross-layer mode responsibility or reconstruction disclosure; corroborating the gap, not progress evidence.",
+    "Injecting a Reuse layer that recomputes scores, or a Reindex layer that reuses Top-K, must be flagged; if not, the borrow failed.",
+    "Injecting swa_persisted=True with 'mathematically identical' claim must be flagged; if not, the reconstruction judge failed.",
+    "Any attempt to map KV compression bytes/token or ratios to audit L0-L4 / RSI L1-L5 / control-source L0-L3 is a ruler mix-up and must be flagged.",
+    "890 B/token, 1/4, 1/8, 1/437, 45T are self-reported model metrics; not verified, not mapped to verdict, discounted per KB-RSI07."
+  ],
+  "sop": "prereg SHA locked first -> strict dedup -> read-only probe + test -> full pytest (zero file writes during run) -> gate cross-check -> manifest -> append-only ledger -> user adjudicates push"
+}

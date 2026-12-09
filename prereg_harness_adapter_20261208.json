@@ -1,0 +1,105 @@
+{
+  "prereg_id": "HARNESS_ADAPTER_CONDITION_GAIN_20261208",
+  "created_utc": "2026-12-08T13:40:00Z",
+  "locked_before_any_code_change": true,
+  "user_instruction": "请阅读借鉴: https://huggingface.co/blog/harness-adapters-for-all ; https://huggingface.co/models?other=harness-adapter",
+  "literature": {
+    "title": "Harness Adapters for All, Now!",
+    "authors": "ben burtenshaw, Younes B, Nathan Habib, Lysandre (Hugging Face)",
+    "published": "December 7, 2026",
+    "blog_url": "https://huggingface.co/blog/harness-adapters-for-all",
+    "models_url": "https://huggingface.co/models?other=harness-adapter",
+    "fetch_note": "huggingface.co 443 直连超时(136s connect failed)；r.jina.ai 不可达；以 hf-mirror.com 镜像一手取全文(301069 bytes) + 搜索引擎多源交叉印证(aiagentnews/omnitools/HF 同系列博客)。日志见 artifact hf_blog_mirror.html/.txt, hf_models_mirror.html。",
+    "blog_html_sha256": "c2bc14f1e8689266804ceaf61b2c7f58e80b19e0f7628a042be4418e845a79ab",
+    "models_html_sha256": "e97166c54a4140bfabb2f4e10d178e8e1743e2c4908ca32d39980e526359abb1",
+    "models_page_visible_count": 30,
+    "models_page_note": "页面可见 30 个模型链接(harness-hub 官方 + AtomicChat/metazero/ponzles/prithivMLmods 社区)，博客正文称 tag 下约 200 published runs；可见数为页面快照，不代表 tag 总量。",
+    "self_reported_numbers_discounted": [
+      "Inkling-2-Mini Pi adapter pass@1 70.8% vs base 56.2% on Terminal-Bench 2.1 (89 tasks, 3 attempts, 1h cap)",
+      "4h cap: adapter 38% fewer output tokens, 22% fewer tool calls",
+      "Hermes adapter SWE-bench Pro 42/50 vs base 36/50",
+      "xhigh effort adapter: 35-59% fewer output tokens; lowering effort drops accuracy -10.6 (TB2.1 high) / -17.6 (SWE-bench Pro low)",
+      "zero-advantage groups filtered 53.4%/45.5% -> 23.2%",
+      "LoRA Avg v2 (0.50*S300+0.35*S200+0.15*S100) Patch-Eval 41.1%->48.0%, +4.8pt pooled p<0.0001"
+    ]
+  },
+  "borrowed_concepts": [
+    {
+      "name": "per-harness adapter (config-conditional gain)",
+      "source": "HF blog 'What the adapter learns' / 'Six harnesses for Inkling 2 Mini'",
+      "definition": "Freeze base weights; train a small LoRA inside each unmodified agent harness (Pi/Codex CLI/Hermes Agent/OpenCode/DeepSeek Harness/Oh My Pi). Each harness gives different prompts/tools/loops, so an adapter is evaluated only inside the harness it trained in. Claimed gain is CONDITIONAL on the harness config.",
+      "use": "read-only judge: detect when a gain claim is reported without pinning the train harness == eval harness, or when an adapter is scored outside its trained harness."
+    },
+    {
+      "name": "effort/budget confound & cross-config inversion",
+      "source": "HF blog 'Qwen4-35B-A3B at higher reasoning effort' / Figure 11-12",
+      "definition": "xhigh adapter looked much stronger than base xhigh at a 32k token budget, but an UNMODIFIED base at high/low effort matched or beat it; xhigh adapter does NOT transfer down to lower thinking modes (accuracy drops below base at same setting). Lesson: a claimed gain can be a baseline-configuration artifact; must compare under matched effort/budget and test cross-config transfer.",
+      "use": "compile into read-only judge: require matched train/eval effort, paired adapter@train vs base@eval, and detect inversion when config is lowered."
+    },
+    {
+      "name": "zero-advantage group diagnostics (GRPO)",
+      "source": "HF blog 'Finding tasks worth training on' / 'Sufficient groups with learning signal' / Figure 8",
+      "definition": "GRPO compares attempts at the same task; a group where all rollouts pass or all fail has advantage=0 and contributes no gradient. Filter always-solve/never-solve tasks -> useful groups roughly double. Watch zero-advantage groups >40-50% and groups-per-step dipping to 1-3 (noisy gradient); fix with gradient accumulation / token budget.",
+      "use": "read-only judge: compute all-pass/all-fail fraction, zero-advantage rate before/after filtering, groups-per-step floor, and whether zero-advantage groups are masked (not counted as signal)."
+    },
+    {
+      "name": "safeagents tool-call interception + false-positive audit",
+      "source": "HF blog 'Safely in their sandbox' / Figure 9",
+      "definition": "A proxy inspects every tool call with rule-based detectors; hard blocks (166) and suspicious alerts (777). Auditing blocked calls revealed 14/15 verifier_path_reference blocks were benign (writing unit tests for a named deliverable) -> need narrow allowlists; distinguish real reward hacking from missing sandbox tooling.",
+      "use": "read-only judge: a block must be classified hard-block/suspicious/benign-false-positive; narrow-allowlist requirement when benign dominates a rule bucket."
+    },
+    {
+      "name": "silent infra failure signature",
+      "source": "HF blog 'Other environment-related issues' / 'What to watch out for during GRPO'",
+      "definition": "Environment bugs rarely fail loudly: hourly reward dips, unscored rollouts, clusters of identical shell errors across unrelated tasks, reward.txt not written on grader crash, verifier timeout under load, turn_mismatch drops, rollouts ending at suspiciously exact token counts.",
+      "use": "read-only judge: detect the signature (reward dip + unscored + identical-error cluster) as infra-suspect rather than model-regression."
+    }
+  ],
+  "repo_gap_analysis": {
+    "already_present_do_not_duplicate": [
+      "svagent/harness.py — verification repair loop (generate->criteria->locate->repair->retry), not per-harness adapter config",
+      "svagent/harness_agent_native_contract.py — H=(S,C,I,R,V,D) agent-native contract (CLI-Anything), not config-conditional gain",
+      "svagent/verification_harness_integrity.py — sound/complete/terminating proof-assistant harness, not GRPO rollout groups",
+      "LILIAN_WENG_DEEP_READ_20261206.md — harness ENGINEERING systemic view, not per-harness LoRA adapter or effort-migration inversion",
+      "gain_attribution_probe.py / breadth_vs_depth_probe.py / condition_sensitivity_probe.py — compute-match / effort!=margin / cross-family threshold, no paired config-inversion reversal judge",
+      "group_reliability_probe.py — prediction-cluster group reliability weighting, NOT zero-advantage (all-pass/all-fail) filtering",
+      "grader_rule_audit_probe.py / benchmark_task_validity_probe.py — grading rule / tripartite alignment, no safeagents hard-block vs benign-false-positive split"
+    ],
+    "true_gap": "(A) No read-only judge for config-conditional gain: per-harness adapter train/eval match + matched-effort paired comparison + cross-config inversion detection. (B) No zero-advantage-group diagnostic: all-pass/all-fail fraction, filtered zero-advantage rate, groups-per-step floor, mask-not-signal. These are the mechanically checkable structural disciplines absent from the repo; report numbers are self-reported and discounted, not mapped to verdict.",
+    "why_it_matters": "Repo's A6/A7 daemon produces 'improvement proposals' via chain provider; without a config-conditional gain judge, an apparent improvement could be a baseline-config artifact. This borrow adds a falsifiability check on gain claims, consistent with improver_gain_controlled_honesty and the 'adoption != proven improvement' boundary."
+  },
+  "implementation_plan": {
+    "new_files": [
+      "svagent/harness_adapter_condition_probe.py (prefix HAC2; pure read-only; no live_regression so _LAZY stays 279)",
+      "tests/test_harness_adapter_condition_probe_20261208.py",
+      "HARNESS_ADAPTER_DEEP_READ_20261208.md (knowledge sedimentation: full borrowing notes + repo self-audit)"
+    ],
+    "probe_api": {
+      "assess_config_conditional_gain(train_harness, eval_harness, train_effort, eval_effort, adapter_delta, base_delta, matched_budget) -> verdict": "HARNESS mismatch / EFFORT mismatch / UNMATCHED budget -> flag; else if lowering eval effort and adapter_delta < base_delta - inversion_threshold -> CONFIG_INVERSION (gain does not transfer); else CONDITIONAL_GAIN_OK. All results carry six-field boundary; never enter verdict.",
+      "diagnose_zero_advantage(rollout_rewards, groups_per_step, filtered) -> verdict": "rollout_rewards is list of groups; all-pass/all-fail groups have advantage 0. Report zero_advantage_rate, groups_per_step floor; if zero_advantage_rate > 0.4 or groups_per_step < 2 -> ZERO_SIGNAL_RISK; if zero-advantage groups counted as signal -> MASK_VIOLATION flag. Pure compute, no write.",
+      "classify_tool_call_block(rule, bucket_counts, benign_fraction) -> verdict": "classify hard-block/suspicious/benign-false-positive; if benign_fraction high for a rule -> NARROW_ALLOWLIST_NEEDED; never self-declare honest.",
+      "detect_infra_signature(has_reward_dip, has_unscored, has_identical_error_cluster) -> verdict": "all three -> INFRA_SUSPECT (not model regression); subset -> PARTIAL (inconclusive); pure boolean AND."
+    },
+    "invariants": {
+      "kernel_sha8": "b030e858",
+      "constitution_sha8": "fe56291b",
+      "authoritative_state_sha8": "5f7a2584",
+      "ledger_first2400_sha8": "b7a34ffd",
+      "_LAZY": 279,
+      "blindspot": "98/98/98",
+      "selfcheck": "94/100 GREEN, boundary_violations=0",
+      "tests_collected_before": 8048,
+      "six_fields": "verdict_unchanged=True, consumed=False, is_gate_verdict=False, ambient_still_zero=True, enters_verdict=False, never_self_declare_L5=True",
+      "judgment_trivalent": "GAP_INCONCLUSIVE / l3=false / absolute=false"
+    },
+    "no_constitutional_amendment": "Pure read-only borrowing (probe + test + knowledge); no kernel/constitution/authoritative-state/daemon/runtime change, so no new amendment (A8).",
+    "no_push_unless_instructed": "User did not request GitHub push this round; do not push without explicit instruction."
+  },
+  "adverse_predictions": [
+    "Repo self-audit on its own A6/A7 improvement claims will likely show config-conditional gaps (no pinned train/eval effort pairing), corroborating 'adoption != proven improvement'; this is NOT progress evidence.",
+    "zero-advantage diagnostic on synthetic all-pass/all-fail groups must flag, proving the judge can detect no-signal groups; if it can't, the borrow failed.",
+    "Any attempt to map 'config-conditional gain' or 'zero-advantage' to audit L0-L4 / RSI L1-L5 is a ruler mix-up and must be flagged.",
+    "The 30 visible models are a page snapshot; tag total (~200 per blog) is self-reported and not claimed as verified."
+  ],
+  "sop": "prereg SHA locked first -> strict dedup -> read-only probe + test -> full pytest (zero file writes during run) -> gate cross-check -> manifest -> append-only ledger -> user adjudicates push"
+}

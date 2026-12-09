@@ -1,0 +1,54 @@
+{
+  "prereg_id": "HEARTBEAT_MULTICRON_HARDENING_20261209",
+  "created_utc": "2026-12-09T01:02:00Z",
+  "locked_before_any_code_change": true,
+  "user_instruction": "如果下一小时 schedule 仍不来，则根治加固（如错峰多 cron 或外部定时器 dispatch 兜底）。",
+  "trigger": {
+    "conditional_adjudication": true,
+    "observation_window": "2026-12-09T00:15Z..01:00Z",
+    "observation_result": "CONDITION_MET — 0 new schedule runs; 00:37 beat did not fire",
+    "observation_file": "/root/.codebuddy/artifact/2f8a7d30-9c21-4f0b-1d81-a542e3f19000/watchdog_observation.json"
+  },
+  "root_cause": "GitHub Actions 对 cron scheduled workflow 平台级降频/丢拍：cron 声明 37 * * * *，但 30 条历史 schedule run 分钟数随机(09/24/12/46/03/55...)、间隔 5-13h，17:09Z 后 7h 无新 run；非仓库配置故障(workflow active/无卡住 run/repo 未归档)、非平台整体故障(CI F4 push 仍触发)。",
+  "chosen_option": "错峰多 cron",
+  "option_rejection": "外部定时器 dispatch 兜底需常驻进程持有 token 定时 POST，违反 C6 凭证边界(daemon ecosystem.config.js env:{} 明确不注入凭据、注释声明不联网)；需新建宪法修正案，超出本次加固语义。",
+  "change": {
+    "file": ".github/workflows/circadian_beat.yml",
+    "remote_sha8_before": "75fb64de",
+    "local_sha8_before": "75fb64de",
+    "identical_before": true,
+    "cron_before": "37 * * * *",
+    "cron_after": "7,22,37,52 * * * *",
+    "rationale": "每小时 4 个错峰时点(间隔 15min)，提高单小时被平台调度命中的概率；concurrency group=circadian-beat + cancel-in-progress=false 保证多时点串行不撞车；timeout-minutes=15 兜底。保留原 37 分点以兼容既有判据语义。",
+    "scope": "仅改 schedule cron 行 + 注释说明；不动 permissions/credentials/concurrency/timeout/steps/内核/权威态/daemon",
+    "honest_boundary": "错峰多 cron 只能提高命中概率，无法 100% 根除平台级降频；本改动不改变 ambient 恒 0(platform 触发≠内核自发放电)、不改 verdict 三值边界、不自封等级"
+  },
+  "gates": {
+    "gate1_selfcheck": "LIVE_SELFCHECK_GREEN",
+    "gate2_sync_plan": "SYNC_PLAN_SAFE (push=1/ledgers_in_push=0/would_lose=0/remote_missing=0)",
+    "dry_run": "DRY_RUN_SAFE head=1fd649d33569"
+  },
+  "invariants": {
+    "kernel_sha8": "b030e858",
+    "constitution_sha8": "fe56291b",
+    "authoritative_state_sha8": "5f7a2584",
+    "ledger_section_before": 562,
+    "tests_collected_before": 8153,
+    "_LAZY": 279,
+    "blindspot": "98/98/98",
+    "six_fields": "verdict_unchanged=True, consumed=False, is_gate_verdict=False, ambient_still_zero=True, enters_verdict=False, never_self_declare_L5=true"
+  },
+  "rollback": "若加固后心跳异常或 commit 过密，把 cron 改回 '37 * * * *' 并按同双闸门推送回滚；不改任何其他文件。",
+  "verification_plan": [
+    "推送后只读复取远端 circadian_beat.yml，确认 cron_after 生效、sha 变更",
+    "核对新 HEAD 链连续、父为 1fd649d3",
+    "复核冻结权威态 authoritative_state.json sha8=5f7a2584 未污染",
+    "账本追加 §4S563，快照/manifest 同步真值"
+  ],
+  "adverse_predictions": [
+    "多 cron 仍可能因平台高负载整体丢拍；若观察窗口内无任何 schedule，需向用户如实报告'概率缓解非根治'，不得声称已根治",
+    "4 时点串行可能产生更密 commit；若引发问题按 rollback 回退",
+    "任何把 platform cron 触发说成内核自发放电/ambient>0 的表述均为错误，必须拒绝"
+  ],
+  "sop": "prereg SHA locked first -> minimal cron edit -> double gate recheck -> API push -> remote verification -> ledger append -> user adjudicates further"
+}
