@@ -56,3 +56,9 @@
 | 红线 | token SHA12 `d8c6f7b78594` 仅内存 header，不打印不入仓；内核不联网（dispatch 是平台外部 runner，非内核自发放电，Ambient 恒 0） |
 
 > 说明：本条为**运维事件留痕**，非 git push 批次，不计入 §4 的 2∽3 批推送计数。dispatch 由 CI 外部 runner 完成落账，主会话仅持 token 触发 + 独立回源验证 + 台账记录。
+
+## 6. 待推批次记账
+
+| 批次 | 内容 | 推送状态 |
+|---|---|---|
+| B8（待推） | AgentDoG2（arXiv:2611.41434v1）借鉴研读 + 两项裁定落地：笔记 `AGENTDOG2_REVIEW_20261209.md` + 研读 prereg `9d078dfb…` + 裁定 prereg `3016cf86…` + 工程债候选 `ENGINEERING_DEBT_CANDIDATE_DUAL_GATE_THRESHOLD_20261209.md` + `WORK_ITEMS.md` v1.3（R3-2 纳入 OOD paired 设计 + 工程债候选池 E1） + manifest（一般性借鉴/文档增量，按 §1 攒 2∽3 批再推，不即时推） | 待推（B8+B8续 合并为 1 批，等攒够 2∽3 批或重大变化触发） |
