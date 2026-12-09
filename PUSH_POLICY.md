@@ -38,3 +38,21 @@
 | B4 | 2026-12-09 | P1 阶段 A 只读骨架与 G3 判据设计 + prereg（零外部写入/零凭证/零机制改动） | 已推 `11e16aaf9e45` |
 | B5 | 2026-12-09 | P1 阶段 B 离线 pin / G3 NS3 实证 + prereg + pointer + 审计计数更新；pin 保管委托 | 已推 `7cff267531eb` |
 | B6 | 2026-12-09 | P1 阶段 C 三角色分离 + G3 旁路见证（C1+C2）+ 四项裁定落地 + WORK_ITEMS 结项同步 + manifest digest `9283f8d5…` | 已推 `856b4f84b045`（用户裁定"裁项1:A和阶段B"→阶段 B 已在远端无需重推，阶段 C 按重大即时推；推前双闸门 LIVE_SELFCHECK_GREEN+SYNC_PLAN_SAFE，推后 8/8 blob 对拍全 MATCH + 冻结基线零漂移） |
+
+## 5. 心跳看门狗 dispatch 闭环（2026-12-09 · 非 git push 批次）
+
+> 来源：巡检简报 `巡检简报_20261209_4S110档3_1803.md`（看门狗告警：心跳停滞 9.793h > 3h 阈值，看门狗沙箱凭证不可达、无 API 写通道，按预案(b)投递告警请主会话裁定）。用户裁定"A=立即 dispatch"。
+
+| 项 | 值 |
+|---|---|
+| 探测复核 | 主会话一手核实：末拍仍 `00:15:47Z`（136 行）、最近 run `48194382788`、schedule 未自恢复 → 告警成立 |
+| Dispatch | POST `/actions/workflows/429714564/dispatches`（`circadian_beat.yml`），`ref=main`，HTTP **204** |
+| nonce | `HEARTBEAT-WATCHDOG-20261209T1022Z`（基于 dispatch 时实时 UTC） |
+| Run | `48280505738` → **completed / success**（~12s） |
+| HEAD | `fb58c4b65bce` → `44aaebe01fc8`（心跳 commit，仅 3 本台账：base_beat_log / circadian_log / recovery_selfcheck_log） |
+| 新拍 | base_beat_log 136→137 行，末条 nonce 精确匹配，`verdict_unchanged=true` / `constitution_ok=true` / `ambient_still_zero=true` |
+| 冻结面 | 冻结六件套 **6/6** 命中基线，零漂移；权威态/verdict/内核/契约未触碰 |
+| 闭环台账 | `life_kernel/data/watchdog_dispatch_ledger.jsonl`（append-only，被 manifest 台账排除规则覆盖） |
+| 红线 | token SHA12 `d8c6f7b78594` 仅内存 header，不打印不入仓；内核不联网（dispatch 是平台外部 runner，非内核自发放电，Ambient 恒 0） |
+
+> 说明：本条为**运维事件留痕**，非 git push 批次，不计入 §4 的 2∽3 批推送计数。dispatch 由 CI 外部 runner 完成落账，主会话仅持 token 触发 + 独立回源验证 + 台账记录。
