@@ -1,0 +1,58 @@
+{
+  "schema": "safari_result_v1",
+  "id": "safari_failure_detector_20261209",
+  "captured_at": "2026-12-09T23:04:47Z",
+  "prereg_sha256": "ce44b220b8548e34b38aa2fd30fe00621c0a9a6e995bd7ee55e16ec03617ed22",
+  "engine_overall": true,
+  "anchors_hit": 11,
+  "anchors_total": 11,
+  "decision": "REFINE",
+  "verdict": "REFINE",
+  "target_object": "本仓 watchdog 心跳活性判定前提:固定阈值(3h停滞)的二值 trust/suspect 判据能否可靠区分\"真死\"与\"慢拍\"。",
+  "questions": {
+    "F1_impossibility": {
+      "hit": true,
+      "evidence": [
+        "Chandra-Toueg JACM1996: determining whether a process has actually crashed or is only very slow (不可能性根源)",
+        "Chandra-Toueg: 以 completeness + accuracy 二属性刻画不可靠失败检测器",
+        "Chandra-Toueg: 异步系统下 timeout 实现 does not implement a failure detector with the properties of ◇W (无界过早超时破坏准确性)",
+        "phi-accrual SRDS2004: failed process cannot be distinguished from a very slow one"
+      ],
+      "reading": "固定阈值二值判据无法在异步/弱同步下可靠区分真死与慢拍——这是理论不可能性,非本仓实现缺陷。"
+    },
+    "F2_tradeoff_and_boolean": {
+      "hit": true,
+      "evidence": [
+        "phi-accrual: inherent tradeoff between conservative failure detection 与 aggressive failure detection",
+        "phi-accrual: 布尔 trust vs suspect 难同时满足多应用 QoS",
+        "phi-accrual: 连续怀疑度随时间 accrue over time and tend toward infinity, 阈值交应用自设",
+        "Chandra-Toueg: 实践中超时须 set very conservatively, premature time-outs are costly"
+      ],
+      "reading": "固定阈值是工程折中(检测速度↔误报率),不是可靠真相;连续怀疑度+应用自设阈值是更灵活的一手解法。"
+    },
+    "F3_scope_and_mapping": {
+      "hit": true,
+      "evidence": [
+        "phi-accrual: 强完整性/最终强准确性 —— there is a time after which... (最终稳定即可,非永久瞬时保证)",
+        "Chandra-Toueg: 实践中 no permanent accuracy required, 只需 sufficiently long periods",
+        "本仓现状: watchdog dispatch(外部runner唤醒)+四份独立冻结SHA+回源对拍已部分承担补偿角色"
+      ],
+      "reading": "保证是'最终稳定'而非'瞬时准确';本仓 3h 阈值 + 外部 dispatch + 多副本对拍是合理的工程补偿组合,但 3h 单一阈值本身仍应标注为工程折中。"
+    }
+  },
+  "refine_action": [
+    "本仓 watchdog 3h 停滞阈值须显式标注为工程折中(检测延迟↔误报),不宣称可靠区分真死/慢拍",
+    "保留外部 dispatch 唤醒 + 多副本 blob 对拍作为 completeness/accuracy 补偿,与 Chandra-Toueg'最终稳定即可'一致",
+    "有界映射:分布式异步理论≠本仓单runner场景,不声称本仓已存在误判缺陷,只收窄对阈值的语义断言"
+  ],
+  "decision_tree_path": "F1+F2 命中(不可区分性+权衡)且 F3 命中(最终稳定+本仓已有补偿)→REFINE(阈值是工程折中,语义须收窄)",
+  "purpose": "Safari打靶本仓心跳watchdog固定阈值判据前提;一手检验失败检测不可区分性/权衡/连续怀疑度;只产出认知结论,不编译门禁、不落地、不翻verdict",
+  "redlines_kept": [
+    "一手为分布式系统理论,与本仓心跳场景不同,映射有界",
+    "不编译门禁不碰冻结面不改判据不翻verdict",
+    "不把外部理论当本仓verdict输入",
+    "六字段不进判定链",
+    "不声称本仓存在watchdog误判缺陷"
+  ],
+  "six_fields": {"verdict_unchanged": true, "consumed": false, "is_gate_verdict": false, "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true}
+}

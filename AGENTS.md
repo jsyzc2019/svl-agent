@@ -1,0 +1,55 @@
+# AGENTS.md — 本仓新会话/每次任务的唯一入口（v1.0，2026-12-10）
+
+> **为什么有这个文件**：`SESSION_HANDOFF.md` 已 2584 行 / 844 个超长行，其"权威现状"行停在旧数字，靠它接续会读到过期自相矛盾的流水账（这正是"记忆变弱、流程变慢"的根因，第三方审阅 R3-1 早已指出）。
+> **本文件是路标，不是真相源。真相一律现场核验，命令见下；本文件任何数字若与现场不符，以现场为准并回报漂移，不要改流水账。**
+
+## 0. 开局三命令（<10 秒，替代读完整 handoff）
+
+```bash
+cd /workspace
+python3.11 tools/status.py            # 一屏权威态：版本/判定三值/KB/Safari/冻结SHA/manifest/quick自检
+python3.11 tools/status.py --quick    # 秒级核心守卫：冻结面字节 + 判定三值 + manifest + 权威态一致性
+python3.11 tools/status.py --deep     # 出全量 pytest 命令（耗时，仅发版/交付前跑）
+```
+
+- **日常任务**：只跑 `--quick`。**发版/推送前**：再跑 `--deep` 给出的全量命令。
+- 权威数字以 `tools/status.py` 现场抽取为准，不读 handoff 第 43 行散文。
+
+## 1. 不可破红线（继承 SESSION_HANDOFF §3 + OPERATING_AUTHORITY.md，逐字有效）
+
+1. **内核层不联网**：`life_kernel/kernel.py` 判定/决策/日历/摄食函数不联网、不 spawn；SEEK 是需求声明非内核自摄食。
+2. **冻结基线**（字节锁，改前必停）：kernel `b030e858…`、宪法 `fe56291b…`、权威态 `5f7a2584…`、result `0f3ccb13…`、账本前 2400 行 `b7a34ffd…`。
+3. **判定边界**：三值 `GAP_INCONCLUSIVE / l3=false / absolute=false`；六字段恒定 `verdict_unchanged=True, consumed=False, is_gate_verdict=False, ambient_still_zero=True, enters_verdict=False, never_self_declare_L5=True`；不自封 L3/L5，终局裁定权归用户。
+4. **推送纪律**：`PUSH_POLICY.md` 双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`、禁 force、token 仅内存不打印不入仓、推后独立回源；通道 `tools/sync_via_api.py`。
+5. **系统安全**：无删系统文件/格式化/改引导权限；hosts 即改即恢复、临时脚本用后即删、篡改测试只在临时副本。
+6. **负面断言覆盖律**：凡称"无/没有/0/不存在"，先声明用什么工具查、工具是否覆盖目标类；照不到就改工具/措辞，不把"没查到"说成"没有"。
+7. **证据链**：一手取证 SHA 落盘 → prereg 分析前锁 → 只读探针 → append-only 账本 → 严格去重 → 一手/二手分级 → 自洽≠有效。
+8. **判据自咬**：锚点 miss 改工具/分级，不放水、不改规则、如实记录。
+
+## 2. 已放开（用户 2026-12-09 概括授权，按需自主不必逐次裁定）
+
+内核不联网之外的能力层：域外取料（allowlist 内只读 GET + SHA 留痕）、外部大模型调用（key 仅内存）、探针/对照/检索等。三条除外仍需裁定：改冻结基线、翻 verdict/自封等级、放宽推送纪律或凭证边界、新增 allowlist 域名。
+
+## 3. 去哪里找什么（按类别定位，不全文扫描）
+
+| 要找 | 一手源（机器可读） | 说明 |
+|---|---|---|
+| 当前权威态 | `authoritative_state.json` + `LIVE_STATE_SNAPSHOT.json` | 现场抽取见 `life_kernel/authoritative_state.py`；后者已把 round/tests 机器化 |
+| 判定三值 | `audit_l3_gap_targeted/result.json` | 内核权威源，只读 |
+| 工作项/排期 | `WORK_ITEMS.md`（80 行） | P0/P1/P2、R3-1/2/3、E1 工程债 |
+| 推送策略 | `PUSH_POLICY.md`（88 行） | 含 §7 git 环境诊断结论 |
+| 授权边界 | `OPERATING_AUTHORITY.md`（36 行） | 红线与已放开范围 |
+| 话题版图/北极星 | `WORK_ITEMS.md` 开头 | 自学习/自组织/自进化 Agent |
+| 历史轮次明细 | `SESSION_HANDOFF.md`（仅按需检索具体 §，勿通读） | append-only 流水账，数字可能过期 |
+| 全局文件地图 | `REPOSITORY_MAP.md`（312 行） | 阅读顺序/实验线归位/写死路径警告 |
+
+## 4. 写入纪律
+
+- 账本 `SESSION_HANDOFF.md` 只 append 到末尾，**不回改历史行**；前 2400 行冻结。
+- 每次任务结束：更新 `LIVE_STATE_SNAPSHOT.json`（round/tests 机器抽取）与 `RELEASE_MANIFEST.json`（`python3.11 tools/release_manifest.py build`），否则 manifest verify 会因运行期写入失配。
+- 新增借鉴/审计：独立目录 + 自己的 manifest/prereg/result，不塞进 handoff 超长行。
+- 效率：日常用 `tools/status.py --quick`；全量 pytest 仅交付前跑（8196 用例，约 16 分钟）。
+
+## 5. 裁定权
+
+终局裁定权始终在用户。本文件与 `OPERATING_AUTHORITY.md`、`PUSH_POLICY.md` 并列为治理层；冲突时更晚的用户裁定优先。
