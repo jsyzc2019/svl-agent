@@ -98,7 +98,11 @@ def test_audit_all_counts():
     #   sources+prereg+result 三件套但无五件套/无三锁）→ total 80→81，five_piece/three_locks 不变
     # §4S602 多Agent工程化编排借鉴目录（audit_multi_agent_orchestration_20261210，
     #   sources+prereg+result 三件套但无五件套/无三锁）→ total 81→82，five_piece/three_locks 不变
-    assert a["total"] == 82
+    # §4S603 Gemini DemoLab 借鉴目录（audit_demolab_20261210，
+    #   sources+prereg+result 三件套但无五件套/无三锁）→ total 82→83，five_piece/three_locks 不变
+    # §4S604 Hindsight 四网络记忆借鉴目录（audit_hindsight_20261210，
+    #   sources+prereg+result 三件套但无五件套/无三锁）→ total 83→84，five_piece/three_locks 不变
+    assert a["total"] == 84
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

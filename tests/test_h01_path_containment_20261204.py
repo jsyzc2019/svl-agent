@@ -132,8 +132,12 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result，非五件套）→ total 80→81，其余不变
     # §4S602 多Agent工程化编排借鉴目录（audit_multi_agent_orchestration_20261210，
     #   sources+prereg+result，非五件套）→ total 81→82，其余不变
+    # §4S603 Gemini DemoLab 借鉴目录（audit_demolab_20261210，
+    #   sources+prereg+result，非五件套）→ total 82→83，其余不变
+    # §4S604 Hindsight 四网络记忆借鉴目录（audit_hindsight_20261210，
+    #   sources+prereg+result，非五件套）→ total 83→84，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        82, 34, 31, 30)
+        84, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():
