@@ -94,3 +94,11 @@ def test_09_no_frozen_or_lazy_drift():
 def test_10_status_py_readonly_no_network():
     src = _read("tools/status.py")
     assert "urlopen" not in src and "requests." not in src and "subprocess" not in src
+
+
+def test_11_knowledge_cycle_norm_section_9d():
+    txt = _read("AGENT_CONVENTIONS.md")
+    assert "## 9d. 知识自循环" in txt
+    assert "knowledge_cycle.py" in txt
+    assert "--dedup" in txt and "--recall" in txt and "--gaps" in txt
+    assert "索引与召回基础设施" in txt  # 诚实边界到位
