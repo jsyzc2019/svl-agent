@@ -94,7 +94,11 @@ def test_audit_all_counts():
     #   → total 78→79，five_piece/three_locks 不变
     # 2026-12-09 Safari E1 门槛统计前提打靶目录（audit_external/safari_e1_threshold_20261209，
     #   prereg+一手原文+引擎+result，非五件套/无三锁）→ total 79→80，five_piece/three_locks 不变
-    assert a["total"] == 80
+    # §4S600 编码Agent评审流水线借鉴目录（audit_code_review_pipeline_20261210，
+    #   sources+prereg+result 三件套但无五件套/无三锁）→ total 80→81，five_piece/three_locks 不变
+    # §4S602 多Agent工程化编排借鉴目录（audit_multi_agent_orchestration_20261210，
+    #   sources+prereg+result 三件套但无五件套/无三锁）→ total 81→82，five_piece/three_locks 不变
+    assert a["total"] == 82
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

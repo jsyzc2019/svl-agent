@@ -1,0 +1,64 @@
+{
+  "request_id": "code-review-pipeline-20261210",
+  "locked_before": "mechanism compilation / gate code",
+  "timestamp": "2026-12-10T19:55:00+08:00",
+  "sources_sha": {
+    "S2_pdf_sha256": "56cdeb6df4f0da8777bdbd13cbdc1489ff0c3143fb3926b89c0afb1bed3c6bb9",
+    "S1_S3_S4_S5_S6_S7": "WebFetch 逐字锚点见 sources.json（动态网页无稳定字节 SHA）"
+  },
+  "dedup_check": {
+    "tool": "python3.11 tools/knowledge_cycle.py --recall <精确机制名>",
+    "results": "Approvals/observe mode/outer loop/merge queue/risk tier/branch protection/code review bottleneck 均 n=0；findings n=1（无关）。仓内无同构机制，属真缺项",
+    "adjacent_probes": "agent_report_diff_guard / clause_review_board / block_stop_review_gate 仅相邻，非按风险分级审批流水线"
+  },
+  "claim_extraction_plan": [
+    "C1 评审成瓶颈：AI 提代码产出但评审成新瓶颈（提交→合并 +56.1%、review productivity −7.0%、79.1% 企业已用 AI review 仍人在环）",
+    "C2 加 AI reviewer 不够：若人仍须approval每件，人仍是吞吐上限；须按风险分级决定审批",
+    "C3 风险分级审批：变更分档（低/中/高），低风险信号全绿可自动过、高风险必须人；审批绑具体 commit，intent/shape 变则重审",
+    "C4 角色边界：agent approval 不算人的、steward 不 approve/不 merge、谁发起变更谁负责；敏感路径（billing/用户数据/security/凭据）永远需人",
+    "C5 findings 分级：Important/Nit/Pre-existing；finding 必须被回答（修或带理由关闭）；后续轮次只看新变更、不重开已关闭",
+    "C6 补丁三条件担保：修该 finding / 不引新漏洞 / 不改其他行为，三者不能担保则写说明不产补丁",
+    "C7 observe mode：先只发布判断不执行，与人工一致后再 enforce；默认只读预览对应本仓 --apply 纪律",
+    "C8 外层闭环：用历史结果数据调 eval/分类器 + 每日监控 guardrail；不信任单一部件、每部分有 guard",
+    "C9 精度比召回难：第一版决策树 recall 行但 precision 太严（误报安全变更）；主观 review comments 不适合做 eval 基础"
+  ],
+  "mechanism_dimensions_planned": [
+    "risk_tier（受控枚举 low/medium/high + 敏感路径强制 high）",
+    "approval_binding（审批绑 commit sha + intent/shape 变更触发重审）",
+    "finding_disposition（受控枚举 fix/answered/dismissed-with-reason，open finding 阻塞）",
+    "patch_vouch（三条件全真才产出 patch，否则 note）",
+    "role_boundary（steward_no_approve_no_merge / agent_approval_not_human / author_accounts）",
+    "observe_mode（默认只发布不执行，enforce 需显式）",
+    "outer_loop_guard（每部分有 guard + 不信任单一部件）"
+  ],
+  "gate_action_rules_planned": {
+    "R0": "非受控枚举/非真 bool → flag（避 brittle 字面串）",
+    "R1": "high 风险或敏感路径被自动放行（无足量人审批）→ downgrade（必红反例）",
+    "R2": "审批未绑 commit 或 intent/shape 变后仍沿用旧审批 → downgrade",
+    "R3": "finding 未回答仍 merge → downgrade",
+    "R4": "补丁三条件任一不满足却产出 patch → downgrade",
+    "R5": "steward 越权 approve/merge 或 agent approval 冒充人 → downgrade",
+    "R6": "observe mode 下真执行写操作 → downgrade",
+    "R7": "单一部件无 guard / 依赖单一信号 → flag",
+    "R8": "全维度自洽且非字面串 → ok（仅声明自洽，不承诺真实任务有效）"
+  },
+  "falsification_test_plan": [
+    "注入高风险自动放行 → R1 必红",
+    "注入 finding 未回答仍 merge → R3 必红",
+    "注入补丁三条件不全却产 patch → R4 必红",
+    "注入 steward approve/merge → R5 必红",
+    "注入 agent approval 计入人 → R5 必红",
+    "注入 observe mode 真执行 → R6 必红",
+    "全绿自洽样本 → R8 ok"
+  ],
+  "honesty_boundary": "本机制是候选探针（candidate），按 §9c 代码化≠落盘采用：不进 verdict、不编译门禁、不翻三值/六字段、不自封 GREEN；按 KB-R07 自洽≠有效，代码化只证明理解并可复现，不承诺真实任务有效",
+  "six_fields_contract": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "constraints": "纯只读、不注册 _LAZY 除非走准入、不碰冻结面、不联网、不自封等级；终裁权在用户"
+}
