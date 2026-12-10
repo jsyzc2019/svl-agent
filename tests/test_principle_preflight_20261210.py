@@ -53,9 +53,9 @@ def test_core_specs_match_distill(idx):
 def test_schema_counts(report):
     assert report["schema"] == "principle-preflight/v1"
     c = report["counts"]
-    # 探针数随知识库增量入库增长（§4S604 Hindsight HMEM 等新增探针 375→379），
-    # 现场由 knowledge_index.json 抽取，按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 379
+    # 探针数随知识库增量入库增长（§4S604 Hindsight HMEM 375→379，§4S606 OpenShell OSP 379→380，
+    #   §4S608 AlphaLab ALP 380→381），现场由 knowledge_index.json 抽取，按仓库成长惯例更新快照，不放水
+    assert c["probes_checked"] == 381
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]

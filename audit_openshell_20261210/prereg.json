@@ -1,0 +1,41 @@
+{
+  "schema": "borrow-prereg/v1",
+  "registered_at": "2026-12-10T23:18:00+08:00",
+  "source_sha256": "da5e180fca7a4990c32db87a5cdcd51b03be8145d50464a6145baccdc4018118",
+  "source_file": "audit_openshell_20261210/sources.json",
+  "topic": "OpenShell SMT prover 形式化边界检查 + 信任边界职责分离 + generation/epoch 机制代码化",
+  "registration_order": "prereg 在机制代码编译前登记：先锁 sources SHA + claim + 判定规则，再写候选探针，防止事后挑拣",
+  "provenance": "分级取证：README curl 原始字节 SHA256 e3061c32...（二进制级）；NVIDIA 文档页 WebFetch 正文锚点（动态站无字节级指纹，诚实降级标注）。sources.json SHA256 da5e180f... 二进制级锁存",
+  "dedup": {
+    "tool": "python3.11 tools/knowledge_cycle.py --recall <词> + 全仓 grep 逐字扫描（§9d + 负面断言覆盖律）",
+    "result": "prover/formal verification/counterexample/within_boundary/opaque/placeholder/fail-closed/deny-by-default/supervisor/Landlock/seccomp/credential binding/trust boundary/credential_endpoint/takeover epoch 全 n=0；prover n=1 为 improver_gain_controlled_honesty(RSI 改进者增益受控对照)非同构；generation n=2 为 generational_evidence_audit(跨代证据有效性)非同构。逐字扫描 within_boundary/credential_endpoint_mismatch/deny-by-default/trusted side/sandbox JWT/coverage.domains/takeover epoch 全 0。关键排除：CBI(credential_boundary_integrity)已覆盖 opaque placeholder+代理注入+只发往允许域名+agent 不接触 token，与 OpenShell 凭证占位符同构——本轮不重复造牙，聚焦 CBI 未覆盖的 prover/职责分离/generation",
+    "verdict": "真空（三个新增维度），新增工作，非重复"
+  },
+  "claims_to_code": [
+    {"claim": "C1", "dimension": "prover_verdict", "rule": "SMT prover 五态结果 within_boundary/exceeds_boundary/error/unsupported/inconclusive：仅 within_boundary 通过，其余一律视为失败（不把 unsupported/inconclusive 当绿）；exceeds_boundary 必须带反例；unsupported 必须带 reason_code 且不得猜测（覆盖域外/符号链接风险等返回 unsupported 而非放行）"},
+    {"claim": "C2", "dimension": "coverage_honesty", "rule": "coverage.domains 必须显式列出被检查的域(filesystem/network_l4/network_rest/process/landlock)；通过结论只在已覆盖域内成立，不宣称策略已最窄/对特定任务安全/运行中已强制（事实与推断分离）"},
+    {"claim": "C3", "dimension": "two_checks_independent", "rule": "boundary check 与 proposal risk check 是两个不同问题：通过其一不蕴含通过其二，不得互相代替；proposal risk 检查新凭证可达/新 HTTP 方法/元数据端点等风险新增并触发人工复核"},
+    {"claim": "C4", "dimension": "trust_boundary", "rule": "信任边界两侧职责分离：supervisor 在 trusted side 独占策略决策，sandbox 与不可信 agent 同侧只报告不决策；进程身份来自可信 /proc 观测而非 agent 自述路径；fail-closed：supervisor 确认前不启动、断连冻结 agent"},
+    {"claim": "C5", "dimension": "generation_epoch", "rule": "每次 sandbox 重启开启新 generation，换新 token+TLS 证书、旧 token 失效；接管需更高 ownership epoch + 签名 takeover grant，仅持有效 session 凭证不足以接管；恢复超期则终止 workload"}
+  ],
+  "judgment_rules": {
+    "controlled_enums": "prover 五态/覆盖域/策略域/角色侧/恢复动作全部受控枚举常量，禁自由字符串",
+    "real_bool": "六字段必须真 bool，禁字符串/整数伪装",
+    "fixed_six_fields": "verdict_unchanged=True, consumed=False, is_gate_verdict=False, ambient_still_zero=True, enters_verdict=False, never_self_declare_L5=True",
+    "falsifiable": "每维度注入反例必红（unsupported 当通过/无反例的 exceeds/无 reason_code 的 unsupported/空 coverage 宣称通过/以 boundary 通过代 proposal 通过/无风险触发却自动批准/sandbox 自决策略/agent 自述进程身份/未确认即启动/断连不冻结/重启沿用旧 token/低 epoch 接管/仅凭证即接管/超期不终止）",
+    "candidate_not_production": "§9c：候选探针代码化≠落盘采用生产机制，不编译门禁/不改判据/不翻三值六字段/不进verdict/不自封GREEN"
+  },
+  "honesty_boundary": {
+    "observational": "OpenShell 安全声明是 NVIDIA 自述非独立审计；stars/forks 快照数字按 KB-RSI07 折价，只取结构纪律不取数字为判据",
+    "provenance_tier": "README 二进制级指纹，NVIDIA 文档页 WebFetch 正文锚点（动态站无字节指纹），分级如实标注不混同",
+    "rule_extraction": "五态结果/四域 coverage/职责分离角色/generation/epoch 由软描述编译为受控枚举/真 bool，离散边界在报告如实标注，不伪称原文精确阈值",
+    "scope": "只覆盖 sources.json 逐字锚点涉及的机制；prover 深层 matcher 语义/OAuth refresh literal-caret 等未逐字精读的不臆造；CBI 已覆盖的凭证占位符不重复",
+    "termination": "终裁权始终在用户"
+  },
+  "expected_deliverables": [
+    "svagent/openshell_policy_gate.py（OSP 候选探针，5维度）",
+    "tests/test_openshell_policy_gate_20261210.py（可证伪守卫）",
+    "audit_openshell_20261210/result.json",
+    "SAFARI_OPENSH_20261210.md（借鉴报告）"
+  ]
+}

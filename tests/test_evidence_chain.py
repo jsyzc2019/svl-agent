@@ -102,7 +102,11 @@ def test_audit_all_counts():
     #   sources+prereg+result 三件套但无五件套/无三锁）→ total 82→83，five_piece/three_locks 不变
     # §4S604 Hindsight 四网络记忆借鉴目录（audit_hindsight_20261210，
     #   sources+prereg+result 三件套但无五件套/无三锁）→ total 83→84，five_piece/three_locks 不变
-    assert a["total"] == 84
+    # §4S606 OpenShell 策略边界借鉴目录（audit_openshell_20261210，
+    #   sources+prereg+result 三件套但无五件套/无三锁）→ total 84→85，five_piece/three_locks 不变
+    # §4S608 AlphaLab 自主研究借鉴目录（audit_alphalab_20261210，
+    #   sources+prereg+result 三件套但无五件套/无三锁）→ total 85→86，five_piece/three_locks 不变
+    assert a["total"] == 86
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

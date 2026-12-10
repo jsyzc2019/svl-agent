@@ -136,8 +136,12 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result，非五件套）→ total 82→83，其余不变
     # §4S604 Hindsight 四网络记忆借鉴目录（audit_hindsight_20261210，
     #   sources+prereg+result，非五件套）→ total 83→84，其余不变
+    # §4S606 OpenShell 策略边界借鉴目录（audit_openshell_20261210，
+    #   sources+prereg+result，非五件套）→ total 84→85，其余不变
+    # §4S608 AlphaLab 自主研究借鉴目录（audit_alphalab_20261210，
+    #   sources+prereg+result，非五件套）→ total 85→86，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        84, 34, 31, 30)
+        86, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():
