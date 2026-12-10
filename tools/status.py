@@ -12,6 +12,7 @@
   python3.11 tools/status.py --deep     # 打印全量 pytest 命令（耗时，仅发版/交付前手工跑）
   python3.11 tools/status.py --sop <环节>  # 分环节规范卡（fetch/improve/code/chain/test/accept/push 或 agent/skill/memo/error）
   python3.11 tools/status.py --stages   # 全流程七环节 + 四类规范一览
+  python3.11 tools/status.py --checklist [场景]  # 作业清单巡检（采纳自跨项目通用规范，场景=plan/code/test/agent/skill/memo/error/accept/handoff/anomaly/research/adopt）
 
 只读、不联网、不写任何文件、不碰冻结面、不改判定三值。退出码：全绿 0，任一项漂移/失败 1。
 """
@@ -187,7 +188,7 @@ SOP_CARDS = {
     "agent": ("规范·AGENT", "AGENTS.md + OPERATING_AUTHORITY.md", "status.py --sop agent",
               "内核不联网；不自封 L3/L5；终裁权归用户；红线五条见 STANDARDS/AGENT.md L0", "STANDARDS/AGENT.md"),
     "skill": ("规范·SKILL", "svagent/skill_admission_calibration.py:70 + skill_lifecycle_honesty.py:75",
-              "status.py --sop skill", "准入≠校准≠退役三分离；flag 不进 verdict；负向自咬；不自封能力", "STANDARDS/SKILL.md"),
+              "status.py --sop skill", "准入≠校准≠退役三分离；flag 不进 verdict；负向自咬；不自封能力；借鉴必机制代码化非纸面映射(§9c)", "STANDARDS/SKILL.md"),
     "memo": ("规范·MEMO", "life_kernel/memory_governance.py + authoritative_state.py + LIVE_STATE_SNAPSHOT.json",
              "status.py --sop memo", "一手/二手分级；append-only 不回改；现场抽取优先；冻结面只读", "STANDARDS/MEMO.md"),
     "error": ("规范·ERROR", "life_kernel/correction_ledger.py:59 + 各 negative_self_bite",
@@ -218,6 +219,112 @@ def _sop(key: str | None) -> int:
     return 0
 
 
+# 作业清单巡检：采纳自《全栈工程规范与作业清单-2026-12-10》的适用条款。
+# 每条 = (勾选项文本, 机器核验命令或说明)。量化项目专有条款（数据湖/EOD/PIT/回测/GO工具）
+# 已按 STANDARDS/ADOPTION_MATRIX_20261210.md 判为"不适用"，不进此表。
+# 本仓无 .git（tarball 快照），故 HEAD 锚点一律改写为 status.py --state 现场抽取。
+CHECKLISTS = {
+    "plan": ("规划：说清要改什么", [
+        ("范围一句话 + 对象清单说清", "人工勾选；含糊则停"),
+        ("是否碰 L0 红线（内核联网/冻结面/判定三值/推送纪律）已标注", "status.py --quick"),
+        ("可自决事项直接做，未包装成授权申请甩回用户", "人工勾选；见 AGENT.md L1"),
+    ]),
+    "code": ("编码：单次改动可回退", [
+        ("先 dry-run 看 plan，再执行，再回源验证", "sync_via_api.py --dry-run / status.py --quick"),
+        ("未手写数字、未钉旧字面量、未放宽断言求绿", "人工勾选；见 ERROR.md L0"),
+        ("状态类文档结论/台账/冻结/交接同一批同步", "status.py --quick（manifest 全等）"),
+        ("一次改动一个意图、改动前后 hash 留痕", "sha256sum + manifest digest"),
+    ]),
+    "test": ("测试：先证伪再说修好", [
+        ("日常 quick 守卫绿", "status.py --quick -> QUICK GREEN"),
+        ("还原缺陷看它变红 → 修 → 复绿（变异不红＝假绿）", "ERROR.md L1 负向自咬；注入反例测试"),
+        ("未 Skip、未只 Contains、未默认绿", "人工勾选；见 SKILL.md L1"),
+        ("新测试未误触全局加载计数探针(22)", "remediation_convergence._loading_tests_recomputed()==22"),
+        ("全量仅交付前跑，运行期不写文件撞 manifest", "status.py --deep；见 ERROR.md L2"),
+    ]),
+    "agent": ("Agent：使用纪律", [
+        ("一个 Agent 能做完不拆多个", "人工勾选；AGENT.md L1"),
+        ("权限由运行时/白名单判断，不问模型", "AGENT.md L1 + allowlist"),
+        ("专家与主审冲突以主审真跑为准；召集有目的", "人工勾选；AGENT.md L1"),
+        ("未把'没核实'写成'已验证'", "人工勾选；负面断言覆盖律"),
+        ("内核层不联网、不自封 L3/L5、终裁权归用户", "status.py --quick L0 检查"),
+    ]),
+    "skill": ("Skill：新增/修改", [
+        ("先定义成功（结果/过程/效率各1-2条），must-pass ≤5", "人工勾选；SKILL.md L1"),
+        ("重复≥3次才建；一次性任务不建；一条 grep 不包装成 Skill", "人工勾选；SKILL.md L1"),
+        ("确定性脚本优先；SKILL.md 精简，细节放 references", "人工勾选；SKILL.md L1"),
+        ("配变异用例，改坏必红；不得只 Contains", "负向自咬测试"),
+        ("输出标 candidate、合成数据标 evidence_scope", "人工勾选；SKILL.md L1"),
+        ("新机制有 live_regression 且注册 _LAZY；flag 不进 verdict", "run_mechanism_selfcheck() GREEN"),
+    ]),
+    "memo": ("Memo：记忆写入", [
+        ("权威态来自现场抽取、非复制散文", "status.py --state"),
+        ("账本只 append、前 2400 行字节未变", "status.py --quick 冻结面检查"),
+        ("一手/二手分级齐全、无第二真相源", "人工勾选；MEMO.md L0"),
+        ("数字由实算生成、守卫对账（非手写）", "efficiency_benchmark.py + status.py"),
+        ("旧锚点标失效，写'以现场抽取为准'不写 git HEAD", "人工勾选；MEMO.md L1（本仓无 .git）"),
+    ]),
+    "error": ("Error：异常/错误", [
+        ("先证伪自己：确认不是参数/调用方式错", "人工勾选；ERROR.md L1"),
+        ("四类分类（可重试/需阻塞/应终止/降级），降级标 degraded+原因+缺失项", "人工勾选；ERROR.md L1"),
+        ("失败如实记 failed、不重跑到齐、不调参到跑通", "人工勾选；ERROR.md L0"),
+        ("结构化原因码 RequiredButAbsent，恢复后 hash 校验", "ERROR.md L1"),
+        ("变异注入六步：备份→注入→跑→恢复→hash 校验", "ERROR.md L1"),
+        ("一次红只修该项、不全面 NO-GO；自己的错立刻纠写明", "人工勾选；ERROR.md L1"),
+    ]),
+    "accept": ("验收：确认时点方位", [
+        ("冻结面 5 项字节未变", "status.py --quick"),
+        ("判定三值 + 六字段未动、未自封等级", "status.py --quick"),
+        ("manifest 已重建、verify 全等", "release_manifest.py verify"),
+        ("真跑证据不采信自述；第三方独立复现至少一条", "回源对拍 / 二次现场抽取"),
+        ("三态结论 + 未验证部分如实；不写'已验收'", "人工勾选；本仓 REFINE/DEFENDED/OVERTHROW"),
+        ("增量复检：只跑变化项 + 受影响项", "人工勾选；AGENT.md L1"),
+    ]),
+    "handoff": ("交接/归档", [
+        ("交接文档含复现所需索引 + 完整命令（非只写脚本名）", "人工勾选"),
+        ("外部 artifact 列路径 + sha（数据本体/脚本/备份）", "sha256sum 逐项"),
+        ("diff 声明写清'改了什么、什么没变'", "人工勾选"),
+        ("HEAD 锚点写'以 status.py --state 现场抽取为准'（本仓无 git）", "人工勾选；见 ADOPTION_MATRIX D1"),
+        ("结论书/对照报告放仓外，权威库无运行期残留", "人工勾选"),
+    ]),
+    "research": ("研究/实验：判据先钉死", [
+        ("预注册先行：判据/阈值/试验次数在跑之前锁定", "prereg .json+.sha256 存在且早于分析"),
+        ("证据链 SHA 留痕、严格去重、一手/二手分级", "audit_*/manifest.json + result.sha256"),
+        ("借鉴项已机制代码化（非纸面映射）：代码 artifact + 可证伪守卫", "总纲 §9c；artifact SHA 锁于补充 prereg；例 tests/test_paired_release_gate_20261210.py"),
+        ("研究产物不进冻结面、不翻 verdict、标 candidate", "status.py --quick"),
+        ("可复现：另一条口径独立复算 + 关键 sha 留痕", "引擎二次抽取对拍"),
+        ("结论三态 candidate/REFINE/DEFENDED/OVERTHROW，不因一次好看数字改写", "人工勾选"),
+    ]),
+    "adopt": ("本规范自身：跨项目通用规范采纳", [
+        ("采纳矩阵存在且判定齐全", "test STANDARDS/ADOPTION_MATRIX_20261210.md"),
+        ("四类规范已纳入适用条款", "tests/test_agent_conventions_20261210.py"),
+        ("本仓特有红线未被削弱（内核不联网/冻结面/三值六字段/双闸门）", "status.py --quick"),
+        ("不适用条款（量化专有）未误入操作卡", "人工勾选；见 ADOPTION_MATRIX §5-7"),
+    ]),
+}
+
+
+def _checklist(key: str | None) -> int:
+    if key is None or key == "all":
+        print("══ 作业清单巡检（采纳自跨项目通用规范，按场景）══")
+        for k in CHECKLISTS:
+            print(f"  {k:<9} {CHECKLISTS[k][0]}")
+        print("\n用法：python3.11 tools/status.py --checklist <场景>  查看该场景巡检卡")
+        print("（量化项目专有条款已判不适用，未列入；见 STANDARDS/ADOPTION_MATRIX_20261210.md）")
+        return 0
+    k = key.lower()
+    if k not in CHECKLISTS:
+        print(f"未知场景 '{key}'。可选：{', '.join(CHECKLISTS)} 或 all")
+        return 1
+    title, items = CHECKLISTS[k]
+    print(f"══ {title} ══")
+    for i, (item, verify) in enumerate(items, 1):
+        print(f"  [ ] {i}. {item}")
+        print(f"      判红核验: {verify}")
+    print(f"\n（{len(items)} 项；逐条勾选，机器核验命令见判红列）")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="一屏权威态 + 秒级守卫")
     ap.add_argument("--quick", action="store_true", help="只跑核心守卫")
@@ -225,10 +332,14 @@ def main() -> int:
     ap.add_argument("--deep", action="store_true", help="打印全量 pytest 命令")
     ap.add_argument("--sop", nargs="?", const="all", metavar="环节", help="分环节规范卡（fetch/improve/code/chain/test/accept/push/agent/skill/memo/error/all）")
     ap.add_argument("--stages", action="store_true", help="全流程七环节 + 四类规范一览")
+    ap.add_argument("--checklist", nargs="?", const="all", metavar="场景", help="作业清单巡检（plan/code/test/agent/skill/memo/error/accept/handoff/research/adopt/all）")
     args = ap.parse_args()
 
     if args.sop is not None:
         return _sop(args.sop)
+
+    if args.checklist is not None:
+        return _checklist(args.checklist)
 
     if args.stages:
         return _sop("all")

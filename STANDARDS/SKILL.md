@@ -15,6 +15,17 @@
 - **校准纪律**：skill 的自检校验"能否检出注入反例"，不是"声明是否干净"（负向自咬，见 ERROR 规范）。
 - **退役诚实**：退役/没落地的 skill 如实标注，不假装仍活跃；KB 条目 improvement_class 的 fix/vanity/preserve 三分法。
 - **借鉴折价**：外部 skill/论文数字一律自报折价、一手/二手分级，不作能力背书、不编译门禁（除非用户裁定）。
+- **借鉴必机制代码化（2026-12-10 用户裁定，长期遵守）**：声称"可借鉴"的外部项不得只写同构映射表/对照报告——须编译为可运行、可证伪的机制（探针/判据 + 守卫测试 + selfcheck/live 自咬）才算完成借鉴闭环；纯纸面映射不结项。**代码化 ≠ 落盘采用**：前者本纪律强制（落 candidate 即可），后者须单独立项 + prereg + 用户授权，不自动进门禁/verdict/判据。详见总纲 §9c。
+
+### 采纳自跨项目通用规范（见 STANDARDS/ADOPTION_MATRIX_20261210.md §4.2）
+
+- **何时建**：同一流程重复 **≥3 次**且能写出"成功长什么样"才建；一次性任务不建。
+- **先定义成功再写**：结果目标 / 过程目标 / 效率目标各 1–2 条，**must-pass 清单 ≤5 条**；只放触发条件与核心步骤，详细资料放 `references/`。
+- **确定性优先**：能用确定性脚本（`py scripts/validate.py --input X`）就不用语言指令；不得只 `strings.Contains` 假绿。
+- **可证伪**：每个 skill 至少配一个变异用例，改坏必须红。
+- **回归四类**：must-pass 集 + 一次对抗用例；Evals 四类（正常 / 边界 / 对抗 / 恢复）至少覆盖前两类。
+- **命名诚实**：输出标 `candidate`（本仓用 `REFINE/DEFENDED/OVERTHROW` 三态等价），合成/模拟数据标 `evidence_scope: synthetic`，不冒充真实绩效、不作能力背书。
+- **明确不建**：为一次审计写一堆一次性脚本；把一条 grep 能完成的检查包装成 Skill；把一个 Agent 能做的事拆成多个。
 
 ## L2 · 操作（新增一个 skill 的标准动作）
 
@@ -24,6 +35,7 @@
 4. 自检：`live_regression()` 通常 7 活体样例 + 负向自咬；注册 `_LAZY`。
 5. 门禁：跑 `run_mechanism_selfcheck()` 确认 `LIVE_SELFCHECK_GREEN`；确认新 skill 未被 `_loading_tests_recomputed`（锁存 22）误计。
 6. 落账：独立 `audit_*/` 目录 + manifest/prereg/result；append 账本；重建 manifest。
+7. 借鉴项：先判严格去重（真缺项），一手逐字锚点 SHA 留痕 → 编译机制代码 + 可证伪守卫（注入反例必红）→ 补充 prereg 锁 artifact SHA 防掉包；只写对照表不算完成（见总纲 §9c）。
 
 ## 自检清单
 
