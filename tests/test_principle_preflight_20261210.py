@@ -1,0 +1,169 @@
+"""元原则反哺预检器 PPF 守卫测试（§4S599）。
+
+覆盖：单一词表源（复用凝炼器 PRINCIPLES/core，零漂移）、覆盖画像结构、
+未声明≠违规的诚实边界、元反馈 principle_coverage、增量 targets 对接、
+纯只读无网络无写盘、冻结面/三值/六字段守恒。
+
+标准 import 避开加载计数探针的双字面串判据；不触碰真实冻结面。
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import knowledge_distill as kd  # noqa: E402
+import principle_preflight as ppf  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def idx():
+    return json.loads((ROOT / "knowledge_index.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def report(idx):
+    return ppf.preflight(idx=idx)
+
+
+# ---- 单一词表源（零漂移）----
+def test_vocab_single_source():
+    assert "knowledge_distill.PRINCIPLES" in ppf.__doc__ or "knowledge_distill" in ppf.preflight.__doc__
+    src = (ROOT / "tools" / "principle_preflight.py").read_text(encoding="utf-8")
+    assert "import knowledge_distill as kd" in src
+    # 不得另造词表常量（PRINCIPLES 只在凝炼器定义）
+    assert "PRINCIPLES = [" not in src
+
+
+def test_core_specs_match_distill(idx):
+    report = ppf.preflight(idx=idx)
+    specs = ppf.core_principles()
+    core = kd.distill(idx)["core_principles"]
+    assert {s["principle"] for s in specs} == set(core)
+    assert len(specs) == len(core) == 8
+
+
+# ---- 覆盖画像结构 ----
+def test_schema_counts(report):
+    assert report["schema"] == "principle-preflight/v1"
+    c = report["counts"]
+    assert c["probes_checked"] == 375
+    assert c["core_principles"] == 8
+    assert c["total_hits"] >= 0
+    assert 0 <= c["all_principles_hit"] <= c["probes_checked"]
+
+
+def test_profile_entry_structure(report):
+    for e in report["profile"]:
+        assert set(e) == {"probe", "evidence", "declared", "undeclared", "n_undeclared", "n_declared"}
+        assert e["evidence"] == f"svagent/{e['probe']}.py"
+        assert e["n_declared"] + e["n_undeclared"] == 8
+        assert set(e["declared"]).isdisjoint(e["undeclared"])
+
+
+def test_profile_sorted_by_declared_asc(report):
+    ns = [e["n_declared"] for e in report["profile"]]
+    assert ns == sorted(ns)
+
+
+def test_governance_probe_hits_all(idx):
+    # 治理探针 docstring 写满纪律，应 8 条全命中（语义正确，非放水）
+    r = ppf.preflight(targets=["self_verification_audit", "terminology_namespace_gate"], idx=idx)
+    for e in r["profile"]:
+        assert e["n_declared"] == 8, e["probe"]
+
+
+def test_capability_probe_hits_none(idx):
+    # 能力研究探针讲判别机制、不含治理词，0 命中是语义正确的
+    r = ppf.preflight(targets=["ai_text_detect"], idx=idx)
+    e = r["profile"][0]
+    assert e["n_declared"] == 0
+
+
+# ---- 诚实边界：未声明≠违规 ----
+def test_honest_boundary(report):
+    b = report["boundary"]
+    assert "不是合规体检" in b["profile_not_audit"]
+    assert "≠违反" in b["undeclared_not_violation"]
+    assert "不进 verdict" in b["not_verdict"]
+    assert "不写任何文件" in b["readonly"]
+    assert "终裁权在用户" in b["autonomy"]
+    assert "coverage_tool" in b  # 负面断言覆盖律：声明工具与覆盖范围
+
+
+def test_no_violation_language(report):
+    # 输出不得出现"违规候选/合规判定"这类误导字段
+    assert "candidates" not in report
+    assert "with_gaps" not in report
+    assert "violation" not in json.dumps(report["counts"])
+
+
+# ---- 元反馈 ----
+def test_principle_coverage_structure(report):
+    pc = report["principle_coverage"]
+    assert len(pc) == 8
+    for g in pc:
+        assert set(g) == {"principle", "n_probes_hit", "n_probes", "rarely_exemplified"}
+        assert g["n_probes_hit"] + (g["n_probes"] - g["n_probes_hit"]) == g["n_probes"]
+        assert isinstance(g["rarely_exemplified"], bool)
+
+
+def test_rarely_flag_not_forced(report):
+    # 本次 8 条原则覆盖均 >25%，rarely_exemplified 应全 False——不为凑发现而放水
+    assert all(not g["rarely_exemplified"] for g in report["principle_coverage"])
+
+
+# ---- 增量 targets 对接 ----
+def test_targets_dedup_and_filter(idx):
+    r = ppf.preflight(targets=["ai_text_detect", "ai_text_detect", "not_a_real_probe"], idx=idx)
+    assert r["counts"]["probes_checked"] == 1  # 去重 + 过滤未知探针
+    assert r["profile"][0]["probe"] == "ai_text_detect"
+
+
+def test_deterministic(idx):
+    r1 = ppf.preflight(idx=idx)
+    r2 = ppf.preflight(idx=idx)
+    assert r1["profile"] == r2["profile"]
+    assert r1["principle_coverage"] == r2["principle_coverage"]
+
+
+# ---- 纯只读无网络 ----
+def test_source_readonly_no_network():
+    src = (ROOT / "tools" / "principle_preflight.py").read_text(encoding="utf-8")
+    for bad in ("urllib", "socket", "requests", "http.client", "subprocess"):
+        assert bad not in src
+    assert "write_text" not in src  # 不写任何文件（含派生产物）
+
+
+def test_preflight_no_side_effect(idx, tmp_path, monkeypatch):
+    # 调用前后 knowledge_principles.json 字节不变
+    kp = ROOT / "knowledge_principles.json"
+    before = kp.read_bytes()
+    ppf.preflight(idx=idx)
+    assert kp.read_bytes() == before
+
+
+# ---- 守恒（冻结面/三值/六字段）----
+def test_frozen_sha_unchanged():
+    # 冻结面只读核对：不因新增工具而漂移
+    import hashlib
+    checks = {
+        "kernel": ("life_kernel/kernel.py", "b030e858"),
+        "constitution": ("life_kernel/constitution.json", "fe56291b"),
+        "authoritative": ("authoritative_state.json", "5f7a2584"),
+        "result": ("audit_l3_gap_targeted/result.json", "0f3ccb13"),
+    }
+    for _name, (rel, prefix) in checks.items():
+        sha = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+        assert sha.startswith(prefix), (rel, sha[:8])
+
+
+def test_loading_count_22():
+    import svagent.remediation_convergence as rc
+    assert len(rc._loading_tests_recomputed()) == 22

@@ -23,6 +23,8 @@ v1.1 增量（2026-12-10，用户"赞成你的倾向"，承接自学习环节）
 
 模式：
   python3.11 tools/knowledge_cycle.py --build     # 全量重建 knowledge_index.json（写产物）
+  python3.11 tools/knowledge_cycle.py --auto      # 自动运行：增量入库→KNA审计→凝炼→gaps→元原则反哺预检（只读预览）
+  python3.11 tools/knowledge_cycle.py --auto --apply  # 自动运行并写回索引+凝炼产物
   python3.11 tools/knowledge_cycle.py --sync      # 增量入库预览（只读，输出 added/changed/removed）
   python3.11 tools/knowledge_cycle.py --sync --apply  # 增量入库写回（只更新变更条目）
   python3.11 tools/knowledge_cycle.py --cards 谦逊   # 按方法/条件/锚点检索知识卡
@@ -317,6 +319,53 @@ def sync(apply: bool = False) -> dict:
     return result
 
 
+def auto_cycle(apply: bool = False) -> dict:
+    """自动运行知识自循环：增量入库 → KNA 审计 → 凝炼 → gaps → 元原则反哺预检。
+
+    一键自洽运行，让"审视 + 凝炼 + 反哺"成为机制而非人工逐步触发（用户 2026-12-10
+    "自动化运行基础上凝炼更基础泛化东西" + 授权"让 8 条元原则反过来活起来"）。默认只读；
+    apply=True 仅让增量入库写回索引并落 knowledge_principles.json。标准 import，不联网、不 spawn。
+    """
+    # 能力由独立模块实现，函数内 import 避免顶层耦合与循环依赖
+    import knowledge_namespace_audit as kna
+    import knowledge_distill as kd
+    import principle_preflight as ppf
+
+    sync_result = sync(apply=False)  # 编排中先只读预览，写盘由 apply 统一决定
+    idx = INDEX_PATH.read_text(encoding="utf-8")
+    idx = json.loads(idx)
+    audit_result = kna.audit(idx)
+    distill_result = kd.distill(idx)
+    gaps_result = gaps(idx)
+
+    # 元原则反哺：新探针（added/changed）才做覆盖画像；无增量则全量基线
+    probe_delta = sync_result.get("changes", {}).get("probes", {})
+    new_probes = list(probe_delta.get("added", [])) + list(probe_delta.get("changed", []))
+    preflight_targets = new_probes if new_probes else None
+    preflight_result = ppf.preflight(targets=preflight_targets, idx=idx)
+
+    if apply:
+        # 增量入库写回 + 凝炼产物落盘
+        sync_result = sync(apply=True)
+        kd.OUT_PATH.write_text(json.dumps(distill_result, ensure_ascii=False, indent=2) + "\n",
+                               encoding="utf-8")
+    return {
+        "schema": "knowledge-auto-cycle/v1",
+        "mode": "apply" if apply else "preview",
+        "steps": ["sync", "audit(KNA)", "distill", "gaps", "preflight(PPF)"],
+        "sync": {"changed_entries": sync_result["changed_entries"], "written": sync_result["written"]},
+        "audit": {"counts": audit_result["counts"], "code_collisions": len(audit_result["code_collisions"]),
+                  "anchor_aliases": len(audit_result["anchor_aliases"])},
+        "distill": {"counts": distill_result["counts"], "core_principles": distill_result["core_principles"]},
+        "gaps": {"blank": len(gaps_result["blank"]), "partial": len(gaps_result["partial"])},
+        "preflight": {"scope": "delta" if new_probes else "baseline",
+                      "probes_checked": preflight_result["counts"]["probes_checked"],
+                      "rarely_exemplified": [g["principle"] for g in preflight_result["principle_coverage"]
+                                             if g["rarely_exemplified"]]},
+        "boundary": "只读预览；apply 仅写 knowledge_index.json + knowledge_principles.json 派生产物；不碰冻结面/三值、不注册_LAZY、不自封；预检只出覆盖画像不打分不进 verdict；终裁权在用户",
+    }
+
+
 def cards(query: str, idx: dict) -> dict:
     """按方法/适用条件/锚点/出处检索知识卡。"""
     low = query.strip().lower()
@@ -400,7 +449,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="知识自循环索引+召回+去重+真空+增量入库+知识卡")
     ap.add_argument("--build", action="store_true", help="全量重建 knowledge_index.json（写产物）")
     ap.add_argument("--sync", action="store_true", help="增量入库预览（只读，输出 added/changed/removed）")
-    ap.add_argument("--apply", action="store_true", help="配合 --sync 写回索引（只更新变更条目）")
+    ap.add_argument("--apply", action="store_true", help="配合 --sync/--auto 写回索引与凝炼产物")
+    ap.add_argument("--auto", action="store_true", help="自动运行知识自循环：增量入库→命名空间审计→元原则凝炼→gaps")
     ap.add_argument("--cards", metavar="关键词", help="按方法/条件/锚点检索知识卡")
     ap.add_argument("--dedup", metavar="论文ID/关键词")
     ap.add_argument("--recall", metavar="关键词")
@@ -408,8 +458,8 @@ def main() -> int:
     ap.add_argument("--stats", action="store_true", help="沉淀资产统计")
     args = ap.parse_args()
 
-    if args.apply and not args.sync:
-        print("--apply 只能配合 --sync 使用", file=sys.stderr)
+    if args.apply and not (args.sync or args.auto):
+        print("--apply 只能配合 --sync 或 --auto 使用", file=sys.stderr)
         return 2
 
     if args.build:
@@ -421,6 +471,10 @@ def main() -> int:
 
     if args.sync:
         print(json.dumps(sync(apply=args.apply), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.auto:
+        print(json.dumps(auto_cycle(apply=args.apply), ensure_ascii=False, indent=2))
         return 0
 
     idx = _load_index()
