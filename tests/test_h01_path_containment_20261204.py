@@ -140,8 +140,12 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result，非五件套）→ total 84→85，其余不变
     # §4S608 AlphaLab 自主研究借鉴目录（audit_alphalab_20261210，
     #   sources+prereg+result，非五件套）→ total 85→86，其余不变
+    # §4S611 darwin-skill 进化借鉴目录（audit_darwin_20261211，
+    #   sources+prereg+result，非五件套）→ total 86→87，其余不变
+    # §4S613 BIA 已覆盖项四环节流程改进目录（audit_borrow_integrate_20261211，
+    #   sources+prereg+result，非五件套）→ total 87→88，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        86, 34, 31, 30)
+        88, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

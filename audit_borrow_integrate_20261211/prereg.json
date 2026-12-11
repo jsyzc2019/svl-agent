@@ -1,0 +1,102 @@
+{
+  "schema": "borrow-integration-prereg/v1",
+  "topic": "BIA 已覆盖/部分覆盖项增量处理四环节（比对 Compare / 融优 Merge / 聚优 Aggregate / 消融 Ablate）",
+  "locked_sources_sha256": "55b154b90cc9a79708b05c527f068ef7bf73b1fb76fbe3c3ae99327425be31a1",
+  "locked_at": "编译候选探针前，2026-12-11",
+  "relock_note": "判据/四环节规则/边界编译前已锁且未改。取证源 AGENT_CONVENTIONS.md（S1）是本轮要 append §9h 的活规范文档，锁其字节会随每次编辑漂移（错误需求），故按 anchor_only 分级改为只锁 §9c/§9f 两条逐字锚点（追加前后均命中）、不锁字节。sources SHA 经 8a484252 快照→aca73f22→b267359c→882758c8 最终稳定。属取证分级修正，非判据放水、非证据篡改。",
+  "trigger": {
+    "source": "用户裁定原文（sources.json trigger，S0）",
+    "verbatim": "现行真缺项处理方法很好，但对已覆盖或部分覆盖项建议优化处理方法，增加比对融优聚优消融环节，供你参考。",
+    "scope": "仅针对去重后被判为'已覆盖/部分覆盖/同构'的借鉴项；真缺项处理流程（§9c-§9g）保持不变，用户明确'很好'"
+  },
+  "problem_statement": "现行 §9c 严格去重把'已覆盖/同构'项直接排除（不重复造牙），这是正确的防冗余纪律，但把'命中'当终点——丢掉了三类潜在增量：①部分覆盖项中现有探针未覆盖的维度（融优）；②多个来源指向同一机制的聚合机会（聚优）；③'声称已覆盖'是否真覆盖的证伪（消融）。本轮把二元决策升级为四环节闭环。",
+  "four_stages": {
+    "C1_compare": {
+      "name": "比对",
+      "question": "借鉴项与现有覆盖探针逐维度比对，覆盖状态是什么？",
+      "input": "{claims:[维度列表], covered:[现有探针已覆盖维度], coverage:string}",
+      "coverage_enum": ["fully_covered", "partial_covered", "structural_gap"],
+      "judgment_rules": [
+        "非受控枚举/非 list 入参 → INVALID_INPUT",
+        "coverage=structural_gap 却报 fully_covered → COVERAGE_OVERCLAIM（真空误判为全覆盖）",
+        "coverage=partial_covered 但 covered 缺任一 claims 且未声明缺口 → PARTIAL_UNDISCLOSED",
+        "coverage=fully_covered 且 covered 含全部 claims → ok/fully_covered",
+        "产出必须是逐维差分画像，不得整体一刀切"
+      ],
+      "reuse_anchor": "lineage_guard R2 高同构 downgrade / R3 部分重叠 flag（S2）"
+    },
+    "C2_merge": {
+      "name": "融优",
+      "question": "部分覆盖项中的未覆盖维度，是否吸收为现有探针的 support 增强？",
+      "input": "{coverage:string, uncovered_dims:[...], absorb:bool, support_anchored:bool, changes_frozen:bool}",
+      "judgment_rules": [
+        "非 bool/非法枚举 → INVALID_INPUT",
+        "coverage=fully_covered 却 absorb=true → MERGE_UNNECESSARY（全覆盖无需融优）",
+        "absorb=true 且 changes_frozen=true → MERGE_TOUCHES_FROZEN（融优不得改冻结面/三值/判据，§9c）",
+        "absorb=true 且 support_anchored=false → MERGE_UNANCHORED（吸收须落到具体锚点，无锚点=臆造）",
+        "coverage=partial_covered 且存在 uncovered_dims 且 absorb=false → MERGE_OPPORTUNITY_MISSED（漏掉融优机会，flag 非 block）",
+        "absorb=false 且全覆盖 → ok/preserve"
+      ],
+      "reuse_anchor": "§9c 机制代码化≠落盘采用（S1）：融优=candidate support 增强，不自动进判据"
+    },
+    "C3_aggregate": {
+      "name": "聚优",
+      "question": "多来源指向同一机制时，是否聚合成更基础泛化的元原则（而非多牙林立）？",
+      "input": "{sources:[{source_id, is_same_origin:bool}], claim_independent:bool, orthogonal:bool, aggregate_to:str}",
+      "aggregate_enum": ["meta_principle", "keep_separate", "lineage_discount"],
+      "judgment_rules": [
+        "非受控枚举/非 bool → INVALID_INPUT",
+        "多来源 is_same_origin=true 且 claim_independent=true → LINEAGE_NOT_DISCOUNTED（同源≠独立验证，KB-STRUCT02/S2）",
+        "orthogonal=true 且 aggregate_to=meta_principle → ORTHOGONAL_FORCED_MERGE（正交探针只标注不合并，§9e）",
+        "aggregate_to=meta_principle 且 claim_enters_verdict=true → AGGREGATE_ENTERS_VERDICT（聚优产物是可复用知识非新判据，§9f/S1）",
+        "多源同源且 aggregate_to=lineage_discount → ok/discounted",
+        "Keep separate for orthogonal → ok/kept_separate"
+      ],
+      "reuse_anchor": "mechanism.py P1 汇聚优于独裁 + commentary §936 汇聚不是处处最优（S4/S5）；knowledge_distill 元原则凝炼（S7）"
+    },
+    "C4_ablate": {
+      "name": "消融",
+      "question": "融优/聚优产物是否经消融证伪？去掉吸收维度后机制是否退化？",
+      "input": "{merged:bool, ablation_run:bool, result:string, writes_temp_copy:bool, claims_effective:bool}",
+      "ablation_result_enum": ["degrades", "neutral", "inconclusive"],
+      "judgment_rules": [
+        "非 bool/非法枚举 → INVALID_INPUT",
+        "merged=true 且 ablation_run=false 且 claims_effective=true → NO_ABLATION_EVIDENCE（声称融优有效却无消融证据）",
+        "ablation_run=true 且 writes_temp_copy=false → ABLATION_OUTSIDE_TEMP（消融只在临时副本，系统安全红线）",
+        "result=neutral 且 claims_effective=true → FALSE_EFFECTIVENESS_CLAIM（消融中性≠有效，自洽≠有效 KB-R07）",
+        "result=inconclusive → ok/inconclusive（诚实不可判定，不臆断）",
+        "result=degrades 且 ablation_run=true 且 writes_temp_copy=true → ok/ablation_confirmed"
+      ],
+      "reuse_anchor": "§103/§104/§105 消融先例 + §53 条件消融（S6）：唯一变量、临时副本、如实记录翻转"
+    }
+  },
+  "controlled_enums": {
+    "COVERAGE": ["fully_covered", "partial_covered", "structural_gap"],
+    "AGGREGATE_TO": ["meta_principle", "keep_separate", "lineage_discount"],
+    "ABLATION_RESULT": ["degrades", "neutral", "inconclusive"]
+  },
+  "six_fields_invariant": {
+    "verdict_unchanged": true, "consumed": false, "is_gate_verdict": false,
+    "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true
+  },
+  "expected_deliverables": [
+    "svagent/borrow_integration_gate.py（BIA 候选探针，4 维度受控枚举+真bool六字段+selfcheck/live）",
+    "tests/test_borrow_integration_gate_20261211.py（可证伪守卫，反例必红+一手SHA完整性+冻结面+_LAZY守恒）",
+    "audit_borrow_integrate_20261211/（sources+prereg+result）",
+    "BORROW_INTEGRATION_METHODOLOGY_20261211.md（融入规范的方法论文档）",
+    "AGENT_CONVENTIONS.md 追加 §9h（长期遵守流程）"
+  ],
+  "real_demo": {
+    "target": "darwin 报告已同构排除的四探针（S3）：skill_lifecycle_honesty / evaluator_independence_honesty / judge_information_set_probe / improver_gain_controlled_honesty",
+    "question": "对这四项跑 BIA 四环节，检验现行'直接排除'是否漏掉融优点/聚优点/需消融点",
+    "honesty": "示范结论为诊断性，不推翻既有去重判定、不改既有探针、不进 verdict"
+  },
+  "boundaries": [
+    "候选探针代码化≠落盘采用生产机制（§9c/S1）；本轮只产 candidate，不自动进门禁/判据/verdict",
+    "融优只增 candidate support，不改冻结面/三值/六字段；聚优产物是可复用知识非新判据（§9f/S1）",
+    "消融只在临时副本，不删系统文件不改判据；同源打折不臆造独立验证（KB-STRUCT02/S2）",
+    "真实示范对象为 darwin 已排除探针，诊断'排除是否漏增量'，不改其判定",
+    "自洽≠有效（KB-R07）：selfcheck 全绿只证守卫在场，不证流程已被生产采用",
+    "终裁权在用户：是否把 §9h 作为长期规范、是否落盘采用，均由用户裁定"
+  ]
+}
