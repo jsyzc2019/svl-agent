@@ -110,7 +110,11 @@ def test_audit_all_counts():
     #   sources+prereg+result 三件套但无五件套/无三锁）→ total 86→87，five_piece/three_locks 不变
     # §4S613 BIA 已覆盖项四环节流程改进目录（audit_borrow_integrate_20261211，
     #   sources+prereg+result 三件套但无五件套/无三锁）→ total 87→88，five_piece/three_locks 不变
-    assert a["total"] == 88
+    # §4S615 候选探针判定力消融实证目录（audit_ablation_validation_20261211，
+    #   sources+prereg+result+runner 但无五件套/无三锁）→ total 88→89，five_piece/three_locks 不变
+    # §4S617 AQuA 递归研究治理借鉴目录（audit_aqua_20261211，
+    #   sources+prereg+result+归一化文本 但无五件套/无三锁）→ total 89→90，five_piece/three_locks 不变
+    assert a["total"] == 90
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

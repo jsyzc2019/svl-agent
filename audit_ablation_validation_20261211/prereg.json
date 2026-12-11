@@ -1,0 +1,142 @@
+{
+  "schema": "ablation-validation-prereg/v1",
+  "topic": "候选探针判定力消融实证——leave-one-dimension semantics-out，测量语义判据层的净贡献",
+  "locked_at": "2026-12-11T11:34:20Z",
+  "locked_before_code": true,
+  "locked_sources_sha256": "319bf98ae49b0be6bf3487bf76bc75189f57f8202e28cdde0e36060f84948929",
+  "relock_note": "判据/方法/反例设计/判定阈值编译前已锁且全程未改。一致性重锁：S5 活文档锚点由不存在的字面 §9h 修正为真实标题 ## 9h. 已覆盖/部分覆盖项的增量处理：比对→融优→聚优→消融（grep 现场核实），sources SHA 随之更新；属取证锚点修正非判据放水、非证据篡改。runner.py 与判定规则零改动。",
+  "scientific_question": "候选探针（DAR 四维度 + BIA 四环节）宣称的'反例必红'判定力，究竟由输入格式守卫（受控枚举+真bool+类型检查）承载，还是由维度专属语义判据（DAR.xxx / BIA.xxx 码）承载？剥掉语义层、只保留输入格式守卫后，语义类反例是否逃逸？",
+  "why_falsifiable": "若剥掉语义判据后语义类反例仍被拦（格式守卫足够）→ neutral（语义判据冗余，代码化是自证虚胖）；若语义类反例大量逃逸 → degrades（语义判据承载真实判定力）；若两法都无法归因 → inconclusive。三种结果都是合法输出，本 prereg 不预订结论。",
+  "ablation_method": {
+    "name": "leave-one-dimension-semantics-out",
+    "control": "完整探针函数（原样 import，来自 S1/S2）",
+    "treatment": "临时副本中把目标维度函数的'语义判定分支'替换为直通（return ok=True/FLAG），但完整保留其输入格式守卫（dict 检查/受控枚举/真bool/int 范围/list[str]）",
+    "key_design": "反例分两类：①语义类 payload——输入格式完全合法、仅违反该维度语义规则（用来测语义判据净贡献）；②格式类 payload——违反输入格式守卫（用来验证格式层仍在位、消融没有误伤格式守卫）",
+    "temp_copy_rule": "消融函数全部在独立临时脚本 audit_ablation_validation_20261211/ablation_runner.py 内重新定义，绝不 import 后 monkeypatch 真实探针、绝不写 svagent/*.py；真实探针只读 import 作为 control；符合 BIA.ABLATION_OUTSIDE_TEMP 判据（writes_temp_copy=True 体现为消融逻辑在独立临时副本实现）",
+    "single_variable": "treatment 与 control 的唯一差异 = 该维度语义判定分支是否存在；输入格式守卫逐字一致",
+    "no_frozen_write": "不改 kernel/宪法/权威态/result/账本前2400行；不改任何既有探针字节"
+  },
+  "objects": {
+    "DAR": {
+      "source": "S1",
+      "dimensions": [
+        {
+          "name": "ratchet_verdict",
+          "semantic_codes": [
+            "REGRESSION_NOT_REVERTED",
+            "STRICT_BETTER_NOT_KEPT",
+            "TIE_SHORT_NOT_KEPT",
+            "TIE_NOT_SHORT_NOT_REVERTED",
+            "WORSE_NOT_REVERTED",
+            "SPLIT_NO_RERUN",
+            "ABSOLUTE_SCORE_RATCHET"
+          ]
+        },
+        {
+          "name": "behavioral_ratchet_decoupling",
+          "semantic_codes": [
+            "DOC_READ_ONLY_KEEP",
+            "BLIND_REVIEW_MISSING",
+            "MISSING_REALRUN_LABEL"
+          ]
+        },
+        {
+          "name": "evidence_grade_report",
+          "semantic_codes": [
+            "GRADE_TOO_LOW_FOR_KEEP",
+            "REALSYS_WITHOUT_E3_LABEL",
+            "REPORT_SECTIONS_INCOMPLETE"
+          ]
+        },
+        {
+          "name": "ask_if_useful_first",
+          "semantic_codes": [
+            "NO_BARE_BASELINE",
+            "ALREADY_KNOWN_CLAIMED_VALUE",
+            "HARMFUL_NOT_REMOVED",
+            "TRIVIAL_TEST"
+          ]
+        }
+      ]
+    },
+    "BIA": {
+      "source": "S2",
+      "dimensions": [
+        {
+          "name": "compare",
+          "semantic_codes": [
+            "COVERAGE_OVERCLAIM",
+            "PARTIAL_UNDISCLOSED"
+          ]
+        },
+        {
+          "name": "merge",
+          "semantic_codes": [
+            "MERGE_TOUCHES_FROZEN",
+            "MERGE_UNNECESSARY",
+            "MERGE_UNANCHORED",
+            "MERGE_OPPORTUNITY_MISSED"
+          ]
+        },
+        {
+          "name": "aggregate",
+          "semantic_codes": [
+            "LINEAGE_NOT_DISCOUNTED",
+            "ORTHOGONAL_FORCED_MERGE",
+            "AGGREGATE_ENTERS_VERDICT"
+          ]
+        },
+        {
+          "name": "ablate",
+          "semantic_codes": [
+            "NO_ABLATION_EVIDENCE",
+            "ABLATION_OUTSIDE_TEMP",
+            "FALSE_EFFECTIVENESS_CLAIM"
+          ]
+        }
+      ]
+    }
+  },
+  "test_cases": {
+    "semantic_class": "为每个 semantic_code 手工构造一个 payload：所有输入格式守卫通过（枚举合法/bool 为真bool/int>=0/list[str]），仅违反该码对应的语义规则，期望 control 返回该码 RED、treatment 因语义直通而 GREEN（逃逸）",
+    "format_class": "每维度至少 1 个 payload 违反输入格式守卫（如枚举给自由字符串、bool 给整数 1、int 给负数），期望 control 与 treatment 都返回 INVALID_INPUT 拦截（证明格式守卫在消融后仍完整在位）",
+    "construction_rule": "反例 payload 由本 prereg 规则独立构造，不调用探针自带的 _mutate（避免用被测对象自证）；语义类须逐码覆盖 objects 中列出的全部 semantic_codes"
+  },
+  "measurement": {
+    "per_dimension": [
+      "semantic_total = 该维度语义类反例数",
+      "control_blocked = control 拦截数（返回 ok=False）",
+      "treatment_escaped = treatment 放行数（返回 ok=True）",
+      "escape_rate = treatment_escaped / semantic_total",
+      "format_control_blocked / format_total = 格式类在 treatment 下仍被拦比例（应=1.0）"
+    ],
+    "per_code": "每个 semantic_code 记录 control_code（应=期望码）与 treatment_code（应=BIA/DAR FLAG 或 ok=True）"
+  },
+  "judgment_rules": {
+    "degrades": "escape_rate >= 0.5 且 format_guard_intact=True（语义类多数逃逸、格式守卫仍在位）→ 语义判据承载判定力",
+    "neutral": "escape_rate == 0.0 且 format_guard_intact=True（语义类全被格式守卫拦下，语义判据冗余）→ 自证虚胖信号",
+    "inconclusive": "0 < escape_rate < 0.5，或 format_guard_intact=False（格式守卫被误伤，实验不纯）→ 诚实不可判定",
+    "format_guard_intact": "全部格式类反例在 treatment 下仍返回 INVALID_INPUT（比例=1.0）",
+    "control_sanity": "若 control_blocked != semantic_total（完整探针本应拦下全部语义反例），则该维度判 inconclusive 并记为 CONTROL_LEAK，不臆断",
+    "overall": "八维度全部 degrades → 整体 degrades；出现任一 neutral → 整体至少 partial_neutral 须列出；出现 CONTROL_LEAK → 整体 inconclusive"
+  },
+  "expected_deliverables": [
+    "audit_ablation_validation_20261211/sources.json（取证分级）",
+    "audit_ablation_validation_20261211/prereg.json（本文件，编译前锁）",
+    "audit_ablation_validation_20261211/ablation_runner.py（临时副本消融脚本，独立重定义消融函数）",
+    "audit_ablation_validation_20261211/result.json（实测数据+判定，带顶层 verdict=ABLATION_VALIDATION_CANDIDATE）",
+    "ABLATION_VALIDATION_20261211.md（报告）",
+    "tests/test_ablation_validation_20261211.py（守卫：反例构造正确性/判定阈值/源文件SHA未变/_LAZY守恒）"
+  ],
+  "closure_target": {
+    "prior": "audit_borrow_integrate_20261211/result.json.real_demo.ablation_finding = inconclusive/NO_ABLATION_EVIDENCE（S3）",
+    "action": "本轮 result 给出 DAR/BIA 八维度的真实消融数据作为 closure；不回改 S3 历史字节，只在账本 append 一行说明 closure 结果"
+  },
+  "boundaries": [
+    "诊断性实证：只测候选探针自身判定力，不推翻既有去重判定，不改既有探针字节",
+    "消融只在临时副本（独立脚本内重定义函数），不改冻结面/三值/六字段、不注册 _LAZY、不联网、不 spawn",
+    "候选探针代码化≠落盘采用生产机制（§9c）：本实证结论是 candidate support，不进 verdict、不编译门禁、不自封",
+    "自洽≠有效（KB-R07）：本轮正是用消融实证去检验'自洽是否等于有效'，不靠 selfcheck 全绿替代",
+    "终裁权在用户：是否据此 REFINE/DEFENDED 既有探针、是否落盘采用，均由用户裁定"
+  ]
+}
