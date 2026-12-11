@@ -56,9 +56,9 @@ def test_schema_counts(report):
     # 探针数随知识库增量入库增长（§4S604 Hindsight HMEM 375→379，§4S606 OpenShell OSP 379→380，
     #   §4S608 AlphaLab ALP 380→381，§4S611 darwin-skill DAR 381→382，
     #   §4S613 BIA 已覆盖项四环节 382→383，§4S617 AQuA 递归研究治理 383→384，
-    #   §4S619 AIG 规则治理借鉴 384→385），
+    #   §4S619 AIG 规则治理借鉴 384→385，§4S621 Verification Plateau/verifier-lag 385→386），
     #   现场由 knowledge_index.json 抽取，按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 385
+    assert c["probes_checked"] == 386
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]

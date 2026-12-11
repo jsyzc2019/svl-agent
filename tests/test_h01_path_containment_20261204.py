@@ -150,8 +150,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+归一化文本，非五件套）→ total 89→90，其余不变
     # §4S619 AIG 规则治理借鉴目录（audit_aig_20261211，
     #   sources+prereg+result+两 snapshot，非五件套）→ total 90→91，其余不变
+    # §4S621 Verification Plateau / verifier-lag 借鉴目录（audit_solver_selection_lag_20261212，
+    #   sources+prereg+result+两 snapshot+fetch_log，非五件套）→ total 91→92，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        91, 34, 31, 30)
+        92, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

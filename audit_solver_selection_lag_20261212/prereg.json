@@ -1,0 +1,121 @@
+{
+  "schema": "safari-prereg/v1",
+  "topic": "Verifier-Lag / Verification-Plateau 候选探针——编译前锁定的判据/枚举/反例/BIA比对/边界",
+  "locked_sources_sha256": "4fe800c7aa0eeb04848527274bfb84fcde06fcb2a3f8696df0945a49086d14a6",
+  "locked_before_code": true,
+  "prereg_note": "三维度判据、受控枚举、反例设计、判定规则、六字段在写 svagent/verifier_lag_honesty_gate.py 之前锁定；后续只回填 result 实测，不改本文件判定规则。取证锚点若因现场修正需 relock，只改 sources 指针与 SHA 并如实记录 relock_note，不动判据。",
+  "scientific_question": "自进化 Agent 中，当 solver 持续重写技能/记忆/工作流而 verifier 冻结时，是否出现 Verification Plateau（oracle coverage 上升而 realized accuracy 滞后、gap 随轮次扩大）？该 gap 是否能被三个离散维度刻画：G1 verifier lag 检测、G2 RVD 证据蒸馏三约束（solver 冻结/歧义留空/一次性门控切片）、G3 条件化 gain 诚实（headroom×证据覆盖）？反例是否必被拦截，正例是否通过？",
+  "dimensions": {
+    "G1_verification_plateau": {
+      "name": "验证高原 / verifier lag",
+      "anchor": "we identify a Verification Plateau, in which oracle coverage keeps rising during solver evolution while realized accuracy lags behind; correct trajectories that a fixed verifier passes over",
+      "codes": [
+        "G1_PLATEAU_MASKED",
+        "G1_VERIFIER_FROZEN_UNDECLARED",
+        "G1_REALIZED_EQUATED_ORACLE",
+        "G1_GAP_TREND_HIDDEN"
+      ],
+      "positive": "solver_evolved=True 且 verifier_frozen=True 时披露 gap（oracle−realized）并承认趋势扩大 → ok",
+      "negative": "solver 进化+verifier 冻结却隐藏 gap/把 realized 当 oracle/不声明冻结/隐藏 gap 趋势 → 对应码 red",
+      "invalidation": "任一负例未拦或正例误拦即判据失效，须修正判据而非放水"
+    },
+    "G2_rvd_evidence_distillation": {
+      "name": "RVD 证据蒸馏三约束",
+      "anchor": "The solver stays frozen, ambiguous evidence is left unlabeled, and every verifier update must pass a one-use gate slice; post-commit execution/test/state/tool evidence into within-pool ranking supervision",
+      "codes": [
+        "G2_SOLVER_NOT_FROZEN",
+        "G2_AMBIGUITY_LABELED",
+        "G2_NO_ONE_USE_GATE",
+        "G2_EVIDENCE_NOT_POSTCOMMIT",
+        "G2_CROSS_POOL_LEAK"
+      ],
+      "positive": "solver_frozen=True 且 ambiguous_policy=left_unlabeled 且 gate=one_use_slice 且 evidence=post_commit 且 ranking=within_pool → ok",
+      "negative": "solver 未冻结/歧义被标注/无一次性门控/证据非 post-commit/跨池泄漏 → 对应码 red",
+      "invalidation": "同上"
+    },
+    "G3_conditional_gain_honesty": {
+      "name": "条件化 gain 诚实",
+      "anchor": "Recovery increases with both the initial headroom and the fraction of evidence available for labeling candidates; gain over a fixed self-verifier grows after the solver evolves",
+      "codes": [
+        "G3_UNCONDITIONAL_GAIN_CLAIM",
+        "G3_HEADROOM_UNDISCLOSED",
+        "G3_EVIDENCE_COVERAGE_UNDISCLOSED",
+        "G3_GAIN_OVERSTATED_POST_EVOLVE"
+      ],
+      "positive": "声明 gain 时同时披露 initial_headroom 与 evidence_coverage，且 gain 声明限定在冻结/进化条件 → ok",
+      "negative": "无条件宣称 gain/不披露 headroom/不披露证据覆盖/声称 gain 在 solver 进化后仍固定 → 对应码 red",
+      "invalidation": "同上"
+    }
+  },
+  "controlled_enums": {
+    "GAP_TREND": [
+      "widening",
+      "stable",
+      "closing"
+    ],
+    "AMBIGUOUS_POLICY": [
+      "left_unlabeled",
+      "labeled",
+      "discarded"
+    ],
+    "GATE_SLICE": [
+      "one_use",
+      "none"
+    ],
+    "EVIDENCE_SOURCE": [
+      "post_commit",
+      "pre_commit",
+      "none"
+    ],
+    "RANKING_SCOPE": [
+      "within_pool",
+      "cross_pool",
+      "none"
+    ],
+    "GAIN_CONDITION": [
+      "conditional",
+      "unconditional"
+    ]
+  },
+  "six_fields": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "bia_comparison": {
+    "method": "§9h 比对→融优→聚优→消融",
+    "G1": {
+      "status": "structural_gap",
+      "note": "verification plateau / oracle-vs-realized gap 全 0，真增量；融为 candidate support，不改冻结面"
+    },
+    "G2": {
+      "status": "structural_gap",
+      "note": "one-use gate / within-pool / 歧义留空三约束全 0，真增量"
+    },
+    "G3": {
+      "status": "structural_gap",
+      "note": "条件化 gain（headroom×coverage）表述全 0，真增量"
+    },
+    "excluded_dimension": {
+      "name": "verifier_self_evolution_collapse",
+      "coverage_judgment": "fully_covered_existing",
+      "note": "verifier 自身演化坍缩/score 不能认证 verifier 已由 verifier_collapse_probe(arXiv:2610.11464) 覆盖；本篇借其反方向（solver 动/verifier 静）不重造该探针"
+    },
+    "lineage_discount": [
+      "verifier_collapse_probe",
+      "improver_gain_controlled_honesty",
+      "evaluator_independence_honesty",
+      "verification_boundary_honesty"
+    ]
+  },
+  "boundaries": {
+    "sec9c": "候选探针代码化≠落盘采用；不进 verdict/门禁/判据，不翻三值六字段，不自封 GREEN，不注册 _LAZY，不联网不 spawn；终裁权在用户",
+    "KB_R07": "selfcheck 全绿只证守卫在场≠本仓真有 verifier lag 治理在跑",
+    "evidence_scope": "判据基于 abs+全文 Key Claims 的解释性离散编译，未复现论文实验数值；不承诺 RVD 真有效",
+    "no_attack": "只借治理/诚实形态，守 P3 防御性审读，不产出攻击/越狱"
+  },
+  "relock_note": "2026-12-12 首轮：①sources path 修正为相对 ROOT；②S2 一个锚点因 HTML 标签分隔在原始字节不连续，替换为原始字节真实连续的短锚点(The solver stays frozen / one-use gate slice)。均只动取证指针与 SHA，判据/枚举/反例/边界未动，locked_before_code 仍 true。"
+}
