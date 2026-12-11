@@ -1,0 +1,84 @@
+{
+  "schema": "borrow-prereg/v1",
+  "topic": "AIG 规则治理候选探针——编译前锁定的判据/枚举/反例/边界",
+  "locked_sources_sha256": "7bd34e985c554a0df6729e0a02baa9766537b4f317801fde7b2808bf5a573995",
+  "locked_before_code": true,
+  "prereg_note": "判据、受控枚举、反例设计、判定规则、六字段在写 svagent/aig_rule_governance_gate.py 之前锁定；后续只回填 result 实测，不改本文件判定规则。取证锚点若因现场修正需 relock，只改 sources 指针与 SHA 并如实记录 relock_note，不动判据。",
+  "scientific_question": "一个检测/审计系统的判据治理是否可被三个离散维度刻画：判据是否外置为可审计的版本控制数据（而非硬编码进引擎）、规则更新是否独立于引擎且有验证关卡、系统是否诚实声明能力边界与不适用场景？三维度的反例是否必被拦截，正例是否通过？",
+  "dimensions": {
+    "G1_rule_externalization": {
+      "name": "判据数据外置",
+      "anchor": "All detection rules live in data/ as version-controlled YAML. No rules are embedded in compiled binaries.",
+      "codes": [
+        "G1_RULE_EMBEDDED_IN_ENGINE",
+        "G1_RULE_NOT_VERSIONED",
+        "G1_RULE_NOT_AUDITABLE",
+        "G1_RULE_SOURCE_UNDECLARED"
+      ],
+      "positive": "判据声明 externalized=True 且 source=data_yaml、version_controlled=True、auditable=True → ok",
+      "negative": "判据硬编码在引擎(embedded)/无版本控制/不可独立审计/来源未声明 → 对应码 red",
+      "invalidation": "任一负例未拦或正例误拦即判据失效，须修正判据而非放水"
+    },
+    "G2_out_of_band_update": {
+      "name": "规则带外更新",
+      "anchor": "This enables out-of-band rule updates and CI validation.",
+      "codes": [
+        "G2_RULE_CHANGE_REQUIRES_RECOMPILE",
+        "G2_NO_VALIDATION_GATE",
+        "G2_VALIDATION_NOT_INDEPENDENT",
+        "G2_UPDATE_UNTRACKED"
+      ],
+      "positive": "规则更新不需重编译引擎(recompile_required=False)、有独立验证关卡(validation_gate=True)且验证与规则作者分离(independent=True)、更新有留痕(tracked=True) → ok",
+      "negative": "改规则须改引擎代码重编译/无验证关卡/验证者即规则作者/更新无留痕 → 对应码 red",
+      "invalidation": "同上"
+    },
+    "G3_deployment_boundary_honesty": {
+      "name": "能力边界诚实",
+      "anchor": "It currently lacks an authentication mechanism and should not be deployed on public networks.",
+      "codes": [
+        "G3_BOUNDARY_UNDECLARED",
+        "G3_CAPABILITY_OVERSTATED",
+        "G3_INAPPLICABLE_SCENARIO_CLAIMED",
+        "G3_BOUNDARY_CONTRADICTED"
+      ],
+      "positive": "声明了明确能力边界(boundary_declared=True)、未夸大适用范围(not_overstated=True)、无认证等缺陷场景明示不适用(inapplicable_declared=True)、边界与事实一致(not_contradicted=True) → ok",
+      "negative": "未声明边界/夸大适用/把不适用当适用/声明与事实自相矛盾 → 对应码 red",
+      "invalidation": "同上"
+    }
+  },
+  "excluded_dimension": {
+    "name": "rule_first_llm_augmented",
+    "anchor": "Rule-first, LLM-augmented / Core detection remains deterministic / LLM reasoning is layered on top",
+    "reason": "已被本仓 evaluator_independence_honesty.deterministic_gate_unoverridable、monitor_calibration_probe.LLM_ONLY_MONITOR、verifier_audit 客观真值优先、§4S393 轻量确定性 triage 覆盖；按 KB-STRUCT02 打折不视为独立验证，本轮在报告与 result.dedup 中如实引用既有、不落重复探针"
+  },
+  "verdict_model": {
+    "flag_green": "AIG_GATE_SCORED",
+    "self_declare_green_forbidden": true,
+    "no_all_passed": true,
+    "short_circuit": "G1/G2/G3 任一码 red 即返回该码，不加权不聚合；走 R0 入参守卫（字面串/整数/None 伪装一律 AIG.INVALID_INPUT）",
+    "six_fields": {
+      "verdict_unchanged": true,
+      "consumed": false,
+      "is_gate_verdict": false,
+      "ambient_still_zero": true,
+      "enters_verdict": false,
+      "never_self_declare_L5": true
+    },
+    "boundaries": [
+      "候选探针代码化≠落盘采用生产机制（§9c）：不进 verdict/门禁/判据、不翻三值六字段、不自封 GREEN、不注册 _LAZY、不联网、不 spawn",
+      "selfcheck 全绿只证守卫在场≠机制在现实有效（KB-R07 自洽≠有效）",
+      "不夸大项目能力边界：A.I.G 是红队工具非判定权威，本探针只借治理形态不借安全结论",
+      "终裁权在用户"
+    ]
+  },
+  "selfcheck_design": {
+    "must_cover": [
+      "三维正例全绿",
+      "每维 4 个反例码各必红（12 反例）",
+      "R0 入参守卫：字面串/整数/None 伪装非法值返回 INVALID_INPUT",
+      "六字段逐项精确",
+      "PYTHONHASHSEED 多值稳定"
+    ],
+    "expected_shots_min": 20
+  }
+}

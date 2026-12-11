@@ -114,7 +114,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+runner 但无五件套/无三锁）→ total 88→89，five_piece/three_locks 不变
     # §4S617 AQuA 递归研究治理借鉴目录（audit_aqua_20261211，
     #   sources+prereg+result+归一化文本 但无五件套/无三锁）→ total 89→90，five_piece/three_locks 不变
-    assert a["total"] == 90
+    # §4S619 AIG 规则治理借鉴目录（audit_aig_20261211，
+    #   sources+prereg+result+两 snapshot 但无五件套/无三锁）→ total 90→91，five_piece/three_locks 不变
+    assert a["total"] == 91
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]
