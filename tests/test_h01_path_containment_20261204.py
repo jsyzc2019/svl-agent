@@ -152,8 +152,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+两 snapshot，非五件套）→ total 90→91，其余不变
     # §4S621 Verification Plateau / verifier-lag 借鉴目录（audit_solver_selection_lag_20261212，
     #   sources+prereg+result+两 snapshot+fetch_log，非五件套）→ total 91→92，其余不变
+    # §4S622 Hegel Machine / assumption-lineage 借鉴目录（audit_assumption_lineage_20261212，
+    #   sources+prereg+result+两 snapshot+fetch_log，非五件套）→ total 92→93，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        92, 34, 31, 30)
+        93, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():
