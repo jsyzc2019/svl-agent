@@ -156,8 +156,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+两 snapshot+fetch_log，非五件套）→ total 92→93，其余不变
     # §4S623 Self-Evolve Safely / misevolution 借鉴目录（audit_misevolution_20261212，
     #   sources+prereg+result+两 snapshot+fetch_log，非五件套）→ total 93→94，其余不变
+    # §4S624 Experience Compression Spectrum / 压缩谱系 借鉴目录（audit_compression_spectrum_20261212，
+    #   sources+prereg+result+两 snapshot+fetch_log，非五件套）→ total 94→95，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        94, 34, 31, 30)
+        95, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():
