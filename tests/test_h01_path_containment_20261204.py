@@ -162,8 +162,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+两 snapshot+fetch_log，非五件套）→ total 95→96，其余不变
     # §4S626 MemRSI 策略-harness 协同进化 借鉴目录（audit_memrsi_20261212，
     #   sources+prereg+result+三 snapshot+fetch_log，非五件套）→ total 96→97，其余不变
+    # §4S627 Hermes Agent 闭环学习循环 借鉴目录（audit_hermes_agent_20261212，
+    #   sources+prereg+result+九源取证+fetch_log，非五件套）→ total 97→98，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        97, 34, 31, 30)
+        98, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

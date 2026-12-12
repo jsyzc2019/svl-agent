@@ -128,7 +128,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+两 snapshot+fetch_log 但无五件套/无三锁）→ total 95→96，five_piece/three_locks 不变
     # §4S626 MemRSI 策略-harness 协同进化 借鉴目录（audit_memrsi_20261212，
     #   sources+prereg+result+三 snapshot+fetch_log 但无五件套/无三锁）→ total 96→97，five_piece/three_locks 不变
-    assert a["total"] == 97
+    # §4S627 Hermes Agent 闭环学习循环 借鉴目录（audit_hermes_agent_20261212，
+    #   sources+prereg+result+九源取证+fetch_log 但无五件套/无三锁）→ total 97→98，five_piece/three_locks 不变
+    assert a["total"] == 98
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]
