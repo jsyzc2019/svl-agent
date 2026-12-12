@@ -10,6 +10,7 @@
   python3.11 tools/status.py --quick    # 只跑核心守卫（冻结面字节 + 判定三值 + 权威态 + manifest），秒级
   python3.11 tools/status.py --state    # 只打印权威态 JSON（机器可读，供脚本消费）
   python3.11 tools/status.py --deep     # 打印全量 pytest 命令（耗时，仅发版/交付前手工跑）
+  python3.11 tools/status.py --consolidate  # 夜间巩固轨道只读旁路：真跑体检、不落盘、不改 do_quick 判定
   python3.11 tools/status.py --sop <环节>  # 分环节规范卡（fetch/improve/code/chain/test/accept/push 或 agent/skill/memo/error）
   python3.11 tools/status.py --stages   # 全流程七环节 + 四类规范一览
   python3.11 tools/status.py --checklist [场景]  # 作业清单巡检（采纳自跨项目通用规范，场景=plan/code/test/agent/skill/memo/error/accept/handoff/anomaly/research/adopt）
@@ -330,6 +331,8 @@ def main() -> int:
     ap.add_argument("--quick", action="store_true", help="只跑核心守卫")
     ap.add_argument("--state", action="store_true", help="只打印权威态 JSON")
     ap.add_argument("--deep", action="store_true", help="打印全量 pytest 命令")
+    ap.add_argument("--consolidate", action="store_true",
+                    help="夜间巩固轨道只读旁路：真跑离线体检、打印画像，不落盘、不改 do_quick 判定")
     ap.add_argument("--sop", nargs="?", const="all", metavar="环节", help="分环节规范卡（fetch/improve/code/chain/test/accept/push/agent/skill/memo/error/all）")
     ap.add_argument("--stages", action="store_true", help="全流程七环节 + 四类规范一览")
     ap.add_argument("--checklist", nargs="?", const="all", metavar="场景", help="作业清单巡检（plan/code/test/agent/skill/memo/error/accept/handoff/research/adopt/all）")
@@ -343,6 +346,20 @@ def main() -> int:
 
     if args.stages:
         return _sop("all")
+
+    if args.consolidate:
+        # 只读旁路：调 SCG 现场体检，只打印画像摘要；不写盘、不调用 do_quick、不影响退出码 GREEN/RED 语义。
+        from svagent.sleep_consolidation_gate import live_sweep
+        sw = live_sweep()
+        print("══ 夜间巩固轨道 · 常态只读体检旁路（不进 verdict）══")
+        print(json.dumps({
+            "scanned_modules": sw["scanned_modules"], "n_real_run": sw["n_real_run"],
+            "n_awake": sw["n_awake"], "n_scored": sw["n_scored"],
+            "n_no_contract": sw["n_no_contract"], "n_dormant": sw["n_dormant"],
+            "side_effect": sw["side_effect"], "verdict": sw["verdict"],
+        }, ensure_ascii=False, indent=2))
+        print("（旁路只读：不落盘、不进门禁、不翻三值；落盘请用 nightly_consolidation.py --persist）")
+        return 0
 
     if args.deep:
         print("全量 pytest（实测约 18 分钟，仅发版/交付前跑）：")

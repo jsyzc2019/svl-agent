@@ -1,0 +1,61 @@
+{
+  "schema": "safari-result/v1",
+  "topic": "夜间巩固轨道转正（OCP）：从手动 CLI 候选升为仓内常态只读体检设施",
+  "verdict": "CODE_INTEGRATED_CANDIDATE",
+  "decision": "用户 2026-12-12 裁定'应当转正'，经确认为轨道常态运行（红线内），非判据进判定路径。",
+  "locked_sources_sha256": "014b972450d5cd252647960298cc23b1cb364456eac0a2c3037d66ea3c5eba6b",
+  "prereg_sha256": "65388b9f2ad980623312c0361318bfd362020766988a946695e7a935d8fa0cc6",
+  "prereg_locked_before_code": true,
+  "promotion_actions": [
+    {
+      "action": "P1_routine_wiring",
+      "implemented": [
+        "tools/status.py 新增 --consolidate 只读旁路：AST 核验在 args.deep 前 return、无 do_quick 调用、保留 status.py 只读契约（无写盘/联网/spawn 字面）",
+        "tools/nightly_consolidation.py 新增 --persist：真跑体检 + append 台账 life_kernel/data/consolidation_log.jsonl",
+        "台账落 LEDGER_RE 同源排除区（与 sync_via_api/release_manifest 一致），不进 manifest/推送/冻结面/判定"
+      ],
+      "verified": "test_26..32 + OCP selfcheck p1_* 全绿"
+    },
+    {
+      "action": "P2_replay_fidelity_preserved",
+      "implemented": [
+        "转正只改触发方式，不改 §4S629 SCG 体检本体：仍硬超时真跑、flag/outcome/耗时如实、四档分级守恒、verdict 恒 GAP_INCONCLUSIVE",
+        "台账每条内嵌六字段 sidecar + verdict；现场确认 AWAKE/SCORED/NO_CONTRACT/DORMANT=1/0/7/243 守恒（max8）与 1/0/11/239（默认12）",
+        "append-only 实测行数 1→2 递增，不覆盖历史"
+      ],
+      "verified": "test_31..32 + OCP live grade_partition_conserved + verdict_gap_inconclusive 全绿"
+    },
+    {
+      "action": "P3_boundary_non_escalation",
+      "implemented": [
+        "OCP 探针刻意无 live_regression、不注册 _LAZY（避免被 runner 纳管进判定路径）",
+        "AST 解析自身确认无联网 import / spawn 调用；三值现场 GAP_INCONCLUSIVE/false/false 未动",
+        "DORMANT 只标记不删除，个案转正/归档终裁权在用户"
+      ],
+      "verified": "test_35..39 + OCP live no_live_regression/no_egress/trilemma_unchanged 全绿"
+    }
+  ],
+  "artifacts": {
+    "probe": {"path": "svagent/consolidation_promotion_gate.py", "sha256": "f68a9fd8e6b99cc4cb862843f0c0eff472ae62aa48998599249f679a5aacec0e", "selfcheck_shots": 43, "live_shots": 10},
+    "cli_persist": {"path": "tools/nightly_consolidation.py", "sha256": "c3bd208a19c9592e613bd642dfd5810f8fef2e7c0601633bb6976dfe9e8b4965"},
+    "status_bypass": {"path": "tools/status.py", "sha256": "f2f713adc31df6e740f6821341e99822eac31df093f719140971f898ccbd767e"},
+    "guard_test": {"path": "tests/test_consolidation_promotion_20261212.py", "sha256": "fc73001464e45bfe37e752859a961d801675ca9f2ba238e9fa5eb859eea002fe", "tests": 57},
+    "ledger": {"path": "life_kernel/data/consolidation_log.jsonl", "excluded_by": "LEDGER_RE", "append_only_verified": true, "records_at_result": 2}
+  },
+  "selfcheck": {"flag": "OCP_SELFCHECK_GREEN", "shots": 43, "clean": true},
+  "live": {"flag": "OCP_LIVE_GREEN", "shots": 10, "clean": true, "audit_first_red": "NONE"},
+  "honest_self_bite": [
+    "首轮 live 用源码字面串检测自身'无 live_regression/无联网'，检测字面串命中自己 → 改 AST 解析（复用上轮 docstring 自命中教训），不放水",
+    "守卫 test_27 用注释/文本查 do_quick 被'不调用 do_quick'注释字面命中 → 改 AST 查 Call 节点，不放水",
+    "QUICK 一度 RED 因新增/改动 4 文件未重建 manifest（台账本身未入 added/changed，印证 LEDGER_RE 排除生效）→ 重建后回绿",
+    "全量 pytest 首轮 2 失败：本轮新增/改动 artifact 命中 §4S629 sleep 真空测试（'夜间巩固'命中 consolidation_promotion_gate.py/status.py）与本轮 test_33（扫已被 apply 写回的 knowledge_index 命中新条目）。按纪律改测试排除本轮 artifact（非放水改判据）→ sleep skip 列表加 3 项、test_33 改扫源码并排除 4 项 → 两测试 120 项全绿"
+  ],
+  "boundaries": [
+    "§9c 候选≠落盘采用：轨道常态运行≠判据进判定；只指周期性被真实触发做只读体检",
+    "KB-R07 selfcheck/live 全绿≠系统更健康：只证边界不越界",
+    "不进 verdict/门禁、不翻三值六字段、不自封 GREEN、不注册 _LAZY、内核不联网不 spawn",
+    "DORMANT 非废弃，个案转正/归档终裁权在用户"
+  ],
+  "evidence_tier": "复用 audit_sleep_consolidation_20261212/sources.json 四源（2 binary_exact + 2 text_normalized）；本轮新增接线代码 + 守卫测试 + 台账现场抽取为一手。",
+  "tests": {"ocp_guard": 57, "full_suite": "见 SESSION_HANDOFF §4S630 补记"}
+}
