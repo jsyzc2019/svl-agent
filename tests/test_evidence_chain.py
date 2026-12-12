@@ -140,7 +140,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+4源取证 但无五件套/无三锁）→ total 101→102，five_piece/three_locks 不变
     # §4S632 Terminal-RSI 边界判据 TRSI 借鉴目录（audit_terminal_rsi_20261212，
     #   sources+prereg+result+11源取证 但无五件套/无三锁）→ total 102→103，five_piece/three_locks 不变
-    assert a["total"] == 103
+    # §4S633 TWMI-Bench 边界判据 TWMI 借鉴目录（audit_twmi_bench_20261212，
+    #   sources+prereg+result+11源取证 但无五件套/无三锁）→ total 103→104，five_piece/three_locks 不变
+    assert a["total"] == 104
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

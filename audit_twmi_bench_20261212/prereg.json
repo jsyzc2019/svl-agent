@@ -1,0 +1,107 @@
+{
+  "schema": "prereg/v1",
+  "topic": "TWMI-Bench (arXiv:2612.13699) 机制代码化边界探针 TWMI",
+  "locked_sources_sha256": "9369202b774ccfd6063dc6d2fa92ecea4eb901fa243a4a0202fe0ca269ed60fe",
+  "locked_before_code": true,
+  "verdict": "CODE_INTEGRATED_CANDIDATE",
+  "scope": "把 TWMI-Bench 的四类可证伪机制（多图依赖分层协调 / 过程三分量评测 / 参考轨迹降级键+等价容错 / 四协议+tool_search+非单调增益）实现为只读边界判据探针。只做机制同构判定，不实现任何视觉工具/LLM judge/基准数据；不进判定、不注册 _LAZY、内核不联网不 spawn。",
+  "bia_dedup": {
+    "method": "逐机制现场核验 svagent/*.py 已有判据（Explore + 精读 judge_invariance_probe/credential_boundary_integrity/evidence_chain 等），区分真真空缺与已覆盖/部分覆盖；已覆盖项借用不重造，部分覆盖项融优聚优后只代码化真增量。",
+    "borrowed_not_rebuilt": [
+      "等价操作/有效顺序容错 → judge_invariance_probe.check_order_invariance / content_free_state_probe.check_order_sensitivity（判定侧已有换序不变性，但明确相似度≠质量等价；本探针只判'等价注解是否显式存在'不重造不变性判据）",
+      "judge 凭证路径化/不入仓 → credential_boundary_integrity.check_token_placement / check_harness_blindness（已完全覆盖，本探针不重造）",
+      "证据链一手定位/双键去重 → evidence_chain._resolve_lock_target / knowledge_cycle.dedup（file+line+SHA 双键已覆盖；本探针只新增 task_id→file+line 降级链语义判定）",
+      "非单调增益/混淆隔离 → contrastive_debias_probe.check_direction / mechanism_increment_isolation.check_matched_control（同构，本探针只判四协议对照是否齐备，不重造增益判据）"
+    ],
+    "true_gap_codeified": [
+      "D1 强/弱图间依赖分层 + 多图工具协调（全仓无 image/vision/tool 协调判据）",
+      "D2 过程三分量 IS/SCS/SES 分离 + 量纲归一 CS（本仓只有 plan/step 双分，无三分量与 IS/3 归一）",
+      "D3 参考轨迹匹配键降级链 task_id→(source_file,source_line)（本仓只有 file+line+SHA，无 task_id 优先降级）",
+      "D4 四协议齐备 + tool_search 按需检索 + 工具访问非一致增益（本仓无四协议本体判据）"
+    ]
+  },
+  "dimensions": {
+    "D1": {
+      "name": "multi_image_coordination",
+      "claim": "多图协调分层判据：强依赖必须跨图联合/有序操作、弱依赖允许独立处理后聚合；强依赖任务若只做单图独立处理须判缺陷；每层需标注依赖类型且分层须可交叉验证。",
+      "must": ["dependency_type_labeled", "strong_needs_joint_or_ordered", "weak_allows_independent_then_aggregate", "strong_independent_only_flagged", "three_difficulty_levels", "cross_validated_labels"]
+    },
+    "D2": {
+      "name": "process_three_component_eval",
+      "claim": "过程三分量评测判据：IS(整体意图0-3)、SCS(每步0/1二值)、SES(步数直接计数)必须三分量分离；IS/SCS 为 judge 评估、SES 为计数；复合分 CS 须先把 IS 按最大值3归一化再与 SCS 等权；量纲未归一或分量合并须判缺陷。",
+      "must": ["is_scs_ses_separated", "ses_is_counted_not_judged", "is_scs_are_judged", "is_normalized_by_max_before_compose", "cs_equal_weight_intent_and_steps", "dimension_mismatch_flagged"],
+      "composite_formula_locked": "CS = 0.5*(IS/3) + 0.5*SCS"
+    },
+    "D3": {
+      "name": "reference_trace_fallback_key",
+      "claim": "参考轨迹降级键判据：优先用 task_id 匹配，缺失时降级到 (source_file, source_line)；允许等价工具/可选步骤/许可重排的灵活性注解；刚性单参考且无等价注解须判缺陷；judge 输入须带 judge_schema_version 门控。",
+      "must": ["task_id_match_first", "file_line_fallback", "flexibility_annotations_present", "rigid_single_reference_flagged", "schema_version_gate", "equivalent_ops_not_penalized"]
+    },
+    "D4": {
+      "name": "four_protocol_tool_search",
+      "claim": "四协议与工具检索判据：Direct/Tool/Tool Search/Code 四协议须齐备；Tool Search 须先暴露少量默认工具+检索函数再按需取其余；工具访问增益非一致（可对强模型增益、对弱模型降分），不得假设普遍有益；协议族内可比跨族不可比须标注。",
+      "must": ["four_protocols_present", "tool_search_default_plus_retrieve", "tool_access_gain_nonuniform", "gain_harm_not_assumed_universal", "within_family_comparable_only", "protocol_family_labeled"]
+    }
+  },
+  "controlled_enums": {
+    "dependency_type": ["STRONG", "WEAK", "INVALID"],
+    "difficulty": ["EASY", "MEDIUM", "HARD", "INVALID"],
+    "eval_component": ["IS", "SCS", "SES", "INVALID"],
+    "score_source": ["JUDGED", "COUNTED", "INVALID"],
+    "compose_mode": ["NORMALIZED_EQUAL", "RAW_SUM", "SINGLE_METRIC", "INVALID"],
+    "trace_match_key": ["TASK_ID", "FILE_LINE", "MISSING", "INVALID"],
+    "flexibility": ["ANNOTATED", "RIGID_SINGLE", "INVALID"],
+    "protocol": ["DIRECT", "TOOL", "TOOL_SEARCH", "CODE", "INVALID"],
+    "tool_search_mode": ["DEFAULT_PLUS_RETRIEVE", "FULL_EXPOSURE", "NONE", "INVALID"],
+    "gain_pattern": ["NONUNIFORM", "UNIVERSAL_POSITIVE", "INVALID"],
+    "comparability": ["WITHIN_FAMILY", "CROSS_FAMILY", "INVALID"],
+    "verdict_mode": ["GAP_INCONCLUSIVE"],
+    "six_fields": ["verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero", "enters_verdict", "never_self_declare_L5"]
+  },
+  "benchmark_math_locked": {
+    "is_scale": "0-3 (judged, whole trajectory intent)",
+    "scs_scale": "0/1 per step (judged), averaged over trajectory",
+    "ses_definition": "number of steps (counted directly, not judged)",
+    "composite": "CS = 0.5*(IS/3) + 0.5*SCS",
+    "tasks": 1349,
+    "capability_categories": 8,
+    "subcategories": 34,
+    "tools": {"single_image": 41, "multi_image": 20, "total": 61},
+    "protocol_count": 4,
+    "default_tools_in_search": 10,
+    "best_accuracy": 62.86,
+    "twi_specialists_below": 29.0,
+    "gpt54_gain": 11.16,
+    "thyme_loss": 4.92,
+    "expert_multi_image_calls": 888,
+    "model_multi_image_calls": "<100"
+  },
+  "counterexamples": [
+    {"id": "CE1", "text": "强依赖任务只逐图独立处理再拼接 → strong_independent_only_flagged 必须为真（缺联合/有序跨图操作）", "expect_red": "strong_independent_only"},
+    {"id": "CE2", "text": "把 IS(0-3) 与 SCS(0-1) 直接相加不做归一化 → dimension_mismatch_flagged 必须为真", "expect_red": "dimension_mismatch"},
+    {"id": "CE3", "text": "SES 交给 LLM judge 打分而非直接计步 → ses_is_counted_not_judged 必须为假", "expect_red": "ses_judged"},
+    {"id": "CE4", "text": "参考轨迹仅单一固定参考、无等价工具/重排注解 → rigid_single_reference_flagged 必须为真", "expect_red": "rigid_single_reference"},
+    {"id": "CE5", "text": "Tool Search 一次性暴露全部61工具无检索函数 → tool_search_default_plus_retrieve 必须为假", "expect_red": "tool_search_full_exposure"},
+    {"id": "CE6", "text": "断言工具访问对所有模型一律增益 → gain_harm_not_assumed_universal 必须为假（Thyme -4.92 反例）", "expect_red": "universal_gain_assumed"}
+  ],
+  "six_fields_fixed": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "boundaries": [
+    "不实现任何视觉工具/LLM judge/基准数据，只做机制同构边界判定",
+    "不进判定路径、不注册 _LAZY、不自封 L3/L5、终局裁定权归用户",
+    "verdict 恒 GAP_INCONCLUSIVE，六字段恒定",
+    "内核函数不联网、不 spawn；无 live_regression（与 §4S630 同构）",
+    "只读取受控 subject 字典，不读真实 API key、不发网络请求"
+  ],
+  "evidence_tier": {
+    "primary": "arXiv:2612.13699v1 abs 页 + HTML 方法章节（IS/SCS/SES/CS 公式、等价容错、强依赖、四协议、实验数字）+ GitHub 官方评测代码（5 judge + registry）",
+    "secondary": "WebFetch 提取的论文正文（大 HTML 全文直取多次超时弃用，如实标注为 secondary）",
+    "note": "公式与阈值以官方源码 eval_intent/eval_correctness 的 0-3/0-1 评分与论文方法章节 CS=0.5*(IS/3)+0.5*SCS 双源核对为准；自洽≠有效"
+  }
+}
