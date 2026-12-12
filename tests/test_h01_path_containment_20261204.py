@@ -172,8 +172,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   prereg+result 复用 sources，非五件套）→ total 100→101，其余不变
     # §4S631 Agent自进化四框架决策链 EVO-FW 借鉴目录（audit_evolution_frameworks_20261212，
     #   sources+prereg+result+4源取证，非五件套）→ total 101→102，其余不变
+    # §4S632 Terminal-RSI 边界判据 TRSI 借鉴目录（audit_terminal_rsi_20261212，
+    #   sources+prereg+result+11源取证，非五件套）→ total 102→103，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        102, 34, 31, 30)
+        103, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

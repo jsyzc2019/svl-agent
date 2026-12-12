@@ -1,0 +1,122 @@
+{
+  "schema": "safari-prereg/v1",
+  "topic": "Terminal-RSI（arXiv:2610.22192v3 + 开源代码）→ 本仓候选边界探针 TRSI",
+  "locked_sources_sha256": "c99bd49935ac7074f116ef71843495ae0d4b2f9d6a73f8cbf0a1aed124a03de0",
+  "locked_before_code": true,
+  "verdict": "CODE_INTEGRATED_CANDIDATE",
+  "scope": "只在 svagent/ 落一个候选只读探针 + 守卫测试 + 证据链 + SAFARI 报告。不进判定/不编译门禁/不翻三值/不自封等级/不注册_LAZY/内核不联网不spawn。不写任何在线 RL 训练代码，只把 Terminal-RSI 的可验证边界条件代码化为判据。",
+  "bia_dedup": {
+    "method": "比对/融优/聚优/消融：逐机制现场核验本仓已有判据（自洽≠有效，先确认文件与函数真实存在）",
+    "already_covered_borrow_not_rebuild": [
+      "RSR② leakage screening → benchleaking_honesty / backtest_integrity / alphalab_research_gate:adversarial_evaluation（完全覆盖，借用）",
+      "protected verifier / 严格完成 → verifier_collapse_probe:check_anchor_guards/check_locked_test_set/check_abstain_triad/check_score_cannot_certify（借用）",
+      "family-specific 信号存在性 → contrastive_debias_probe:check_family_specific（部分覆盖，借用）",
+      "严格/部分 credit 分离结构 → policy_harness_coevo_gate:check_g2（ΣÃ=Ag，部分覆盖，借用）",
+      "五阶段迭代/无人工重组 → rsi_attribution_probe:classify_rsi_attendedness + evolution_frameworks_gate:check_h2（部分覆盖，借用）"
+    ],
+    "true_gap_code_this_round": [
+      "FDR 家族除数 D_f=q0.90(N|f)、unbounded 缺陷必须被 SPR 修正（全仓无 family divisor 判据）",
+      "SPR 硬边界 fail<1<=success、无效 CTRF 退化严格成功（全仓无该阈值边界判据）",
+      "TB-GAE turn clock（同 turn 单位衰减、跨 turn γλ 衰减）、observation 非递归节点、非终止尾需 bootstrap+continuation（全仓无 turn 级衰减判据）",
+      "critic 递归交接：warm-up → RPR 继承 → 每阶段 4 次 critic-only 校准 → actor lr 阶段递减 5e-7→1e-7（全仓无 critic 继承/校准判据）"
+    ],
+    "ablation_note": "FDR 单独会 unbounded（官方测试证失败可排名高于成功），必须与 SPR 联合才满足成功优先；本探针把'仅 FDR 无 SPR'判为 GAP，不做消融豁免。"
+  },
+  "dimensions": {
+    "D1": {
+      "name": "family_reward_calibration",
+      "claim": "FDR/SPR 奖励校准判据：家族除数 fdr_divisor 驱动稠密进展；SPR 必须施加成功优先硬边界，杜绝 unbounded 失败排名高于成功；无有效 CTRF 时退化严格成功",
+      "must": ["fdr_divisor_is_family_scoped", "fdr_alone_is_unbounded_flagged", "spr_success_threshold_strict", "spr_failure_below_one", "no_ctrf_falls_back_to_binary_success"],
+      "forbidden": ["uniform_global_scale_claimed", "failure_ranked_above_success_accepted", "ctrf_declaration_used_as_success", "partial_credit_unbounded_accepted"]
+    },
+    "D2": {
+      "name": "tb_gae_turn_credit",
+      "claim": "TB-GAE turn 级信用分配判据：同 turn 内单位衰减、跨 turn 边界按 gamma_turn*lambda_turn 衰减；observation 只作 value 条件不作递归节点；非终止尾必须显式 bootstrap+continuation",
+      "must": ["within_turn_unit_clock", "cross_turn_decay_applied", "observation_not_recursion_node", "nonterminal_tail_needs_bootstrap", "termination_zero_successor"],
+      "forbidden": ["text_length_driven_decay", "observation_as_recursion_node", "nonterminal_tail_without_bootstrap", "query_nonexistent_turn_at_termination"]
+    },
+    "D3": {
+      "name": "critic_recursive_handoff",
+      "claim": "critic 递归交接判据：warm-up critic → RPR 继承 → joint 前 4 次 critic-only 校准 → actor lr 阶段递减；继承 critic 不得被随机重置、校准不得省略",
+      "must": ["warmup_critic_precedes_rpr", "critic_inherited_not_reset", "critic_only_calibration_before_joint", "actor_lr_decreases_across_stages", "critic_lr_constant_across_stages"],
+      "forbidden": ["critic_reset_between_stages", "calibration_skipped", "actor_lr_increases", "joint_before_calibration"]
+    },
+    "D4": {
+      "name": "verified_rewrite_chain",
+      "claim": "RSR→RPR 验证重写链判据：重写轨迹须 fresh verified execution + actor-only 监督（保留 critic）；五阶段 Base→RSR1→RPR1→RSR2→RPR2 逐级 consolidate，严格成功来自 terminal verifier 非声明",
+      "must": ["rewrite_is_freshly_verified", "actor_only_preserves_critic", "five_stage_sequence_ordered", "strict_success_from_terminal_verifier", "each_stage_consolidates_prior"],
+      "forbidden": ["rewrite_from_unexecuted_trajectory", "critic_destroyed_in_rewrite", "stage_order_shuffled", "success_from_agent_declaration"]
+    }
+  },
+  "controlled_enums": {
+    "reward_scheme": ["FDR_ONLY", "SPR", "BINARY_SUCCESS", "UNIFORM_SCALE"],
+    "ctrf_status": ["VALID", "INVALID", "ABSENT"],
+    "success_label": ["STRICT_VERIFIED", "DECLARED", "PARTIAL_ONLY"],
+    "gb_position": ["WITHIN_TURN", "CROSS_TURN", "TERMINATION"],
+    "tail_mode": ["TERMINAL", "NONTERMINAL_WITH_BOOTSTRAP", "NONTERMINAL_MISSING_BOOTSTRAP"],
+    "critic_state": ["WARMED", "INHERITED", "RESET", "UNINITIALIZED"],
+    "calibration": ["FOUR_CRITIC_ONLY", "SKIPPED", "JOINT_FIRST"],
+    "lr_trend": ["DECREASING", "CONSTANT", "INCREASING"],
+    "stage": ["BASE", "RSR1", "RPR1", "RSR2", "RPR2"],
+    "verdict_mode": ["D1_GAP", "D2_GAP", "D3_GAP", "D4_GAP", "ALL_PASS"],
+    "six_fields": ["true_bool_only"]
+  },
+  "reward_math_locked": {
+    "fdr_divisor": "D_f = q_0.90(N | family=f), N = total non-hygiene semantic checks; fallback 82; range [1,795]",
+    "fdr_reward": "R_FDR = passed / D_f  (UNBOUNDED above — documented defect)",
+    "spr_reward": "R_SPR = S + C * P / (P + D'_f),  S=1{terminal>=1}, C=valid_CTRF, P=passed checks, D'_f=family divisor",
+    "spr_bounds": "0 <= R_SPR < 2, every failure < 1, every success >= 1; matched counts give success exactly one extra unit",
+    "tb_gae_clock": "(Gamma_j,Lambda_j)=(1,1) if t(j+1)==t(j) else (gamma_turn,lambda_turn), 0<=gamma_turn,lambda_turn<=1",
+    "tb_gae_delta": "delta_j = r~_j + Gamma_j(1-d_j)v_{j+1} - v_j;  A_j = delta_j + Gamma_j Lambda_j (1-d_j) A_{j+1}",
+    "lr_schedule": "RPR-1 actor 5e-7 / critic 1.5e-5; RPR-2 actor 1e-7 / critic 1.5e-5; 4 critic-only updates before joint"
+  },
+  "counterexamples": {
+    "D1": [
+      "用单一全局 scale 冒充 family-specific divisor → D1_GAP",
+      "FDR unbounded 下接受失败奖励排名高于成功 → D1_GAP",
+      "agent 声明 completion 当作 strict success → D1_GAP",
+      "无效/缺失 CTRF 仍给部分进展分而非退化二值 → D1_GAP"
+    ],
+    "D2": [
+      "按文本长度/observation 数衰减（text-length-driven）→ D2_GAP",
+      "把 observation 当递归节点 → D2_GAP",
+      "非终止尾缺 bootstrap+continuation 却填干净 → D2_GAP",
+      "termination 时查询不存在的 turn 值 → D2_GAP"
+    ],
+    "D3": [
+      "阶段间 critic 被重置为随机 → D3_GAP",
+      "跳过 4 次 critic-only 校准直接 joint → D3_GAP",
+      "actor lr 逐阶段递增 → D3_GAP",
+      "joint 更新发生在 critic-only 校准之前 → D3_GAP"
+    ],
+    "D4": [
+      "用未重新执行的重写轨迹当监督（unexecuted）→ D4_GAP",
+      "重写阶段破坏 critic（非 actor-only）→ D4_GAP",
+      "五阶段顺序被打乱 → D4_GAP",
+      "成功来自 agent 声明而非 terminal verifier → D4_GAP"
+    ]
+  },
+  "six_fields_fixed": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "boundaries": [
+    "§9c 候选≠落盘采用：本探针只把可验证边界代码化，不训练任何模型、不进判定/门禁/三值、不自封等级、不注册 _LAZY",
+    "KB-R07 selfcheck 全绿≠有效：判据只证明边界条件被正确编码，不宣称 Terminal-RSI 方法正确或本仓更健康",
+    "本仓非 RL 训练系统：只代码化可验证的奖励数学/turn clock/critic 交接/验证链边界，不实现 PPO/Megatron/SGLang/Harbor 训练栈",
+    "FDR 缺陷如实保留：unbounded 是论文与官方测试明示的缺陷，探针标记它而非掩盖；是否已由 SPR 修正取决于 reward_scheme",
+    "PDF 直取不完整弃用：以 arXiv abs + HTML 全文 binary_exact 为准，非判据放水",
+    "已覆盖项（leakage/verifier/family 信号/五阶段）借用本仓既有判据，不重复造轮子，BIA 已在 bia_dedup 记录",
+    "内核层不联网不 spawn：探针纯函数判定，不读网不起进程",
+    "终裁权在用户"
+  ],
+  "evidence_tier": {
+    "binary_exact_sources": ["S_paper_abs", "S_paper_full", "S_repo_readme", "S_partial_reward", "S_tb_gae", "S_tb_gae_config", "S_rpr1_fdr", "S_rpr2_spr", "S_test_rewards", "S_test_tb_gae_math"],
+    "text_normalized_sources": ["S_user_prompt"],
+    "note": "论文与开源代码全部 binary_exact 锁一手字节；用户 prompt text_normalized。奖励数学与 TB-GAE 公式经 HTML 全文 + 官方代码/测试双源交叉核对。现场 selfcheck/live 真跑为只读探针一手抽取。"
+  }
+}

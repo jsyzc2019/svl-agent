@@ -67,8 +67,9 @@ def test_schema_counts(report):
     #   §4S629 人脑睡眠清理机制/夜间巩固轨道 SCG 393→394，
     #   §4S630 夜间巩固轨道转正 OCP 394→395，
     #   §4S631 Agent自进化四框架决策链 EVO-FW 395→396，
+    #   §4S632 Terminal-RSI 边界判据 TRSI 396→397，
     #   现场由 knowledge_index.json 抽取，按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 396
+    assert c["probes_checked"] == 397
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]
