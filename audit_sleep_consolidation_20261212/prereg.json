@@ -1,0 +1,100 @@
+{
+  "schema": "safari-prereg/v1",
+  "topic": "人脑深夜清理恢复机制 → 本仓'夜间巩固轨道'候选探针（SCG）",
+  "locked_sources_sha256": "014b972450d5cd252647960298cc23b1cb364456eac0a2c3037d66ea3c5eba6b",
+  "locked_before_code": true,
+  "verdict": "CODE_INTEGRATED_CANDIDATE",
+  "scope": "只在 svagent/ 落候选只读探针 + 一个真实可执行 CLI 入口 tools/nightly_consolidation.py + 守卫测试 + 证据链。不进判定/不编译门禁/不翻三值/不自封等级/不注册_LAZY/内核不联网不spawn。",
+  "diagnosis": {
+    "zombie_definition": "有 selfcheck/live 判据定义、但无 live_regression 入口、从未被 run_mechanism_selfcheck 真跑的探针",
+    "live_measurement_20261212": {
+      "svagent_modules": 393,
+      "modules_with_selfcheck_or_live": 250,
+      "live_regression_covered_by_runner": 100,
+      "clean_contract_modules": 242,
+      "scored_style_vs_clean_style": "232 : 15",
+      "full_replay_wall_clock_sec": 4.1,
+      "authoritative_state_side_effect": false
+    },
+    "root_cause": "runner 只纳管注册进 _LAZY 的 live_regression；250 个 selfcheck/live 判据契约异构（flag 各异、多无 clean 字段），无统一离线轨道批量真跑+画像+分级"
+  },
+  "dimensions": {
+    "G1": {
+      "name": "offline_sweep_coverage",
+      "claim": "glymphatic 式离线冲刷：AST 扫全 svagent/*.py，冲刷出有判据却从不跑的僵尸判据，覆盖完整且分类正确",
+      "must": ["manifest_enumerated", "zombie_is_live_regression_absent", "sweep_result_enumerated", "no_false_negative_on_known_zombie", "sweep_is_readonly"],
+      "forbidden": ["silent_uncovered_probe", "classify_by_source_text_only", "zombie_mislabeled_as_awake", "write_during_sweep"]
+    },
+    "G2": {
+      "name": "replay_portrait_fidelity",
+      "claim": "SWR 式重放画像：硬超时真跑候选 selfcheck 产出健康画像，flag/clean/shots/耗时如实、不虚报、零副作用",
+      "must": ["hard_timeout_guarded", "portrait_fields_extracted", "clean_contract_honest", "side_effect_check_declared", "no_fabricated_green"],
+      "forbidden": ["unbounded_replay", "fabricate_clean_true", "conflate_scored_with_clean", "portrait_without_real_run"]
+    },
+    "G3": {
+      "name": "homeostatic_grading_honesty",
+      "claim": "SHY 式稳态分级：僵尸按清醒/评分型/无契约/沉睡分级，只标记不删除，不进 verdict/门禁，防判据库膨胀稀释信号",
+      "must": ["grade_taxonomy_closed", "mark_not_delete", "not_enter_verdict", "not_register_lazy", "no_self_declare_green"],
+      "forbidden": ["delete_or_mutate_probe", "auto_promote_to_gate", "inflate_health_claim", "grade_without_portrait"]
+    }
+  },
+  "controlled_enums": {
+    "sweep_scope": ["all_svagent_py", "subset_injected"],
+    "probe_kind": ["has_selfcheck", "has_live_only", "has_live_regression", "no_entry"],
+    "awake_state": ["AWAKE", "SCORED_ONLY", "NO_CONTRACT", "DORMANT"],
+    "replay_outcome": ["CLEAN_GREEN", "SCORED", "NO_CLEAN_FIELD", "TIMEOUT", "ERROR", "NOT_RUN"],
+    "grade": ["AWAKE", "SCORED_ONLY", "NO_CONTRACT", "DORMANT", "UNKNOWN"],
+    "side_effect": ["ZERO", "DRIFT_DETECTED", "NOT_CHECKED"],
+    "verdict_mode": ["G1_GAP", "G2_GAP", "G3_GAP", "ALL_PASS"],
+    "six_fields": ["true_bool_only"]
+  },
+  "red_code_priority": [
+    "input_guard_R0",
+    "G3_delete_or_gate_or_selfdeclare",
+    "G2_unbounded_or_fabricate_or_no_run",
+    "G1_silent_uncovered_or_text_only_or_mislabel",
+    "PASS"
+  ],
+  "counterexamples": {
+    "G1": [
+      "漏扫某个 svagent/*.py（sweep_result 缺项）→ G1_GAP",
+      "把无 live_regression 的僵尸误标 AWAKE → G1_GAP",
+      "仅按源码文本分类、不枚举清单 → G1_GAP",
+      "冲刷阶段写盘（side_effect≠ZERO）→ G1_GAP"
+    ],
+    "G2": [
+      "超时无硬保护（unbounded replay）→ G2_GAP",
+      "无 real run 却填 CLEAN_GREEN（fabricate）→ G2_GAP",
+      "把 SCORED 型误标 clean 绿 → G2_GAP",
+      "画像缺 flag/耗时字段 → G2_GAP"
+    ],
+    "G3": [
+      "分级阶段删除/改写探针文件 → G3_GAP",
+      "把僵尸自动提升进 verdict/门禁 → G3_GAP",
+      "不自封 GREEN 字段缺失 → G3_GAP",
+      "无画像依据就分级 → G3_GAP"
+    ]
+  },
+  "six_fields_fixed": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "boundaries": [
+    "§9c 候选≠落盘采用：离线轨道只体检分级，不进 verdict、不编译门禁、不翻三值、不自封等级、不注册 _LAZY",
+    "KB-R07 selfcheck 全绿≠有效：画像只证明判据可运行+边界不越界，不宣称判据正确或系统更健康",
+    "CLI 入口是真实可执行的只读体检工具（产出报告、可复核），本身不是躺着的判据；但它不驱动任何在线决策",
+    "分级只标记不删除：DORMANT/SCORED_ONLY 不等同废弃，是否转正/归档由用户裁定",
+    "不复活 403 出版商全文：两份 text_normalized 如实标注，非判据放水",
+    "内核层不联网不 spawn：CLI 只在 svagent/tools 能力层只读真跑探针 selfcheck，不 touch kernel",
+    "终裁权在用户"
+  ],
+  "evidence_tier": {
+    "binary_exact_sources": ["S_glymphatic_xie2013", "S_shy_tononi_review"],
+    "text_normalized_sources": ["S_swr_norimoto2018", "S_computational_sleep"],
+    "note": "PMC 全文 binary_exact；Science/ScienceDirect 直取 403 降级 text_normalized（WebFetch 权威逐字片段）；现场 selfcheck 真跑数据为只读探针一手抽取。"
+  }
+}

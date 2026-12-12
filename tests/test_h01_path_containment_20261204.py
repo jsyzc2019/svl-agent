@@ -166,8 +166,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+九源取证+fetch_log，非五件套）→ total 97→98，其余不变
     # §4S628 aiXdecision-4b 决策接口与 harness 证据链 借鉴目录（audit_aixdecision_4b_20261212，
     #   sources+prereg+result+20源取证，非五件套）→ total 98→99，其余不变
+    # §4S629 人脑睡眠清理机制/夜间巩固轨道 借鉴目录（audit_sleep_consolidation_20261212，
+    #   sources+prereg+result+4源取证，非五件套）→ total 99→100，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        99, 34, 31, 30)
+        100, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

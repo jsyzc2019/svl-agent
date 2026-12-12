@@ -132,7 +132,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+九源取证+fetch_log 但无五件套/无三锁）→ total 97→98，five_piece/three_locks 不变
     # §4S628 aiXdecision-4b 决策接口与 harness 证据链 借鉴目录（audit_aixdecision_4b_20261212，
     #   sources+prereg+result+20源取证 但无五件套/无三锁）→ total 98→99，five_piece/three_locks 不变
-    assert a["total"] == 99
+    # §4S629 人脑睡眠清理机制/夜间巩固轨道 借鉴目录（audit_sleep_consolidation_20261212，
+    #   sources+prereg+result+4源取证 但无五件套/无三锁）→ total 99→100，five_piece/three_locks 不变
+    assert a["total"] == 100
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]
