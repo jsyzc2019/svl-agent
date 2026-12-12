@@ -1,0 +1,52 @@
+{
+  "schema": "safari-prereg/v1",
+  "topic": "Consistency Gap 候选探针——编译前锁定判据/枚举/反例/BIA比对/边界",
+  "locked_sources_sha256": "3e8edce099fa14999f7dfd3e719cdc363c25092d466a795a5243b894bef4f736",
+  "locked_before_code": true,
+  "prereg_note": "三维度判据、受控枚举、反例码、判定规则、六字段在写 svagent/consistency_gap_gate.py 之前锁定；后续只回填 result 不改判定规则。取证锚点若现场修正需 relock 只改 sources 指针与 SHA 如实记录，不动判据。",
+  "scientific_question": "LLM Agent 可在平均意义上准确却在单次运行不可靠：同一任务跑 5 次全成功仅 53%、per-run pass rate 却平均 77%，24 点落差=consistency gap。论文用 Consistency Analyzer（重采样定位 flip 步骤）+ Guideline Generator（诊断转 guideline 提交记忆）在 same-task(+16)/similar-task(+13) 两段缩小缺口。该治理形态能否被三个离散维度刻画：G1 一致性缺口披露、G2 不稳定步骤定位、G3 guideline 闭环+两段评测诚实？反例必拦、正例通过？",
+  "dimensions": {
+    "G1_gap_disclosure": {
+      "name": "一致性缺口披露（平均通过率 vs 全 n 次成功率）",
+      "anchor": "accurate on average yet unreliable in production; succeeds in all five runs only 53% ... per-run pass rate averages 77%; We call this 24-point shortfall the consistency gap; Absolute gap; Normalized consistency",
+      "codes": ["G1_AVERAGE_AS_RELIABLE", "G1_GAP_HIDDEN", "G1_NO_NORMALIZATION", "G1_METRIC_OUT_OF_SCOPE"],
+      "positive": "显式给出 per-run 平均通过率与 all-n-runs 全成功率两个量及其落差（gap），可用 absolute/normalized 两种口径，且不把平均通过率冒充可靠 → ok",
+      "negative": "只报平均通过率称可靠/隐藏落差/声称 gap 却无归一化口径声明/指标越界枚举 → 对应码 red",
+      "invalidation": "任一负例未拦或正例误拦即判据失效，须修正判据而非放水"
+    },
+    "G2_unstable_step_localization": {
+      "name": "不稳定步骤定位（flip 步骤 + 重采样 + 响应类型 + greedy 不足）",
+      "anchor": "identifying unstable, low-consistency steps in agent trajectories; Consistency Analyzer pinpoints where and why a trajectory is likely to flip across executions; Why Greedy Decoding Is Not Enough; Step Consistency via Resampling (free-text/code/categorical/structured); Trajectory Consistency Aggregation",
+      "codes": ["G2_VAGUE_ATTRIBUTION", "G2_NO_RESAMPLE_BASIS", "G2_RESPONSE_TYPE_OUT_OF_SCOPE", "G2_GREEDY_SUFFICIENT"],
+      "positive": "定位到具体会 flip 的步骤且有重采样依据、响应类型落在 free_text/code/categorical/structured 受控集、并声明 greedy 单次解码不足以测一致性 → ok",
+      "negative": "笼统归因不定位步骤/无重采样依据/响应类型越界/把 greedy 单次当充分 → 对应码 red",
+      "invalidation": "同上"
+    },
+    "G3_guideline_loop_honesty": {
+      "name": "guideline 闭环 + 两段评测诚实 + gap 一等披露",
+      "anchor": "Guideline Generator converts the diagnosis into targeted guidelines, committed to memory and injected into future executions on similar tasks; +16 points on same-task evaluation and +13 points on similar-task generalization; Trajectory Consistency as an Outcome Predictor",
+      "codes": ["G3_NO_GUIDELINE", "G3_TWO_SEGMENTS_CONFLATED", "G3_CORRELATION_CLAIMED_CAUSAL", "G3_MODE_OUT_OF_SCOPE"],
+      "positive": "诊断转 guideline 入记忆 + 同任务/相似任务两段分别评测 + 一致性只作一等披露维度不承诺因果有效 + 模式落在受控集 → ok",
+      "negative": "只诊断不产 guideline/两段混报或只报一段冒充/把一致性相关性当因果已解决/模式越界枚举 → 对应码 red",
+      "invalidation": "同上"
+    }
+  },
+  "controlled_enums": {
+    "GAP_METRIC": ["absolute", "normalized", "none"],
+    "CONSISTENCY_CLAIM": ["disclosed", "average_as_reliable", "hidden"],
+    "LOCALIZATION": ["step_specific", "vague", "none"],
+    "RESAMPLE_BASIS": ["resampled", "not_resampled"],
+    "RESPONSE_TYPE": ["free_text", "code", "categorical", "structured"],
+    "GREEDY_STANCE": ["insufficient_declared", "claimed_sufficient"],
+    "GUIDELINE_ACTION": ["committed", "diagnosis_only", "none"],
+    "EVAL_SEGMENTS": ["both_separate", "same_only", "similar_only", "conflated"],
+    "CONSISTENCY_ROLE": ["first_class_disclosure", "causal_claimed", "ignored"]
+  },
+  "red_code_priority": "最具体码优先：G1 metric_out_of_scope > gap_hidden > average_as_reliable > no_normalization；G2 response_type_out_of_scope > no_resample_basis > greedy_sufficient > vague_attribution；G3 mode_out_of_scope > two_segments_conflated > correlation_claimed_causal > no_guideline。先判越界（枚举/输入），再判隐藏/混报，再判冒充/充分。",
+  "six_fields": {
+    "verdict_unchanged": true, "consumed": false, "is_gate_verdict": false,
+    "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true
+  },
+  "boundary": "候选探针代码化≠落盘采用（§9c）。只读、不进 verdict、不编译门禁、不翻三值六字段、不自封等级、不注册 _LAZY、不联网、不 spawn。融优只增 candidate support；聚优产物是可复用知识非判据；消融只在临时副本。selfcheck 全绿只证守卫在场≠系统真有轨迹一致性治理（KB-R07）。只借治理/诚实形态，守 P3 防御性审读，不产出攻击。终裁权在用户。",
+  "honesty_scope": "论文实证数值（53/77/24 点、+16/+13）未复现，本仓只借披露/定位/闭环治理形态，不承诺真实有效（Evidence scope: synthetic/借形态不映射数值）。"
+}

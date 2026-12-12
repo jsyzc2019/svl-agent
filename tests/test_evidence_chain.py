@@ -124,7 +124,11 @@ def test_audit_all_counts():
     #   sources+prereg+result+两 snapshot+fetch_log 但无五件套/无三锁）→ total 93→94，five_piece/three_locks 不变
     # §4S624 Experience Compression Spectrum / 压缩谱系 借鉴目录（audit_compression_spectrum_20261212，
     #   sources+prereg+result+两 snapshot+fetch_log 但无五件套/无三锁）→ total 94→95，five_piece/three_locks 不变
-    assert a["total"] == 95
+    # §4S625 Consistency Gap / 一致性缺口 借鉴目录（audit_consistency_gap_20261212，
+    #   sources+prereg+result+两 snapshot+fetch_log 但无五件套/无三锁）→ total 95→96，five_piece/three_locks 不变
+    # §4S626 MemRSI 策略-harness 协同进化 借鉴目录（audit_memrsi_20261212，
+    #   sources+prereg+result+三 snapshot+fetch_log 但无五件套/无三锁）→ total 96→97，five_piece/three_locks 不变
+    assert a["total"] == 97
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

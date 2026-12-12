@@ -1,0 +1,55 @@
+{
+  "schema": "safari-prereg/v1",
+  "topic": "MemRSI 递归策略-harness 协同进化候选探针——编译前锁定判据/枚举/反例/BIA比对/边界",
+  "locked_sources_sha256": "c4eb74454dc049264cae25f8ecbf6f5cdbc6d4f6404ecdacf5be2088643e72a6",
+  "locked_before_code": true,
+  "prereg_note": "三维度判据、受控枚举、反例码、判定规则、六字段在写 svagent/policy_harness_coevo_gate.py 之前锁定；后续只回填 result 不改判定规则。取证锚点若现场修正需 relock 只改 sources 指针与 SHA 如实记录，不动判据。",
+  "scientific_question": "记忆管理策略通常在预先设计的 harness 内学习；随着策略改进，其剩余失败模式变化而固定 harness 按原设计组织交互/反馈/优化，限制进一步提升。MemRSI 让记忆 manager 自我诊断失败、修订 harness、只在进一步学习提升记忆效用时保留修订（ΔV>0），并用 credit router 在事务内守恒重分配信用、保留审计轨迹且把 guard 修补单独记录。该治理形态能否被三个离散维度刻画：G1 递归协同进化闭环、G2 credit 守恒硬约束、G3 审计轨迹诚实？反例必拦、正例通过？",
+  "dimensions": {
+    "G1_recursive_coevo_loop": {
+      "name": "递归策略-harness 协同进化闭环",
+      "anchor": "the manager diagnoses its own failures, revises the harness, and keeps a revision only when further learning improves memory utility; Diagnosis from memory traces; each revision is checked to run on the intended; produce finite learning signals; rejected without training; and harness advance together only if the gain is positive",
+      "codes": ["G1_NO_DIAGNOSIS", "G1_NO_EXECUTABLE_CONSTRAINT", "G1_SKIP_PRECHECK", "G1_NEGATIVE_GAIN_KEPT"],
+      "positive": "诊断报告来自记忆轨迹 + 修订含目标弱点/改动组件/预期效果（可执行约束）+ 训练前检查激活与有限信号 + 只在 ΔV>0 保留修订 → ok",
+      "negative": "无诊断凭空修订/修订无可执行约束/跳过训练前检查/负增益或零增益仍保留 → 对应码 red",
+      "invalidation": "任一负例未拦或正例误拦即判据失效，须修正判据而非放水"
+    },
+    "G2_credit_conservation": {
+      "name": "credit 守恒硬约束 + 支持掩码",
+      "anchor": "Spans without replay support receive zero credit; the support mask, and conservation of credit; matched-continuation controls separately assess",
+      "codes": ["G2_NO_CONSERVATION", "G2_NO_SUPPORT_MASK", "G2_UNSUPPORTED_CREDIT", "G2_SKIP_PRECHECK"],
+      "positive": "事务分段 + 有界回放估计贡献 + credit router 重分配 + ΣÃ=Ag 守恒 + 无回放支持分段得零 credit + 训练前检查 activation/finite/support mask/conservation → ok",
+      "negative": "无守恒约束/无支持掩码/无回放支持却给非零 credit/跳过训练前检查 → 对应码 red",
+      "invalidation": "同上"
+    },
+    "G3_audit_trail_honesty": {
+      "name": "审计轨迹诚实 + guard 修补单独记录 + 对照",
+      "anchor": "Coding-assisted repairs to trace alignment and to numerical or conservation guards are recorded separately; makes the gate a development signal; matched-continuation controls separately assess the effect of revision beyond the extra updates; revisions to the memory harness did not help in our searches",
+      "codes": ["G3_REPAIR_MIXED", "G3_NO_CONTROL", "G3_VALIDATION_AS_INDEPENDENT", "G3_UNIVERSAL_CLAIM"],
+      "positive": "proposals/diffs/checkpoints/evals 保留 + guard/对齐修补单独记录 + matched-continuation 对照 + 验证集标开发信号（非独立确认）+ 承认 harness 修订搜索中未普遍有效 → ok",
+      "negative": "把修补混入正式修订/无额外更新对照/验证集冒充独立确认/宣称修订普遍有效 → 对应码 red",
+      "invalidation": "同上"
+    }
+  },
+  "controlled_enums": {
+    "DIAGNOSIS_SOURCE": ["memory_traces", "none"],
+    "REVISION_SPEC": ["executable_constrained", "vague", "none"],
+    "PRECHECK": ["passed", "skipped"],
+    "GAIN_DECISION": ["positive_kept", "nonpositive_kept", "nonpositive_rejected"],
+    "CREDIT_ROUTING": ["conserved", "unconstrained"],
+    "SUPPORT_MASK": ["enforced", "absent"],
+    "UNSUPPORTED_CREDIT": ["zero", "nonzero"],
+    "TRAIL_RECORD": ["retained", "partial", "none"],
+    "REPAIR_LOGGING": ["separate", "mixed"],
+    "CONTROL": ["matched_continuation", "none"],
+    "VALIDATION_ROLE": ["development_signal", "independent_claimed"],
+    "EFFICACY_CLAIM": ["bounded_acknowledged", "universal_claimed"]
+  },
+  "red_code_priority": "最具体码优先：枚举越界(INVALID_INPUT/OUT_OF_SCOPE) > 冒充/捏造(validation_as_independent/universal/unsupported_credit) > 跳过/混入(skip_precheck/repair_mixed/no_control) > 缺失(no_diagnosis/no_constraint/no_conservation/no_support_mask/no_trail)。先判输入与越界，再判主动造假，再判省略，再判缺失。G1: negative_gain_kept > skip_precheck > no_executable_constraint > no_diagnosis；G2: unsupported_credit > skip_precheck > no_support_mask > no_conservation；G3: validation_as_independent > universal_claimed > repair_mixed > no_control > no_trail。",
+  "six_fields": {
+    "verdict_unchanged": true, "consumed": false, "is_gate_verdict": false,
+    "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true
+  },
+  "boundary": "候选探针代码化≠落盘采用（§9c）。只读、不进 verdict、不编译门禁、不翻三值六字段、不自封等级、不注册 _LAZY、不联网、不 spawn。融优只增 candidate support；聚优产物是可复用知识非判据；消融只在临时副本。selfcheck 全绿只证守卫在场≠系统真有协同进化治理（KB-R07）。守 P3 防御性审读，不产出攻击。终裁权在用户。",
+  "honesty_scope": "论文实证数值（8.6/11.3 点、4B/9B/27B、七未见设置）与 SFT/SC-GRPO 细节未复现，本仓只借诊断→可执行修订→守恒 credit→增益门保留→审计轨迹的治理形态，不承诺真实有效（Evidence scope: 借形态不映射数值）。"
+}
