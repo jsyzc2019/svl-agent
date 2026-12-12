@@ -199,3 +199,35 @@ def test_no_credential_hardcoded():
     code = src.split('"""', 2)[-1]  # 去模块 docstring
     assert "ghp_" not in code
     assert "github_pat_" not in code
+
+
+def test_req_retries_network_blip(monkeypatch):
+    """大响应抖动 IncompleteRead：_req 重试整个请求拿到完整 body（partial 缺尾部不可续用），
+    重试次数 4→8 且退避，语义/凭证/闸门不变。"""
+    import http.client
+    import time as time_mod
+    import urllib.request
+    from tools.sync_via_api import GitHubAPI
+
+    monkeypatch.setattr(time_mod, "sleep", lambda _: None)  # 跳过退避等待
+
+    api = GitHubAPI("dummy", "o/r", retries=5)
+    calls = {"n": 0}
+
+    class Resp:
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+        def read(self):
+            return b'{"ok": true}'
+
+    def fake_urlopen(req, timeout):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise http.client.IncompleteRead(b'{"ok": tru')  # 缺尾部，重试整请求
+        return Resp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert api._req("GET", "/x") == {"ok": True}
+    assert calls["n"] == 3  # 前两次失败，第三次成功

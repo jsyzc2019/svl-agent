@@ -136,7 +136,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+4源取证 但无五件套/无三锁）→ total 99→100，five_piece/three_locks 不变
     # §4S630 夜间巩固轨道转正 OCP 借鉴目录（audit_consolidation_promotion_20261212，
     #   prereg+result 复用 sources 但无五件套/无三锁）→ total 100→101，five_piece/three_locks 不变
-    assert a["total"] == 101
+    # §4S631 Agent自进化四框架决策链 EVO-FW 借鉴目录（audit_evolution_frameworks_20261212，
+    #   sources+prereg+result+4源取证 但无五件套/无三锁）→ total 101→102，five_piece/three_locks 不变
+    assert a["total"] == 102
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

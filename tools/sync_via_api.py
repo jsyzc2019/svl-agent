@@ -57,13 +57,17 @@ def read_token(token_file: str | None) -> str:
 class GitHubAPI:
     """urllib 封装，可注入假实现做单测。token 仅在请求 header 中出现。"""
 
-    def __init__(self, token: str, repo: str, timeout: int = 60, retries: int = 4):
+    def __init__(self, token: str, repo: str, timeout: int = 60, retries: int = 8):
         self._token = token
         self.repo = repo
         self.timeout = timeout
+        # retries 4→8：GitHub 大响应(tree 1MB / blob 400KB)在网络抖动时 resp.read() 易抛
+        # IncompleteRead（partial 缺尾部 JSON，不可当完整结果续用）；唯一正确解法是重试整个
+        # 请求拉完整响应。增大重试次数 + 退避熬过瞬时抖动，语义/凭证/闸门行为均不变。
         self.retries = retries
 
     def _req(self, method: str, path: str, body=None) -> dict:
+        import time
         data = json.dumps(body).encode() if body is not None else None
         url = "https://api.github.com" + path
         req = urllib.request.Request(url, data=data, method=method)
@@ -78,12 +82,14 @@ class GitHubAPI:
             except urllib.error.HTTPError as exc:
                 last = exc
                 if exc.code in RETRYABLE and attempt < self.retries - 1:
+                    time.sleep(min(2 ** attempt, 8))
                     continue
                 raise
-            except Exception as exc:  # noqa: BLE001 - 网络类异常重试后抛出
+            except Exception as exc:  # noqa: BLE001 - 网络类异常(含IncompleteRead)重试后抛出
                 last = exc
                 if attempt == self.retries - 1:
                     raise
+                time.sleep(min(2 ** attempt, 8))
         raise last  # pragma: no cover
 
     def head(self) -> dict:
