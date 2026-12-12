@@ -164,8 +164,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+三 snapshot+fetch_log，非五件套）→ total 96→97，其余不变
     # §4S627 Hermes Agent 闭环学习循环 借鉴目录（audit_hermes_agent_20261212，
     #   sources+prereg+result+九源取证+fetch_log，非五件套）→ total 97→98，其余不变
+    # §4S628 aiXdecision-4b 决策接口与 harness 证据链 借鉴目录（audit_aixdecision_4b_20261212，
+    #   sources+prereg+result+20源取证，非五件套）→ total 98→99，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        98, 34, 31, 30)
+        99, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

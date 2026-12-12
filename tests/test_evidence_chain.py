@@ -130,7 +130,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+三 snapshot+fetch_log 但无五件套/无三锁）→ total 96→97，five_piece/three_locks 不变
     # §4S627 Hermes Agent 闭环学习循环 借鉴目录（audit_hermes_agent_20261212，
     #   sources+prereg+result+九源取证+fetch_log 但无五件套/无三锁）→ total 97→98，five_piece/three_locks 不变
-    assert a["total"] == 98
+    # §4S628 aiXdecision-4b 决策接口与 harness 证据链 借鉴目录（audit_aixdecision_4b_20261212，
+    #   sources+prereg+result+20源取证 但无五件套/无三锁）→ total 98→99，five_piece/three_locks 不变
+    assert a["total"] == 99
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

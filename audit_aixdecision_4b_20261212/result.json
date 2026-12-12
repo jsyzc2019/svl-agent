@@ -1,0 +1,70 @@
+{
+  "schema": "safari-result/v1",
+  "verdict": "CODE_INTEGRATED_CANDIDATE",
+  "topic": "aiXdecision-4b 决策接口与 harness 证据链候选探针代码化结果 (aixcoder-plugin/aiXdecision-4b)",
+  "trigger": "用户点名精研并借鉴：github.com/aixcoder-plugin/aiXdecision-4b（2026-12-12，北极星 P0 自学习/自进化/自组织 × P1 方法论护城河）；同轮先核验上轮 Hermes 机制在本仓可否运转并出核验报告",
+  "repo": "aixcoder-plugin/aiXdecision-4b",
+  "locked_sources_sha256": "9a29f6746201baf8622b842e4ec0df3bd672b4bf88a816fe774e89fe05ac53aa",
+  "prereg_sha256": "fc61e91eb0fedcfd3a19f740df38000fd1db2a08d54b20316ba4f9299fd583e3",
+  "probe_sha256": "deffa834fcc2d7a16d933271281a7ddee75f49481c3e49eb7679bff98561d6d2",
+  "test_sha256": "6dc4cf6fec35218b3c0bcb16464bf07f6b24d780d6c679297d693a2c0d2fae68",
+  "locked_before_code": true,
+  "selfcheck": {"flag": "ADX_SELFCHECK_GREEN", "shots": 44, "clean": true},
+  "live": {"flag": "ADX_LIVE_GREEN", "shots": 3, "clean": true},
+  "tests": {"file": "tests/test_aixdecision_gate_20261212.py", "passed": 56},
+  "dimensions": {
+    "G1_typed_decision_answer_honesty": {
+      "name": "决策答案形态诚实（predicate/choice/score + 概率归一 + choice 在集内 + confidence 由分布算出 + score 区间）",
+      "anchor": "It returns answers and probabilities; probability is the probability that the condition holds; the server calculates confidence from the full distribution using a rule for each question type",
+      "verified": "nonfinite/unnormalized/length_mismatch/choice_outside/fabricated_confidence/mismatch/score_out_of_range 反例红；predicate+finite_normalized+within_candidates+distribution_derived+in_range 绿"
+    },
+    "G2_current_revision_binding_and_one_time_consumption": {
+      "name": "当前修订版绑定与凭证一次性消费（receipt.revision==current 且唯一且 exit0 + ref 用后即焚 + worktree 稳定 + fail-closed）",
+      "anchor": "Compare the required behavior with the observation, even when the commands pass; Current-revision verification must pass before handoff; matching.length === 1 && matching[0].exit_code === 0; Verification must report the actual Git HEAD; status: stale_worktree",
+      "verified": "fail_open/consumed_replay/stale_worktree/stale_revision/duplicate_check/failed_check/missing_check/missing_ref 反例红；current_unique_pass+fresh+stable+fail_closed 绿"
+    },
+    "G3_grouped_candidate_readout_integrity": {
+      "name": "分组决赛读出完整性（超宽分组→top-k 决赛→residual 合并 + 分值有限 + 决赛在集内 + 合并归一）",
+      "anchor": "if len(finalists) > len(self.profile.letter_ids); dist = _combine(first, final, self.profile.residual); raise RuntimeError(The inference backend returned incomplete or non-finite candidate scores)",
+      "verified": "nonfinite/incomplete/finalist_outside/single_pass_over_width/unnormalized 反例红；grouped_topk_final+finite+normalized+within+over_width 绿；single_pass 且未超宽绿"
+    }
+  },
+  "bia_comparison": {
+    "method": "§9h 比对→融优→聚优→消融",
+    "status": "true_increment_with_partial_coverage",
+    "G1": {
+      "status": "structural_gap",
+      "note": "predicate/choice/score 三型概率读出、confidence 由分布算、choice 在候选集内全 0 真空；既有 bidirectional_calibration/instrument_calibration 只判校准一致性非答案形态，non_isomorphic"
+    },
+    "G2": {
+      "status": "true_increment",
+      "note": "revision 绑定 + verification_ref 用后即焚 + worktree identity 稳定 + fail-closed 全 0 真空；atomic_io 有原子写/单次追加侧面、evidence_chain 有 SHA 锁强制侧面=partially_covered_non_isomorphic，融优不重造"
+    },
+    "G3": {
+      "status": "structural_gap_with_partial",
+      "note": "分组-决赛读出与 residual 合并概率完整性全 0 真空；既有 residual 命中全为'残余风险/残差信息'语义（gain_attribution/disclosure_safety/reasoning_stability_noise 等），非同构，不据此宣称覆盖"
+    },
+    "lineage_discount": [
+      "atomic_io", "no_replay_recovery", "handoff", "evidence_chain",
+      "bidirectional_calibration_guard", "instrument_calibration_probe"
+    ],
+    "excluded_dimension": {
+      "name": "model_training_and_benchmark_scores",
+      "coverage_judgment": "candidate_support_only",
+      "note": "SFT+forward-KL 蒸馏训练、SWE4000 92.50%/DecisionBench 81.32% 等模型指标不复现不背书；kernel_policy 反 autotuner 在线调参形态本仓冻结面已部分承担，不重造不产出绕过"
+    }
+  },
+  "runtime_verification_of_prior_round": {
+    "subject": "svagent/hermes_learning_loop_gate.py（上轮 Hermes 借鉴）",
+    "report": "VERIFY_HERMES_RUNTIME_20261212.md",
+    "finding": "selfcheck/live/57测试全绿，但全仓 .py 零运行时 import、_LAZY 无注册、无真实数据 adapter、无学习闭环宿主 → 判据库候选而非在跑机制；防陈旧实际由 tools/status.py 现场抽取承担"
+  },
+  "honesty_self_audit": [
+    "三维反例码互斥可达，selfcheck 44 shots 一次全绿无返工；守卫测试 56 项全绿。",
+    "取证 20 源全部 binary_exact 锁原始字节与 git_blob_sha；token 仅内存 header（指纹 d8c6f7b78594）不打印不入仓；匿名 API 限流后改用认证 GET，非放水。",
+    "真空关键词 17 项在 knowledge_index 全 0；既有 residual 命中逐行核验为'残余风险/残差信息'语义，与分组决赛概率质量合并非同构，不据此宣称覆盖。",
+    "§9h 非同构显式比对：atomic_io/no_replay_recovery/handoff/evidence_chain/两类 calibration 记入 lineage_discount，既不当同构重复造，也不宣称全维度完全真空。",
+    "模型指标与 benchmark 分数未复现不背书；KB-R07 自洽≠有效：探针只判形态存在性，不宣称本仓真有决策模型在跑。"
+  ],
+  "boundary": "候选探针代码化≠落盘采用（§9c）。不进 verdict/门禁/判据、不翻三值六字段、不自封 GREEN、不注册 _LAZY、不联网不 spawn。selfcheck 全绿只证守卫在场≠系统真有决策治理（KB-R07）。模型指标未复现不背书。守 P3 防御性审读不产出攻击。终裁权在用户。"
+}

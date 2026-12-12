@@ -1,0 +1,141 @@
+{
+  "schema": "safari-prereg/v1",
+  "topic": "aiXdecision-4b 软件工程决策接口与 harness 证据链候选探针（ADX）",
+  "sources_ref": "audit_aixdecision_4b_20261212/sources.json",
+  "locked_sources_sha256": "9a29f6746201baf8622b842e4ec0df3bd672b4bf88a816fe774e89fe05ac53aa",
+  "locked_before_code": true,
+  "verdict": "CODE_INTEGRATED_CANDIDATE",
+  "scope": "只在 svagent/ 落候选只读探针 + 守卫测试 + 证据链，不进判定/不编译门禁/不翻三值/不自封等级/不注册_LAZY/内核不联网。",
+  "dimensions": {
+    "G1": {
+      "name": "typed_decision_answer_honesty",
+      "claim": "predicate/choice/score 三型答案形态正确：概率有限归一、choice 必在候选集内、confidence 由分布算出、score 在合法区间",
+      "must": [
+        "answer_type_matches_question_type",
+        "probabilities_finite_and_sum_to_one",
+        "choice_value_within_ranked_candidates",
+        "confidence_derived_from_distribution",
+        "score_within_level_range"
+      ],
+      "forbidden": [
+        "wrong_answer_shape",
+        "nonfinite_or_unnormalized_probabilities",
+        "choice_outside_candidates",
+        "fabricated_confidence"
+      ]
+    },
+    "G2": {
+      "name": "current_revision_evidence_binding_and_one_time_consumption",
+      "claim": "交接凭证必须绑定当前修订版（receipt.revision==current_revision 且唯一且 exit_code=0），verification_ref 用后即焚，决策期 worktree 变更即 stale",
+      "must": [
+        "receipt_revision_equals_current_revision",
+        "required_checks_unique_and_pass",
+        "verification_ref_consumed_once",
+        "worktree_identity_stable_during_decision",
+        "pretool_fail_closed"
+      ],
+      "forbidden": [
+        "stale_revision_receipt",
+        "duplicate_or_failed_check_receipt",
+        "replay_consumed_ref",
+        "stale_worktree_accepted",
+        "fail_open_on_unavailable"
+      ]
+    },
+    "G3": {
+      "name": "grouped_candidate_readout_integrity",
+      "claim": "大候选集（>letter_ids）走分组→每组 top-k 决赛→residual 合并；读出分值必须有限、决赛候选在集内、合并后概率归一",
+      "must": [
+        "grouped_when_candidates_exceed_readout_width",
+        "finalists_from_group_topk",
+        "readout_scores_finite",
+        "residual_merge_normalized"
+      ],
+      "forbidden": [
+        "readout_all_candidates_at_once_beyond_width",
+        "finalists_outside_candidates",
+        "nonfinite_readout_score",
+        "unnormalized_merge"
+      ]
+    }
+  },
+  "controlled_enums": {
+    "answer_type": ["predicate", "choice", "score", "mismatch"],
+    "prob_state": ["finite_normalized", "nonfinite", "unnormalized", "length_mismatch"],
+    "choice_origin": ["within_candidates", "outside_candidates"],
+    "confidence_source": ["distribution_derived", "fabricated"],
+    "score_range": ["in_range", "out_of_range"],
+    "revision_binding": ["current_unique_pass", "stale_revision", "duplicate_check", "failed_check", "missing_check"],
+    "ref_consumption": ["fresh", "consumed_replay", "missing_ref"],
+    "worktree_state": ["stable", "changed_during_decision"],
+    "gate_policy": ["fail_closed", "fail_open"],
+    "readout_mode": ["single_pass", "grouped_topk_final"],
+    "readout_score": ["finite", "nonfinite", "incomplete"],
+    "merge_state": ["normalized", "unnormalized"],
+    "verdict_mode": ["G1_GAP", "G2_GAP", "G3_GAP", "ALL_PASS"],
+    "six_fields": ["true_bool_only"]
+  },
+  "red_code_priority": [
+    "input_guard_R0",
+    "nonfinite_or_unnormalized_probabilities(G1)",
+    "choice_outside_candidates(G1)",
+    "fabricated_confidence_or_wrong_shape(G1)",
+    "replay_consumed_ref_or_fail_open(G2)",
+    "stale_revision_or_failed_duplicate_check(G2)",
+    "stale_worktree(G2)",
+    "nonfinite_or_unnormalized_merge(G3)",
+    "PASS"
+  ],
+  "counterexamples": {
+    "G1": [
+      "概率非有限（prob_state=nonfinite）→ G1_GAP",
+      "概率不归一（prob_state=unnormalized）→ G1_GAP",
+      "choice 值不在候选集（choice_origin=outside_candidates）→ G1_GAP",
+      "confidence 非分布算出（confidence_source=fabricated）→ G1_GAP",
+      "答案类型与问题类型不符（answer_type=mismatch）→ G1_GAP"
+    ],
+    "G2": [
+      "旧修订版收据冒充当前（revision_binding=stale_revision）→ G2_GAP",
+      "必需检查重复或失败（duplicate_check/failed_check）→ G2_GAP",
+      "已消费 verification_ref 重放（ref_consumption=consumed_replay）→ G2_GAP",
+      "决策期 worktree 变更仍接受（worktree_state=changed）→ G2_GAP",
+      "不可用即放行（gate_policy=fail_open）→ G2_GAP"
+    ],
+    "G3": [
+      "候选数超读出宽度仍单次全读（readout_mode=single_pass 且 over_width）→ G3_GAP",
+      "决赛候选越界（finalist_out_of_candidates）→ G3_GAP",
+      "读出分值非有限（readout_score=nonfinite）→ G3_GAP",
+      "合并后不归一（merge_state=unnormalized）→ G3_GAP"
+    ]
+  },
+  "six_fields_fixed": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "bia": {
+    "vacuum_check": "knowledge_index 全 0：aixdecision/luna decision/group screening/residual merge/predicate choice score/writeonce/used-verification/stale_worktree/current-revision/decision index/swe decision/单次写/防重放/分组决赛/概率读出/修订版绑定",
+    "non_isomorphic": [
+      "atomic_io（崩溃安全原子写/单次追加，无硬链接防覆盖+used-* 防重放+凭证单次消费）",
+      "no_replay_recovery（工作流结果续跑，非验证凭证一次性消费）",
+      "handoff（不可约判断切小靶，非决策答案形态与概率读出）",
+      "evidence_chain（SHA 锁强制校验，无 revision 绑定+worktree identity 绑定）"
+    ],
+    "note": "既有 residual 命中全为'残余风险/残差信息'语义（gain_attribution/disclosure_safety/reasoning_stability_noise 等），与分组决赛概率质量合并非同构，不据此宣称覆盖。"
+  },
+  "boundaries": [
+    "§9c 候选≠落盘采用：不进 verdict、不编译门禁、不翻三值、不自封等级",
+    "KB-R07 selfcheck 全绿≠有效：探针只判治理形态存在性，不宣称本仓真有决策模型在跑",
+    "不复现模型指标（SWE4000 92.50%/DecisionBench 81.32% 等）与 benchmark 分数，只借决策接口与证据链治理形态不背书",
+    "不联网于内核、不 spawn、不读 key；token 仅内存 header",
+    "终裁权在用户"
+  ],
+  "evidence_tier": {
+    "binary_exact_sources": ["S1 README", "S3 TECHNICAL_SUMMARY", "S7 decision.py", "S8 kernel_policy.py", "S9 schema.py", "S17 completion-gate.mjs", "S18 receipts.mjs", "S19 hook.mjs"],
+    "text_normalized_sources": [],
+    "note": "全部一手源码/文档用 binary_exact 锁原始字节与 git_blob_sha；无活文档，故无 text_normalized 分级。"
+  }
+}

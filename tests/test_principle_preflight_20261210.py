@@ -63,8 +63,9 @@ def test_schema_counts(report):
     #   §4S625 Consistency Gap/一致性缺口 389→390，
     #   §4S626 MemRSI 策略-harness 协同进化 390→391），
     #   §4S627 Hermes Agent 闭环学习循环 391→392，
+    #   §4S628 aiXdecision-4b 决策接口与 harness 证据链 392→393，
     #   现场由 knowledge_index.json 抽取，按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 392
+    assert c["probes_checked"] == 393
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]
