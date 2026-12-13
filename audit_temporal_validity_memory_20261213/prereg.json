@@ -1,0 +1,65 @@
+{
+  "audit_id": "audit_temporal_validity_memory_20261213",
+  "round": "§4S642",
+  "probe_name": "temporal_validity_supersession_gate",
+  "probe_code": "TVS",
+  "locked_sources_sha256": "0dc0a7314a7551813779a4bc1c2e27c0f064b2add3dc92b0e2bdb9a96b4f93ae",
+  "preregistered_before_code": true,
+  "rationale": "论文结构性洞察：RAG 无时间模型，事实变更时新旧值相似度近同(AUROC 0.59)，正解是确定性 supersession + 双时态账本，而非相似度/LLM 阈值。本仓 bitemporal/transaction-time/supersession 判据零命中，上一轮 OI 综述 §8.2 bitemporal records 呼应，是可落真空缺。",
+  "dimensions": [
+    {
+      "id": "D1",
+      "name": "确定性 supersession（写路径）",
+      "anchor": "deterministic (subject, relation, object) supersession rule ... no similarity threshold and no LLM call",
+      "pass_condition": "同 (subject,relation) key + 不同 object → supersede；同 object → duplicate；无 prior key → novel。判据必须由 key/order 决定，不得由 cosine/LLM judge 决定事实有效性。",
+      "red_trigger": "SIMILARITY_OR_LLM_JUDGE: 用相似度阈值或 LLM 判定决定 supersede；或同 key 不同 object 却未 supersede。"
+    },
+    {
+      "id": "D2",
+      "name": "双时态 retired-not-deleted",
+      "anchor": "facts are retired, not deleted ... valid_from, valid_to, superseded_by ... as-of-time queries",
+      "pass_condition": "须有 valid_from/valid_to/superseded_by；旧值 retired 不 deleted，保留 as-of 查询；active retrieval 只返回 currently-valid rows。",
+      "red_trigger": "DELETE_OR_ACTIVE_STALE: 删除旧值、或 active 视图仍返回 superseded 行、或缺双时态字段。"
+    },
+    {
+      "id": "D3",
+      "name": "retain-then-supersede",
+      "anchor": "retains like RAG — storing distinct non-contradictory facts — and bounds growth only on the axis that matters, by superseding contradictions",
+      "pass_condition": "非矛盾近似重复须保留为 distinct facts，只在矛盾轴 supersede；激进合并(lossy)判红。",
+      "red_trigger": "LOSSY_MERGE: 把非矛盾近重复合并/丢弃导致 static recall 受损。"
+    },
+    {
+      "id": "D4",
+      "name": "marker-free 证据边界",
+      "anchor": "stale and current versions ... textually identical except for the changed value ... only available signal of currency is ingestion order",
+      "pass_condition": "判据/评估不得依赖文本陈旧标记([OUTDATED]/legacy/deprecated)；currency 唯一信号应是 ingestion order；玩具数字不作能力证据。",
+      "red_trigger": "TEXTUAL_MARKER_RELIANCE: 依赖文本标记判新旧，或把玩具/基准数字当能力证据。"
+    },
+    {
+      "id": "D5",
+      "name": "结构边界与不自证",
+      "anchor": "The structurally correct mechanism for staleness is temporal and deterministic, not a learned grounding check",
+      "pass_condition": "本仓只读探针 ≠ 真时序记忆系统；AUROC 0.59/15–40%/0.95–1.00 只作结构启发；不进 verdict、不自封 GREEN、声明 only structural。",
+      "red_trigger": "CAPABILITY_CONFLATION: 把判据在场当真实系统具时序有效性，或自封 GREEN/进 verdict。"
+    }
+  ],
+  "audit_short_circuit_order": ["SIX", "D1", "D2", "D3", "D4", "D5"],
+  "six_fields": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "discipline": [
+    "受控枚举 + 真 bool 三态(_tri)，整数1/字面串/缺失一律 BAD→TVS.INVALID_INPUT",
+    "audit 短路取首红不加权；不事后调权",
+    "flag TVS_PROBE_SCORED 不自封 GREEN",
+    "不注册 _LAZY、不定义 live_regression、不进 verdict、不联网、不 spawn、不写外部",
+    "selfcheck 全绿只证守卫在场≠具时序有效性(KB-R07 自洽≠有效)",
+    "终裁权在用户"
+  ],
+  "evidence_scope": "STRUCTURAL_ONLY",
+  "created": "2026-12-13"
+}

@@ -34,7 +34,12 @@ def test_real_data_not_arbitrating():
     # §4S74 补tagbook锚点:弱证据 5→0(3个真实机制方向获特异锚点),total 21→16;负向注入测试仍保留
     # §4S638 新增 DRR audit/result.json(verdict=INCONCLUSIVE) → gap_clusters 14→15，真实结构增长
     # §4S639 新增 DRA audit/result.json(INCONCLUSIVE) → gap_clusters 15→16，真实结构增长
-    assert r["by_section"]["gap_clusters"] == 16
+    # §4S640 新增 GMDR audit/result.json(INCONCLUSIVE) → gap_clusters 16→17，真实结构增长
+    # §4S641 新增 CFR(OI综述) audit/result.json(INCONCLUSIVE) → gap_clusters 17→18，真实结构增长
+    # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → gap_clusters 18→19，真实结构增长
+    # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → gap_clusters 19→20，真实结构增长
+    # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → gap_clusters 20→21，真实结构增长
+    assert r["by_section"]["gap_clusters"] == 21
     assert r["by_section"]["weak_evidence"] == 0
     assert r["by_section"]["inbox_messages"] == 2
 

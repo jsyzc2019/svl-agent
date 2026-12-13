@@ -1,0 +1,74 @@
+{
+  "schema": "result/v1",
+  "topic": "TVS —— 时序有效性与确定性 Supersession 判据（§4S642，arXiv:2606.26511 MemStrata 借鉴）",
+  "locked_sources_sha256": "0dc0a7314a7551813779a4bc1c2e27c0f064b2add3dc92b0e2bdb9a96b4f93ae",
+  "locked_prereg_sha256": "e70af3d13d8a733bc411a6d92e1554234f6ff1d44f1b18da4842522855c3f402",
+  "locked_before_code": true,
+  "zero_change_after_lock": true,
+  "verdict": "GAP_INCONCLUSIVE",
+  "six_fields_unchanged": true,
+  "artifacts": [
+    {"path": "svagent/temporal_validity_supersession_gate.py", "sha256": "49985cbb21eef317e8a1eb8245d20a9c5fb253b2bbc1fac69bb1418ab5760ce6", "role": "TVS 判据探针 + 确定性写路径 supersession/as-of 执行器（纯函数）"},
+    {"path": "tests/test_temporal_validity_supersession_gate_20261213.py", "sha256": "90225bf2ede10e8006c299b3fef6a5a9aa126d896a73a371c8d38dc2ccc3dcd5", "role": "守卫测试"}
+  ],
+  "probe": {
+    "selfcheck_flag": "TVS_PROBE_SCORED",
+    "selfcheck_shots": 58,
+    "selfcheck_clean": true,
+    "live_flag": "TVS_PROBE_SCORED",
+    "live_shots": 11,
+    "live_clean": true,
+    "live_first_red": "NONE",
+    "evidence_scope": "STRUCTURAL_ONLY",
+    "note": "live 为合成实证、STRUCTURAL_ONLY；selfcheck/live 全绿只证守卫在场≠具时序有效性（KB-R07 自洽≠有效）。"
+  },
+  "dimensions": {
+    "D1_deterministic_supersession": "同 (subject,relation) key + 不同 object→supersede；同 object→duplicate；无 key→novel；key_order_driven 真 bool；SIMILARITY_JUDGE/LLM_JUDGE→红（No cosine, no LLM judge）",
+    "D2_bitemporal_retired": "valid_from/valid_to/superseded_by 齐备；facts retired not deleted；active 只返 currently-valid；as-of 查询可用；DELETED/ACTIVE_STALE/MISSING→红",
+    "D3_retain_then_supersede": "非矛盾近重复保留 distinct facts，只在矛盾轴 supersede；LOSSY_MERGE/SUPERSEDE_ALL→红",
+    "D4_marker_free_boundary": "currency 唯一信号=ingestion order，不依赖 [OUTDATED]/legacy 文本标记；玩具数字不作能力证据；TEXTUAL_MARKER/TOY_NUMBER_AS_CAPABILITY→红",
+    "D5_structural_boundary": "本仓只读探针≠真时序记忆系统；AUROC 0.59/15–40%/0.95–1.00 只作结构启发；REAL_CAPABILITY_CLAIM/自我宣称GREEN→红"
+  },
+  "executor": {
+    "functions": ["apply_write_path(facts)", "as_of_query(ledger_result, at_order)", "executor_to_evidence(ledger_result)"],
+    "pure": true,
+    "properties": ["按 ingestion order 确定性处理", "NOVEL/DUPLICATE/SUPERSEDE 三分支", "旧行 valid_to/superseded_by 关闭但保留(retired not deleted)", "active 视图只含 currently-valid", "as-of 查询回到历史有效值", "不改入参", "乱序输入结果一致", "bad input 校验"]
+  },
+  "guards": {
+    "file": "tests/test_temporal_validity_supersession_gate_20261213.py",
+    "passed": 75,
+    "scope": "D1-D5 正反例/越界/三态/优先级；写路径三分支/as-of/双时态retired-not-deleted/不改入参/乱序一致/bad input；executor→evidence→adjudicate 端到端；prereg-sources SHA 零改；16 逐字锚点全命中；selfcheck/live；无 live_regression/_LAZY(AST)；无网络/spawn；冻结面四件套"
+  },
+  "regression": {
+    "related_existing_passed": 153,
+    "files": ["test_cross_functional_reliability_gate_20261213", "test_memory_contagion_probe_20261203", "test_memory_snapshot_integrity_probe_20261203", "test_contagion_guard_probe_20261203"]
+  },
+  "full_pytest": {
+    "stable_final": "10106 passed, 2 skipped, 13 subtests passed in 352.37s (0:05:52)",
+    "exit": 0,
+    "first_round": "一次通过无竞态：所有文件写入（result/报告/账本/计数断言/文档/snapshot/manifest）均在跑全量前完成，稳定态直接全绿，无需竞态诊断与重跑（沿用§4S640/641教训）。",
+    "note": "现场collect 10108（build_readme_stats工具口径，含2 skipped）；审计计数按真实结构增长先于全量同步断言(audit_dirs 111→112/unresolved_gaps 18→19/gap_clusters 18→19/total_decisions 20→21)，6处断言稳定态重跑全绿。"
+  },
+  "dedup": {
+    "true_gap": "确定性 supersession + 双时态账本(retired not deleted) + retain-then-supersede + marker-free 边界——本仓 bitemporal/transaction-time/supersession 判据零命中，上一轮 OI 综述 §8.2 bitemporal records 呼应",
+    "adjacent_not_rebuilt": [
+      "time_travel_rerun.py（Dex 同一 Run ID 回退，非事实有效性）",
+      "cache_invalidation_link.py（事件矛盾使缓存失效，非双时态账本/supersession 判据）",
+      "memory_snapshot_integrity_probe.py（快照身份哈希，非 valid/transaction time）",
+      "Zep/Graphiti 仅在 AGENT_MEMORY_RUNTIME/ECC 深读文档提及，非代码化探针"
+    ]
+  },
+  "adjudication_selfcheck": [
+    "一手取证：WebSearch deep 模式 403，改 lite 定位 arXiv:2606.26511 后直取官方 HTML 全文（SHA 60c1f43d…，587KB）；机制锚点全部取自一手 HTML 非二手摘要。",
+    "16 逐字锚点初核 3 处 MISS（15-40%/0.95-1.00/cosine similarity）：真实原文为 en-dash（15–40%/0.95–1.00）与小写 cosine，按原文逐字修正，不放水。",
+    "用户指令文件先写占位 SHA 后回填真实值（3b56cf60…），回填后 sources SHA 锁定零改。"
+  ],
+  "boundaries": [
+    "候选/采用分离：本轮只做只读判据代码化，未增删任何白名单成员、未自动转正、未改 verdict/三值六字段/冻结面",
+    "论文玩具/基准数字（AUROC 0.59、15–40%、0.95–1.00、2.1s/16–18s、0.62/0.13）一律不映射本仓判定、不作能力证据",
+    "只借结构性纪律，不承诺本仓真有时序有效性记忆（KB-RSI07 存在≠有效性）",
+    "本仓 svagent 只读探针 ≠ 真记忆系统，不同 substrate 不混称",
+    "不进 verdict/门禁、不翻三值六字段、不自封 GREEN、不注册 _LAZY、不定义 live_regression、不联网不 spawn 不落盘",
+    "终裁权始终在用户"
+  ]
+}

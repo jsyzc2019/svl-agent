@@ -87,7 +87,12 @@ class FunctionChainContractTests(unittest.TestCase):
         self.assertEqual(K.root_cause_trace({})['mechanism'], 'no_convergence')
         # §4S638 新增 DRR audit/result.json(INCONCLUSIVE) → gap_clusters +1 → total_decisions 16→17
         # §4S639 新增 DRA audit/result.json(INCONCLUSIVE) → +1 → total_decisions 17→18
-        self.assertEqual(K.decision_digest()['total_decisions'], 18)
+        # §4S640 新增 GMDR audit/result.json(INCONCLUSIVE) → +1 → total_decisions 18→19
+        # §4S641 新增 CFR(OI综述) audit/result.json(INCONCLUSIVE) → +1 → total_decisions 19→20
+        # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → +1 → total_decisions 20→21
+        # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → +1 → total_decisions 21→22
+        # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → +1 → total_decisions 22→23
+        self.assertEqual(K.decision_digest()['total_decisions'], 23)
         ag = K.autonomous_agenda()
         self.assertEqual(K.execute_agenda(ag, log_path=L('e'), use_log_path=L('e'))['agenda'], 'SEEK')
         self.assertFalse(K.verify_fix_effect({})['accepted'])

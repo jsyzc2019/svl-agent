@@ -28,7 +28,12 @@ def test_green_flag_triggered_by_real_ledger():
     assert r["backfilled"] == 8
     # §4S638 新增 DRR audit/result.json(verdict=INCONCLUSIVE) → 现场未解决缺口 14→15（真实结构增长，非放水）
     # §4S639 新增 DRA audit/result.json(INCONCLUSIVE) → 未解决缺口 15→16，真实结构增长非放水
-    assert r["unresolved_gaps"] == 16
+    # §4S640 新增 GMDR audit/result.json(INCONCLUSIVE) → 未解决缺口 16→17，真实结构增长非放水
+    # §4S641 新增 CFR(OI综述) audit/result.json(INCONCLUSIVE) → 未解决缺口 17→18，真实结构增长非放水
+    # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → 未解决缺口 18→19，真实结构增长非放水
+    # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → 未解决缺口 19→20，真实结构增长非放水
+    # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → 未解决缺口 20→21，真实结构增长非放水
+    assert r["unresolved_gaps"] == 21
     # §4S74 补tagbook锚点后弱证据 5→0(3个真实机制方向获特异锚点);补判8/缺口14如实保留,flag仍未刷绿
     assert r["weak_evidence"] == 0
     assert r["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"

@@ -1,0 +1,59 @@
+{
+  "audit_id": "audit_conformal_risk_honesty_20261213",
+  "round": "§4S643",
+  "locked_sources_sha256": "f373bb2f57529caa03646a80b7f782f40fd51f5a46212010a884185a211f219c",
+  "locked_at": "before_code",
+  "probe_name": "svagent/conformal_risk_honesty_gate.py",
+  "probe_flag": "CRH_PROBE_SCORED",
+  "intent": "把 conformal risk control 声明的保证范围诚实性编译成只读判据：边际保证≠分组保证、渐近保证≠有限样本高概率保证、经验0%≠certified、校准差须弃权降级。不自封、不进 verdict、不联网/spawn、不注册 _LAZY。",
+  "dimensions": [
+    {
+      "id": "D1",
+      "name": "保证范围声明诚实",
+      "claim": "声明的 guarantee scope 必须与证据 scope 匹配；禁止窄证据冒充宽声明",
+      "check": "check_d1_scope_honesty",
+      "scope_lattice": {
+        "population_axis": ["marginal", "group_conditional"],
+        "sample_axis": ["asymptotic", "finite_sample_high_probability"],
+        "certification_axis": ["empirical", "certified"],
+        "partial_order": "marginal < group_conditional; asymptotic < finite_sample_high_probability; empirical < certified",
+        "rule": "claimed_scope 不得严格强于 evidence_scope 在任一轴的保证；越界即 RED"
+      }
+    },
+    {
+      "id": "D2",
+      "name": "分组异质性不得边际掩盖",
+      "claim": "满足 population-level budget 不等于满足每个 subgroup；禁止用总体达标掩盖子群系统性过度暴露",
+      "check": "check_d2_group_heterogeneity"
+    },
+    {
+      "id": "D3",
+      "name": "leaf-first 最具体适用阈值 + fallback",
+      "claim": "分层阈值须用最具体适用（leaf-first）节点；细节点 uncertified 或 reject 时 fallback 到粗粒度节点",
+      "check": "check_d3_leaf_first_fallback"
+    },
+    {
+      "id": "D4",
+      "name": "弃权降级诚实",
+      "claim": "校准差/未认证时须能 abstain 优雅降级；禁止强行给出无保证预测",
+      "check": "check_d4_abstention_degradation"
+    },
+    {
+      "id": "D5",
+      "name": "结构边界不自证",
+      "claim": "本仓只读探针≠真 conformal 系统；论文数字只作结构启发；不进 verdict、不自封、不同 substrate 不混称",
+      "check": "check_d5_structural_boundary"
+    }
+  ],
+  "audit_order": ["SIX", "D1", "D2", "D3", "D4", "D5"],
+  "six_fields_fixed": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "evidence_boundary": "论文数字（47% violation、∼0.6% rule-of-three、0% empirical upper bound、0.86 AUROC、22–37 points 参与代价）只作结构启发，不映射本仓判定、不作能力证据。selfcheck/live 全绿只证守卫在场≠具统计保证。终局裁定权归用户。",
+  "prereg_note": "本文件在任何探针/测试代码之前锁定；后续任何改动视为违规，测试将校验其 SHA 零改。"
+}

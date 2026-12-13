@@ -45,7 +45,12 @@ def test_weak_evidence_reduced_real():
     assert b["backfilled_sync_count"] == 8
     # §4S638 新增 DRR audit/result.json(INCONCLUSIVE) → 未解决缺口 14→15，真实结构增长非放水
     # §4S639 新增 DRA audit/result.json(INCONCLUSIVE) → 未解决缺口 15→16，真实结构增长非放水
-    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 16
+    # §4S640 新增 GMDR audit/result.json(INCONCLUSIVE) → 未解决缺口 16→17，真实结构增长非放水
+    # §4S641 新增 CFR(OI综述) audit/result.json(INCONCLUSIVE) → 未解决缺口 17→18，真实结构增长非放水
+    # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → 未解决缺口 18→19，真实结构增长非放水
+    # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → 未解决缺口 19→20，真实结构增长非放水
+    # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → 未解决缺口 20→21，真实结构增长非放水
+    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 21
     assert K.test_green_vs_production_probe()["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"
 
 

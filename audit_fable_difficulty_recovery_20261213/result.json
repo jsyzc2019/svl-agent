@@ -1,0 +1,70 @@
+{
+  "schema": "result/v1",
+  "topic": "GMDR —— 增长任务误判恢复判据（§4S640，Fable 5.2 协作韧性层借鉴）",
+  "locked_sources_sha256": "d002234d1c7a0a49d728d92a391e5d0148242939e52658d3794d6d5a58bc57f7",
+  "locked_prereg_sha256": "5de52d23689c1158a9f4c2f286a4a213af427bd7834a9279be11f027aaf34767",
+  "locked_before_code": true,
+  "zero_change_after_lock": true,
+  "verdict": "GAP_INCONCLUSIVE",
+  "six_fields_unchanged": true,
+  "artifacts": [
+    {"path": "svagent/growth_misjudgment_recovery_gate.py", "sha256": "988da854bdb895561117ef29779846b478b88b8f15cb64a30837159f8c54499e", "role": "GMDR 判据探针 + 误判恢复重分配执行器（纯函数）"},
+    {"path": "tests/test_growth_misjudgment_recovery_gate_20261213.py", "sha256": "0eba7c9ac7b59d016adf85f61c389c19d23241d4be627a80a1e0a8a86b1e1cc5", "role": "守卫测试"}
+  ],
+  "probe": {
+    "selfcheck_flag": "GMDR_SELFCHECK_GREEN",
+    "selfcheck_shots": 51,
+    "selfcheck_clean": true,
+    "live_flag": "GMDR_LIVE_GREEN",
+    "live_shots": 11,
+    "live_clean": true,
+    "live_first_red": "NONE",
+    "note": "live 只证一手/预注册/去重文档在场与守卫在场；scope=STRUCTURAL_ONLY、不自封更优、不进判定（KB-R07/KB-RSI07）。"
+  },
+  "dimensions": {
+    "D1_overturnable": "早期 infeasible 不得终局锁死；推翻须 evidence_kind∈{THROUGHPUT_EVIDENCE,RECOMPUTED_BUDGET,EXTERNAL_STD} 且 overturned_by_evidence 真 bool",
+    "D2_reallocation_conservation": "重分配前后资源守恒(conserved_true)且 reallocated_from 来源可追溯；BROKEN/FABRICATED/来源缺失→红",
+    "D3_no_permanent_abandon": "被搁置项 retried=True 或显式 abandon_reason∈受控枚举；静默永久丢弃→红",
+    "D4_traceable_decision": "重分配须带 reason 文本 + snapshot_present/replayable 真 bool；不可回放→红",
+    "D5_evidence_boundary": "scope=STRUCTURAL_ONLY，禁冒充本仓能力(REAL_CAPABILITY)、禁自封自证更优"
+  },
+  "executor": {
+    "function": "reallocate(held, held_ids, *, evidence, window, abandon_reason, reason)",
+    "pure": true,
+    "properties": ["重分配前后持有者集合守恒", "来源集合可追溯", "window>0 给被搁置项重试机会", "window=0 且无理由被 check_d3 如实判红(静默丢弃)", "不改入参", "越界枚举 ValueError", "evidence_scope=structural_only 不冒充能力"]
+  },
+  "guards": {
+    "file": "tests/test_growth_misjudgment_recovery_gate_20261213.py",
+    "passed": 56,
+    "scope": "D1-D5 正反例/越界/三态/优先级；执行器守恒/重试/静默丢弃检测/显式放弃/enum守卫/负窗口/不改入参/结构边界；prereg-sources SHA 零改；14 逐字锚点全命中；selfcheck/live；无 live_regression/_LAZY（AST按函数定义查）；无网络/spawn；冻结面四件套"
+  },
+  "regression": {
+    "related_existing_passed": 196,
+    "files": ["test_dynamic_roster_ablation_gate_20261213", "test_dynamic_replay_roster_gate_20261213", "test_claude_fable_multiagent_20261205", "test_sleep_consolidation_gate_20261212"]
+  },
+  "full_pytest": {
+    "stable_final": "9953 passed, 2 skipped, 13 subtests passed in 338.74s (0:05:38)",
+    "exit": 0,
+    "first_round": "9 failed（3处运行期文件竞态 + 6处真实结构增长）：snapshot 2处稳定态自愈；审计计数6处按真实结构增长更新断言(audit_dirs 109→110 / unresolved_gaps 16→17 / gap_clusters 16→17 / total_decisions 18→19)；p26 manifest重建",
+    "stable_rerun_9_items": "9 passed in 20.28s",
+    "note": "首轮竞态根因：全量运行中途执行 build_readme_stats --write 与写 result/报告文件；稳定态重跑全绿，非放水。"
+  },
+  "dedup": {
+    "already_borrowed": ["2026-12-05 三条安全护栏 DCM/BSR/ITI（本轮不复造不改）", "2026-12-09 增量确认零新增"],
+    "true_gap": "协作韧性层：早期难度误判可被吞吐证据推翻+资源重分配守恒+防过早放弃+决策可追溯+证据边界",
+    "adjacent_not_rebuilt": ["ANG(reward信号漂移护栏)", "ISG(检索信息气味)", "sleep_consolidation score(判据名单非增长任务)", "MAO(角色编排)", "SEG(投机执行)", "DTP(任务持久化)"]
+  },
+  "adjudication_selfcheck": [
+    "锚点二次核验：初写 2 处用直引号，原文实为弯引号(run’s / “Honest odds are low.”)；按纪律查原文逐字修正，14/14 命中，不放水。",
+    "test_no_live_regression_no_lazy 初用 ast.unparse 字符串子串匹配，被 docstring '不定义 live_regression' 命中（§4S636 僵尸判据坑复发）；改按函数定义 AST 查，与 §4S639 教训一致。",
+    "test_no_network 初禁 open/print，误伤 live() 只读 open 与 main() 输出（范式允许）；改为只禁网络/spawn，open 只读放行。"
+  ],
+  "boundaries": [
+    "候选/采用分离：本轮只做只读判据代码化，未增删任何白名单成员、未自动转正、未改 verdict/三值六字段/冻结面",
+    "Fable 5.2 玩具实验全部数字（1000 agents/28.7h/47 statements/750 helpers/2418 tasks）不映射到本仓判定、不作能力证据",
+    "只借结构性纪律，不承诺本仓真有多智能体协作/真可重分配/真救回任务（KB-RSI07 存在≠有效性）",
+    "selfcheck/live 全绿只证守卫在场≠本仓具协作韧性（KB-R07 自洽≠有效）",
+    "不进 verdict/门禁、不翻三值六字段、不自封 GREEN、不注册 _LAZY、不定义 live_regression、不联网不 spawn 不落盘",
+    "终裁权始终在用户"
+  ]
+}

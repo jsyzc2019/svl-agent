@@ -20,7 +20,7 @@
 | **4 联调** | `life_kernel/chain_orchestrator.py`（`run_chain:49`）；判据 `svagent/forensic_gates.py`（`adjudicate_all:252`） | `status.py --sop chain` | 失败短路不伪造；旁路机制不进 verdict；六字段边界恒定；端到端只读探针复算 |
 | **5 测试** | `python3.11 tools/status.py --quick`（秒级守卫）；全量见 `--deep` | `status.py --sop test` | 日常 quick（冻结面+三值+manifest），全量仅交付前；新增测试注意不要误触全局计数探针（见 STANDARDS/ERROR.md §L2） |
 | **6 验收** | `tools/status.py --quick`（`do_quick:138`）+ `tools/release_manifest.py verify`（:87） | `status.py --sop accept` | 冻结面 5 项字节 + 判定三值 + 权威态一致性 + manifest digest 全绿；双闸门 `LIVE_SELFCHECK_GREEN`(:296) + `SYNC_PLAN_SAFE`(heartbeat:534) |
-| **7 推送** | `tools/sync_via_api.py`（`main:215`，`--dry-run:223`） | `status.py --sop push` | 先 dry-run 看 plan；双闸门全绿才推；禁 force；token 仅内存不打印不入仓；推后 blob SHA 对拍 + HEAD 独立回源 |
+| **7 推送** | `tools/sync_via_api.py`（`main:215`，`--dry-run:223`） | `status.py --sop push` | **是否推按约定自主决定（§9i：攒 2∽3 批/重大即时，不必逐次裁定）**；先 dry-run 看 plan；双闸门全绿才推；禁 force；token 仅内存不打印不入仓；推后 blob SHA 对拍 + HEAD 独立回源 |
 
 ## 8. 四类规范速查（详见 STANDARDS/）
 
@@ -111,6 +111,17 @@
 - **边界**：这是**元层面流程改进**，不推翻既有去重判定、不改既有探针；候选探针代码化≠落盘采用（§9c），不进 verdict/门禁/判据、不翻三值六字段、不注册 `_LAZY`、不联网不 spawn、不自封等级；融优只增 candidate support、聚优产物是可复用知识非判据、消融只在临时副本；selfcheck 全绿只证守卫在场≠流程已被生产采用（KB-R07）。
 - **诚实边界**：四环节是受控枚举编译的离散判据，属解释性离散化；真实示范为诊断性（现行"直接排除"方向正确，partial 项漏掉的是可审视画像而非误判）。终裁权在用户。
 
+## 9i. 是否推送 GitHub 由约定决定、不必逐次裁定（2026-12-13，用户裁定「是否推送由约定决定，本仓工程规范应有记录」）
+
+> 用户概括授权（见 `PUSH_POLICY.md` §4/§6 自 B18 起每批记账）："是否推送按约定不必裁定"。本节把该授权固化为长期工程规范，纠正 §4S640–644 报告/账本中"是否推送 GitHub 由用户裁定、本轮不推"的错误表述。
+
+- **触发归约定**：是否推送 GitHub **由 `PUSH_POLICY.md` 的攒批规则自主决定**——一般性借鉴/零散变化攒 **2∽3 批即推一次**、不无限拖延（最长 3 批必推），重大变化即时推。落第 2 还是第 3 批由维护 Agent 按"不拖延 + 批次完整"自主判断，**不必逐次交用户裁定**。
+- **"终裁权在用户"的边界澄清**：终局裁定权在用户，指的是**治理层变更**——改宪法/三锁/权威态/kernel/判据/冻结基准、翻 verdict/自封等级、放宽推送纪律或凭证边界、新增 allowlist 域名。它**不等于**"每次具体推送都要用户点头"；用户已把"按约定择时推送"这一**能力层操作**概括授权给维护 Agent（与 `OPERATING_AUTHORITY.md` §2 一致）。
+- **禁止的漂移**：报告/账本**不得**写"是否推送 GitHub 由用户裁定、本轮不推"来把已授权的自主攒批推倒退回逐次裁定（§4S640–644 曾出现此表述，以本节为准纠正）；攒批到期的应依约定执行推送并如实记账。
+- **不变的技术纪律**（本节只改"触发时机由谁决定"，不改下列任何一条）：推送前双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`（dry-run 先看 plan）、禁 force、token 仅内存不打印不入仓、manifest build+verify 自洽、台账 append-only 排除、冻结基线不动、六字段边界固定、推后 blob SHA 对拍 + HEAD 独立回源。
+- **自检入口**：`status.py --sop push`；判定"是否到推送窗口"现场看 `PUSH_POLICY.md` §4/§6 记账末批与自上次推送后累积的借鉴批次数，不凭报告散文里的"由用户裁定"字样。
+- **边界**：纯治理层记录，不碰冻结面、不翻 verdict、不改判定三值/六字段、不自封等级；终局裁定权仍在用户（对治理层变更）。
+
 ## 10. 裁定权
 
-终局裁定权始终在用户。本文件与 `AGENTS.md`、`OPERATING_AUTHORITY.md`、`PUSH_POLICY.md` 并列治理层；冲突时更晚的用户裁定优先。本规范全部为**能力层/治理层**，不碰冻结面、不翻 verdict、不改判定三值/六字段。
+终局裁定权始终在用户。本文件与 `AGENTS.md`、`OPERATING_AUTHORITY.md`、`PUSH_POLICY.md` 并列治理层；冲突时更晚的用户裁定优先。本规范全部为**能力层/治理层**，不碰冻结面、不翻 verdict、不改判定三值/六字段。"是否推送 GitHub"这一具体操作依 §9i 由约定自主决定，不属于 §10 需逐次裁定的治理层变更。

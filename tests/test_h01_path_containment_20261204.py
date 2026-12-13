@@ -186,8 +186,18 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+3源取证，非五件套）→ total 107→108，其余不变
     # §4S639 动态名单配对消融对照判据 DRA 借鉴目录（audit_dynamic_roster_ablation_20261213，
     #   sources+prereg+result+3源取证，非五件套）→ total 108→109，其余不变
+    # §4S640 Fable 5.2 误判恢复判据 GMDR 借鉴目录（audit_fable_difficulty_recovery_20261213，
+    #   sources+prereg+result+1源HTML取证，非五件套）→ total 109→110，其余不变
+    # §4S641 组织智能综述 OI 借鉴目录（audit_org_intel_survey_20261213，
+    #   sources+prereg+result+1源HTML取证，非五件套）→ total 110→111，其余不变
+    # §4S642 时序有效性 TVS 借鉴目录（audit_temporal_validity_memory_20261213，
+    #   sources+prereg+result+1源HTML取证，非五件套）→ total 111→112，其余不变
+    # §4S643 CRH conformal保证范围诚实借鉴目录（audit_conformal_risk_honesty_20261213，
+    #   sources+prereg+result+2源HTML取证，非五件套）→ total 112→113，其余不变
+    # §4S644 EVC 从分数到证据证书借鉴目录（audit_verifier_evidence_certificate_20261213，
+    #   sources+prereg+result+1源HTML取证，非五件套）→ total 113→114，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        109, 34, 31, 30)
+        114, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

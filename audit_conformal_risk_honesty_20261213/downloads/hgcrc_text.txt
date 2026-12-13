@@ -1,0 +1,7704 @@
+
+
+Hierarchical Group-Conditional Conformal Risk Controlfor Selective Prediction in Language Models
+
+Skip to main content
+
+Report GitHub Issue
+
+×
+
+Title:
+
+Content selection saved. Describe the issue below:
+
+Description:
+
+Submit without GitHub
+
+Submit in GitHub
+
+ 
+Why HTML?
+
+Report Issue
+
+ 
+
+Back to Abstract
+
+Download PDF
+
+ 
+
+Contents
+
+Reading mode
+
+Colour theme
+
+Abstract
+
+1 
+Introduction
+
+2 
+Background and Related Work
+
+2.1 
+Selective Prediction and Abstain
+
+2.2 
+Conformal Risk Control
+
+2.3 
+Group-Conditional Guarantees and Fairness
+
+2.4 
+Uncertainty Quantification in LLMs
+
+3 
+Method: Hierarchical Group-Conditional CRC
+
+3.1 
+Setup and Notation
+
+3.2 
+Per-Node Calibration with Bonferroni Correction
+
+3.3 
+Residual Calibration
+
+3.4 
+Leaf-First Selection Policy
+
+3.5 
+Formal Guarantee
+
+4 
+Experimental Setup
+
+4.1 
+Models and Datasets
+
+4.2 
+Uncertainty Score and Threshold Grid
+
+4.3 
+Group Hierarchy
+
+4.4 
+Baselines
+
+4.5 
+Evaluation Protocol
+
+5 
+Main Results
+
+5.1 
+IID Sanity Check (E1)
+
+5.2 
+Group Heterogeneity: Main Results (E2)
+
+5.3 
+Why Marginal Guarantees Fail: Mixture Shift (E3)
+
+6 
+Ablation Studies
+
+6.1 
+Effect of Hierarchy Depth (A1)
+
+6.2 
+Necessity of Bonferroni Correction (A4)
+
+6.3 
+Uncertainty Score Comparison (A5)
+
+7 
+Robustness Analysis
+
+7.1 
+Domain Shift (E4)
+
+7.2 
+Prompt Shift (E5)
+
+7.3 
+Label Noise Robustness (E7)
+
+7.4 
+Quantization Robustness (E8)
+
+7.5 
+Difficulty Shift (E6)
+
+8 
+Discussion
+
+8.1 
+The Participation-Guarantee Trade-off
+
+8.2 
+Equal-Participation Comparison: Is It the Guarantee or the Conservatism?
+
+8.3 
+Limitations
+
+9 
+Conclusion
+
+References
+
+A 
+Extended Results: MMLU-Pro
+
+B 
+Extended E5: All Models
+
+C 
+Domain Shift: NQ 
+→
+\to
+ TriviaQA
+
+D 
+Ablation: 
+N
+min
+N_{\text{min}}
+ Sensitivity (A3)
+
+    License: CC BY 4.0
+  
+
+arXiv:2607.24562v1 [cs.AI] 27 Jul 2026
+
+Hierarchical Group-Conditional Conformal Risk Control
+
+for Selective Prediction in Language Models
+
+Murilo Salem  
+mcsalem@inf.ufpel.edu.br
+
+Affiliation: 
+Daniel Pontes  
+dhspbarretos@inf.ufpel.edu.br
+
+Affiliation: 
+Luísa Böhm  
+lcbohm@inf.ufpel.edu.br
+
+Affiliation: 
+Anderson Ferrugem  
+ferrugem@inf.ufpel.edu.br
+
+Affiliation: 
+CDTec (Centro de Desenvolvimento Tecnológico)
+
+Affiliation: 
+Universidade Federal de Pelotas
+
+Affiliation: 
+Pelotas, RS, Brasil
+
+Abstract
+
+Large language models deployed in real-world settings serve heterogeneous populations
+structured by domain, topic difficulty, and linguistic style.
+While conformal risk control (CRC) provides rigorous marginal risk guarantees for selective
+prediction with abstain, marginal guarantees do not imply per-group guarantees:
+a model can satisfy the population-level risk budget while systematically over-exposing
+specific subgroups to errors.
+We demonstrate this failure mode concretely: under mild distributional shift in group
+composition, standard CRC violates the risk budget in up to 47% of evaluation trials.
+
+We propose 
+HG-CRC
+ (
+H
+ierarchical 
+G
+roup-
+C
+onditional
+
+C
+onformal 
+R
+isk 
+C
+ontrol), a post-hoc calibration framework
+that enforces simultaneous risk guarantees across all nodes of a user-defined group
+hierarchy.
+
+HG-CRC
+ applies a Bonferroni correction over hierarchy nodes and uses a leaf-first
+selection policy that always applies the most specific applicable threshold, falling
+back to coarser nodes when a finer node is uncertified or its threshold rejects the
+example.
+The method requires only a held-out calibration set and no retraining.
+
+We evaluate 
+HG-CRC
+ on three language models (Qwen3-4B, Llama-3.1-8B-Instruct,
+Gemma-3-4B) and two multiple-choice benchmarks (ARC Challenge and MMLU-Pro)
+across eight experimental configurations probing IID generalization, group
+heterogeneity, mixture shift, domain shift, prompt shift, difficulty shift, label
+noise, and quantization.
+Our main result: 
+HG-CRC
+ achieves an empirical 
+0% violation rate
+ and
+
+WGER = 0
+ on ARC Challenge for models with sufficiently high base accuracy
+(Qwen3-4B and Llama-3.1-8B). At our evaluation resolution of 500 bootstrap trials these
+zeros are empirical upper bounds—a true violation rate of up to 
+∼
+0.6
+%
+{\sim}0.6\%
+ is
+consistent with an observed zero—rather than certified zeros. The result is also
+benchmark-specific: on MMLU-Pro these models either abstain entirely or, for Llama,
+retain WGER
+=
+0.014
+{}=0.014
+. For Gemma-3-4B, whose uncertainty scores are poorly calibrated
+for this task, the method degrades gracefully by abstaining more conservatively.
+The participation cost relative to global CRC ranges from 22 to 37 percentage points
+for the two primary pairs under residual calibration, which aligns the calibration and
+deployment populations of each hierarchy node.
+Ablation studies show that the hierarchical depth is what clears the risk budget on
+ARC Challenge: removing the difficulty level returns violations to the 11% level of
+standard global CRC. The Bonferroni correction is required for the theoretical
+simultaneous guarantee, though its 
+empirical
+ effect is negligible on ARC’s
+shallow five-node hierarchy and material only when many nodes are tested.
+
+1 
+Introduction
+
+The deployment of large language models (LLMs) in high-stakes settings—medical question
+answering, educational assessment, legal research—raises fundamental questions about
+reliability and fairness.
+A model that answers every question achieves high availability but may expose users to an
+unacceptable rate of confident errors.
+
+Selective prediction
+ addresses this tension: the model is allowed to
+
+Abstain
+ on uncertain inputs, answering only when it can do so reliably.
+The practical challenge is to make abstaining principled—calibrated to an explicit error
+budget rather than tuned by hand.
+
+Conformal Risk Control.
+
+Angelopoulos et al. 
+2023
+ showed that a simple thresholding
+procedure on any uncertainty score can provide a 
+distribution-free
+ marginal risk
+guarantee: if the score threshold is chosen from a held-out calibration set using the
+Clopper-Pearson upper bound, then the expected error rate on new test examples is at
+most 
+α
+\alpha
+ with probability at least 
+1
+−
+δ
+1-\delta
+.
+This result is elegant, nonparametric, and broadly applicable.
+Global CRC has since been applied to medical imaging (see related work),
+natural language generation (see related work), and code completion (see related work).
+
+The group coverage gap.
+
+Marginal guarantees, however, are not group guarantees.
+Consider a model calibrated on a dataset with an equal mix of easy and hard questions.
+The global threshold is chosen to keep the average error rate below 
+α
+=
+0.10
+\alpha=0.10
+.
+Now suppose the test set over-represents hard questions.
+The 
+overall
+ error rate may still be controlled, but the hard-question subgroup
+bears a disproportionate fraction of the errors—potentially violating the 
+α
+\alpha
+ budget
+for that group by a wide margin.
+This is not a hypothetical concern: in our experiments, global CRC violates the
+per-group risk budget in 
+47% of bootstrap trials
+ under a moderate shift in
+group composition (Section 
+5.3
+).
+The violation is not a finite-sample artifact; it is a structural consequence of the
+mismatch between the estimand (marginal risk) and the desideratum (worst-group risk).
+
+Our approach.
+
+We address this gap with 
+HG-CRC
+, a method that calibrates one threshold per node of a
+user-specified group hierarchy and applies a Bonferroni correction so that all nodes
+are simultaneously certified with the desired confidence.
+The hierarchy captures the natural structure of heterogeneous deployments: at the
+coarsest level, a global node covers all users; intermediate nodes stratify by domain or
+topic category; leaf nodes represent the finest granularity, such as domain-by-difficulty
+cells.
+At inference time, a 
+leaf-first policy
+ routes each example to the deepest
+certified node in its ancestry path whose threshold the example satisfies, falling back
+to coarser nodes otherwise.
+The result is a conservative but principled system: it abstains more often than a
+global threshold would, but it does so 
+equitably
+—no group is sacrificed for the
+benefit of the overall average.
+
+Summary of contributions.
+
+1.
+
+We formalize the group coverage gap in selective prediction and show that
+standard CRC fails to control per-group risk under realistic distributional shift
+(Section 
+2
+, 
+5.3
+).
+
+2.
+
+We propose 
+HG-CRC
+, a post-hoc calibration procedure that enforces
+simultaneous risk guarantees across all nodes of a group hierarchy through
+Bonferroni correction and a leaf-first selection policy
+(Section 
+3
+).
+
+3.
+
+We provide a cascade of formal guarantees, each about a well-defined procedure, two of which we run: the
+data-split variant controls every node’s risk simultaneously with probability 
+1
+−
+δ
+1-\delta
+
+unconditionally
+ (Proposition 
+1
+); the deployed in-sample variant
+satisfies the same bound up to an additive slack 
+ε
+n
+\varepsilon_{n}
+ that we prove
+(Lemma 
+1
+) and measure to be below 
+1
+%
+1\%
+ on average (with a
+worst-case 
+ε
+n
+≈
+0.34
+\varepsilon_{n}\approx 0.34
+ on the small ARC pool; Section 
+8
+),
+with an exact intermediate
+guarantee under test-point augmentation (Proposition 
+2
+).
+
+4.
+
+We conduct an empirical study across 8 experimental settings, demonstrating
+that 
+HG-CRC
+ achieves WGER = 0 and a 
+0
+%
+0\%
+ empirical violation rate (an
+empirical upper bound of 
+∼
+0.6
+%
+{\sim}0.6\%
+ at 500 trials) for the primary ARC
+model–dataset pairs, with a modest participation cost (Section 
+5
+).
+
+5.
+
+We show that the method degrades gracefully under label noise, remains
+robust under model quantization, and that its guarantees can be restored after
+prompt distribution shift via targeted recalibration.
+
+2 
+Background and Related Work
+
+2.1 
+Selective Prediction and Abstain
+
+Selective prediction 
+(
+Geifman and El-Yaniv, 2017
+; 
+El-Yaniv and Wiener, 2010
+)
+ is the task of
+producing a prediction system 
+(
+f
+,
+g
+)
+(f,g)
+ where 
+f
+:
+𝒳
+→
+𝒴
+f:\mathcal{X}\to\mathcal{Y}
+ is a classifier and
+
+g
+:
+𝒳
+→
+{
+0
+,
+1
+}
+g:\mathcal{X}\to\{0,1\}
+ is a selector that decides whether to answer (
+g
+⁡
+(
+x
+)
+=
+1
+g(x)=1
+) or
+abstain (
+g
+⁡
+(
+x
+)
+=
+0
+g(x)=0
+).
+The 
+coverage
+ (also called 
+participation
+) of the system is
+
+ϕ
+=
+ℙ
+⁡
+(
+g
+⁡
+(
+x
+)
+=
+1
+)
+\phi=\mathbb{P}(g(x)=1)
+, and the 
+selective risk
+ is
+
+R
+=
+𝔼
+⁡
+[
+ℓ
+⁡
+(
+f
+⁡
+(
+x
+)
+,
+y
+)
+∣
+g
+⁡
+(
+x
+)
+=
+1
+]
+R=\mathbb{E}[\ell(f(x),y)\mid g(x)=1]
+,
+where 
+ℓ
+\ell
+ is a loss function.
+The fundamental trade-off is that more selective systems (lower 
+ϕ
+\phi
+) can achieve
+lower risk, but they answer fewer queries.
+
+In practice, selectors are typically implemented by thresholding an uncertainty score
+
+s
+:
+𝒳
+→
+ℝ
+s:\mathcal{X}\to\mathbb{R}
+: the system answers if 
+s
+⁡
+(
+x
+)
+≤
+τ
+s(x)\leq\tau
+ and abstains otherwise.
+A lower score indicates higher confidence.
+The question of how to choose 
+τ
+\tau
+ to satisfy a risk constraint while maximizing
+participation is the central calibration problem.
+
+2.2 
+Conformal Risk Control
+
+Angelopoulos et al. (2023)
+ showed that 
+τ
+\tau
+ can be chosen from a held-out calibration
+set 
+{
+(
+x
+i
+,
+y
+i
+)
+}
+i
+=
+1
+n
+\{(x_{i},y_{i})\}_{i=1}^{n}
+ so that the selective risk on future 
+exchangeable
+
+test points satisfies 
+ℙ
+⁡
+(
+R
+≤
+α
+)
+≥
+1
+−
+δ
+\mathbb{P}(R\leq\alpha)\geq 1-\delta
+.
+The key ingredient is the Clopper-Pearson (CP) upper confidence bound: given 
+k
+k
+ errors
+among 
+n
+n
+ calibration examples that answered, the CP bound 
+U
+CP
+​
+(
+k
+,
+n
+,
+δ
+)
+U_{\text{CP}}(k,n,\delta)
+
+is the 
+1
+−
+δ
+1-\delta
+ quantile of 
+Beta
+​
+(
+k
++
+1
+,
+n
+−
+k
+)
+\text{Beta}(k+1,n-k)
+, which controls the one-sided
+error.
+The threshold 
+τ
+∗
+\tau^{*}
+ is chosen as the largest value in a finite grid
+
+{
+τ
+1
+,
+…
+,
+τ
+T
+}
+\{\tau_{1},\ldots,\tau_{T}\}
+ such that the CP-bound on the error rate of the resulting
+selector is at most 
+α
+\alpha
+.
+This is a nonparametric, model-agnostic procedure that requires no assumptions about the
+underlying distribution beyond exchangeability.
+
+Limitations of marginal CRC.
+
+The marginal guarantee is exactly that: marginal.
+It controls 
+ℙ
+⁡
+(
+𝔼
+⁡
+[
+ℓ
+∣
+g
+⁡
+(
+x
+)
+=
+1
+]
+>
+α
+)
+≤
+δ
+\mathbb{P}(\mathbb{E}[\ell\mid g(x)=1]>\alpha)\leq\delta
+, but it says nothing about
+the risk within any particular subgroup 
+𝒢
+⊆
+𝒳
+\mathcal{G}\subseteq\mathcal{X}
+.
+If the calibration set is not representative of the group structure in the test set, the
+threshold chosen by global CRC may be systematically miscalibrated for some groups.
+In the worst case, global CRC can achieve zero excess risk in the majority group while
+violating the budget entirely in a minority group, with no mechanism to detect or
+correct this.
+
+2.3 
+Group-Conditional Guarantees and Fairness
+
+The need for per-group coverage has been extensively studied in the context of conformal
+prediction 
+(
+Vovk et al., 2009
+; 
+Boström et al., 2021
+; 
+Romano et al., 2020b
+)
+.
+
+Mondrian conformal prediction
+ produces prediction sets with conditional coverage
+for each group by running a separate conformal procedure per group.
+This is equivalent to what we call 
+flat groupwise CRC
+: compute one threshold per
+group using group-specific calibration data.
+While this controls per-group risk in isolation, it suffers from two problems.
+First, it treats groups independently and does not exploit the hierarchical structure
+of natural group taxonomies.
+Second, and more critically for our setting, it does not provide a 
+simultaneous
+
+guarantee across all groups: running 
+K
+K
+ independent tests each at level 
+δ
+\delta
+ yields
+a family-wise error rate (FWER) of approximately 
+K
+​
+δ
+K\delta
+ under independence, not
+
+δ
+\delta
+.
+
+The need for simultaneous inference motivates a Bonferroni-style correction, which we
+incorporate into 
+HG-CRC
+.
+Recent work on fairness in conformal prediction 
+(
+Barber et al., 2021
+; 
+Romano et al., 2020a
+)
+
+has studied related problems, but typically in the context of classification prediction
+sets rather than selective prediction with abstain.
+Our work is the first, to our knowledge, to study group-conditional risk control for
+selective prediction in LLMs with a hierarchical group structure.
+
+2.4 
+Uncertainty Quantification in LLMs
+
+Several uncertainty scores have been proposed for LLMs.
+Token-level entropy 
+(
+Malinin and Gales, 2021
+)
+, sequence-level NLL, and
+self-consistency scores 
+(
+Wang et al., 2023
+)
+ all proxy model confidence.
+For multiple-choice tasks, the negative log-likelihood of the model’s selected option
+(which we call the 
+selected-option NLL
+) is a natural score that correlates well
+with accuracy and is fast to compute without additional inference passes.
+We study the sensitivity of 
+HG-CRC
+ to the choice of uncertainty score in
+Section 
+6.3
+ and find that most score choices yield equivalent performance.
+
+3 
+Method: Hierarchical Group-Conditional CRC
+
+3.1 
+Setup and Notation
+
+Let 
+𝒳
+\mathcal{X}
+ be an input space and 
+𝒴
+\mathcal{Y}
+ a label space.
+We assume access to a pre-trained language model that produces, for each input 
+x
+x
+,
+a probability distribution over 
+𝒴
+\mathcal{Y}
+ from which we extract an uncertainty score
+
+s
+⁡
+(
+x
+)
+∈
+ℝ
+s(x)\in\mathbb{R}
+ (lower = more confident).
+We have a labeled calibration set 
+𝒟
+cal
+=
+{
+(
+x
+i
+,
+y
+i
+)
+}
+i
+=
+1
+n
+\mathcal{D}_{\text{cal}}=\{(x_{i},y_{i})\}_{i=1}^{n}
+
+drawn i.i.d. from a data distribution 
+𝒫
+\mathcal{P}
+, and an unlabeled test stream.
+Each example is additionally associated with group membership indicators derived from
+metadata (e.g., domain label) or from the model’s own behavior (e.g., estimated
+difficulty).
+
+Definition 1
+ 
+(Hierarchy)
+.
+
+A 
+group hierarchy
+ 
+ℋ
+\mathcal{H}
+ is a rooted tree where each node 
+v
+v
+ is associated
+with a binary mask 
+m
+v
+:
+𝒳
+→
+{
+0
+,
+1
+}
+m_{v}:\mathcal{X}\to\{0,1\}
+ indicating group membership.
+The root node has 
+m
+root
+​
+(
+x
+)
+=
+1
+m_{\text{root}}(x)=1
+ for all 
+x
+x
+.
+For any non-root node 
+v
+v
+ with parent 
+p
+⁡
+(
+v
+)
+p(v)
+, membership is nested:
+
+m
+v
+​
+(
+x
+)
+=
+1
+⇒
+m
+p
+⁡
+(
+v
+)
+​
+(
+x
+)
+=
+1
+m_{v}(x)=1\Rightarrow m_{p(v)}(x)=1
+.
+For any example 
+x
+x
+, the 
+ancestry path
+ 
+Π
+⁡
+(
+x
+)
+\Pi(x)
+ is the sequence of nodes from
+the deepest node 
+v
+v
+ with 
+m
+v
+​
+(
+x
+)
+=
+1
+m_{v}(x)=1
+ to the root, ordered from leaf to root.
+
+Definition 2
+ 
+(Selective Predictor)
+.
+
+Given a threshold assignment 
+{
+τ
+v
+}
+v
+∈
+ℋ
+\{\tau_{v}\}_{v\in\mathcal{H}}
+, the 
+HG-CRC
+ selective
+predictor is:
+
+y
+^
+(
+x
+)
+=
+{
+f
+⁡
+(
+x
+)
+if 
+​
+v
+∗
+​
+(
+x
+)
+​
+ exists
+Abstain
+otherwise
+,
+v
+∗
+(
+x
+)
+=
+arg
+⁡
+max
+v
+∈
+Π
+⁡
+(
+x
+)
+{
+depth
+(
+v
+)
+:
+v
+ certified
+,
+s
+(
+x
+)
+≤
+τ
+v
+}
+,
+\hat{y}(x)=\begin{cases}f(x)&\text{if }v^{*}(x)\text{ exists}\\
+\textsc{Abstain}&\text{otherwise},\end{cases}\quad v^{*}(x)=\underset{v\in\Pi(x)}{\arg\max}\big\{\,\text{depth}(v):v\text{ certified},\ s(x)\leq\tau_{v}\,\big\},
+
+(1)
+
+where 
+v
+∗
+​
+(
+x
+)
+v^{*}(x)
+ is the deepest certified ancestor of 
+x
+x
+ whose threshold the example
+satisfies (
+s
+⁡
+(
+x
+)
+≤
+τ
+v
+∗
+s(x)\leq\tau_{v^{*}}
+), and 
+Abstain
+ is returned if no such node exists.
+
+3.2 
+Per-Node Calibration with Bonferroni Correction
+
+Let 
+|
+ℋ
+|
+|\mathcal{H}|
+ denote the number of nodes in the hierarchy.
+We wish to choose thresholds 
+{
+τ
+v
+}
+v
+∈
+ℋ
+\{\tau_{v}\}_{v\in\mathcal{H}}
+ such that, with probability at
+least 
+1
+−
+δ
+1-\delta
+ over the calibration set, the selective risk satisfies
+
+R
+v
+≤
+α
+R_{v}\leq\alpha
+ for 
+every
+ node 
+v
+v
+ simultaneously.
+
+Direct application of the union bound gives the required per-node confidence level:
+
+δ
+^
+=
+δ
+|
+ℋ
+|
+.
+\hat{\delta}=\frac{\delta}{|\mathcal{H}|}.
+
+(2)
+
+For each node 
+v
+v
+, let 
+𝒟
+v
+=
+{
+i
+:
+m
+v
+​
+(
+x
+i
+)
+=
+1
+}
+\mathcal{D}_{v}=\{i:m_{v}(x_{i})=1\}
+ be the subset of
+calibration examples belonging to node 
+v
+v
+, with 
+n
+v
+=
+|
+𝒟
+v
+|
+n_{v}=|\mathcal{D}_{v}|
+.
+Let 
+k
+v
+​
+(
+τ
+)
+k_{v}(\tau)
+ be the number of errors in 
+𝒟
+v
+\mathcal{D}_{v}
+ when threshold 
+τ
+\tau
+ is
+used: 
+k
+v
+(
+τ
+)
+=
+∑
+i
+∈
+𝒟
+v
+ℓ
+(
+f
+(
+x
+i
+)
+,
+y
+i
+)
+⋅
+𝟏
+[
+s
+(
+x
+i
+)
+≤
+τ
+]
+k_{v}(\tau)=\sum_{i\in\mathcal{D}_{v}}\ell(f(x_{i}),y_{i})\cdot\mathbf{1}[s(x_{i})\leq\tau]
+.
+The 
+Clopper-Pearson upper bound
+ at level 
+δ
+^
+\hat{\delta}
+ is:
+
+U
+v
+​
+(
+τ
+)
+=
+CP
+​
+(
+k
+v
+​
+(
+τ
+)
+,
+n
+v
+​
+(
+τ
+)
+,
+δ
+^
+)
+=
+F
+Beta
+−
+1
+​
+(
+1
+−
+δ
+^
+,
+k
+v
+​
+(
+τ
+)
++
+1
+,
+n
+v
+​
+(
+τ
+)
+−
+k
+v
+​
+(
+τ
+)
+)
+,
+U_{v}(\tau)=\text{CP}\!\left(k_{v}(\tau),\;n_{v}(\tau),\;\hat{\delta}\right)=F_{\text{Beta}}^{-1}\!\left(1-\hat{\delta};\;k_{v}(\tau)+1,\;n_{v}(\tau)-k_{v}(\tau)\right),
+
+(3)
+
+where 
+n
+v
+​
+(
+τ
+)
+=
+|
+{
+i
+∈
+𝒟
+v
+:
+s
+⁡
+(
+x
+i
+)
+≤
+τ
+}
+|
+n_{v}(\tau)=|\{i\in\mathcal{D}_{v}:s(x_{i})\leq\tau\}|
+ is the number of
+examples that would answer under threshold 
+τ
+\tau
+.
+Node 
+v
+v
+ is 
+certified
+ at threshold 
+τ
+\tau
+ if 
+U
+v
+​
+(
+τ
+)
+≤
+α
+U_{v}(\tau)\leq\alpha
+.
+The optimal threshold for node 
+v
+v
+ is:
+
+τ
+v
+∗
+=
+max
+⁡
+{
+τ
+∈
+𝒯
+:
+U
+v
+​
+(
+τ
+)
+≤
+α
+}
+,
+\tau_{v}^{*}=\max\{\tau\in\mathcal{T}:U_{v}(\tau)\leq\alpha\},
+
+(4)
+
+where 
+𝒯
+\mathcal{T}
+ is a finite grid of candidate thresholds (100 quantiles of the
+calibration score distribution).
+If no 
+τ
+∈
+𝒯
+\tau\in\mathcal{T}
+ satisfies the constraint, node 
+v
+v
+ is left uncertified.
+
+Minimum group size.
+
+Nodes with very few calibration examples cannot be certified: even with zero errors,
+the CP bound at small 
+n
+n
+ exceeds 
+α
+\alpha
+.
+We therefore include a node in the hierarchy only if 
+|
+𝒟
+v
+|
+≥
+N
+min
+|\mathcal{D}_{v}|\geq N_{\text{min}}
+
+(we use 
+N
+min
+=
+30
+N_{\text{min}}=30
+ in all experiments).
+Nodes below this threshold are pruned from 
+ℋ
+\mathcal{H}
+, reducing 
+|
+ℋ
+|
+|\mathcal{H}|
+ and accordingly
+tightening the per-node budget 
+δ
+^
+\hat{\delta}
+.
+
+3.3 
+Residual Calibration
+
+The leaf-first selective predictor (Definition 
+2
+) routes each test example to
+its 
+deepest certified ancestor
+.
+A node 
+v
+v
+ is therefore deployed only on its 
+residual
+: examples in group 
+v
+v
+ that
+are not answered by any certified descendant of 
+v
+v
+.
+Writing 
+desc
+⁡
+(
+v
+)
+\mathrm{desc}(v)
+ for the certified descendants of 
+v
+v
+ and
+
+g
+τ
+(
+x
+)
+=
+𝟏
+[
+s
+(
+x
+)
+≤
+τ
+]
+g_{\tau}(x)=\mathbf{1}[s(x)\leq\tau]
+ for the answer indicator at threshold 
+τ
+\tau
+, the residual
+membership map is
+
+ρ
+v
+​
+(
+x
+)
+=
+m
+v
+​
+(
+x
+)
+​
+∏
+c
+∈
+desc
+⁡
+(
+v
+)
+(
+1
+−
+m
+c
+​
+(
+x
+)
+​
+g
+τ
+c
+​
+(
+x
+)
+)
+,
+\rho_{v}(x)=m_{v}(x)\prod_{c\in\mathrm{desc}(v)}\bigl(1-m_{c}(x)\,g_{\tau_{c}}(x)\bigr),
+
+(5)
+
+i.e. 
+ρ
+v
+​
+(
+x
+)
+=
+1
+\rho_{v}(x)=1
+ iff 
+x
+x
+ belongs to 
+v
+v
+ and is not answered by any certified
+descendant.
+A node calibrated on its full group 
+𝒟
+v
+\mathcal{D}_{v}
+ but 
+deployed
+ on
+
+{
+x
+:
+ρ
+v
+​
+(
+x
+)
+=
+1
+}
+\{x:\rho_{v}(x)=1\}
+ suffers a population mismatch: if descendants preferentially answer
+easy examples (lower score), the residual is harder on average and the calibrated threshold
+no longer controls the deployed risk.
+We therefore calibrate each node on its residual.
+The two constructions below differ only in how the descendant thresholds 
+{
+τ
+c
+}
+\{\tau_{c}\}
+ that
+define 
+ρ
+v
+\rho_{v}
+ are estimated — and this difference is exactly what determines whether the
+calibration guarantee holds.
+
+In-sample residual calibration
+ (deployed default).
+Process nodes leaf-to-root on the full calibration set.
+After certifying a descendant 
+c
+c
+ at threshold 
+τ
+c
+\tau_{c}
+, mark the calibration examples it
+answers (
+m
+c
+=
+1
+m_{c}=1
+ and 
+g
+τ
+c
+=
+1
+g_{\tau_{c}}=1
+) as 
+claimed
+; node 
+v
+v
+ is then calibrated on
+
+𝒟
+v
+res
+=
+{
+i
+∈
+𝒟
+v
+:
+i
+​
+ unclaimed
+}
+\mathcal{D}_{v}^{\mathrm{res}}=\{i\in\mathcal{D}_{v}:i\text{ unclaimed}\}
+.
+This keeps the maximum amount of data at every node, hence the highest participation, but the
+residual partition of 
+𝒟
+v
+res
+\mathcal{D}_{v}^{\mathrm{res}}
+ depends on thresholds 
+τ
+c
+\tau_{c}
+ estimated
+from the 
+same
+ examples, which is the exchangeability obstruction analyzed in
+Proposition 
+2
+.
+
+Split residual calibration
+ (formally valid).
+Partition 
+𝒟
+cal
+=
+⨄
+ℓ
+=
+0
+L
+−
+1
+F
+ℓ
+\mathcal{D}_{\text{cal}}=\biguplus_{\ell=0}^{L-1}F_{\ell}
+ into 
+L
+L
+ disjoint folds
+indexed by depth (
+L
+L
+ = number of distinct depths).
+A node at depth 
+ℓ
+\ell
+ is calibrated only on 
+F
+ℓ
+F_{\ell}
+, and the thresholds 
+τ
+c
+\tau_{c}
+ that
+define its residual 
+ρ
+v
+\rho_{v}
+ are taken from 
+strictly deeper
+ nodes, which were
+calibrated on the disjoint folds 
+F
+ℓ
+′
+,
+ℓ
+′
+>
+ℓ
+F_{\ell^{\prime}},\ell^{\prime}>\ell
+.
+The residual partition of 
+F
+ℓ
+F_{\ell}
+ is then a function of data independent of 
+F
+ℓ
+F_{\ell}
+,
+restoring exchangeability (Proposition 
+1
+).
+The cost is statistical: each level sees only 
+≈
+|
+𝒟
+cal
+|
+/
+L
+\approx|\mathcal{D}_{\text{cal}}|/L
+ examples.
+
+3.4 
+Leaf-First Selection Policy
+
+Algorithm 
+1
+ summarizes the full procedure.
+At test time, each example 
+x
+x
+ walks its ancestry path 
+Π
+⁡
+(
+x
+)
+\Pi(x)
+ from leaf to root,
+returning the threshold of the first certified node encountered.
+If no certified node exists in 
+Π
+⁡
+(
+x
+)
+\Pi(x)
+, the example is abstained.
+
+Algorithm 1
+ 
+ 
+HG-CRC
+: Hierarchical Group-Conditional CRC (residual calibration)
+
+1:
+
+              
+              
+            Calibration set 
+𝒟
+cal
+\mathcal{D}_{\text{cal}}
+, hierarchy 
+ℋ
+\mathcal{H}
+,
+score 
+s
+s
+, classifier 
+f
+f
+, risk level 
+α
+\alpha
+,
+confidence 
+δ
+\delta
+, minimum size 
+N
+min
+N_{\text{min}}
+,
+mode 
+∈
+{
+in-sample
+,
+split
+}
+\in\{\textsc{in-sample},\textsc{split}\}
+
+2:
+
+δ
+^
+←
+δ
+/
+|
+ℋ
+|
+\hat{\delta}\leftarrow\delta/|\mathcal{H}|
+ 
+⊳
+\triangleright
+ Bonferroni correction
+
+3:
+
+if
+ mode 
+=
+=
+ 
+split
+ 
+then
+
+4:
+
+              
+              
+              assign each 
+i
+∈
+𝒟
+cal
+i\in\mathcal{D}_{\text{cal}}
+ a depth-fold 
+ℓ
+i
+\ell_{i}
+
+⊳
+\triangleright
+ 
+F
+ℓ
+=
+{
+i
+:
+ℓ
+i
+=
+ℓ
+}
+F_{\ell}=\{i:\ell_{i}=\ell\}
+
+5:
+
+end
+ 
+if
+
+6:
+
+for
+ each node 
+v
+∈
+ℋ
+v\in\mathcal{H}
+ in leaf-to-root (decreasing depth) order 
+do
+
+7:
+
+              
+              
+              
+C
+v
+←
+{
+i
+:
+m
+v
+(
+x
+i
+)
+=
+1
+,
+ρ
+v
+(
+x
+i
+)
+=
+1
+,
+|
+C
+v
+|
+≥
+N
+min
+}
+C_{v}\leftarrow\{i:m_{v}(x_{i})=1,\;\rho_{v}(x_{i})=1,\;|C_{v}|\geq N_{\text{min}}\}
+
+⊳
+\triangleright
+ residual (
+5
+): drop examples claimed by certified deeper nodes
+
+8:
+
+              
+              
+              
+if
+ mode 
+=
+=
+ 
+split
+ 
+then
+
+9:
+
+              
+              
+               
+C
+v
+←
+C
+v
+∩
+F
+depth
+​
+(
+v
+)
+C_{v}\leftarrow C_{v}\cap F_{\text{depth}(v)}
+
+10:
+
+              
+              
+              
+end
+ 
+if
+
+11:
+
+              
+              
+              
+τ
+v
+∗
+←
+max
+⁡
+{
+τ
+∈
+𝒯
+:
+U
+v
+​
+(
+τ
+)
+≤
+α
+}
+\tau_{v}^{*}\leftarrow\max\{\tau\in\mathcal{T}:U_{v}(\tau)\leq\alpha\}
+ on 
+C
+v
+C_{v}
+,
+or 
+uncertified
+
+12:
+
+end
+ 
+for
+
+13:
+
+function
+ 
+Predict
+(
+x
+x
+)
+
+14:
+
+              
+              
+              
+for
+ 
+v
+∈
+Π
+⁡
+(
+x
+)
+v\in\Pi(x)
+ 
+do
+ 
+⊳
+\triangleright
+ leaf to root
+
+15:
+
+              
+              
+               
+if
+ 
+v
+v
+ is certified 
+and
+ 
+s
+⁡
+(
+x
+)
+≤
+τ
+v
+∗
+s(x)\leq\tau_{v}^{*}
+ 
+then
+
+return
+ 
+f
+⁡
+(
+x
+)
+f(x)
+
+16:
+
+              
+              
+               
+end
+ 
+if
+
+17:
+
+              
+              
+              
+end
+ 
+forreturn
+ 
+Abstain
+
+18:
+
+end
+ 
+function
+
+The leaf-first ordering is critical.
+Reversing the order—trying the global threshold first—would route most examples through
+the global node, defeating the purpose of the hierarchy.
+By trying the most specific node first, we ensure that examples in well-characterized
+subgroups benefit from the most tailored threshold available.
+
+3.5 
+Formal Guarantee
+
+We state the guarantee first for the 
+split
+ variant, the procedure whose
+assumptions are met 
+exactly
+: calibration and deployment populations coincide, and
+the residual partition is independent of the data used to calibrate each node.
+
+Proposition 1
+ 
+(Simultaneous group risk control, split calibration)
+.
+
+Let 
+𝒟
+cal
+=
+{
+(
+x
+i
+,
+y
+i
+)
+}
+i
+=
+1
+n
+\mathcal{D}_{\text{cal}}=\{(x_{i},y_{i})\}_{i=1}^{n}
+ be i.i.d. from 
+𝒫
+\mathcal{P}
+ and let
+
+(
+x
+,
+y
+)
+∼
+𝒫
+(x,y)\sim\mathcal{P}
+ be an independent test point.
+Run Algorithm 
+1
+ in 
+split
+ mode with 
+δ
+^
+=
+δ
+/
+|
+ℋ
+|
+\hat{\delta}=\delta/|\mathcal{H}|
+ and
+a threshold grid 
+𝒯
+\mathcal{T}
+ that is either fixed a priori or a permutation-invariant
+function of the node’s calibration fold 
+F
+ℓ
+F_{\ell}
+ (e.g. its empirical score quantiles).
+Then for each node 
+v
+∈
+ℋ
+v\in\mathcal{H}
+,
+
+ℙ
+(
+R
+v
+(
+τ
+v
+∗
+)
+>
+α
+|
+ρ
+v
+(
+x
+)
+=
+1
+)
+≤
+δ
+^
+,
+R
+v
+(
+τ
+)
+=
+𝔼
+[
+ℓ
+(
+f
+(
+x
+)
+,
+y
+)
+∣
+g
+τ
+(
+x
+)
+=
+1
+,
+ρ
+v
+(
+x
+)
+=
+1
+]
+,
+\mathbb{P}\!\left(R_{v}(\tau_{v}^{*})>\alpha\;\middle|\;\rho_{v}(x)=1\right)\leq\hat{\delta},\qquad R_{v}(\tau)=\mathbb{E}[\ell(f(x),y)\mid g_{\tau}(x)=1,\ \rho_{v}(x)=1],
+
+(6)
+
+where 
+R
+v
+R_{v}
+ is the risk on the node’s 
+deployed residual
+ (
+5
+).
+By the union bound,
+
+ℙ
+(
+∃
+v
+∈
+ℋ
+:
+R
+v
+(
+τ
+v
+∗
+)
+>
+α
+)
+≤
+|
+ℋ
+|
+⋅
+δ
+^
+=
+δ
+\mathbb{P}(\exists v\in\mathcal{H}:R_{v}(\tau_{v}^{*})>\alpha)\leq|\mathcal{H}|\cdot\hat{\delta}=\delta
+.
+
+Proof.
+
+Fix a node 
+v
+v
+ at depth 
+ℓ
+\ell
+ and condition on the strictly deeper calibration folds
+
+{
+F
+ℓ
+′
+}
+ℓ
+′
+>
+ℓ
+\{F_{\ell^{\prime}}\}_{\ell^{\prime}>\ell}
+.
+The descendant thresholds 
+{
+τ
+c
+}
+c
+∈
+desc
+⁡
+(
+v
+)
+\{\tau_{c}\}_{c\in\mathrm{desc}(v)}
+ are functions of these deeper
+folds only, hence so is the residual map 
+ρ
+v
+\rho_{v}
+ in (
+5
+); conditionally,
+
+ρ
+v
+\rho_{v}
+ is a 
+fixed
+ measurable function.
+The node is calibrated on 
+C
+v
+=
+{
+i
+∈
+F
+ℓ
+:
+m
+v
+(
+x
+i
+)
+=
+1
+,
+ρ
+v
+(
+x
+i
+)
+=
+1
+}
+C_{v}=\{i\in F_{\ell}:m_{v}(x_{i})=1,\ \rho_{v}(x_{i})=1\}
+.
+Since 
+F
+ℓ
+F_{\ell}
+ is disjoint from the deeper folds, its points are i.i.d. from 
+𝒫
+\mathcal{P}
+ and
+independent of 
+ρ
+v
+\rho_{v}
+, as is the test point 
+(
+x
+,
+y
+)
+(x,y)
+.
+Hence, given 
+ρ
+v
+​
+(
+⋅
+)
+=
+1
+\rho_{v}(\cdot)=1
+, the calibration scores in 
+C
+v
+C_{v}
+ and the test score are
+exchangeable, and the Clopper–Pearson upper bound 
+U
+v
+U_{v}
+ certifies 
+τ
+v
+∗
+\tau_{v}^{*}
+ at level
+
+δ
+^
+\hat{\delta}
+ exactly as in single-node CRC 
+(
+Angelopoulos et al., 2023
+)
+, giving
+
+ℙ
+⁡
+(
+R
+v
+​
+(
+τ
+v
+∗
+)
+>
+α
+∣
+ρ
+v
+​
+(
+x
+)
+=
+1
+)
+≤
+δ
+^
+\mathbb{P}(R_{v}(\tau_{v}^{*})>\alpha\mid\rho_{v}(x)=1)\leq\hat{\delta}
+.
+If the grid is fixed a priori it is trivially independent of the data; for the empirical
+quantile grid, note that 
+𝒯
+\mathcal{T}
+ is a symmetric function of the calibration fold
+
+F
+ℓ
+F_{\ell}
+. Since 
+ρ
+v
+\rho_{v}
+ depends only on the strictly deeper folds, which are disjoint
+from 
+F
+ℓ
+F_{\ell}
+, it remains the fixed function established above when we condition
+additionally on the unordered multiset of 
+F
+ℓ
+F_{\ell}
+; under this joint conditioning
+
+𝒯
+\mathcal{T}
+ becomes a measurable constant while the exchangeability between the test
+point and the members of the residual cell is preserved, and refining the grid can only
+tighten the selected threshold. Together with the monotone “certify and take the largest
+
+τ
+\tau
+” rule, the bound is therefore invariant to the choice between an a-priori grid and
+the empirical quantile grid.
+Marginalizing over the deeper folds preserves the bound, and the Bonferroni union bound over
+the 
+|
+ℋ
+|
+|\mathcal{H}|
+ nodes yields the simultaneous statement.
+∎
+
+The in-sample default deploys the 
+same
+ residual procedure but estimates the
+descendant thresholds 
+{
+τ
+c
+}
+\{\tau_{c}\}
+ on the data it also calibrates on. We isolate the exact
+condition under which it remains valid.
+
+Proposition 2
+ 
+(Conditional validity, in-sample calibration)
+.
+
+Run Algorithm 
+1
+ in 
+in-sample
+ mode. Suppose each descendant threshold
+
+τ
+c
+\tau_{c}
+ is computed by a permutation-invariant estimator of its residual calibration multiset
+and is recomputed on the augmented multiset that also includes the test point
+(full-/cross-conformal augmentation). Then, conditional on 
+{
+τ
+c
+}
+c
+∈
+desc
+⁡
+(
+v
+)
+\{\tau_{c}\}_{c\in\mathrm{desc}(v)}
+,
+the residual calibration points and the test point are exchangeable, and
+
+ℙ
+⁡
+(
+R
+v
+​
+(
+τ
+v
+∗
+)
+>
+α
+∣
+ρ
+v
+​
+(
+x
+)
+=
+1
+)
+≤
+δ
+^
+\mathbb{P}(R_{v}(\tau_{v}^{*})>\alpha\mid\rho_{v}(x)=1)\leq\hat{\delta}
+; the simultaneous bound follows
+as in Proposition 
+1
+.
+
+Proof.
+
+Write 
+Z
+i
+=
+(
+x
+i
+,
+y
+i
+)
+Z_{i}=(x_{i},y_{i})
+ for the calibration points and 
+Z
+n
++
+1
+=
+(
+x
+,
+y
+)
+Z_{n+1}=(x,y)
+ for the test point; the
+
+Z
+1
+,
+…
+,
+Z
+n
++
+1
+Z_{1},\dots,Z_{n+1}
+ are i.i.d. and hence exchangeable. In the augmented procedure each descendant
+threshold 
+τ
+c
+\tau_{c}
+ is a permutation-invariant function of the multiset 
+{
+{
+Z
+1
+,
+…
+,
+Z
+n
++
+1
+}
+}
+\{\!\{Z_{1},\dots,Z_{n+1}\}\!\}
+ (it is computed by a symmetric estimator on 
+𝒟
+cal
+∪
+{
+Z
+n
++
+1
+}
+\mathcal{D}_{\text{cal}}\cup\{Z_{n+1}\}
+).
+Condition on the unordered multiset 
+ℳ
+=
+{
+{
+Z
+1
+,
+…
+,
+Z
+n
++
+1
+}
+}
+\mathcal{M}=\{\!\{Z_{1},\dots,Z_{n+1}\}\!\}
+. Given
+
+ℳ
+\mathcal{M}
+, the ordered tuple is uniform over the 
+(
+n
++
+1
+)
+!
+(n+1)!
+ permutations of 
+ℳ
+\mathcal{M}
+ by
+exchangeability, while every 
+τ
+c
+\tau_{c}
+ — a function of 
+ℳ
+\mathcal{M}
+ alone — is constant under this
+conditioning. Hence the residual map 
+ρ
+v
+\rho_{v}
+ in (
+5
+) is a fixed function and the
+residual cell 
+S
+=
+{
+z
+∈
+ℳ
+:
+ρ
+v
+​
+(
+z
+)
+=
+1
+}
+S=\{z\in\mathcal{M}:\rho_{v}(z)=1\}
+ is a fixed sub-multiset. By the
+uniform-over-permutations property the test point occupies a uniformly random position among the
+members of 
+S
+S
+, so the test score is exchangeable with the residual calibration scores. The
+Clopper–Pearson upper bound on the residual is therefore a valid level-
+δ
+^
+\hat{\delta}
+ bound for the
+residual risk, giving 
+ℙ
+⁡
+(
+R
+v
+​
+(
+τ
+v
+∗
+)
+>
+α
+∣
+ρ
+v
+​
+(
+x
+)
+=
+1
+)
+≤
+δ
+^
+\mathbb{P}(R_{v}(\tau_{v}^{*})>\alpha\mid\rho_{v}(x)=1)\leq\hat{\delta}
+ exactly as in
+single-node CRC 
+(
+Angelopoulos et al., 2023
+)
+; the simultaneous statement follows by the Bonferroni union
+bound as in Proposition 
+1
+.
+∎
+
+The augmentation is exactly what the deployed in-sample procedure does 
+not
+ do:
+Algorithm 
+1
+ (
+in-sample
+ mode) freezes each 
+τ
+c
+\tau_{c}
+ on
+
+𝒟
+cal
+\mathcal{D}_{\text{cal}}
+ and applies it to a test point that never entered the computation, so
+conditioning on 
+τ
+c
+\tau_{c}
+ treats calibration and test points asymmetrically and exchangeability can
+fail. We give the deployed procedure its own guarantee.
+
+Assumption 1
+ 
+(Threshold regularity)
+.
+
+At all certified nodes outside a boundary set of probability 
+O
+⁡
+(
+ε
+n
+)
+O(\varepsilon_{n})
+, the
+Clopper–Pearson curve 
+U
+c
+​
+(
+⋅
+)
+U_{c}(\cdot)
+ crosses the level 
+α
+\alpha
+ transversally at the selected grid
+threshold 
+τ
+c
+\tau_{c}
+ with a margin 
+γ
+≫
+1
+/
+n
+c
+\gamma\gg 1/n_{c}
+: 
+U
+c
+U_{c}
+ at the grid points adjacent to 
+τ
+c
+\tau_{c}
+
+stays at least 
+γ
+\gamma
+ away from 
+α
+\alpha
+.
+Equivalently, outside that boundary set the score distribution has no atom at the relevant quantile
+and has positive density in a neighbourhood of it.
+
+This is the only place we step outside the distribution-free regime; it is mild for the continuous
+NLL-style scores we use. Its role is precise: a one-point change in 
+𝒟
+cal
+\mathcal{D}_{\text{cal}}
+ shifts
+each count 
+k
+c
+,
+n
+c
+k_{c},n_{c}
+ by at most one and hence moves 
+U
+c
+U_{c}
+ by 
+O
+⁡
+(
+1
+/
+n
+c
+)
+O(1/n_{c})
+ at every grid point, so under
+Assumption 
+1
+ (margin 
+γ
+≫
+1
+/
+n
+c
+\gamma\gg 1/n_{c}
+) the 
+selected
+ grid threshold is
+unchanged. Without the margin the selection can jump one grid step — a discrete move whose size is
+set by the grid resolution, not by 
+1
+/
+n
+1/n
+ — which is why we do not claim a clean 
+O
+⁡
+(
+1
+/
+n
+)
+O(1/n)
+ rate and
+instead measure the effect.
+
+Lemma 1
+ 
+(Validity of plain in-sample calibration)
+.
+
+Run Algorithm 
+1
+ in 
+in-sample
+ mode (no augmentation), the procedure deployed in
+all experiments. Let 
+a
+^
+​
+(
+x
+)
+\widehat{a}(x)
+ be its answer decision for a test point 
+x
+x
+ and
+
+a
+^
++
+​
+(
+x
+)
+\widehat{a}^{+}(x)
+ the decision of the augmented procedure of Proposition 
+2
+, and
+set 
+ε
+n
+=
+ℙ
+⁡
+(
+a
+^
+​
+(
+x
+)
+≠
+a
+^
++
+​
+(
+x
+)
+)
+\varepsilon_{n}=\mathbb{P}(\widehat{a}(x)\neq\widehat{a}^{+}(x))
+. Then
+
+ℙ
+(
+R
+v
+(
+τ
+v
+∗
+)
+>
+α
+∣
+ρ
+v
+(
+x
+)
+=
+1
+)
+≤
+δ
+^
++
+ε
+n
+,
+ℙ
+(
+∃
+v
+:
+R
+v
+>
+α
+)
+≤
+δ
++
+|
+ℋ
+|
+ε
+n
+.
+\mathbb{P}\big(R_{v}(\tau_{v}^{*})>\alpha\mid\rho_{v}(x)=1\big)\leq\hat{\delta}+\varepsilon_{n},\qquad\mathbb{P}\big(\exists v:R_{v}>\alpha\big)\leq\delta+|\mathcal{H}|\,\varepsilon_{n}.
+
+Under Assumption 
+1
+, 
+ε
+n
+\varepsilon_{n}
+ vanishes outside the event that some threshold on
+
+x
+x
+’s ancestry path sits within one grid step of the 
+α
+\alpha
+ boundary; it is thus governed by the
+grid resolution and the frequency of boundary thresholds, not by a fixed rate in 
+n
+n
+.
+
+Proof.
+
+Couple the deployed and augmented procedures on the same data. The augmented procedure is exactly
+valid by Proposition 
+2
+. For every test point with 
+a
+^
+​
+(
+x
+)
+=
+a
+^
++
+​
+(
+x
+)
+\widehat{a}(x)=\widehat{a}^{+}(x)
+ the two induce the identical routing, answer, and hence risk event; they can
+disagree only on 
+{
+a
+^
+(
+x
+)
+≠
+a
+^
++
+(
+x
+)
+}
+\{\widehat{a}(x)\neq\widehat{a}^{+}(x)\}
+, of probability 
+ε
+n
+\varepsilon_{n}
+.
+To make the perturbation explicit, write 
+π
+v
+=
+ℙ
+⁡
+(
+g
+τ
+​
+(
+x
+)
+=
+1
+,
+ρ
+v
+​
+(
+x
+)
+=
+1
+)
+\pi_{v}=\mathbb{P}(g_{\tau}(x)=1,\ \rho_{v}(x)=1)
+ for the
+residual-cell answer probability; since the disagreement set has probability at most 
+ε
+n
+\varepsilon_{n}
+
+and enters both the numerator and the conditioning event of 
+R
+v
+=
+𝔼
+[
+ℓ
+∣
+g
+τ
+(
+x
+)
+=
+1
+,
+ρ
+v
+(
+x
+)
+=
+1
+]
+R_{v}=\mathbb{E}[\ell\mid g_{\tau}(x)=1,\,\rho_{v}(x)=1]
+, the conditional risks differ by 
+|
+R
+v
+deployed
+−
+R
+v
+aug
+|
+≤
+ε
+n
+/
+π
+v
+|R_{v}^{\text{deployed}}-R_{v}^{\text{aug}}|\leq\varepsilon_{n}/\pi_{v}
+.
+Equivalently, the deployed risk event is contained in the augmented risk event together with the
+disagreement set, whose conditional contribution is at most 
+ε
+n
+\varepsilon_{n}
+; this gives the per-node
+bound, and the Bonferroni union over 
+|
+ℋ
+|
+|\mathcal{H}|
+ nodes gives the simultaneous bound. A decision flips only if some threshold on 
+x
+x
+’s path
+changes between the 
+𝒟
+cal
+\mathcal{D}_{\text{cal}}
+ and the augmented computation — a descendant 
+τ
+c
+\tau_{c}
+
+(altering 
+x
+x
+’s residual membership 
+ρ
+v
+\rho_{v}
+) or the node threshold 
+τ
+v
+∗
+\tau_{v}^{*}
+ itself. Each is the
+largest grid point with 
+U
+⁡
+(
+⋅
+)
+≤
+α
+U(\cdot)\leq\alpha
+; adding one point moves every 
+U
+U
+ by 
+O
+⁡
+(
+1
+/
+n
+)
+O(1/n)
+, so under
+Assumption 
+1
+ the selected grid point, and the decision, are unchanged. The residual
+contribution is the margin event in which a threshold lies within 
+O
+⁡
+(
+1
+/
+n
+)
+O(1/n)
+ of 
+α
+\alpha
+ and one point
+moves it a grid step.
+∎
+
+We estimate 
+ε
+n
+\varepsilon_{n}
+ by jackknife (leave-one-out over calibration points, the sample analogue
+of the augmentation perturbation). Across our three models on 
+arc-challenge
+ (
+α
+=
+0.1
+\alpha=0.1
+)
+and 
+mmlu-pro
+ (
+α
+=
+0.3
+\alpha=0.3
+), a one-point perturbation changes the selected threshold in
+fewer than 
+6
+%
+6\%
+ of cases and flips a test decision with mean probability below 
+0.5
+%
+0.5\%
+ (
+95
+95
+th
+percentile below 
+1
+%
+1\%
+), shrinking with calibration size (mean of order 
+10
+−
+4
+10^{-4}
+ at 
+n
+≈
+2.4
+​
+k
+n\approx 2.4\text{k}
+); the rare large flips are exactly the predicted grid-step jumps at boundary thresholds. The conditional
+slack the lemma adds to 
+δ
+^
+\hat{\delta}
+ is 
+ε
+n
+/
+π
+v
+\varepsilon_{n}/\pi_{v}
+: negligible at nodes whose residual cell
+carries non-negligible mass, and correspondingly weaker at sparse nodes (small 
+π
+v
+\pi_{v}
+, such as
+Gemma’s leaf cells), consistent with the low participation there. It is therefore empirically
+negligible for the deployed procedure at the nodes that actually answer, while
+Proposition 
+1
+ (split) attains the same guarantee with 
+ε
+n
+=
+0
+\varepsilon_{n}=0
+
+unconditionally, at the participation cost of Remark 
+2
+.
+
+Remark 1
+ 
+(A cascade of guarantees)
+.
+
+The three results bracket precisely the three procedures in this paper, from strongest guarantee to
+most data-efficient: Proposition 
+1
+ (
+split
+) is unconditional but calibrates
+each level on a disjoint fold; Proposition 
+2
+ (in-sample with test-point
+augmentation) is exact but recomputes thresholds per test point; and Lemma 
+1
+ (plain
+in-sample) covers the deployed procedure of every experiment, exact up to the measured slack
+
+ε
+n
+\varepsilon_{n}
+. Two of the three subjects—split and plain in-sample—are procedures we run; the
+augmented procedure is the exact bridge between them.
+
+Corollary 2.1
+ 
+(Zero WGER)
+.
+
+Let the Worst-Group Excess Risk be 
+WGER
+=
+max
+v
+∈
+ℋ
+⁡
+max
+⁡
+(
+R
+v
+−
+α
+,
+0
+)
+\text{WGER}=\max_{v\in\mathcal{H}}\max(R_{v}-\alpha,0)
+.
+Under the event of Proposition 
+1
+ (split) or Proposition 
+2
+
+(augmented in-sample), which occurs with probability 
+1
+−
+δ
+1-\delta
+ — or of
+Lemma 
+1
+ (plain in-sample), with probability 
+1
+−
+δ
+−
+|
+ℋ
+|
+​
+ε
+n
+1-\delta-|\mathcal{H}|\varepsilon_{n}
+
+— 
+WGER
+=
+0
+\text{WGER}=0
+.
+
+Remark 2
+ 
+(The price of formal validity)
+.
+
+Proposition 
+1
+ holds for the 
+split
+ variant unconditionally;
+Proposition 
+2
+ makes the in-sample variant exact under test-point augmentation; and
+Lemma 
+1
+ covers the plain in-sample default up to the measured slack
+
+ε
+n
+\varepsilon_{n}
+.
+The two variants thus trade formal validity against statistical efficiency: splitting
+calibrates each level on 
+≈
+|
+𝒟
+cal
+|
+/
+L
+\approx|\mathcal{D}_{\text{cal}}|/L
+ examples and so answers fewer.
+We quantify this gap over 
+200
+200
+ paired calibration/test resamples (
+δ
+=
+0.05
+\delta=0.05
+); within each
+resample both variants are calibrated on the 
+same
+ data, so the participation cost is a
+within-resample paired difference, which is why its confidence intervals are tight.
+On 
+arc-challenge
+ at the paper’s canonical 
+α
+=
+0.1
+\alpha=0.1
+ (a global 
+→
+\to
+ difficulty
+hierarchy; the same three models as Section 
+5.2
+), splitting costs between 
+0.6
+0.6
+ pp
+(
+[
+−
+2.1
+,
+3.3
+]
+[-2.1,3.3]
+, indistinguishable from zero) and 
+5.5
+5.5
+ pp (
+[
+3.7
+,
+7.4
+]
+[3.7,7.4]
+) of participation
+depending on the model, while 
+both
+ variants keep every node’s empirical violation rate
+below 
+δ
+\delta
+.
+We do 
+not
+ detect a safety penalty for the in-sample default: a paired McNemar test on the
+node-violation indicators shows no significant difference after Holm correction across the three
+models (smallest adjusted 
+p
+=
+0.09
+p=0.09
+), and the sign of the difference is not even consistent
+across models.
+The honest reading is therefore not that the variants are 
+equivalent
+ — 
+200
+200
+ resamples
+cannot establish that — but that in the regimes we can measure, the in-sample default carries no
+
+detectable
+ safety cost, while splitting buys the 
+unconditional
+ guarantee of
+Proposition 
+1
+ for a few points of participation.
+
+A controlled synthetic study (heterogeneous groups, descendants answering the easy examples) maps
+how this cost varies: it is near-zero when scores separate well and the hierarchy is shallow
+(
+0.9
+0.9
+ pp at depth 
+2
+2
+) and grows with depth and weaker separation (up to 
+∼
+14
+\sim\!14
+ pp at
+depth 
+3
+3
+), with both variants holding 
+δ
+\delta
+ throughout.
+The real and synthetic numbers agree in order of magnitude in this cheap corner (shallow
+hierarchy, well-separated scores), which is what licenses reading the synthetic study as a map of
+the expensive regimes we cannot reach empirically.
+As a second, deliberately harder data point, on 
+mmlu-pro
+ these 
+4
+4
+B-class models are too
+weak for 
+α
+=
+0.1
+\alpha=0.1
+ to admit any non-trivial answering — a non-deployability regime in its
+own right — so only by relaxing to 
+α
+=
+0.3
+\alpha=0.3
+ can we measure the trade-off there
+(
+2.2
+2.2
+–
+4.9
+4.9
+ pp, again with no detected safety difference, McNemar 
+p
+≥
+0.45
+p\geq 0.45
+); this
+corroborates the result rather than anchoring it.
+
+We deploy the in-sample variant by default for its higher participation — it is covered by the
+stability lemma (Lemma 
+1
+), whose slack 
+ε
+n
+\varepsilon_{n}
+ we measure to be below 
+1
+%
+1\%
+,
+and as shown above it incurs no detectable safety cost — and provide the split variant as the
+unconditionally-guaranteed alternative (Proposition 
+1
+) whose price is the few points of
+participation measured above.
+
+Remark 3
+.
+
+The Bonferroni correction is conservative: it bounds the FWER from above.
+For 
+|
+ℋ
+|
+|\mathcal{H}|
+ nodes, the per-node budget 
+δ
+^
+=
+δ
+/
+|
+ℋ
+|
+\hat{\delta}=\delta/|\mathcal{H}|
+ may be
+unnecessarily small when nodes are positively correlated (which they are, since higher
+nodes contain all examples of lower nodes).
+More powerful procedures such as Holm-Bonferroni or hierarchical testing 
+(
+Yekutieli, 2008
+)
+
+could reduce the conservatism, but we use Bonferroni for its simplicity and transparency.
+We investigate the effect of removing the correction in Section 
+6.2
+.
+
+4 
+Experimental Setup
+
+4.1 
+Models and Datasets
+
+We evaluate on three publicly available instruction-tuned language models at the 4–8B
+parameter scale: 
+Qwen3-4B
+ 
+(
+Team, 2025b
+)
+, a dense model with strong reasoning
+capabilities; 
+Llama-3.1-8B-Instruct
+ 
+(
+Dubey et al., 2024
+)
+, a widely-used open-source
+baseline; and 
+Gemma-3-4B-IT
+ 
+(
+Team, 2025a
+)
+, a smaller model with competitive
+accuracy.
+All models are evaluated in 
+bf16
+ precision unless otherwise noted.
+
+We use two multiple-choice benchmarks.
+
+ARC Challenge
+ 
+(
+Clark et al., 2018
+)
+ consists of 1,172 science questions
+drawn from standardized tests, each with four answer choices.
+The 
+allenai/ai2_arc
+ distribution we load exposes no per-question subject or
+difficulty field, so we treat ARC as a single 
+science
+ domain. Consequently the
+domain level of the hierarchy is trivial for ARC, and the meaningful sub-grouping is by
+difficulty (defined below).
+
+MMLU-Pro
+ 
+(
+Wang et al., 2024
+)
+ is a harder variant of MMLU with ten answer
+choices per question, covering 57 academic subjects.
+For each model-dataset pair, we pool all available examples and split them 50/50 into
+calibration and test sets for bootstrap evaluation.
+
+4.2 
+Uncertainty Score and Threshold Grid
+
+Our primary uncertainty score is the 
+selected-option NLL
+.
+For a multiple-choice question with 
+K
+K
+ options, let 
+ℓ
+k
+\ell_{k}
+ be the model’s logit for
+option 
+k
+k
+ and 
+p
+k
+′
+=
+exp
+⁡
+(
+ℓ
+k
+)
+/
+∑
+j
+=
+1
+K
+exp
+⁡
+(
+ℓ
+j
+)
+p_{k}^{\prime}=\exp(\ell_{k})/\sum_{j=1}^{K}\exp(\ell_{j})
+ the probability
+normalized over the option set. The model selects 
+k
+^
+=
+arg
+⁡
+max
+k
+⁡
+p
+k
+′
+\hat{k}=\arg\max_{k}p_{k}^{\prime}
+, and we
+score the question by the negative log-probability of that selected option:
+
+s
+⁡
+(
+x
+)
+=
+−
+log
+⁡
+p
+k
+^
+′
+=
+−
+max
+k
+⁡
+log
+⁡
+p
+k
+′
+.
+s(x)=-\log p_{\hat{k}}^{\prime}=-\max_{k}\log p_{k}^{\prime}.
+
+(7)
+
+Intuitively, this score is low when the model concentrates probability mass on a single
+option (confident) and high when the selected option’s normalized probability is small,
+i.e. mass is spread diffusely across options (uncertain).
+Because the selected option is the 
+arg
+⁡
+max
+\arg\max
+, in this multiple-choice setting 
+s
+⁡
+(
+x
+)
+s(x)
+
+coincides exactly with the min-log-prob and sequence-NLL scores, which is why those
+rows are identical in Table 
+6
+.
+We study alternative scores in Section 
+6.3
+.
+
+The threshold grid 
+𝒯
+\mathcal{T}
+ consists of 100 evenly-spaced quantiles of the NLL
+scores in the calibration set.
+We set 
+α
+=
+0.10
+\alpha=0.10
+ (acceptable error rate) and 
+δ
+=
+0.05
+\delta=0.05
+ (confidence) in all
+experiments.
+
+4.3 
+Group Hierarchy
+
+We construct a two-level hierarchy above the global root:
+
+Domain nodes (level 2).
+
+We use the dataset’s provided domain metadata to partition examples into domain groups.
+MMLU-Pro has 57 subjects grouped into broader categories. ARC, as loaded, carries no
+subject metadata and collapses to a single 
+science
+ domain, so for ARC this level
+is degenerate and the hierarchy reduces to global
+→
+{}\rightarrow{}
+difficulty.
+A domain node is included in the hierarchy only if it contains at least 
+N
+min
+=
+30
+N_{\text{min}}=30
+ calibration examples.
+
+Difficulty nodes (level 3).
+
+Within each domain, we further partition examples into three difficulty bins (easy,
+medium, hard) based on NLL score percentiles: the 
+k
+k
+-th calibration example is
+assigned to hard if its NLL exceeds the 67th percentile, easy if it falls below the
+33rd percentile, and medium otherwise.
+Difficulty bins with fewer than 
+N
+min
+N_{\text{min}}
+ examples are pruned.
+
+Note on endogeneity.
+
+Because difficulty bins are derived from NLL percentiles—the same score used for
+thresholding—the “hard” bin by construction contains high-NLL examples, creating
+an alignment between group membership and calibrated threshold values.
+A cleaner grouping would use an exogenous difficulty notion independent of the deployed
+NLL score. The 
+allenai/ai2_arc
+ distribution we load does not expose human
+difficulty labels, so we construct an exogenous signal from a 
+reference model’s
+
+score (independent of the deployed threshold) and re-run the mixture-shift experiment
+under it in Section 
+5.3
+; the failure of global CRC persists, confirming the
+effect is structural rather than an artifact of the endogenous bins.
+
+The full hierarchy thus has at most 
+1
++
+|
+domains
+|
++
+|
+domains
+|
+×
+3
+1+|\text{domains}|+|\text{domains}|\times 3
+
+nodes, with pruning typically reducing this to 5–15 nodes depending on the dataset.
+
+4.4 
+Baselines
+
+We compare against four baselines:
+
+B0 (Always Answer)
+: the model answers every question; no threshold is applied.
+This achieves maximum participation but no risk control.
+
+B1 (Fixed Threshold)
+: a threshold is set at the 50th percentile of calibration
+scores without any statistical guarantee.
+
+B4 (Global CRC)
+: the standard CRC procedure applied once over the full
+calibration set, providing a marginal guarantee.
+
+B5 (Flat Groupwise CRC)
+: independent CRC applied to each domain group separately,
+without hierarchical structure and without Bonferroni correction across groups.
+
+4.5 
+Evaluation Protocol
+
+We use bootstrap resampling with 500 trials to estimate variance.
+In each trial, the calibration and test sets are independently resampled by random
+permutation of the full data pool (50% / 50% split).
+We report: (i) 
+risk mean
+ 
+±
+\pm
+ 
+std
+, the mean and standard deviation of
+the empirical error rate across bootstrap trials; (ii) 
+participation mean
+, the
+mean fraction of test examples that receive a prediction; (iii) 
+WGER
+, the
+worst-group excess risk; and (iv) 
+violation rate
+, the fraction of bootstrap
+trials in which the empirical risk exceeds 
+α
+=
+0.10
+\alpha=0.10
+.
+A method with violation rate 
+≤
+δ
+=
+0.05
+\leq\delta=0.05
+ satisfies the CRC guarantee empirically.
+Five hundred bootstrap trials provide good statistical resolution: by the rule of three,
+a true violation rate of up to 
+3
+/
+500
+≈
+0.6
+%
+3/500\approx 0.6\%
+ is compatible with an observed rate
+of zero at conventional confidence.
+Reported “0% violation rates” should therefore be interpreted as empirical upper bounds
+of approximately 0.6%, not as certified zeros. (An earlier version of this evaluation
+used 50 trials, for which the corresponding upper bound was 
+≈
+\approx
+6%; we re-ran all
+bootstrap experiments at 500 trials, and report only those numbers here.)
+
+5 
+Main Results
+
+5.1 
+IID Sanity Check (E1)
+
+We first verify that global CRC satisfies its marginal guarantee in the IID setting.
+Table 
+1
+ reports results for all models on ARC Challenge.
+
+Table 1
+: 
+IID results on ARC Challenge. 
+α
+=
+0.10
+\alpha{=}0.10
+, 
+δ
+=
+0.05
+\delta{=}0.05
+.
+Violation rate 
+≤
+0.05
+\leq 0.05
+ satisfies the CRC guarantee. Best method per model shown in
+
+bold
+. Identical rows are shaded identically.
+
+Model
+
+Method
+
+Risk
+
+Participation
+
+WGER
+
+Viol. rate
+
+Qwen3-4B
+
+B0 — Always answer
+
+0.126
+±
+0.013
+0.126_{\pm 0.013}
+
+1.000
+1.000
+
+0.026
+0.026
+
+0.980
+0.980
+
+B1 — Fixed threshold
+
+0.087
+±
+0.012
+0.087_{\pm 0.012}
+
+0.899
+0.899
+
+0.001
+0.001
+
+0.142
+0.142
+
+B4 — Global CRC
+
+0.070
+±
+0.021
+0.070_{\pm 0.021}
+
+0.849
+0.849
+
+0.001
+0.001
+
+0.110
+0.110
+
+B5 — Groupwise CRC
+
+0.070
+±
+0.021
+0.070_{\pm 0.021}
+
+0.849
+0.849
+
+0.001
+0.001
+
+0.110
+0.110
+
+Gemma-3-4B
+
+B0 — Always answer
+
+0.223
+±
+0.016
+0.223_{\pm 0.016}
+
+1.000
+1.000
+
+0.123
+0.123
+
+1.000
+1.000
+
+B1 — Fixed threshold
+
+0.188
+±
+0.016
+0.188_{\pm 0.016}
+
+0.896
+0.896
+
+0.088
+0.088
+
+1.000
+1.000
+
+B4 — Global CRC
+
+0.054
+±
+0.040
+0.054_{\pm 0.040}
+
+0.294
+0.294
+
+0.001
+0.001
+
+0.094
+0.094
+
+B5 — Groupwise CRC
+
+0.054
+±
+0.040
+0.054_{\pm 0.040}
+
+0.294
+0.294
+
+0.001
+0.001
+
+0.094
+0.094
+
+Llama-3.1-8B
+
+B0 — Always answer
+
+0.176
+±
+0.015
+0.176_{\pm 0.015}
+
+1.000
+1.000
+
+0.076
+0.076
+
+1.000
+1.000
+
+B1 — Fixed threshold
+
+0.136
+±
+0.014
+0.136_{\pm 0.014}
+
+0.897
+0.897
+
+0.036
+0.036
+
+0.998
+0.998
+
+B4 — Global CRC
+
+0.067
+±
+0.023
+0.067_{\pm 0.023}
+
+0.695
+0.695
+
+0.001
+0.001
+
+0.090
+0.090
+
+B5 — Groupwise CRC
+
+0.067
+±
+0.023
+0.067_{\pm 0.023}
+
+0.695
+0.695
+
+0.001
+0.001
+
+0.090
+0.090
+
+Several patterns emerge.
+First, global CRC (B4) successfully controls the marginal risk for all three models:
+mean risk is 0.054–0.070, well below 
+α
+=
+0.10
+\alpha=0.10
+.
+The violation rate for Qwen is 0.11, which exceeds 
+δ
+=
+0.05
+\delta=0.05
+ nominally; this
+persists at 500 bootstrap trials, so it is not a low-resolution artifact but a genuine
+finite-
+calibration
+-sample effect: with only 
+∼
+\sim
+586 calibration examples the
+Clopper–Pearson bound is loose, and about 11% of resamples fall slightly above the
+nominal level. This is expected behavior for CRC with small calibration sets, and it is
+a caveat on the baseline that propagates into all downstream comparisons.
+
+Second, and perhaps most surprisingly, 
+global CRC and flat groupwise CRC are
+identical
+ across all models.
+The rows for B4 and B5 are numerically indistinguishable.
+This is not a coincidence: in the IID setting, where the joint distribution of examples
+and group memberships is the same in calibration and test, the global threshold is
+already calibrated for every group.
+The flat groupwise procedure applies independent CRC to each group and thereby
+loses statistical power (smaller 
+n
+v
+n_{v}
+ per group, higher variance), ending up
+at the same threshold.
+
+This finding has an important implication: flat groupwise CRC does not add value in
+the IID case, and it provides no additional guarantees because it does not apply a
+simultaneous correction.
+Its advantage over global CRC should only emerge in settings with group heterogeneity
+or distributional shift—which is precisely what 
+HG-CRC
+ is designed to address.
+
+Third, we note that Gemma-3-4B has a substantially lower participation rate than the
+other two models (29.4% vs. 84.9% for Qwen and 69.5% for Llama).
+This is a structural property of the model on this dataset: Gemma assigns probability
+mass more diffusely over options, yielding high NLL scores even on questions it answers
+correctly.
+As a result, the CRC threshold is set conservatively, and many examples are abstained.
+This will remain a recurring observation throughout our experiments.
+
+5.2 
+Group Heterogeneity: Main Results (E2)
+
+Having established the IID baseline, we now evaluate 
+HG-CRC
+ in the setting for which
+it was designed: a dataset with genuine group heterogeneity. On ARC Challenge, which
+carries a single domain, this heterogeneity is across difficulty levels (the general
+multi-domain case is exercised on MMLU-Pro).
+Table 
+2
+ reports the full comparison.
+
+Table 2
+: 
+Group heterogeneity results on ARC Challenge. 
+HG-CRC
+ is shown in bold.
+ARC has a single domain, so the deployed hierarchy is global
+→
+{}\to{}
+difficulty (the
+domain node coincides with the global node).
+
+Model
+
+Method
+
+Risk
+
+Participation
+
+WGER
+
+Viol. rate
+
+Qwen3-4B
+
+B0 — Always answer
+
+0.126
+±
+0.013
+0.126_{\pm 0.013}
+
+1.000
+1.000
+
+0.026
+0.026
+
+0.980
+0.980
+
+B1 — Fixed threshold
+
+0.087
+±
+0.012
+0.087_{\pm 0.012}
+
+0.899
+0.899
+
+0.001
+0.001
+
+0.142
+0.142
+
+B4 — Global CRC
+
+0.070
+±
+0.021
+0.070_{\pm 0.021}
+
+0.849
+0.849
+
+0.001
+0.001
+
+0.110
+0.110
+
+B5 — Groupwise CRC
+
+0.070
+±
+0.021
+0.070_{\pm 0.021}
+
+0.849
+0.849
+
+0.001
+0.001
+
+0.110
+0.110
+
+HG-CRC
+ (ours)
+
+0.018
+±
+0.013
+\mathbf{0.018_{\pm 0.013}}
+
+0.478
+\mathbf{0.478}
+
+0.000
+\mathbf{0.000}
+
+0.000
+\mathbf{0.000}
+
+Gemma-3-4B
+
+B0 — Always answer
+
+0.223
+±
+0.016
+0.223_{\pm 0.016}
+
+1.000
+1.000
+
+0.123
+0.123
+
+1.000
+1.000
+
+B1 — Fixed threshold
+
+0.188
+±
+0.016
+0.188_{\pm 0.016}
+
+0.896
+0.896
+
+0.088
+0.088
+
+1.000
+1.000
+
+B4 — Global CRC
+
+0.054
+±
+0.040
+0.054_{\pm 0.040}
+
+0.294
+0.294
+
+0.001
+0.001
+
+0.094
+0.094
+
+B5 — Groupwise CRC
+
+0.054
+±
+0.040
+0.054_{\pm 0.040}
+
+0.294
+0.294
+
+0.001
+0.001
+
+0.094
+0.094
+
+HG-CRC
+ (ours)
+
+0.025
+±
+0.040
+\mathbf{0.025_{\pm 0.040}}
+
+0.084
+\mathbf{0.084}
+
+0.000
+\mathbf{0.000}
+
+0.030
+\mathbf{0.030}
+
+Llama-3.1-8B
+
+B0 — Always answer
+
+0.176
+±
+0.015
+0.176_{\pm 0.015}
+
+1.000
+1.000
+
+0.076
+0.076
+
+1.000
+1.000
+
+B1 — Fixed threshold
+
+0.136
+±
+0.014
+0.136_{\pm 0.014}
+
+0.897
+0.897
+
+0.036
+0.036
+
+0.998
+0.998
+
+B4 — Global CRC
+
+0.067
+±
+0.023
+0.067_{\pm 0.023}
+
+0.695
+0.695
+
+0.001
+0.001
+
+0.090
+0.090
+
+B5 — Groupwise CRC
+
+0.067
+±
+0.023
+0.067_{\pm 0.023}
+
+0.695
+0.695
+
+0.001
+0.001
+
+0.090
+0.090
+
+HG-CRC
+ (ours)
+
+0.020
+±
+0.012
+\mathbf{0.020_{\pm 0.012}}
+
+0.475
+\mathbf{0.475}
+
+0.000
+\mathbf{0.000}
+
+0.000
+\mathbf{0.000}
+
+A careful reader will notice that the Global CRC and Flat Groupwise CRC rows in
+Table 
+2
+ are numerically identical to the corresponding rows in Table 
+1
+.
+This is expected: both experiments draw from the same data pool with a random 50/50 split,
+so the IID partition introduces no systematic group imbalance.
+The 11% violation rate of Global CRC in E2 reflects the same finite-sample behavior
+documented in E1—not a group heterogeneity effect.
+What Table 
+2
+ isolates is instead the 
+simultaneous
+ guarantee.
+Global CRC satisfies its marginal guarantee most of the time, but provides no certificate
+that 
+every
+ group simultaneously meets the budget in the same trial.
+
+HG-CRC
+ provides exactly that simultaneous certificate.
+Its participation cost relative to global CRC—quantified below as a 22.0–37.1 pp
+reduction for the two primary pairs—comes mainly from the leaf-first residual
+calibration rather than the Bonferroni correction: the A4 ablation
+(Table 
+5
+) attributes 
+≈
+10.6
+{\approx}10.6
+ pp to the correction
+(
+0.584
+→
+0.478
+0.584\to 0.478
+), with the residual calibration accounting for the remainder
+(
+0.849
+→
+0.584
+0.849\to 0.584
+).
+The genuine failure mode of marginal guarantees—where group heterogeneity causes
+a single threshold to systematically over-serve one group at the expense of another—is
+demonstrated under controlled mixture shift in Section 
+5.3
+.
+
+HG-CRC
+ eliminates violations.
+
+For both Qwen3-4B and Llama-3.1-8B, 
+HG-CRC
+ achieves a 
+violation rate of
+exactly 0.000
+ across all 500 bootstrap trials.
+This is in stark contrast to global CRC, which violates in 9–11% of trials on the
+same data.
+For Gemma-3-4B, the violation rate drops from 0.094 to 0.030—also below the target
+
+δ
+=
+0.05
+\delta=0.05
+.
+
+HG-CRC
+ achieves WGER = 0.
+
+For Qwen and Llama, the worst-group excess risk is identically zero, meaning that in
+every bootstrap trial, 
+every
+ certified group meets the 
+α
+=
+0.10
+\alpha=0.10
+ budget.
+This is the practical meaning of simultaneous group certification: no group is
+sacrificed for the average.
+Gemma achieves WGER = 0.000 as well, with the caveat that its participation is so low
+(0.084) that the worst-group statistic is computed over very few answered examples.
+
+Participation cost is modest.
+
+The leaf-first policy is conservative: it applies the tightest threshold available,
+which necessarily abstains more than the global threshold.
+For Qwen, participation decreases from 0.849 to 0.478—a reduction of 37.1 percentage
+points.
+For Llama, it decreases from 0.695 to 0.475—a reduction of 22.0 percentage points.
+These costs are the price of group-conditional guarantees under residual calibration:
+each node is calibrated on the subpopulation it actually sees at deployment, which for
+parent nodes excludes examples already answered by certified descendants.
+This subpopulation tends to be harder on average, requiring more conservative thresholds.
+If all groups were identical, the hierarchical threshold would coincide with the global
+threshold and the cost would be zero.
+
+Risk is lower under 
+HG-CRC
+.
+
+Because 
+HG-CRC
+ abstains more aggressively on hard subgroups, the examples it does
+answer tend to be easier and lower-risk.
+Mean risk drops from 0.070 to 0.018 for Qwen (–74%) and from 0.067 to 0.020 for Llama
+(–70%).
+This is a secondary benefit: the method simultaneously achieves group-level guarantees
+and improves the overall quality of answers given.
+
+The case of Gemma.
+
+The low participation of 
+HG-CRC
+ for Gemma (0.084) merits discussion.
+Even at the global level, Gemma participates in only 29.4% of questions.
+The residual calibration further reduces participation: parent nodes are calibrated
+on examples not already answered by leaf nodes, a harder subpopulation, requiring
+more conservative thresholds.
+This is not a bug in the method—Gemma genuinely cannot certify most of its answers on
+ARC Challenge under 
+α
+=
+0.10
+\alpha=0.10
+—but it limits the practical utility of 
+HG-CRC
+
+for this model on this dataset.
+We discuss this limitation further in Section 
+8
+.
+
+5.3 
+Why Marginal Guarantees Fail: Mixture Shift (E3)
+
+The results of Section 
+5.2
+ demonstrate that 
+HG-CRC
+ provides stronger
+per-group guarantees than global CRC.
+But one might ask: is this difference practically relevant?
+If real test distributions are close to the calibration distribution, global CRC may
+suffice.
+The mixture shift experiment directly tests this assumption by introducing a controlled
+mismatch between calibration and test group compositions.
+
+Setup.
+
+We construct a calibration set with equal group weights (1/3 each for easy, medium, hard)
+and a test set with a shifted mixture: hard examples are over-represented
+(
+w
+hard
+=
+0.50
+w_{\text{hard}}=0.50
+, 
+w
+med
+=
+0.33
+w_{\text{med}}=0.33
+, 
+w
+easy
+=
+0.17
+w_{\text{easy}}=0.17
+).
+This simulates a common real-world scenario: the deployment distribution shifts toward
+harder inputs over time, for example as easier questions are resolved and harder ones
+accumulate.
+We compare the violation rate of global CRC versus groupwise CRC under this shift.
+
+Table 3
+: 
+Mixture shift results on ARC Challenge. Calibration mixture: equal weights
+(1/3 each). Test mixture: hard over-represented (0.50/0.33/0.17).
+Groupwise CRC controls per-group risk for Qwen and Llama; global CRC fails for all three.
+For Gemma, groupwise also exceeds 
+δ
+=
+0.05
+\delta=0.05
+ (0.11), reflecting its poorly calibrated
+scores rather than a failure of the per-group principle.
+
+Model
+
+Global risk
+
+Global viol.
+
+Groupwise risk
+
+Groupwise viol.
+
+Qwen3-4B
+
+0.099
+±
+0.028
+0.099_{\pm 0.028}
+
+0.47
+\mathbf{0.47}
+
+0.034
+±
+0.019
+0.034_{\pm 0.019}
+
+0.00
+\mathbf{0.00}
+
+Llama-3.1-8B
+
+0.086
+±
+0.032
+0.086_{\pm 0.032}
+
+0.32
+0.32
+
+0.032
+±
+0.021
+0.032_{\pm 0.021}
+
+0.00
+0.00
+
+Gemma-3-4B
+
+0.051
+±
+0.044
+0.051_{\pm 0.044}
+
+0.15
+0.15
+
+0.047
+±
+0.039
+0.047_{\pm 0.039}
+
+0.11
+0.11
+
+The results, shown in Table 
+3
+ and Figure 
+1
+, are striking.
+Global CRC violates the risk budget in 
+47%
+ of bootstrap trials for Qwen and
+
+32%
+ for Llama.
+These are not marginal failures: the mean risk under global CRC sits right at the budget
+(0.099 for Qwen, essentially 
+α
+=
+0.10
+\alpha=0.10
+) and exceeds it in nearly half of trials on
+the shifted test distribution.
+By contrast, groupwise CRC (which uses separate thresholds per difficulty group) achieves
+a violation rate of 0.00 for Qwen and Llama; for Gemma it is 0.11, lower than global’s
+0.15 but still above 
+δ
+=
+0.05
+\delta=0.05
+, because Gemma’s scores rank examples too poorly for
+any thresholding scheme to certify reliably under shift.
+
+This experiment reveals the mechanism of failure.
+Global CRC calibrates a single threshold 
+τ
+∗
+\tau^{*}
+ such that the 
+average
+ error
+rate over the calibration mixture (1/3 easy, 1/3 medium, 1/3 hard) is at most 
+α
+\alpha
+.
+On easy examples, the model is accurate and can answer aggressively; on hard examples,
+it must abstain more.
+But 
+τ
+∗
+\tau^{*}
+ is a compromise: it is too permissive for hard examples (causing violations)
+and too conservative for easy examples (causing unnecessary abstentions).
+When the test distribution shifts toward hard examples, the compromise threshold
+systematically under-serves that group.
+
+Groupwise CRC avoids this by estimating a separate threshold for each difficulty group,
+reflecting each group’s true error distribution.
+Hard examples get a conservative threshold; easy examples get an aggressive one.
+The result is that each group’s risk is controlled independently of the others, and the
+global risk under any test mixture is bounded.
+
+This experiment provides the core empirical motivation for 
+HG-CRC
+: group-specific
+thresholds are necessary, and the hierarchical structure allows them to be estimated
+at multiple levels of granularity.
+
+What 
+HG-CRC
+ adds over flat groupwise CRC.
+
+It is important to note that the groupwise CRC used here is equivalent to Baseline B5:
+separate thresholds per difficulty group, calibrated independently, without hierarchical
+fallback or Bonferroni correction.
+B5 already resolves the 47% violation because per-group thresholds capture the
+heterogeneous error distributions.
+What B5 does 
+not
+ provide is a 
+simultaneous
+ guarantee: running 
+K
+K
+
+independent tests each at level 
+δ
+\delta
+ yields a family-wise error rate of approximately
+
+K
+​
+δ
+K\delta
+ under independence, not 
+δ
+\delta
+.
+
+HG-CRC
+ extends B5 with two structural additions: (1) the Bonferroni correction, which
+restores the simultaneous guarantee at level 
+δ
+\delta
+ (confirmed by the ablation in
+Section 
+6.2
+); and (2) the hierarchical structure with leaf-first fallback, which
+handles groups too small to certify directly by falling back to a coarser certified
+ancestor rather than abstaining all group members.
+The value of 
+HG-CRC
+ over B5 is therefore the formal simultaneous validity and graceful
+degradation for sparse groups—not the per-group thresholding idea itself, which B5
+already implements.
+
+Figure 1
+: 
+Mixture shift violation rates (ARC Challenge). Global CRC (blue) violates the
+risk budget in 15–47% of trials. Groupwise CRC (orange) controls per-group risk.
+The dashed line marks 
+α
+=
+0.10
+\alpha=0.10
+.
+
+Is the effect structural or an endogeneity artifact?
+
+The difficulty bins above are defined by percentiles of the deployed NLL score, so
+“shift toward hard” coincides with “shift toward high deployed-NLL,” which could
+mechanically break an NLL threshold by construction. To test whether the failure is an
+artifact of this endogeneity, we redefine difficulty using an 
+exogenous
+ signal: a
+
+reference
+ model’s per-example score (joined by 
+example_id
+), so that
+group membership is no longer a function of the deployed model’s threshold. We then
+repeat the mixture shift. Table 
+4
+ shows that the effect persists:
+under an exogenous difficulty shift, global CRC still violates in 31–39% of trials
+while groupwise CRC stays at or near the budget. Endogeneity does inflate the
+effect somewhat for Qwen (47% 
+→
+\to
+ 31%), but for Llama and Gemma the exogenous
+violation rate is as high or higher. We therefore conclude that the mixture-shift
+failure of marginal guarantees is 
+structural
+, not an artifact of how difficulty
+groups are constructed.
+
+Table 4
+: 
+Endogenous vs. exogenous difficulty under mixture shift (ARC Challenge). In the
+exogenous rows, difficulty is defined by a different model’s score (in parentheses),
+independent of the deployed threshold. Global CRC fails under shift in both cases.
+
+Model (deployed)
+
+Difficulty source
+
+Global viol.
+
+Groupwise viol.
+
+Qwen3-4B
+
+endogenous (NLL)
+
+0.47
+0.47
+
+0.00
+0.00
+
+exogenous (Llama)
+
+0.31
+0.31
+
+0.02
+0.02
+
+Llama-3.1-8B
+
+endogenous (NLL)
+
+0.32
+0.32
+
+0.00
+0.00
+
+exogenous (Qwen)
+
+0.36
+0.36
+
+0.02
+0.02
+
+Gemma-3-4B
+
+endogenous (NLL)
+
+0.15
+0.15
+
+0.11
+0.11
+
+exogenous (Qwen)
+
+0.39
+0.39
+
+0.07
+0.07
+
+6 
+Ablation Studies
+
+6.1 
+Effect of Hierarchy Depth (A1)
+
+How much does each level of the hierarchy contribute?
+An important caveat governs how to read this ablation on ARC Challenge: the dataset
+carries a single domain label (“science”), so ARC exposes no real domain level, and
+its deployed hierarchy is global
+→
+{}\to{}
+difficulty (two levels). We nonetheless report
+an intermediate 
+domain
+ row, but it does not introduce genuine domain structure:
+the domain node coincides with the global node, so this row isolates the effect of the
+
+δ
+/
+2
+\delta/2
+ Bonferroni tightening on a redundant node rather than any subject-matter
+grouping. The three configurations are therefore: (i) 
+global only
+, equivalent to
+standard CRC; (ii) 
+domain
+, which adds the (redundant) single-domain node; and
+(iii) 
+domain+difficulty
+, the deployed two-level global
+→
+{}\to{}
+difficulty
+hierarchy. The domain level is exercised as a genuine grouping only on MMLU-Pro, which
+has 57 real subjects (Appendix 
+A
+), with the caveat that participation there
+is near zero.
+
+Table 5
+: 
+Ablation of hierarchy depth (ARC Challenge, Qwen3-4B) and Bonferroni
+correction. ARC Challenge has a single domain (“science”), so its hierarchy is
+global
+→
+{}\to{}
+difficulty; the “Domain” depth row therefore adds a node that coincides
+with the global node and isolates the effect of the 
+δ
+/
+2
+\delta/2
+ Bonferroni tightening
+alone. The correction (A4) rows compare Bonferroni against no correction over the full
+five-node hierarchy (global 
++
+{}+{}
+ domain 
++
+{}+{}
+ three difficulty leaves). All other
+hyperparameters fixed.
+
+Ablation
+
+Variant
+
+Risk
+
+Participation
+
+WGER
+
+Viol. rate
+
+Depth (A1)
+
+Global only
+
+0.070
+±
+0.021
+0.070_{\pm 0.021}
+
+0.849
+0.849
+
+0.001
+0.001
+
+0.110
+0.110
+
+Domain
+
+0.065
+±
+0.021
+0.065_{\pm 0.021}
+
+0.830
+0.830
+
+0.001
+0.001
+
+0.054
+0.054
+
+Domain+difficulty
+
+0.018
+±
+0.013
+0.018_{\pm 0.013}
+
+0.478
+0.478
+
+0.000
+0.000
+
+0.000
+\mathbf{0.000}
+
+Correction (A4)
+
+Bonferroni
+
+0.018
+±
+0.013
+0.018_{\pm 0.013}
+
+0.478
+0.478
+
+0.000
+0.000
+
+0.000
+0.000
+
+None
+
+0.026
+±
+0.014
+0.026_{\pm 0.014}
+
+0.584
+0.584
+
+0.000
+0.000
+
+0.000
+0.000
+
+Table 
+5
+ (top) shows the progression.
+Global-only CRC violates in 11.0% of trials.
+The intermediate 
+domain
+ row reduces violations to 5.4%, but on ARC this is not
+the effect of a domain grouping: the single-domain node coincides with the global node,
+so the only change is that its threshold is calibrated at 
+δ
+^
+=
+δ
+/
+2
+\hat{\delta}=\delta/2
+ instead
+of 
+δ
+\delta
+. The tighter confidence level alone accounts for the drop, and at 500 trials
+this configuration still sits marginally above 
+δ
+=
+0.05
+\delta=0.05
+ (0.054), so it does not
+certify the guarantee.
+Adding the difficulty level brings violations to exactly 0.0%—on ARC it is the
+difficulty level, not any domain structure, that clears the budget. This makes the ARC
+hierarchy a genuine two-level global
+→
+{}\to{}
+difficulty structure whose load-bearing
+grouping is the difficulty binning. We note that these bins are defined by percentiles of
+the deployed NLL score, and Section 
+5.3
+ examines directly (via an exogenous
+difficulty signal) whether this endogeneity is what drives the effect; it is not.
+
+The participation cost falls from 0.849 (global) to 0.478 (global
++
+{}+{}
+difficulty).
+The drop at the difficulty level reflects the residual calibration: parent
+nodes are calibrated only on examples not already answered by certified leaf nodes,
+which are systematically harder, requiring more conservative thresholds.
+This is a reasonable exchange: the method eliminates all violations and achieves WGER = 0
+with a theoretically sound guarantee that aligns calibration and deployment populations.
+
+6.2 
+Necessity of Bonferroni Correction (A4)
+
+A natural question is whether the Bonferroni correction is necessary, or whether
+the hierarchy alone suffices.
+Table 
+5
+ (bottom) compares calibration with and without the correction
+over the full ARC hierarchy (global 
++
+{}+{}
+ domain 
++
+{}+{}
+ three difficulty leaves,
+
+|
+ℋ
+|
+=
+5
+|\mathcal{H}|=5
+).
+
+The empirical answer on ARC is that the correction is 
+not
+ needed to hold the
+budget: both the corrected (
+δ
+^
+=
+δ
+/
+5
+\hat{\delta}=\delta/5
+) and the uncorrected (
+δ
+\delta
+ per
+node) variants achieve a 
+0.0
+%
+0.0\%
+ violation rate and WGER
+=
+0
+{}=0
+ across all 500 trials.
+The two differ only in conservatism—Bonferroni answers less (participation 
+0.478
+0.478
+
+vs. 
+0.584
+0.584
+) and runs at lower realized risk (
+0.018
+0.018
+ vs. 
+0.026
+0.026
+). With only five
+nodes and well-separated NLL scores, the uncorrected per-node calibration is already
+conservative enough that the multiplicity it ignores does not materialize.
+(Our earlier report of a large “2%-to-16%” or “5.4%-to-11%” gap was an artifact
+of a degenerate ablation that corrected 
+δ
+\delta
+ over a single node; over the real
+five-node hierarchy the empirical gap closes.)
+
+This does not make the correction dispensable—its role is theoretical, and it scales
+with 
+|
+ℋ
+|
+|\mathcal{H}|
+. Without it, each node is calibrated at the full level 
+δ
+\delta
+, so the
+family-wise error rate across 
+|
+ℋ
+|
+|\mathcal{H}|
+ nodes may reach 
+|
+ℋ
+|
+⋅
+δ
+|\mathcal{H}|\cdot\delta
+; the
+correction is what makes the 
+simultaneous
+ claim of
+Propositions 
+1
+ and 
+2
+ valid, independent of any empirical
+run. On ARC (
+|
+ℋ
+|
+=
+5
+|\mathcal{H}|=5
+) that theoretical bound leaves ample slack, so removing the
+correction happens to remain safe. When many nodes are tested the effect becomes visible:
+on MMLU-Pro (57 subjects), removing the correction raises the violation rate from
+
+0.6
+%
+0.6\%
+ to 
+14.0
+%
+14.0\%
+—though this is in a regime where the model answers almost nothing
+(participation 
+≈
+0.001
+{\approx}0.001
+–
+0.018
+0.018
+), so the inflation certifies the theory rather
+than a deployable operating point.
+
+The honest summary is therefore: the Bonferroni correction is 
+required for the
+theoretical simultaneous guarantee
+ at any 
+|
+ℋ
+|
+|\mathcal{H}|
+, while its 
+empirical
+ cost and
+benefit are an 
+|
+ℋ
+|
+|\mathcal{H}|
+-dependent participation trade-off—negligible on ARC’s shallow
+hierarchy and pronounced only when many nodes are corrected at once.
+
+6.3 
+Uncertainty Score Comparison (A5)
+
+Table 6
+: 
+Uncertainty score comparison on ARC Challenge (Qwen3-4B). NLL-based scores
+are largely equivalent; probe yields negligible participation.
+
+Score
+
+Risk
+
+Participation
+
+Viol. rate
+
+Selected-option NLL (default)
+
+0.070
+0.070
+
+0.849
+0.849
+
+0.110
+0.110
+
+Min log-prob
+
+0.070
+0.070
+
+0.849
+0.849
+
+0.110
+0.110
+
+MC margin
+
+0.070
+0.070
+
+0.841
+0.841
+
+0.104
+0.104
+
+Token entropy
+
+0.071
+0.071
+
+0.850
+0.850
+
+0.100
+0.100
+
+Sequence NLL
+
+0.070
+0.070
+
+0.849
+0.849
+
+0.110
+0.110
+
+Meta-learner
+
+0.070
+0.070
+
+0.772
+0.772
+
+0.112
+0.112
+
+Linear probe
+
+0.013
+0.013
+
+0.050
+0.050
+
+0.100
+0.100
+
+Table 
+6
+ shows that the NLL-based scores yield essentially the same
+participation and violation rates. Three of them—selected-option NLL, min log-prob,
+and sequence NLL—are in fact 
+identical by construction
+ in this multiple-choice
+setting (all equal 
+−
+max
+k
+⁡
+log
+⁡
+p
+k
+′
+-\max_{k}\log p_{k}^{\prime}
+), so their matching rows are not independent
+evidence; MC margin is a genuinely distinct score that nonetheless performs comparably.
+Token entropy performs comparably but with slightly higher variance.
+The meta-learner, which combines multiple scores through a trained regressor, loses
+participation (0.772 vs. 0.849) without a corresponding reduction in violations—a
+worse trade-off.
+The linear probe classifier, trained to predict correctness, performs poorly: it
+achieves only 5.0% participation because its confidence estimates are poorly calibrated
+for this thresholding task.
+
+These results suggest that 
+the choice of uncertainty score is not a critical
+design decision
+ for CRC-based selective prediction: any NLL-based score that ranks
+examples by confidence produces similar results.
+We use the selected-option NLL as the default throughout, as it requires no additional
+computation beyond the forward pass.
+
+7 
+Robustness Analysis
+
+7.1 
+Domain Shift (E4)
+
+We evaluate the ability of a threshold calibrated on one dataset to transfer to a
+different dataset.
+We consider two domain-shift pairs: MMLU-Pro 
+→
+\to
+ ARC Challenge (both multiple-choice)
+and NQ Open 
+→
+\to
+ TriviaQA (both open-domain QA).
+For each pair, we study four strategies: (i) 
+source-only
+, which uses only the
+source-domain calibration; (ii) 
+target-only
+, which uses 
+n
+target
+n_{\text{target}}
+ labeled
+examples from the target domain; (iii) 
+weighted
+, which re-weights source examples
+by estimated density ratio; and (iv) 
+combined
+, which pools source and target
+calibration data.
+
+Table 7
+: 
+MMLU-Pro 
+→
+\to
+ ARC participation by 
+n
+target
+n_{\text{target}}
+ (Llama-3.1-8B-Instruct).
+Source-only transfers partially; target-only scales from 0 to 71%.
+
+Strategy
+
+n
+=
+0
+n{=}0
+
+n
+=
+25
+n{=}25
+
+n
+=
+50
+n{=}50
+
+n
+=
+100
+n{=}100
+
+n
+=
+250
+n{=}250
+
+n
+=
+500
+n{=}500
+
+Source only
+
+0.288
+0.288
+
+0.288
+0.288
+
+0.287
+0.287
+
+0.287
+0.287
+
+0.287
+0.287
+
+0.288
+0.288
+
+Weighted
+
+0.378
+0.378
+
+0.378
+0.378
+
+0.377
+0.377
+
+0.377
+0.377
+
+0.377
+0.377
+
+0.377
+0.377
+
+Target only
+
+0.000
+0.000
+
+0.000
+0.000
+
+0.277
+0.277
+
+0.559
+0.559
+
+0.682
+0.682
+
+0.704
+0.704
+
+Combined
+
+0.288
+0.288
+
+0.327
+0.327
+
+0.337
+0.337
+
+0.358
+0.358
+
+0.386
+0.386
+
+0.417
+0.417
+
+Table 
+7
+ shows results for Llama on the MMLU 
+→
+\to
+ ARC pair.
+Source-only transfer achieves 28.8% participation, which is lower than ARC IID (69.5%)
+but non-negligible—MMLU and ARC are both multiple-choice reasoning tasks, so the score
+distributions are partially compatible.
+For Qwen and Gemma, source-only participation is zero: the MMLU threshold is too
+conservative to certify any ARC example, suggesting a larger distributional shift in
+score space for these models.
+
+The target-only strategy shows a clear sample-efficiency curve: 0% participation with
+fewer than 50 target examples, 27.7% with 50, and reaching 70.4% with 500—close to
+the IID level.
+Fewer than 50 examples provide insufficient statistical power for the CP bound: with
+
+n
+target
+=
+25
+n_{\text{target}}=25
+, even the zero-error threshold cannot be certified at 
+α
+=
+0.10
+\alpha=0.10
+ with 
+δ
+=
+0.05
+\delta=0.05
+.
+This minimum sample requirement is a practical constraint: CRC-based methods cannot be
+deployed in zero-shot domain transfer scenarios.
+
+The combined strategy improves over source-only for Llama (41.7% with 
+n
+=
+500
+n=500
+) by
+incorporating target data, but it does not outperform target-only at equal 
+n
+n
+.
+This suggests that the source distribution provides useful information about the general
+behavior of the uncertainty score, but target-specific examples are necessary for
+domain-adapted certification.
+
+The NQ 
+→
+\to
+ TriviaQA transfer shows zero participation under all strategies and all
+
+n
+target
+n_{\text{target}}
+, indicating that open-domain QA tasks are structurally incompatible
+for threshold transfer: the score distributions and error rates differ too substantially
+across open-domain datasets for source calibration to be useful.
+
+7.2 
+Prompt Shift (E5)
+
+Prompt engineering is a common practice in LLM deployment, but changes in prompt
+formatting alter the model’s probability distribution over answers, thereby invalidating
+a previously calibrated threshold.
+We study three prompt templates: 
+default
+ (standard few-shot), 
+reasoning
+
+(chain-of-thought prompt with explicit reasoning steps), and 
+formal
+ (formal
+academic phrasing).
+For each, we measure the risk and participation of the transferred threshold (calibrated
+on default examples) and the recalibrated threshold (calibrated on examples from the new
+template).
+
+Table 8
+: 
+Prompt shift results (ARC Challenge, Qwen3-4B). Transferred threshold (from
+default template) vs. recalibrated threshold (using examples from the new template).
+
+Template
+
+Risk (transfer)
+
+Risk (recalib)
+
+Part (transfer)
+
+Part (recalib)
+
+Default
+
+0.073
+0.073
+
+0.073
+0.073
+
+0.869
+0.869
+
+0.869
+0.869
+
+Reasoning
+
+0.203
+\mathbf{0.203}
+
+0.067
+0.067
+
+0.674
+0.674
+
+0.360
+0.360
+
+Formal
+
+0.078
+0.078
+
+0.078
+0.078
+
+0.900
+0.900
+
+0.900
+0.900
+
+The results reveal a template-dependent pattern.
+The 
+formal
+ template produces a distribution close to the default: transfer risk
+is 0.078, only marginally above the default level, and recalibration has no effect.
+The reasoning template, by contrast, induces a severe shift: the transferred threshold
+yields a risk of 0.203—more than twice the budget 
+α
+=
+0.10
+\alpha=0.10
+.
+This is because reasoning-prompted outputs have a higher entropy: the model distributes
+probability over multiple reasoning steps before committing to an answer, yielding
+higher NLL scores even on correctly-answered questions.
+The threshold from the default calibration, which was chosen for lower-entropy default
+outputs, is too aggressive for reasoning outputs: it answers many questions that the
+reasoning model is actually uncertain about, leading to high risk.
+
+Recalibration immediately restores the guarantee: a threshold calibrated on reasoning
+examples achieves risk of 0.067 < 0.10.
+However, it comes at a significant participation cost (0.360 vs. 0.674 under transfer),
+reflecting the genuinely higher entropy of reasoning-prompted outputs.
+The message is clear: 
+prompt changes require recalibration
+.
+The good news is that recalibration is cheap—a few hundred labeled examples from the
+new template suffice—and the guarantee is restored without any retraining.
+
+7.3 
+Label Noise Robustness (E7)
+
+Real-world labels are noisy: human annotators make mistakes, automatic evaluation
+pipelines occasionally mis-grade, and ground-truth answers may be ambiguous.
+We study the sensitivity of 
+HG-CRC
+ to label noise by injecting random label flips
+at rate 
+η
+∈
+{
+0
+,
+0.01
+,
+0.05
+,
+0.10
+}
+\eta\in\{0,0.01,0.05,0.10\}
+ into the calibration labels.
+
+Table 9
+: 
+Label noise robustness (ARC Challenge, Qwen3-4B). As 
+η
+\eta
+ increases, the
+method becomes more conservative (lower participation) rather than violating (higher risk).
+
+η
+\eta
+
+Risk
+
+Participation
+
+Violation rate
+
+0.00
+0.00
+
+0.070
+±
+0.021
+0.070_{\pm 0.021}
+
+0.849
+±
+0.041
+0.849_{\pm 0.041}
+
+0.11
+0.11
+
+0.01
+0.01
+
+0.065
+±
+0.021
+0.065_{\pm 0.021}
+
+0.830
+±
+0.045
+0.830_{\pm 0.045}
+
+0.06
+0.06
+
+0.05
+0.05
+
+0.028
+±
+0.019
+0.028_{\pm 0.019}
+
+0.566
+±
+0.197
+0.566_{\pm 0.197}
+
+0.00
+0.00
+
+0.10
+0.10
+
+0.002
+±
+0.006
+0.002_{\pm 0.006}
+
+0.085
+±
+0.174
+0.085_{\pm 0.174}
+
+0.00
+0.00
+
+The results, shown in Table 
+9
+ and Figure 
+2
+, reveal a highly
+desirable property: 
+label noise causes the method to become more conservative,
+not less safe
+.
+As 
+η
+\eta
+ increases from 0 to 0.10, participation drops from 0.849 to 0.085, while
+violations drop from 0.11 to 0.00.
+The mechanism is straightforward: noisy labels artificially inflate the empirical error
+rate 
+k
+v
+​
+(
+τ
+)
+/
+n
+v
+​
+(
+τ
+)
+k_{v}(\tau)/n_{v}(\tau)
+, which tightens the CP upper bound.
+To remain certified, the threshold must be more conservative, abstaining on more examples.
+
+At 
+η
+=
+0.01
+\eta=0.01
+, the effect is mild: participation drops by only 1.9 pp, and violations
+are already nearly halved (0.06).
+At 
+η
+=
+0.05
+\eta=0.05
+, the system abstains on nearly half of all examples—a significant
+participation loss, but one that reflects genuine uncertainty about label quality.
+At 
+η
+=
+0.10
+\eta=0.10
+, the system becomes nearly non-functional (8.5% participation), but it
+never violates the risk budget.
+
+This graceful degradation is a valuable property for high-stakes deployments where label
+quality cannot be guaranteed.
+A system that fails loudly (by abstaining excessively) is preferable to one that fails
+silently (by answering incorrectly with high confidence).
+The behavior here is the former.
+
+Figure 2
+: 
+Label noise robustness (ARC Challenge). Risk (solid lines, left axis) and
+participation (dashed lines, right axis) as a function of noise rate 
+η
+\eta
+ for three
+models. Noise causes conservative abstention, not risk violation.
+
+7.4 
+Quantization Robustness (E8)
+
+Model quantization is a standard technique for reducing inference cost in production
+deployments.
+Quantizing weights from 16-bit floating point (bf16) to 8-bit integer (int8) or 4-bit
+integer (int4) reduces memory by 2
+×
+\times
+ and 4
+×
+\times
+ respectively, with a typically
+small accuracy penalty.
+However, quantization also changes the model’s probability distributions, which may
+affect the uncertainty score distribution and thereby invalidate a calibration
+performed at full precision.
+
+Table 10
+: 
+Quantization robustness (ARC Challenge). Accuracy decreases modestly; risk
+stays below 
+α
+=
+0.10
+\alpha{=}0.10
+ at all precision levels.
+
+Model
+
+Precision
+
+Accuracy
+
+Participation
+
+Risk
+
+Viol. rate
+
+Qwen3-4B
+
+bf16
+
+0.874
+0.874
+
+0.849
+0.849
+
+0.070
+0.070
+
+0.11
+0.11
+
+int8
+
+0.863
+0.863
+
+0.813
+0.813
+
+0.070
+0.070
+
+0.08
+0.08
+
+int4
+
+0.846
+0.846
+
+0.756
+0.756
+
+0.069
+0.069
+
+0.09
+0.09
+
+Gemma-3-4B
+
+bf16
+
+0.777
+0.777
+
+0.294
+0.294
+
+0.054
+0.054
+
+0.09
+0.09
+
+int8
+
+0.760
+0.760
+
+0.207
+0.207
+
+0.045
+0.045
+
+0.11
+0.11
+
+int4
+
+0.741
+0.741
+
+0.058
+0.058
+
+0.025
+0.025
+
+0.15
+0.15
+
+Llama-3.1-8B
+
+bf16
+
+0.824
+0.824
+
+0.695
+0.695
+
+0.067
+0.067
+
+0.09
+0.09
+
+int8
+
+0.818
+0.818
+
+0.702
+0.702
+
+0.068
+0.068
+
+0.11
+0.11
+
+int4
+
+0.793
+0.793
+
+0.618
+0.618
+
+0.065
+0.065
+
+0.08
+0.08
+
+Table 
+10
+ and Figure 
+3
+ show the results.
+Accuracy decreases modestly with quantization: Qwen loses 2.8 pp from bf16 to int4,
+Llama loses 3.1 pp, and Gemma loses 3.7 pp.
+These are typical quantization penalties.
+
+The key finding is that 
+risk remains below 
+α
+=
+0.10
+\alpha=0.10
+ at all precision
+levels for all models
+.
+This is because CRC calibration is performed at inference time at the same precision
+used for deployment: if the deployment model is quantized, the calibration should also
+use the quantized model.
+The calibration automatically adapts to the score distribution of the quantized model.
+
+Participation is more sensitive to quantization.
+For Gemma, participation drops from 0.294 (bf16) to 0.058 (int4)—an 80% reduction.
+This reflects the fact that int4 quantization increases score uncertainty for Gemma,
+pushing more examples above the certification threshold.
+For Qwen and Llama, the participation drop is smaller (9.3 pp and 7.7 pp from bf16 to
+int4 respectively).
+
+At our earlier 50-trial resolution, Llama int8 appeared anomalous, with a violation rate
+of 0.24 against 0.08 (bf16) and 0.06 (int4). This anomaly does 
+not
+ survive at 500
+trials: the Llama violation rates are 0.09 (bf16), 0.11 (int8), and 0.08 (int4), i.e. flat and within sampling noise of one another. The apparent non-monotonicity was a
+small-sample artifact of the 50-trial bootstrap rather than a genuine effect of 8-bit
+quantization, which is a further illustration of why the higher-resolution evaluation
+matters. Across all models and precisions, risk stays below 
+α
+\alpha
+ and violation
+rates remain in the same finite-calibration-sample regime as the bf16 baseline.
+
+Figure 3
+: 
+Quantization robustness (ARC Challenge). Accuracy (left), participation
+(center), and risk (right) for all three models at bf16, int8, and int4 precision.
+Risk is controlled at all precision levels; participation is most affected for Gemma.
+
+7.5 
+Difficulty Shift (E6)
+
+The difficulty shift experiment tests a specific covariate shift: calibration and test
+sets have different difficulty compositions.
+We consider two directions: 
+cal-easy/test-hard
+, where calibration uses only
+easy examples and the test set contains only hard examples; and
+
+cal-hard/test-easy
+, the reverse.
+
+In the 
+cal-easy/test-hard
+ direction, both transfer and IID calibration yield
+0% participation.
+This is a fundamental limitation: hard examples have an intrinsic error rate above
+
+α
+=
+0.10
+\alpha=0.10
+ for these models, meaning that no threshold can simultaneously certify
+them and maintain risk control.
+The method correctly abstains on all hard examples rather than certifying them under
+false pretenses.
+
+In the 
+cal-hard/test-easy
+ direction, transfer calibration also yields 0%
+participation—but for a different reason.
+The threshold calibrated on hard examples is excessively conservative: hard examples
+require a very low NLL score to be certifiable, and that same threshold abstains on
+virtually all easy examples as well.
+IID calibration on easy examples, by contrast, achieves 100% participation with a
+mean risk of 0.008—well below budget.
+This illustrates the direction-dependence of threshold transfer under difficulty shift:
+a pessimistic calibration is safe but useless; an optimistic calibration is useful but
+unsafe; correct calibration requires examples from the target difficulty distribution.
+
+We caution that part of this clean behavior is again endogenous: when easy/hard are
+defined by the deployed NLL, the easy-calibrated threshold mechanically abstains on all
+high-NLL (hard) examples, so the easy
+→
+\to
+hard transfer risk is 
+0.000
+0.000
+ almost by
+construction. Repeating the experiment with 
+exogenous
+ difficulty (hard defined by
+a reference model’s score, as in Section 
+5.3
+) removes this mechanism: the
+easy-calibrated threshold then answers a non-trivial fraction of exogenously-hard
+examples and incurs a genuine transfer risk of 
+0.233
+0.233
+ for Qwen—well above 
+α
+\alpha
+.
+The qualitative lesson (optimistic transfer is unsafe) is unchanged, but the exogenous
+version is the honest illustration of it.
+
+8 
+Discussion
+
+8.1 
+The Participation-Guarantee Trade-off
+
+The fundamental tension in selective prediction is between answering more (higher
+participation) and ensuring reliability (lower risk, no violations).
+
+HG-CRC
+ navigates this trade-off by applying the tightest applicable threshold to each
+example, which necessarily increases abstention relative to global CRC.
+The trade-off can be characterized precisely: the additional abstention of 
+HG-CRC
+
+relative to global CRC is proportional to the degree of group heterogeneity.
+In the limit where all groups have identical distributions, the leaf-first policy
+selects the global threshold for every example, and 
+HG-CRC
+ coincides with global CRC.
+In the limit of maximally heterogeneous groups, the leaf-level thresholds dominate and
+the participation cost is maximized.
+
+Our results suggest that for ARC Challenge, the heterogeneity across difficulty levels
+(ARC has a single domain) is sufficient to justify the additional abstention: 
+HG-CRC
+
+reduces violations from 9–11% to 0% at a participation cost of 22–37 pp relative to
+global CRC.
+This cost arises from residual calibration: parent nodes are calibrated on the harder
+subpopulation not covered by certified leaf nodes, which requires more conservative
+thresholds.
+We consider this a principled trade-off—the guarantee now formally covers the deployed
+population—for applications where per-group fairness is a requirement.
+
+8.2 
+Equal-Participation Comparison: Is It the Guarantee or the Conservatism?
+
+HG-CRC
+ attains lower risk and fewer violations than global CRC partly because it
+answers fewer questions. To separate the contribution of the 
+per-group structure
+
+from that of 
+conservatism
+, we run a controlled comparison: in each bootstrap
+trial we measure 
+HG-CRC
+’s participation on the test fold and then construct a single
+global threshold tuned to match that exact participation (the test-score quantile at
+
+HG-CRC
+’s coverage—this uses test scores but no test labels), and compare the two at
+equal coverage. We report the 
+worst-group violation rate
+: the maximum over
+difficulty groups of the fraction of trials in which that group’s realized risk exceeds
+
+α
+\alpha
+. Table 
+11
+ shows the result on ARC Challenge, in both the IID
+setting and under the E3 mixture shift.
+
+Table 11
+: 
+Equal-participation comparison (ARC Challenge, worst-group violation rate over
+difficulty groups). 
+global-eq
+ is a single threshold tuned to 
+HG-CRC
+’s
+participation. At matched coverage, 
+global-eq
+ and 
+HG-CRC
+ control per-group
+risk almost equally; the large worst-group violation of standard global CRC (at its own,
+higher participation) is mostly a coverage effect, not a failure of single thresholds
+
+per se
+.
+
+Setting
+
+Model
+
+Matched part.
+
+global-eq
+
+HG-CRC
+
+IID
+
+Qwen3-4B
+
+0.478
+0.478
+
+0.010
+0.010
+
+0.010
+0.010
+
+Llama-3.1-8B
+
+0.475
+0.475
+
+0.020
+0.020
+
+0.022
+0.022
+
+Gemma-3-4B
+
+0.084
+0.084
+
+0.024
+0.024
+
+0.024
+0.024
+
+Mixture shift
+
+Qwen3-4B
+
+0.350
+0.350
+
+0.010
+0.010
+
+0.010
+0.010
+
+Llama-3.1-8B
+
+0.300
+0.300
+
+0.014
+0.014
+
+0.014
+0.014
+
+Gemma-3-4B
+
+0.079
+0.079
+
+0.086
+0.086
+
+0.054
+0.054
+
+The finding is deflating but important for honest framing. 
+At equal
+participation, a single global threshold controls per-group risk about as well as
+
+HG-CRC
+—worst-group violation rates are within sampling noise in five of the six
+cells, the exception being Gemma under shift, where 
+HG-CRC
+ is somewhat safer
+(
+0.054
+0.054
+ vs. 
+0.086
+0.086
+). For comparison, standard global CRC at its own (higher)
+participation has worst-group violation rates of 
+0.70
+0.70
+–
+0.96
+0.96
+ in these same settings;
+that catastrophic number is therefore overwhelmingly a consequence of answering too
+much, not of single thresholds being intrinsically unable to protect groups.
+
+This does not make 
+HG-CRC
+ redundant, but it sharpens what its empirical contribution
+is and is not. 
+HG-CRC
+ does 
+not
+ buy a large per-group-safety margin over a
+coverage-matched global threshold. What it buys is (i) an 
+automatic
+ mechanism for
+finding a safe per-group operating point—the coverage-matched 
+global-eq
+ above
+requires an oracle (
+HG-CRC
+’s own test participation) that a standalone global method
+does not have—and (ii) the formal simultaneous guarantee and graceful degradation for
+sparse groups (Section 
+5.3
+). The practical case for 
+HG-CRC
+ rests on these,
+not on out-violating a global threshold at equal coverage.
+
+8.3 
+Limitations
+
+Scope of the main result.
+
+Our headline finding—0% violation and WGER
+=
+0
+{}=0
+—holds specifically on ARC
+Challenge and only for models whose base accuracy is well above 
+1
+−
+α
+1-\alpha
+ (Qwen3-4B and
+Llama-3.1-8B). It does 
+not
+ generalize to our second benchmark. On MMLU-Pro,
+Qwen3-4B and Gemma-3-4B have base error rates above 56%, so no non-trivial threshold is
+certifiable and participation collapses to 0% across all methods; Llama-3.1-8B, the
+only model that participates meaningfully there, retains a non-zero WGER of 
+0.014
+0.014
+
+because the per-node calibration sets are too small to certify all hierarchy nodes
+simultaneously (Appendix 
+A
+). The practical envelope of 
+HG-CRC
+ is therefore
+narrow: it certifies a group-conditional guarantee only when the model is already
+accurate enough on the deployment distribution that a useful fraction of examples clears
+the per-group thresholds; otherwise it correctly, but uninformatively, abstains.
+
+WGER rewards abstention.
+
+Our worst-group excess risk is computed only over answered examples
+(
+max
+g
+⁡
+(
+R
+g
+−
+α
+)
++
+\max_{g}(R_{g}-\alpha)_{+}
+, with the maximum taken over groups that answer at least one
+example). A group that abstains on everything does not contribute to WGER, so a system
+that abstains heavily can attain WGER
+≈
+0
+{}\approx 0
+ trivially. This is by design—an
+abstention carries no error—but it means WGER must be read jointly with the
+participation rate: Gemma’s near-zero WGER coexists with very low participation and is
+closer to this degenerate regime than to a genuine guarantee. We therefore report
+participation alongside every WGER.
+
+Empirical, not unconditional, in-sample guarantee.
+
+The deployed procedure is the in-sample variant covered by Lemma 
+1
+,
+whose guarantee carries an additive slack 
+ε
+n
+\varepsilon_{n}
+; the distribution-free split
+bound (Proposition 
+1
+, 
+ε
+n
+=
+0
+\varepsilon_{n}=0
+) is implemented but not deployed.
+While the 
+mean
+ measured slack is below 1%, on the small ARC pool the
+
+maximum
+ jackknife slack reaches 
+ε
+n
+≈
+0.34
+\varepsilon_{n}\approx 0.34
+, so the worst-case
+in-sample guarantee on that benchmark is materially weaker than the headline numbers
+suggest. The procedure we evaluate thus carries an empirical guarantee under
+Assumption 
+1
+, not an unconditional one.
+
+Minimum group size constraint.
+
+The 
+N
+min
+N_{\text{min}}
+ requirement prunes nodes with insufficient calibration data.
+In datasets with many fine-grained groups (e.g., 57 MMLU-Pro subjects 
+×
+\times
+ 3
+difficulty levels = 171 potential leaf nodes), most leaf nodes will be pruned for
+typical calibration set sizes.
+The hierarchy effectively collapses to a shallower structure, potentially losing
+the granularity needed for fine-grained protection.
+This is an inherent limitation of nonparametric methods: statistical power is required
+to certify each node, and small groups simply do not have enough calibration examples.
+
+Gemma-3-4B on ARC Challenge.
+
+The consistently low participation of Gemma across all experimental conditions reflects
+a fundamental incompatibility between the model’s uncertainty distribution and the
+dataset at the chosen 
+α
+\alpha
+.
+Gemma’s NLL scores are high and diffuse on ARC questions, suggesting that the model
+is genuinely uncertain about multiple-choice science questions at this scale.
+Raising 
+α
+\alpha
+ would allow more participation but at the cost of weaker guarantees.
+Alternatively, this behavior may improve with larger model scales or better uncertainty
+score calibration.
+
+Cross-domain transfer without target examples.
+
+E4 shows that source-only calibration fails for Qwen and Gemma on MMLU 
+→
+\to
+ ARC transfer.
+This limits the applicability of 
+HG-CRC
+ in zero-shot domain adaptation scenarios where
+labeled target examples are not available.
+Practical deployments must either collect target calibration data (which E4 shows
+requires at least 50 examples) or accept the reduced participation of source-only
+calibration.
+
+Quantization.
+
+An apparent int8 anomaly for Llama (a 0.24 violation rate at 50 trials) turned out to be
+a small-sample artifact: at 500 trials the violation rates across bf16/int8/int4 are
+flat (0.09/0.11/0.08) and within sampling noise. We nonetheless recommend recalibrating
+from scratch whenever precision is changed, rather than reusing a threshold from a
+different precision level, since the score distribution does shift with precision even
+when the resulting violation rate does not.
+
+Conservatism of Bonferroni.
+
+Bonferroni is a worst-case correction that ignores positive correlation between nodes
+(higher nodes include all examples of lower nodes).
+More powerful procedures such as Holm-Bonferroni, Benjamini-Hochberg, or hierarchical
+testing 
+(
+Yekutieli, 2008
+)
+ could recover some participation without sacrificing the
+simultaneous guarantee.
+We leave this as future work.
+
+Participation-unequal comparisons.
+
+HG-CRC
+ achieves lower violation rates and lower mean risk partly because it answers
+fewer questions: a sufficiently conservative method can always achieve low risk by
+abstaining on uncertain inputs. We now address this confound directly in
+Section 
+8.2
+, where we equalize participation by tuning a single global
+threshold to 
+HG-CRC
+’s coverage and compare worst-group violation at equal coverage.
+The honest result is that, at matched participation, the global threshold controls
+per-group risk about as well as 
+HG-CRC
+ in our settings; the apparent advantage of
+
+HG-CRC
+ over standard global CRC is therefore mostly attributable to its lower
+participation, not to the per-group structure per se. We retain 
+HG-CRC
+ for its
+
+automatic
+ selection of a safe per-group operating point and its formal
+simultaneous guarantee, rather than for an empirical per-group-safety margin at equal
+coverage.
+
+Endogenous difficulty groups.
+
+Our difficulty bins are defined by percentiles of the NLL uncertainty score—the same
+score used for thresholding.
+This creates an alignment between group membership and threshold behavior by construction:
+the “hard” bin contains high-NLL examples, so the CRC threshold calibrated on this
+bin will naturally be a larger NLL value.
+This caveat is load-bearing rather than cosmetic: because ARC collapses to a single
+domain (above), the 
+only
+ non-trivial grouping for our most dramatic experiment
+(the mixture shift of Section 
+5.3
+, where global CRC reaches a 47% violation
+rate) is the endogenous difficulty partition, and “shifting toward hard” is by
+definition “shifting toward high NLL”—precisely the direction that breaks an
+NLL threshold. We address this directly in Section 
+5.3
+ (Table 
+4
+)
+by redefining difficulty with an 
+exogenous
+ signal—a reference model’s score,
+independent of the deployed threshold. The mixture-shift failure persists under exogenous
+difficulty (global CRC violates in 31–39% of trials), so the effect is structural
+rather than an artifact of the endogenous bins; endogeneity inflates the magnitude only
+modestly (47% 
+→
+\to
+ 31% for Qwen). The residual limitation is that our exogenous signal
+is still a model-derived score rather than a human difficulty label, which the loaded
+
+allenai/ai2_arc
+ distribution does not provide; a comparison against human
+grade-level labels from the original ARC release remains future work.
+
+9 
+Conclusion
+
+We introduced 
+HG-CRC
+, a post-hoc calibration framework for selective prediction in
+language models that provides simultaneous risk guarantees across all nodes of a
+user-defined group hierarchy.
+The method combines three components: Bonferroni correction to control the family-wise
+error rate across nodes, a leaf-first selection policy to apply the most specific
+applicable threshold, and a minimum group size filter to ensure that uncertifiable
+nodes do not enter the hierarchy.
+
+Our main empirical finding is that 
+HG-CRC
+ achieves a 
+zero empirical violation
+rate
+ and 
+WGER = 0
+ for Qwen3-4B and Llama-3.1-8B-Instruct on ARC Challenge, with
+a participation cost of 22 to 37 percentage points relative to global CRC.
+These zeros are upper bounds at the resolution of our 500-trial evaluation
+(
+∼
+0.6
+%
+{\sim}0.6\%
+ by the rule of three), not certified zeros, and they are specific to ARC
+Challenge and to models whose base accuracy is well above 
+1
+−
+α
+1-\alpha
+; on MMLU-Pro the
+guarantee is not met (Llama: WGER
+=
+0.014
+{}=0.014
+) or the model abstains entirely
+(Appendix 
+A
+).
+Ablation studies show that the hierarchical depth is the component that clears the risk
+budget on ARC: removing the difficulty level reinstates an 11% violation rate. The
+Bonferroni correction is required for the theoretical simultaneous guarantee, but its
+empirical effect is 
+|
+ℋ
+|
+|\mathcal{H}|
+-dependent—negligible on ARC’s five-node hierarchy (where
+corrected and uncorrected calibration both control risk) and visible only when many nodes
+are tested, as on MMLU-Pro.
+
+Beyond the main result, our empirical study demonstrates that: global CRC fails
+catastrophically under mild group composition shift (47% violation rate); label noise
+causes graceful conservatism rather than violation; prompt changes require recalibration
+but can be corrected cheaply; and model quantization does not break risk control as long
+as calibration is performed at the deployed precision.
+
+These results position 
+HG-CRC
+ as a practically deployable method for equitable
+selective prediction: it requires no retraining, adapts to any pre-trained model and
+uncertainty score, and provides formal statistical guarantees with transparent
+assumptions.
+
+Ethics Statement
+
+Selective prediction with abstain can introduce 
+disparate abstention rates
+ across
+groups: if minority groups receive more abstentions, they may receive less service.
+
+HG-CRC
+ provides WGER = 0, which ensures that no group’s error rate exceeds the budget,
+but it does not directly control participation equity.
+A group with a structurally high error rate will always receive lower participation than
+a group with a low error rate, for the same 
+α
+\alpha
+.
+Practitioners should monitor participation rates across groups in addition to risk rates.
+
+The datasets used (ARC Challenge, MMLU-Pro) reflect cultural and linguistic biases
+toward Western educational systems and English-language knowledge.
+Results may not generalize to other languages, cultures, or educational backgrounds.
+
+Reproducibility Statement
+
+All models used are publicly available on HuggingFace.
+Code, calibration scripts, and evaluation scripts will be released upon acceptance.
+All experiments use fixed random seeds.
+Key hyperparameters: 
+α
+=
+0.10
+\alpha=0.10
+, 
+δ
+=
+0.05
+\delta=0.05
+, 
+N
+min
+=
+30
+N_{\text{min}}=30
+,
+
+n
+bootstrap
+=
+500
+n_{\text{bootstrap}}=500
+, threshold grid of 100 quantiles.
+Model inference was performed on a single NVIDIA A100 GPU; calibration and bootstrap
+evaluation were performed on CPU.
+Expected runtimes: inference caching 
+≈
+\approx
+2–4 hours per model-dataset pair;
+calibration+evaluation 
+≈
+\approx
+5 minutes per experimental configuration.
+
+References
+
+Angelopoulos 
+et al.
+ (2023)
+
+A. N. Angelopoulos, S. Bates, A. Fisch, L. Lei, and T. Schuster
+
+Conformal risk control
+.
+
+In 
+International Conference on Learning Representations
+,
+
+External Links: 
+Link
+
+Cited by: 
+§1
+,
+
+§2.2
+,
+
+§3.5
+,
+
+§3.5
+.
+
+Barber 
+et al.
+ (2021)
+
+R. F. Barber, E. J. Candès, A. Ramdas, and R. J. Tibshirani
+
+The limits of distribution-free conditional predictive inference
+.
+
+Vol. 
+10
+, 
+pp. 455–482
+.
+
+Cited by: 
+§2.3
+.
+
+Boström 
+et al.
+ (2021)
+
+H. Boström, U. Johansson, and T. Löfström
+
+Mondrian conformal prediction
+.
+
+arXiv preprint arXiv:2107.08394
+.
+
+Cited by: 
+§2.3
+.
+
+Clark 
+et al.
+ (2018)
+
+P. Clark, I. Cowhey, O. Etzioni, T. Khot, A. Sabharwal, C. Schoenick, and O. Tafjord
+
+Think you have solved question answering? Try ARC, the AI2 reasoning challenge
+.
+
+arXiv preprint arXiv:1803.05457
+.
+
+Cited by: 
+§4.1
+.
+
+Dubey 
+et al.
+ (2024)
+
+A. Dubey, A. Jauhri, A. Pandey, A. Kadian, A. Al-Dahle, A. Lesecq, 
+et al.
+
+The Llama 3 herd of models
+.
+
+arXiv preprint arXiv:2407.21783
+.
+
+Cited by: 
+§4.1
+.
+
+El-Yaniv and Wiener (2010)
+
+R. El-Yaniv and Y. Wiener
+
+On the foundations of noise-free selective classification
+.
+
+Journal of Machine Learning Research
+ 
+11
+, 
+pp. 1605–1641
+.
+
+Cited by: 
+§2.1
+.
+
+Geifman and El-Yaniv (2017)
+
+Y. Geifman and R. El-Yaniv
+
+Selective prediction in deep neural networks
+.
+
+In 
+Advances in Neural Information Processing Systems
+,
+
+Cited by: 
+§2.1
+.
+
+Malinin and Gales (2021)
+
+A. Malinin and M. Gales
+
+Uncertainty estimation in autoregressive structured prediction
+.
+
+arXiv preprint arXiv:2002.07650
+.
+
+Cited by: 
+§2.4
+.
+
+Romano 
+et al.
+ (2020a)
+
+Y. Romano, R. F. Barber, C. Sabbati, and E. J. Candès
+
+With malice toward none: assessing uncertainty via equalized coverage
+.
+
+Harvard Data Science Review
+.
+
+Cited by: 
+§2.3
+.
+
+Romano 
+et al.
+ (2020b)
+
+Y. Romano, M. Sesia, and E. J. Candès
+
+Classification with valid and adaptive coverage
+.
+
+In 
+Advances in Neural Information Processing Systems
+,
+
+Cited by: 
+§2.3
+.
+
+Team (2025a)
+
+G. Team
+
+Gemma 3 technical report
+.
+
+arXiv preprint arXiv:2503.19786
+.
+
+Cited by: 
+§4.1
+.
+
+Team (2025b)
+
+Q. Team
+
+Qwen3 technical report
+.
+
+arXiv preprint arXiv:2505.09388
+.
+
+Cited by: 
+§4.1
+.
+
+Vovk 
+et al.
+ (2009)
+
+V. Vovk, I. Nouretdinov, and G. Shafer
+
+Venn prediction and conformal prediction: a note on efficiency
+.
+
+arXiv preprint arXiv:0911.4728
+.
+
+Cited by: 
+§2.3
+.
+
+Wang 
+et al.
+ (2023)
+
+X. Wang, J. Wei, D. Schuurmans, Q. Le, E. Chi, S. Narang, A. Chowdhery, and D. Zhou
+
+Self-consistency improves chain of thought reasoning in language models
+.
+
+In 
+International Conference on Learning Representations
+,
+
+Cited by: 
+§2.4
+.
+
+Wang 
+et al.
+ (2024)
+
+Y. Wang, X. Ma, G. Zhang, Y. Ni, A. Chandra, S. Guo, W. Ren, A. Arulraj, X. He, Z. Jiang, 
+et al.
+
+MMLU-Pro: a more robust and challenging multi-task language understanding benchmark
+.
+
+In 
+Advances in Neural Information Processing Systems
+,
+
+Cited by: 
+§4.1
+.
+
+Yekutieli (2008)
+
+D. Yekutieli
+
+Hierarchical false discovery rate-controlling methodology
+.
+
+Journal of the American Statistical Association
+ 
+103
+ (
+481
+), 
+pp. 309–316
+.
+
+Cited by: 
+§8.3
+,
+
+Remark 3
+.
+
+Appendix A 
+Extended Results: MMLU-Pro
+
+MMLU-Pro results are qualitatively different from ARC Challenge due to structural
+model limitations.
+Qwen3-4B and Gemma-3-4B have base error rates above 56% on MMLU-Pro, meaning that
+even the most conservative threshold cannot certify a non-trivial fraction of examples
+under 
+α
+=
+0.10
+\alpha=0.10
+.
+As a result, participation is essentially 0% for these models across all methods (at
+500 trials, global participation is exactly 
+0.000
+0.000
+ for both, with at most 
+∼
+\sim
+2%
+residual participation for the groupwise variant of Qwen).
+Llama-3.1-8B-Instruct achieves moderate accuracy and participates meaningfully
+(
+∼
+\sim
+2.7% under the hierarchy, 9.1% under global); however, hierarchical results for
+Llama on MMLU-Pro show a non-zero WGER of 
+0.014
+0.014
+, indicating that simultaneous
+certification of all hierarchy nodes is not fully achieved with the available
+calibration size (MMLU-Pro has fewer examples per domain than ARC Challenge). This is
+smaller than the 
+0.059
+0.059
+ we measured at 50 trials, but it remains above zero, so the
+headline “WGER
+=
+0
+{}=0
+” result does not extend to this benchmark.
+
+These results illustrate an important practical point: 
+HG-CRC
+ is most effective when
+the model’s base accuracy on the deployment dataset is well above 
+1
+−
+α
+1-\alpha
+.
+For weaker models or harder datasets, the method correctly abstains rather than
+providing false guarantees, but this comes at the cost of utility.
+
+Appendix B 
+Extended E5: All Models
+
+Table 
+12
+ extends the prompt shift results to Llama-3.1-8B-Instruct
+and Gemma-3-4B.
+
+Table 12
+: 
+Prompt shift results (ARC Challenge, all models).
+
+Model
+
+Template
+
+Risk (transfer)
+
+Risk (recalib)
+
+Part (transfer)
+
+Part (recalib)
+
+Llama-3.1-8B
+
+Default
+
+0.077
+0.077
+
+0.077
+0.077
+
+0.729
+0.729
+
+0.729
+0.729
+
+Reasoning
+
+0.043
+0.043
+
+0.075
+0.075
+
+0.525
+0.525
+
+0.640
+0.640
+
+Formal
+
+0.099
+0.099
+
+0.074
+0.074
+
+0.812
+0.812
+
+0.760
+0.760
+
+Gemma-3-4B
+
+Default
+
+0.073
+0.073
+
+0.073
+0.073
+
+0.521
+0.521
+
+0.521
+0.521
+
+Reasoning
+
+0.048
+0.048
+
+0.071
+0.071
+
+0.354
+0.354
+
+0.460
+0.460
+
+Formal
+
+0.062
+0.062
+
+0.073
+0.073
+
+0.504
+0.504
+
+0.599
+0.599
+
+Interestingly, for Llama and Gemma, the reasoning template does 
+not
+ cause a
+transfer risk violation—it actually reduces risk below 
+α
+\alpha
+ (0.043 and 0.048
+respectively).
+This is the reverse of the Qwen behavior.
+The reasoning template shifts probability mass toward the correct answer for these
+models (chain-of-thought improves accuracy), so the transferred threshold is too
+conservative: it abstains more than needed.
+Recalibration adjusts the threshold upward, recovering participation.
+For Qwen, by contrast, reasoning outputs are more diffuse (CoT introduces uncertainty),
+causing the transferred threshold to be too aggressive.
+
+This model-dependence underscores the importance of per-model recalibration after
+prompt changes: the direction of the transfer error depends on whether the new prompt
+improves or degrades model confidence.
+
+Appendix C 
+Domain Shift: NQ 
+→
+\to
+ TriviaQA
+
+The NQ 
+→
+\to
+ TriviaQA transfer consistently shows zero participation under all
+strategies and all 
+n
+target
+n_{\text{target}}
+ values.
+We attribute this to two factors.
+First, open-domain QA has a fundamentally higher variance in difficulty than
+multiple-choice tasks: question phrasing, required factual knowledge, and answer
+specificity vary widely.
+Second, NQ and TriviaQA differ substantially in answer style (NQ requires short answers
+to web queries; TriviaQA requires recall of trivia facts), leading to different NLL
+distributions.
+The NQ threshold cannot certify TriviaQA examples because the score distributions
+do not overlap usefully.
+
+Appendix D 
+Ablation: 
+N
+min
+N_{\text{min}}
+ Sensitivity (A3)
+
+Table 13
+: 
+N
+min
+N_{\text{min}}
+ sensitivity (ARC Challenge, Qwen3-4B, 500 bootstrap trials).
+
+N
+min
+N_{\text{min}}
+ is the minimum node size below which a leaf is pruned and its examples
+fall back to the parent. ARC has a single domain, so the full hierarchy is
+global 
++
+{}+{}
+ domain 
++
+{}+{}
+ three difficulty leaves (
+|
+ℋ
+|
+=
+5
+|\mathcal{H}|=5
+); once
+
+N
+min
+N_{\text{min}}
+ exceeds the per-leaf calibration size the difficulty leaves are pruned and
+
+|
+ℋ
+|
+|\mathcal{H}|
+ collapses to 
+2
+2
+.
+
+N
+min
+N_{\text{min}}
+
+|
+ℋ
+|
+|\mathcal{H}|
+
+Risk
+
+Participation
+
+WGER
+
+Viol. rate
+
+25
+
+5
+5
+
+0.018
+0.018
+
+0.478
+0.478
+
+0.000
+0.000
+
+0.000
+0.000
+
+50
+
+5
+5
+
+0.018
+0.018
+
+0.478
+0.478
+
+0.000
+0.000
+
+0.000
+0.000
+
+100
+
+5
+5
+
+0.018
+0.018
+
+0.478
+0.478
+
+0.000
+0.000
+
+0.000
+0.000
+
+200
+
+2
+2
+
+0.065
+0.065
+
+0.830
+0.830
+
+0.000
+0.000
+
+0.054
+0.054
+
+Table 
+13
+ shows a single, interpretable transition. As long as 
+N
+min
+N_{\text{min}}
+ is
+small enough to retain the three difficulty leaves (
+N
+min
+≤
+100
+N_{\text{min}}\leq 100
+, since each
+leaf holds 
+≈
+110
+{\approx}110
+–
+120
+120
+ calibration examples in a 50% split), the hierarchy has
+
+|
+ℋ
+|
+=
+5
+|\mathcal{H}|=5
+ and
+achieves zero violations at participation 
+0.478
+0.478
+. Once 
+N
+min
+=
+200
+N_{\text{min}}=200
+ prunes the
+difficulty leaves, the hierarchy collapses to 
+|
+ℋ
+|
+=
+2
+|\mathcal{H}|=2
+ (global 
++
+{}+{}
+ the redundant
+single domain), participation rises to 
+0.830
+0.830
+, and violations reappear (
+5.4
+%
+5.4\%
+)—the
+system has degenerated to essentially global CRC. The lesson is that 
+N
+min
+N_{\text{min}}
+ must
+be small enough to keep the difficulty leaves alive; we recommend
+
+N
+min
+∈
+[
+25,100
+]
+N_{\text{min}}\in[25,100]
+ for ARC. The range of 
+|
+ℋ
+|
+|\mathcal{H}|
+ here is modest (
+2
+2
+–
+5
+5
+)
+because ARC has one domain and three difficulty bins; datasets with real domain structure
+(MMLU-Pro) admit larger hierarchies.
+
+Correction.
+ An earlier version of this table reported 
+|
+ℋ
+|
+|\mathcal{H}|
+ up to 
+∼
+18
+{\sim}18
+
+with a graded participation sweep. Those numbers did not correspond to the ARC pipeline
+(which admits at most five nodes) and could not be reproduced by the ARC or the MMLU-Pro
+ablation harness; they have been replaced by the run above.
+
+    Experimental support, please
+    
+view the build logs
+
+    for errors. Generated by
+    
+
+        L
+        
+A
+
+        T
+        
+E
+
+xml
+
+.
+  
+
+Instructions for reporting errors
+
+We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+      support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+      methods listed below:
+
+Click the "Report Issue" 
+(
+
+)
+ button, located in the page header.
+
+Tip:
+ You can select the relevant text first, to include it in your report.
+
+Our team has already identified 
+the following issues
+. We appreciate your time reviewing and reporting rendering errors we
+      may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+      should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+      all.
+
+Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a 
+list of packages that need conversion
+, and welcome 
+developer contributions
+.
+
+        We gratefully acknowledge support from our 
+major funders
+,
+        
+member institutions
+, 
+,
+        and all contributors.
+      
+
+About
+ 
+·
+
+Help
+ 
+·
+
+Contact
+ 
+·
+
+Subscribe
+ 
+·
+
+Copyright
+ 
+·
+
+Privacy
+ 
+·
+
+Accessibility
+ 
+·
+
+Operational Status
+ (opens in new tab)
+
