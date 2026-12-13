@@ -85,7 +85,9 @@ class FunctionChainContractTests(unittest.TestCase):
         K, L = self.K, self.L
         self.assertEqual(K.homeostatic_signals()['guard_state'], 'DIVERSE')
         self.assertEqual(K.root_cause_trace({})['mechanism'], 'no_convergence')
-        self.assertEqual(K.decision_digest()['total_decisions'], 16)
+        # §4S638 新增 DRR audit/result.json(INCONCLUSIVE) → gap_clusters +1 → total_decisions 16→17
+        # §4S639 新增 DRA audit/result.json(INCONCLUSIVE) → +1 → total_decisions 17→18
+        self.assertEqual(K.decision_digest()['total_decisions'], 18)
         ag = K.autonomous_agenda()
         self.assertEqual(K.execute_agenda(ag, log_path=L('e'), use_log_path=L('e'))['agenda'], 'SEEK')
         self.assertFalse(K.verify_fix_effect({})['accepted'])

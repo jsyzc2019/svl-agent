@@ -43,7 +43,9 @@ def test_weak_evidence_reduced_real():
     b = K.verdict_at_birth_probe()
     assert b["authentic_birth_count"] == 2
     assert b["backfilled_sync_count"] == 8
-    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 14
+    # §4S638 新增 DRR audit/result.json(INCONCLUSIVE) → 未解决缺口 14→15，真实结构增长非放水
+    # §4S639 新增 DRA audit/result.json(INCONCLUSIVE) → 未解决缺口 15→16，真实结构增长非放水
+    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 16
     assert K.test_green_vs_production_probe()["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"
 
 

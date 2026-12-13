@@ -150,7 +150,9 @@ def test_audit_all_counts():
     #   sources+prereg+result 待写+4源取证 但无五件套/无三锁）→ total 106→107，five_piece/three_locks 不变
     # §4S638 夜间真跑名单动态调度判据 DRR 借鉴目录（audit_dynamic_replay_roster_20261213，
     #   sources+prereg+result+3源取证 但无五件套/无三锁）→ total 107→108，five_piece/three_locks 不变
-    assert a["total"] == 108
+    # §4S639 动态名单配对消融对照判据 DRA 借鉴目录（audit_dynamic_roster_ablation_20261213，
+    #   sources+prereg+result+3源取证 但无五件套/无三锁）→ total 108→109，five_piece/three_locks 不变
+    assert a["total"] == 109
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

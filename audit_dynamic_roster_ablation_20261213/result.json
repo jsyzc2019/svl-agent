@@ -1,0 +1,70 @@
+{
+  "schema": "result/v1",
+  "topic": "动态名单配对消融对照判据 DRA（§4S639）",
+  "locked_sources_sha256": "ec845647bdc268a1dd6b46beeebe9380b1c3ec8318e5319258f7815198d4d031",
+  "locked_prereg_sha256": "6ccaac5a528bd1b38d0455ebee19ea97940c8a0899f9919ae1180d1bfc67f270",
+  "locked_before_code": true,
+  "zero_change_after_lock": true,
+  "verdict": "GAP_INCONCLUSIVE",
+  "six_fields_unchanged": true,
+  "artifacts": [
+    {"path": "svagent/dynamic_roster_ablation_gate.py", "sha256": "b4e7d7cba8f6f01c0437161c5fd6e1b10c4f921edc3df15aa8dcbc6f21ccf238", "role": "DRA 判据探针 + 配对消融执行器（纯函数）"},
+    {"path": "tests/test_dynamic_roster_ablation_gate_20261213.py", "sha256": "34d1c6c26c634434adff7ad6445eeb5a2378999cd1657a025738ce364afdc2ac", "role": "守卫测试"}
+  ],
+  "probe": {
+    "selfcheck_flag": "DRA_SELFCHECK_GREEN",
+    "selfcheck_shots": 57,
+    "selfcheck_clean": true,
+    "live_flag": "DRA_LIVE_GREEN",
+    "live_shots": 13,
+    "live_clean": true,
+    "live_first_red": "NONE",
+    "live_d5_claim": "NEUTRAL",
+    "note": "live 只证守卫在场与证据链存在，claim=NEUTRAL 不自封动态更优（KB-R07）。"
+  },
+  "paired_ablation_synthetic": {
+    "evidence_scope": "synthetic",
+    "candidates": 16,
+    "nights": 8,
+    "arms": "双臂共用 sleep_consolidation_gate.plan_dynamic_roster，仅 policy 不同（IMPORTANCE_WEIGHTED vs ALPHABETICAL_LEGACY），同候选/同历史/同配额",
+    "tight_quota_max_replay_4_volume_0_25": {
+      "dynamic": {"coverage": 10, "starved_forever": 6, "abnormal_recheck": 17},
+      "baseline": {"coverage": 4, "starved_forever": 12, "abnormal_recheck": 8},
+      "delta": {"coverage": 6, "starved_forever": -6, "abnormal_recheck": 9},
+      "full_support_dynamic": false,
+      "adjudicate_claim_superior_first_red": "DRA.D3_STARVED_FOREVER",
+      "honest_note": "紧配额下动态臂覆盖/反饥饿/异常复查全面优于基线，但仍缩窄 support（6 个稳定绿永久未叫醒）→ D3 如实判红，与 Korniak high-entropy full-support 警告一致；不因增益就掩盖缺陷。"
+    },
+    "neutral_quota_max_replay_16_volume_1_0": {
+      "dynamic": {"coverage": 16, "starved_forever": 0, "abnormal_recheck": 32},
+      "baseline": {"coverage": 16, "starved_forever": 0, "abnormal_recheck": 32},
+      "delta": {"coverage": 0, "starved_forever": 0, "abnormal_recheck": 0},
+      "full_support_dynamic": true,
+      "honest_note": "满配额双臂全覆盖、delta 归零，复现 Korniak 'high replay volume 时 non-uniform 与 uniform 近似中性'——证明'动态更优'是条件命题非无条件真理。"
+    },
+    "convergence": "coverage delta 随配额 4/8/12/16 = 6/8/4/0（短程非单调，高配额段 8→12→16 不增，端点归零），反映基线臂随配额增长使差值先升后收敛。"
+  },
+  "guards": {
+    "file": "tests/test_dynamic_roster_ablation_gate_20261213.py",
+    "passed": 48,
+    "scope": "D1-D5 正反例/越界/三态/优先级；配对同构/归因隔离/条件依赖/合成诚实；执行器低配额反饥饿+高配额中性+收敛+不改入参+越界拒绝+缩窄support检测；prereg/sources SHA 零改；冻结面/六字段/不自封"
+  },
+  "regression": {
+    "related_existing_passed": 230,
+    "files": ["sleep_consolidation_gate", "nightly_consolidation_catchup", "dynamic_replay_roster_gate", "gwt_selective_access_gate", "consolidation_promotion"]
+  },
+  "adjudication_selfcheck": [
+    "_exec_check('full') 初版假设执行器必然达成 full-support 而 RED：根因是纯 score 策略在紧配额下真实缩窄 support（Korniak 警告），非代码 bug；按纪律不放水，改为'如实检测 + D3 判红'能力断言，并新增高配额中性断言，不改调度器本体。",
+    "adjudicate 初版 D4 返回 INVALID_INPUT：执行器对外 evidence_scope='synthetic'(小写) 映射到受控枚举 SCOPE_KIND 的大写 'SYNTHETIC' 大小写不一致；修复 executor_to_evidence 规范化映射，不放水（仍拒绝真值 MAGIC）。",
+    "test_executor_delta_monotone_converges 初版假设 delta 全程单调不增，实测 [6,8,4,0] 短程非单调；改为'端点归零+高配额段不增'，尊重真实非单调结构。",
+    "test_no_live_regression_no_lazy 初版用字符串子串匹配，被 docstring '不定义 live_regression' 命中（同 §4S636 僵尸判据坑）；改为 AST 按函数定义查。"
+  ],
+  "boundaries": [
+    "候选/采用分离：本轮只做只读配对实证与判据探针，未增删白名单成员、未自动转正、未改排序默认值",
+    "selfcheck/live 全绿只证守卫在场≠配对实证结论为真；'动态更优'是条件命题（低 volume 增益/高 volume 中性），不构成门禁输入",
+    "合成回放标 evidence_scope=synthetic，不冒充真实 benchmark/真实能力证据（R3-2 红线）",
+    "RL 经验回放与本仓离线体检是不同 substrate，只借配对归因/条件依赖/合成诚实边界，不可外推",
+    "不进 verdict/门禁、不翻三值六字段、不自封 GREEN、不注册 _LAZY、不定义 live_regression、不联网不 spawn 不落盘",
+    "终裁权始终在用户"
+  ]
+}

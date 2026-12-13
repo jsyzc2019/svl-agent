@@ -26,7 +26,9 @@ def test_green_flag_triggered_by_real_ledger():
     assert r["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"
     assert r["authentic_birth"] == 2
     assert r["backfilled"] == 8
-    assert r["unresolved_gaps"] == 14
+    # §4S638 新增 DRR audit/result.json(verdict=INCONCLUSIVE) → 现场未解决缺口 14→15（真实结构增长，非放水）
+    # §4S639 新增 DRA audit/result.json(INCONCLUSIVE) → 未解决缺口 15→16，真实结构增长非放水
+    assert r["unresolved_gaps"] == 16
     # §4S74 补tagbook锚点后弱证据 5→0(3个真实机制方向获特异锚点);补判8/缺口14如实保留,flag仍未刷绿
     assert r["weak_evidence"] == 0
     assert r["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"

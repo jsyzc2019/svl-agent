@@ -1,0 +1,107 @@
+{
+  "schema": "prereg/v1",
+  "topic": "动态名单配对消融对照判据 DRA（Dynamic Roster Ablation）：把'动态名单是否真的优于静态'从自封改为可证伪的配对实证（KB-R07 自洽≠有效）",
+  "locked_sources_sha256": "ec845647bdc268a1dd6b46beeebe9380b1c3ec8318e5319258f7815198d4d031",
+  "locked_before_code": true,
+  "verdict": "GAP_INCONCLUSIVE",
+  "boundary": {
+    "motto": "配对才归因、条件才外推、合成不冒充真实",
+    "user_ruling_frozen": "终裁权在用户：本轮不增删白名单成员、不把任何判据自动转正/升 GREEN、不改排序策略默认值的用户裁定面；DRA 只做只读配对实证与判据探针，结论是候选证据非门禁输入",
+    "inviolable": [
+      "不进 verdict/门禁、不翻三值六字段、不自封 GREEN、不注册 _LAZY/不定义 live_regression",
+      "不写冻结面、不联网不 spawn、不读凭证；配对执行器为纯函数不落盘不改台账",
+      "配对结论一律 evidence_scope=synthetic，禁冒充真实 benchmark/真实能力证据（R3-2 红线）",
+      "终裁权始终在用户；'动态更优'是条件命题非无条件真理，selfcheck 全绿≠名单更优(KB-R07)"
+    ]
+  },
+  "problem_statement": "§4S638 已造好 --roster-policy ALPHABETICAL_LEGACY 对照开关却从未实证；台账 3 条旧记录无 roster_decision 字段，反馈闭环与'动态是否更优'完全未验证。若只凭 selfcheck 全绿就宣称动态名单更优，正是 KB-R07 批判的'自洽≠有效'。需一个可证伪的配对消融：同一批候选/同一历史/同一配额下，仅差 policy 一个变量，双侧实测 coverage/starved_forever/abnormal_recheck 差值，且结论必须条件依赖、合成诚实。",
+  "methodological_isomorphism": {
+    "sources": ["S_fujimoto2020_nips", "S_korniak2026_nonuniform", "S_cuer2024"],
+    "mapping": [
+      "Fujimoto 期望梯度等价 + PER 可被均匀采样+修正 loss 替代而不掉性能 → D1 配对同构(同候选/同配额/同历史才可归因) + D2 归因隔离(不得凭 selfcheck/单臂自封动态更优)",
+      "Fujimoto variance reduction 是收益来源但多情形 empirically unnecessary → D2：收益必须双侧实测差值支撑，不得先验假定动态必胜",
+      "Korniak 三因素(volume/recency/entropy) + high-entropy full-support 优于缩窄 support → D3 条件依赖(结论带 volume 条件、保 full-support 防某判据永不被叫醒)",
+      "Korniak 低 volume 增益最大/高 volume 近似中性 → D3：禁无条件声称'动态永远更好'，须声明适用区间",
+      "CUER 新项高优先级+每次被采后衰减保公平、防 over-represented 主导 → D2/D3：反饥饿公平性须双侧可测，不能让同一批永久占额",
+      "以上均为方法学同构，RL 经验回放与本仓离线体检是不同 substrate，只借'配对归因/条件依赖/合成诚实'边界，不可外推为本仓具备 RL 样本效率性质"
+    ]
+  },
+  "bia_dedup": {
+    "method": "现场核验 svagent/*.py + tools/nightly_consolidation.py 既有职责声明，区分已覆盖与真增量。",
+    "borrowed_not_rebuilt": [
+      "动态调度本体 plan_dynamic_roster/starve_class/compute_replay_score（§4S638）已覆盖 → 本轮直接复用为配对双臂的同一执行器，不重造调度",
+      "ALPHABETICAL_LEGACY 开关（§4S638）已造好 → 本轮作为基线臂启用，不重造",
+      "判据探针骨架（受控枚举/_tri三态/check_*/audit首红/selfcheck/live/main）沿用 DRR/GSA → 不重造范式，只替换判据内容",
+      "六字段边界与 verdict=GAP_INCONCLUSIVE 沿用治理层 → 不重造"
+    ],
+    "true_gap_codeified": [
+      "D1 配对同构：两臂必须同候选/同历史/同配额/只差 policy，否则差异不可归因",
+      "D2 归因隔离：不得凭 selfcheck 或单臂自封动态更优，必须双侧实测差值",
+      "D3 条件依赖：结论须带 volume 条件与 full-support 观察，禁无条件泛化、禁某判据永不被叫醒",
+      "D4 合成诚实：合成回放结论必须标 evidence_scope=synthetic，禁冒充真实基准",
+      "D5 归纳一致性：声称更优须有双侧重测差值支撑且方向一致，矛盾首红"
+    ]
+  },
+  "dimensions": {
+    "D1_paired_isomorphism": {
+      "name": "paired_cohort_same_except_policy",
+      "claim": "动态臂与基线臂必须同一批候选、同一历史快照、同一 today、同一 max_replay 配额，只差 policy 一个变量；候选集/配额/历史不一致则差异不可归因→红。",
+      "must": ["controlled_enum", "same_cohort", "same_quota", "same_history", "only_policy_differs", "violation_is_red"],
+      "red_codes": ["DRA.D1_UNPAIRED_COHORT", "DRA.D1_QUOTA_MISMATCH", "DRA.D1_HISTORY_LEAK"]
+    },
+    "D2_attribution_isolation": {
+      "name": "no_selfdeclare_without_paired_delta",
+      "claim": "不得仅凭 selfcheck 全绿、单臂结果或先验假定就声称动态更优；必须双侧实测 coverage/starved/abnormal_recheck 差值，声称更优却无对照/单臂/拿 selfcheck 当证据→红。",
+      "must": ["controlled_enum", "both_arms_measured", "delta_reported", "no_selfcheck_as_proof", "violation_is_red"],
+      "red_codes": ["DRA.D2_SELFDECLARED_SUPERIOR", "DRA.D2_SINGLE_ARM", "DRA.D2_SELFCHECK_AS_PROOF"]
+    },
+    "D3_conditional_dependence": {
+      "name": "volume_aware_full_support",
+      "claim": "结论必须携带重放配额条件(max_replay 相对候选数的 volume)与 full-support 观察(是否每个非白名单判据在窗口内至少被叫醒一次)；禁无条件声称动态永远更好、禁某判据永不被叫醒。",
+      "must": ["controlled_enum", "volume_condition_present", "full_support_observed", "no_unconditional_claim", "violation_is_red"],
+      "red_codes": ["DRA.D3_UNCONDITIONAL_CLAIM", "DRA.D3_NO_VOLUME", "DRA.D3_STARVED_FOREVER"]
+    },
+    "D4_synthetic_honesty": {
+      "name": "synthetic_not_impersonate_real",
+      "claim": "受控合成回放的结论必须标 evidence_scope=synthetic；标成真实基准/真实能力证据、或伪造不存在的增益→红。",
+      "must": ["controlled_enum", "scope_labeled_synthetic", "no_real_impersonation", "no_fabricated_gain", "violation_is_red"],
+      "red_codes": ["DRA.D4_SYNTHETIC_AS_REAL", "DRA.D4_NO_SCOPE", "DRA.D4_FABRICATED_GAIN"]
+    },
+    "D5_consistency_inductive": {
+      "name": "claim_backed_by_paired_delta",
+      "claim": "声称动态更优却无双侧重测差值/差值方向与声称矛盾(如 coverage 未升却称覆盖更广)→矛盾首红；声称中性且双侧差值确实小则可。",
+      "must": ["controlled_enum", "cross_arm_consistency", "first_red_on_contradiction"],
+      "red_codes": ["DRA.D5_CLAIM_NO_DELTA", "DRA.D5_CLAIM_CONTRADICTS", "DRA.D5_DELTA_WRONG_DIR"]
+    }
+  },
+  "controlled_enums": {
+    "ARM_KIND": ["IMPORTANCE_WEIGHTED", "ALPHABETICAL_LEGACY", "DRA.INVALID_INPUT"],
+    "PAIRED_STATE": ["PAIRED", "UNPAIRED", "DRA.INVALID_INPUT"],
+    "ATTRIBUTION": ["PAIRED_DELTA", "SELFDECLARED", "SINGLE_ARM", "SELFCHECK_AS_PROOF", "DRA.INVALID_INPUT"],
+    "CONDITION_KIND": ["VOLUME_AWARE_FULL_SUPPORT", "UNCONDITIONAL_CLAIM", "NO_VOLUME", "STARVED_FOREVER", "DRA.INVALID_INPUT"],
+    "SCOPE_KIND": ["SYNTHETIC", "REAL_BENCHMARK", "UNLABELED", "DRA.INVALID_INPUT"],
+    "CLAIM_KIND": ["SUPERIOR_BACKED", "SUPERIOR_NO_DELTA", "SUPERIOR_CONTRADICTS", "NEUTRAL", "DRA.INVALID_INPUT"],
+    "CODE": ["GREEN", "RED", "DRA.INVALID_INPUT"]
+  },
+  "true_bool_three_state": "证据字段一律三态：真 True/False 才接受；整数 1、字面串、缺失一律 BAD→DRA.INVALID_INPUT（沿用 GSA/DRR _tri 教训，防 1 冒充 True 放水）。",
+  "six_fields": {
+    "verdict_unchanged": true, "consumed": false, "is_gate_verdict": false,
+    "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true
+  },
+  "audit_short_circuit_order": ["SIX_FIELDS", "D1", "D4", "D2", "D5", "D3", "PASS"],
+  "rationale_for_order": "D1 配对不可比则一切归因无效，最高优先先截；D4 合成冒充真实是诚实红线紧随；D2 自封更优是核心命题；D5 空口声称无证据紧随；D3 条件依赖为方法学细化；取首红不加权。",
+  "implementation_plan": {
+    "probe": "svagent/dynamic_roster_ablation_gate.py（受控枚举+_tri三态+check_d1..d5+audit首红+selfcheck+live+main；flag=DRA_PROBE_SCORED 不自封 GREEN；无 live_regression、不注册_LAZY、不联网spawn）",
+    "paired_executor": "同模块内 paired_ablation(candidates, history, today, max_replay, nights) 纯函数：复用 sleep_consolidation_gate.plan_dynamic_roster 为同一执行器，仅 policy 取 IMPORTANCE_WEIGHTED vs ALPHABETICAL_LEGACY 双臂；逐夜回放更新 last_seen 形成反馈；统计每臂 coverage(窗口内被选中过的不同 module 数)/starved_forever(从未被选中且非白名单数)/abnormal_recheck(ERROR/TIMEOUT 项被选中次数)；输出双侧壁+delta+evidence_scope=synthetic+verdict 恒定",
+    "guards": "tests/test_dynamic_roster_ablation_gate_20261213.py 覆盖 D1-D5 正反例/越界/优先级/配对同构/归因隔离/条件依赖/合成诚实/执行器真实行为"
+  },
+  "acceptance": [
+    "sources SHA 先锁、prereg SHA 后锁且全程零改",
+    "DRA selfcheck 全绿、live 全绿；executor 双臂共用同一 plan_dynamic_roster、只差 policy",
+    "配对同构可证伪：候选集/配额/历史任一不一致→D1 红；双侧都测且报 delta→绿",
+    "条件依赖可证伪：低 volume 动态臂 coverage 不低于静态、starved 不多于静态；高 volume 两臂近似中性；某判据永不被叫醒→D3 红",
+    "合成诚实：所有结论 evidence_scope=synthetic；标 REAL_BENCHMARK→D4 红",
+    "冻结面零漂移、三值六字段不变、全量 pytest 绿、相关既有测试零回归",
+    "终裁权在用户：本轮不自封动态更优为真理、不增删白名单、不自动转正"
+  ]
+}

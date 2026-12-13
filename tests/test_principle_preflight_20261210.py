@@ -71,8 +71,9 @@ def test_schema_counts(report):
     #   §4S633 TWMI-Bench 多图协调评测边界判据 TWMI 397→398，
     #   §4S634 Science Robotics 交互边界 SRI 398→399，§4S636 异构计算 HC 399→400，
     #   §4S637 GWT 选择性访问 GSA 400→401，§4S638 动态名单调度 DRR 401→402，
-    #   现场由 knowledge_index.json 抽取（knowledge_cycle --build 后 402），按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 402
+    #   §4S639 配对消融对照 DRA 402→403，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --build 后 403），按仓库成长惯例更新快照，不放水
+    assert c["probes_checked"] == 403
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]
