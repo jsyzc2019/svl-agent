@@ -180,8 +180,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+5源取证，非五件套）→ total 104→105，其余不变
     # §4S636 异构计算判据 HC 借鉴目录（audit_heterogeneous_compute_20261213，
     #   sources+prereg+result+5源取证，非五件套）→ total 105→106，其余不变
+    # §4S637 GWT 选择性访问判据 GSA 借鉴目录（audit_gwt_selective_access_20261213，
+    #   sources+prereg+result 待写+4源取证，非五件套）→ total 106→107，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        106, 34, 31, 30)
+        107, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

@@ -146,7 +146,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+5源取证 但无五件套/无三锁）→ total 104→105，five_piece/three_locks 不变
     # §4S636 异构计算判据 HC 借鉴目录（audit_heterogeneous_compute_20261213，
     #   sources+prereg+result+5源取证 但无五件套/无三锁）→ total 105→106，five_piece/three_locks 不变
-    assert a["total"] == 106
+    # §4S637 GWT 选择性访问判据 GSA 借鉴目录（audit_gwt_selective_access_20261213，
+    #   sources+prereg+result 待写+4源取证 但无五件套/无三锁）→ total 106→107，five_piece/three_locks 不变
+    assert a["total"] == 107
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

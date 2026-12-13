@@ -51,6 +51,10 @@ REPLAY_OUTCOME = frozenset({
 })
 GRADE = frozenset({"AWAKE", "SCORED_ONLY", "NO_CONTRACT", "DORMANT", "UNKNOWN"})
 SIDE_EFFECT = frozenset({"ZERO", "DRIFT_DETECTED", "NOT_CHECKED"})
+# 用户裁定转常的判据白名单（§4S637）：这些模块在 live_sweep 中强制优先真跑，
+# 占 max_replay 名额而非增加名额（守 n_real_run<=max_replay 契约）；受控 frozenset，不接受自由字符串。
+# 语义=GWT selective access：判据可读(accessibility)之外，被按需选中(selected)进入共享体检工作空间。
+FORCED_REPLAY_WHITELIST = frozenset({"heterogeneous_compute_gate"})
 VERDICT_MODE = frozenset({"G1_GAP", "G2_GAP", "G3_GAP", "ALL_PASS"})
 
 SCG = type("SCGConst", (), {
@@ -301,6 +305,10 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0) -> dict:
     root = _repo_root()
     before = _watch_hashes()
     files = sorted(glob.glob(os.path.join(root, "svagent", "*.py")))
+    # 白名单优先排序：被用户裁定转常的判据排到扫描队列最前，确保占用真跑名额而非被截断。
+    # 只是排序，不增加 max_replay 名额、不改分级守恒、不放宽任何判据。
+    files = (sorted(f for f in files if os.path.basename(f)[:-3] in FORCED_REPLAY_WHITELIST)
+             + sorted(f for f in files if os.path.basename(f)[:-3] not in FORCED_REPLAY_WHITELIST))
 
     class _TO(Exception):
         pass
@@ -331,7 +339,8 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0) -> dict:
             kind = ("has_live_regression" if has_lr else
                     "has_selfcheck" if has_selfcheck else "has_live_only")
             p = {"module": base, "probe_kind": kind, "has_lr": has_lr,
-                 "replay_outcome": "NOT_RUN", "elapsed_ms": None, "flag": None}
+                 "replay_outcome": "NOT_RUN", "elapsed_ms": None, "flag": None,
+                 "whitelist_forced": base in FORCED_REPLAY_WHITELIST}
             # 只对候选（无 live_regression）真跑 selfcheck，限量
             if not has_lr and has_selfcheck and len([x for x in portraits if x["real_run"]]) < max_replay:
                 signal.alarm(max(1, int(timeout_sec)))
@@ -397,6 +406,10 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0) -> dict:
         "n_no_contract": sum(1 for p in portraits if p["grade"] == "NO_CONTRACT"),
         "n_dormant": sum(1 for p in portraits if p["grade"] == "DORMANT"),
         "n_real_run": sum(1 for p in portraits if p["real_run"]),
+        # 白名单诚实来源：哪些被裁定转常、其中哪些真被叫醒（只标注不伪造 outcomes）
+        "forced_whitelist": sorted(FORCED_REPLAY_WHITELIST),
+        "whitelist_replayed": sorted(p["module"] for p in portraits
+                                     if p["whitelist_forced"] and p["real_run"]),
         "side_effect": "DRIFT_DETECTED" if drift else "ZERO",
         "hard_timeout_guarded": True,
         "verdict": "GAP_INCONCLUSIVE",
