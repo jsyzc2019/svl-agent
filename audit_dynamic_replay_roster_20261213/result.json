@@ -1,0 +1,92 @@
+{
+  "schema": "result/v1",
+  "topic": "夜间真跑名单动态调度判据 DRR + 反馈闭环接线",
+  "verdict": "GAP_INCONCLUSIVE",
+  "locked_sources_sha256": "f7cb40654ae679d51ae2060f61cdf080a880d97640128b89d924099c629e7146",
+  "prereg_sha256": "330b4c2a94dfa28cc06c3c05cc7e947a6e9c986473b7eb97d459b1ac71c83af7",
+  "locked_before_code": true,
+  "prereg_unchanged": true,
+  "artifacts": {
+    "probe": {
+      "path": "svagent/dynamic_replay_roster_gate.py",
+      "sha256": "5e608404f59acd3eab3f23f7baa1d6c9a548a7630b7b0d848452246e92dd7b34",
+      "selfcheck": {"flag": "DRR_SELFCHECK_GREEN", "shots": 52, "clean": true},
+      "live": {"flag": "DRR_LIVE_GREEN", "shots": 15, "clean": true, "first_red": "NONE", "awake_parts": 5},
+      "dim_codes": {"d1": "DRR.OK", "d2": "DRR.OK", "d3": "DRR.OK", "d4": "DRR.OK", "d5": "DRR.OK"}
+    },
+    "scheduler": {
+      "path": "svagent/sleep_consolidation_gate.py",
+      "sha256": "8098acdcdbfc8608900973055060ee6405c55ccc1926b20923788c4eae9e86f4",
+      "new_pure_functions": ["starve_class", "compute_replay_score", "plan_dynamic_roster"],
+      "live_sweep_roster_plan": "新增可选 roster_plan 参数；默认 None 完全兼容 §4S637 legacy（白名单前置+字母序）",
+      "whitelist_frozen": "FORCED_REPLAY_WHITELIST 成员资格不变，代码无 add/discard/remove；动态模式仍白名单兜底前置",
+      "guard": "n_real_run<=max_replay 保持；分级守恒；六字段恒定；verdict=GAP_INCONCLUSIVE"
+    },
+    "cli_feedback": {
+      "path": "tools/nightly_consolidation.py",
+      "sha256": "659a08f844ccbab9fca150a174df3ab4128a4aca7bf845eb3c013c87c98563ae",
+      "new_functions": ["build_history", "plan_roster_from_history"],
+      "new_flag": "--roster-policy (IMPORTANCE_WEIGHTED 默认 / ALPHABETICAL_LEGACY 对照)",
+      "roster_decision_logged": "persist/catchup 落账内嵌 roster_decision（per-module outcome/score/starve/reason/policy），供下一夜 build_history 重建反馈；append-only 不覆盖历史",
+      "legacy_compatibility": "--json/--plan/默认文本路径保持 legacy 行为不变"
+    },
+    "guard_test": {
+      "path": "tests/test_dynamic_replay_roster_gate_20261213.py",
+      "sha256": "d93e1afe10a4f847dcb36ad5cda1ba88fc18fd1327c4e731e3b9af6fd14ef3b5",
+      "passed": 55
+    }
+  },
+  "dynamic_behavior_verified": {
+    "starvation_monotonic": "NOT_RUN starve 0/2/4/10 → score 40/52/64/70 单调不减（饥饿加分封顶30）",
+    "abnormal_revisit": "ERROR/TIMEOUT @starve=1 score 64 > CLEAN_GREEN 34 > 稳定绿降权；异常判据被复查优先",
+    "whitelist_frozen_prefix": "hybrid 用例中 heterogeneous_compute_gate 即使 score 最低仍排第一（终裁冻结优先）",
+    "quota_conserved": "max_replay=2 → n_selected=2, quota_conserved=true；候选不删只排序",
+    "outcome_enum_guard": "非法 outcome/负 starve_days/越界 score/整数冒充 bool 一律抛错或判红"
+  },
+  "feedback_loop_verified": {
+    "build_history": "从 roster_decision 重建 last_seen + last_outcome，后写覆盖先写；旧记录无 roster_decision 自然跳过不误判饥饿",
+    "end_to_end": "历史 ERROR 记录 today=2026-12-13 → old_starved 3 天饥饿 score>0、白名单恒前置",
+    "append_only": "monkeypatch 隔离台账验证 persist 写 roster_decision + 六字段 + verdict，同日幂等不重复"
+  },
+  "bia": {
+    "method": "现场核验 svagent/*.py 既有判据职责声明 + live_sweep/OCP/GSA/catchup 精读，区分已覆盖与真增量",
+    "borrowed_not_rebuilt": [
+      "夜间体检/分级 → sleep_consolidation_gate（本轮只加 roster 调度，不重造体检本体）",
+      "转正边界不升格 → consolidation_promotion_gate OCP（沿用边界）",
+      "白名单 selective access → gwt_selective_access_gate GSA（本轮扩'谁进名单'的动态调度，非可读性判据）",
+      "补跑/不断档 → nightly_consolidation.catchup（roster 决策落同一台账，不重造补跑）"
+    ],
+    "true_gap_codeified": [
+      "D1 终裁权不可夺：动态只改顺序，不自动增删白名单成员/升格",
+      "D2 反饥饿：优先级随饥饿夜数单调上升，禁永久固化",
+      "D3 重要性加权：画像 score 分配名额，非字母序/自由串/越界",
+      "D4 跨夜漂移可审计：每晚 roster 决策 append-only，随反馈滚动"
+    ]
+  },
+  "boundary": {
+    "three_values": {"verdict": "GAP_INCONCLUSIVE", "l3_claimed": false, "absolute_claimed": false},
+    "six_fields_constant": true,
+    "enters_verdict": false,
+    "self_declare_green": false,
+    "registered_lazy": false,
+    "network_or_spawn": false,
+    "frozen_faces_unchanged": {
+      "life_kernel/kernel.py": "b030e858",
+      "life_kernel/constitution.json": "fe56291b",
+      "authoritative_state.json": "5f7a2584",
+      "audit_l3_gap_targeted/result.json": "0f3ccb13"
+    },
+    "compat_regression": "既有 sleep gate / catchup / gwt / OCP 共 171 测试全绿，无回归"
+  },
+  "source_integrity": {
+    "primary_fulltext": "S_yang_buzsaki_pmc.html Science 2024 PMC 全文，7 个逐字锚点全部命中",
+    "secondary_honest": "Csicsvari 2025 Neuron 仅 JS 壳无正文（已如实标 secondary_metadata_only），摘要经 WebSearch 取得，不作一手锚点",
+    "discarded": "bioRxiv 为 Cloudflare 挑战页、ScienceDirect PDF 尝试为 HTML 壳，均已删除不入档"
+  },
+  "limitations": [
+    "selfcheck/live 全绿只证守卫生场≠名单真的更优（KB-R07）",
+    "生物海马 SPW-R 与本仓离线体检轨道是不同 substrate，只借机制同构，不外推为本仓实现记忆巩固",
+    "终裁权在用户：本轮未增删白名单成员、未把任何判据自动升格为永久成员",
+    "roster 决策的可证伪性只在候选体检画像上验证，未接入任何在线判定路径"
+  ]
+}

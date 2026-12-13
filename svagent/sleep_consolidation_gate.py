@@ -57,6 +57,141 @@ SIDE_EFFECT = frozenset({"ZERO", "DRIFT_DETECTED", "NOT_CHECKED"})
 FORCED_REPLAY_WHITELIST = frozenset({"heterogeneous_compute_gate"})
 VERDICT_MODE = frozenset({"G1_GAP", "G2_GAP", "G3_GAP", "ALL_PASS"})
 
+# ── 动态真跑名单调度（DRR，§4S638 用户诉求"夜间真跑名单动态化"）────────────
+# 边界：终裁权不动、调度可动。FORCED_REPLAY_WHITELIST 成员资格由用户裁定冻结，
+# 本调度只按画像反馈改"候选真跑顺序/优先级"，绝不代码增删白名单成员、不自动转正。
+# 生物同源：海马 SPW-R 按 credit-assignment tag 选择重放、未被重放者被遗忘、
+# importance sampling 加权、跨夜 representational drift（见 audit_dynamic_replay_roster_20261213）。
+# 受控枚举（调用方传入须落在集合内，否则抛 ValueError，不接受自由字符串）。
+ROSTER_POLICY = frozenset({"IMPORTANCE_WEIGHTED", "ALPHABETICAL_LEGACY"})
+REPLAY_OUTCOME_FOR_SCORE = frozenset({
+    "CLEAN_GREEN", "SCORED", "NO_CLEAN_FIELD", "TIMEOUT", "ERROR", "NOT_RUN",
+})
+# 分数权重（有界 [0,100]）：饥饿是主项，异常复查次之，稳定绿轻度降权让位饥饿。
+_SCORE_BASE = 40
+_SCORE_PER_STARVE_DAY = 6      # 饥饿度单调项：每多饿一夜 +6
+_SCORE_STARVE_CAP = 30         # 饥饿加分封顶（防止完全压过其他信号）
+_SCORE_ABNORMAL = 18           # 上次 ERROR/TIMEOUT → 复查优先
+_SCORE_STABLE_GREEN_PENALTY = 12  # 连续 CLEAN_GREEN → 轻度降权
+_SCORE_MIN, _SCORE_MAX = 0, 100
+_STARVE_AGING_DAYS = 2         # >=2 夜未跑 = AGING
+_STARVE_STARVING_DAYS = 4      # >=4 夜未跑 = STARVING
+
+
+def starve_class(days: int) -> str:
+    """饥饿度分级（受控枚举）。days 必须是非负整数，否则 ValueError。"""
+    if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+        raise ValueError("starve_days must be a non-negative int")
+    if days >= _STARVE_STARVING_DAYS:
+        return "STARVING"
+    if days >= _STARVE_AGING_DAYS:
+        return "AGING"
+    return "FRESH"
+
+
+def compute_replay_score(outcome: str, starve_days: int) -> int:
+    """画像信号 → 有界 score（importance sampling 加权，非字母序）。
+
+    - outcome 受控：越界/自由字符串抛 ValueError（不放水、不静默）。
+    - starve_days 单调：越大 score 越高（封顶），对应"未被重放者被遗忘"。
+    - 异常(ERROR/TIMEOUT)复查加分；连续绿(CLEAN_GREEN)轻度降权。
+    返回 int，恒在 [_SCORE_MIN, _SCORE_MAX]。
+    """
+    if not isinstance(outcome, str) or outcome not in REPLAY_OUTCOME_FOR_SCORE:
+        raise ValueError("outcome out of controlled enum")
+    starve_class(starve_days)  # 复用其非负整数校验（分级本身不另加权，reason 在 plan_dynamic_roster 生成）
+    score = _SCORE_BASE + min(starve_days * _SCORE_PER_STARVE_DAY, _SCORE_STARVE_CAP)
+    if outcome in ("ERROR", "TIMEOUT"):
+        score += _SCORE_ABNORMAL
+    elif outcome == "CLEAN_GREEN":
+        score -= _SCORE_STABLE_GREEN_PENALTY
+    return int(max(_SCORE_MIN, min(_SCORE_MAX, score)))
+
+
+def plan_dynamic_roster(candidates: list, last_seen: dict, *, policy: str = "IMPORTANCE_WEIGHTED",
+                        max_replay: int = 12, today: str = None) -> dict:
+    """纯函数：给定候选画像 + 上次真跑日，产出动态真跑队列（只排序不删改、不增删白名单）。
+
+    candidates: list[dict]，每项至少 {"module": str, "replay_outcome": str}；
+               可含 "flag"/"elapsed_ms" 等附加画像字段（透传，不参与打分之外的语义）。
+    last_seen:  dict[module] -> "YYYY-MM-DD" 或 None/缺失（=从未真跑，饥饿度取大）。
+    policy:     IMPORTANCE_WEIGHTED（默认，按 score）或 ALPHABETICAL_LEGACY（兼容旧行为，仅文件名序）。
+    max_replay: 名额上限，输出队列长度恒 <= max_replay（不增名额）。
+    today:      "YYYY-MM-DD"，用于计算 starve_days；None 时不计算天数但仍产出结构（向后兼容）。
+
+    返回 dict：policy / today / roster(list，已排序，含 score/starve_days/starve_tier/reason) /
+              forced_whitelist(冻结白名单，原样) / forced_in_roster / n_selected /
+              quota_conserved / verdict=GAP_INCONCLUSIVE + 六字段。
+    硬约束：白名单成员若出现在 candidates 中，恒排最前且占名额（不额外增名额）；
+            动态部分按 (-score, module) 稳定排序；分数相同按模块名字典序（可复现、可证伪）。
+    """
+    if policy not in ROSTER_POLICY:
+        raise ValueError("policy out of controlled enum")
+    if isinstance(max_replay, bool) or not isinstance(max_replay, int) or max_replay < 0:
+        raise ValueError("max_replay must be a non-negative int")
+    import datetime as _dt
+    today_d = None
+    if today is not None:
+        if not isinstance(today, str) or len(today) != 10:
+            raise ValueError("today must be YYYY-MM-DD or None")
+        today_d = _dt.date.fromisoformat(today)
+
+    def _starve(mod: str) -> int:
+        if today_d is None:
+            return 0
+        raw = last_seen.get(mod) if isinstance(last_seen, dict) else None
+        if not isinstance(raw, str) or len(raw) != 10:
+            return _STARVE_STARVING_DAYS + 7  # 从未真跑视为最饿（有界由 score 封顶兜底）
+        try:
+            d = _dt.date.fromisoformat(raw)
+        except ValueError:
+            return _STARVE_STARVING_DAYS + 7
+        return max(0, (today_d - d).days)
+
+    scored = []
+    for c in candidates:
+        if not isinstance(c, dict) or not isinstance(c.get("module"), str):
+            raise ValueError("candidate must be dict with str module")
+        mod = c["module"]
+        outcome = c.get("replay_outcome", "NOT_RUN")
+        forced = mod in FORCED_REPLAY_WHITELIST  # 只读成员判断，无 add/discard
+        sd = _starve(mod)
+        if policy == "ALPHABETICAL_LEGACY":
+            score = 0
+            reason = "legacy alphabetical order"
+        else:
+            score = compute_replay_score(outcome, sd)
+            tier = starve_class(sd)
+            reason = f"outcome={outcome};starve={sd}d({tier});score={score}"
+            if forced:
+                reason += ";forced_by_user_ruling"
+        scored.append({
+            "module": mod, "replay_outcome": outcome, "score": score,
+            "starve_days": sd, "starve_tier": starve_class(sd),
+            "reason": reason, "whitelist_forced": forced,
+        })
+
+    # 白名单冻结前置：先 forced（按字典序），再普通按 (-score, module) 稳定排序
+    forced_items = sorted((x for x in scored if x["whitelist_forced"]), key=lambda x: x["module"])
+    normal_items = sorted((x for x in scored if not x["whitelist_forced"]),
+                          key=lambda x: (-x["score"], x["module"]))
+    ordered = (forced_items + normal_items)[:max_replay]
+    forced_in = [x["module"] for x in ordered if x["whitelist_forced"]]
+    return {
+        "policy": policy,
+        "today": today,
+        "roster": ordered,
+        "forced_whitelist": sorted(FORCED_REPLAY_WHITELIST),  # 原样冻结输出
+        "forced_in_roster": forced_in,
+        "n_selected": len(ordered),
+        "n_candidates": len(scored),
+        "quota_conserved": len(ordered) <= max_replay,
+        "verdict": "GAP_INCONCLUSIVE",
+        "enters_verdict": False,
+        # 六字段 sidecar（与全仓边界一致）
+        **SIX_FIELDS,
+    }
+
 SCG = type("SCGConst", (), {
     "INVALID_INPUT": "SCG.INVALID_INPUT",
     # G1
@@ -294,21 +429,41 @@ def _watch_hashes():
     return out
 
 
-def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0) -> dict:
+def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0, roster_plan: list = None) -> dict:
     """真实离线冲刷 + 重放画像：只读 AST 扫全 svagent/*.py，硬超时真跑候选 selfcheck。
 
     返回原始画像数据（供 nightly_consolidation CLI 渲染报告）。本函数不写盘、不联网、不 spawn、
     不 touch kernel、不改任何探针；只 import 探针模块并调用其 selfcheck()（硬超时保护）。
+
+    roster_plan（§4S638 动态名单）：可选的 module 名顺序列表，来自 plan_dynamic_roster 的
+    画像反馈决策；传入时按该顺序优先分配真跑名额（名单内顺序已含白名单前置）。默认 None
+    完全保持 §4S637 的"白名单前置 + 字母序"行为，向后兼容。无论哪种模式都只排序不改判据、
+    不增删白名单成员、不增加 max_replay 名额、不改分级守恒。
     """
     import ast, glob, os, time, importlib, signal
 
     root = _repo_root()
     before = _watch_hashes()
     files = sorted(glob.glob(os.path.join(root, "svagent", "*.py")))
-    # 白名单优先排序：被用户裁定转常的判据排到扫描队列最前，确保占用真跑名额而非被截断。
-    # 只是排序，不增加 max_replay 名额、不改分级守恒、不放宽任何判据。
-    files = (sorted(f for f in files if os.path.basename(f)[:-3] in FORCED_REPLAY_WHITELIST)
-             + sorted(f for f in files if os.path.basename(f)[:-3] not in FORCED_REPLAY_WHITELIST))
+    if roster_plan is not None:
+        # 动态名单模式：名单内 module 按 plan 顺序优先（plan 已冻结白名单前置），名单外追加在后。
+        if not isinstance(roster_plan, list) or not all(isinstance(m, str) for m in roster_plan):
+            raise ValueError("roster_plan must be a list of module names")
+        rank = {mod: i for i, mod in enumerate(roster_plan)}
+        big = len(roster_plan) + 10**6
+
+        def _dyn_key(f):
+            mod = os.path.basename(f)[:-3]
+            # 终裁权冻结兜底：白名单成员永远最前（plan 内已前置；此处再兜底防冷启动历史缺失时丢失）。
+            if mod in FORCED_REPLAY_WHITELIST:
+                return (-1, mod)
+            return (rank.get(mod, big), mod)
+
+        files = sorted(files, key=_dyn_key)
+    else:
+        # 兼容基线（§4S637）：白名单优先排序，占名额而非增加名额。
+        files = (sorted(f for f in files if os.path.basename(f)[:-3] in FORCED_REPLAY_WHITELIST)
+                 + sorted(f for f in files if os.path.basename(f)[:-3] not in FORCED_REPLAY_WHITELIST))
 
     class _TO(Exception):
         pass
@@ -410,6 +565,10 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0) -> dict:
         "forced_whitelist": sorted(FORCED_REPLAY_WHITELIST),
         "whitelist_replayed": sorted(p["module"] for p in portraits
                                      if p["whitelist_forced"] and p["real_run"]),
+        # 调度模式诚实标注（§4S638）：legacy=§4S637 基线；dynamic=画像反馈动态名单。
+        # 只标注用了哪种顺序，不虚报名额/不伪造 outcome/不改分级。
+        "roster_mode": "dynamic" if roster_plan is not None else "legacy",
+        "roster_plan": list(roster_plan) if roster_plan is not None else [],
         "side_effect": "DRIFT_DETECTED" if drift else "ZERO",
         "hard_timeout_guarded": True,
         "verdict": "GAP_INCONCLUSIVE",

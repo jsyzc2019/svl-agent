@@ -182,8 +182,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+5源取证，非五件套）→ total 105→106，其余不变
     # §4S637 GWT 选择性访问判据 GSA 借鉴目录（audit_gwt_selective_access_20261213，
     #   sources+prereg+result 待写+4源取证，非五件套）→ total 106→107，其余不变
+    # §4S638 夜间真跑名单动态调度判据 DRR 借鉴目录（audit_dynamic_replay_roster_20261213，
+    #   sources+prereg+result+3源取证，非五件套）→ total 107→108，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        107, 34, 31, 30)
+        108, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

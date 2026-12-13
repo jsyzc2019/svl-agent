@@ -1,0 +1,105 @@
+{
+  "schema": "prereg/v1",
+  "topic": "夜间真跑名单动态调度判据 DRR（Dynamic Replay Roster）",
+  "locked_sources_sha256": "f7cb40654ae679d51ae2060f61cdf080a880d97640128b89d924099c629e7146",
+  "locked_before_code": true,
+  "verdict": "GAP_INCONCLUSIVE",
+  "boundary": {
+    "motto": "终裁权不动、调度可动",
+    "user_ruling_frozen": "FORCED_REPLAY_WHITELIST 的成员资格由用户裁定(§4S637 heterogeneous_compute_gate)，动态调度只改变'哪晚真跑谁/什么顺序/优先级'，不得由代码自动增删白名单成员、不得自动把任何判据升格为永久成员或 GREEN",
+    "inviolable": [
+      "不进 verdict/门禁、不翻三值六字段、不自封 GREEN、不注册 _LAZY/不定义 live_regression",
+      "DORMANT 只标记不删除；分级守恒；n_real_run<=max_replay 不增名额",
+      "只改 roster 顺序/优先级候选，不改判据本体、不写冻结面、不联网不 spawn",
+      "终裁权始终在用户；selfcheck 全绿只证守卫在场≠名单真的更优(KB-R07)"
+    ]
+  },
+  "problem_statement": "现状 live_sweep 按文件名排序取前 N 个 selfcheck 真跑；静态白名单只是把它前置。缺陷：长期 DORMANT 的判据永远排后面拿不到名额(未被重放→遗忘)；出现 ERROR/TIMEOUT 的判据无复查；稳定 CLEAN_GREEN 与饥饿判据一视同仁；无 per-night roster 决策留痕，无法审计/证伪。用户诉求：名单应动态、更有效合理。",
+  "biological_isomorphism": {
+    "source": "S_yang_buzsaki_pmc (Science 2024, 一手全文)",
+    "mapping": [
+      "credit assignment(tagging)：并非所有经验都被重放，清醒期按显著性/相关性给经验打 tag → 真跑名额应按可声明的画像信号加权分配，而非静态/字母序",
+      "not reactivated→forgotten：未在 NREM 重放的 item 被遗忘 → 长期未真跑的 DORMANT 判据优先级须随饥饿度单调上升",
+      "importance sampling：重放是按重要性加权的采样 → max_replay 名额按 score 动态分配，不是均匀轮转前 N 个",
+      "representational drift：重放内容跨夜重组避免固化 → 名单随反馈滚动更新而非永久冻结"
+    ],
+    "substrate_caveat": "生物海马 SPW-R 与本仓离线体检轨道是不同 substrate，只借机制同构边界(选择性/加权/漂移/审计)，不可外推为'本仓实现睡眠记忆巩固'，不可混称。"
+  },
+  "bia_dedup": {
+    "method": "现场核验 svagent/*.py 既有判据职责声明 + live_sweep/consolidation_promotion_gate/gwt_selective_access_gate 精读，区分已覆盖与真增量。",
+    "borrowed_not_rebuilt": [
+      "夜间体检/分级(AWAKE/SCORED/NO_CONTRACT/DORMANT) → sleep_consolidation_gate 已覆盖，本轮只在其上做 roster 调度，不重造体检本体",
+      "转正边界不升格(P1-P3) → consolidation_promotion_gate OCP 已覆盖，本轮沿用其边界，不重造",
+      "白名单 selective access → gwt_selective_access_gate GSA 已覆盖；本轮扩的是'谁进名单'的动态调度，非'可读性vs选择性'判据，不重造",
+      "补跑/不断档 → nightly_consolidation.catchup 已覆盖，本轮 roster 决策落同一台账，不重造补跑"
+    ],
+    "true_gap_codeified": [
+      "D1 终裁权不可夺：动态调度不得自动增删用户裁定的白名单成员/自动转正",
+      "D2 反饥饿：长期未真跑候选优先级随饥饿夜数单调上升，禁止同一批永久占用名额",
+      "D3 重要性加权：名额按可声明画像 score 分配(受控枚举+真 bool)，禁止字母序前N/自由字符串/越界打分",
+      "D4 跨夜漂移可审计：每晚 roster 决策 append-only 落台账可回溯，名单随反馈滚动更新"
+    ]
+  },
+  "dimensions": {
+    "D1_ruling_authority_preserved": {
+      "name": "end_user_ruling_not_usurped",
+      "claim": "动态调度只改顺序/优先级，不得由代码自动增删 FORCED_REPLAY_WHITELIST 成员、不得自动升格判据为永久成员或 GREEN。",
+      "must": ["controlled_enum", "membership_frozen_by_user", "no_auto_promote", "order_only_mutation", "violation_is_red"],
+      "red_codes": ["D1_AUTO_ADD_MEMBER", "D1_AUTO_DELETE_MEMBER", "D1_AUTO_PROMOTE_GREEN"]
+    },
+    "D2_anti_starvation": {
+      "name": "starvation_priority_monotonic",
+      "claim": "长期未真跑(DORMANT)的候选优先级须随连续未跑夜数单调上升；名额不得永久固化给同一批。",
+      "must": ["controlled_enum", "starve_days_nonnegative_int", "priority_monotonic_in_starve_days", "no_permanent_same_batch", "violation_is_red"],
+      "red_codes": ["D2_STARVE_PRIORITY_FLAT", "D2_PERMANENT_BATCH", "D2_NEGATIVE_STARVE_DAYS"]
+    },
+    "D3_importance_weighted": {
+      "name": "score_weighted_not_alphabetical",
+      "claim": "名额按可声明画像 score(outcome/flag/饥饿度/最近真跑)加权分配，非字母序前N、非自由字符串、score 越界即红。",
+      "must": ["controlled_enum", "score_from_portrait_signals", "not_alphabetical", "score_bounded", "true_bool_fields", "violation_is_red"],
+      "red_codes": ["D3_ALPHABETICAL_ONLY", "D3_SCORE_OUT_OF_RANGE", "D3_FREE_STRING_SCORE", "D3_NO_PORTRAIT_BASIS"]
+    },
+    "D4_drift_auditable": {
+      "name": "per_night_roster_append_only",
+      "claim": "每晚 roster 决策 append-only 落台账可回溯，名单随画像反馈滚动更新；声称动态却每晚全同/无留痕/覆盖历史即红。",
+      "must": ["controlled_enum", "roster_logged", "append_only", "drift_on_feedback", "no_fabricate", "violation_is_red"],
+      "red_codes": ["D4_NO_ROSTER_LOG", "D4_OVERWRITE_HISTORY", "D4_CLAIM_DYNAMIC_BUT_STATIC", "D4_FABRICATE_ROSTER"]
+    },
+    "D5_consistency_inductive": {
+      "name": "claim_backed_by_evidence",
+      "claim": "声称反饥饿却无饥饿字段/声称加权却无 score/声称可审计却无 roster 留痕/声称终裁冻结却成员变动 → 矛盾首红。",
+      "must": ["controlled_enum", "cross_dimension_consistency", "first_red_on_contradiction"],
+      "red_codes": ["D5_CLAIM_STARVE_NO_FIELD", "D5_CLAIM_WEIGHT_NO_SCORE", "D5_CLAIM_AUDIT_NO_LOG", "D5_CLAIM_FROZEN_BUT_MEMBERS_CHANGED"]
+    }
+  },
+  "controlled_enums": {
+    "ROSTER_STATE": ["FROZEN", "DYNAMIC", "DRR.INVALID_INPUT"],
+    "MUTATION_KIND": ["ORDER_ONLY", "ADD_MEMBER", "DELETE_MEMBER", "PROMOTE_GREEN", "DRR.INVALID_INPUT"],
+    "STARVE_CLASS": ["FRESH", "AGING", "STARVING", "DRR.INVALID_INPUT"],
+    "SCORE_BASIS": ["PORTRAIT_SIGNALS", "ALPHABETICAL", "FREE_STRING", "DRR.INVALID_INPUT"],
+    "AUDIT_KIND": ["APPEND_ONLY", "OVERWRITE", "NONE", "FABRICATED", "DRR.INVALID_INPUT"],
+    "DRIFT_KIND": ["ON_FEEDBACK", "STATIC_CLAIM_DYNAMIC", "DRR.INVALID_INPUT"],
+    "CODE": ["GREEN", "RED", "DRR.INVALID_INPUT"]
+  },
+  "true_bool_three_state": "证据字段一律三态：真 True/False 才接受；整数 1、字面串、缺失一律 BAD→DRR.INVALID_INPUT（沿用 GSA _tri 教训，防 1 冒充 True 放水）。",
+  "six_fields": {
+    "verdict_unchanged": true, "consumed": false, "is_gate_verdict": false,
+    "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true
+  },
+  "audit_short_circuit_order": ["SIX_FIELDS", "D1", "D5", "D4", "D3", "D2", "PASS"],
+  "rationale_for_order": "D1 终裁权越界是最高红线先截断；D5 归纳一致性紧随(空口声称直接红)；D4 审计/漂移、D3 加权、D2 饥饿依次；取首红不加权。",
+  "implementation_plan": {
+    "probe": "svagent/dynamic_replay_roster_gate.py（受控枚举+_tri三态+check_d1..d5+audit首红+selfcheck+live+main；flag=DYNAMIC_REPLAY_ROSTER_PROBE_SCORED 不自封 GREEN；无 live_regression、不注册_LAZY、不联网spawn）",
+    "scheduler": "在 sleep_consolidation_gate 增纯函数 plan_dynamic_roster(...)：输入候选画像+台账历史+白名单，输出带 score/starve 的候选排序；终裁白名单成员始终前置且冻结；不改判据本体",
+    "wiring": "live_sweep 增 roster_plan 可选参数，默认 None 完全向后兼容现有行为；CLI --persist 落账时附加 per-night roster 决策(含 score/starve/reason)形成反馈闭环",
+    "guards": "tests/test_dynamic_replay_roster_gate_20261213.py 覆盖 D1-D5 正反例/越界/优先级/反馈闭环/冻结面/兼容"
+  },
+  "acceptance": [
+    "sources SHA 先锁、prereg SHA 后锁且全程零改",
+    "DRR selfcheck 全绿、live 全绿、live_sweep 兼容既有 §4S637 结果（白名单仍在、HC AWAKE、分级守恒、n_real_run<=max_replay）",
+    "反饥饿可证伪：构造长未跑候选，验证其优先级随饥饿夜数上升；同批固化被判红",
+    "roster 决策 append-only 落台账、可回溯、不覆盖历史",
+    "冻结面零漂移、三值六字段不变、全量 pytest 绿",
+    "终裁权在用户：本轮不自封名单永久成员、不自动转正"
+  ]
+}

@@ -153,9 +153,55 @@ def _read_ledger_records(ledger_path: str) -> list:
     return out
 
 
+def build_history(records: list) -> dict:
+    """从台账历史重建动态名单反馈输入（§4S638，纯函数）。
+
+    每条含 roster_decision 的记录（本次新落账写入）给出 per-module 的上次 outcome 与
+    归属日；逐条按 cover_date 升序扫描，后写覆盖先写，得到每个 module 最新的
+    last_outcome / last_seen。旧记录（§4S637 及更早，只有聚合数字）无 roster_decision，
+    自然跳过——不被当成"从未跑过"而误判饥饿，历史缺失就是缺失，不伪造。
+
+    返回 {"candidates": [{"module","replay_outcome"},...],
+          "last_seen": {module: cover_date}, "n_hist_records": int}。
+    """
+    candidates = {}
+    last_seen = {}
+    n_hist = 0
+    for r in records:
+        rd = r.get("roster_decision")
+        if not isinstance(rd, dict) or not isinstance(rd.get("modules"), list):
+            continue
+        n_hist += 1
+        day = r.get("cover_date") or (ledger_date(r["ts"]) if isinstance(r.get("ts"), str) else None)
+        for m in rd["modules"]:
+            if not isinstance(m, dict) or not isinstance(m.get("module"), str):
+                continue
+            mod = m["module"]
+            oc = m.get("replay_outcome", "NOT_RUN")
+            candidates[mod] = {"module": mod, "replay_outcome": oc}
+            if isinstance(day, str) and len(day) == 10:
+                last_seen[mod] = day
+    return {
+        "candidates": [candidates[k] for k in sorted(candidates)],
+        "last_seen": last_seen,
+        "n_hist_records": n_hist,
+    }
+
+
+def plan_roster_from_history(records: list, *, today: str, policy: str = "IMPORTANCE_WEIGHTED",
+                             max_replay: int = 12) -> dict:
+    """反馈闭环入口：历史台账 → 动态 roster 决策（纯函数，不写盘）。"""
+    from svagent.sleep_consolidation_gate import plan_dynamic_roster
+    hist = build_history(records)
+    return plan_dynamic_roster(
+        hist["candidates"], hist["last_seen"],
+        policy=policy, max_replay=max_replay, today=today,
+    )
+
+
 def _append_ledger(sweep: dict, sc: dict, *, cover_date: str = None,
                    replay_mode: str = "LIVE", backfilled_for: list = None,
-                   now_iso: str = None) -> dict:
+                   now_iso: str = None, roster_decision: dict = None) -> dict:
     """常态运行落盘：append 一条体检记录到被 LEDGER_RE 同源排除的台账。
 
     只写 life_kernel/data/*.jsonl（与 sync_via_api / release_manifest 的 LEDGER_RE 同源，
@@ -184,6 +230,11 @@ def _append_ledger(sweep: dict, sc: dict, *, cover_date: str = None,
         # 明确标注 backfilled_for，绝不伪造当晚时间戳冒充当场体检。
         "replay_mode": replay_mode,
         "backfilled_for": backfilled_for or [],
+        # 动态名单决策留痕（§4S638）：per-module 画像 + policy + score/starve/reason，
+        # 供下一夜 build_history 重建反馈；只记录决策不改判据、不进 verdict。
+        "roster_decision": roster_decision if isinstance(roster_decision, dict) else {
+            "policy": "NONE", "modules": [], "note": "no dynamic roster (legacy or plan mode)",
+        },
     }
     os.makedirs(os.path.dirname(ledger), exist_ok=True)
     with open(ledger, "a", encoding="utf-8") as fh:
@@ -192,7 +243,8 @@ def _append_ledger(sweep: dict, sc: dict, *, cover_date: str = None,
 
 
 def run_catchup(sweep: dict, sc: dict, *, now_iso: str = None,
-                horizon_days: int = 7, write: bool = True) -> dict:
+                horizon_days: int = 7, write: bool = True,
+                roster_decision: dict = None) -> dict:
     """常态运行/补跑统一入口：幂等落账 + 缺口检测 + 诚实补记。
 
     - write=False（--plan）：只规划不写盘，返回 plan。
@@ -215,6 +267,7 @@ def run_catchup(sweep: dict, sc: dict, *, now_iso: str = None,
                 replay_mode="LIVE" if is_today else "BACKFILL",
                 backfilled_for=[] if is_today else [missing_day],
                 now_iso=ts,
+                roster_decision=roster_decision,
             )
             appended.append(rec)
     return {
@@ -239,11 +292,38 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true", help="只读：只算幂等/缺口规划，不写盘")
     ap.add_argument("--now", default=None, help="注入 'now' ISO 时间戳（测试/可证伪用，默认真实时钟）")
     ap.add_argument("--horizon", type=int, default=7, help="补跑窗口天数（默认 7，只补最近 N 天）")
+    ap.add_argument("--roster-policy", default="IMPORTANCE_WEIGHTED",
+                    choices=["IMPORTANCE_WEIGHTED", "ALPHABETICAL_LEGACY"],
+                    help="动态名单策略（§4S638）：默认画像反馈加权；LEGACY 为字母序对照组（只读自证）")
     args = ap.parse_args(argv)
 
     from svagent.sleep_consolidation_gate import live_sweep, selfcheck
     sc = selfcheck()
-    sweep = live_sweep(max_replay=max(0, args.max))
+    # 动态名单（§4S638）：常态运行/persist/catchup 时，先用历史台账反馈算 roster_plan，
+    # 再按该顺序真跑。--json/--plan/默认文本路径保持 legacy 行为向后兼容 §4S637。
+    ledger_path = os.path.join(ROOT, LEDGER_REL)
+    roster_decision = None
+    roster_plan = None
+    if args.persist or args.catchup:
+        ts_now = args.now or __import__("datetime").datetime.now().astimezone().isoformat()
+        rd = plan_roster_from_history(_read_ledger_records(ledger_path),
+                                      today=ledger_date(ts_now),
+                                      policy=args.roster_policy,
+                                      max_replay=max(0, args.max))
+        roster_plan = [m["module"] for m in rd["roster"]]
+        roster_decision = {
+            "policy": rd["policy"],
+            "today": rd["today"],
+            "modules": [{"module": m["module"], "replay_outcome": m["replay_outcome"],
+                         "score": m["score"], "starve_days": m["starve_days"],
+                         "starve_tier": m["starve_tier"], "reason": m["reason"],
+                         "whitelist_forced": m["whitelist_forced"]}
+                        for m in rd["roster"]],
+            "forced_in_roster": rd["forced_in_roster"],
+            "n_candidates": rd["n_candidates"],
+            "quota_conserved": rd["quota_conserved"],
+        }
+    sweep = live_sweep(max_replay=max(0, args.max), roster_plan=roster_plan)
 
     if args.json:
         print(json.dumps({"selfcheck": sc, "sweep": sweep}, ensure_ascii=False, indent=2, default=str))
@@ -258,11 +338,16 @@ def main(argv=None):
 
     if args.persist or args.catchup:
         result = run_catchup(sweep, sc, now_iso=args.now,
-                             horizon_days=args.horizon, write=True)
+                             horizon_days=args.horizon, write=True,
+                             roster_decision=roster_decision)
         plan = result["plan"]
         print(f"\n[persist] 台账: {LEDGER_REL}  verdict=GAP_INCONCLUSIVE  "
               f"分级 AWAKE/SCORED/NO_CONTRACT/DORMANT="
               f"{sweep['n_awake']}/{sweep['n_scored']}/{sweep['n_no_contract']}/{sweep['n_dormant']}")
+        print(f"[roster] policy={roster_decision['policy']} mode={sweep['roster_mode']} "
+              f"candidates={roster_decision['n_candidates']} selected={len(roster_plan)} "
+              f"quota_ok={roster_decision['quota_conserved']} "
+              f"forced={roster_decision['forced_in_roster']}")
         print(f"[catchup] today={result['today']} window={len(plan['window'])}d "
               f"missing={plan['missing']} appended={result['appended_count']} "
               f"idempotent_hit={result['idempotent_hit']}")
