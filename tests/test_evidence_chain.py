@@ -144,7 +144,9 @@ def test_audit_all_counts():
     #   sources+prereg+result+11源取证 但无五件套/无三锁）→ total 103→104，five_piece/three_locks 不变
     # §4S634 Science Robotics 交互边界判据 SRI 借鉴目录（audit_scirobotics_interaction_20261212，
     #   sources+prereg+result+5源取证 但无五件套/无三锁）→ total 104→105，five_piece/three_locks 不变
-    assert a["total"] == 105
+    # §4S636 异构计算判据 HC 借鉴目录（audit_heterogeneous_compute_20261213，
+    #   sources+prereg+result+5源取证 但无五件套/无三锁）→ total 105→106，five_piece/three_locks 不变
+    assert a["total"] == 106
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

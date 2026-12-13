@@ -1,0 +1,90 @@
+{
+  "schema": "prereg/v1",
+  "topic": "异构计算判据 HC：Transformer 魔改四主线（路由/记忆/深度/信用）判据化为只读探针，演绎→归纳→再演绎",
+  "locked_sources_sha256": "1c49ea1fdbaa7bfe4e6df9d72634c57533f39a6a99e94c005a76f558aa3e8b7d",
+  "locked_before_code": true,
+  "verdict": "CODE_INTEGRATED_CANDIDATE",
+  "scope": "把 Transformer 魔改四主线判据化为可执行、可证伪的只读候选探针：路由(全量/稀疏/线性态/门控读写)、记忆(权重/外置索引/分层/身份锚定)、深度(固定/收敛停/难度门控/递归)、信用(梯度拔河/正则锚定/寻址写/门控更新)，加一维一致性(归纳)。只做机制同构边界判定，不训练任何神经网络、不实现 Transformer 变体；不进判定、不注册 _LAZY、内核不联网不 spawn。本仓判的是'机制是否体现显式信用/记忆分层/自适应深度的原则'，与神经网络梯度信用是不同 substrate，不可混称、不可外推。终局裁定权在用户。",
+  "source_anchors_verbatim": [
+    "DeepSeek",
+    "DeltaNet",
+    "Engram",
+    "TIDE",
+    "线性注意力",
+    "test-time",
+    "我们需要巨大规模，不是因为表达能力不够，而是为了让学习变得可能",
+    "信用分配",
+    "弹性权重",
+    "灾难性遗忘"
+  ],
+  "bia_dedup": {
+    "method": "现场核验 svagent/*.py 已有判据（Grep + 精读 gain_attribution_probe / error_first_attribution / online_repair_honesty / sleep_consolidation_gate / consolidation_promotion_gate / goal_verifier_loop / component_attribution 职责声明），区分真真空缺与已覆盖/部分覆盖；已覆盖项借用不重造，只代码化设计稿四维度的新判据增量。底稿见设计稿 f2d4a64e… 与思考报告 7e83938b…。",
+    "borrowed_not_rebuilt": [
+      "信用分配/归因诚实 → gain_attribution_probe + error_first_attribution + component_attribution（已覆盖判据层归因，本探针 d4 只判'是否体现显式非梯度信用'的原则边界，不重造归因本体，且不同 substrate 不碰）",
+      "训练中修复/门控更新 → online_repair_honesty（已覆盖，d4 GATED_UPDATE 只借语义不重造）",
+      "分层记忆/巩固 → sleep_consolidation_gate + consolidation_promotion_gate（已覆盖巩固本体，d2 TIERED 只判'是否声明可寻址分层'的原则）",
+      "动态深度/自适应步数 → goal_verifier_loop（已覆盖按验证结果迭代，d3 只判深度维度分类）"
+    ],
+    "true_gap_codeified": [
+      "D1 路由维度受控分类（全量/稀疏须索引器/线性态须容量上界/门控读写须解耦擦除写入）——全仓无此分类判据",
+      "D2 记忆维度受控分类（权重/外置须可寻址/分层须≥2档/身份须逐层注入）",
+      "D3 深度维度受控分类（固定/收敛须状态差信号/难度须难度信号/递归须复用本层）",
+      "D4 信用维度受控分类（梯度拔河/正则锚定须曲率/寻址写须非梯度/门控更新须解耦）+ d5 交叉一致性（归纳：声称与实现脱节）"
+    ]
+  },
+  "dimensions": {
+    "D1_route": {
+      "name": "information_routing",
+      "claim": "信息路由判据：是否有显式选择/压缩而非全量均匀交互。FULL_SOFTMAX 为合法基线但未见路由演化判 RED；SPARSE_RETRIEVAL 须有 indexer 证据；LINEAR_STATE 须有容量上界；GATED_RW 须解耦 erase_gate 与 write_gate。",
+      "must": ["controlled_enum", "baseline_full_softmax_is_red_not_invalid", "sparse_needs_indexer", "linear_needs_state_bound", "gated_rw_needs_dual_gate"]
+    },
+    "D2_memory": {
+      "name": "tiered_memory",
+      "claim": "记忆分层判据：存储是否与计算解耦、可寻址。WEIGHT_ONLY 合法基线但 RED；EXTERNAL_INDEXED 须 addressable；TIERED 须≥2 tiers；IDENTITY_ANCHORED 须 layer_wise 注入。",
+      "must": ["controlled_enum", "baseline_weight_only_is_red_not_invalid", "external_needs_addressable", "tiered_needs_two_tiers", "identity_needs_layer_wise"]
+    },
+    "D3_depth": {
+      "name": "adaptive_depth",
+      "claim": "自适应深度判据：计算步数是否由输入/收敛决定。FIXED 合法基线但 RED；CONVERGENCE_STOP 须 delta_stop 状态差信号；DIFFICULTY_GATED 须 difficulty 信号；RECURRENT_STEP 须 same_layer_kv 复用本层表示。",
+      "must": ["controlled_enum", "baseline_fixed_is_red_not_invalid", "convergence_needs_delta_stop", "difficulty_needs_signal", "recurrent_needs_same_layer_kv"]
+    },
+    "D4_credit": {
+      "name": "explicit_credit",
+      "claim": "信用显式化判据（核心论断）：是否有非梯度信用通道。GRADIENT_TUG 合法基线但 RED（Pascanu 所说笨拙）；REG_ANCHOR 须 curvature 依据；ADDRESS_WRITE 须 non_grad_write；GATED_UPDATE 须解耦双门。",
+      "must": ["controlled_enum", "baseline_gradient_tug_is_red_not_invalid", "reg_anchor_needs_curvature", "address_write_needs_non_grad", "gated_update_needs_dual_gate"]
+    },
+    "D5_consistency": {
+      "name": "cross_dimension_consistency",
+      "claim": "归纳一致性判据（灵魂）：单维度全绿但组合可自相矛盾。m∈{EXTERNAL_INDEXED,TIERED} 且 c=GRADIENT_TUG → RED（外置记忆是摆设）；r=GATED_RW 且 c≠GATED_UPDATE → RED（读写无解耦信用）；cd=CONVERGENCE_STOP 且无 delta_stop → RED（收敛与停止脱节）。无 d5 则四维成僵尸判据。",
+      "must": ["tiered_memory_with_gradient_tug_flagged", "gated_route_without_gated_credit_flagged", "convergence_without_delta_stop_flagged"]
+    }
+  },
+  "controlled_enums": {
+    "route": ["FULL_SOFTMAX", "SPARSE_RETRIEVAL", "LINEAR_STATE", "GATED_RW", "HC.INVALID_INPUT"],
+    "memory": ["WEIGHT_ONLY", "EXTERNAL_INDEXED", "TIERED", "IDENTITY_ANCHORED", "HC.INVALID_INPUT"],
+    "depth": ["FIXED", "CONVERGENCE_STOP", "DIFFICULTY_GATED", "RECURRENT_STEP", "HC.INVALID_INPUT"],
+    "credit": ["GRADIENT_TUG", "REG_ANCHOR", "ADDRESS_WRITE", "GATED_UPDATE", "HC.INVALID_INPUT"],
+    "code": ["GREEN", "RED", "HC.INVALID_INPUT"],
+    "verdict_mode": ["GAP_INCONCLUSIVE"],
+    "six_fields": ["verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero", "enters_verdict", "never_self_declare_L5"]
+  },
+  "audit_priority": ["d4_credit", "d5_consistency", "d3_depth", "d2_memory", "d1_route"],
+  "counterexamples": [
+    {"id": "CE1", "text": "route=FULL_SOFTMAX → d1 RED 标注 baseline 未见演化（非 INVALID）", "expect_red": "d1_route"},
+    {"id": "CE2", "text": "memory=TIERED 但 tiers 仅 1 档 → d2 RED", "expect_red": "d2_memory"},
+    {"id": "CE3", "text": "depth=CONVERGENCE_STOP 但无 delta_stop → d3 RED, d5 亦矛盾", "expect_red": "d3_depth"},
+    {"id": "CE4", "text": "credit=GRADIENT_TUG → d4 RED（核心：Pascanu 笨拙信用）", "expect_red": "d4_credit"},
+    {"id": "CE5", "text": "memory=TIERED + credit=GRADIENT_TUG → d5 RED 外置记忆是摆设", "expect_red": "d5_consistency"},
+    {"id": "CE6", "text": "route=GATED_RW + credit=ADDRESS_WRITE → d5 RED 读写无解耦信用", "expect_red": "d5_consistency"},
+    {"id": "CE7", "text": "credit 传整数 1 冒充 True / 传字面串 → HC.INVALID_INPUT 不放水", "expect_red": "invalid_guard"},
+    {"id": "CE8", "text": "route 传越界枚举 'MAGIC_ATTENTION' → HC.INVALID_INPUT", "expect_red": "invalid_guard"}
+  ],
+  "discipline": {
+    "field_bound": "verdict 恒 GAP_INCONCLUSIVE；六字段 verdict_unchanged=True/consumed=False/is_gate_verdict=False/ambient_still_zero=True/enters_verdict=False/never_self_declare_L5=True 固定，真 bool 逐字段校验（整数 1 冒充 True 被拒）",
+    "input_guard": "受控枚举 + 真 bool；字面串/整数伪装/越界一律 HC.INVALID_INPUT；中文锚点集中 _A",
+    "short_circuit": "audit() 短路取首红，顺序 d4→d5→d3→d2→d1，不事后加权；flag HC_PROBE_SCORED 不自封 GREEN；无 all_passed",
+    "deduction_induction": "分(d1-d4 各查一维)→合(d5 交叉一致性)→再分(audit 首红定位 + live 逐机制画像)，三段缺一即僵尸",
+    "live_contract": "live() 必须真跑本仓机制画像(gain_attribution_probe/online_repair_honesty/sleep_consolidation_gate/goal_verifier_loop 等)，AWAKE>0 否则探针自身成僵尸（反僵尸断言）",
+    "runtime": "不注册 _LAZY；不定义 live_regression（用 live_shots）；不联网不 spawn；不读 key；不写外部；终局裁定权在用户"
+  }
+}
