@@ -176,8 +176,10 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+11源取证，非五件套）→ total 102→103，其余不变
     # §4S633 TWMI-Bench 边界判据 TWMI 借鉴目录（audit_twmi_bench_20261212，
     #   sources+prereg+result+11源取证，非五件套）→ total 103→104，其余不变
+    # §4S634 Science Robotics 交互边界判据 SRI 借鉴目录（audit_scirobotics_interaction_20261212，
+    #   sources+prereg+result+5源取证，非五件套）→ total 104→105，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        104, 34, 31, 30)
+        105, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

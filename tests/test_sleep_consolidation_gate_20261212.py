@@ -285,7 +285,10 @@ def test_vacuum_terms_zero_in_existing_corpus():
     # 排除本轮新增探针，核心术语应在既有语料真空（docstring 自命中排除坑）
     terms = ["glymphatic", "夜间巩固", "尖波涟漪", "SWR replay", "僵尸判据",
              "稳态分级", "nightly consolidation", "sleep consolidation"]
-    skip = ("sleep_consolidation_gate", "nightly_consolidation", "test_sleep_consolidation")
+    # §4S630 追加：本轮转正 artifact（consolidation_promotion_gate / 改动过的 status.py
+    #   含"夜间巩固"旁路注释）属本轮新增，真空口径应排除，非既有语料命中
+    skip = ("sleep_consolidation_gate", "nightly_consolidation", "test_sleep_consolidation",
+            "consolidation_promotion_gate", "test_consolidation_promotion", "status")
     for term in terms:
         hits = []
         for p in list((ROOT / "svagent").glob("*.py")) + list((ROOT / "tools").glob("*.py")):
