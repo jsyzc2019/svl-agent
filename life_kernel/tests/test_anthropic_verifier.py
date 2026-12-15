@@ -33,7 +33,12 @@ def test_green_flag_triggered_by_real_ledger():
     # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → 未解决缺口 18→19，真实结构增长非放水
     # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → 未解决缺口 19→20，真实结构增长非放水
     # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → 未解决缺口 20→21，真实结构增长非放水
-    assert r["unresolved_gaps"] == 21
+    # §4S646 新增 CAL(受控信任让步谱系) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 21→22，真实结构增长非放水
+    # §4S647 新增 SSI(配置选择排序完整性) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 22→23
+    # §4S649 新增 MEI(迁移评测治理) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 24→25
+    # §4S650 新增 PRTG(论文派生rubric任务治理) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 25→26
+    # §4S651 新增 RFG(REVIEW_FLAG规则二分) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 26→27
+    assert r["unresolved_gaps"] == 27
     # §4S74 补tagbook锚点后弱证据 5→0(3个真实机制方向获特异锚点);补判8/缺口14如实保留,flag仍未刷绿
     assert r["weak_evidence"] == 0
     assert r["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"

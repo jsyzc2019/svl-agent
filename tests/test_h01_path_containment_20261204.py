@@ -196,8 +196,20 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+2源HTML取证，非五件套）→ total 112→113，其余不变
     # §4S644 EVC 从分数到证据证书借鉴目录（audit_verifier_evidence_certificate_20261213，
     #   sources+prereg+result+1源HTML取证，非五件套）→ total 113→114，其余不变
+    # §4S646 CAL 受控信任让步谱系借鉴目录（audit_lean_elan_formalpapers_20261213，
+    #   sources+prereg+result+6源HTML/TOML取证，非五件套）→ total 114→115，其余不变
+    # §4S647 SSI 配置选择排序完整性借鉴目录（audit_looped_transformer_20261213，
+    #   sources+prereg+result+HTML/PDF/PDF-txt 取证，非五件套）→ total 115→116，其余不变
+    # §4S649 MEI 迁移评测治理借鉴目录（audit_fold_subagents_20261213，
+    #   sources+prereg+result+17源HTML/文档取证，非五件套）→ total 117→118，其余不变
+    # §4S650 PRTG 论文派生rubric任务治理借鉴目录（audit_pesto_surrogate_task_20261213，
+    #   sources+prereg+result+3源HTML/txt取证，非五件套）→ total 118→119，其余不变
+    # §4S651 RFG REVIEW_FLAG评测规则二分借鉴目录（audit_fantasticml_20261213，
+    #   sources+prereg+result+6源HTML/txt/md取证，非五件套）→ total 119→120，其余不变
+    # §4S656-658 自主Safari三轮借鉴目录（audit_safari_2612.19031/19018/18956_20261214，
+    #   sources+prereg+result+abs/html取证，非五件套）→ total 120→123，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        114, 34, 31, 30)
+        123, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

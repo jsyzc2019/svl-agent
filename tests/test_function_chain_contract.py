@@ -92,7 +92,13 @@ class FunctionChainContractTests(unittest.TestCase):
         # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → +1 → total_decisions 20→21
         # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → +1 → total_decisions 21→22
         # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → +1 → total_decisions 22→23
-        self.assertEqual(K.decision_digest()['total_decisions'], 23)
+        # §4S646 新增 CAL(受控信任让步谱系) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 23→24
+        # §4S647 新增 SSI(配置选择排序完整性) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 24→25
+        # §4S648 新增 OPG(双向义务保全) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 25→26
+        # §4S649 新增 MEI(迁移评测治理) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 26→27
+        # §4S650 新增 PRTG(论文派生rubric任务治理) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 27→28
+        # §4S651 新增 RFG(REVIEW_FLAG规则二分) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 28→29
+        self.assertEqual(K.decision_digest()['total_decisions'], 29)
         ag = K.autonomous_agenda()
         self.assertEqual(K.execute_agenda(ag, log_path=L('e'), use_log_path=L('e'))['agenda'], 'SEEK')
         self.assertFalse(K.verify_fix_effect({})['accepted'])

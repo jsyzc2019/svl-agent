@@ -39,7 +39,12 @@ def test_real_data_not_arbitrating():
     # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → gap_clusters 18→19，真实结构增长
     # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → gap_clusters 19→20，真实结构增长
     # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → gap_clusters 20→21，真实结构增长
-    assert r["by_section"]["gap_clusters"] == 21
+    # §4S646 新增 CAL(受控信任让步谱系) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 21→22，真实结构增长
+    # §4S647 新增 SSI(配置选择排序完整性) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 22→23
+    # §4S649 新增 MEI(迁移评测治理) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 24→25
+    # §4S650 新增 PRTG(论文派生rubric任务治理) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 25→26
+    # §4S651 新增 RFG(REVIEW_FLAG规则二分) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 26→27
+    assert r["by_section"]["gap_clusters"] == 27
     assert r["by_section"]["weak_evidence"] == 0
     assert r["by_section"]["inbox_messages"] == 2
 

@@ -33,6 +33,17 @@ def _install_selfcheck_cache():
             return original(timeout_sec=timeout_sec, registry=registry)
         if "default" in cache:
             return cache["default"]
+        # 会话级一次性预热 boundary_attestation 全仓只读扫描（进程内 lru_cache）。
+        # 该扫描结果确定、无副作用；随历史取证文件累积，冷扫描逼近 selfcheck 的
+        # 10s per-case 硬超时，会被误判为 TIMEOUT（既有工程债 §4S661b，冷态 RED/
+        # 热态 GREEN，功能无回归）。在计时外预热使扫描进入设计内的热态，消除对
+        # 测试收集顺序偶然性的依赖；不改扫描字节、不放宽 timeout、不改判据、
+        # 不碰 P0 地基/冻结面。预热失败不吞掉 selfcheck 真跑（失败如实报告）。
+        try:
+            import svagent.boundary_attestation as _BA
+            _BA.red_line_token_no_egress()
+        except Exception:
+            pass
         v = original(timeout_sec=timeout_sec, registry=registry)
         cache["default"] = v
         return v

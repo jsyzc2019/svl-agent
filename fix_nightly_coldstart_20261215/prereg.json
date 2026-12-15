@@ -1,0 +1,38 @@
+{
+  "probe": "fix_nightly_coldstart_coldstart_seed",
+  "created_at_utc": "2026-12-14T22:45:00Z",
+  "session": "§4S668 用户裁定授权修 tools/ 与 svagent/ 生产代码，解决夜间巩固轨道冷启动死锁",
+  "user_mandate": "抓紧推前一个会话遗留供裁定：生产链路冷启动死锁未修（build_history 只信 roster_decision.modules）；可选方向=冷启动回退 live_sweep 当夜画像为首值，或首夜落账写带画像候选。修 tools/ 与 svagent/ 生产代码属用户裁定范围。终裁权在用户。",
+  "root_cause": {
+    "chain": "首夜台账无 roster_decision.modules -> build_history candidates=0 -> plan_dynamic_roster roster=[] -> main 传 roster_plan=[] (空列表非 None) -> live_sweep 走 dynamic 分支但 rank 空 -> 全体 big -> 字母序; 落账又写 modules=[] -> 永久死锁",
+    "repro": "HIST_RECORDS_WITH_ROSTER_DECISION 1 / REBUILT_CANDIDATES 0 / N_SELECTED 0 / ROSTER []",
+    "not_functional_bug": "计划机制三判据本身有效（对照 zeta ERROR64>mid 饿44d58>alpha 绿34）；缺陷在冷启动无种子导致机制拿不到输入（KB-R07 存在≠生效）"
+  },
+  "before_sha256": {
+    "tools/nightly_consolidation.py": "659a08f844ccbab9fca150a174df3ab4128a4aca7bf845eb3c013c87c98563ae",
+    "svagent/sleep_consolidation_gate.py": "8098acdcdbfc8608900973055060ee6405c55ccc1926b20923788c4eae9e86f4"
+  },
+  "design": {
+    "strategy": "冷启动回退 live_sweep 当夜真实画像为首值（用户方向一）+ 首夜落账写带画像候选（用户方向二），两者配套",
+    "invariant": [
+      "纯函数 build_history 不联网不造假画像；种子只能来自 live_sweep 现场真跑 portrait（real_run=True）",
+      "不放宽 10s/5s 硬超时、不改计分公式、不改白名单、不增加 max_replay 名额",
+      "不碰冻结面16文件/三值/六字段/权威行；两目标文件无字节SHA锚定（已核）",
+      "保留 FCB 全部 21 锚点逐字文本（已列，不删改锚定行）",
+      "退化显式标记 coldstart_seeded + degraded_signal，不自封机制已确认（FCB C3/C4 语义）",
+      "roster_plan=None 的 legacy 基线行为向后兼容，仅 roster_plan=[] 冷启动空名单才触发自举"
+    ],
+    "changes": [
+      "tools/nightly_consolidation.py: plan_roster_from_history(records, ..., seed_portraits=None) 候选空时用当夜 portrait 作首值；main 在 persist/catchup 且历史候选空时先 live_sweep(None) 取种子再 replan 再真跑，落账 roster_decision 增 coldstart_seeded 标记",
+      "svagent/sleep_consolidation_gate.py: live_sweep 增 coldstart_seeded 诚实标注字段（默认 False，仅透传，不改判据不改模式守恒）"
+    ]
+  },
+  "acceptance": [
+    "冷启动：台账空 -> 真跑后 candidates>0 且 roster 非空且落账 modules 非空 -> 第二夜 build_history 非空（死锁打破）",
+    "热态：历史有 roster_decision.modules -> 行为与修复前一致（roster_plan 非空，不开 seeds 分支）",
+    "种子只取 real_run portrait；无真跑则候选仍空且显式标 degraded，不伪造",
+    "不联网不 spawn 不改冻结面；三值六字段未动",
+    "全量 pytest EXIT=0；FCB 锚点/守卫不破"
+  ],
+  "honest_boundary": "本修复让反馈闭环拿到当夜真实画像首值、打破永久空死锁；不宣称首夜即三机制全部 confirm（需多夜 last_seen 差异积累才算饥饿度真生效，FCB C1/C4）；coldstart_seeded=True 是诚实退化标记不是 GREEN 自封。"
+}

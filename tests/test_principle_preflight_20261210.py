@@ -72,8 +72,29 @@ def test_schema_counts(report):
     #   §4S634 Science Robotics 交互边界 SRI 398→399，§4S636 异构计算 HC 399→400，
     #   §4S637 GWT 选择性访问 GSA 400→401，§4S638 动态名单调度 DRR 401→402，
     #   §4S639 配对消融对照 DRA 402→403，
-    #   现场由 knowledge_index.json 抽取（knowledge_cycle --build 后 403），按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 403
+    #   §4S640-644 五轮借鉴(GMDR/CFR/TVS/CRH/EVC)+§4S646 CAL 经 knowledge_cycle --sync --apply 增量入库 403→409，
+    #   §4S647 SSI 配置选择排序完整性借鉴经 knowledge_cycle --sync --apply 增量入库 409→410，
+    #   §4S648 OPG 双向义务保全借鉴经 knowledge_cycle --sync --apply 增量入库 410→411，
+    #   §4S649 MEI 迁移评测治理借鉴经 knowledge_cycle --sync --apply 增量入库 411→412，
+    #   §4S650 PRTG 论文派生rubric任务治理借鉴经 knowledge_cycle --sync --apply 增量入库 412→413，
+    #   §4S651 RFG REVIEW_FLAG规则二分借鉴经 knowledge_cycle --sync --apply 增量入库 413→414，
+    #   §4S657 R2 HarnessKG 超图记忆演化治理借鉴(HME)经 knowledge_cycle --sync --apply 增量入库 414→415，
+    #   §4S658 R3 rogue swarm 测量篡改治理借鉴(MTRR)经 knowledge_cycle --sync --apply 增量入库 415→416，
+    #   §4S659 R4 DeepSeek-V4.1-Flash-1214 模型卡借鉴(IAP)经 knowledge_cycle --build 全量重建入库 416→417，
+    #   §4S660 CANN 四项目组深读(BEI)经 knowledge_cycle --build 全量重建入库 417→418，
+    #   §4S661 WorldTruth 失败保真基准借鉴(FFE)经 knowledge_cycle --build 全量重建入库 418→419，
+    #   §4S662 Relic(arXiv:2609.32965)+两仓库借鉴(PEB)经 knowledge_cycle --build 全量重建入库 419→420，
+    #   §4S663 M-RSI+RSI-Compass借鉴(DVE)经 knowledge_cycle --build 全量重建入库 420→421，
+    #   §4S664 3D Coding综述借鉴(CEI)经 knowledge_cycle --sync --apply 增量入库 421→422，
+    #   §4S665 组织智能综述二次精研(SID取源去重纪律)经 knowledge_cycle --sync --apply 增量入库 422→423，
+    #   §4S666 隔离沙箱夜间巩固轨道报告(FCB反馈闭环冷启动自举)经 knowledge_cycle --sync --apply 增量入库 423→424，
+    #   §4S669 技能污染不可逆/pre-commit准入借鉴(SCHG)经 knowledge_cycle --sync --apply 增量入库 424→425，
+    #   §4S670 问责层relay失效/结论载体污染借鉴(ARCG)经 knowledge_cycle --sync --apply 增量入库 425→426，
+    #   §4S671 习得经验环境权限禁锢借鉴(AACG)经 knowledge_cycle --sync --apply 增量入库 426→427，
+    #   §4S676 P2 受控回写就绪度只读探针(KRWP,本仓自研)经 knowledge_cycle --build 全量重建入库 427→428，
+    #   §4S679 Safari 验证型 LICA 已落地改进声称审计探针(本仓自研)经 knowledge_cycle --build 全量重建入库 428→429，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --build 后 429），按仓库成长惯例更新快照，不放水
+    assert c["probes_checked"] == 429
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]

@@ -1,0 +1,100 @@
+CANNBot
+🚀 概述
+CANNBot 是
+CANN
+社区的 Infra 智能体层，用 Agent 完成 AscendC/PyPTO/TileLang/Triton 等各类语言的算子开发、模型迁移与推理优化，并延伸至图模式、Runtime 等更多 CANN 开发场景。
+本仓（cannbot）是其应用仓与用户入口，提供工作流编排与场景插件；仓群还包括
+cannbot-skills
+、
+cannbot-knowledge
+、
+cannbot-dsl
+、
+cann-bench
+、
+cannbot-sentry
+等仓库，结构如下。
+⚡ 快速开始
+npm 安装
+npx @cannbot-plugin/cannbot@latest install
+${plugin}
+--tool
+${tool}
+源码安装
+git
+clone
+--recurse-submodules --shallow-submodules https://gitcode.com/cann/cannbot.git
+cd
+cannbot/plugins-official/
+${plugin}
+bash init.sh project
+"
+${tool}
+"
+"/absolute/path/to/your-project"
+${plugin}
+：插件名称，见
+官方插件
+，例如
+ops-direct-invoke
+。
+${tool}
+：客户端，可选
+opencode
+、
+codex
+、
+claude
+、
+trae
+、
+dsh
+、
+codearts
+。 源码安装时，将示例路径换成目标项目的绝对路径。对于使用通用
+init.sh
+入口的插件，省略客户端和路径时默认安装到 CANNBot 源码仓根目录，客户端为 OpenCode。
+📦 官方插件
+插件
+能力
+ops-direct-invoke
+Ascend C 直调算子开发：以
+<<<>>>
+直接调用核函数的方式接入
+ops-direct-invoke-flash
+Ascend C 核函数从零构建：从 CPU 函数、公式、代码片段或文本描述出发，端到端构建并验证核函数；Ascend950 /
+dav-3510
+走原生
+AscendC::Reg
+路径
+ops-registry-invoke
+Ascend C 注册算子开发：经 ACLNN / GEIR 接入框架，以标准算子形式调用
+torch-compile
+PyTorch torch.compile 图模式编排：npugraph_ex 配置、脚本迁移、故障诊断、性能优化与自定义算子入图
+model-infer-optimize
+NPU 模型迁移、精度对齐与推理性能优化
+hccl-op-generator
+HCCL AICPU/CCU 标准通信算子开发，四 Agent 状态机工作流
+triton-op-generator
+Triton-Ascend 算子代码生成与优化（Phase 0-7 直接执行模式），知识卡片由 cannbot-knowledge 知识库供给
+catlass-op-generator
+CATLASS 算子六阶段开发工作流（C++ / DSL），覆盖接口、标杆、方案设计、实现、精度与性能验收及调优
+ops-perf-optimize
+AscendC 算子端到端性能调优：五阶段工作流（基线评估、前处理、诊断分析、实施验证、后处理），工程剥离和恢复，含精度门禁、泛化调优与逐 case 防退化
+tilelang-op-orchestrator
+TileLang 算子开发：按本机芯片路由到独立的 Ascend910 / Ascend950 工作流，涵盖设计、生成、测试、性能调优与代码检视
+pypto-op-orchestrator
+PyPTO 算子开发、精度验证与性能调优
+🧩 社区插件
+社区插件属实验孵化性质，清单与完整介绍见
+社区插件介绍
+。
+📖 文档
+插件安装与工作流
+社区插件介绍
+仓库架构与维护
+插件目录说明
+npm 构建与发布
+💬 相关信息
+问题反馈
+许可证

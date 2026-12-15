@@ -1,0 +1,96 @@
+HCOMM
+English |
+简体中文
+🔥 Latest News
+[2026/08] Flexible CCU resource application is supported, improving the flexibility of custom CCU operators. For details, see
+PR#3367
+.
+[2026/06] Symmetric memory capabilities in URMA scenarios are supported. Users can register symmetric windows through HcclCommSymWinRegister, improving the ease of implementing operator algorithms. For details, see
+PR#2369
+. CCU control-plane and data-plane code is converted from the C++ programming style to the C programming style, resolving compilation compatibility and version issues. For details, see
+PR#2120
+.
+[2026/05] The HcclChannelAcquire API supports AIV direct-drive URMA channel capability, supporting custom development of communication-computation fusion operators. For details, see
+PR#2032
+.
+[2026/04] The N-second fast recovery capability is supported, improving the reliability of collective communication. For details, see
+PR#1126
+.
+[2026/03] Maintenance capabilities such as taskException and profiling are supported, improving the ease of problem locating. For details, see
+PR#937
+.
+[2026/02] AIV and CCU capabilities are open-sourced, providing CCU resource management and data transfer capabilities for developing CCU communication operators. For details, see
+commit 11c92e8e9
+.
+[2025/11/30] The HCOMM project is now open source.
+🚀 Overview
+HCOMM (Huawei Communication) is the underlying communication library of HCCL. It provides communication domain and communication resource management capabilities.
+HCOMM offers standardized communication programming interfaces with the following key features:
+Supports multiple communication engines on Ascend devices, fully leveraging hardware capabilities.
+Supports multiple communication protocols, including PCIe, HCCS, RDMA, and more.
+Decouples the communication platform from communication operator development, enabling independent development, building, and deployment of communication operators.
+The HCOMM communication library adopts a layered and decoupled design approach, dividing communication capabilities into a control plane and a data plane.
+Control plane: Provides topology information query and communication resource management.
+Data plane: Provides data transfer and computation capabilities such as local operations, inter-operator synchronization, and communication operations.
+The control plane provides communication resources, and the data plane provides methods for operating on resources. The communication programming interfaces allow communication operator developers to focus on business innovation without concerning themselves with the complex implementation details at the chip level.
+🔍 Directory Structure
+The key directories of this project are as follows:
+├── src                                  # Source code directory
+│   ├── base_comm                        # Basic communication layer
+│   │   ├── common                       # Common basic functionality for the basic communication layer
+│   │   ├── primitives                   # Basic communication primitives
+│   │   └── resources                    # Basic communication resources
+│   ├── coll_communicator_mgr            # Collective communication domain management
+│   │   ├── api_c_adpt                   # C interface adaptation
+│   │   ├── common                       # Common basic functionality for the collective communication layer
+│   │   ├── communicator                 # Communication domain
+│   │   ├── config_mgr                   # Configuration management
+│   │   ├── dfx                          # Diagnostics and tracing
+│   │   ├── rank_graph                   # Topology management
+│   │   └── resource_mgr                 # Resource management
+│   └── legacy                           # Historical version compatibility directory
+│       ├── ascend910                    # A2 and A3 compatibility code
+│       │   ├── algorithm                # Communication algorithm source code
+│       │   ├── common                   # Common basic functionality
+│       │   ├── framework                # Communication framework source code
+│       │   ├── hccd                     # Inter-process point-to-point communication
+│       │   ├── platform                 # Communication platform source code
+│       │   └── pub_inc                  # Platform interface header files
+│       └── ascend950                    # A5 legacy flow compatibility code
+│           ├── common                   # Common basic components
+│           ├── framework                # Framework core implementation
+│           ├── include                  # Public interface header files
+│           ├── interface                # Interface adaptation layer
+│           ├── local_build              # Local build tools
+│           ├── service                  # Service layer
+│           └── unified_platform         # Unified platform layer
+├── python                               # Python package
+├── include                              # External header files
+├── pkg_inc                              # Inter-package interface header files
+├── experimental                         # Community-contributed experimental code directory
+├── test                                 # Test code directory
+│   ├── ut                               # Unit test code directory
+│   └── st                               # System test code directory
+├── docs                                 # Documentation directory
+├── examples                             # Sample code directory
+└── build.sh                             # Build script
+📝 Version Compatibility
+The source code of this project is released alongside the CANN software version. For the mapping between CANN software versions and this project's tags, refer to the corresponding version descriptions in the
+release repository
+. To ensure a smooth custom source code development experience, select a compatible CANN version and GitCode tag. Using the master branch may pose a version mismatch risk.
+⚡️ Quick Start
+To quickly build and experience this project, refer to the following simple guides.
+Source Code Build
+: Learn how to compile and install this project, and perform basic test verification.
+Sample Execution
+: Follow detailed sample code and step-by-step instructions for a quick experience.
+📖 Learning Tutorials
+HCCL provides usage guides, communication operator development guides, technical articles, and training videos. For details, see the
+HCCL References
+. HCCL also offers QuickStart guides, common FAQs, and other wiki resources. For details, see the
+WIKI
+.
+📝 Related Information
+Contribution Guide
+Security Statement
+License

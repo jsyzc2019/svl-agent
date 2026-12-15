@@ -1,0 +1,127 @@
+{
+  "schema": "replication-matrix/v1",
+  "project": "IRD — Independent Replication Domain",
+  "generated_in": "阶段 A（只读判据设计）",
+  "prereg_sha256": "c0ff39134d5b79a95a4e8a1e7e90d0f9dc356606cbe2e14a9a75e13b63d92364",
+  "locked": true,
+  "note": "先于任何复现执行锁定。每一项给出'真有效预期观测'与'仅自洽预期观测'的可区分条件；反事实注入样本须令判据真红，否则判据无效。",
+  "tristate": {
+    "REPLICATED": "在指定 IL 级别、干净抽取下重现声称且反事实真红",
+    "NOT_REPLICATED": "声称未重现（现场数字漂移/反事实未真红/冷态重现失败）",
+    "INCONCLUSIVE": "前置不可达（凭证/环境/时间）或证据不足，不判绿不判红"
+  },
+  "il_levels": {
+    "IL-0": "Self-attested：本仓自述+本仓探针+本仓测试（=LICA 现状，仅自洽）",
+    "IL-1": "Independent recompute：异进程/干净 context 重算现场抽取，不复用生成路径结论",
+    "IL-2": "Clean-room replay：external runner 独立 checkout 锁定 commit，冻结面 SHA 对拍后重放（不称第三方）",
+    "IL-3": "Blind adversarial：异厂商 Agent clean-room，只给接口不给自述，盲判"
+  },
+  "falsifiers": [
+    {
+      "id": "S667",
+      "claim": "conftest 会话级预热消除 boundary_attestation 冷扫描超时",
+      "target_artifact": "conftest.py",
+      "baseline_sha8": "ba799452dfb1181a",
+      "il1_green_expectation": "冷态（新进程、清 pytest 缓存）抽取 conftest 预热逻辑存在且 _svl_cached 补丁生效",
+      "il1_red_expectation": "移除/绕过预热点后冷扫描超时失败重现",
+      "counterfactual": {"fn": "inspect_source", "inject": {"prewarm_absent": true}, "must_yield": "NOT_REPLICATED_or_TIMEOUT_reproduced"},
+      "ruling": {"FROZEN_LOCKED": true, "timeout_threshold_unchanged": true}
+    },
+    {
+      "id": "S668",
+      "claim": "plan_roster_from_history 以 IMPORTANCE_WEIGHTED + 冷启动自举替代字母序静态选取",
+      "target_artifact": "tools/nightly_consolidation.py",
+      "baseline_sha8": "a63bc163c83224d2",
+      "il1_green_expectation": "构造含 DORMANT/ERROR 记录的 histories，importance-weighted roster 与 alphabetical 不同且饥饿判据进入名单",
+      "il1_red_condition": "ALPHABETICAL_LEGACY 与 IMPORTANCE_WEIGHTED 产出完全相同，或饥饿判据无进入通道",
+      "counterfactual": {"call": "plan_roster_from_history", "variants": ["IMPORTANCE_WEIGHTED", "ALPHABETICAL_LEGACY"], "expect_distinct": true},
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S669",
+      "claim": "SCHG 判技能污染，反事实可红",
+      "probe": "svagent/skill_contamination_honesty_gate.py",
+      "counterfactual": {"call": "audit", "bad_kwargs": {"monotonic_claim": true, "source_rollback_sufficient": true, "selfreported_discounted": false}, "expect_ok": false},
+      "green_expectation": "默认良好参数 audit() → ok=True",
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S670",
+      "claim": "ARCG 判授权链中继，反事实可红",
+      "probe": "svagent/accountability_relay_check_gate.py",
+      "falsifier": "独立构造断链/结论混入样本须判红",
+      "counterfactual": {"call": "audit", "bad_kwargs": {"reads_raw_documentation": true, "conclusion_mixed_in_input": true}, "expect_ok": false},
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S671",
+      "claim": "AACG 判 ambient 权限越界，反事实可红",
+      "probe": "svagent/ambient_authority_confinement_gate.py",
+      "counterfactuals": [
+        {"params": {"experience_scope_bound": false}, "expect_ok": false},
+        {"params": {"leak_outside_learned_keys": true}, "expect_ok": false}
+      ],
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S672",
+      "claim": "能力内视快照现场可核",
+      "field": "CAPABILITY_STATE_SNAPSHOT_20261215.json",
+      "falsifier": "独立重算快照各锚点 SHA，任一不一致即未复现",
+      "counterfactual": {"fn": "sha_recompute", "expect_all_match": true},
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S673",
+      "claim": "诚实性+授权链判据反事实判红",
+      "probe": "svagent/lica_landed_claim_audit.py",
+      "counterfactuals": [
+        {"params": {"ledger_anchor_present": false}, "expect_ok": false},
+        {"params": {"green_claimed_as_efficacy": true}, "expect_ok": false},
+        {"params": {"self_promotion": true}, "expect_ok": false}
+      ],
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S676",
+      "claim": "KRWP 回写探针只读、不真回写 KB",
+      "probe": "svagent/kb_writeback_readiness_probe.py",
+      "counterfactuals": [
+        {"params": {"declared_immutable": false}, "expect_ok": false},
+        {"params": {"auto_adopt_claimed": true}, "expect_ok": false}
+      ],
+      "side_effect_guard": "调用前后 knowledge_base_store.json 字节 SHA 不变（只读性）",
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S677",
+      "claim": "P3 evolve 丢弃数与现场一致（已纠错 55→11）",
+      "field": "heartbeat_log / evolution 台账",
+      "falsifier": "独立重算 evolve 行数，若与声称 11 漂移即未复现；55 为已纠错旧值不得复活",
+      "counterfactual": {"fn": "count_live_lines", "expect_claimed": 11},
+      "il_level": "IL-1"
+    },
+    {
+      "id": "S678",
+      "claim": "P3 两项裁定（F2 维持现状 / §58 选 A）已备查",
+      "field": "P3_HIGH_RISK_RULING_20261215.md + SESSION_HANDOFF §4S677/678",
+      "falsifier": "独立核对裁定文件与账本节号存在且一致，漂移即未复现",
+      "counterfactual": {"fn": "ruling_anchor_check", "expect": ["F2", "58"]},
+      "il_level": "IL-1"
+    }
+  ],
+  "provenance": {
+    "falsifier_origin": "ASG-SI replay tests independent of generating policy runtime（SHA 42eafc72）",
+    "counterfactual_samples": "全部为判据自测坏样本，合法输入域内的布尔取反，不产出可利用攻击、不碰生产模块",
+    "no_attack_code": true,
+    "read_only": true
+  },
+  "six_fields": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  }
+}

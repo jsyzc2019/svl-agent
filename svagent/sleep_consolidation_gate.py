@@ -429,7 +429,8 @@ def _watch_hashes():
     return out
 
 
-def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0, roster_plan: list = None) -> dict:
+def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0, roster_plan: list = None,
+               coldstart_seeded: bool = False) -> dict:
     """真实离线冲刷 + 重放画像：只读 AST 扫全 svagent/*.py，硬超时真跑候选 selfcheck。
 
     返回原始画像数据（供 nightly_consolidation CLI 渲染报告）。本函数不写盘、不联网、不 spawn、
@@ -439,6 +440,11 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0, roster_plan: list
     画像反馈决策；传入时按该顺序优先分配真跑名额（名单内顺序已含白名单前置）。默认 None
     完全保持 §4S637 的"白名单前置 + 字母序"行为，向后兼容。无论哪种模式都只排序不改判据、
     不增删白名单成员、不增加 max_replay 名额、不改分级守恒。
+
+    coldstart_seeded（§4S668 冷启动自举）：调用方是否在历史候选为空时，用本轮/前置一次
+    无名单真跑得到的当夜真实 portrait 作为 roster 种子。仅作诚实标注透传，默认 False；
+    不伪造任何机制已确认、不改 mode/名额/计分/分级。种子真值由调用方负责（见 nightly 的
+    seed 来源约束：只取 real_run portrait），本函数不验证种子来源、不自封 GREEN。
     """
     import ast, glob, os, time, importlib, signal
 
@@ -569,6 +575,9 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0, roster_plan: list
         # 只标注用了哪种顺序，不虚报名额/不伪造 outcome/不改分级。
         "roster_mode": "dynamic" if roster_plan is not None else "legacy",
         "roster_plan": list(roster_plan) if roster_plan is not None else [],
+        # 冷启动自举诚实标注（§4S668）：True 表示本轮名单来自当夜真实 portrait 种子，
+        # 非历史反馈；只标注来源不宣称三机制已确认（FCB C1/C4），默认 False 向后兼容。
+        "coldstart_seeded": coldstart_seeded is True,
         "side_effect": "DRIFT_DETECTED" if drift else "ZERO",
         "hard_timeout_guarded": True,
         "verdict": "GAP_INCONCLUSIVE",

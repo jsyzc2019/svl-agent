@@ -287,8 +287,11 @@ def test_vacuum_terms_zero_in_existing_corpus():
              "稳态分级", "nightly consolidation", "sleep consolidation"]
     # §4S630 追加：本轮转正 artifact（consolidation_promotion_gate / 改动过的 status.py
     #   含"夜间巩固"旁路注释）属本轮新增，真空口径应排除，非既有语料命中
+    # §4S666 追加：FCB(feedback_coldstart_gate)借鉴隔离沙箱夜间巩固轨道报告，主题固有含
+    #   "夜间巩固"，同属本轮新增 artifact，纳入排除，非既有语料命中（真空律原意未被破坏）
     skip = ("sleep_consolidation_gate", "nightly_consolidation", "test_sleep_consolidation",
-            "consolidation_promotion_gate", "test_consolidation_promotion", "status")
+            "consolidation_promotion_gate", "test_consolidation_promotion", "status",
+            "feedback_coldstart_gate")
     for term in terms:
         hits = []
         for p in list((ROOT / "svagent").glob("*.py")) + list((ROOT / "tools").glob("*.py")):

@@ -50,7 +50,12 @@ def test_weak_evidence_reduced_real():
     # §4S642 新增 TVS(时序有效性) audit/result.json(INCONCLUSIVE) → 未解决缺口 18→19，真实结构增长非放水
     # §4S643 新增 CRH(conformal保证范围) audit/result.json(INCONCLUSIVE) → 未解决缺口 19→20，真实结构增长非放水
     # §4S644 新增 EVC(从分数到证据证书) audit/result.json(INCONCLUSIVE) → 未解决缺口 20→21，真实结构增长非放水
-    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 21
+    # §4S646 新增 CAL(受控信任让步谱系) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 21→22，真实结构增长非放水
+    # §4S647 新增 SSI(配置选择排序完整性) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 22→23
+    # §4S649 新增 MEI(迁移评测治理) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 24→25，真实结构增长非放水
+    # §4S650 新增 PRTG(论文派生rubric任务治理) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 25→26
+    # §4S651 新增 RFG(REVIEW_FLAG规则二分) audit/result.json(GAP_INCONCLUSIVE) → 未解决缺口 26→27
+    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 27
     assert K.test_green_vs_production_probe()["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"
 
 

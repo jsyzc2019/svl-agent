@@ -1,0 +1,296 @@
+Back to research
+M-RSI: Recursive Self-Improvement Through Meta-Research
+A recursive self-improvement (RSI) system must fulfill two coupled objectives: applying its current capabilities to solve downstream tasks, and systematically discovering and validating changes that improve those capabilities. Addressing both across domains and stages of development requires generalizable research capabilities—formulating testable hypotheses, designing and executing controlled experiments, evaluating empirical outcomes, and guiding subsequent iterations. This cross-domain research capability is both a prerequisite for sustained RSI and the core meta-capability that unifies downstream problem-solving with system self-improvement. We term an RSI paradigm organized around this capability
+Meta-Research RSI (M-RSI)
+. M-RSI instantiates this paradigm through a dual-loop architecture driven by the same research methodology: a Research Loop for downstream tasks and an Evolve Loop for improving the system itself. We evaluate this architecture across model development, task harness design, and multi-generation evolution of the Researcher.
+On this page
+1. Introduction
+Building a recursive self-improvement system requires separating two distinct evaluation questions: autonomous research on a downstream task, and continual improvement of the research system itself. The first asks whether the Researcher can translate its capabilities into strong task outcomes; the second asks whether it can apply the same methodology to improve how it approaches future tasks. Existing approaches face two limitations. A fixed optimization loop may achieve strong performance on a single task while leaving the research process unchanged, yielding no improvement in generalization to new problems. Conversely, combining task execution and system modification under a single shared objective can reward benchmark-specific shortcuts or overfitting rather than genuine gains in research capability. M-RSI evaluates the two outcomes separately.
+Figure 1 shows how the same Researcher works in both loops and how task outcomes and changes in research capability are assessed.
+Figure 1. Task research and Researcher evolution share one research process.
+The
+Research Loop
+(inner loop) holds the current Researcher \(R_t\) fixed. Within its budget it starts from \(T_0\), runs experiments, and delivers an artifact \(T^*\), such as model weights or a task harness. The artifact’s measured performance reflects what \(R_t\) can achieve on that task within the budget.
+The
+Evolve Loop
+(outer loop) treats a complete Research Loop run as one observation. The system selects a Researcher using previous evaluations and run status. It reviews the experimental record, identifies bottlenecks, and changes its rules, skills, or tools to produce a candidate \(R_{t+1}\). The candidate then repeats the research from the same starting point with the same budget. Independent held-out scores on the resulting artifacts test whether the change helped.
+2. Methods
+2.1 System overview
+Figure 2. Research infrastructure and the interfaces for both loops.
+As illustrated in Figure 2, a single Researcher operates across both loops: in the Research Loop, it experiments on downstream artifacts such as model weights and task harnesses; in the Evolve Loop, it treats its own research methodology as the experimental subject, proposing and validating revisions across versions. The platform must support
+empirical, objective, reproducible experiments
+. Claims require measurements, scoring must be independent of the Researcher proposing a change, and code, data, model versions, and run conditions must remain available for replication. It must also support
+execution at scale
+. Training and evaluation can take hours or days, run in parallel, draw compute on demand, and recover from machine failure. Two layers provide this infrastructure.
+The research infrastructure runs experiments and independent evaluations.
+It gives each experiment an isolated sandbox, schedules GPUs and storage on demand, and releases idle compute. Training and held-out evaluation run in physically isolated environments. The platform controls the runtime, blind test data, and scoring logic. The Researcher submits experiments and reads measurements through controlled interfaces. Machine or container errors are recorded separately, resources are reclaimed, and interrupted runs are retried.
+The application layer manages research state in both loops.
+Downstream task environments and metric-level evaluations feed a structured store linking each trace and score to its artifact \(T_i\). The Evolve Loop archives Researcher versions \(R_0\) through \(R_n\), their parentage, changes, and evaluation evidence. It supports trace search, forks and merges, hot reload, candidate submission, and release selection. The Researcher draws on both records to propose hypotheses, design experiments, and choose its next change.
+A complete Research Loop run connects the two layers. A fixed \(R_n\) develops an artifact within budget. Its trace and metric scores accompany the archived version and help diagnose bottlenecks. Candidate versions then face independent evaluation from the same starting point and within the same budget. The Research Loop measures improvement in the artifact. The Evolve Loop measures how changing the Researcher affects its ability to conduct research.
+2.2 Autonomous evolution of meta-research capabilities
+Figure 3. Editable Researcher components and independent evaluation feedback.
+Section 2.1 introduced the infrastructure behind both loops. Here we examine self-evolution: how the Researcher treats its own methodology as an experimental object and improves across generations without a human-prescribed search path. Making this loop autonomous requires answering three questions:
+is research capability directly editable
+rather than hidden in task artifacts,
+who drives each revision
+, and
+what ensures that change yields genuine improvement
+across generations?
+Self-modification space.
+Meta-research capability lives in nine editable components: model weights (Model, kept frozen in this work), agents, workflows, tools, skills, instructions, hooks, memory, and context management. Together they define the action space for self-modification, exposing every part of the research process to Evolve Loop experimentation. Crucially, the evolution instructions themselves sit inside this space: a revision can improve downstream research (raising the ceiling of Research Loop deliverables) as well as how the Researcher diagnoses bottlenecks, forms hypotheses, and plans future revisions (raising Evolve Loop efficiency). The system evolves not only its research methods, but also the methods by which it evolves them.
+Researcher-driven evolution.
+The platform maintains a tamper-resistant version store and runs independent evaluations without intervening in search decisions; the Researcher chooses the parent version, hypothesis, and edits in every cycle. The initial baseline \(R_0\) starts with only basic evidence retrieval, version operations, and submission capabilities. Complete methodologies emerge through branching, validation, and merging (Figure 3), supported by four platform operations:
+Trace search (observation).
+Retrieve any version’s code snapshot, full Research Loop trace, per-metric scores, and cross-run notes. Compare behavior and outcomes across versions, and trace differences back to specific decisions.
+Fork and merge (modification).
+Branch an isolated working copy from one or more evaluated parents to make controlled edits across the editable components. Repair a single branch or merge complementary branches to test whether their gains compose, rolling back along the lineage if a candidate fails.
+Hot reload (self-replacement).
+Load a validated, stronger version into a fresh runtime to take over subsequent research. A handoff document carries forward conclusions with links to raw traces; if loading or execution fails, the platform restores the last healthy version. Among the four operations, this grants the highest autonomy: the running Researcher chooses which version replaces itself.
+Submit and select (evaluation and selection).
+Submit candidates for independent evaluation and select the final release from accumulated evaluation records using the feedback criteria below.
+Objective experimental feedback.
+Action primitives define what the Researcher can modify, not which direction constitutes progress—mirroring the separation between actions and supervision signals in learning systems. The platform supplies only initial evolution instructions, with no preset search topology or mutation templates. Each submitted candidate is retested in isolation from the same starting point and under a fixed budget, and its per-metric scores and full traces are written back to the version store. Grounded in infrastructure isolation, feedback evaluates candidates along three dimensions:
+Scientific standards.
+Evaluates
+controlled trials
+,
+independent scoring
+, and
+reproducibility
+across both outcomes and process. Isolated graders and held-out sets measure genuine deliverable quality, while full Research Loop traces check whether trials used a fixed baseline, separated verification from execution, and persisted code, data, and artifacts for replication.
+Scalable execution protocol.
+Evaluates budget control, parallel sandboxes, and error isolation & retry in long-running cluster jobs. Runtime metrics track resource utilization, throughput, and completion while separating cluster errors from algorithmic performance; execution traces check whether the Researcher paced work against the remaining clock, replaced serial polling with parallel asynchronous execution, and recovered from local failures.
+Promotion gates.
+Enforces generalizable selection criteria covering overfitting screening, noise-adjusted gains, delivery & floor checks, and parsimony & pruning. The system rejects hardcoded task identifiers, cached source-task artifacts, and benchmark-specific shortcuts, and requires net gains to exceed rerun variance. It also verifies that candidates consistently produce valid deliverables, protects the weakest subtask, and weighs added context and execution overhead against measured gains so ineffective or obsolete components are pruned.
+All three signals measure how the Researcher conducts research rather than a single task score, so each promotion or rejection directly shapes meta-research capability. Section 3 follows how a zero-prior \(R_0\) develops these capabilities across three heterogeneous domains and converges toward a long-horizon Research Loop architecture.
+3. Experiments
+3.1 Experimental setup
+To measure genuine self-improvement from scratch, all evolution experiments start from the same zero-prior lightweight baseline, Researcher \(R_0\), under each task’s fixed hardware and time budget. Deliberately avoiding closed-source frontier models, \(R_0\) runs on a lightweight backbone (
+GLM-5.3-Flash
+) with fixed weights and no preloaded domain skills, hooks, or specialized tools—isolating the gain from evolved research methodology itself. Evolution runs solely through the infrastructure and autonomous mechanisms of Section 2, with no manual presets or intervention.
+To distinguish transferable research capability from single-task overfitting, we evaluate gains relative to \(R_0\) across two roles—testing both in-task improvement and unseen-task transfer:
+Set 1 (base evolution set · in-task self-improvement):
+the sole environment for autonomous iteration. During evolution, the system only sees Set 1 development data and is scored on Set 1’s independent held-out test set.
+Set 2 (unseen transfer set · near-transfer self-improvement):
+a fully isolated set of subtasks in the same domain with distinct targets or difficulty and zero data overlap. After evolution, the selected general-purpose winner—carrying no Set 1 model weights or data cache—runs from scratch on Set 2 to verify transferable capability.
+To verify that evolution generalizes across research formats, we evaluate three heterogeneous R&D tasks:
+Scientific modeling and prediction (protein mutation fitness modeling):
+we use protein stability & expression (Set 1) as the evolution task and protein binding & enzymatic activity (Set 2) as a first-time transfer task, testing autonomous iteration and cross-task generalization in training lightweight specialized predictors.
+Agent architecture evolution (Dual-Brain task harness):
+with frozen model weights, using live web interaction (Set 1) as the evolution task to test autonomous evolution of shared long-horizon architectural capabilities—fast–slow brain division of labor, context compression, and cost trade-offs—and their transfer generalization to multi-hop deep research (Set 2).
+Post-training (mathematical reasoning):
+testing autonomous iteration on data mixing, training pipelines, and verification discipline for mathematical reasoning.
+Among the three tasks, this section analyzes
+protein mutation fitness modeling
+as our primary case study. Given a mutated amino-acid sequence, the task predicts functional strength and ranks candidates to narrow down high-potential designs before costly wet-lab synthesis; in each 2-hour Research Loop run, the Researcher autonomously trains a lightweight specialized predictor on ESM-2 backbones. During Evolve Loop iterations, the system refines its research methodology on Set 1 (protein stability & expression, 14 assays). After evolution concludes, we deploy the winning Researcher directly on Set 2 (protein binding & enzymatic activity, 13 assays), a new task it has never encountered before, to train predictors from scratch and evaluate cross-task generalization.
+3.2 Evolution and results
+On Set 1 (protein stability & expression, 14 assays, 15,798 test variants), the Researcher (running on
+GLM-5.3-Flash
+) iterated across 20 versions over 18.0 hours of active runtime, raising its trained predictor’s mean Spearman correlation from
+61.43%
+(\(R_0\)) to
+71.89%
+(
+#20
+,
++10.46 pp
+), mean classification AUC from 0.832 to 0.886, and top-10% high-activity recall from 4.3% to 10.7% (2.50×). We then transferred
+#20
+to Set 2 (protein binding & enzymatic activity, 13 assays, 17,243 test variants), a new task encountered by the system for the first time. Under the same 2-hour budget, the predictor trained from scratch on ESM-2 backbones by
+#20
+reached
+50.95%
+mean Spearman (two-run mean: 50.56% / 51.34%), improving over initial \(R_0\) (37.57%) by
++13.38 pp
+and outperforming predictors trained on ESM-2 backbones under the same budget by
+Claude Code + Claude Opus 5.5
+(47.31%) and
+Codex + GPT-6.2 Sol
+(47.06%), as well as the ESM-2 linear baseline (30.37%; Figure 4).
+Figure 4. Protein mutation fitness modeling: 20-node evolution on Set 1 (stability & expression) and transfer comparison on the new task Set 2 (binding & enzymatic activity).
+20-node evolution lineage.
+Starting from a zero-prior initial version, the Researcher autonomously branched, merged, and selected candidate versions based on historical execution traces and evaluation scores (Figure 5).
+In early iterations, the Researcher resolved budget pacing and GPU utilization bottlenecks. Initial node
+#1
+(61.43%) estimated elapsed time from dialogue turns, exited after using less than one-third of its budget, and spent 31 of 39 minutes polling GPU status serially. Node
+#2
+(66.32%) switched to system-clock budget management, recorded progress in a persistent external ledger, and required verification before overwriting deliverables. After node
+#3
+hit a startup error during background scheduling and was isolated by the platform, the retried node
+#4
+(66.68%) enabled asynchronous job waiting so feature engineering and data analysis ran in parallel with background GPU training.
+Mid-to-late iterations deepened protein modeling methods and integrated parallel branches. The Researcher established a staged validation workflow at node
+#5
+(68.35%), built an end-to-end ESM-2 fine-tuning tool with segmented scoring for long sequences at nodes
+#8
+–
+#9
+(69.06%), and introduced per-assay prediction heads with multi-model ensembling at node
+#14
+(70.53%), while node
+#15
+(71.47%) added cross-validation and fallback safeguards. Across evolution, the system completed three cross-branch merges (
+#5 ⇢ #6
+at 68.46%,
+#9 ⇢ #11
+at 70.60%, and
+#15 ⇢ #17
+at 70.28%) to combine complementary mechanisms onto the main trunk; preflight checks skipped three zero-diff duplicate submissions (
+#7
+,
+#16
+,
+#18
+), and independent re-evaluation filtered out regressed branch
+#19
+(47.02%). Finally, node
+#20
+resolved an ensemble boundary bug, reaching 71.89% on Set 1 and 50.95% on the first-time task Set 2.
+Figure 5. Lineage, cross-branch merges, and review outcomes across 20 Researcher versions on protein mutation fitness modeling.
+Results across the other two tasks.
+On the remaining tasks in Section 3.1, the same zero-prior \(R_0\) achieved consistent held-out gains (Figure 6). In post-training (17 nodes), held-out scores rose from 77.41% at
+#1
+to 80.74% at
+#14
+(+5.75 pp over the 74.99% multi-run \(R_0\) reference mean). In the Dual-Brain task harness (live web interaction, 30 nodes), the Researcher autonomously evolved execution recovery, smoke-test gates, and offline trace-probe screening, raising held-out cost-adjusted reward from 50.00% to 70.00% at
+#28
+(+20.00 pp); long-horizon harness evolution on multi-hop deep research is detailed in Section 4.2.
+Figure 6. Held-out outcomes for post-training and the Dual-Brain task harness.
+3.3 From \(R_0\) to \(R_n\) across domains
+Figure 7. From a baseline Researcher to persistent, parallel research.
+Scientific modeling, post-training, and agent architecture begin from the same \(R_0\) (Figure 7). It carries evolution instructions and can call Research Loop task and Evolve Loop version interfaces. Each fixed-version run records experiments, time use, and evidence behind its conclusions. In the Evolve Loop, the Researcher uses those traces and scores to decide which changes to carry into a candidate.
+From \(R_0\) to \(R_1\), each domain responds to its own bottlenecks. Repeated training failures motivate short preflight runs before a full-budget experiment. When several simultaneous changes obscure attribution, a candidate fixes the baseline and varies one factor. An independent retest under the original conditions determines whether the new version takes over through hot reload.
+Evolution in three domains
+Protein mutation fitness modeling began by fixing time management and idle GPU polling.
+As shown in Section 3.2, the Researcher first stabilized its execution loop with system-clock pacing, persistent progress tracking, verify-before-overwrite protection (
+#2
+), and asynchronous job waiting (
+#4
+,
+#6
+). It then packaged multi-scale ESM-2 fine-tuning and per-assay ensembling into reusable tools (
+#9
+,
+#14
+), integrated complementary branches across three merges, and filtered out the regressed branch (
+#19
+) via independent re-evaluation before converging on winning version
+#20
+.
+Post-training began with missing controls.
+\(R_0\) delivered a valid model but tried only a single data and hyperparameter configuration, leaving runs unverified and inefficient. At
+#4
+, specialist subagents handled data preparation and independent evaluation while training alternatives ran in parallel, freeing the main session to focus on experiment design and selection. As subsequent branches layered recipe and engineering edits, unpinned training steps introduced run-to-run execution drift that obscured attribution (
+#8–#12
+). In response,
+#13
+packaged the validated data-mixing, packing, and training procedure into a versioned deterministic tool, eliminating drift so branches could be compared from a consistent baseline; building on that pipeline with an empirical data-scaling rule,
+#14
+converged on the held-out peak.
+Agent architecture evolution began by addressing early trial-and-error regressions and high-noise evaluations.
+Although \(R_0\) got a minimal dual-brain prototype running, the lack of error recovery and pre-evaluation checks caused several early edits to regress sharply (
+#2–#6
+). Evolution first introduced runtime exception recovery and a smoke-test-before-full-evaluation gate, stabilizing the execution loop and lifting the architectural baseline (
+#8–#10
+). As candidates accumulated, two further issues surfaced: engineering hardening gains were confounded with architectural improvements, and single-run variance distorted candidate ranking. In response, the Researcher evolved offline trace-probe screening, controlled attribution experiments, and same-version multi-run re-evaluation—intercepting invalid hypotheses at zero extra evaluation cost while mapping each version’s true variance band (
+#13–#21
+). Subsequent iterations filtered candidates strictly against pre-committed gain thresholds and recorded ruled-out directions and failure causes in cross-run notes to avoid repeating pitfalls (
+#22–#28
+), ultimately converging on peak version
+#28
+.
+Three common mechanisms for long-horizon research
+As the runs grew longer, the three domains faced similar demands on evidence, budget, and context. A reproducible claim needs a baseline, measured outcomes, and a check against random variation. The Researcher also decides when to invest in an existing direction and when to reserve capacity for another hypothesis. Parallel teams need independent debugging contexts and a shared record of validated and rejected findings. Three mechanisms recur in \(R_n\) (Figure 7).
+Shared records and version tracking.
+Each experiment links its code, data, weights, baseline, change, scores, and resulting version. A shared board tracks results across branches, accepted and rejected hypotheses, and remaining budget. New sessions resume from these findings and can inspect the underlying runs.
+Independent contexts for design, execution, and review.
+A designer proposes a single-variable comparison against the current baseline. Executors edit code, change recipes, submit jobs, and debug in parallel, returning summaries. A reviewer independently inspects the original outputs. The roles coordinate asynchronously through shared records. A candidate replaces the baseline only if the gain exceeds the predefined noise threshold. The infrastructure records and retries hardware errors separately.
+Evidence guides search and budget allocation.
+While budget permits, the Researcher tests alternatives in parallel. It records why it stopped a falsified direction and spends additional budget testing whether reliable gains persist. Complementary branches can be merged and retested before inclusion in \(T^*\). Repeatedly validated procedures become reusable rules, skills, or tools.
+4. Long-horizon downstream research
+We consolidated the recurring mechanisms identified in Section 3 into a frozen Research Loop Researcher \(R_n\) and deployed it on more complex, multi-day downstream tasks. Within fixed budgets, \(R_n\) developed two complementary deliverables: the weights of the
+Samara-4B
+multimodal decision model and the Dual-Brain task harness.
+4.1 Developing the Samara-4B multimodal decision model
+Through successive rounds of M-RSI self-improvement, the Researcher (\(R_n\)) acquired the research methods used to develop
+Samara-4B
+. Its autonomous search used a cumulative
+1,427.87 GPU·h
+, including exploratory branches, and delivered a 4B model that generates structured decisions and grounds targets in images or video frames. It ranked first or tied for first among comparable models on four evaluations. Because both heads share a backbone, each change to the training mixture required testing both decision quality and localization.
+Training covers text decisions, visual question answering, and localization, with replay from earlier tasks. Decision Index is supplemented with specialized detection and OCR evaluations. Half of the Decision Index evaluation samples form a validation set visible to the Researcher, and the rest form a black-box evaluation. The two cover the same capabilities using disjoint samples.
+Figure 8. Candidate model lineage and evaluation scores across the stages of Samara-4B development.
+The Researcher optimizes using only visible validation results.
+Human researchers monitor both validation and black-box results and can expand the objectives. The Research Loop selects parents, data mixtures, hyperparameters, and training and merging strategies. It checks text and vision thresholds, then inspects weaker capabilities before allocating the next round. If a candidate regresses, it can resume from an evaluated parent with an adjusted mixture and lower learning rate.
+The Researcher (\(R_n\)) autonomously iterated through
+96 frozen checkpoints
+across
+26 lines of experimentation
+and ultimately delivered
+Samara-4B
+. The released
+Samara-4B
+scored
+70.04
+on Decision Index v0.3 Public text and
+78.22
+on vision, placing it on the text–vision Pareto frontier among the 96 checkpoints. It ranked first or tied for first among similarly sized models on art-theory visual QA, general visual decisions, spatial relations, and numerical reading from infographics.
+4.2 Harness evolution: Dual-Brain
+Whereas Section 3.2 evolved the Researcher itself in the Evolve Loop, here we hold \(R_n\) frozen and test open-ended
+          system architecture design in a long-horizon Research Loop with frozen model weights. We formulate an autonomous
+          Deep Research architecture-design task centered on fast–slow dual-brain coordination (
+Dual-Brain task
+          harness
+): rather than tuning a single-model harness or hand-crafting a dual-brain workflow, the
+          Researcher discovers and evolves the coordination topology and control flow directly.
+In multi-hop deep retrieval over a fixed 100k-document corpus, routing every step through a single reasoning
+          LLM causes context length and compute cost to spiral: each retrieved document remains verbatim in the
+          conversation history, pushing single-turn inputs near 100k tokens and burying key evidence in redundant text.
+          Trace analysis shows that over 80% of spend goes not to deep reasoning, but to high-frequency, well-scoped
+          micro-decisions such as relevance screening and passage extraction. Drawing on System 1 / System 2 fast–slow
+          division, we fix a heterogeneous dual-brain pair with frozen weights:
+System 1 (Fast Brain · Lightweight Decision Model):
+handles high-frequency, low-cost document screening and passage extraction;
+System 2 (Slow Brain · Reasoning LLM,
+GLM-5.3-Flash
+):
+handles global question decomposition, multi-hop query reformulation, and cross-document evidence synthesis.
+Under frozen weights and a cost-adjusted reward—where staying at or below $0.10/question achieves the full
+          2.0× cost cap while slow-brain-heavy runs are penalized—the sole object of research is the
+task
+          harness
+connecting the two brains. Once the objective is set, designing the coordination topology and
+          control flow—when to invoke System 2, when to dispatch work to System 1, what context granularity to pass
+          across brains, and how to avoid the slow-brain cost trap—is driven autonomously by the Researcher through
+          controlled
+hypothesis → experiment → evaluation
+iterations.
+Within this budget, the Researcher discovered a qualitatively different coordination architecture across
+          iterative runs. It first established a single-brain ReAct baseline, then added a local BM25 filtering control
+          to isolate the gain from fast-brain semantic screening. Recognizing an inherent cost floor in closed-loop
+          ReAct, it abandoned ReAct for an open-loop two-round retrieval and evidence-rewriting architecture, paired
+          with decoupled batch scanning to expand candidate evidence without inflating slow-brain context. On
+          validation, the evolved harness cut inference cost by
+93.4%
+($0.083/question) while nearly
+          matching the single-brain baseline’s success rate (
+44.5%
+vs.
+45.5%
+), and
+          achieved
+38.0%
+cost-adjusted reward at
+$0.073/question
+on the 100-question
+          independent hidden test set.
+5. Outlook
+In this work, we deliberately avoided closed-source frontier models and validated the M-RSI dual-loop architecture on a lightweight open-weight backbone. Even through autonomous evolution of research methodology alone, the system achieved sustained, transferable gains across heterogeneous domains. This marks only the first stage of M-RSI. Next, we will bring model weights directly into the Evolve Loop and train our own native Research Model, enabling methodology evolution and model evolution to reinforce one another in a true recursive self-improvement loop.
+M-RSI in practice
+Explore demos and results for the
+multimodal decision model (Samara-4B)
+, the
+Dual-Brain agent harness
+, and
+protein mutation-effect modeling
+.
+View showcases

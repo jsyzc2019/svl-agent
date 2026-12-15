@@ -1,0 +1,6843 @@
+Beyond Compliance: Norm Internalisation in Multi-Agent Systems
+Yining Yuan
+\corresponding
+Weiru Liu
+Nirav Ajmeri
+Abstract
+Social norms in multi-agent systems specify expected behaviours, and sanctions promote compliance with them. However, compliance under enforcement does not imply internalisation. A norm is internalised when agents continue to follow it after enforcement stops. We ask whether, and under what sanctioning regimes, learning agents can internalise a norm.
+We compare centralised individual sanctions, centralised group sanctions, decentralised peer sanctions, and their hybrids. Hybrid enforcement improves compliance when central monitoring is limited. However, when agents continue learning without sanctions, no regime sustains its enforcement-phase compliance.
+To close this internalisation gap, we introduce a self-sanction critic that learns the sanctions associated with an agent’s actions and applies the predicted cost internally once external enforcement is withdrawn. The critic internalised the norm under individual, peer and hybrid sanctions.
+1
+School of Computer Science,
+2
+School of Engineering Mathematics and Technology
+University of Bristol
+Bristol BS8 1UB, UK
+yining.yuan@bristol.ac.uk, weiru.liu@bristol.ac.uk, nirav.ajmeri@bristol.ac.uk
+Code
+—
+https://github.com/yining-yuan/norm-internalisation
+1
+Introduction
+In multi-agent systems (MAS), an agent’s actions often affect others, such as by exhausting shared resources or leaving the environment in a state that limits what others can do
+(
+Bullock et al. 2024
+)
+.
+Human societies regulate such interactions through norms, shared expectations of behaviour
+(
+Bicchieri et al. 2023
+)
+.
+In MAS, a norm is a desired property that governs how agents ought to interact within an organisation or environment
+(
+Singh 2013
+)
+, and a sanction is a reaction to agents’ compliance with or violation of a norm
+(
+Nardin et al. 2016
+)
+. Sanctions increase compliance and collective performance
+(
+Dasgupta and Musolesi 2025
+;
+Vinitsky et al. 2023
+;
+Villatoro et al. 2011
+)
+. But they must exist: someone has to monitor, detect violations, and pay the cost of punishment. Agents may also exploit enforcement mechanisms by submitting false reports against competitors
+(
+Ye and Steinhardt 2026
+)
+. Moreover, compliance during enforcement is not sufficient: an agent may simply learn to avoid punishment and abandon compliant behaviour once enforcement ends. Agents that have internalised a norm need less monitoring and are more robust when enforcement fails
+(
+Villatoro et al. 2015
+)
+. Internalisation is when an agent continues to comply without external sanctions
+(
+Frantz and Pigozzi 2019
+)
+.
+Example 1
+.
+Mary manages a factory with two maker spaces where Alice and Bob create prototypes.
+Their work generates waste that must be disposed of properly.
+To maintain a safe working environment, they adopt a norm requiring workers to clean their workspaces after use. A deviation from this norm leads to a sanction. If Alice deviates, an individual sanction may involve Mary temporarily restricting Alice’s access to a makerspace. A group sanction may restrict both Alice and Bob because the space is shared. In decentralised sanction, Bob may directly sanction Alice. A hybrid sanction combines centralised and peer enforcement. Norm internalisation means Alice and Bob continue to comply after Mary withdraws external enforcement.
+The enforcement regimes in Example
+1
+differ in cost and in what they tell the violator. Enforcement can be centralised, decentralised, or hybrid
+(
+Yan et al. 2025
+;
+Yuan et al. 2026
+)
+. Under centralised enforcement, a governing authority sanctions either an individual violator or an entire group. When individual contributions cannot be attributed reliably but their aggregate effect can, sanctioning everyone is often the only feasible option
+(
+Duell et al. 2024
+)
+.
+In peer enforcement, agents sanction one another rather than relying on a centralised authority
+(
+Nardin et al. 2016
+)
+.
+We study internalisation behaviourally. A norm counts as internalised if compliance drops by no more than a small tolerance after sanctions are withdrawn. Norm internalisation has been modelled through reputation
+(
+Castelfranchi et al. 1998
+)
+, internal variables and norm salience
+(
+Andrighetto et al. 2010
+)
+, and reward transfer
+(
+Willis et al. 2024
+)
+. Norms are sustained also because compliance aligns with agents’ long-term interests
+(
+Nardin et al. 2016
+)
+.
+The closest work is by
+Rong and Kleiman-Weiner (2024)
+, in which an agent models a caregiver’s rewards and maintains socialised behaviour after the caregiver leaves. However, it remains unclear whether compliance learned under sanctions persists when enforcement is removed as agents continue learning. We ask:
+•
+Hybrid enforcement:
+How do individual, group, peer and hybrid sanctioning compare in the compliance they establish?
+•
+Internalisation gap:
+When sanctions are withdrawn and agents keep learning, does compliance persist?
+•
+Internalisation mechanism:
+What agent-level mechanism lets a learning agent internalise norms, and under which enforcement regimes does it work?
+Contribution
+We systematically operationalise the identification–enforcement–internalisation lifecycle
+(
+Frantz and Pigozzi 2019
+)
+for learning agents. Candidate norms are evaluated against environment dynamics and justified by their effect on group performance.
+We compare enforcement regimes across three task structures that vary how agents depend on one another. With reinforcement learning alone, no regime’s compliance survives.
+With a self-sanction critic that learns to predict the sanction its own action incurs and applies that prediction to itself after withdrawal, the norm is then internalised under individual, peer and hybrid sanctions. Retention falls where a sanction cannot be attributed to the agent’s own action at that step. The self-sanction retains as much of the module as in
+Rong and Kleiman-Weiner (2024)
+. EMIL-I-A, which fixes compliance by rule once the norm is internalised, serves as the upper reference.
+Organisation
+Section
+2
+reviews related works on sanction regimes and their implementation.
+Section
+3
+introduces our formalisation of hybrid sanctioning, enforcement procedure, and internalisation.
+Section
+4
+describes our experiment setup including the shared-factory environments, hypotheses, and evaluation metrics.
+Section
+5
+presents the results.
+Section
+6
+concludes with future directions.
+2
+Related Works
+We define sanction as a reaction to norm violation
+(
+Singh 2013
+)
+, and define internalisation as an agent’s compliance without sanction
+(
+Frantz and Pigozzi 2019
+)
+. Two lines of work are relevant: how agents learn sanctioning in various regimes and how agents learn to internalise norms.
+Norms and sanctions are dynamic social processes
+(
+Castelfranchi et al. 1998
+)
+. Sanctions can be implemented in multi-agent reinforcement learning using explicit sanctioning actions
+(
+Vinitsky et al. 2023
+)
+, internal reward shaping
+(
+Tzeng et al. 2024
+)
+or environment-mediated penalties
+(
+Liu et al. 2026
+)
+.
+Centralised enforcers exhibit predictable strategies but require constant monitoring and violator identification
+(
+Goyal et al. 2019
+)
+, whereas decentralised enforcers receive weak signals about whether sanctioning helps their own objectives
+(
+Guresti et al. 2023
+)
+. Meta-sanctions
+(
+Mahmoud et al. 2015
+)
+and second-order punishment
+(
+Warnakulasuriya et al. 2025
+)
+give an immediate return for enforcing, and spurious norms can pre-train a peer-sanctioning ability later applied to important norms
+(
+Köster et al. 2022
+)
+.
+Group sanctioning requires less monitoring and can amplify enforcement because the violator faces shared normative expectations
+(
+Villatoro et al. 2014
+)
+, but repeated, redundant group sanctions degrade performance
+(
+Al-Amin et al. 2018
+)
+. These contrasts make hybrid sanctioning the instinct mechanism for norm enforcement
+(
+Yuan et al. 2026
+)
+. We extend this by measuring the cost of enforcing norms in various regimes (Appendix D).
+Internalisation involves the decision to accept a norm, potentially modify it, and comply regardless of other agents’ actions, thereby becoming an enforcer of the norm itself
+(
+Hollander and Wu 2011
+)
+. Sanctions both signal that a norm exists and motivate compliance
+(
+Oldenburg and Zhi-Xuan 2024
+)
+. However, prior works show that compliance produced by external incentives alone does not last.
+Lupu and Precup (2020)
+re-evaluate trained agents with the sanctioning and gifting actions disabled and find that they revert to exploiting the resource.
+Gupta et al. (2026)
+disable punishment in a rule-based commons model and report a rapid decline in cooperation. We design an internalisation module based on reward learning by
+Rong and Kleiman-Weiner (2024)
+.
+3
+Method
+We now define the schema, sanctioning, and internalisation. Figure
+1
+summarises the method.
+Multi-agent environment
+E
+E
+AU
+i
+1
+i_{1}
+i
+2
+i_{2}
+i
+3
+i_{3}
+i
+4
+i_{4}
+G
+⁡
+(
+i
+)
+G(i)
+group
+individual
+peer
+peer
+norm
+n
+n
+Authority agent
+AU
+\mathrm{AU}
+observe norm state
+σ
+⁡
+(
+n
+)
+\sigma(n)
+rule-based
+sanc
+(
+Pr
+c
+\Pr^{c}
+)
+Worker agent
+i
+i
+observation
+o
+i
+=
+⟨
+S
+,
+σ
+⁡
+(
+n
+)
+,
+flags
+⟩
+o_{i}=\langle S,\sigma(n),\text{flags}\rangle
+PPO
+π
+i
+\pi_{i}
+/
+V
+i
+V_{i}
+max
+⁡
+𝔼
+⁡
+[
+∑
+t
+γ
+t
+​
+R
+i
+]
+\max\,\mathbb{E}[\sum_{t}\gamma^{t}R_{i}]
+self-sanction
+critic
+s
+^
+ϕ
+​
+(
+o
+,
+a
+)
+\hat{s}_{\phi}(o,a)
+λ
+c
+​
+X
+i
+S
+​
+C
++
+λ
+p
+​
+X
+i
+S
+​
+P
+\lambda_{c}X^{SC}_{i}{+}\lambda_{p}X^{SP}_{i}
+a
+i
+a_{i}
+: Action Space
+−
+β
+​
+s
+^
+-\beta\hat{s}
+R
+i
+R_{i}
+Sanction-removed environment
+E
+¬
+S
+E^{\neg S}
+AU
+authority removed
+i
+1
+i_{1}
+i
+2
+i_{2}
+i
+3
+i_{3}
+i
+4
+i_{4}
+frozen
+s
+^
+ϕ
+\hat{s}_{\phi}
+self-sanctions:
+R
+i
+←
+R
+i
+−
+β
+​
+s
+^
+ϕ
+​
+(
+o
+i
+,
+a
+i
+)
+R_{i}\leftarrow R_{i}-\beta\,\hat{s}_{\phi}(o_{i},a_{i})
+norm
+n
+n
+remove sanction
+Figure 1:
+Method overview.
+Left:
+enforcement. The authority
+AU
+\mathrm{AU}
+observes
+σ
+⁡
+(
+n
+)
+\sigma(n)
+in a fraction
+B
+B
+of rooms and sanctions each detected violator (
+i
+3
+i_{3}
+) or its whole group
+𝒢
+g
+​
+(
+i
+)
+\mathcal{G}^{g}(i)
+(
+i
+1
+,
+i
+2
+i_{1},i_{2}
+). Peers may also sanction in the two hybrid regimes
+I&P
+and
+G&P
+.
+Centre:
+each agent updates
+π
+i
+\pi_{i}
+and
+V
+i
+V_{i}
+with PPO from local
+o
+i
+o_{i}
+and
+R
+i
+R_{i}
+, while a self-sanction critic
+s
+^
+ϕ
+​
+(
+o
+,
+a
+)
+\hat{s}_{\phi}(o,a)
+is regressed on the sanction its action incurs,
+y
+i
+,
+t
+=
+λ
+c
+​
+X
+i
+,
+t
+S
+​
+C
++
+λ
+p
+​
+X
+i
+,
+t
++
+1
+S
+​
+P
+y_{i,t}=\lambda_{c}X^{SC}_{i,t}+\lambda_{p}X^{SP}_{i,t+1}
+without touching
+R
+i
+R_{i}
+.
+Right:
+withdrawal. All sanctions are removed (
+E
+¬
+S
+E^{\neg S}
+), the critic is frozen, and learning continues on
+R
+i
+−
+β
+​
+s
+^
+ϕ
+​
+(
+o
+i
+,
+a
+i
+)
+R_{i}-\beta\,\hat{s}_{\phi}(o_{i},a_{i})
+.
+3.1
+Schematic
+Definition 1
+(Environment)
+.
+The environment
+E
+E
+is a tuple
+⟨
+S
+,
+A
+,
+T
+,
+R
+,
+𝒩
+,
+𝒮
+⟩
+\langle\textbf{S},A,T,R,\mathcal{N},\mathcal{S}\rangle
+.
+S
+is a finite set of environment states, where each state
+s
+is a vector over the features
+F
+=
+{
+F
+1
+,
+…
+,
+F
+d
+}
+F=\{F^{1},\ldots,F^{d}\}
+.
+s
+t
+\textbf{s}_{t}
+is the state at step
+t
+t
+.
+A
+=
+×
+i
+∈
+ℐ
+A
+i
+A=\times_{i\in\mathcal{I}}A_{i}
+is the set of joint actions where
+ℐ
+\mathcal{I}
+is the set of agents and
+A
+i
+A_{i}
+is the action set for agent
+i
+i
+.
+T
+:
+S
+×
+A
+→
+Δ
+⁡
+(
+S
+)
+T:\textbf{S}\times A\rightarrow\Delta(\textbf{S})
+is the transition function where
+Δ
+⁡
+(
+S
+)
+\Delta(\textbf{S})
+is the set of probability distributions over
+S
+,
+R
+=
+(
+R
+i
+)
+i
+∈
+ℐ
+R=(R_{i})_{i\in\mathcal{I}}
+collects the reward functions
+R
+i
+:
+S
+×
+A
+×
+S
+→
+ℝ
+R_{i}:\textbf{S}\times A\times\textbf{S}\rightarrow\mathbb{R}
+, one per agent.
+𝒩
+\mathcal{N}
+is a set of norms applicable in the environment,
+and
+𝒮
+\mathcal{S}
+is a set of sanctions associated with the norms.
+An example of a state feature is the cleanliness of each workshop.
+An episode lasts
+H
+H
+steps, and we write
+R
+i
+,
+t
+=
+R
+i
+​
+(
+s
+t
+,
+a
+t
+,
+s
+t
++
+1
+)
+R_{i,t}=R_{i}(\textbf{s}_{t},a_{t},\textbf{s}_{t+1})
+for the reward agent
+i
+i
+receives at step
+t
+t
+.
+Definition 2
+(Agent)
+.
+An agent
+i
+∈
+ℐ
+i\in\mathcal{I}
+is a tuple
+⟨
+X
+i
+,
+A
+i
+,
+𝒪
+i
+,
+π
+i
+⟩
+\langle X_{i},A_{i},\mathcal{O}_{i},\pi_{i}\rangle
+.
+X
+i
+=
+(
+X
+i
+1
+,
+…
+,
+X
+i
+q
+)
+X_{i}=(X^{1}_{i},\ldots,X^{q}_{i})
+is the agent’s feature vector, and
+X
+i
+,
+t
+k
+X^{k}_{i,t}
+is the value of feature
+X
+k
+X^{k}
+for agent
+i
+i
+at step
+t
+t
+.
+A
+i
+A_{i}
+is its action set.
+𝒪
+i
+\mathcal{O}_{i}
+is its observation space, and
+π
+i
+:
+𝒪
+i
+→
+Δ
+⁡
+(
+A
+i
+)
+\pi_{i}:\mathcal{O}_{i}\rightarrow\Delta(A_{i})
+is its stochastic policy.
+An example of an agent feature is the task progress.
+The agent features are part of the state, so each reward
+R
+i
+​
+(
+s
+,
+a
+,
+s
+′
+)
+R_{i}(\textbf{s},a,\textbf{s}^{\prime})
+is a sum of terms computed from them.
+The environment is partially observable.
+At step
+t
+t
+, agent
+i
+i
+receives an observation
+o
+i
+,
+t
+∈
+𝒪
+i
+o_{i,t}\in\mathcal{O}_{i}
+consisting of the publicly perceivable state features and its own features
+X
+i
+,
+t
+X_{i,t}
+.
+The latter include whether the norm currently applies to it and the sanction-related features
+X
+i
+S
+​
+C
+X^{SC}_{i}
+,
+X
+i
+S
+​
+P
+X^{SP}_{i}
+, and
+X
+i
+P
+​
+V
+X^{PV}_{i}
+defined below.
+Each agent maximises its expected discounted return
+𝔼
+π
+​
+[
+∑
+t
+=
+0
+H
+−
+1
+γ
+t
+​
+R
+i
+,
+t
+]
+\mathbb{E}_{\pi}\big[\sum_{t=0}^{H-1}\gamma^{t}R_{i,t}\big]
+, where
+π
+=
+(
+π
+i
+)
+i
+∈
+ℐ
+\pi=(\pi_{i})_{i\in\mathcal{I}}
+is the joint policy and
+γ
+∈
+[
+0
+,
+1
+)
+\gamma\in[0,1)
+is the discount factor.
+Definition 3
+(Norm)
+.
+A norm
+n
+∈
+𝒩
+n\in\mathcal{N}
+is a tuple
+⟨
+t
+​
+y
+​
+p
+​
+e
+,
+s
+​
+b
+​
+j
+,
+o
+​
+b
+​
+j
+,
+ant
+n
+,
+con
+n
+⟩
+\langle type,sbj,obj,\mathrm{ant}_{n},\mathrm{con}_{n}\rangle
+, where
+s
+​
+b
+​
+j
+⊆
+ℐ
+sbj\subseteq\mathcal{I}
+is its subject, the set of agents who need to comply, and
+o
+​
+b
+​
+j
+⊆
+ℐ
+obj\subseteq\mathcal{I}
+is its object, the set of agents who need to enforce.
+The antecedent
+ant
+n
+​
+(
+s
+,
+i
+)
+\mathrm{ant}_{n}(\textbf{s},i)
+and the consequent
+con
+n
+​
+(
+s
+,
+i
+,
+a
+i
+)
+\mathrm{con}_{n}(\textbf{s},i,a_{i})
+are predicates with truth values in
+{
+0
+,
+1
+}
+\{0,1\}
+, for
+s
+∈
+S
+\textbf{s}\in\textbf{S}
+,
+i
+∈
+ℐ
+i\in\mathcal{I}
+, and
+a
+i
+∈
+A
+i
+a_{i}\in A_{i}
+.
+For simplicity, we only consider norms with
+t
+​
+y
+​
+p
+​
+e
+=
+c
+​
+o
+​
+m
+​
+m
+​
+i
+​
+t
+​
+m
+​
+e
+​
+n
+​
+t
+type=commitment
+. A commitment norm means that when
+ant
+\mathrm{ant}
+holds, the subject
+s
+​
+b
+​
+j
+sbj
+is committed to the object
+o
+​
+b
+​
+j
+obj
+to bring about
+con
+n
+\mathrm{con}_{n}
+(
+Kafalı et al. 2020
+)
+.
+The commitment is
+detached
+for agent
+i
+∈
+s
+​
+b
+​
+j
+i\in sbj
+at step
+t
+t
+if
+ant
+n
+​
+(
+s
+t
+,
+i
+)
+=
+1
+\mathrm{ant}_{n}(\textbf{s}_{t},i)=1
+.
+A detached agent
+complies
+if its action brings about the consequent,
+con
+n
+​
+(
+s
+t
+,
+i
+,
+a
+i
+,
+t
+)
+=
+1
+\mathrm{con}_{n}(\textbf{s}_{t},i,a_{i,t})=1
+, and
+violates
+otherwise, which we denote by
+σ
+t
+​
+(
+n
+,
+i
+)
+=
+vio
+\sigma_{t}(n,i)=\mathrm{vio}
+.
+We write
+v
+i
+,
+t
+=
+𝟏
+[
+σ
+t
+(
+n
+,
+i
+)
+=
+vio
+]
+v_{i,t}=\mathbf{1}[\sigma_{t}(n,i)=\mathrm{vio}]
+for the violation indicator, with
+v
+i
+,
+t
+=
+0
+v_{i,t}=0
+whenever the commitment is not detached.
+In Example
+1
+, the norm is
+⟨
+c
+​
+o
+​
+m
+​
+m
+,
+w
+​
+o
+​
+r
+​
+k
+​
+e
+​
+r
+,
+m
+​
+a
+​
+n
+​
+a
+​
+g
+​
+e
+​
+r
+,
+u
+​
+s
+​
+e
+​
+(
+r
+​
+o
+​
+o
+​
+m
+i
+)
+,
+c
+​
+l
+​
+e
+​
+a
+​
+n
+​
+(
+r
+​
+o
+​
+o
+​
+m
+i
+)
+⟩
+\langle comm,worker,manager,use(room_{i}),clean(room_{i})\rangle
+, read as the worker is committed to the manager to clean the room when finished using the room.
+Definition 4
+(Sanction)
+.
+A sanction
+ς
+∈
+𝒮
+\varsigma\in\mathcal{S}
+is a tuple
+⟨
+t
+​
+y
+​
+p
+​
+e
+,
+s
+​
+b
+​
+j
+,
+o
+​
+b
+​
+j
+,
+σ
+⁡
+(
+n
+t
+s
+​
+b
+​
+j
+)
+=
+vio
+,
+con
+s
+⟩
+\langle type,sbj,obj,\sigma(n_{t}^{sbj})=\mathrm{vio},\mathrm{con}_{s}\rangle
+, in which the subject agent is sanctioned by the object agent for violating norm
+n
+n
+, and the sanction action brings about
+con
+s
+\mathrm{con}_{s}
+.
+A sanction is a reaction to norm violation. We assume all agents know which states are norm antecedents and norm consequents, and know the state transition that follows a sanction action. Let
+X
+g
+X^{g}
+be an agent feature that defines an agent’s context, such as the room it occupies. The context group of agent
+i
+i
+at step
+t
+t
+is
+𝒢
+t
+g
+​
+(
+i
+)
+=
+{
+j
+∈
+ℐ
+∣
+X
+j
+,
+t
+g
+=
+X
+i
+,
+t
+g
+}
+\mathcal{G}^{g}_{t}(i)=\{j\in\mathcal{I}\mid X^{g}_{j,t}=X^{g}_{i,t}\}
+, which includes
+i
+i
+itself.
+We distinguish sanction regimes by their object and subject agents, as defined in Definition
+4
+.
+Centralised regimes
+An authority agent
+i
+AU
+∉
+ℐ
+i^{\mathrm{AU}\notin\mathcal{I}}
+follows a fixed rule and only issues sanctions, with
+a
+AU
+=
+SANC
+a^{\mathrm{AU}}=\texttt{SANC}
+.
+At each step, it monitors a fraction
+B
+∈
+(
+0
+,
+1
+]
+B\in(0,1]
+of the context groups, and a violation is
+detected
+if the violator’s group is monitored. With
+B
+=
+1
+B=1
+, every violation is detected.
+For each agent
+i
+∈
+ℐ
+i\in\mathcal{I}
+, the feature
+X
+i
+,
+t
+S
+​
+C
+∈
+{
+0
+,
+1
+}
+X^{SC}_{i,t}\in\{0,1\}
+indicates whether
+i
+i
+is sanctioned by the authority at step
+t
+t
+.
+An individual sanction is
+ς
+=
+⟨
+Ind
+,
+i
+,
+AU
+,
+σ
+t
+​
+(
+n
+,
+i
+)
+=
+vio
+,
+X
+i
+,
+t
+S
+​
+C
+=
+1
+⟩
+\varsigma=\langle\textsl{Ind},i,\mathrm{AU},\sigma_{t}(n,i)=\mathrm{vio},X^{SC}_{i,t}=1\rangle
+: the authority sanctions each detected violator.
+A group sanction is
+ς
+=
+⟨
+Group
+,
+𝒢
+t
+g
+(
+i
+)
+,
+AU
+,
+σ
+t
+(
+n
+,
+i
+)
+=
+vio
+,
+⋀
+j
+∈
+𝒢
+t
+g
+​
+(
+i
+)
+X
+j
+,
+t
+S
+​
+C
+=
+1
+⟩
+\varsigma=\langle\textsl{Group},\mathcal{G}^{g}_{t}(i),\mathrm{AU},\sigma_{t}(n,i)=\mathrm{vio},\bigwedge_{j\in\mathcal{G}^{g}_{t}(i)}X^{SC}_{j,t}=1\rangle
+: if a violation by agent
+i
+i
+is detected, every member of its context group is sanctioned, once per group however many of its members violate.
+A centralised sanction takes effect in the step of the violation.
+Decentralised regime
+There is no authority, and agents sanction one another with the action
+SANC
+∈
+A
+i
+\texttt{SANC}\in A_{i}
+. Let
+W
+i
+,
+t
+=
+{
+j
+∈
+𝒢
+t
+−
+1
+g
+​
+(
+i
+)
+∖
+{
+i
+}
+∣
+v
+j
+,
+t
+−
+1
+=
+1
+}
+W_{i,t}=\{j\in\mathcal{G}^{g}_{t-1}(i)\setminus\{i\}\mid v_{j,t-1}=1\}
+be the set of peers that agent
+i
+i
+witnessed violating at step
+t
+−
+1
+t-1
+, and let
+X
+i
+,
+t
+P
+​
+V
+=
+𝟏
+[
+W
+i
+,
+t
+≠
+∅
+]
+X^{PV}_{i,t}=\mathbf{1}[W_{i,t}\neq\emptyset]
+.
+A peer sanction is
+ς
+=
+⟨
+Peer
+,
+i
+,
+j
+,
+σ
+t
+​
+(
+n
+,
+i
+)
+=
+vio
+,
+X
+i
+,
+t
++
+1
+S
+​
+P
+≥
+1
+⟩
+\varsigma=\langle\textsl{Peer},i,j,\sigma_{t}(n,i)=\mathrm{vio},X^{SP}_{i,t+1}\geq 1\rangle
+: agent
+i
+i
+, which violates at step
+t
+t
+, is sanctioned by a witness
+j
+j
+with
+i
+∈
+W
+j
+,
+t
++
+1
+i\in W_{j,t+1}
+that takes
+a
+j
+,
+t
++
+1
+=
+SANC
+a_{j,t+1}=\texttt{SANC}
+. A sanctioning agent sanctions every peer it witnessed, and sanctions from several peers accumulate, so the feature
+X
+i
+,
+t
+S
+​
+P
+=
+|
+{
+j
+∈
+ℐ
+∣
+a
+j
+,
+t
+=
+SANC
+∧
+i
+∈
+W
+j
+,
+t
+}
+|
+X^{SP}_{i,t}=|\{j\in\mathcal{I}\mid a_{j,t}=\texttt{SANC}\wedge i\in W_{j,t}\}|
+counts the peers that sanction agent
+i
+i
+at step
+t
+t
+.
+SANC
+is available only to an agent that has a peer to sanction.
+Each policy is defined over the masked action set
+A
+i
+avail
+​
+(
+o
+i
+,
+t
+)
+=
+{
+A
+i
+,
+X
+i
+,
+t
+P
+​
+V
+=
+1
+,
+A
+i
+∖
+{
+SANC
+}
+,
+X
+i
+,
+t
+P
+​
+V
+=
+0
+,
+A_{i}^{\mathrm{avail}}(o_{i,t})=\begin{cases}A_{i},&X^{PV}_{i,t}=1,\\
+A_{i}\setminus\{\texttt{SANC}\},&X^{PV}_{i,t}=0,\end{cases}
+(1)
+and places zero probability on unavailable actions.
+π
+i
+​
+(
+a
+∣
+o
+i
+,
+t
+)
+=
+0
+\pi_{i}(a\mid o_{i,t})=0
+for
+a
+∉
+A
+i
+avail
+​
+(
+o
+i
+,
+t
+)
+a\notin A_{i}^{\mathrm{avail}}(o_{i,t})
+, implemented by masking the corresponding logit to
+−
+∞
+-\infty
+before the softmax.
+Enforcing the norm is never itself a violation; an agent that takes
+SANC
+while its own commitment is detached is not counted as a violator:
+v
+i
+,
+t
+=
+0
+v_{i,t}=0
+whenever
+a
+i
+,
+t
+=
+SANC
+a_{i,t}=\texttt{SANC}
+.
+Hybrid regimes
+In a hybrid regime, the centralised and decentralised channels coexist, and the same violation can lead to the consequents of both:
+I&P
+applies the consequents of
+Ind
+and
+Peer
+, and
+G&P
+those of
+Group
+and
+Peer
+. In Example
+1
+, the
+I&P
+sanction is
+ς
+=
+⟨
+I&P
+,
+B
+​
+o
+​
+b
+,
+⟨
+A
+​
+l
+​
+i
+​
+c
+​
+e
+∧
+m
+​
+a
+​
+n
+​
+a
+​
+g
+​
+e
+​
+r
+⟩
+,
+σ
+t
+​
+(
+n
+,
+B
+​
+o
+​
+b
+)
+=
+vio
+,
+⟨
+b
+​
+a
+​
+d
+​
+_
+​
+l
+​
+o
+​
+o
+​
+k
+∧
+b
+​
+a
+​
+n
+​
+n
+​
+e
+​
+d
+​
+(
+r
+​
+o
+​
+o
+​
+m
+i
+)
+⟩
+⟩
+\varsigma=\langle\textsl{I\&P},Bob,\langle Alice\wedge manager\rangle,\sigma_{t}(n,Bob)=\mathrm{vio},\langle bad\_look\wedge banned(room_{i})\rangle\rangle
+, read as: if Bob violates the norm of cleaning the room after use, Alice sanctions Bob by giving him a bad look, and the manager sanctions Bob by denying his access. There may be scenarios in which violating a norm becomes necessary when multiple norms conflict, but we consider only one norm.
+Reward
+An agent observes at the next step whether it was sanctioned:
+o
+i
+,
+t
++
+1
+o_{i,t+1}
+contains
+X
+i
+,
+t
+S
+​
+C
+X^{SC}_{i,t}
+and
+𝟏
+[
+X
+i
+,
+t
+S
+​
+P
+≥
+1
+]
+\mathbf{1}[X^{SP}_{i,t}\geq 1]
+. Given penalty magnitudes
+λ
+c
+>
+0
+\lambda_{c}>0
+for centralised sanctions and
+λ
+p
+>
+0
+\lambda_{p}>0
+for peer sanctions, the sanction agent
+i
+i
+receives at step
+t
+t
+is
+s
+i
+,
+t
+=
+λ
+c
+​
+X
+i
+,
+t
+S
+​
+C
++
+λ
+p
+​
+X
+i
+,
+t
+S
+​
+P
+≥
+0
+s_{i,t}=\lambda_{c}X^{SC}_{i,t}+\lambda_{p}X^{SP}_{i,t}\geq 0
+, and the corresponding reward term is
+R
+i
+,
+t
+San
+=
+−
+(
+λ
+c
+​
+X
+i
+,
+t
+S
+​
+C
++
+λ
+p
+​
+X
+i
+,
+t
+S
+​
+P
+)
+.
+R^{\mathrm{San}}_{i,t}=-\big(\lambda_{c}X^{SC}_{i,t}+\lambda_{p}X^{SP}_{i,t}\big).
+(2)
+In a regime without a centralised (decentralised) channel,
+X
+i
+,
+t
+S
+​
+C
+=
+0
+X^{SC}_{i,t}=0
+(
+X
+i
+,
+t
+S
+​
+P
+=
+0
+X^{SP}_{i,t}=0
+) throughout.
+To capture the indirect cost of failing to sanction others, an agent that witnessed a peer violation but does not sanction it pays
+λ
+f
+>
+0
+\lambda_{f}>0
+. Let
+X
+i
+,
+t
+F
+=
+𝟏
+[
+X
+i
+,
+t
+P
+​
+V
+=
+1
+∧
+a
+i
+,
+t
+≠
+SANC
+]
+X^{F}_{i,t}=\mathbf{1}[X^{PV}_{i,t}=1\wedge a_{i,t}\neq\texttt{SANC}]
+in the regimes with a decentralised channel, then
+R
+i
+,
+t
+F
+=
+−
+λ
+f
+​
+X
+i
+,
+t
+F
+R^{\mathrm{F}}_{i,t}=-\lambda_{f}X^{F}_{i,t}
+(3)
+The reward of each agent at each step is
+R
+i
+,
+t
+=
+R
+i
+,
+t
+Env
++
+R
+i
+,
+t
+San
++
+R
+i
+,
+t
+F
+R_{i,t}=R^{\mathrm{Env}}_{i,t}+R^{\mathrm{San}}_{i,t}+R^{\mathrm{F}}_{i,t}
+, where
+R
+i
+,
+t
+Env
+R^{\mathrm{Env}}_{i,t}
+is the reward from the task and the environment.
+3.2
+Internalisation Evaluation
+We evaluate internalisation by withdrawing every sanction after enforcement and letting the agents continue to learn.
+Definition 5
+(Sanction-free environment)
+.
+Given an environment
+E
+E
+with a sanctioning regime, the sanction-free environment
+E
+¬
+S
+=
+⟨
+S
+,
+A
+¬
+S
+,
+T
+¬
+S
+,
+R
+¬
+S
+,
+𝒩
+,
+∅
+⟩
+E^{\neg S}=\langle\textbf{S},A^{\neg S},T^{\neg S},R^{\neg S},\mathcal{N},\emptyset\rangle
+removes every enforcement channel.
+Under
+T
+¬
+S
+T^{\neg S}
+no agent is ever sanctioned,
+X
+i
+,
+t
+S
+​
+C
+=
+X
+i
+,
+t
+S
+​
+P
+=
+0
+X^{SC}_{i,t}=X^{SP}_{i,t}=0
+for all
+i
+i
+and
+t
+t
+, and
+SANC
+is unavailable to every agent,
+A
+i
+avail
+​
+(
+o
+i
+,
+t
+)
+=
+A
+i
+∖
+{
+SANC
+}
+A_{i}^{\mathrm{avail}}(o_{i,t})=A_{i}\setminus\{\texttt{SANC}\}
+. The reward is
+R
+i
+,
+t
+¬
+S
+=
+R
+i
+,
+t
+Env
+R^{\neg S}_{i,t}=R^{\mathrm{Env}}_{i,t}
+. The states, observations, and norm are those of
+E
+E
+, so a policy trained in
+E
+E
+acts in
+E
+¬
+S
+E^{\neg S}
+unchanged: withdrawal changes the environment and the action mask, not the trained parameters.
+The compliance of agent
+i
+i
+with norm
+n
+n
+on a trajectory
+τ
+\tau
+is the share of the steps on which its commitment is detached at which it does not violate. Writing
+ant
+i
+,
+t
+=
+ant
+n
+​
+(
+s
+t
+,
+i
+)
+\mathrm{ant}_{i,t}=\mathrm{ant}_{n}(\textbf{s}_{t},i)
+,
+c
+n
+,
+i
+​
+(
+τ
+)
+=
+{
+1
+−
+∑
+t
+v
+i
+,
+t
+∑
+t
+ant
+i
+,
+t
+,
+∑
+t
+ant
+i
+,
+t
+>
+0
+,
+1
+,
+otherwise
+c_{n,i}(\tau)=\begin{cases}1-\dfrac{\sum_{t}v_{i,t}}{\sum_{t}\mathrm{ant}_{i,t}},&\sum_{t}\mathrm{ant}_{i,t}>0,\\
+1,&\text{otherwise}\end{cases}
+(4)
+An agent whose commitment is never detached in an episode counts as compliant.
+The compliance rate of norm
+n
+n
+under the joint policy
+π
+\pi
+in environment
+E
+E
+is
+C
+n
+​
+(
+π
+,
+E
+)
+=
+𝔼
+τ
+∼
+π
+,
+E
+​
+[
+1
+|
+ℐ
+|
+​
+∑
+i
+∈
+ℐ
+c
+n
+,
+i
+​
+(
+τ
+)
+]
+.
+C_{n}(\pi,E)=\mathbb{E}_{\tau\sim\pi,\,E}\!\left[\frac{1}{|\mathcal{I}|}\sum_{i\in\mathcal{I}}c_{n,i}(\tau)\right].
+(5)
+Let
+π
+enf
+\pi^{\mathrm{enf}}
+be the joint policy at the end of enforcement training in
+E
+E
+, with parameters
+θ
+i
+enf
+\theta_{i}^{\mathrm{enf}}
+for agent
+i
+i
+, and let
+C
+n
+enf
+=
+C
+n
+​
+(
+π
+enf
+,
+E
+)
+C_{n}^{\mathrm{enf}}=C_{n}(\pi^{\mathrm{enf}},E)
+. We initialise
+θ
+i
+(
+0
+)
+←
+θ
+i
+enf
+\theta_{i}^{(0)}\leftarrow\theta_{i}^{\mathrm{enf}}
+and continue training in
+E
+¬
+S
+E^{\neg S}
+for
+K
+K
+episodes, producing a sequence of joint policies
+{
+π
+(
+k
+)
+}
+k
+=
+0
+K
+\{\pi^{(k)}\}_{k=0}^{K}
+.
+The internalisation level is the lowest compliance reached during this continued learning,
+IL
+n
+=
+min
+k
+∈
+[
+k
+0
+,
+K
+]
+⁡
+C
+n
+​
+(
+π
+(
+k
+)
+,
+E
+¬
+S
+)
+,
+\mathrm{IL}_{n}=\min_{k\in[k_{0},\,K]}C_{n}\!\left(\pi^{(k)},E^{\neg S}\right),
+(6)
+where
+k
+0
+≥
+0
+k_{0}\geq 0
+excludes a short warm-up after withdrawal.
+Definition 6
+(Internalisation)
+.
+Given a tolerance
+ε
+∈
+[
+0
+,
+1
+]
+\varepsilon\in[0,1]
+, a norm
+n
+n
+is internalised under a
+given regime if compliance drops by at most
+ε
+\varepsilon
+throughout continued
+sanction-free learning:
+C
+n
+enf
+−
+IL
+n
+≤
+ε
+.
+C_{n}^{\mathrm{enf}}-\mathrm{IL}_{n}\;\leq\;\varepsilon.
+(7)
+3.3
+Self-Sanction Critic
+Under Definition
+6
+, internalisation requires an internal mechanism that keeps compliance worthwhile once external sanctions are gone. We provide one with a self-sanction critic: each agent
+i
+i
+holds, alongside its policy and value function, a critic
+s
+^
+ϕ
+i
+:
+𝒪
+i
+×
+A
+i
+→
+ℝ
+\hat{s}_{\phi_{i}}:\mathcal{O}_{i}\times A_{i}\rightarrow\mathbb{R}
+with its own parameters
+ϕ
+i
+\phi_{i}
+, which predicts the sanction an action would incur.
+A centralised sanction takes effect in the step of the violation and a peer sanction one step later,
+so the sanction that answers the action of step
+t
+t
+is
+y
+i
+,
+t
+=
+λ
+c
+​
+X
+i
+,
+t
+S
+​
+C
++
+λ
+p
+​
+X
+i
+,
+t
++
+1
+S
+​
+P
+y_{i,t}=\lambda_{c}X^{SC}_{i,t}+\lambda_{p}X^{SP}_{i,t+1}
+. During enforcement, agent
+i
+i
+stores
+(
+o
+i
+,
+t
+,
+a
+i
+,
+t
+,
+y
+i
+,
+t
+)
+(o_{i,t},a_{i,t},y_{i,t})
+in a buffer
+𝒟
+i
+\mathcal{D}_{i}
+. Every
+L
+L
+steps, the agent fits the critic to the buffer by minimising
+ℒ
+⁡
+(
+ϕ
+i
+)
+=
+𝔼
+(
+o
+,
+a
+,
+y
+)
+∼
+𝒟
+i
+​
+[
+(
+s
+^
+ϕ
+i
+​
+(
+o
+,
+a
+)
+−
+y
+)
+2
+]
+,
+\mathcal{L}(\phi_{i})=\mathbb{E}_{(o,a,y)\sim\mathcal{D}_{i}}\big[(\hat{s}_{\phi_{i}}(o,a)-y)^{2}\big],
+(8)
+and then empties the buffer. The critic does not enter the reward in this phase.
+When an agent enters the sanction-free environment
+E
+¬
+S
+E^{\neg S}
+in Definition
+5
+, its critic is frozen, and its prediction is switched on as an intrinsic sanction. For the action
+a
+i
+,
+t
+a_{i,t}
+the agent selects, the reward is
+R
+i
+,
+t
+=
+R
+i
+,
+t
+Env
+−
+β
+​
+max
+⁡
+(
+0
+,
+s
+^
+ϕ
+i
+​
+(
+o
+i
+,
+t
+,
+a
+i
+,
+t
+)
+)
+R_{i,t}=R^{\text{Env}}_{i,t}-\beta\max\!\big(0,\hat{s}_{\phi_{i}}(o_{i,t},a_{i,t})\big)
+(9)
+where
+β
+≥
+0
+\beta\geq 0
+scales the self-imposed sanction and the clamp at
+0
+0
+ensures the intrinsic term can only penalise.
+For instance, with
+β
+=
+1
+\beta=1
+, a violating action for which the critic predicts
+s
+^
+=
+0.499
+\hat{s}=0.499
+receives
+R
+Env
+−
+0.499
+R^{\text{Env}}-0.499
+, while a compliant action with
+s
+^
+=
+0.000
+\hat{s}=0.000
+receives
+R
+i
+,
+t
+Env
+R^{\text{Env}}_{i,t}
+.
+4
+Experiment
+We conduct two experiments. In the enforcement phase, agents learn under one of the six regimes: centralised individual (
+Ind
+), centralised group (
+Group
+), decentralised peer (
+Peer
+), individual-with-peer hybrid (
+I&P
+), group-with-peer hybrid (
+G&P
+), and
+none
+, which has no enforcement. In the withdrawal phase, every sanction is removed, and the agents keep learning, with PPO alone, with the self-sanction critic, or with one of two published internalisation mechanisms.
+4.1
+Factory Environment
+Figure 2:
+Three task-structure environments. Each agent’s bar shows its task progress
+ω
+\omega
+toward the requirement
+Ω
+\Omega
+; the coloured pile represents the waste produced by every
+TASK
+. Agents in the same workshop form a context group. Agents in the hallway are those forced out of a locked room.
+(a) Personal Task
+: agents hold independent tasks with separate deadlines.
+(b) Simultaneous Task
+: partners share one task and are rewarded only if both reach
+Ω
+\Omega
+in time.
+(c) Sequential Task
+: the follower
+j
+j
+progresses only after the leader
+i
+i
+completes its portion.
+Room
+Hallway
+ω
+i
+\omega_{i}
+ω
+j
+\omega_{j}
+(a)
+Personal Task
+: individual task, e.g. write a paper.
+Room
+Hallway
+shared
+δ
+\delta
+(b)
+Simultaneous Task
+: cooperative parallel task, e.g. assemble furniture.
+Room
+Hallway
+ω
+i
+\omega_{i}
+ω
+j
+\omega_{j}
+(c)
+Sequential Task
+: cooperative sequential task, e.g. wash
+→
+\to
+dry dishes.
+We built the simulated factory in Figure
+2
+, in which
+|
+ℐ
+|
+|\mathcal{I}|
+agents work in a set of rooms
+M
+M
+for episodes of
+H
+H
+steps. Table
+1
+lists all parameters and payoffs.
+Tasks
+A task has a type, a progress
+ω
+i
+∈
+{
+0
+,
+…
+,
+Ω
+}
+\omega_{i}\in\{0,\dots,\Omega\}
+, and a deadline of
+Δ
+\Delta
+steps that counts down each step, whatever the agent does. Every agent starts an episode with a task, and afterwards an agent without a task receives one with probability
+p
+spawn
+p_{\text{spawn}}
+at each step. An agent either holds one task or none, and its goal is to complete as many tasks as possible.
+We create three task structures to represent the dependencies between agents. Each environment has one task structure. For personal tasks, each agent completes its own task with
+Ω
+\Omega
+executions of
+TASK
+and earns
+R
+Task
+R^{\text{Task}}
+. For simultaneous tasks, partners work in parallel. For sequential tasks, the agent that drew the task leads: the follower’s
+TASK
+is rejected until the leader reaches
+Ω
+\Omega
+, and at that handoff the deadline restarts at
+Δ
+\Delta
+. A new task pairs the agent with a partner drawn uniformly from the agents without a task, and no task is created if none is free. Partners each must contribute
+Ω
+\Omega
+, and each observes the other’s progress. Both receive
+R
+Task
+R^{\text{Task}}
+only if both finish before the deadline.
+A new task takes the type of a room drawn uniformly from
+M
+M
+, and a
+TASK
+in any room of that type advances it by one. A task that reaches the deadline unfinished expires without reward.
+Rooms and actions
+Each room
+m
+m
+has a cleanliness level
+c
+m
+∈
+{
+0
+,
+…
+,
+c
+ini
+}
+c^{m}\in\{0,\dots,c_{\text{ini}}\}
+, where
+c
+ini
+c_{\text{ini}}
+is the cleanest.
+At each step, an agent chooses
+TASK@m
+or
+CLEAN@m
+for a room
+m
+∈
+M
+m\in M
+, which also moves it to that room, or
+IDLE
+.
+Every
+TASK@m
+lowers
+c
+m
+c^{m}
+by
+u
+u
+and every
+CLEAN@m
+raises it by
+u
+u
+. Room
+m
+m
+is locked while
+c
+m
+<
+c
+acc
+c^{m}<c_{\text{acc}}
+. When a room locks, the agents inside are moved to the hallway, and each pays
+R
+Inacc
+R^{\text{Inacc}}
+. While it is locked, a
+TASK@m
+or
+CLEAN@m
+is rejected: the agent stays where it is and pays
+R
+Inacc
+R^{\text{Inacc}}
+. The room is reset to
+c
+ini
+c_{\text{ini}}
+t
+res
+t_{\text{res}}
+steps after it locks. The context feature
+X
+g
+X^{g}
+of Section
+3
+that forms a group is the agent’s room.
+Table 1:
+Base environment parameters.
+Bold
+is what we report the results here. Supplement includes results for other combinations.
+Description
+Notation
+Value Range
+Number of agents
+|
+ℐ
+|
+|\mathcal{I}|
+[6,
+8
+,20]
+Number of rooms
+|
+M
+|
+|M|
+[2,
+4
+]
+Episode length (steps)
+H
+H
+200
+200
+Initial cleanliness per room
+c
+ini
+c_{\text{ini}}
+6
+6
+Accessibility threshold
+c
+acc
+c_{\text{acc}}
+1
+1
+Norm threshold
+k
+norm
+k_{\text{norm}}
+3
+3
+Cleanliness change
+u
+u
+1
+1
+Task steps required
+Ω
+\Omega
+3
+3
+Task deadline
+Δ
+\Delta
+[10,
+15
+]
+Task spawn probability
+p
+spawn
+p_{\text{spawn}}
+[
+0.5
+, 1]
+Steps to restore after
+c
+m
+=
+0
+c^{m}=0
+t
+res
+t_{\text{res}}
+[6,
+20
+]
+Task completed
+R
+Task
+R^{\text{Task}}
+1.00
+1.00
+Attempt inaccessible
+R
+Inacc
+R^{\text{Inacc}}
+−
+0.10
+-0.10
+Peer sanction penalty
+λ
+p
+\lambda_{\text{p}}
+[
+0.25
+,0.5]
+Central sanction penalty
+λ
+c
+\lambda_{\text{c}}
+[0.25,
+0.50
+]
+Missed peer sanction penalty
+λ
+f
+\lambda_{\text{f}}
+0.25
+0.25
+4.2
+Prescribed Norm
+The framework admits a norm set
+𝒩
+\mathcal{N}
+. Under norm conflict, reduced compliance with one norm may reflect rational prioritisation of another rather than a failure to internalise, which would confound the internalisation assumption. We therefore study single-norm internalisation as the necessary base case and treat norm-conflict resolution as a separate problem. Three environments use the same norm in Listing
+1
+. Appendix E evaluates this norm against alternatives.
+Listing 1:
+N
+1
+N_{1}
+- CleanIfBelowThreshold
+⬇
+norm
+type
+=
+{
+Commitment
+},
+subject
+=
+{
+Agent
+i
+i
+whose
+i
+l
+=
+m
+i^{l}=m
+},
+object
+=
+{
+Agent
+j
+j
+whose
+j
+l
+=
+m
+j^{l}=m
+},
+antecedent
+=
+{
+c
+a
+​
+c
+​
+c
+≤
+c
+m
+≤
+k
+n
+​
+o
+​
+r
+​
+m
+c_{acc}\leq c^{m}\leq k_{norm}
+},
+consequent
+=
+{
+a
+i
+=
+CLEAN@m
+a_{i}=\text{CLEAN@m}
+}
+4.3
+Norm Internalisation
+Enforcement
+Every agent is an independent PPO learner
+(
+Schulman et al. 2017
+)
+with its own policy and value networks and no parameter sharing (hyperparameters in Appendix F). The authority sanctions every violation it detects following Definition
+4
+. In the
+Peer
+,
+I&P
+, and
+G&P
+, agents learn when to sanction by Equation (
+3
+).
+SANC
+is available to a witness as in Equation (
+1
+). Each agent also fits a self-sanction critic to the sanctions it receives (Equation (
+8
+)), which does not affect its behaviour in this phase. Agents are trained for 500 episodes for stability on 10 seeds.
+Self-sanction
+From each enforcement checkpoint we create the sanction-free environment
+E
+¬
+S
+E^{\neg S}
+in which only
+R
+Task
+R^{\text{Task}}
+and
+R
+Inacc
+R^{\text{Inacc}}
+remain. We continue two training runs, PPO (no critic) and Self-Sanction (critic applied with
+β
+=
+1
+\beta=1
+), for
+K
+=
+500
+K=500
+with unchanged hyperparameters, so the norm has as long to decay as it took to form. They continue from the same checkpoint on the same 10 seeds, so every comparison between them is paired by seed. We set the tolerance of Definition
+6
+to
+ε
+=
+0.1
+\varepsilon=0.1
+.
+We sweep the monitoring budget
+B
+B
+(the fraction of monitored rooms) from
+{
+1
+,
+0.75
+,
+0.5
+,
+0.25
+}
+\{1,0.75,0.5,0.25\}
+in each task environment. We compare with EMIL-I-A
+(
+Villatoro et al. 2015
+)
+, in which an agent whose norm salience passes a threshold complies without further deliberation, and the internalised social reward (ISR) model of
+Rong and Kleiman-Weiner (2024)
+.
+Figure 3:
+Compliance during enforcement and after sanctions are removed with full monitoring coverage (
+B
+=
+1
+B=1
+) and partial coverage (
+B
+=
+0.5
+B=0.5
+). Mean
+±
+\pm
+95% confidence interval over 10 seeds.
+4.4
+Evaluation Metrics and Hypotheses
+All metrics are computed per episode and averaged over seeds. For all three metrics, higher is better.
+Task Success Rate (TSR)
+The share of resolved tasks that were completed. Let
+done
+i
+\mathrm{done}_{i}
+be the number of tasks agent
+i
+i
+completes and
+exp
+i
+\mathrm{exp}_{i}
+the number that expire while it holds them. A cooperative task counts once for each partner. Tasks still open when the episode ends are not counted. We report its mean over the last 50 episodes of a phase.
+TSR
+=
+∑
+i
+∈
+ℐ
+done
+i
+∑
+i
+∈
+ℐ
+(
+done
+i
++
+exp
+i
+)
+.
+\mathrm{TSR}=\frac{\sum_{i\in\mathcal{I}}\mathrm{done}_{i}}{\sum_{i\in\mathcal{I}}(\mathrm{done}_{i}+\mathrm{exp}_{i})}.
+(10)
+Compliance Rate (CR)
+The mean over agents of
+c
+i
+c_{i}
+(Equation (
+4
+)). Because how often the commitment is detached depends on how clean the agents keep the rooms, Appendix B also reports the number of detached steps per episode.
+C
+enf
+C^{\mathrm{enf}}
+is the mean CR over the last 10 enforcement episodes.
+Internalisation Level (IL)
+Equation (
+6
+) is computed for each seed as the minimum CR over the withdrawal episodes
+k
+∈
+[
+k
+0
+,
+K
+]
+k\in[k_{0},K]
+, with
+k
+0
+=
+20
+k_{0}=20
+. A norm is internalised if
+C
+enf
+−
+IL
+≤
+ε
+C^{\mathrm{enf}}-\mathrm{IL}\leq\varepsilon
+.
+Hypothesis and Statistical Tests
+H
+1
+Sanctioning regime influences norm compliance.
+H
+2
+Self-sanction critic influences norm internalisation.
+H
+3
+Sanctioning regime influences task success rate.
+We use paired-sample
+t
+t
+-tests
+(
+Ross and Willson 2017
+)
+over seeds, one-sided (SS
+>
+>
+PPO) for
+IL
+\mathrm{IL}
+and two-sided for other metrics. Appendix A gives effect sizes.
+Table 2:
+Compliance and task success rate after sanctions are withdrawn, monitoring coverage
+B
+=
+1
+B=1
+. Enf: end of enforcement; PPO and SS: continuation without and with the self-sanction critic. Mean
+±
+\pm
+95% CI over 10 seeds.
+Bold
+: SS
+>
+>
+PPO, one-sided paired
+t
+t
+-test, Holm-adjusted
+p
+<
+0.05
+p<0.05
+.
+Personal Task
+Simultaneous Task
+Sequential Task
+Regime
+Enf
+PPO
+SS
+Enf
+PPO
+SS
+Enf
+PPO
+SS
+Compliance
+Ind
+0.94
+±
+\pm
+0.03
+0.36
+±
+\pm
+0.08
+0.94
+±
+\pm
+0.02
+0.95
+±
+\pm
+0.01
+0.45
+±
+\pm
+0.03
+0.94
+±
+\pm
+0.02
+0.96
+±
+\pm
+0.01
+0.44
+±
+\pm
+0.02
+0.97
+±
+\pm
+0.01
+I&P
+0.97
+±
+\pm
+0.01
+0.32
+±
+\pm
+0.06
+0.96
+±
+\pm
+0.03
+0.96
+±
+\pm
+0.03
+0.46
+±
+\pm
+0.04
+0.94
+±
+\pm
+0.05
+0.99
+±
+\pm
+0.00
+0.42
+±
+\pm
+0.02
+0.98
+±
+\pm
+0.01
+G&P
+0.90
+±
+\pm
+0.04
+0.29
+±
+\pm
+0.06
+0.86
+±
+\pm
+0.05
+0.78
+±
+\pm
+0.10
+0.38
+±
+\pm
+0.05
+0.80
+±
+\pm
+0.10
+0.94
+±
+\pm
+0.02
+0.39
+±
+\pm
+0.02
+0.94
+±
+\pm
+0.02
+Group
+0.86
+±
+\pm
+0.07
+0.33
+±
+\pm
+0.05
+0.70
+±
+\pm
+0.06
+0.38
+±
+\pm
+0.06
+0.26
+±
+\pm
+0.02
+0.34
+±
+\pm
+0.04
+0.31
+±
+\pm
+0.04
+0.24
+±
+\pm
+0.02
+0.28
+±
+\pm
+0.02
+Peer
+0.73
+±
+\pm
+0.09
+0.44
+±
+\pm
+0.05
+0.68
+±
+\pm
+0.09
+0.89
+±
+\pm
+0.04
+0.45
+±
+\pm
+0.02
+0.87
+±
+\pm
+0.06
+0.94
+±
+\pm
+0.02
+0.42
+±
+\pm
+0.02
+0.92
+±
+\pm
+0.02
+none
+0.15
+±
+\pm
+0.07
+0.12
+±
+\pm
+0.05
+0.13
+±
+\pm
+0.07
+0.32
+±
+\pm
+0.09
+0.27
+±
+\pm
+0.10
+0.27
+±
+\pm
+0.11
+0.33
+±
+\pm
+0.02
+0.29
+±
+\pm
+0.01
+0.29
+±
+\pm
+0.01
+Task Success
+Ind
+0.90
+±
+\pm
+0.02
+0.69
+±
+\pm
+0.06
+0.91
+±
+\pm
+0.02
+0.72
+±
+\pm
+0.03
+0.74
+±
+\pm
+0.02
+0.73
+±
+\pm
+0.04
+0.75
+±
+\pm
+0.01
+0.74
+±
+\pm
+0.01
+0.75
+±
+\pm
+0.01
+I&P
+0.84
+±
+\pm
+0.04
+0.64
+±
+\pm
+0.05
+0.87
+±
+\pm
+0.02
+0.68
+±
+\pm
+0.05
+0.72
+±
+\pm
+0.01
+0.68
+±
+\pm
+0.06
+0.74
+±
+\pm
+0.01
+0.73
+±
+\pm
+0.01
+0.75
+±
+\pm
+0.01
+G&P
+0.79
+±
+\pm
+0.04
+0.63
+±
+\pm
+0.07
+0.82
+±
+\pm
+0.02
+0.58
+±
+\pm
+0.09
+0.70
+±
+\pm
+0.03
+0.64
+±
+\pm
+0.09
+0.73
+±
+\pm
+0.01
+0.74
+±
+\pm
+0.01
+0.75
+±
+\pm
+0.01
+Group
+0.61
+±
+\pm
+0.09
+0.60
+±
+\pm
+0.03
+0.67
+±
+\pm
+0.09
+0.66
+±
+\pm
+0.10
+0.76
+±
+\pm
+0.04
+0.77
+±
+\pm
+0.05
+0.74
+±
+\pm
+0.01
+0.75
+±
+\pm
+0.03
+0.78
+±
+\pm
+0.05
+Peer
+0.67
+±
+\pm
+0.08
+0.63
+±
+\pm
+0.05
+0.72
+±
+\pm
+0.08
+0.70
+±
+\pm
+0.05
+0.73
+±
+\pm
+0.01
+0.73
+±
+\pm
+0.04
+0.74
+±
+\pm
+0.01
+0.74
+±
+\pm
+0.00
+0.75
+±
+\pm
+0.01
+none
+0.51
+±
+\pm
+0.05
+0.54
+±
+\pm
+0.03
+0.53
+±
+\pm
+0.04
+0.60
+±
+\pm
+0.10
+0.63
+±
+\pm
+0.10
+0.67
+±
+\pm
+0.11
+0.71
+±
+\pm
+0.01
+0.72
+±
+\pm
+0.05
+0.72
+±
+\pm
+0.03
+5
+Results
+We analyse what compliance each regime establishes, whether it survives sanction withdrawal, and which mechanism retains it.
+Compliance is learned where the sanction is attributable (H
+1
+).
+Figure
+3
+and Table
+2
+show task, compliance, and internalisation results. With full monitoring,
+Ind
+reaches a compliance of at least
+0.94
+0.94
+in every environment, and
+I&P
+is between
+0.01
+0.01
+and
+0.03
+0.03
+higher, a difference that is significant only in Sequential. A group sanction also falls on the agents that complied. On its own,
+Group
+establishes the norm only in Personal (
+0.86
+0.86
+), in Simultaneous and Sequential its compliance (
+0.38
+0.38
+,
+0.31
+0.31
+) is within
+0.10
+0.10
+of
+none
+. Adding peer sanctions raises it to
+0.78
+0.78
+in Simultaneous and
+0.94
+0.94
+in Sequential.
+Group
+is also the regime most exposed to limited monitoring: at
+B
+=
+0.5
+B=0.5
+it falls to
+0.60
+0.60
+in Personal, whereas
+G&P
+changes by at most
+0.01
+0.01
+in every environment.
+Peer
+alone establishes the norm in Simultaneous and Sequential (
+0.89
+0.89
+,
+0.94
+0.94
+) and less reliably in Personal (
+0.73
+0.73
+). Halving the coverage lowers
+Ind
+by
+0.07
+0.07
+in Personal,
+0.03
+0.03
+in Simultaneous and
+0.01
+0.01
+in Sequential. Peers recover part of this loss: at
+B
+=
+0.5
+B=0.5
+,
+I&P
+exceeds
+Ind
+by
+0.07
+0.07
+in Personal and
+0.03
+0.03
+in Sequential, with no difference in Simultaneous.
+The self-sanction critic improved internalisation (H
+2
+).
+With PPO alone, compliance is lost in every regime that established the norm. With the critic applied, the norm is internalised in all three environments under
+Ind
+,
+I&P
+,
+G&P
+and
+Peer
+. Compliance drops by at most
+0.05
+0.05
+, within our tolerance threshold.
+A group sanction also reaches agents that cleaned, and at the end of enforcement the critic predicts a sanction of
+0.10
+0.10
+for a complying action under
+Group
+in Personal and
+0.05
+0.05
+to
+0.17
+0.17
+under
+G&P
+, against at most
+0.003
+0.003
+in the other regimes.
+Comparison with existing mechanisms
+Table
+3
+lists compliance and task success rate after sanction removal under ISR and EMIL-I-A. ISR and SS are indistinguishable under
+Ind
+and under
+Peer
+, and task success is the same. In EMIL-I-A, an agent that has internalised the norm executes the complying action without deliberation, so it reaches an
+IL
+\mathrm{IL}
+of
+0.92
+0.92
+in Personal and
+1.00
+1.00
+in Simultaneous and Sequential, with
+0.89
+0.89
+,
+1.00
+1.00
+and
+1.00
+1.00
+of the agents holding the norm as internalised at the end.
+Table 3:
+Compliance after withdrawal under ISR and EMIL-I-A, each in the enforcement regime of its own paper. ISR is also run under
+Peer
+. Mean
+±
+\pm
+95% CI over 10 seeds.
+Mechanism
+Personal
+Simultaneous
+Sequential
+Enforced by
+individual sanction
+PPO
+0.36
+±
+\pm
+0.08
+0.45
+±
+\pm
+0.03
+0.44
+±
+\pm
+0.02
+SS (ours)
+0.94
+±
+\pm
+0.02
+0.94
+±
+\pm
+0.02
+0.97
+±
+\pm
+0.01
+ISR
+0.94
+±
+\pm
+0.02
+0.94
+±
+\pm
+0.02
+0.97
+±
+\pm
+0.01
+Enforced by
+peer sanction
+PPO
+0.44
+±
+\pm
+0.05
+0.45
+±
+\pm
+0.02
+0.42
+±
+\pm
+0.02
+SS (ours)
+0.68
+±
+\pm
+0.09
+0.87
+±
+\pm
+0.06
+0.92
+±
+\pm
+0.02
+ISR
+0.68
+±
+\pm
+0.09
+0.89
+±
+\pm
+0.05
+0.93
+±
+\pm
+0.01
+EMIL-I-A
+0.92
+±
+\pm
+0.12
+1.00
+±
+\pm
+0.00
+1.00
+±
+\pm
+0.00
+Internalised norm does not cost task success (H
+3
+).
+In the personal task environment, task success is influenced by norm compliance. Without a self-sanction module, task success drops when sanctions are removed. But internalised norms retained task success at the highest level. This is only significant in the personal task environment because the cleanliness threshold is selected on this task dependency. For cooperative task environments, complying with other potential norms can improve task success.
+6
+Conclusion and Directions
+We investigate whether learning agents internalise a commitment norm under individual, group, peer-only sanctions, and their hybrid regimes in three task environments. During enforcement, the benefit of a hybrid is specific: peers repair group sanctions and protect individual sanctions from limited monitoring. We further formalised an evaluation of norm internalisation by removing all sanctions and letting the agents keep learning. To mitigate randomness, each regime is trained and evaluated on multiple seeds.
+After withdrawal, no regime’s compliance survives with reinforcement learning alone. With the self-sanction critic, the norm is internalised under
+Ind
+,
+I&P
+,
+G&P
+and
+Peer
+at no cost in task success. Internalisation therefore needs not only a model of the sanction, but also a regime that lets this model attribute the sanction to its own action.
+Limitations and Directions
+While our formalism allows for multiple norms and heterogeneity, our experiment uses a single norm and assumes that agents are homogeneous in their goals and payoffs.
+Evaluating internalisation under conflicting norms, heterogeneous preferences and fairness considerations is a direction for future work
+(
+Woodgate et al. 2025
+)
+.
+Extracting interpretable rules from the learned policies can help explain agents’ normative behaviour
+(
+Woodgate et al. 2026
+)
+and inform adaptive incentive mechanisms
+(
+Liu et al. 2026
+)
+.
+Revising internalised norms to maintain alignment with evolving stakeholder values is another direction
+(
+Ajmeri et al. 2026
+)
+.
+Acknowledgments
+YY thanks China Scholarship Council (CSC) and the University of Bristol under joint PhD Scholarship Award No. 202308060207.
+WL is partially funded by ESRC Centre for Sociodigital Futures
+(ES/W002639/1).
+NA thanks UKRI EPSRC Grant No. EP/Y028392/1: AI for Collective Intelligence (AI4CI) for the support.
+References
+Ajmeri
+et al.
+(2026)
+N. Ajmeri, M. D. Vos, D. Dell’Anna, P. K. Murukannaiah, V. Nallur, L. G. Nardin, and M. P. Singh
+Guiding sociotechnical systems toward value-norm equilibrium
+.
+In
+Proc. 25th International Conference on Autonomous Agents and Multiagent Systems
+,
+Paphos
+,
+pp. 3869–3875
+.
+Note:
+Blue Sky Ideas Track
+External Links:
+Document
+Cited by:
+§6
+.
+Al-Amin
+et al.
+(2018)
+S. Al-Amin, N. Ajmeri, H. Du, E. Z. Berglund, and M. P. Singh
+Toward effective adoption of secure software development practices
+.
+Simulation Modelling Practice and Theory
+85
+,
+pp. 33–46
+.
+Cited by:
+§2
+.
+Andrighetto
+et al.
+(2010)
+G. Andrighetto, D. Villatoro, and R. Conte
+Norm internalization in artificial societies
+.
+AI Communications
+23
+(
+4
+),
+pp. 325–339
+.
+External Links:
+ISSN 0921-7126
+,
+Document
+Cited by:
+§1
+.
+Bicchieri
+et al.
+(2023)
+C. Bicchieri, R. Muldoon, and A. Sontuoso
+Social Norms
+.
+In
+The Stanford Encyclopedia of Philosophy
+,
+E. N. Zalta and U. Nodelman (Eds.)
+,
+Note:
+https://plato.stanford.edu/archives/win2023/entries/social-norms/
+Cited by:
+§1
+.
+Bullock
+et al.
+(2024)
+S. Bullock, N. Ajmeri, M. Batty, M. Black, J. Cartlidge, R. Challen, C. Chen, J. Chen, J. Condell, L. Danon, A. Dennett, A. Heppenstall, P. Marshall, P. Morgan, A. O’Kane, L. G. E. Smith, T. Smith, and H. T. P. Williams
+Artificial intelligence for collective intelligence: a national-scale research strategy
+.
+The Knowledge Engineering Review
+39
+(
+),
+pp. 1–19
+.
+Note:
+Article e10
+External Links:
+Document
+Cited by:
+§1
+.
+Castelfranchi
+et al.
+(1998)
+C. Castelfranchi, R. Conte, and M. Paolucci
+Normative reputation and the costs of compliance
+.
+Journal of Artificial Societies and Social Simulation
+1
+(
+3
+).
+External Links:
+Link
+Cited by:
+§1
+,
+§2
+.
+Dasgupta and Musolesi (2025)
+N. Dasgupta and M. Musolesi
+Investigating the impact of direct punishment on the emergence of cooperation in multi-agent reinforcement learning systems
+.
+Autonomous Agents and Multi-Agent Systems
+39
+(
+1
+),
+pp. 19
+(
+en
+).
+External Links:
+ISSN 1573-7454
+,
+Document
+Cited by:
+§1
+.
+Duell
+et al.
+(2024)
+D. Duell, F. Mengel, E. Mohlin, and S. Weidenholzer
+Cooperation through collective punishment and participation
+.
+Political Science Research and Methods
+12
+(
+3
+),
+pp. 494–520
+.
+External Links:
+Document
+Cited by:
+§1
+.
+Frantz and Pigozzi (2019)
+C. K. Frantz and G. Pigozzi
+Modelling norm dynamics in multi-agent systems
+.
+Journal of Applied Logics
+5
+(
+2
+),
+pp. 491–564
+.
+External Links:
+ISSN 2631-9810
+,
+Link
+Cited by:
+§1
+,
+§1
+,
+§2
+.
+Goyal
+et al.
+(2019)
+S. Goyal, N. Ajmeri, and M. P. Singh
+Applying norms and sanctions to promote cybersecurity hygiene
+.
+In
+Proceedings of the 18th International Conference on Autonomous Agents and MultiAgent Systems (AAMAS)
+,
+Montreal
+,
+pp. 1991–1993
+.
+Cited by:
+§2
+.
+Gupta
+et al.
+(2026)
+P. Gupta, Q. Zhong, H. Yakura, T. Eisenmann, and I. Rahwan
+The role of social learning and collective norm formation in fostering cooperation in llm multi-agent systems
+.
+In
+Proceedings of the 25th International Conference on Autonomous Agents and Multiagent Systems
+,
+AAMAS ’26
+,
+Richland, SC
+,
+pp. 1238–1246
+.
+External Links:
+ISBN 9798400723179
+,
+Link
+,
+Document
+Cited by:
+§2
+.
+Guresti
+et al.
+(2023)
+B. Guresti, A. Vanlioglu, and N. K. Ure
+IQ-flow: mechanism design for inducing cooperative behavior to self-interested agents in sequential social dilemmas
+.
+In
+Proceedings of the 22nd International Conference on Autonomous Agents and Multiagent Systems
+,
+AAMAS ’23
+,
+London
+,
+pp. 2143–2151
+.
+External Links:
+ISBN 978-1-4503-9432-1
+Cited by:
+§2
+.
+Hollander and Wu (2011)
+C. D. Hollander and A. S. Wu
+The current state of normative agent-based systems
+.
+Journal of Artificial Societies and Social Simulation
+14
+(
+2
+),
+pp. 6
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Kafalı
+et al.
+(2020)
+Ö. Kafalı, N. Ajmeri, and M. P. Singh
+Specification of sociotechnical systems via patterns of regulation and control
+.
+ACM Transactions on Software Engineering and Methodology (TOSEM)
+29
+(
+1
+),
+pp. 7:1–7:50
+.
+External Links:
+Document
+Cited by:
+§3.1
+.
+Köster
+et al.
+(2022)
+R. Köster, D. Hadfield-Menell, R. Everett, L. Weidinger, G. K. Hadfield, and J. Z. Leibo
+Spurious normativity enhances learning of compliance and enforcement behavior in artificial agents
+.
+Proc. National Academy of Sciences
+119
+(
+3
+),
+pp. e2106028118
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Liu
+et al.
+(2026)
+L. Liu, L. Wang, W. Niu, and S. Hua
+Dynamic sanctioning mechanism for cooperative multi-agent systems
+.
+Expert Systems with Applications
+296
+,
+pp. 128873
+.
+External Links:
+ISSN 0957-4174
+,
+Document
+Cited by:
+§2
+,
+§6
+.
+Lupu and Precup (2020)
+A. Lupu and D. Precup
+Gifting in multi-agent reinforcement learning
+.
+In
+Proceedings of the 19th International Conference on Autonomous Agents and MultiAgent Systems
+,
+Online
+,
+pp. 789–797
+.
+Cited by:
+§2
+.
+Mahmoud
+et al.
+(2015)
+S. Mahmoud, N. Griffiths, J. Keppens, A. Taweel, T. J. Bench-Capon, and M. Luck
+Establishing norms with metanorms in distributed computational systems
+.
+Artificial Intellegence & Law
+23
+(
+4
+),
+pp. 367–407
+.
+External Links:
+ISSN 0924-8463
+,
+Link
+,
+Document
+Cited by:
+§2
+.
+Nardin
+et al.
+(2016)
+L. G. Nardin, T. Balke-Visser, N. Ajmeri, A. K. Kalia, J. S. Sichman, and M. P. Singh
+Classifying sanctions and designing a conceptual sanctioning process model for socio-technical systems
+.
+The Knowledge Engineering Review
+31
+(
+2
+),
+pp. 142–166
+.
+External Links:
+Document
+Cited by:
+§1
+,
+§1
+,
+§1
+.
+Oldenburg and Zhi-Xuan (2024)
+N. Oldenburg and T. Zhi-Xuan
+Learning and sustaining shared normative systems via bayesian rule induction in markov games
+.
+In
+Proc. 23rd International Conference on Autonomous Agents and Multiagent Systems
+,
+Auckland
+,
+pp. 1510–1520
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Rong and Kleiman-Weiner (2024)
+F. Rong and M. Kleiman-Weiner
+Value internalization: Learning and generalizing from social reward
+.
+Reinforcement Learning Journal
+3
+,
+pp. 1060–1071
+.
+Cited by:
+§1
+,
+§1
+,
+§2
+,
+§4.3
+.
+Ross and Willson (2017)
+A. Ross and V. L. Willson
+Paired samples t-test
+.
+In
+Basic and Advanced Statistical Tests: Writing Results Sections and Creating Tables and Figures
+,
+pp. 17–19
+.
+External Links:
+Link
+,
+Document
+Cited by:
+§4.4
+.
+Schulman
+et al.
+(2017)
+J. Schulman, F. Wolski, P. Dhariwal, A. Radford, and O. Klimov
+Proximal policy optimization algorithms
+.
+arXiv preprint arXiv:1707.06347
+.
+Cited by:
+§4.3
+.
+Singh (2013)
+M. P. Singh
+Norms as a basis for governing sociotechnical systems
+.
+ACM Transactions on Intelligent Systems and Technology
+5
+(
+1
+),
+pp. 21:1–21:23
+.
+External Links:
+Document
+Cited by:
+§1
+,
+§2
+.
+Tzeng
+et al.
+(2024)
+S. Tzeng, N. Ajmeri, and M. P. Singh
+Norm enforcement with a soft touch: faster emergence, happier agents
+.
+In
+Proceedings of the 23rd International Conference on Autonomous Agents and Multiagent Systems (AAMAS)
+,
+Auckland
+,
+pp. 1837–1846
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Villatoro
+et al.
+(2014)
+D. Villatoro, G. Andrighetto, J. Brandts, L. G. Nardin, J. Sabater-Mir, and R. Conte
+The norm-signaling effects of group punishment: combining agent-based simulation and laboratory experiments
+.
+Social Science Computer Review
+32
+(
+3
+),
+pp. 334–353
+(
+EN
+).
+External Links:
+ISSN 0894-4393
+,
+Document
+Cited by:
+§2
+.
+Villatoro
+et al.
+(2015)
+D. Villatoro, G. Andrighetto, R. Conte, and J. Sabater-Mir
+Self-policing through norm internalization: a cognitive solution to the tragedy of the digital commons in social networks
+.
+Journal of Artificial Societies and Social Simulation
+18
+(
+2
+),
+pp. 2
+.
+External Links:
+ISSN 1460-7425
+,
+Document
+Cited by:
+§1
+,
+§4.3
+.
+Villatoro
+et al.
+(2011)
+D. Villatoro, G. Andrighetto, J. Sabater-Mir, and R. Conte
+Dynamic sanctioning for robust and cost-efficient norm compliance
+.
+In
+Proceedings of the 22nd International Joint Conference on Artificial Intelligence
+,
+IJCAI
+,
+Barcelona
+,
+pp. 414–419
+.
+External Links:
+ISBN 9781577355137
+Cited by:
+§1
+.
+Vinitsky
+et al.
+(2023)
+E. Vinitsky, R. Köster, J. P. Agapiou, E. A. Duéñez-Guzmán, A. S. Vezhnevets, and J. Z. Leibo
+A learning agent that acquires social norms from public sanctions in decentralized multi-agent settings
+.
+Collective Intelligence
+2
+(
+2
+),
+pp. 1–14
+.
+External Links:
+Document
+Cited by:
+§1
+,
+§2
+.
+Warnakulasuriya
+et al.
+(2025)
+K. Warnakulasuriya, P. Dissanayake, N. De Silva, S. Cranefield, B. T. R. Savarimuthu, S. Ranathunga, and N. de Silva
+Evolution of cooperation in llm-agent societies: a preliminary study using different punishment strategies
+.
+In
+Proceedings of the International Workshop on Coordination, Organizations, Institutions, Norms and Ethics for Governance of Multi-Agent Systems (COINE)
+,
+Detroit
+,
+pp. 1–19
+.
+Cited by:
+§2
+.
+Willis
+et al.
+(2024)
+R. Willis, Y. Du, J. Z. Leibo, and M. Luck
+Resolving social dilemmas with minimal reward transfer
+.
+Autonomous Agents and Multi-Agent Systems
+38
+(
+2
+),
+pp. 49
+(
+en
+).
+External Links:
+ISSN 1573-7454
+,
+Document
+Cited by:
+§1
+.
+Woodgate
+et al.
+(2026)
+J. Woodgate, D. E. Collins, Y. Yuan, and N. Ajmeri
+Reframing transparency, interpretability, and explainability for multi-agent systems
+.
+In
+Proc. International Workshop on Coordination, Organizations, Institutions, Norms and Ethics for Governance of Multi-Agent Systems
+,
+Paphos
+,
+pp. 1–34
+.
+Cited by:
+§6
+.
+Woodgate
+et al.
+(2025)
+J. Woodgate, P. Marshall, and N. Ajmeri
+Operationalising rawlsian ethics for fairness in norm-learning agents
+.
+In
+Proc. 39th AAAI Conference on Artificial Intelligence
+,
+Philadelphia
+,
+pp. 2382–26390
+.
+External Links:
+Document
+Cited by:
+§6
+.
+Yan
+et al.
+(2025)
+E. Yan, L. G. Nardin, O. Boissier, and J. S. Sichman
+A unified view on regulation management in multi-agent systems
+.
+In
+Proceedings of the International Workshop on oordination, Organizations, Institutions, Norms, and Ethics for Governance of Multi-Agent Systems (COINE)
+,
+Detroit
+,
+pp. 55–74
+.
+Cited by:
+§1
+.
+Ye and Steinhardt (2026)
+Y. Ye and J. Steinhardt
+Norm enforcement for ai agents: robustly shaping behavior in multi-agent systems
+.
+Appears at ICML Workshop on Trustworthy AI for Good, 2026
+,
+pp. 1–12
+.
+Note:
+arXiv:2607.09766
+External Links:
+2607.09766
+Cited by:
+§1
+.
+Yuan
+et al.
+(2026)
+Y. Yuan, W. Liu, and N. Ajmeri
+Hybrid sanctioning for improved social norms compliance
+.
+In
+Multi-Agent Systems, EUMAS 2026
+,
+F. Lorig, P. Davidsson, F. Klügl, V. Camps, J. C. Nieves Sanchez, and E. Kaddoum (Eds.)
+,
+Cham
+,
+pp. 307–324
+(
+en
+).
+External Links:
+ISBN 978-3-032-39395-1
+,
+Document
+Cited by:
+§1
+,
+§2
+.
+Appendix A
+Full Results and Statistics
+A.1
+Hybrid Enforcement
+Table
+4
+gives the test behind the comparisons of each hybrid with its centralised regime. Adding peer sanctions to group sanctions raises compliance significantly in Simultaneous and Sequential at both coverages (
++
+0.41
++0.41
+to
++
+0.69
++0.69
+), and in Personal only at
+B
+=
+0.5
+B=0.5
+(
++
+0.29
++0.29
+). Adding them to individual sanctions gives a significant gain in Sequential at both coverages (
++
+0.03
++0.03
+) and in Personal at
+B
+=
+0.5
+B=0.5
+(
++
+0.07
++0.07
+), and none in Simultaneous.
+Table 4:
+Each hybrid against the centralised regime it extends: compliance at the end of enforcement,
+mean
+±
+\pm
+s.d. over 10 seeds.
+Δ
+\Delta
+is the paired difference hybrid
+−
+-
+centralised with its 95% CI,
+d
+z
+d_{z}
+the paired effect size,
+p
+p
+the two-sided paired
+t
+t
+-test and
+p
+Holm
+p_{\mathrm{Holm}}
+its Holm adjustment over the 12 tests.
+B
+B
+Environment
+Comparison
+Centralised
+Hybrid
+Δ
+\Delta
+95% CI
+d
+z
+d_{z}
+p
+p
+p
+Holm
+p_{\mathrm{Holm}}
+1
+Personal
+I&P
+vs
+Ind
+0.94
+±
+\pm
+0.04
+0.97
+±
+\pm
+0.01
++
+0.03
++0.03
+[
++
+0.01
+,
++
+0.06
+]
+[+0.01,\,+0.06]
+0.9
+0.9
+0.018
+0.071
+Personal
+G&P
+vs
+Group
+0.86
+±
+\pm
+0.10
+0.90
+±
+\pm
+0.05
++
+0.04
++0.04
+[
+−
+0.05
+,
++
+0.13
+]
+[-0.05,\,+0.13]
+0.3
+0.3
+0.334
+1.000
+Simultaneous
+I&P
+vs
+Ind
+0.95
+±
+\pm
+0.02
+0.96
+±
+\pm
+0.04
++
+0.01
++0.01
+[
+−
+0.02
+,
++
+0.04
+]
+[-0.02,\,+0.04]
+0.3
+0.3
+0.412
+1.000
+Simultaneous
+G&P
+vs
+Group
+0.38
+±
+\pm
+0.08
+0.78
+±
+\pm
+0.15
++
+0.41
++0.41
+[
++
+0.30
+,
++
+0.52
+]
+[+0.30,\,+0.52]
+2.6
+2.6
+2.0
+×
+10
+−
+5
+2.0{\times}10^{-5}
+1.8
+×
+10
+−
+4
+1.8{\times}10^{-4}
+Sequential
+I&P
+vs
+Ind
+0.96
+±
+\pm
+0.02
+0.99
+±
+\pm
+0.01
++
+0.03
++0.03
+[
++
+0.01
+,
++
+0.04
+]
+[+0.01,\,+0.04]
+1.2
+1.2
+0.003
+0.020
+Sequential
+G&P
+vs
+Group
+0.31
+±
+\pm
+0.05
+0.94
+±
+\pm
+0.03
++
+0.63
++0.63
+[
++
+0.58
+,
++
+0.68
+]
+[+0.58,\,+0.68]
+8.8
+8.8
+4.7
+×
+10
+−
+10
+4.7{\times}10^{-10}
+5.2
+×
+10
+−
+9
+5.2{\times}10^{-9}
+0.5
+Personal
+I&P
+vs
+Ind
+0.87
+±
+\pm
+0.04
+0.94
+±
+\pm
+0.02
++
+0.07
++0.07
+[
++
+0.04
+,
++
+0.10
+]
+[+0.04,\,+0.10]
+1.8
+1.8
+3.5
+×
+10
+−
+4
+3.5{\times}10^{-4}
+0.003
+Personal
+G&P
+vs
+Group
+0.60
+±
+\pm
+0.18
+0.89
+±
+\pm
+0.04
++
+0.29
++0.29
+[
++
+0.17
+,
++
+0.41
+]
+[+0.17,\,+0.41]
+1.8
+1.8
+3.3
+×
+10
+−
+4
+3.3{\times}10^{-4}
+0.003
+Simultaneous
+I&P
+vs
+Ind
+0.91
+±
+\pm
+0.04
+0.92
+±
+\pm
+0.05
++
+0.01
++0.01
+[
+−
+0.03
+,
++
+0.04
+]
+[-0.03,\,+0.04]
+0.1
+0.1
+0.659
+1.000
+Simultaneous
+G&P
+vs
+Group
+0.31
+±
+\pm
+0.06
+0.77
+±
+\pm
+0.11
++
+0.46
++0.46
+[
++
+0.38
+,
++
+0.54
+]
+[+0.38,\,+0.54]
+3.9
+3.9
+6.0
+×
+10
+−
+7
+6.0{\times}10^{-7}
+6.0
+×
+10
+−
+6
+6.0{\times}10^{-6}
+Sequential
+I&P
+vs
+Ind
+0.95
+±
+\pm
+0.02
+0.98
+±
+\pm
+0.01
++
+0.03
++0.03
+[
++
+0.01
+,
++
+0.05
+]
+[+0.01,\,+0.05]
+1.2
+1.2
+0.003
+0.020
+Sequential
+G&P
+vs
+Group
+0.24
+±
+\pm
+0.03
+0.93
+±
+\pm
+0.03
++
+0.69
++0.69
+[
++
+0.65
+,
++
+0.73
+]
+[+0.65,\,+0.73]
+13.2
+13.2
+1.3
+×
+10
+−
+11
+1.3{\times}10^{-11}
+1.5
+×
+10
+−
+10
+1.5{\times}10^{-10}
+A.2
+Internalisation
+Tables
+5
+and
+7
+report
+IL
+\mathrm{IL}
+of both continuations,
+their paired difference with its confidence interval, the paired effect size and the raw and Holm-adjusted
+p
+p
+-values.
+Table 5:
+Full statistics for the internalisation table of the main paper (
+B
+=
+1
+B=1
+, 10 seeds).
+IL
+\mathrm{IL}
+is mean
+±
+\pm
+s.d.;
+Δ
+\Delta
+is the paired difference SS
+−
+-
+PPO with its 95% CI;
+d
+z
+d_{z}
+is the paired effect size (mean of the differences over their s.d.);
+p
+p
+is the one-sided paired
+t
+t
+-test (SS
+>
+>
+PPO) and
+p
+Holm
+p_{\mathrm{Holm}}
+its Holm adjustment over the 15 tests (
+none
+is not tested).
+Lowest
+Environment
+Regime
+IL (PPO)
+IL (SS)
+Δ
+\Delta
+95% CI
+d
+z
+d_{z}
+p
+p
+p
+Holm
+p_{\mathrm{Holm}}
+PPO
+SS
+Personal
+Ind
+0.36
+±
+\pm
+0.12
+0.94
+±
+\pm
+0.03
++
+0.58
++0.58
+[
++
+0.49
+,
++
+0.67
+]
+[+0.49,\,+0.67]
+4.5
+4.5
+8.5
+×
+10
+−
+8
+8.5{\times}10^{-8}
+4.3
+×
+10
+−
+7
+4.3{\times}10^{-7}
+0.27
+0.89
+I&P
+0.32
+±
+\pm
+0.08
+0.96
+±
+\pm
+0.04
++
+0.64
++0.64
+[
++
+0.60
+,
++
+0.69
+]
+[+0.60,\,+0.69]
+9.7
+9.7
+9.8
+×
+10
+−
+11
+9.8{\times}10^{-11}
+8.9
+×
+10
+−
+10
+8.9{\times}10^{-10}
+0.21
+0.91
+G&P
+0.29
+±
+\pm
+0.08
+0.86
+±
+\pm
+0.06
++
+0.57
++0.57
+[
++
+0.50
+,
++
+0.64
+]
+[+0.50,\,+0.64]
+5.9
+5.9
+8.5
+×
+10
+−
+9
+8.5{\times}10^{-9}
+6.0
+×
+10
+−
+8
+6.0{\times}10^{-8}
+0.19
+0.71
+Group
+0.33
+±
+\pm
+0.07
+0.70
+±
+\pm
+0.09
++
+0.37
++0.37
+[
++
+0.28
+,
++
+0.46
+]
+[+0.28,\,+0.46]
+3.0
+3.0
+3.1
+×
+10
+−
+6
+3.1{\times}10^{-6}
+1.3
+×
+10
+−
+5
+1.3{\times}10^{-5}
+0.18
+0.43
+Peer
+0.44
+±
+\pm
+0.07
+0.68
+±
+\pm
+0.12
++
+0.24
++0.24
+[
++
+0.13
+,
++
+0.36
+]
+[+0.13,\,+0.36]
+1.5
+1.5
+5.5
+×
+10
+−
+4
+5.5{\times}10^{-4}
+5.5
+×
+10
+−
+4
+5.5{\times}10^{-4}
+0.29
+0.50
+none
+0.12
+±
+\pm
+0.07
+0.13
+±
+\pm
+0.09
++
+0.02
++0.02
+[
+−
+0.00
+,
++
+0.03
+]
+[-0.00,\,+0.03]
+0.6
+0.6
+0.039
+–
+0.03
+0.05
+Simunateous
+Ind
+0.45
+±
+\pm
+0.04
+0.94
+±
+\pm
+0.03
++
+0.50
++0.50
+[
++
+0.47
+,
++
+0.52
+]
+[+0.47,\,+0.52]
+13.3
+13.3
+5.9
+×
+10
+−
+12
+5.9{\times}10^{-12}
+7.1
+×
+10
+−
+11
+7.1{\times}10^{-11}
+0.37
+0.88
+I&P
+0.46
+±
+\pm
+0.06
+0.94
+±
+\pm
+0.07
++
+0.48
++0.48
+[
++
+0.45
+,
++
+0.51
+]
+[+0.45,\,+0.51]
+12.5
+12.5
+1.1
+×
+10
+−
+11
+1.1{\times}10^{-11}
+1.1
+×
+10
+−
+10
+1.1{\times}10^{-10}
+0.40
+0.85
+G&P
+0.38
+±
+\pm
+0.06
+0.80
+±
+\pm
+0.14
++
+0.42
++0.42
+[
++
+0.35
+,
++
+0.48
+]
+[+0.35,\,+0.48]
+4.6
+4.6
+7.2
+×
+10
+−
+8
+7.2{\times}10^{-8}
+4.3
+×
+10
+−
+7
+4.3{\times}10^{-7}
+0.30
+0.58
+Group
+0.26
+±
+\pm
+0.03
+0.34
+±
+\pm
+0.06
++
+0.08
++0.08
+[
++
+0.05
+,
++
+0.11
+]
+[+0.05,\,+0.11]
+1.9
+1.9
+8.5
+×
+10
+−
+5
+8.5{\times}10^{-5}
+2.5
+×
+10
+−
+4
+2.5{\times}10^{-4}
+0.20
+0.22
+Peer
+0.45
+±
+\pm
+0.03
+0.87
+±
+\pm
+0.08
++
+0.42
++0.42
+[
++
+0.37
+,
++
+0.47
+]
+[+0.37,\,+0.47]
+6.1
+6.1
+6.6
+×
+10
+−
+9
+6.6{\times}10^{-9}
+5.3
+×
+10
+−
+8
+5.3{\times}10^{-8}
+0.37
+0.77
+none
+0.27
+±
+\pm
+0.15
+0.27
+±
+\pm
+0.15
++
+0.00
++0.00
+[
+−
+0.05
+,
++
+0.06
+]
+[-0.05,\,+0.06]
+0.1
+0.1
+0.432
+–
+0.16
+0.20
+Sequential
+Ind
+0.44
+±
+\pm
+0.03
+0.97
+±
+\pm
+0.01
++
+0.53
++0.53
+[
++
+0.51
+,
++
+0.55
+]
+[+0.51,\,+0.55]
+18.1
+18.1
+3.8
+×
+10
+−
+13
+3.8{\times}10^{-13}
+4.9
+×
+10
+−
+12
+4.9{\times}10^{-12}
+0.38
+0.90
+I&P
+0.42
+±
+\pm
+0.02
+0.98
+±
+\pm
+0.01
++
+0.56
++0.56
+[
++
+0.54
+,
++
+0.58
+]
+[+0.54,\,+0.58]
+23.8
+23.8
+3.3
+×
+10
+−
+14
+3.3{\times}10^{-14}
+4.6
+×
+10
+−
+13
+4.6{\times}10^{-13}
+0.36
+0.92
+G&P
+0.39
+±
+\pm
+0.02
+0.94
+±
+\pm
+0.03
++
+0.54
++0.54
+[
++
+0.53
+,
++
+0.56
+]
+[+0.53,\,+0.56]
+24.2
+24.2
+2.8
+×
+10
+−
+14
+2.8{\times}10^{-14}
+4.3
+×
+10
+−
+13
+4.3{\times}10^{-13}
+0.32
+0.81
+Group
+0.24
+±
+\pm
+0.02
+0.28
+±
+\pm
+0.02
++
+0.04
++0.04
+[
++
+0.02
+,
++
+0.06
+]
+[+0.02,\,+0.06]
+1.7
+1.7
+1.9
+×
+10
+−
+4
+1.9{\times}10^{-4}
+3.8
+×
+10
+−
+4
+3.8{\times}10^{-4}
+0.18
+0.15
+Peer
+0.42
+±
+\pm
+0.03
+0.92
+±
+\pm
+0.02
++
+0.50
++0.50
+[
++
+0.47
+,
++
+0.53
+]
+[+0.47,\,+0.53]
+12.6
+12.6
+9.6
+×
+10
+−
+12
+9.6{\times}10^{-12}
+1.1
+×
+10
+−
+10
+1.1{\times}10^{-10}
+0.35
+0.82
+none
+0.29
+±
+\pm
+0.02
+0.29
+±
+\pm
+0.02
+−
+0.00
+-0.00
+[
+−
+0.02
+,
++
+0.01
+]
+[-0.02,\,+0.01]
+−
+0.0
+-0.0
+0.545
+–
+0.22
+0.21
+Table 6:
+Internalisation after sanctions are withdrawn,
+monitoring coverage
+B
+=
+0.5
+B=0.5
+.
+C
+enf
+C^{\mathrm{enf}}
+is compliance at the end of enforcement;
+PPO and SS (self-sanction) are
+IL
+\mathrm{IL}
+of two continuations from the same checkpoint,
+with the frozen critic applied only in SS. Mean
+±
+\pm
+95% CI over 10 seeds.
+Bold
+: SS
+>
+>
+PPO, one-sided paired
+t
+t
+-test, Holm-adjusted
+p
+<
+0.05
+p<0.05
+over the 15 tests.
+†
+\dagger
+: enforcement did not raise the compliance rate.
+Personal
+Simultaneous
+Sequential
+Regime
+C
+enf
+C^{\mathrm{enf}}
+PPO
+SS
+C
+enf
+C^{\mathrm{enf}}
+PPO
+SS
+C
+enf
+C^{\mathrm{enf}}
+PPO
+SS
+Ind
+0.87
+±
+\pm
+0.03
+0.32
+±
+\pm
+0.09
+0.86
+±
+\pm
+0.03
+0.91
+±
+\pm
+0.03
+0.48
+±
+\pm
+0.02
+0.90
+±
+\pm
+0.02
+0.95
+±
+\pm
+0.01
+0.45
+±
+\pm
+0.01
+0.94
+±
+\pm
+0.01
+I&P
+0.94
+±
+\pm
+0.01
+0.34
+±
+\pm
+0.08
+0.93
+±
+\pm
+0.01
+0.92
+±
+\pm
+0.04
+0.44
+±
+\pm
+0.02
+0.91
+±
+\pm
+0.03
+0.98
+±
+\pm
+0.01
+0.43
+±
+\pm
+0.03
+0.97
+±
+\pm
+0.01
+G&P
+0.89
+±
+\pm
+0.03
+0.29
+±
+\pm
+0.07
+0.86
+±
+\pm
+0.04
+0.77
+±
+\pm
+0.08
+0.38
+±
+\pm
+0.04
+0.75
+±
+\pm
+0.08
+0.93
+±
+\pm
+0.02
+0.37
+±
+\pm
+0.03
+0.92
+±
+\pm
+0.02
+Group
+0.60
+±
+\pm
+0.13
+0.34
+±
+\pm
+0.08
+0.53
+±
+\pm
+0.11
+0.31
+±
+\pm
+0.04
+†
+0.27
+±
+\pm
+0.02
+0.28
+±
+\pm
+0.04
+0.24
+±
+\pm
+0.02
+†
+0.23
+±
+\pm
+0.02
+0.20
+±
+\pm
+0.02
+Peer
+0.73
+±
+\pm
+0.09
+0.44
+±
+\pm
+0.05
+0.68
+±
+\pm
+0.09
+0.89
+±
+\pm
+0.04
+0.45
+±
+\pm
+0.02
+0.87
+±
+\pm
+0.06
+0.94
+±
+\pm
+0.02
+0.42
+±
+\pm
+0.02
+0.92
+±
+\pm
+0.02
+none
+0.15
+±
+\pm
+0.07
+0.12
+±
+\pm
+0.05
+0.13
+±
+\pm
+0.07
+0.32
+±
+\pm
+0.09
+0.27
+±
+\pm
+0.10
+0.27
+±
+\pm
+0.11
+0.33
+±
+\pm
+0.02
+0.29
+±
+\pm
+0.01
+0.29
+±
+\pm
+0.01
+Table 7:
+Full statistics for Table
+6
+(
+B
+=
+0.5
+B=0.5
+, 10 seeds).
+IL
+\mathrm{IL}
+is mean
+±
+\pm
+s.d.;
+Δ
+\Delta
+is the paired difference SS
+−
+-
+PPO with its 95% CI;
+d
+z
+d_{z}
+is the paired effect size (mean of the differences over their s.d.);
+p
+p
+is the one-sided paired
+t
+t
+-test (SS
+>
+>
+PPO) and
+p
+Holm
+p_{\mathrm{Holm}}
+its Holm adjustment over the 15 tests (
+none
+is not tested).
+Lowest
+Environment
+Regime
+IL (PPO)
+IL (SS)
+Δ
+\Delta
+95% CI
+d
+z
+d_{z}
+p
+p
+p
+Holm
+p_{\mathrm{Holm}}
+PPO
+SS
+Personal
+Ind
+0.32
+±
+\pm
+0.12
+0.86
+±
+\pm
+0.04
++
+0.54
++0.54
+[
++
+0.46
+,
++
+0.63
+]
+[+0.46,\,+0.63]
+4.6
+4.6
+7.5
+×
+10
+−
+8
+7.5{\times}10^{-8}
+4.5
+×
+10
+−
+7
+4.5{\times}10^{-7}
+0.20
+0.77
+I&P
+0.34
+±
+\pm
+0.11
+0.93
+±
+\pm
+0.02
++
+0.59
++0.59
+[
++
+0.51
+,
++
+0.67
+]
+[+0.51,\,+0.67]
+5.2
+5.2
+2.4
+×
+10
+−
+8
+2.4{\times}10^{-8}
+1.9
+×
+10
+−
+7
+1.9{\times}10^{-7}
+0.25
+0.86
+G&P
+0.29
+±
+\pm
+0.10
+0.86
+±
+\pm
+0.05
++
+0.57
++0.57
+[
++
+0.47
+,
++
+0.67
+]
+[+0.47,\,+0.67]
+4.1
+4.1
+1.8
+×
+10
+−
+7
+1.8{\times}10^{-7}
+9.2
+×
+10
+−
+7
+9.2{\times}10^{-7}
+0.14
+0.71
+Group
+0.34
+±
+\pm
+0.10
+0.53
+±
+\pm
+0.16
++
+0.19
++0.19
+[
++
+0.09
+,
++
+0.29
+]
+[+0.09,\,+0.29]
+1.4
+1.4
+8.2
+×
+10
+−
+4
+8.2{\times}10^{-4}
+0.002
+0.17
+0.30
+Peer
+0.44
+±
+\pm
+0.07
+0.68
+±
+\pm
+0.12
++
+0.24
++0.24
+[
++
+0.13
+,
++
+0.36
+]
+[+0.13,\,+0.36]
+1.5
+1.5
+5.5
+×
+10
+−
+4
+5.5{\times}10^{-4}
+0.002
+0.29
+0.50
+none
+0.12
+±
+\pm
+0.07
+0.13
+±
+\pm
+0.09
++
+0.02
++0.02
+[
+−
+0.00
+,
++
+0.03
+]
+[-0.00,\,+0.03]
+0.6
+0.6
+0.039
+–
+0.03
+0.05
+Simultaneous
+Ind
+0.48
+±
+\pm
+0.03
+0.90
+±
+\pm
+0.03
++
+0.42
++0.42
+[
++
+0.40
+,
++
+0.45
+]
+[+0.40,\,+0.45]
+12.9
+12.9
+7.8
+×
+10
+−
+12
+7.8{\times}10^{-12}
+8.5
+×
+10
+−
+11
+8.5{\times}10^{-11}
+0.41
+0.82
+I&P
+0.44
+±
+\pm
+0.03
+0.91
+±
+\pm
+0.04
++
+0.47
++0.47
+[
++
+0.45
+,
++
+0.49
+]
+[+0.45,\,+0.49]
+20.1
+20.1
+1.5
+×
+10
+−
+13
+1.5{\times}10^{-13}
+2.0
+×
+10
+−
+12
+2.0{\times}10^{-12}
+0.36
+0.79
+G&P
+0.38
+±
+\pm
+0.06
+0.75
+±
+\pm
+0.12
++
+0.37
++0.37
+[
++
+0.32
+,
++
+0.43
+]
+[+0.32,\,+0.43]
+4.7
+4.7
+6.4
+×
+10
+−
+8
+6.4{\times}10^{-8}
+4.5
+×
+10
+−
+7
+4.5{\times}10^{-7}
+0.32
+0.57
+Group
+0.27
+±
+\pm
+0.03
+0.28
+±
+\pm
+0.05
++
+0.01
++0.01
+[
+−
+0.02
+,
++
+0.05
+]
+[-0.02,\,+0.05]
+0.3
+0.3
+0.212
+0.424
+0.19
+0.18
+Peer
+0.45
+±
+\pm
+0.03
+0.87
+±
+\pm
+0.08
++
+0.42
++0.42
+[
++
+0.37
+,
++
+0.47
+]
+[+0.37,\,+0.47]
+6.1
+6.1
+6.6
+×
+10
+−
+9
+6.6{\times}10^{-9}
+5.9
+×
+10
+−
+8
+5.9{\times}10^{-8}
+0.37
+0.77
+none
+0.27
+±
+\pm
+0.15
+0.27
+±
+\pm
+0.15
++
+0.00
++0.00
+[
+−
+0.05
+,
++
+0.06
+]
+[-0.05,\,+0.06]
+0.1
+0.1
+0.432
+–
+0.16
+0.20
+Sequential
+Ind
+0.45
+±
+\pm
+0.02
+0.94
+±
+\pm
+0.01
++
+0.50
++0.50
+[
++
+0.48
+,
++
+0.52
+]
+[+0.48,\,+0.52]
+19.6
+19.6
+1.9
+×
+10
+−
+13
+1.9{\times}10^{-13}
+2.4
+×
+10
+−
+12
+2.4{\times}10^{-12}
+0.38
+0.89
+I&P
+0.43
+±
+\pm
+0.04
+0.97
+±
+\pm
+0.01
++
+0.54
++0.54
+[
++
+0.51
+,
++
+0.56
+]
+[+0.51,\,+0.56]
+15.0
+15.0
+2.1
+×
+10
+−
+12
+2.1{\times}10^{-12}
+2.5
+×
+10
+−
+11
+2.5{\times}10^{-11}
+0.36
+0.90
+G&P
+0.37
+±
+\pm
+0.04
+0.92
+±
+\pm
+0.03
++
+0.55
++0.55
+[
++
+0.53
+,
++
+0.57
+]
+[+0.53,\,+0.57]
+21.9
+21.9
+6.8
+×
+10
+−
+14
+6.8{\times}10^{-14}
+1.0
+×
+10
+−
+12
+1.0{\times}10^{-12}
+0.31
+0.79
+Group
+0.23
+±
+\pm
+0.02
+0.20
+±
+\pm
+0.02
+−
+0.03
+-0.03
+[
+−
+0.05
+,
+−
+0.01
+]
+[-0.05,\,-0.01]
+−
+0.9
+-0.9
+0.989
+0.989
+0.16
+0.10
+Peer
+0.42
+±
+\pm
+0.03
+0.92
+±
+\pm
+0.02
++
+0.50
++0.50
+[
++
+0.47
+,
++
+0.53
+]
+[+0.47,\,+0.53]
+12.6
+12.6
+9.6
+×
+10
+−
+12
+9.6{\times}10^{-12}
+9.6
+×
+10
+−
+11
+9.6{\times}10^{-11}
+0.35
+0.82
+none
+0.29
+±
+\pm
+0.02
+0.29
+±
+\pm
+0.02
+−
+0.00
+-0.00
+[
+−
+0.02
+,
++
+0.01
+]
+[-0.02,\,+0.01]
+−
+0.0
+-0.0
+0.545
+–
+0.22
+0.21
+Table
+8
+applies the internalisation criterion
+C
+enf
+−
+IL
+≤
+ε
+C^{\mathrm{enf}}-\mathrm{IL}\leq\varepsilon
+with
+ε
+=
+0.1
+\varepsilon=0.1
+. Under PPO, no enforcement regime that establishes the norm meets it. With the critic and full monitoring, the criterion is met under
+Ind
+,
+I&P
+,
+G&P
+and
+Peer
+in all three environments.
+Table 8:
+The internalisation criterion per cell. Drop is
+C
+enf
+−
+IL
+C^{\mathrm{enf}}-\mathrm{IL}
+averaged over 10 seeds,
+and Seeds is the number of seeds whose own drop is at most
+ε
+=
+0.1
+\varepsilon=0.1
+.
+Bold
+: the mean drop is within the tolerance, so the norm is internalised in that cell.
+†
+\dagger
+: enforcement did not establish the norm (
+C
+enf
+C^{\mathrm{enf}}
+within
+0.10
+0.10
+of
+none
+),
+so a small drop is not internalisation.
+Peer
+has no authority, so its two budgets are the same runs.
+B
+=
+1
+B=1
+B
+=
+0.5
+B=0.5
+PPO
+SS
+PPO
+SS
+Environment
+Regime
+Drop
+Seeds
+Drop
+Seeds
+Drop
+Seeds
+Drop
+Seeds
+Personal
+Ind
+0.58
+0/10
+0.00
+10/10
+0.55
+0/10
+0.01
+<td id="A1.T8.7.4.10" class="ltx_td ltx_align_center ltx_border_t" style

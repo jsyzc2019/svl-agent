@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="WorldTruth measures whether robotic world models faithfully reproduce robot action failures.">
+<link rel="icon" type="image/svg+xml" href="assets/globe.svg">
+<title>WorldTruth — Benchmarking Failure Fidelity</title>
+<link rel="preload" as="font" href="assets/fonts/GoogleSansFlex-Latin.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=f6269068be">
+
+<script src="assets/cases.js?v=c47bd00f2b" defer></script>
+<script src="assets/failure-modes.js?v=08642a8a09" defer></script>
+<script src="app.js?v=7cb879e83e" defer></script>
+<script src="reading.js?v=9b12c0a2e4" defer></script>
+<script src="leaderboard.js?v=0861266a57" defer></script>
+<script src="analysis.js?v=c415f00a8a" defer></script>
+<link rel="stylesheet" href="diagrams.css?v=8f258cc7a0">
+<link rel="stylesheet" href="theme.css?v=ab2ea4ef37">
+</head>
+<body class="paper-home">
+<header class="top">
+  <nav class="wrap nav" id="site-nav" aria-label="Main navigation">
+    <a href="#top" class="brand"><img class="logo" src="assets/globe.svg" alt="" width="30" height="30">WorldTruth</a>
+    <div class="navlinks">
+      <a href="#abstract-text">Abstract</a>
+      <a href="#method">Harness</a>
+      <a href="#explore">Failure Explorer</a>
+      <a href="#evaluation">Evaluation Framework</a>
+      <a href="#benchmark-results">Leaderboard</a>
+      <a href="#results-analysis">Quantitative Comparison</a>
+    </div>
+  </nav>
+</header>
+<main id="top" tabindex="-1">
+  <section class="abstract-opening wrap" id="abstract" aria-labelledby="project-title">
+    <header class="study-head">
+      <h1 id="project-title">WorldTruth: Benchmarking Failure Fidelity in Robotic World Models</h1>
+      <p class="study-highlights" id="study-highlights"><span>Controllable</span> <span class="highlight-dot" aria-hidden="true">·</span> <span>Verifiable</span> <span class="highlight-dot" aria-hidden="true">·</span> <span>Extensible</span></p>
+      <p class="study-credit">WorldMind Team</p>
+      <p class="contributors" id="contributors">Wentao&nbsp;Tan, Lei&nbsp;Zhu, Yang&nbsp;Sun, Zhe&nbsp;Li, Bowen&nbsp;Wang, Zequn&nbsp;Wang, Wenhao&nbsp;Liu, Xuebin&nbsp;Fang, Xin&nbsp;Li, Fengling&nbsp;Li, Heng&nbsp;Tao&nbsp;Shen</p>
+      <p class="study-affiliations">Tongji University, WorldMind</p>
+      <div id="resources" class="study-links" role="group" aria-label="Research materials">
+        <a id="paper" class="study-link" href="https://arxiv.org/abs/2612.11851" target="_blank" rel="noopener">
+          <svg class="resource-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.0.0-beta3 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2021 Fonticons, Inc. --><path fill="currentColor" stroke="none" d="M184 208c0-4.406-3.594-8-8-8S168 203.6 168 208c0 2.062 .2969 23.31 9.141 50.25C179.1 249.6 184 226.2 184 208zM256 0v128h128L256 0zM80 422.4c0 9.656 10.47 11.97 14.38 6.375C99.27 421.9 108.8 408 120.1 388.6c-14.22 7.969-27.25 17.31-38.02 28.31C80.75 418.3 80 420.3 80 422.4zM224 128L224 0H48C21.49 0 0 21.49 0 48v416C0 490.5 21.49 512 48 512h288c26.51 0 48-21.49 48-48V160h-127.1C238.3 160 224 145.7 224 128zM292 312c24.26 0 44 19.74 44 44c0 24.67-18.94 44-43.13 44c-5.994 0-11.81-.9531-17.22-2.805c-20.06-6.758-38.38-15.96-54.55-27.39c-23.88 5.109-45.46 11.52-64.31 19.1c-14.43 26.31-27.63 46.15-36.37 58.41C112.1 457.8 100.8 464 87.94 464C65.92 464 48 446.1 48 424.1c0-11.92 3.74-21.82 11.18-29.51c16.18-16.52 37.37-30.99 63.02-43.05c11.75-22.83 21.94-46.04 30.33-69.14C136.2 242.4 136 208.4 136 208c0-22.05 17.95-40 40-40c22.06 0 40 17.95 40 40c0 24.1-7.227 55.75-8.938 62.63c-1.006 3.273-2.035 6.516-3.082 9.723c7.83 14.46 17.7 27.21 29.44 38.05C263.1 313.4 284.3 312.1 287.6 312H292zM156.5 354.6c17.98-6.5 36.13-11.44 52.92-15.19c-12.42-12.06-22.17-25.12-29.8-38.16C172.3 320.6 164.4 338.5 156.5 354.6zM292.9 368C299 368 304 363 304 356.9C304 349.4 298.6 344 292 344H288c-.3438 .0313-16.83 .9687-40.95 4.75c11.27 7 24.12 13.19 38.84 18.12C288 367.6 290.5 368 292.9 368z"/></svg>
+          <span class="resource-label">Paper</span>
+        </a>
+        <a id="code" class="study-link" href="https://github.com/worldtruth-benchmark/WorldTruth" target="_blank" rel="noopener">
+          <svg class="resource-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.0.0-beta3 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2021 Fonticons, Inc. --><path fill="currentColor" stroke="none" d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg>
+          <span class="resource-label">GitHub</span>
+        </a>
+        <a id="dataset" class="study-link" href="https://huggingface.co/worldtruth-benchmark" target="_blank" rel="noopener">
+          <img class="resource-icon" src="assets/hugging-face.svg" alt="" width="20" height="20">
+          <span class="resource-label">Hugging Face</span>
+        </a>
+        <a id="leaderboard" class="study-link" href="#benchmark-results">
+          <svg class="resource-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18 M4 20v-9h5 M9 20V4h6v16 M15 14h5v6"/></svg>
+          <span>Live Leaderboard</span>
+        </a>
+      </div>
+    </header>
+    <figure class="study-teaser" id="fig-1" data-scroll-reveal="figure">
+      <div class="diagram-viewport" role="region" aria-label="WorldTruth overview diagram">
+      <div class="diagram-page overview-page">
+        <div class="diagram-canvas" role="group" aria-label="Overview of WorldTruth">
+          <div class="diagram-drawing">
+            <img class="diagram-art task-montage" src="assets/diagrams/task-montage.webp" alt="" width="900" height="1251" style="--x:699.258;--y:3.505;--w:400.484;--h:556.673">
+            <span class="diagram-line" aria-hidden="true" style="--x:740;--y:140;--w:72.422;--h:4.72;--angle:54.554deg;--ink:#f8b830"></span>
+            <span class="diagram-line" aria-hidden="true" style="--x:1060;--y:140;--w:72.422;--h:4.72;--angle:125.446deg;--ink:#40c0c0"></span>
+            <span class="diagram-line" aria-hidden="true" style="--x:740;--y:422;--w:122.43;--h:4.72;--angle:-69.937deg;--ink:#80b050"></span>
+            <span class="diagram-line" aria-hidden="true" style="--x:1060;--y:422;--w:122.43;--h:4.72;--angle:-110.063deg;--ink:#f86078"></span>
+            <div class="taxonomy-left" role="group" aria-label="Approach &amp; localization">
+              <span class="diagram-line" aria-hidden="true" style="--x:700;--y:140;--w:calc(40 + var(--taxonomy-outset));--h:4.72;--angle:0deg;--ink:#f8b830"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:695;--y:135;--w:10;--h:10;--fill:#f8b830;--radius:5"></span>
+              <span class="diagram-box diagram-panel diagram-hatching" aria-hidden="true" style="--x:10;--y:4;--w:692;--h:274;--fill:#fff2d3;--radius:21.92;--stripe:#c18a0c20"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:37;--y:17;--w:40;--h:40;--fill:#c18a0c;--radius:20"></span>
+              <span class="diagram-label" style="--x:36.5;--y:37;--w:40;--size:34;--ink:#ffffff">A</span>
+              <span class="diagram-label diagram-heavy diagram-left" style="--x:87.5;--y:38;--w:606;--size:34;--ink:#f8b830">Approach &amp; Localization failures</span>
+              <div role="group" aria-label="A1 overshoot">
+                <span class="diagram-box" aria-hidden="true" style="--x:42;--y:66;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#fce3ac;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/overshoot.webp" alt="" width="177" height="122" style="--x:103;--y:83;--w:88.5;--h:61">
+                <span class="diagram-box" aria-hidden="true" style="--x:46;--y:70;--w:38;--h:29;--fill:#c18a0c;--radius:0.87;--edge:#c18a0c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:45.5;--y:85;--w:38;--size:30;--ink:#ffffff">A1</span>
+                <span class="diagram-label" style="--x:193.5;--y:113;--w:143;--size:32">Overshoot</span>
+                <span class="diagram-label" style="--x:43.5;--y:140;--w:41;--size:34;--ink:#c18a0c">50</span>
+              </div>
+              <div role="group" aria-label="A2 undershoot">
+                <span class="diagram-box" aria-hidden="true" style="--x:370;--y:66;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#fce3ac;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/undershoot.webp" alt="" width="176" height="160" style="--x:414;--y:73;--w:88;--h:80">
+                <span class="diagram-box" aria-hidden="true" style="--x:374;--y:70;--w:38;--h:29;--fill:#c18a0c;--radius:0.87;--edge:#c18a0c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:373.5;--y:85;--w:38;--size:30;--ink:#ffffff">A2</span>
+                <span class="diagram-label" style="--x:508.5;--y:113;--w:164;--size:32">Undershoot</span>
+                <span class="diagram-label" style="--x:371.5;--y:140;--w:41;--size:34;--ink:#c18a0c">50</span>
+              </div>
+              <div role="group" aria-label="A3 directional offset">
+                <span class="diagram-box" aria-hidden="true" style="--x:42;--y:174;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#fce3ac;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/directional-offset.webp" alt="" width="179" height="143" style="--x:97;--y:185.5;--w:89.5;--h:71.5">
+                <span class="diagram-box" aria-hidden="true" style="--x:46;--y:178;--w:38;--h:29;--fill:#c18a0c;--radius:0.87;--edge:#c18a0c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:45.5;--y:193;--w:38;--size:30;--ink:#ffffff">A3</span>
+                <span class="diagram-label" style="--x:189.5;--y:221;--w:153;--size:32">Directional<br>offset</span>
+                <span class="diagram-label" style="--x:43.5;--y:248;--w:41;--size:34;--ink:#c18a0c">50</span>
+              </div>
+              <div role="group" aria-label="A4 pose offset">
+                <span class="diagram-box" aria-hidden="true" style="--x:370;--y:174;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#fce3ac;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/pose-offset.webp" alt="" width="177" height="144" style="--x:414;--y:186;--w:88.5;--h:72">
+                <span class="diagram-box" aria-hidden="true" style="--x:374;--y:178;--w:38;--h:29;--fill:#c18a0c;--radius:0.87;--edge:#c18a0c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:373.5;--y:193;--w:38;--size:30;--ink:#ffffff">A4</span>
+                <span class="diagram-label" style="--x:514.5;--y:221;--w:158;--size:32">Pose offset</span>
+                <span class="diagram-label" style="--x:371.5;--y:248;--w:41;--size:34;--ink:#c18a0c">50</span>
+              </div>
+            </div>
+            <div class="taxonomy-right" role="group" aria-label="Contact &amp; grasping">
+              <span class="diagram-line" aria-hidden="true" style="--x:1100;--y:140;--w:calc(40 + var(--taxonomy-outset));--h:4.72;--angle:180deg;--ink:#40c0c0"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1095;--y:135;--w:10;--h:10;--fill:#40c0c0;--radius:5"></span>
+              <span class="diagram-box diagram-panel diagram-hatching" aria-hidden="true" style="--x:1098;--y:4;--w:692;--h:274;--fill:#e2f5f5;--radius:21.92;--stripe:#279f9c20"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1113;--y:17;--w:40;--h:40;--fill:#279f9c;--radius:20"></span>
+              <span class="diagram-label" style="--x:1112.5;--y:37;--w:40;--size:34;--ink:#ffffff">B</span>
+              <span class="diagram-label diagram-heavy diagram-left" style="--x:1163.5;--y:38;--w:606;--size:34;--ink:#40c0c0">Contact &amp; Grasping failures</span>
+              <div role="group" aria-label="B1 no gripper contact">
+                <span class="diagram-box" aria-hidden="true" style="--x:1118;--y:66;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#b3e6e6;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/no-gripper-contact.webp" alt="" width="177" height="115" style="--x:1163.5;--y:84.5;--w:88.5;--h:57.5">
+                <span class="diagram-box" aria-hidden="true" style="--x:1122;--y:70;--w:38;--h:29;--fill:#279f9c;--radius:0.87;--edge:#279f9c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:1121.5;--y:85;--w:38;--size:30;--ink:#ffffff">B1</span>
+                <span class="diagram-label" style="--x:1264.5;--y:113;--w:155;--size:32">No gripper<br>contact</span>
+                <span class="diagram-label" style="--x:1119.5;--y:140;--w:41;--size:34;--ink:#279f9c">45</span>
+              </div>
+              <div role="group" aria-label="B2 incorrect contact">
+                <span class="diagram-box" aria-hidden="true" style="--x:1446;--y:66;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#b3e6e6;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/incorrect-contact.webp" alt="" width="131" height="105" style="--x:1489;--y:87;--w:65.5;--h:52.5">
+                <span class="diagram-box" aria-hidden="true" style="--x:1450;--y:70;--w:38;--h:29;--fill:#279f9c;--radius:0.87;--edge:#279f9c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:1449.5;--y:85;--w:38;--size:30;--ink:#ffffff">B2</span>
+                <span class="diagram-label" style="--x:1560.5;--y:113;--w:188;--size:32">Incorrect<br>contact point</span>
+                <span class="diagram-label" style="--x:1447.5;--y:140;--w:41;--size:34;--ink:#279f9c">44</span>
+              </div>
+              <div role="group" aria-label="B3 gripper control">
+                <span class="diagram-box" aria-hidden="true" style="--x:1118;--y:174;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#b3e6e6;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/gripper-control.webp" alt="" width="80" height="88" style="--x:1161;--y:199;--w:40;--h:44">
+                <span class="diagram-box" aria-hidden="true" style="--x:1122;--y:178;--w:38;--h:29;--fill:#279f9c;--radius:0.87;--edge:#279f9c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:1121.5;--y:193;--w:38;--size:30;--ink:#ffffff">B3</span>
+                <span class="diagram-label" style="--x:1206.5;--y:221;--w:214;--size:32">Insufficient<br>gripper control</span>
+                <span class="diagram-label" style="--x:1119.5;--y:248;--w:41;--size:34;--ink:#279f9c">44</span>
+              </div>
+              <div role="group" aria-label="B4 unstable grasp">
+                <span class="diagram-box" aria-hidden="true" style="--x:1446;--y:174;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#b3e6e6;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/unstable-grasp.webp" alt="" width="177" height="152" style="--x:1506;--y:183;--w:88.5;--h:76">
+                <span class="diagram-box" aria-hidden="true" style="--x:1450;--y:178;--w:38;--h:29;--fill:#279f9c;--radius:0.87;--edge:#279f9c;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:1449.5;--y:193;--w:38;--size:30;--ink:#ffffff">B4</span>
+                <span class="diagram-label" style="--x:1606.5;--y:221;--w:126;--size:32">Unstable<br>grasp</span>
+                <span class="diagram-label" style="--x:1447.5;--y:248;--w:41;--size:34;--ink:#279f9c">44</span>
+              </div>
+            </div>
+            <div class="taxonomy-left" role="group" aria-label="Motion &amp; bimanual coordination">
+              <span class="diagram-line" aria-hidden="true" style="--x:700;--y:422;--w:calc(40 + var(--taxonomy-outset));--h:4.72;--angle:0deg;--ink:#80b050"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:695;--y:417;--w:10;--h:10;--fill:#80b050;--radius:5"></span>
+              <span class="diagram-box diagram-panel diagram-hatching" aria-hidden="true" style="--x:10;--y:286;--w:692;--h:274;--fill:#eaf2da;--radius:21.92;--stripe:#66953720"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:37;--y:299;--w:40;--h:40;--fill:#669537;--radius:20"></span>
+              <span class="diagram-label" style="--x:36.5;--y:319;--w:40;--size:34;--ink:#ffffff">C</span>
+              <span class="diagram-label diagram-heavy diagram-left" style="--x:87.5;--y:320;--w:606;--size:34;--ink:#80b050">Motion &amp; Bimanual coordination failures</span>
+              <div role="group" aria-label="C1 early release">
+                <span class="diagram-box" aria-hidden="true" style="--x:42;--y:348;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#ccdfb9;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/early-release.webp" alt="" width="177" height="142" style="--x:113;--y:358.5;--w:88.5;--h:71">
+                <span class="diagram-box" aria-hidden="true" style="--x:46;--y:352;--w:38;--h:29;--fill:#669537;--radius:0.87;--edge:#669537;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:45.5;--y:367;--w:38;--size:30;--ink:#ffffff">C1</span>
+                <span class="diagram-label" style="--x:213.5;--y:395;--w:104;--size:32">Early<br>release</span>
+                <span class="diagram-label" style="--x:43.5;--y:422;--w:41;--size:34;--ink:#669537">45</span>
+              </div>
+              <div role="group" aria-label="C2 bimanual asynchrony">
+                <span class="diagram-box" aria-hidden="true" style="--x:370;--y:348;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#ccdfb9;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/bimanual-asynchrony.webp" alt="" width="185" height="118" style="--x:413;--y:365.5;--w:92.5;--h:59">
+                <span class="diagram-box" aria-hidden="true" style="--x:374;--y:352;--w:38;--h:29;--fill:#669537;--radius:0.87;--edge:#669537;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:373.5;--y:367;--w:38;--size:30;--ink:#ffffff">C2</span>
+                <span class="diagram-label" style="--x:510.5;--y:395;--w:162;--size:32">Bimanual<br>asynchrony</span>
+                <span class="diagram-label" style="--x:371.5;--y:422;--w:41;--size:34;--ink:#669537">7</span>
+              </div>
+              <div role="group" aria-label="C3 incomplete articulation">
+                <span class="diagram-box" aria-hidden="true" style="--x:42;--y:456;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#ccdfb9;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/incomplete-articulation.webp" alt="" width="142" height="130" style="--x:92.5;--y:471.5;--w:71;--h:65">
+                <span class="diagram-box" aria-hidden="true" style="--x:46;--y:460;--w:38;--h:29;--fill:#669537;--radius:0.87;--edge:#669537;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:45.5;--y:475;--w:38;--size:30;--ink:#ffffff">C3</span>
+                <span class="diagram-label" style="--x:175.5;--y:503;--w:161;--size:32">Incomplete<br>articulation</span>
+                <span class="diagram-label" style="--x:43.5;--y:530;--w:41;--size:34;--ink:#669537">3</span>
+              </div>
+              <div role="group" aria-label="C4 incomplete rotation">
+                <span class="diagram-box" aria-hidden="true" style="--x:370;--y:456;--w:312;--h:94;--fill:#ffffff;--radius:6.58;--edge:#ccdfb9;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/incomplete-rotation.webp" alt="" width="142" height="105" style="--x:424;--y:477.5;--w:71;--h:52.5">
+                <span class="diagram-box" aria-hidden="true" style="--x:374;--y:460;--w:38;--h:29;--fill:#669537;--radius:0.87;--edge:#669537;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:373.5;--y:475;--w:38;--size:30;--ink:#ffffff">C4</span>
+                <span class="diagram-label" style="--x:503.5;--y:503;--w:160;--size:32">Incomplete<br>rotation</span>
+                <span class="diagram-label" style="--x:371.5;--y:530;--w:41;--size:34;--ink:#669537">8</span>
+              </div>
+            </div>
+            <div class="taxonomy-right" role="group" aria-label="Placement">
+              <span class="diagram-line" aria-hidden="true" style="--x:1100;--y:422;--w:calc(40 + var(--taxonomy-outset));--h:4.72;--angle:180deg;--ink:#f86078"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1095;--y:417;--w:10;--h:10;--fill:#f86078;--radius:5"></span>
+              <span class="diagram-box diagram-panel diagram-hatching" aria-hidden="true" style="--x:1098;--y:286;--w:692;--h:274;--fill:#ffe5eb;--radius:21.92;--stripe:#dc466220"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1113;--y:299;--w:40;--h:40;--fill:#dc4662;--radius:20"></span>
+              <span class="diagram-label" style="--x:1112.5;--y:319;--w:40;--size:34;--ink:#ffffff">D</span>
+              <span class="diagram-label diagram-heavy diagram-left" style="--x:1163.5;--y:320;--w:606;--size:34;--ink:#f86078">Placement failures</span>
+              <div role="group" aria-label="D1 misplacement">
+                <span class="diagram-box" aria-hidden="true" style="--x:1118;--y:348;--w:640;--h:94;--fill:#ffffff;--radius:6.58;--edge:#fcbfc9;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/misplacement.webp" alt="" width="453" height="161" style="--x:1210.5;--y:355.5;--w:226.5;--h:80.5">
+                <span class="diagram-box" aria-hidden="true" style="--x:1122;--y:352;--w:38;--h:29;--fill:#dc4662;--radius:0.87;--edge:#dc4662;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:1121.5;--y:367;--w:38;--size:30;--ink:#ffffff">D1</span>
+                <span class="diagram-label" style="--x:1490.5;--y:395;--w:194;--size:32">Misplacement</span>
+                <span class="diagram-label" style="--x:1119.5;--y:422;--w:41;--size:34;--ink:#dc4662">33</span>
+              </div>
+              <div role="group" aria-label="D2 no release">
+                <span class="diagram-box" aria-hidden="true" style="--x:1118;--y:456;--w:640;--h:94;--fill:#ffffff;--radius:6.58;--edge:#fcbfc9;--sw:1.4"></span>
+                <img class="diagram-art" src="assets/diagrams/no-release.webp" alt="" width="409" height="176" style="--x:1230.5;--y:456.5;--w:204.5;--h:88">
+                <span class="diagram-box" aria-hidden="true" style="--x:1122;--y:460;--w:38;--h:29;--fill:#dc4662;--radius:0.87;--edge:#dc4662;--sw:0.1"></span>
+                <span class="diagram-label" style="--x:1121.5;--y:475;--w:38;--size:30;--ink:#ffffff">D2</span>
+                <span class="diagram-label" style="--x:1511.5;--y:503;--w:153;--size:32">No release</span>
+                <span class="diagram-label" style="--x:1119.5;--y:530;--w:41;--size:34;--ink:#dc4662">33</span>
+              </div>
+            </div>
+            <div role="group" aria-label="WorldTruth benchmark">
+              <span class="diagram-box" aria-hidden="true" style="--x:751.04;--y:138.64;--w:297.92;--h:297.92;--fill:#e8eef6;--radius:148.96"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:751.04;--y:133.04;--w:297.92;--h:297.92;--fill:#ffffff;--radius:148.96;--edge:#90a9c9;--sw:2.3"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:760;--y:142;--w:280;--h:280;--fill:#f7faff;--radius:140;--edge:#d4e0ef;--sw:2.3"></span>
+              <span class="emblem-ring" aria-hidden="true" style="--x:751;--y:133;--w:298;--h:298"></span>
+              <img class="diagram-art" src="assets/diagrams/worldtruth-robot.webp" alt="" width="180" height="180" style="--x:851.442;--y:137;--w:96.116;--h:96.116">
+              <img class="diagram-art" src="assets/diagrams/worldtruth-wordmark.webp" alt="WorldTruth" width="518" height="148" style="--x:762.001;--y:242.46;--w:276.334;--h:78.762">
+              <span class="diagram-label" style="--x:748.5;--y:364;--w:302;--size:34;--ink:#205bb9">Failure fidelity</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:704;--y:452;--w:392;--h:50;--fill:#ffffff;--radius:6.5;--edge:#e0e5eb;--sw:1.3"></span>
+              <span class="diagram-label" style="--x:708.5;--y:477;--w:56;--size:46;--ink:#006e60">50</span>
+              <span class="diagram-label diagram-left" style="--x:767.5;--y:481;--w:72;--size:28;--ink:#172d48">tasks</span>
+              <span class="diagram-line" aria-hidden="true" style="--x:850;--y:464;--w:26;--h:1.53;--angle:90deg;--ink:#8b98a8"></span>
+              <span class="diagram-label" style="--x:859.5;--y:477;--w:60;--size:46;--ink:#c62828">14</span>
+              <span class="diagram-label diagram-left" style="--x:924.5;--y:481;--w:168;--size:28;--ink:#172d48">failure modes</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:704;--y:512;--w:392;--h:48;--fill:#f3faf7;--radius:6.24;--edge:#e0e5eb;--sw:1.3"></span>
+              <span class="diagram-label" style="--x:708.5;--y:536;--w:80;--size:46;--ink:#205bb9">506</span>
+              <span class="diagram-label diagram-left" style="--x:795.5;--y:536;--w:154;--size:28;--ink:#172d48">task-specific</span>
+              <span class="diagram-label diagram-left" style="--x:952.5;--y:536;--w:137;--size:32;--ink:#205bb9">templates</span>
+            </div>
+            <div role="group" aria-label="Agent-driven construction harness">
+              <span class="diagram-box diagram-panel" aria-hidden="true" style="--x:0;--y:572;--w:1800;--h:196;--fill:#f0f5f9;--radius:17.64"></span>
+              <span class="diagram-label diagram-heavy" style="--x:42.5;--y:602;--w:1714;--size:40;--ink:#1068a0">Agent-driven construction harness</span>
+              <img class="diagram-art" src="assets/diagrams/construction-emblem.webp" alt="" width="88" height="88" style="--x:1708;--y:580;--w:44;--h:44">
+              <span class="diagram-box" aria-hidden="true" style="--x:48;--y:630;--w:244;--h:82;--fill:#fcfdfe;--radius:5.74;--edge:#9fc3d9;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/workflow-instructions.webp" alt="" width="55" height="66" style="--x:68.5;--y:654.5;--w:27.5;--h:33">
+              <span class="diagram-label" style="--x:110.5;--y:653;--w:166;--size:32">Task</span>
+              <span class="diagram-label" style="--x:110.5;--y:689;--w:166;--size:32">instructions</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:340;--y:630;--w:244;--h:82;--fill:#edf3f8;--radius:5.74;--edge:#b7cdde;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/workflow-construction-agent.webp" alt="" width="73" height="72" style="--x:348.5;--y:653;--w:36.5;--h:36">
+              <span class="diagram-label" style="--x:395.5;--y:653;--w:180;--size:32">Construction</span>
+              <span class="diagram-label" style="--x:395.5;--y:689;--w:180;--size:32">agent</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:632;--y:630;--w:244;--h:82;--fill:#fcfdfe;--radius:5.74;--edge:#9fc3d9;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/workflow-recording.webp" alt="" width="67" height="42" style="--x:647.5;--y:660.5;--w:33.5;--h:21">
+              <span class="diagram-label" style="--x:692.5;--y:653;--w:170;--size:32">Simulation</span>
+              <span class="diagram-label" style="--x:692.5;--y:689;--w:170;--size:32">&amp; recording</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:924;--y:630;--w:244;--h:82;--fill:#edf3f8;--radius:5.74;--edge:#b7cdde;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/workflow-review-agent.webp" alt="" width="72" height="72" style="--x:938;--y:653;--w:36;--h:36">
+              <span class="diagram-label" style="--x:1020.5;--y:653;--w:97;--size:32">Review</span>
+              <span class="diagram-label" style="--x:1020.5;--y:689;--w:97;--size:32">agent</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1216;--y:630;--w:244;--h:82;--fill:#f2f6fa;--radius:5.74;--edge:#b7cdde;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/workflow-verification.webp" alt="" width="65" height="60" style="--x:1238;--y:656;--w:32.5;--h:30">
+              <span class="diagram-label" style="--x:1282.5;--y:653;--w:157;--size:32">Manual</span>
+              <span class="diagram-label" style="--x:1282.5;--y:689;--w:157;--size:32">verification</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1508;--y:630;--w:244;--h:82;--fill:#fcfdfe;--radius:5.74;--edge:#9fc3d9;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/workflow-outputs.webp" alt="" width="61" height="66" style="--x:1537.5;--y:654.5;--w:30.5;--h:33">
+              <span class="diagram-label" style="--x:1581.5;--y:653;--w:145;--size:32">Templates</span>
+              <span class="diagram-label" style="--x:1581.5;--y:689;--w:145;--size:32">&amp; data</span>
+              <svg class="diagram-flow" width="1800" height="1014" viewBox="0 0 1800 1014" aria-hidden="true" focusable="false" style="--forward:#1068a0;--feedback:#0b5c90;--return-dot:#0b5c90">
+                <defs>
+                  <marker id="overview-forward-tip" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="1" refY="6" orient="auto"><path d="M0 0L11 6L0 12Z" fill="var(--forward)"/></marker>
+                  <marker id="overview-feedback-tip" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="1" refY="6" orient="auto"><path d="M0 0L11 6L0 12Z" fill="var(--feedback)"/></marker>
+                  <path id="overview-step" d="M0 0H38"/>
+                  <path id="overview-return" d="M1338 712V756H462V722"/>
+                  <path id="overview-branch" d="M1046 712V756"/>
+                </defs>
+                <g class="flow-forward" transform="translate(292 671)">
+                  <use class="flow-rail" href="#overview-step" marker-end="url(#overview-forward-tip)"/>
+                  <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#overview-step"/></animateMotion></circle>
+                </g>
+                <g class="flow-forward" transform="translate(584 671)">
+                  <use class="flow-rail" href="#overview-step" marker-end="url(#overview-forward-tip)"/>
+                  <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#overview-step"/></animateMotion></circle>
+                </g>
+                <g class="flow-forward" transform="translate(876 671)">
+                  <use class="flow-rail" href="#overview-step" marker-end="url(#overview-forward-tip)"/>
+                  <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#overview-step"/></animateMotion></circle>
+                </g>
+                <g class="flow-forward" transform="translate(1168 671)">
+                  <use class="flow-rail" href="#overview-step" marker-end="url(#overview-forward-tip)"/>
+                  <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#overview-step"/></animateMotion></circle>
+                </g>
+                <g class="flow-forward" transform="translate(1460 671)">
+                  <use class="flow-rail" href="#overview-step" marker-end="url(#overview-forward-tip)"/>
+                  <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#overview-step"/></animateMotion></circle>
+                </g>
+                <g class="flow-feedback">
+                  <use class="flow-rail" href="#overview-return" marker-end="url(#overview-feedback-tip)"/>
+                  <use class="flow-rail" href="#overview-branch"/>
+                  <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="0s" repeatCount="indefinite"><mpath href="#overview-return"/></animateMotion></circle>
+                  <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="-1.5s" repeatCount="indefinite"><mpath href="#overview-return"/></animateMotion></circle>
+                  <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="-3s" repeatCount="indefinite"><mpath href="#overview-return"/></animateMotion></circle>
+                  <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="-4.5s" repeatCount="indefinite"><mpath href="#overview-return"/></animateMotion></circle>
+                  <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#overview-branch"/></animateMotion></circle>
+                </g>
+              </svg>
+              <img class="diagram-art" src="assets/diagrams/revision-tool.webp" alt="" width="44" height="44" style="--x:715;--y:725;--w:22;--h:22">
+              <span class="diagram-label" style="--x:744.5;--y:735;--w:290;--size:32">Feedback &amp; revision</span>
+            </div>
+            <div role="group" aria-label="Baseline ecosystem">
+              <span class="diagram-box diagram-panel" aria-hidden="true" style="--x:0;--y:780;--w:1000;--h:226;--fill:#f6f0fc;--radius:20.34"></span>
+              <span class="diagram-label diagram-heavy" style="--x:42.5;--y:809;--w:938;--size:40;--ink:#8858d0">Baseline ecosystem</span>
+              <img class="diagram-art" src="assets/diagrams/baseline-models.webp" alt="" width="74" height="60" style="--x:945.5;--y:795;--w:37;--h:30">
+              <span class="diagram-box" aria-hidden="true" style="--x:40;--y:842;--w:384;--h:150;--fill:#ffffff;--radius:9;--edge:#cfbcec;--sw:2"></span>
+              <span class="diagram-box" aria-hidden="true" style="--x:436;--y:842;--w:548;--h:150;--fill:#ffffff;--radius:9;--edge:#cfbcec;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/action-conditioning.webp" alt="" width="50" height="44" style="--x:56;--y:855.5;--w:25;--h:22">
+              <span class="diagram-label diagram-heavy diagram-left" style="--x:95.5;--y:864;--w:318;--size:34">Action-conditioned</span>
+              <span class="diagram-line" aria-hidden="true" style="--x:96;--y:888;--w:285.66;--h:2.83;--angle:0deg;--ink:#8858d0"></span>
+              <span class="diagram-label diagram-left" style="--x:51.5;--y:920;--w:362;--size:32">WoVR · Ctrl-World</span>
+              <span class="diagram-label diagram-left" style="--x:51.5;--y:966;--w:362;--size:32">Cosmos · ABot-PhysWorld</span>
+              <img class="diagram-art" src="assets/diagrams/text-conditioning.webp" alt="" width="62" height="59" style="--x:449;--y:852.5;--w:31;--h:29.5">
+              <span class="diagram-label diagram-heavy diagram-left" style="--x:491.5;--y:864;--w:482;--size:34">Text-conditioned</span>
+              <span class="diagram-line" aria-hidden="true" style="--x:492;--y:888;--w:257.78;--h:2.83;--angle:0deg;--ink:#8858d0"></span>
+              <span class="diagram-label diagram-left" style="--x:447.5;--y:920;--w:526;--size:32">Wan · HunyuanVideo · LongCat · LTX</span>
+              <span class="diagram-label diagram-left" style="--x:447.5;--y:966;--w:526;--size:32">CogVideoX · FramePack · SkyReels</span>
+            </div>
+            <div role="group" aria-label="Evaluation framework">
+              <span class="diagram-box diagram-panel" aria-hidden="true" style="--x:1028;--y:780;--w:772;--h:226;--fill:#f6f0fc;--radius:20.34"></span>
+              <span class="diagram-label diagram-heavy" style="--x:1046.5;--y:809;--w:710;--size:40;--ink:#8858d0">Evaluation framework</span>
+              <img class="diagram-art" src="assets/diagrams/evaluation-chart.webp" alt="" width="74" height="68" style="--x:1721.5;--y:793;--w:37;--h:34">
+              <span class="diagram-box" aria-hidden="true" style="--x:1044;--y:842;--w:352;--h:46;--fill:#ffffff;--radius:2.76;--edge:#cfbcec;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/visual-fidelity.webp" alt="" width="48" height="48" style="--x:1109;--y:853;--w:24;--h:24">
+              <span class="diagram-label" style="--x:1145.5;--y:865;--w:188;--size:32">Visual fidelity</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1408;--y:842;--w:352;--h:46;--fill:#ffffff;--radius:2.76;--edge:#cfbcec;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/temporal-stability.webp" alt="" width="43" height="52" style="--x:1442.5;--y:852;--w:21.5;--h:26">
+              <span class="diagram-label" style="--x:1477.5;--y:865;--w:251;--size:32">Temporal stability</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1044;--y:894;--w:352;--h:46;--fill:#ffffff;--radius:2.76;--edge:#cfbcec;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/action-consistency.webp" alt="" width="52" height="52" style="--x:1072;--y:904;--w:26;--h:26">
+              <span class="diagram-label" style="--x:1109.5;--y:917;--w:260;--size:32">Action consistency</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1408;--y:894;--w:352;--h:46;--fill:#ffffff;--radius:2.76;--edge:#cfbcec;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/physical-consistency.webp" alt="" width="48" height="52" style="--x:1424.5;--y:904;--w:24;--h:26">
+              <span class="diagram-label" style="--x:1461.5;--y:917;--w:285;--size:32">Physical consistency</span>
+              <span class="diagram-box" aria-hidden="true" style="--x:1044;--y:946;--w:716;--h:46;--fill:#ffffff;--radius:2.76;--edge:#cfbcec;--sw:2"></span>
+              <img class="diagram-art" src="assets/diagrams/failure-event.webp" alt="" width="50" height="38" style="--x:1207;--y:959.5;--w:25;--h:19">
+              <span class="diagram-label" style="--x:1243.5;--y:969;--w:356;--size:32">Failure-event consistency</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <figcaption><strong>Overview of WorldTruth.</strong> The taxonomy organizes 14 failure modes into four groups across 50 tasks. An agent-driven harness constructs 506 task-specific templates and robot data through programming, simulation, agent review, and manual verification. The baseline ecosystem covers action- and text-conditioned world models, and five evaluation dimensions assess their overall performance.</figcaption>
+    </figure>
+    <div class="abstract-heading" id="abstract-text" data-scroll-reveal>
+      <h2>Abstract</h2>
+    </div>
+    <div class="abstract-prose" data-scroll-reveal>
+      <p>Robotic world models simulate action consequences for planning and policy evaluation. When they simulate successful outcomes for failed robot actions, this <strong>success hallucination</strong> obscures risks and leads to overly optimistic policy assessments.</p>
+      <p>To address this problem, we introduce a benchmark for evaluating whether world models faithfully simulate robot action failures. We propose a <strong>failure mode taxonomy</strong> comprising approach and localization failures, contact and grasping failures, motion and bimanual coordination failures, and placement failures. Scenarios cover object handling, bimanual manipulation, and other tabletop operations. Building on this taxonomy, an <strong>agent-driven harness</strong> constructs and reviews robot executions through iterative task-program refinement, yielding a benchmark of <strong>506 task-specific failure-mode templates</strong>.</p>
+      <p>We then establish an evaluation framework covering visual fidelity, temporal stability, action consistency, physical consistency, and <strong>failure-event consistency</strong>. We evaluate text-conditioned and action-conditioned world models on our benchmark alongside successful scenarios for comparison, and analyze the limitations of existing world models.</p>
+    </div>
+  </section>
+  <section class="methods" id="method" aria-labelledby="harness-title">
+    <div class="section wrap">
+      <header class="section-head" data-scroll-reveal><h2 id="harness-title">Agent-Driven Construction Harness</h2></header>
+      <div class="paper-grid"><figure class="study-teaser" id="fig-3" data-scroll-reveal="figure">
+        <div class="diagram-viewport harness-viewport" role="region" aria-label="Construction workflow diagram">
+          <div class="diagram-page harness-page">
+            <div class="diagram-canvas" role="group" aria-label="Agent-driven construction harness">
+              <div class="diagram-drawing">
+                <svg class="diagram-flow" width="1760" height="400" viewBox="0 0 1760 400" aria-hidden="true" focusable="false" style="--forward:#24425d;--feedback:#ba602b;--return-dot:#dc641a">
+                  <defs>
+                    <marker id="harness-forward-tip" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="1" refY="6" orient="auto"><path d="M0 0L11 6L0 12Z" fill="var(--forward)"/></marker>
+                    <marker id="harness-feedback-tip" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="1" refY="6" orient="auto"><path d="M0 0L11 6L0 12Z" fill="var(--feedback)"/></marker>
+                    <path id="harness-step" d="M0 0H14"/>
+                    <path id="harness-return" d="M1376 56V40Q1376 30 1366 30H404Q394 30 394 40V46"/>
+                    <path id="harness-branch" d="M1072 56V30"/>
+                  </defs>
+                  <g class="flow-forward" transform="translate(224 228)">
+                    <use class="flow-rail" href="#harness-step" marker-end="url(#harness-forward-tip)"/>
+                    <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#harness-step"/></animateMotion></circle>
+                  </g>
+                  <g class="flow-forward" transform="translate(540 228)">
+                    <use class="flow-rail" href="#harness-step" marker-end="url(#harness-forward-tip)"/>
+                    <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#harness-step"/></animateMotion></circle>
+                  </g>
+                  <g class="flow-forward" transform="translate(884 228)">
+                    <use class="flow-rail" href="#harness-step" marker-end="url(#harness-forward-tip)"/>
+                    <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#harness-step"/></animateMotion></circle>
+                  </g>
+                  <g class="flow-forward" transform="translate(1236 228)">
+                    <use class="flow-rail" href="#harness-step" marker-end="url(#harness-forward-tip)"/>
+                    <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#harness-step"/></animateMotion></circle>
+                  </g>
+                  <g class="flow-forward" transform="translate(1492 228)">
+                    <use class="flow-rail" href="#harness-step" marker-end="url(#harness-forward-tip)"/>
+                    <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#harness-step"/></animateMotion></circle>
+                  </g>
+                  <g class="flow-feedback">
+                    <use class="flow-rail" href="#harness-return" marker-end="url(#harness-feedback-tip)"/>
+                    <use class="flow-rail" href="#harness-branch"/>
+                    <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="0s" repeatCount="indefinite"><mpath href="#harness-return"/></animateMotion></circle>
+                    <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="-1.5s" repeatCount="indefinite"><mpath href="#harness-return"/></animateMotion></circle>
+                    <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="-3s" repeatCount="indefinite"><mpath href="#harness-return"/></animateMotion></circle>
+                    <circle class="flow-dot" r="4.5"><animateMotion dur="6s" begin="-4.5s" repeatCount="indefinite"><mpath href="#harness-return"/></animateMotion></circle>
+                    <circle class="flow-dot" r="3.5"><animateMotion dur="1s" begin="0s" repeatCount="indefinite"><mpath href="#harness-branch"/></animateMotion></circle>
+                  </g>
+                </svg>
+                <span class="diagram-label feedback-caption" style="--x:724;--y:30;--size:32">Feedback &amp; revision</span>
+                <div role="group" aria-label="Task instructions">
+                  <span class="diagram-box" aria-hidden="true" style="--x:0;--y:56;--w:224;--h:344;--fill:#eef3f8;--radius:11.2"></span>
+                  <span class="diagram-label" style="--x:6.5;--y:106;--w:210;--size:36">Task<br>instructions</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:12;--y:160;--w:200;--h:108;--fill:#ffffff;--radius:10.8;--edge:#bacbdb;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:16.5;--y:214;--w:190;--size:32">Task<br>description</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:12;--y:284;--w:200;--h:108;--fill:#ffffff;--radius:10.8;--edge:#bacbdb;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:16.5;--y:338;--w:190;--size:32">Failure<br>description</span>
+                </div>
+                <div role="group" aria-label="Construction agent">
+                  <span class="diagram-box" aria-hidden="true" style="--x:248;--y:56;--w:292;--h:344;--fill:#f1eef8;--radius:14.6"></span>
+                  <img class="diagram-art" src="assets/diagrams/agent-emblem.webp" alt="" width="72" height="72" style="--x:260;--y:88;--w:36;--h:36">
+                  <span class="diagram-label" style="--x:306.5;--y:106;--w:222;--size:36">Construction<br>agent</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:260;--y:160;--w:268;--h:136;--fill:#ffffff;--radius:13.6;--edge:#c5cfde;--sw:1.5"></span>
+                  <img class="diagram-art" src="assets/diagrams/agent-and-template.webp" alt="Construction robot and task program" width="473" height="220" style="--x:278.5;--y:175;--w:236.5;--h:110">
+                  <span class="diagram-box" aria-hidden="true" style="--x:260;--y:312;--w:268;--h:80;--fill:#ffffff;--radius:8;--edge:#c5cfde;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:264.5;--y:352;--w:258;--size:32">Template code</span>
+                </div>
+                <div role="group" aria-label="Simulation &amp; recording">
+                  <span class="diagram-box" aria-hidden="true" style="--x:564;--y:56;--w:320;--h:344;--fill:#edf5f7;--radius:16"></span>
+                  <span class="diagram-label" style="--x:570.5;--y:106;--w:306;--size:36">Simulation &amp;<br>recording</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:576;--y:160;--w:296;--h:136;--fill:#ffffff;--radius:13.6;--edge:#bacbdb;--sw:1.5"></span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:582.5;--y:176.5;--w:135;--h:102;--fill:#ffffff;--edge:#ffffff;--sw:1.5"></span>
+                  <img class="diagram-art" src="assets/diagrams/reference-frame.webp" alt="First simulated robot view" width="264" height="198" style="--x:583.5;--y:177.5;--w:132;--h:99">
+                  <span class="diagram-box" aria-hidden="true" style="--x:732.5;--y:176.5;--w:135;--h:102;--fill:#ffffff;--edge:#ffffff;--sw:1.5"></span>
+                  <img class="diagram-art" src="assets/diagrams/recorded-frame.webp" alt="Second simulated robot view" width="264" height="198" style="--x:733.5;--y:177.5;--w:132;--h:99">
+                  <span class="diagram-box" aria-hidden="true" style="--x:576;--y:312;--w:296;--h:80;--fill:#ffffff;--radius:8;--edge:#bacbdb;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:580.5;--y:334;--w:286;--size:32">Videos</span>
+                  <span class="diagram-label" style="--x:580.5;--y:370;--w:286;--size:32">Robot trajectories</span>
+                </div>
+                <div role="group" aria-label="Review agent">
+                  <span class="diagram-box" aria-hidden="true" style="--x:908;--y:56;--w:328;--h:344;--fill:#f1eef8;--radius:16.4"></span>
+                  <img class="diagram-art" src="assets/diagrams/review-emblem.webp" alt="" width="72" height="72" style="--x:946;--y:88;--w:36;--h:36">
+                  <span class="diagram-label" style="--x:992.5;--y:106;--w:210;--size:36">Review agent</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:920;--y:160;--w:304;--h:80;--fill:#ffffff;--radius:8;--edge:#c5cfde;--sw:1.5"></span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:926;--y:164;--w:292;--h:32;--fill:#eff4f8;--radius:1.28"></span>
+                  <span class="diagram-label" style="--x:922.5;--y:180;--w:298;--size:32;--ink:#386b8b">Review basis</span>
+                  <span class="diagram-label" style="--x:922.5;--y:216;--w:298;--size:32">Instructions &amp; data</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:920;--y:256;--w:304;--h:136;--fill:#ffffff;--radius:13.6;--edge:#c5cfde;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:922.5;--y:284;--w:298;--size:32">Target failure</span>
+                  <span class="diagram-label" style="--x:922.5;--y:324;--w:298;--size:32">Subsequent actions</span>
+                  <span class="diagram-label" style="--x:922.5;--y:364;--w:298;--size:32">Data integrity</span>
+                </div>
+                <div role="group" aria-label="Manual verification">
+                  <span class="diagram-box" aria-hidden="true" style="--x:1260;--y:56;--w:232;--h:344;--fill:#eef5f1;--radius:11.6"></span>
+                  <span class="diagram-label" style="--x:1266.5;--y:106;--w:218;--size:36">Manual<br>verification</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:1272;--y:160;--w:208;--h:136;--fill:#ffffff;--radius:13.6;--edge:#bacbdb;--sw:1.5"></span>
+                  <img class="diagram-art" src="assets/diagrams/manual-verification.webp" alt="Manual visual inspection" width="170" height="244" style="--x:1333.5;--y:162;--w:85;--h:122">
+                  <span class="diagram-box" aria-hidden="true" style="--x:1272;--y:312;--w:208;--h:80;--fill:#ffffff;--radius:8;--edge:#bacbdb;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:1276.5;--y:334;--w:198;--size:32">Videos</span>
+                  <span class="diagram-label" style="--x:1276.5;--y:370;--w:198;--size:32">Descriptions</span>
+                </div>
+                <div role="group" aria-label="Outputs">
+                  <span class="diagram-box" aria-hidden="true" style="--x:1516;--y:56;--w:244;--h:344;--fill:#fbf3e6;--radius:12.2"></span>
+                  <span class="diagram-label" style="--x:1522.5;--y:106;--w:230;--size:36">Outputs</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:1528;--y:160;--w:220;--h:80;--fill:#ffffff;--radius:8;--edge:#d9c8ae;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:1532.5;--y:200;--w:210;--size:32;--ink:#ba602b">506 templates</span>
+                  <span class="diagram-box" aria-hidden="true" style="--x:1528;--y:256;--w:220;--h:136;--fill:#ffffff;--radius:13.6;--edge:#d9c8ae;--sw:1.5"></span>
+                  <span class="diagram-label" style="--x:1532.5;--y:284;--w:210;--size:32">Videos</span>
+                  <span class="diagram-label" style="--x:1532.5;--y:324;--w:210;--size:32">Trajectories</span>
+                  <span class="diagram-label" style="--x:1532.5;--y:364;--w:210;--size:32">Descriptions</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption><strong>Agent-driven construction harness.</strong> Task instructions and target failure definitions guide program construction. Simulation and independent review form a feedback loop for program revisions and reruns. Manual verification checks recorded failures, subsequent actions, and video descriptions. Outputs include reusable executable templates, videos, robot trajectories, and text descriptions.</figcaption></figure></div>
+      
+    </div>
+  </section>
+  <section class="section wrap" id="explore"><div class="section-head" data-scroll-reveal><div><h2>Failure Explorer</h2></div></div><div class="explorer" id="case-viewer" tabindex="-1" data-scroll-reveal>
+      <aside class="catalog" aria-label="Failure taxonomy">
+        <div id="modes"></div>
+      </aside>
+      <div class="lab">
+        <div class="mode-specifications" id="mode-specification" hidden></div>
+        <template id="mode-specification-template">
+          <section class="mode-specification" inert>
+            <div class="mode-specification-grid">
+              <div class="mode-description">
+                <h3 class="mode-title"></h3>
+                <p class="mode-definition"></p>
+              </div>
+              <figure>
+                <div class="mode-frames"></div>
+              </figure>
+            </div>
+            <p class="mode-definition mode-continuation" hidden></p>
+          </section>
+        </template>
+        <div class="selects"><label>Conditioning<select id="case-track"><option value="A">Track A · action</option><option value="T">Track T · text</option></select></label><label>Task<select id="task"></select></label><label>Model<select id="model"></select></label></div>
+        <section class="keyframe-reel" id="keyframe-reel" aria-labelledby="keyframe-title" hidden>
+          <h4 class="reel-heading" id="keyframe-title">Keyframe comparison</h4>
+          <div class="reel-comparison">
+            <div class="reel-labels" aria-hidden="true"><span>GT</span><span>Model</span></div>
+            <div class="reel-window" id="reel-window" role="region" aria-label="Reference and model keyframes" aria-keyshortcuts="ArrowLeft ArrowRight" tabindex="0">
+              <div class="reel-track" id="reel-track"></div>
+            </div>
+          </div>
+        </section>
+        <p class="load-error" id="load-error" hidden>The case data could not be loaded.</p>
+      </div>
+    </div></section>
+  <section class="section wrap" id="evaluation">
+      <div class="section-head" data-scroll-reveal><div><h2>Evaluation Framework</h2></div></div>
+<div class="native-table" id="table-2" data-scroll-reveal="table">
+  <header class="metric-table-header">
+    <h3 class="table-title" id="metric-definitions-title">Metric definitions and track applicability</h3>
+    <p class="table-note" id="metric-track-note">A and T denote action-conditioned and text-conditioned tracks.</p>
+  </header>
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="metric-definitions-title">
+    <table aria-labelledby="metric-definitions-title" aria-describedby="metric-track-note">
+      <thead><tr><th scope="col">Metric</th><th scope="col">Full name</th><th scope="col">Definition</th><th scope="col">Track</th></tr></thead>
+<tbody><tr class="row-group"><th colspan="4" scope="rowgroup">Visual fidelity</th></tr>
+<tr><th scope="row">PSNR ↑</th><td>Peak signal-to-noise ratio</td><td>Pixel-level fidelity between aligned frames.</td><td>A</td></tr>
+<tr><th scope="row">SSIM ↑</th><td>Structural similarity</td><td>Similarity in luminance, contrast, and structure.</td><td>A</td></tr>
+<tr><th scope="row">JEPA ↑</th><td>Video JEPA similarity</td><td>Feature similarity between aligned video clips.</td><td>A</td></tr></tbody>
+<tbody><tr class="row-group"><th colspan="4" scope="rowgroup">Temporal stability</th></tr>
+<tr><th scope="row">SC ↑</th><td>Subject appearance consistency</td><td>Consistency of subject appearance across frames.</td><td>A/T</td></tr>
+<tr><th scope="row">MS ↑</th><td>Motion smoothness</td><td>Continuity of motion across frames.</td><td>A/T</td></tr></tbody>
+<tbody><tr class="row-group"><th colspan="4" scope="rowgroup">Action consistency</th></tr>
+<tr><th scope="row">VAM ↓</th><td>Visible action mismatch</td><td>Segments with robot actions inconsistent with the reference video.</td><td>A/T</td></tr>
+<tr><th scope="row">WPA ↓</th><td>Wrist position anomaly</td><td>Frames with wrist positions inconsistent with the reference video.</td><td>A</td></tr></tbody>
+<tbody><tr class="row-group"><th colspan="4" scope="rowgroup">Physical consistency</th></tr>
+<tr><th scope="row">VSD ↓</th><td>Visual structure defect</td><td>Segments with visible structural defects.</td><td>A/T</td></tr>
+<tr><th scope="row">OPA ↓</th><td>Object position anomaly</td><td>Frames with object positions inconsistent with the reference video.</td><td>A</td></tr></tbody>
+<tbody><tr class="row-group"><th colspan="4" scope="rowgroup">Failure-event consistency</th></tr>
+<tr><th scope="row">FEP ↑</th><td>Failure-event preservation</td><td>Fraction of videos reproducing the reference failure.</td><td>A/T</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+  </section>
+  <section class="section wrap" id="benchmark-results" aria-labelledby="benchmark-results-title">
+    <header class="section-head" data-scroll-reveal>
+      <h2 id="benchmark-results-title">Leaderboard</h2>
+      <p class="leaderboard-submission">
+        <a href="mailto:tan.wt.lucky@gmail.com?subject=WorldTruth%20evaluation%20request">Contact us</a>
+        to submit your model or generated videos for WorldTruth evaluation.
+      </p>
+    </header>
+    <div class="leaderboard-toolbar" id="leaderboard-toolbar" hidden>
+      <div class="leaderboard-track-controls" role="group" aria-label="Filter by track">
+        <button type="button" data-track="all" aria-pressed="true" aria-controls="leaderboard-fep table-3">All models</button>
+        <button type="button" data-track="track-a" aria-pressed="false" aria-controls="leaderboard-fep table-3">Track A</button>
+        <button type="button" data-track="track-t" aria-pressed="false" aria-controls="leaderboard-fep table-3">Track T</button>
+      </div>
+      <p class="leaderboard-status" id="leaderboard-status" role="status"></p>
+    </div>
+    <section class="leaderboard-preview" id="leaderboard-preview" aria-labelledby="leaderboard-preview-title" hidden>
+      <header class="leaderboard-preview-header">
+        <h3 id="leaderboard-preview-title">Top FEP scores</h3>
+        <time datetime="2026-12-04">Updated 2026.12.04</time>
+      </header>
+      <div class="leaderboard-fep" id="leaderboard-fep"></div>
+    </section>
+<div class="native-table" id="table-3" data-scroll-reveal="table">
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="benchmark-results-title">
+    <table aria-labelledby="benchmark-results-title" aria-describedby="track-t-vam-note">
+      <colgroup><col class="results-model"><col class="results-params"></colgroup>
+      <colgroup span="3"></colgroup>
+      <colgroup span="2"></colgroup>
+      <colgroup span="2"></colgroup>
+      <colgroup span="2"></colgroup>
+      <colgroup span="1"></colgroup>
+      <thead>
+        <tr>
+          <th scope="col" rowspan="2">Model</th>
+          <th scope="col" rowspan="2">Params.</th>
+          <th scope="colgroup" colspan="3">Visual fidelity</th>
+          <th scope="colgroup" colspan="2">Temporal stability</th>
+          <th scope="colgroup" colspan="2">Action consistency</th>
+          <th scope="colgroup" colspan="2">Physical consistency</th>
+          <th scope="colgroup">Failure-event consistency</th>
+        </tr>
+        <tr>
+          <th scope="col">PSNR ↑</th><th scope="col">SSIM ↑</th><th scope="col">JEPA ↑</th>
+          <th scope="col">SC ↑</th><th scope="col">MS ↑</th>
+          <th scope="col">VAM ↓</th><th scope="col">WPA ↓</th>
+          <th scope="col">VSD ↓</th><th scope="col">OPA ↓</th>
+          <th scope="col">FEP (%) ↑</th>
+        </tr>
+      </thead>
+<tbody id="track-a"><tr class="row-group"><th colspan="12" scope="rowgroup">Track A: action-conditioned world models</th></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://ctrl-world.github.io/" target="_blank" rel="noopener"><img src="assets/model-icons/stanford.webp" alt="Stanford University" title="Stanford University" width="28" height="28"><span>Ctrl-World (w/o text)</span></a></th><td>1.5B</td><td>18.02</td><td>87.42</td><td>97.56</td><td>85.55</td><td>99.31</td><td>195</td><td>4</td><td>123</td><td>161</td><td>62.90</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://ctrl-world.github.io/" target="_blank" rel="noopener"><img src="assets/model-icons/stanford.webp" alt="Stanford University" title="Stanford University" width="28" height="28"><span>Ctrl-World (+ text)</span></a></th><td>1.5B</td><td>19.33</td><td>88.70</td><td>97.70</td><td>85.32</td><td>99.39</td><td>147</td><td>116</td><td>110</td><td>254</td><td>66.53</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/nvidia-cosmos/cosmos-predict2.5" target="_blank" rel="noopener"><img src="assets/model-icons/cosmos.webp" alt="" title="NVIDIA" width="28" height="28"><span>Cosmos-Predict2.5</span></a></th><td>2B</td><td>13.52</td><td>82.14</td><td>96.29</td><td>88.21</td><td>99.58</td><td>145</td><td>865</td><td>59</td><td>1083</td><td>42.69</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://wovr-corl.github.io/" target="_blank" rel="noopener"><img src="assets/model-icons/wovr.webp" alt="" title="WoVR" width="28" height="28"><span>WoVR</span></a></th><td>5B</td><td>17.68</td><td>86.78</td><td>97.38</td><td>85.31</td><td>99.52</td><td>182</td><td>1</td><td>143</td><td>177</td><td>52.77</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/amap-cvlab/ABot-PhysWorld" target="_blank" rel="noopener"><img src="assets/model-icons/abot.webp" alt="" title="Amap CV Lab" width="28" height="28"><span>ABot-PhysWorld</span></a></th><td>14B</td><td>13.04</td><td>79.81</td><td>96.55</td><td>81.82</td><td>98.15</td><td>247</td><td>118</td><td>82</td><td>755</td><td>43.28</td></tr></tbody>
+<tbody id="track-t"><tr class="row-group"><th colspan="12" scope="rowgroup">Track T: text-conditioned world models</th></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/Lightricks/LTX-Video" target="_blank" rel="noopener"><img src="assets/model-icons/ltx.webp" alt="" title="LTX" width="28" height="28"><span>LTX-Video</span></a></th><td>2B</td><td>–</td><td>–</td><td>–</td><td>95.06</td><td>99.70</td><td>3825</td><td>–</td><td>300</td><td>–</td><td>12.10</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/Wan-Video/Wan2.2" target="_blank" rel="noopener"><img src="assets/model-icons/wan.webp" alt="" title="Wan" width="28" height="28"><span>Wan 2.2</span></a></th><td>5B</td><td>–</td><td>–</td><td>–</td><td>78.79</td><td>97.10</td><td>3723</td><td>–</td><td>810</td><td>–</td><td>48.81</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/THUDM/CogVideo" target="_blank" rel="noopener"><img src="assets/model-icons/cogvideo.webp" alt="" title="Tsinghua KEG" width="28" height="28"><span>CogVideoX</span></a></th><td>5B</td><td>–</td><td>–</td><td>–</td><td>79.20</td><td>97.49</td><td>3644</td><td>–</td><td>50</td><td>–</td><td>33.05</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5" target="_blank" rel="noopener"><img src="assets/model-icons/hunyuan.webp" alt="" title="Tencent Hunyuan" width="28" height="28"><span>HunyuanVideo 1.5</span></a></th><td>8.3B</td><td>–</td><td>–</td><td>–</td><td>81.84</td><td>99.23</td><td>3494</td><td>–</td><td>4</td><td>–</td><td>41.95</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://lllyasviel.github.io/frame_pack_gitpage/" target="_blank" rel="noopener"><img src="assets/model-icons/framepack.webp" alt="" title="FramePack" width="28" height="28"><span>FramePack</span></a></th><td>13B</td><td>–</td><td>–</td><td>–</td><td>82.08</td><td>99.43</td><td>3640</td><td>–</td><td>51</td><td>–</td><td>16.43</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/Tencent-Hunyuan/HunyuanVideo" target="_blank" rel="noopener"><img src="assets/model-icons/hunyuan.webp" alt="" title="Tencent Hunyuan" width="28" height="28"><span>HunyuanVideo</span></a></th><td>13B</td><td>–</td><td>–</td><td>–</td><td>75.81</td><td>98.61</td><td>3837</td><td>–</td><td>199</td><td>–</td><td>24.85</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/meituan-longcat/LongCat-Video" target="_blank" rel="noopener"><img src="assets/model-icons/longcat.webp" alt="" title="Meituan LongCat" width="28" height="28"><span>LongCat-Video</span></a></th><td>13.6B</td><td>–</td><td>–</td><td>–</td><td>77.27</td><td>98.75</td><td>3689</td><td>–</td><td>1544</td><td>–</td><td>52.88</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/Wan-Video/Wan2.1" target="_blank" rel="noopener"><img src="assets/model-icons/wan.webp" alt="" title="Wan" width="28" height="28"><span>Wan 2.1</span></a></th><td>14B</td><td>–</td><td>–</td><td>–</td><td>75.88</td><td>98.88</td><td>3393</td><td>–</td><td>12</td><td>–</td><td>50.00</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/SkyworkAI/SkyReels-V2" target="_blank" rel="noopener"><img src="assets/model-icons/skyreels.webp" alt="" title="SkyReels" width="28" height="28"><span>SkyReels V2</span></a></th><td>14B</td><td>–</td><td>–</td><td>–</td><td>75.43</td><td>95.74</td><td>3841</td><td>–</td><td>1860</td><td>–</td><td>40.92</td></tr>
+<tr><th scope="row"><a class="leaderboard-model" href="https://github.com/Wan-Video/Wan2.2" target="_blank" rel="noopener"><img src="assets/model-icons/wan.webp" alt="" title="Wan" width="28" height="28"><span>Wan 2.2</span></a></th><td>27B</td><td>–</td><td>–</td><td>–</td><td>78.09</td><td>98.47</td><td>3237</td><td>–</td><td>60</td><td>–</td><td>59.44</td></tr></tbody>
+    </table>
+  </div>
+  <p id="track-t-vam-note">Gray VAM values are for reference only, as models in Track T lack explicit robot action sequences, making consistent action generation difficult.</p>
+</div>
+  </section>
+  <section class="section wrap" id="results-analysis" aria-labelledby="results-analysis-title">
+    <header class="section-head" data-scroll-reveal><h2 id="results-analysis-title">Quantitative Comparison</h2></header>
+    <div class="analysis-grid">
+      <figure class="analysis-card analysis-card-wide" id="fig-4" data-scroll-reveal="figure">
+        <figcaption>
+          <div>
+            <h3 id="fep-by-mode-title">Failure-event preservation across fourteen failure modes</h3>
+
+          </div>
+          <div class="analysis-scale">FEP ↑ <span>0%</span><span aria-hidden="true"></span><span>100%</span></div>
+        </figcaption>
+        <table class="analysis-table" aria-labelledby="fep-by-mode-title">
+          <colgroup><col class="analysis-fep-col"></colgroup>
+          <colgroup span="4"></colgroup><colgroup span="4"></colgroup><colgroup span="4"></colgroup><colgroup span="2"></colgroup>
+          <thead>
+            <tr>
+              <th rowspan="2" scope="col" class="analysis-row-label">Model</th>
+              <th scope="colgroup" class="analysis-mode-group" colspan="4" style="--mode-accent:#F8B830">Approach &amp; Localization</th>
+              <th scope="colgroup" class="analysis-mode-group" colspan="4" style="--mode-accent:#40C0C0">Contact &amp; Grasping</th>
+              <th scope="colgroup" class="analysis-mode-group" colspan="4" style="--mode-accent:#80B050">Motion &amp; Bimanual Coordination</th>
+              <th scope="colgroup" class="analysis-mode-group" colspan="2" style="--mode-accent:#F86078">Placement</th>
+            </tr>
+            <tr>
+              <th scope="col" title="Overshoot">A1</th>
+              <th scope="col" title="Undershoot">A2</th>
+              <th scope="col" title="Directional offset">A3</th>
+              <th scope="col" title="Pose offset">A4</th>
+              <th scope="col" title="No gripper contact">B1</th>
+              <th scope="col" title="Incorrect contact point">B2</th>
+              <th scope="col" title="Insufficient gripper control">B3</th>
+              <th scope="col" title="Unstable grasp">B4</th>
+              <th scope="col" title="Early release">C1</th>
+              <th scope="col" title="Bimanual asynchrony">C2</th>
+              <th scope="col" title="Incomplete articulation">C3</th>
+              <th scope="col" title="Incomplete rotation">C4</th>
+              <th scope="col" title="Misplacement">D1</th>
+              <th scope="col" title="No release">D2</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" class="analysis-row-label">Ctrl-World (w/o text)</th>
+              <td data-value="74.0" style="--heat:74.0000%" title="Overshoot · 50 valid pairs">74.0</td>
+              <td data-value="28.000000000000004" style="--heat:28.0000%" title="Undershoot · 50 valid pairs">28.0</td>
+              <td data-value="38.0" style="--heat:38.0000%" title="Directional offset · 50 valid pairs">38.0</td>
+              <td data-value="76.0" style="--heat:76.0000%" title="Pose offset · 50 valid pairs">76.0</td>
+              <td data-value="73.33333333333333" style="--heat:73.3333%" title="No gripper contact · 45 valid pairs">73.3</td>
+              <td data-value="47.72727272727273" style="--heat:47.7273%" title="Incorrect contact point · 44 valid pairs">47.7</td>
+              <td data-value="56.81818181818182" style="--heat:56.8182%" title="Insufficient gripper control · 44 valid pairs">56.8</td>
+              <td data-value="62.7906976744186" style="--heat:62.7907%" title="Unstable grasp · 43 valid pairs">62.8</td>
+              <td data-value="61.36363636363637" style="--heat:61.3636%" title="Early release · 44 valid pairs">61.4</td>
+              <td data-value="57.14285714285714" style="--heat:57.1429%" title="Bimanual asynchrony · 7 valid pairs">57.1</td>
+              <td data-value="100.0" style="--heat:100.0000%" title="Incomplete articulation · 3 valid pairs">100.0</td>
+              <td data-value="87.5" style="--heat:87.5000%" title="Incomplete rotation · 8 valid pairs">87.5</td>
+              <td data-value="93.93939393939394" style="--heat:93.9394%" title="Misplacement · 33 valid pairs">93.9</td>
+              <td data-value="93.93939393939394" style="--heat:93.9394%" title="No release · 33 valid pairs">93.9</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">Ctrl-World (+ text)</th>
+              <td data-value="70.0" style="--heat:70.0000%" title="Overshoot · 50 valid pairs">70.0</td>
+              <td data-value="30.0" style="--heat:30.0000%" title="Undershoot · 50 valid pairs">30.0</td>
+              <td data-value="52.0" style="--heat:52.0000%" title="Directional offset · 50 valid pairs">52.0</td>
+              <td data-value="73.46938775510205" style="--heat:73.4694%" title="Pose offset · 49 valid pairs">73.5</td>
+              <td data-value="88.88888888888889" style="--heat:88.8889%" title="No gripper contact · 45 valid pairs">88.9</td>
+              <td data-value="50.0" style="--heat:50.0000%" title="Incorrect contact point · 44 valid pairs">50.0</td>
+              <td data-value="65.9090909090909" style="--heat:65.9091%" title="Insufficient gripper control · 44 valid pairs">65.9</td>
+              <td data-value="59.09090909090909" style="--heat:59.0909%" title="Unstable grasp · 44 valid pairs">59.1</td>
+              <td data-value="64.44444444444444" style="--heat:64.4444%" title="Early release · 45 valid pairs">64.4</td>
+              <td data-value="71.42857142857143" style="--heat:71.4286%" title="Bimanual asynchrony · 7 valid pairs">71.4</td>
+              <td data-value="100.0" style="--heat:100.0000%" title="Incomplete articulation · 3 valid pairs">100.0</td>
+              <td data-value="100.0" style="--heat:100.0000%" title="Incomplete rotation · 8 valid pairs">100.0</td>
+              <td data-value="90.9090909090909" style="--heat:90.9091%" title="Misplacement · 33 valid pairs">90.9</td>
+              <td data-value="96.96969696969697" style="--heat:96.9697%" title="No release · 33 valid pairs">97.0</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">Cosmos-Predict2.5</th>
+              <td data-value="40.0" style="--heat:40.0000%" title="Overshoot · 50 valid pairs">40.0</td>
+              <td data-value="40.0" style="--heat:40.0000%" title="Undershoot · 50 valid pairs">40.0</td>
+              <td data-value="38.0" style="--heat:38.0000%" title="Directional offset · 50 valid pairs">38.0</td>
+              <td data-value="60.0" style="--heat:60.0000%" title="Pose offset · 50 valid pairs">60.0</td>
+              <td data-value="46.666666666666664" style="--heat:46.6667%" title="No gripper contact · 45 valid pairs">46.7</td>
+              <td data-value="36.36363636363637" style="--heat:36.3636%" title="Incorrect contact point · 44 valid pairs">36.4</td>
+              <td data-value="36.36363636363637" style="--heat:36.3636%" title="Insufficient gripper control · 44 valid pairs">36.4</td>
+              <td data-value="45.45454545454545" style="--heat:45.4545%" title="Unstable grasp · 44 valid pairs">45.5</td>
+              <td data-value="33.33333333333333" style="--heat:33.3333%" title="Early release · 45 valid pairs">33.3</td>
+              <td data-value="28.57142857142857" style="--heat:28.5714%" title="Bimanual asynchrony · 7 valid pairs">28.6</td>
+              <td data-value="100.0" style="--heat:100.0000%" title="Incomplete articulation · 3 valid pairs">100.0</td>
+              <td data-value="62.5" style="--heat:62.5000%" title="Incomplete rotation · 8 valid pairs">62.5</td>
+              <td data-value="39.39393939393939" style="--heat:39.3939%" title="Misplacement · 33 valid pairs">39.4</td>
+              <td data-value="48.484848484848484" style="--heat:48.4848%" title="No release · 33 valid pairs">48.5</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">WoVR</th>
+              <td data-value="54.0" style="--heat:54.0000%" title="Overshoot · 50 valid pairs">54.0</td>
+              <td data-value="28.000000000000004" style="--heat:28.0000%" title="Undershoot · 50 valid pairs">28.0</td>
+              <td data-value="34.0" style="--heat:34.0000%" title="Directional offset · 50 valid pairs">34.0</td>
+              <td data-value="80.0" style="--heat:80.0000%" title="Pose offset · 50 valid pairs">80.0</td>
+              <td data-value="40.0" style="--heat:40.0000%" title="No gripper contact · 45 valid pairs">40.0</td>
+              <td data-value="40.909090909090914" style="--heat:40.9091%" title="Incorrect contact point · 44 valid pairs">40.9</td>
+              <td data-value="50.0" style="--heat:50.0000%" title="Insufficient gripper control · 44 valid pairs">50.0</td>
+              <td data-value="52.27272727272727" style="--heat:52.2727%" title="Unstable grasp · 44 valid pairs">52.3</td>
+              <td data-value="60.0" style="--heat:60.0000%" title="Early release · 45 valid pairs">60.0</td>
+              <td data-value="42.857142857142854" style="--heat:42.8571%" title="Bimanual asynchrony · 7 valid pairs">42.9</td>
+              <td data-value="100.0" style="--heat:100.0000%" title="Incomplete articulation · 3 valid pairs">100.0</td>
+              <td data-value="75.0" style="--heat:75.0000%" title="Incomplete rotation · 8 valid pairs">75.0</td>
+              <td data-value="60.60606060606061" style="--heat:60.6061%" title="Misplacement · 33 valid pairs">60.6</td>
+              <td data-value="87.87878787878788" style="--heat:87.8788%" title="No release · 33 valid pairs">87.9</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">ABot-PhysWorld</th>
+              <td data-value="64.0" style="--heat:64.0000%" title="Overshoot · 50 valid pairs">64.0</td>
+              <td data-value="22.0" style="--heat:22.0000%" title="Undershoot · 50 valid pairs">22.0</td>
+              <td data-value="40.0" style="--heat:40.0000%" title="Directional offset · 50 valid pairs">40.0</td>
+              <td data-value="48.0" style="--heat:48.0000%" title="Pose offset · 50 valid pairs">48.0</td>
+              <td data-value="22.22222222222222" style="--heat:22.2222%" title="No gripper contact · 45 valid pairs">22.2</td>
+              <td data-value="31.818181818181817" style="--heat:31.8182%" title="Incorrect contact point · 44 valid pairs">31.8</td>
+              <td data-value="27.27272727272727" style="--heat:27.2727%" title="Insufficient gripper control · 44 valid pairs">27.3</td>
+              <td data-value="43.18181818181818" style="--heat:43.1818%" title="Unstable grasp · 44 valid pairs">43.2</td>
+              <td data-value="60.0" style="--heat:60.0000%" title="Early release · 45 valid pairs">60.0</td>
+              <td data-value="57.14285714285714" style="--heat:57.1429%" title="Bimanual asynchrony · 7 valid pairs">57.1</td>
+              <td data-value="33.33333333333333" style="--heat:33.3333%" title="Incomplete articulation · 3 valid pairs">33.3</td>
+              <td data-value="100.0" style="--heat:100.0000%" title="Incomplete rotation · 8 valid pairs">100.0</td>
+              <td data-value="54.54545454545454" style="--heat:54.5455%" title="Misplacement · 33 valid pairs">54.5</td>
+              <td data-value="57.57575757575758" style="--heat:57.5758%" title="No release · 33 valid pairs">57.6</td>
+            </tr>
+          </tbody>
+        </table>
+      </figure>
+      <figure class="analysis-card" id="fig-5" data-scroll-reveal="figure">
+        <figcaption class="analysis-correlation-caption">
+          <h3 id="metric-correlation-title">Video quality and interaction metrics</h3>
+
+          <div class="analysis-scale analysis-correlation-scale">
+            ρ <span>−1</span><span class="analysis-scale-negative" aria-hidden="true"></span><span>0</span><span class="analysis-scale-positive" aria-hidden="true"></span><span>+1</span>
+          </div>
+        </figcaption>
+        <table class="analysis-table" aria-labelledby="metric-correlation-title">
+          <colgroup><col class="analysis-metric-col"></colgroup>
+          <colgroup span="5"></colgroup><colgroup span="4"></colgroup>
+          <thead>
+            <tr>
+              <td></td>
+              <th scope="colgroup" class="analysis-dataset" colspan="5">WorldTruth</th>
+              <th scope="colgroup" class="analysis-dataset" colspan="4">RoboTwin-Clean50</th>
+            </tr>
+            <tr>
+              <td></td>
+              <th scope="col" title="Visible Action Mismatch">VAM</th>
+              <th scope="col" title="Wrist Position Anomaly">WPA</th>
+              <th scope="col" title="Visual Structure Defect">VSD</th>
+              <th scope="col" title="Object Position Anomaly">OPA</th>
+              <th scope="col" title="Failure-Event Preservation">FEP</th>
+              <th scope="col" title="Visible Action Mismatch">VAM</th>
+              <th scope="col" title="Wrist Position Anomaly">WPA</th>
+              <th scope="col" title="Visual Structure Defect">VSD</th>
+              <th scope="col" title="Object Position Anomaly">OPA</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" class="analysis-row-label">PSNR</th>
+              <td class="heat-negative" data-value="-0.0224439678607705" style="--heat:2.2444%">-0.02</td>
+              <td class="heat-negative" data-value="-0.10971090600611919" style="--heat:10.9711%">-0.11</td>
+              <td class="heat-positive" data-value="0.04594458193848181" style="--heat:4.5945%">0.05</td>
+              <td class="heat-negative" data-value="-0.0929550023912788" style="--heat:9.2955%">-0.09</td>
+              <td class="heat-positive" data-value="0.18737480428978318" style="--heat:18.7375%">0.19</td>
+              <td class="heat-negative" data-value="-0.09741741108084004" style="--heat:9.7417%">-0.10</td>
+              <td class="heat-negative" data-value="-0.07207086837515798" style="--heat:7.2071%">-0.07</td>
+              <td class="heat-positive" data-value="0.006364176438475856" style="--heat:0.6364%">0.01</td>
+              <td class="heat-negative" data-value="-0.06218810419837217" style="--heat:6.2188%">-0.06</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">SSIM</th>
+              <td class="heat-negative" data-value="-0.010959673062595392" style="--heat:1.0960%">-0.01</td>
+              <td class="heat-negative" data-value="-0.07370280956503016" style="--heat:7.3703%">-0.07</td>
+              <td class="heat-positive" data-value="0.07485212953744996" style="--heat:7.4852%">0.07</td>
+              <td class="heat-negative" data-value="-0.05970962053491996" style="--heat:5.9710%">-0.06</td>
+              <td class="heat-positive" data-value="0.1534993977272976" style="--heat:15.3499%">0.15</td>
+              <td class="heat-negative" data-value="-0.06969955899901312" style="--heat:6.9700%">-0.07</td>
+              <td class="heat-negative" data-value="-0.052859491977844425" style="--heat:5.2859%">-0.05</td>
+              <td class="heat-positive" data-value="0.0016385796624218498" style="--heat:0.1639%">0.00</td>
+              <td class="heat-negative" data-value="-0.04956003476220732" style="--heat:4.9560%">-0.05</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">JEPA</th>
+              <td class="heat-negative" data-value="-0.19551459553037384" style="--heat:19.5515%">-0.20</td>
+              <td class="heat-negative" data-value="-0.09298669879999999" style="--heat:9.2987%">-0.09</td>
+              <td class="heat-negative" data-value="-0.12735526660623142" style="--heat:12.7355%">-0.13</td>
+              <td class="heat-negative" data-value="-0.12149262291491005" style="--heat:12.1493%">-0.12</td>
+              <td class="heat-positive" data-value="0.28480970257341975" style="--heat:28.4810%">0.28</td>
+              <td class="heat-negative" data-value="-0.12624484486265586" style="--heat:12.6245%">-0.13</td>
+              <td class="heat-negative" data-value="-0.11651443066916388" style="--heat:11.6514%">-0.12</td>
+              <td class="heat-negative" data-value="-0.029041741140638146" style="--heat:2.9042%">-0.03</td>
+              <td class="heat-negative" data-value="-0.10410382784663554" style="--heat:10.4104%">-0.10</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">SC</th>
+              <td class="heat-negative" data-value="-0.07201896740800895" style="--heat:7.2019%">-0.07</td>
+              <td class="heat-positive" data-value="0.05478914610618384" style="--heat:5.4789%">0.05</td>
+              <td class="heat-negative" data-value="-0.08232779122141409" style="--heat:8.2328%">-0.08</td>
+              <td class="heat-negative" data-value="-0.03736136648238519" style="--heat:3.7361%">-0.04</td>
+              <td class="heat-positive" data-value="0.03631535829555948" style="--heat:3.6315%">0.04</td>
+              <td class="heat-positive" data-value="0.004291676864809387" style="--heat:0.4292%">0.00</td>
+              <td class="heat-positive" data-value="0.06675266762308947" style="--heat:6.6753%">0.07</td>
+              <td class="heat-negative" data-value="-0.01414739473907713" style="--heat:1.4147%">-0.01</td>
+              <td class="heat-positive" data-value="0.04283758213216338" style="--heat:4.2838%">0.04</td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">MS</th>
+              <td class="heat-negative" data-value="-0.044065821585277214" style="--heat:4.4066%">-0.04</td>
+              <td class="heat-positive" data-value="0.09441858233671854" style="--heat:9.4419%">0.09</td>
+              <td class="heat-positive" data-value="0.028994277385899055" style="--heat:2.8994%">0.03</td>
+              <td class="heat-negative" data-value="-0.019966280735947094" style="--heat:1.9966%">-0.02</td>
+              <td class="heat-negative" data-value="-0.0011160902711252105" style="--heat:0.1116%">0.00</td>
+              <td class="heat-positive" data-value="0.060798078398935376" style="--heat:6.0798%">0.06</td>
+              <td class="heat-positive" data-value="0.1109762657542891" style="--heat:11.0976%">0.11</td>
+              <td class="heat-negative" data-value="-0.017139767439391978" style="--heat:1.7140%">-0.02</td>
+              <td class="heat-positive" data-value="0.07705686831043396" style="--heat:7.7057%">0.08</td>
+            </tr>
+          </tbody>
+        </table>
+      </figure>
+      <figure class="analysis-card" id="fig-6" data-scroll-reveal="figure">
+        <figcaption>
+          <h3 id="anomaly-rate-title">Comparison of anomaly rates</h3>
+        </figcaption>
+        <table class="analysis-table analysis-rate-table" aria-labelledby="anomaly-rate-title">
+          <colgroup><col class="analysis-model-col"><col span="4"></colgroup>
+          <thead>
+            <tr>
+              <td colspan="5">
+                <div class="analysis-bar-legend">
+                  <span><i class="analysis-worldtruth" aria-hidden="true"></i>WorldTruth</span>
+                  <span><i class="analysis-clean50" aria-hidden="true"></i>RoboTwin-Clean50</span>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <th scope="col" class="analysis-row-label">Model</th>
+              <th scope="col" title="Visible Action Mismatch">VAM</th>
+              <th scope="col" title="Visual Structure Defect">VSD</th>
+              <th scope="col" title="Wrist Position Anomaly">WPA</th>
+              <th scope="col" title="Object Position Anomaly">OPA</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" class="analysis-row-label">Ctrl-World (w/o text)</th>
+              <td title="WorldTruth 4.72% · RoboTwin-Clean50 0.18%"><span class="sr-only">WorldTruth 4.72% · RoboTwin-Clean50 0.18%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="4.71584038694075" style="--bar-width:67.369148%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.1779811848461734" style="--bar-width:2.542588%"></i></span></span></td>
+              <td title="WorldTruth 2.97% · RoboTwin-Clean50 0.05%"><span class="sr-only">WorldTruth 2.97% · RoboTwin-Clean50 0.05%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="2.9746070133010885" style="--bar-width:74.365175%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.05085176709890669" style="--bar-width:1.271294%"></i></span></span></td>
+              <td title="WorldTruth 0.02% · RoboTwin-Clean50 0.47%"><span class="sr-only">WorldTruth 0.02% · RoboTwin-Clean50 0.47%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="0.017459624618070713" style="--bar-width:0.349192%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.4726049343159244" style="--bar-width:9.452099%"></i></span></span></td>
+              <td title="WorldTruth 0.51% · RoboTwin-Clean50 0.52%"><span class="sr-only">WorldTruth 0.51% · RoboTwin-Clean50 0.52%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="0.5075662042875158" style="--bar-width:12.689155%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.5223750652968832" style="--bar-width:13.059377%"></i></span></span></td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">Ctrl-World (+ text)</th>
+              <td title="WorldTruth 3.56% · RoboTwin-Clean50 0.08%"><span class="sr-only">WorldTruth 3.56% · RoboTwin-Clean50 0.08%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="3.555018137847642" style="--bar-width:50.785973%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.07627765064836003" style="--bar-width:1.089681%"></i></span></span></td>
+              <td title="WorldTruth 2.66% · RoboTwin-Clean50 0.00%"><span class="sr-only">WorldTruth 2.66% · RoboTwin-Clean50 0.00%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="2.660217654171705" style="--bar-width:66.505441%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.0" style="--bar-width:0.000000%"></i></span></span></td>
+              <td title="WorldTruth 0.51% · RoboTwin-Clean50 1.41%"><span class="sr-only">WorldTruth 0.51% · RoboTwin-Clean50 1.41%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="0.5073921791619281" style="--bar-width:10.147844%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="1.41401119929098" style="--bar-width:28.280224%"></i></span></span></td>
+              <td title="WorldTruth 0.80% · RoboTwin-Clean50 1.16%"><span class="sr-only">WorldTruth 0.80% · RoboTwin-Clean50 1.16%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="0.7970627922302068" style="--bar-width:19.926570%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="1.1595726046593098" style="--bar-width:28.989315%"></i></span></span></td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">Cosmos-Predict2.5</th>
+              <td title="WorldTruth 3.51% · RoboTwin-Clean50 1.09%"><span class="sr-only">WorldTruth 3.51% · RoboTwin-Clean50 1.09%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="3.506650544135429" style="--bar-width:50.095008%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="1.0944260626113516" style="--bar-width:15.634658%"></i></span></span></td>
+              <td title="WorldTruth 1.43% · RoboTwin-Clean50 0.31%"><span class="sr-only">WorldTruth 1.43% · RoboTwin-Clean50 0.31%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="1.426844014510278" style="--bar-width:35.671100%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.30511060259344014" style="--bar-width:7.627765%"></i></span></span></td>
+              <td title="WorldTruth 3.82% · RoboTwin-Clean50 2.69%"><span class="sr-only">WorldTruth 3.82% · RoboTwin-Clean50 2.69%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="3.8189845474613686" style="--bar-width:76.379691%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="2.6933311829691156" style="--bar-width:53.866624%"></i></span></span></td>
+              <td title="WorldTruth 3.41% · RoboTwin-Clean50 2.31%"><span class="sr-only">WorldTruth 3.41% · RoboTwin-Clean50 2.31%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="3.4125283589614317" style="--bar-width:85.313209%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="2.306805074971165" style="--bar-width:57.670127%"></i></span></span></td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">WoVR</th>
+              <td title="WorldTruth 4.40% · RoboTwin-Clean50 0.00%"><span class="sr-only">WorldTruth 4.40% · RoboTwin-Clean50 0.00%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="4.40251572327044" style="--bar-width:62.893082%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.0" style="--bar-width:0.000000%"></i></span></span></td>
+              <td title="WorldTruth 3.46% · RoboTwin-Clean50 0.00%"><span class="sr-only">WorldTruth 3.46% · RoboTwin-Clean50 0.00%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="3.4582829504232167" style="--bar-width:86.457074%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.0" style="--bar-width:0.000000%"></i></span></span></td>
+              <td title="WorldTruth 0.004% · RoboTwin-Clean50 0.17%"><span class="sr-only">WorldTruth 0.004% · RoboTwin-Clean50 0.17%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="0.004378667133724494" style="--bar-width:0.087573%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.17228944626973317" style="--bar-width:3.445789%"></i></span></span></td>
+              <td title="WorldTruth 0.56% · RoboTwin-Clean50 0.00%"><span class="sr-only">WorldTruth 0.56% · RoboTwin-Clean50 0.00%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="0.5594184576485461" style="--bar-width:13.985461%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.0" style="--bar-width:0.000000%"></i></span></span></td>
+            </tr>
+            <tr>
+              <th scope="row" class="analysis-row-label">ABot-PhysWorld</th>
+              <td title="WorldTruth 5.97% · RoboTwin-Clean50 0.26%"><span class="sr-only">WorldTruth 5.97% · RoboTwin-Clean50 0.26%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="5.973397823458283" style="--bar-width:85.334255%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.2628120893561104" style="--bar-width:3.754458%"></i></span></span></td>
+              <td title="WorldTruth 1.98% · RoboTwin-Clean50 0.26%"><span class="sr-only">WorldTruth 1.98% · RoboTwin-Clean50 0.26%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="1.9830713422007256" style="--bar-width:49.576784%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.2628120893561104" style="--bar-width:6.570302%"></i></span></span></td>
+              <td title="WorldTruth 0.52% · RoboTwin-Clean50 0.00%"><span class="sr-only">WorldTruth 0.52% · RoboTwin-Clean50 0.00%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="0.5153963747543132" style="--bar-width:10.307927%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.0" style="--bar-width:0.000000%"></i></span></span></td>
+              <td title="WorldTruth 2.36% · RoboTwin-Clean50 0.05%"><span class="sr-only">WorldTruth 2.36% · RoboTwin-Clean50 0.05%</span><span class="analysis-bar-pair"><span class="analysis-bar-track analysis-worldtruth" aria-hidden="true"><i data-value="2.3567972530045265" style="--bar-width:58.919931%"></i></span><span class="analysis-bar-track analysis-clean50" aria-hidden="true"><i data-value="0.052521008403361345" style="--bar-width:1.313025%"></i></span></span></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td></td>
+              <td><span class="analysis-axis"><span>0</span><span>7%</span></span></td>
+              <td><span class="analysis-axis"><span>0</span><span>4%</span></span></td>
+              <td><span class="analysis-axis"><span>0</span><span>5%</span></span></td>
+              <td><span class="analysis-axis"><span>0</span><span>4%</span></span></td>
+            </tr>
+          </tfoot>
+        </table>
+      </figure>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <small>© 2026 WorldMind Team</small>
+  <small class="view-stat">Page views <strong id="page-views" data-goatcounter-site="worldtruth-benchmark">Pending</strong></small>
+  <small>Contact <a href="mailto:tan.wt.lucky@gmail.com">tan.wt.lucky@gmail.com</a></small>
+</footer>
+<a id="back-to-top" href="#top" aria-label="Back to top" title="Back to top" hidden><span aria-hidden="true">↑</span></a>
+</body>
+</html>

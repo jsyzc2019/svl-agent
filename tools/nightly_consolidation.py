@@ -189,14 +189,43 @@ def build_history(records: list) -> dict:
 
 
 def plan_roster_from_history(records: list, *, today: str, policy: str = "IMPORTANCE_WEIGHTED",
-                             max_replay: int = 12) -> dict:
-    """反馈闭环入口：历史台账 → 动态 roster 决策（纯函数，不写盘）。"""
+                             max_replay: int = 12, seed_portraits: list = None) -> dict:
+    """反馈闭环入口：历史台账 → 动态 roster 决策（纯函数，不写盘）。
+
+    seed_portraits（§4S668 冷启动自举）：历史候选为空时，允许传入当夜 live_sweep 真跑
+    得到的 portrait 作为首值种子，打破"首夜无 roster_decision→候选空→名单空→落账仍空"
+    的永久死锁。诚实约束（FCB C1/C4）：
+      - 只接受 real_run=True 且 replay_outcome 受控的 portrait，其余静默丢弃；
+      - 仅补候选空的冷启动，历史非空时忽略（热态行为完全不变、不覆盖历史反馈）；
+      - 不作为机制已确认证据：cold_start_seeded 只标注名单来自当夜种子，饥饿/异常/
+        稳定绿是否真生效仍需多夜 last_seen 差异积累，不自封 GREEN（KB-R07）。
+    """
     from svagent.sleep_consolidation_gate import plan_dynamic_roster
     hist = build_history(records)
-    return plan_dynamic_roster(
-        hist["candidates"], hist["last_seen"],
+    cands = hist["candidates"]
+    seeded = False
+    if not cands and seed_portraits:
+        _OUTCOMES = frozenset({"CLEAN_GREEN", "SCORED", "NO_CLEAN_FIELD", "ERROR", "TIMEOUT"})
+        seen = set()
+        for p in seed_portraits:
+            if not isinstance(p, dict) or p.get("real_run") is not True:
+                continue
+            mod = p.get("module")
+            oc = p.get("replay_outcome")
+            if not isinstance(mod, str) or not mod or mod in seen or oc not in _OUTCOMES:
+                continue
+            seen.add(mod)
+            cands.append({"module": mod, "replay_outcome": oc,
+                          "flag": p.get("flag"), "elapsed_ms": p.get("elapsed_ms")})
+        seeded = bool(cands)
+    rd = plan_dynamic_roster(
+        cands, hist["last_seen"],
         policy=policy, max_replay=max_replay, today=today,
     )
+    rd["candidates_built"] = len(cands)
+    rd["cold_start"] = len(cands) == 0
+    rd["cold_start_seeded"] = seeded
+    return rd
 
 
 def _append_ledger(sweep: dict, sc: dict, *, cover_date: str = None,
@@ -304,12 +333,26 @@ def main(argv=None):
     ledger_path = os.path.join(ROOT, LEDGER_REL)
     roster_decision = None
     roster_plan = None
+    coldstart_seeded = False
     if args.persist or args.catchup:
         ts_now = args.now or __import__("datetime").datetime.now().astimezone().isoformat()
-        rd = plan_roster_from_history(_read_ledger_records(ledger_path),
+        records = _read_ledger_records(ledger_path)
+        rd = plan_roster_from_history(records,
                                       today=ledger_date(ts_now),
                                       policy=args.roster_policy,
                                       max_replay=max(0, args.max))
+        # §4S668 冷启动自举：历史候选空 → 用当夜无名单真跑的真实 portrait 作首值种子，
+        # 打破"名单靠画像排、画像靠名单跑"的循环。不用种子伪造机制确认（FCB C1/C4）。
+        if rd.get("cold_start"):
+            seed_sweep = live_sweep(max_replay=max(0, args.max), roster_plan=None)
+            seed_portraits = [p for p in seed_sweep["portraits"] if p.get("real_run") is True]
+            if seed_portraits:
+                rd = plan_roster_from_history(records,
+                                              today=ledger_date(ts_now),
+                                              policy=args.roster_policy,
+                                              max_replay=max(0, args.max),
+                                              seed_portraits=seed_portraits)
+            coldstart_seeded = rd.get("cold_start_seeded") is True
         roster_plan = [m["module"] for m in rd["roster"]]
         roster_decision = {
             "policy": rd["policy"],
@@ -322,8 +365,14 @@ def main(argv=None):
             "forced_in_roster": rd["forced_in_roster"],
             "n_candidates": rd["n_candidates"],
             "quota_conserved": rd["quota_conserved"],
+            # 冷启动诚实标记（§4S668 / FCB C3）：历史缺失是退化，用当夜种子补救也如实标注；
+            # degraded_signal=explicit 表示退化已显式披露，不静默当作反馈已生效。
+            "cold_start": rd.get("cold_start") is True,
+            "cold_start_seeded": coldstart_seeded,
+            "degraded_signal": "explicit" if coldstart_seeded else "none",
         }
-    sweep = live_sweep(max_replay=max(0, args.max), roster_plan=roster_plan)
+    sweep = live_sweep(max_replay=max(0, args.max), roster_plan=roster_plan,
+                       coldstart_seeded=coldstart_seeded)
 
     if args.json:
         print(json.dumps({"selfcheck": sc, "sweep": sweep}, ensure_ascii=False, indent=2, default=str))
@@ -347,7 +396,9 @@ def main(argv=None):
         print(f"[roster] policy={roster_decision['policy']} mode={sweep['roster_mode']} "
               f"candidates={roster_decision['n_candidates']} selected={len(roster_plan)} "
               f"quota_ok={roster_decision['quota_conserved']} "
-              f"forced={roster_decision['forced_in_roster']}")
+              f"forced={roster_decision['forced_in_roster']} "
+              f"coldstart_seeded={roster_decision['cold_start_seeded']} "
+              f"degraded={roster_decision['degraded_signal']}")
         print(f"[catchup] today={result['today']} window={len(plan['window'])}d "
               f"missing={plan['missing']} appended={result['appended_count']} "
               f"idempotent_hit={result['idempotent_hit']}")
