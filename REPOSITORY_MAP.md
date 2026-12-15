@@ -11,13 +11,13 @@
 | 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
 | 推导进度 | §1–§115 | `commentary.md` 最高节 |
-| 交接账本 | §4S683 | `SESSION_HANDOFF.md` 最高节标记 |
+| 交接账本 | §4S686 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
-| 会拦门禁 check_* | 1540 | `svagent/*.py` AST 扫描 |
+| 会拦门禁 check_* | 1542 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 11352 | `pytest --collect-only` 现场实测 |
-| 测试文件 | 449 | `tests/` + `life_kernel/tests/` |
-| 可执行模块 | 428 | `svagent/*.py`（不含 `__init__.py`） |
+| 现场测试项 | 11412 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 451 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 430 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
 | 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
 | 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |

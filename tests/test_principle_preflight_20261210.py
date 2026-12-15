@@ -93,8 +93,10 @@ def test_schema_counts(report):
     #   §4S671 习得经验环境权限禁锢借鉴(AACG)经 knowledge_cycle --sync --apply 增量入库 426→427，
     #   §4S676 P2 受控回写就绪度只读探针(KRWP,本仓自研)经 knowledge_cycle --build 全量重建入库 427→428，
     #   §4S679 Safari 验证型 LICA 已落地改进声称审计探针(本仓自研)经 knowledge_cycle --build 全量重建入库 428→429，
-    #   现场由 knowledge_index.json 抽取（knowledge_cycle --build 后 429），按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 429
+    #   §4S685 Anthropic WP2026-04 RSI节奏诚实性候选探针(RSI_PACE,本仓自研)经 knowledge_cycle --sync --apply 增量入库 429→430，
+    #   §4S686 Colombo arXiv:2611.23080v2 复杂度夹逼诚实性候选探针(COMBO,本仓自研)经 knowledge_cycle --sync --apply 增量入库 430→431，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 431），按仓库成长惯例更新快照，不放水
+    assert c["probes_checked"] == 431
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]
