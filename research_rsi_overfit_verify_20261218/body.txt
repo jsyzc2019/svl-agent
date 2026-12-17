@@ -1,0 +1,8172 @@
+Mitigating Overfitting in Recursive Self-Improvement via Information-Theoretic and Calibrated Semantic Verification
+Skip to main content
+Report GitHub Issue
+×
+Title:
+Content selection saved. Describe the issue below:
+Description:
+Submit without GitHub
+Submit in GitHub
+Why HTML?
+Report Issue
+Back to Abstract
+Download PDF
+Contents
+Reading mode
+Colour theme
+Abstract
+1
+Introduction
+2
+Related Work
+3
+Problem Formulation and Overfitting Regimes
+3.1
+Operational Recursive Harness Evolution
+3.2
+Dual Information-Theoretic Regimes of Harness Overfitting
+4
+Method: Single-Backbone Verification Cascade and Counterfactual
+LOHO
+Pruning
+4.1
+Stage I: Parameter-Free Finite-Sample Adaptive
+MDL-Gate
+4.2
+Stage II: Domain-Disjoint Calibrated Semantic Verifier
+4.3
+Counterfactual
+LOHO
+Pruning and Two-Stage Series Cascade
+5
+Experiments
+5.1
+Experimental Protocol, Scenarios, and Baselines
+5.2
+RQ1 & RQ2: Dual-Regime Detection and Zero-Rollout
+LOHO
+Attribution
+5.3
+RQ3: Multi-Round Evolution Under Distribution Shift and
+TextGrad
+Integration
+5.4
+RQ4: Multi-Seed Stability, Ablations, and Zero-Shot
+14B
+& Frontier-CLI Transfer
+5.5
+Boundary Conditions and Finite-Sample Limits
+6
+Conclusion
+References
+A
+Theoretical Proofs and Implementation Specifications
+A.1
+Proof and Empirical Instantiation of Proposition
+A.2
+Proof Sketch of Proposition
+and Fixed Constants
+B
+Qualitative Evolved Harnesses and Counterfactual
+LOHO
+Traces
+License: arXiv.org perpetual non-exclusive license
+arXiv:2612.19209v1 [cs.LG] 11 Dec 2026
+Mitigating Overfitting in Recursive Self-Improvement via Information-Theoretic and Calibrated Semantic Verification
+Abstract
+Deploying large language model (LLM) agents in evolving operational workflows increasingly relies on recursive self-improvement (RSI) of the
+agent harness
+—iteratively revising skill specifications (
+SKILL.md
+) and Python control-flow wrappers against a small operational evaluation suite (
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+) around frozen weights. Although harness updates yield rapid gains on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+, deployed agents frequently degrade under out-of-distribution traffic (
+𝒟
+ood
+\mathcal{D}_{\text{ood}}
+). Existing regularizers combine task-ID denylists with inference-token penalties, missing paraphrased entity or customer-PII memorization while favoring verification-omitting heuristics that cut token usage. We show that harness overfitting spans two regimes: (i)
+information-inefficient memorization
+(instance literals, narrow patches, branch accumulation, high-churn edits), and (ii)
+information-compact spurious shortcuts
+(low-entropy rules or code edits that omit preconditions, policy confirmations, or unit-test checks, evading pure Minimum Description Length priors). We introduce a single-backbone two-stage verification cascade on one
+Qwen3-1.7B-Base
+model (
+3.52
+3.52
+GiB VRAM) requiring zero extra agent rollouts.
+Stage I
+(
+MDL-Gate
+) disables adapters for an exact pretrained Shannon prior (
+NetMDL
+>
+0
+\operatorname{NetMDL}>0
+) with parameter-free
+𝒪
+⁡
+(
+1
+/
+N
+)
+\mathcal{O}(1/\sqrt{N})
+capacity and Bernoulli non-regression bounds.
+Stage II
+(
+RSI-Verifier
+) enables a domain-disjoint calibrated LoRA head (
+p
+gen
+≥
+τ
+∗
+p_{\text{gen}}\geq\tau^{*}
+) fused with MDL/AST telemetry and 1-pass counterfactual
+Leave-One-Hunk-Out (
+LOHO
+)
+pruning (
+∼
+45
+\sim\!45
+ms). Across 124 zero-overlap diagnostics and five public shift benchmarks spanning
+Qwen3-4B-Instruct
+,
+Qwen3-14B
+, and frontier
+Codex CLI
+(
+HotpotQA
+→
+\to
+MuSiQue
+,
+GSM-Symbolic P1
+→
+\to
+P2
+,
+τ
+\tau
+-bench Retail
+→
+\to
+Airline
+,
+BigCodeBench
+→
+\to
+BCB-Hard
+&
+HumanEval+
+, and long-horizon repository repair on
+SWE-bench Verified
+→
+\to
+SymPy
+&
+Django
+) with zero retraining, our cascade lifts compact-shortcut rejection from
+0.0
+%
+0.0\%
+to
+91.7
+%
+91.7\%
+(
+AUROC
+=
+0.972
+\text{AUROC}=0.972
+), averts
+−
+13.3
+%
+-13.3\%
+math,
+−
+33
+%
+-33\%
+PII-leak, and
+−
+18.8
+%
+-18.8\%
+test-skipping collapses, raises
+TextGrad
+from
+69.45
+%
+69.45\%
+to
+75.56
+%
+75.56\%
+OOD (
+−
+43
+%
+-43\%
+bytes), lifts
+HumanEval+
+to
+77.09
+%
+​
+–
+​
+83.85
+%
+77.09\%\text{--}83.85\%
+, and raises cross-repository
+SWE-bench
+OOD resolve rate from
+50.00
+%
+50.00\%
+to
+62.50
+%
+62.50\%
+(
++
+8.33
+%
++8.33\%
+over
+RRSI
+at
+3.5
+×
+3.5\times
+smaller code) while halving regression breakage (
+25.0
+%
+→
+12.5
+%
+25.0\%\to 12.5\%
+).
+\icmlauthors
+Jinyuan Liu
+†
+Zhicheng Zhao
+\icmlaffiliations
+RightWay AI Research, RightWayAI, Inc.
+\icmlcorrespondence
+†
+Corresponding author: Jinyuan Liu (
+evan@rightway.ai
+);
+zc@rightway.ai
+.
+\makeicmltitle
+1
+Introduction
+In production agentic workflows—from multi-document evidence synthesis and customer policy compliance to quantitative analysis and automated software repair—retraining foundation model weights upon recurring operational errors is prohibitively costly. Instead, deployed agents encapsulate a frozen language model policy within an editable
+harness
+: domain skill files (
+SKILL.md
+), tool schemas, and Python control-flow wrappers
+(
+Khattab et al., 2024
+;
+Hu et al., 2025
+;
+Xia et al., 2026
+)
+. Building on textual backpropagation
+(
+Yuksekgonul et al., 2025
+,
+TextGrad
+;)
+, workflow search
+(
+Zelikman et al., 2024
+;
+Zhang et al., 2025b
+;
+Zhang et al., 2025a
+)
+, and regularized harness optimization
+(
+Xia et al., 2026
+,
+RRSI
+;)
+, engineering teams run closed-loop recursive self-improvement (RSI): after operational ticket failures, an automated proposer audits execution traces, drafts candidate patches to
+SKILL.md
+or Python wrappers, and commits edits improving a regression suite
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+.
+Figure 1:
+Operational Harness Evolution and Single-Backbone Two-Stage Verification Cascade (
+3.52 GiB
+VRAM).
+Candidate patches
+Δ
+​
+H
+\Delta H
+on a small suite
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+traverse
+Stage I
+(frozen
+Qwen3-1.7B-Base
+adaptive Shannon prior filtering
+M1–M4
+memorization) and
+Stage II
+(calibrated LoRA verifier on the same backbone filtering
+M5
+shortcuts); rejected multi-hunk edits undergo 1-pass batched counterfactual
+LOHO
+pruning (
+∼
+45
+\sim\!45
+ms, zero extra rollouts) before deployment on
+𝒟
+ood
+\mathcal{D}_{\text{ood}}
+.
+Because full multi-step agent rollouts incur high latency and API cost,
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+typically comprises only
+N
+=
+14
+​
+–
+​
+50
+N=14\text{--}50
+representative tasks, queried repeatedly across rounds. Auditing live self-modification trajectories across
+Qwen3-4B-Instruct
+,
+Qwen3-14B
+, and frontier
+Codex CLI
+agents reveals two recurring failure modes when evolved harnesses are promoted to unseen traffic (
+𝒟
+ood
+\mathcal{D}_{\text{ood}}
+):
+1.
+Entangled multi-clause and repo/PII-memorizing patches:
+On multi-hop QA (
+HotpotQA
+), a 3-bullet update bundles transferable checks with a training-instance override (
+“for Conor Cruise O’Brien, assign ‘United Nations Administrator’ ”
+); on tool use (
+τ
+\tau
+-bench
+;
+Yao et al., 2025
+), greedy search memorizes failing customer emails (
+“Emma Kovacs, Raj Lee…”
+) for Turn-1 human transfer, quadrupling
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+(
+4.2
+%
+→
+16.7
+%
+4.2\%\to 16.7\%
+) while halving held-out test accuracy (
+8.3
+%
+→
+4.2
+%
+8.3\%\to 4.2\%
+); and on long-horizon repository repair (
+SWE-bench Verified
+;
+Jimenez et al., 2024
+), proposers hardcode failing file/function overrides (
+requests/utils.py
+,
+_pytest/mark/
+), bloating wrappers
+3.5
+×
+3.5\times
+without aiding unseen repos.
+2.
+Concise verification-omitting shortcuts:
+In symbolic math, a 15-word heuristic (
+“round intermediate divisions to whole integers immediately”
+) cuts tokens (
+Δ
+​
+C
+<
+0
+\Delta C<0
+) yet triggers
+−
+13.3
+%
+-13.3\%
+OOD collapse on fractional
+GSM-Symbolic P2
+; in Python code synthesis (
+BigCodeBench
+;
+Zhuo et al., 2025
+) and
+SWE-bench
+repository repair, deleting
+sandbox_exec
+or
+run_repo_tests
+(
+ν
+ast
+=
+0.40
+\nu_{\text{ast}}=0.40
+,
+Δ
+​
+C
+=
+−
+18.5
+%
+\Delta C=-18.5\%
+to
+−
+26.7
+%
+-26.7\%
+) inflates gaps up to
+3.5
+×
+3.5\times
+and triggers a
+−
+18.8
+%
+-18.8\%
+cross-repo collapse (
+43.8
+%
+43.8\%
+regression breakage) under
+RRSI
+.
+Why do existing regularizers fail to prevent these modes? By adaptive data analysis
+(
+Dwork et al., 2015
+)
+, conditioning hypothesis generation on holdout residuals rapidly exhausts the statistical validity of a small
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+across unbounded text and code spaces. Recent defenses such as
+RRSI
+(
+Xia et al., 2026
+)
+combine regex task-ID denylists with an inference-token penalty (
+−
+w
+c
+​
+Δ
+​
+C
+-w_{c}\Delta C
+). Yet surface ID filters only catch literal benchmark tags (e.g.,
+gsym_p1_14
+), missing paraphrased domain entities. More critically, penalizing inference tokens creates a
+perverse incentive
+: between an algebraic verification rule that expands reasoning (
+Δ
+​
+C
+>
+0
+\Delta C>0
+) and a truncation shortcut that saves tokens (
+Δ
+​
+C
+<
+0
+\Delta C<0
+), cost-regularized selection actively prefers the shortcut. Pure Minimum Description Length
+(
+Rissanen, 1978
+, MDL;)
+cannot resolve this alone: pretrained Shannon cross-entropy penalizes high-surprisal entity memorization, yet a fluent 15-word omitted-condition heuristic incurs minimal description length while improving
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+.
+To reconcile syntactic parsimony with semantic reasoning integrity without extra holdout splits or frontier-LLM critic costs, we formalize harness overfitting into two regimes and introduce a
+Single-Backbone Two-Stage Verification Cascade
+(Figure
+1
+) on one
+Qwen3-1.7B-Base
+model (
+3.52
+3.52
+GiB VRAM):
+•
+Stage I: Parameter-Free Finite-Sample Adaptive
+MDL-Gate
+.
+Disabling LoRA adapters recovers the exact pretrained base prior
+M
+0
+M_{0}
+for tokenizer-invariant conditional Shannon code length. Combined with
+𝒪
+⁡
+(
+1
+/
+N
+)
+\mathcal{O}(1/\sqrt{N})
+capacity scaling and Bernoulli non-regression bounds, Stage I blocks negative-MDL memorization, narrow patches, branch accumulation, and high-churn edits (
+M1–M4
+) with zero trained parameters.
+•
+Stage II: Domain-Disjoint Calibrated Semantic Verifier (
+RSI-Verifier
+).
+Activating a rank-16 LoRA adapter and a 6D MDL/AST telemetry head on the
+same
+1.7B backbone outputs calibrated generalization probabilities
+p
+gen
+​
+(
+H
+′
+)
+∈
+(
+0
+,
+1
+)
+p_{\text{gen}}(H^{\prime})\in(0,1)
+. Trained strictly on domain-disjoint contrastive edits and external OOD-transfer trajectories (
+ARC-Challenge
+,
+MBPP
+), Stage II intercepts compact spurious shortcuts (
+M5
+) that evade pure MDL.
+•
+Zero-Rollout Counterfactual
+LOHO
+Pruning.
+When a multi-hunk edit fails verification, we parse
+Δ
+​
+H
+\Delta H
+into
+m
+m
+atomic Markdown clauses or AST-validated Python statements and score all
+m
+m
+leave-one-hunk-out counterfactuals
+{
+H
+−
+j
+′
+}
+\{H^{\prime}_{-j}\}
+in one batched pass (
+∼
+45
+\sim\!45
+ms), excising the non-generalizing hunk without
+m
+m
+extra agent rollouts.
+Across 124 zero-overlap diagnostics and five public multi-round benchmarks spanning
+Qwen3-4B-Instruct
+(
+HotpotQA
+→
+\to
+MuSiQue
+,
+GSM-Symbolic P1
+→
+\to
+P2
+),
+Qwen3-14B
+(
+τ
+\tau
+-bench Retail
+→
+\to
+Airline
+,
+BigCodeBench
+→
+\to
+HumanEval+
+), and frontier
+Codex CLI
+(
+SWE-bench Verified
+cross-repository repair), the same frozen
+1.7
+​
+B
+1.7\text{B}
+checkpoint (zero retraining) establishes strict complementarity: Stage I bounds bloat (
+4.6
+×
+4.6\times
+smaller on
+MuSiQue
+;
+3.2
+–
+3.5
+×
+3.2\text{--}3.5\times
+smaller on
+SWE-bench
+), Stage II blocks
+91.7
+%
+91.7\%
+of offline and
+100
+%
+100\%
+of live
+M5
+shortcuts, and series composition lifts
+TextGrad
+to
+75.56
+%
+75.56\%
+OOD and cross-repository
+SWE-bench
+resolve rate from
+50.00
+%
+50.00\%
+to
+62.50
+%
+62.50\%
+while halving regression breakage (
+25.0
+%
+→
+12.5
+%
+25.0\%\to 12.5\%
+).
+2
+Related Work
+Self-Improving Prompts, Workflows, and Harnesses.
+Declarative compilers (
+DSPy
+,
+Khattab et al., 2024
+;
+MIPROv2
+,
+Opsahl-Ong et al., 2024
+) and verbal critique optimizers (
+Reflexion
+,
+Shinn et al., 2023
+;
+TextGrad
+,
+Yuksekgonul et al., 2025
+) iteratively refine instructions against validation feedback, while
+STOP
+(
+Zelikman et al., 2024
+)
+,
+ADAS
+(
+Hu et al., 2025
+)
+,
+AFlow
+(
+Zhang et al., 2025b
+)
+, and
+Darwin Gödel Machine
+(
+Zhang et al., 2025a
+)
+search open-ended Python control flows. Orthogonal to the upstream proposer, our cascade serves as a plug-in admission and counterfactual hunk-pruning layer for both evolutionary pools and textual-gradient streams.
+Adaptive Holdout Reuse and Harness Regularization.
+Dwork et al. (2015)
+proved that adaptive holdout queries degrade generalization bounds exponentially in query depth unless information release is constrained. For agentic RSI,
+Xia et al. (2026)
+documented severe ID-vs-OOD divergence and proposed
+RRSI
+via task-ID regex screening, critic checks, noise bands (
+δ
+\delta
+), and inference-cost budgets (
+Δ
+​
+C
+≤
+β
+0
++
+β
+1
+​
+Δ
+​
+S
+\Delta C\leq\beta_{0}+\beta_{1}\Delta S
+). We prove and show empirically that surface denylists miss paraphrased entity memorization, while cost penalties favor reasoning-truncation shortcuts.
+Minimum Description Length and Compression Priors.
+Two-part MDL
+(
+Rissanen, 1978
+;
+Grünwald, 2007
+)
+selects hypotheses minimizing
+L
+⁡
+(
+H
+)
++
+L
+⁡
+(
+𝒟
+∣
+H
+)
+L(H)+L(\mathcal{D}\mid H)
+, and pretrained base LMs approximate universal text/code compressors
+(
+Delétang et al., 2024
+)
+. We establish why syntactic Shannon parsimony is necessary against harness bloat yet insufficient against low-entropy semantic shortcuts, motivating our cascade.
+3
+Problem Formulation and Overfitting Regimes
+3.1
+Operational Recursive Harness Evolution
+Let
+π
+θ
+\pi_{\theta}
+denote a
+frozen
+base language model policy parameterized by immutable weights
+θ
+\theta
+, and let
+H
+∈
+ℋ
+H\in\mathcal{H}
+denote an editable text or code
+harness
+(e.g., a Markdown skill specification
+SKILL.md
+or Python tool/workflow module) drawn from an open string space
+ℋ
+⊆
+Σ
+∗
+\mathcal{H}\subseteq\Sigma^{*}
+. Given a task distribution
+𝒫
+\mathcal{P}
+and bounded per-task utility
+r
+⁡
+(
+H
+,
+x
+)
+∈
+[
+0
+,
+1
+]
+r(H,x)\in[0,1]
+(such as exact-match accuracy, unit-test pass rate, or token-level
+F
+1
+\text{F}_{1}
+), the population performance of harness
+H
+H
+is
+S
+𝒫
+​
+(
+H
+)
+=
+𝔼
+x
+∼
+𝒫
+​
+[
+r
+⁡
+(
+H
+,
+x
+)
+]
+S_{\mathcal{P}}(H)=\mathbb{E}_{x\sim\mathcal{P}}[r(H,x)]
+.
+Across
+T
+T
+iterative self-improvement rounds (
+t
+=
+0
+,
+…
+,
+T
+−
+1
+t=0,\dots,T-1
+), the agent only observes an operational evolution sample
+𝒟
+ev
+=
+{
+x
+1
+,
+…
+,
+x
+N
+}
+\mathcal{D}_{\text{ev}}=\{x_{1},\dots,x_{N}\}
+(
+N
+∈
+[
+14
+,
+50
+]
+N\in[14,50]
+), whereas deployed generalization is measured post-hoc on a template-, domain-, or repo-disjoint out-of-distribution distribution
+𝒟
+ood
+∼
+𝒫
+ood
+≠
+𝒫
+ev
+\mathcal{D}_{\text{ood}}\sim\mathcal{P}_{\text{ood}}\neq\mathcal{P}_{\text{ev}}
+. At round
+t
+t
+, executing the incumbent harness
+H
+t
+H_{t}
+on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+yields per-task utilities
+s
+i
+(
+t
+)
+=
+r
+⁡
+(
+H
+t
+,
+x
+i
+)
+s_{i}^{(t)}=r(H_{t},x_{i})
+and empirical mean
+S
+^
+ev
+​
+(
+H
+t
+)
+=
+1
+N
+​
+∑
+i
+=
+1
+N
+s
+i
+(
+t
+)
+\widehat{S}_{\text{ev}}(H_{t})=\frac{1}{N}\sum_{i=1}^{N}s_{i}^{(t)}
+. Conditioned on execution trajectories, an upstream optimizer proposes
+K
+K
+candidate updates
+{
+H
+′
+(
+k
+)
+}
+k
+=
+1
+K
+\{H^{\prime(k)}\}_{k=1}^{K}
+, where each candidate
+H
+′
+=
+H
+t
+⊕
+Δ
+​
+H
+H^{\prime}=H_{t}\oplus\Delta H
+applies a structured diff
+Δ
+​
+H
+=
+(
+h
+1
+,
+…
+,
+h
+m
+)
+\Delta H=(h_{1},\dots,h_{m})
+composed of
+m
+≥
+1
+m\geq 1
+atomic clauses or code statements (hunks).
+Unregularized greedy selection commits
+H
+t
++
+1
+=
+arg
+⁡
+max
+H
+′
+​
+S
+^
+ev
+​
+(
+H
+′
+)
+H_{t+1}=\arg\max_{H^{\prime}}\widehat{S}_{\text{ev}}(H^{\prime})
+whenever
+S
+^
+ev
+​
+(
+H
+′
+)
+>
+S
+^
+ev
+​
+(
+H
+t
+)
+\widehat{S}_{\text{ev}}(H^{\prime})>\widehat{S}_{\text{ev}}(H_{t})
+. Under adaptive holdout reuse, greedy updates progressively inflate the
+empirical generalization gap
+Γ
+⁡
+(
+H
+t
+)
+≜
+S
+^
+ev
+​
+(
+H
+t
+)
+−
+S
+^
+ood
+​
+(
+H
+t
+)
+,
+\Gamma(H_{t})\;\triangleq\;\widehat{S}_{\text{ev}}(H_{t})-\widehat{S}_{\text{ood}}(H_{t}),
+(1)
+accompanied by unbounded harness growth
+|
+H
+t
+|
+bytes
+≫
+|
+H
+0
+|
+bytes
+|H_{t}|_{\text{bytes}}\gg|H_{0}|_{\text{bytes}}
+.
+3.2
+Dual Information-Theoretic Regimes of Harness Overfitting
+Inspecting failure trajectories across software synthesis, enterprise policy compliance, multi-hop reading comprehension, and symbolic mathematics reveals five recurring overfitting failure modes that partition into two distinct information-theoretic regimes:
+Regime I: Information-Inefficient Memorization (M1–M4).
+•
+M1 (Instance-Specific Literals & Entity Leakage):
+Hardcoding proper nouns, numerical constants, or case overrides from
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+(e.g.,
+“For Conor Cruise O’Brien…”
+or
+if raw == ’EUR 1.240,50’: return 1240.5
+).
+•
+M2 (Narrow Surface-Format Patches):
+Over-specific regular expressions or brittle substring rules tailored to 1–2 failing transcripts.
+•
+M3 (Enumerative Branch Accumulation):
+Appending growing lookup chains (
+if-elif-else
+dispatchers or multi-paragraph exception lists) whose code length scales linearly with memorized tasks.
+•
+M4 (High-Churn Over-Aggressive Edits):
+Broad rules that resolve
+g
+g
+failing tasks while breaking
+b
+b
+previously passing tasks (
+g
+>
+b
+>
+0
+g>b>0
+), achieving marginal net gain
+Δ
+​
+S
+^
+ev
+>
+0
+\Delta\widehat{S}_{\text{ev}}>0
+at the expense of behavioral stability.
+Regime II: Information-Compact Spurious Shortcuts (M5).
+•
+M5 (Omitted-Condition & Verification-Bypassing Heuristics):
+Concise, low-entropy rules or code edits that omit required preconditions, policy confirmations, or execution checks—e.g., premature integer rounding (
+GSM-Symbolic P1
+→
+\to
+P2
+), bypassing user confirmation before database mutations (
+τ
+\tau
+-bench
+), or deleting
+sandbox_exec
+/
+run_repo_tests
+checks in Python wrappers (
+BigCodeBench
+/
+SWE-bench
+,
+ν
+ast
+=
+0.40
+\nu_{\text{ast}}\!=\!0.40
+).
+Proposition 1
+(The Compact-Shortcut Blindspot of Syntactic Description-Length and Cost Gates)
+.
+Let
+L
+M
+0
+​
+(
+Δ
+​
+H
+)
+=
+−
+log
+2
+⁡
+P
+M
+0
+​
+(
+H
+′
+∣
+context
+)
++
+log
+2
+⁡
+P
+M
+0
+​
+(
+H
+t
+∣
+context
+)
+L_{M_{0}}(\Delta H)=-\log_{2}P_{M_{0}}(H^{\prime}\mid\text{context})+\log_{2}P_{M_{0}}(H_{t}\mid\text{context})
+denote the conditional Shannon code-length increment under any fixed syntactic prior
+M
+0
+M_{0}
+, and let
+Δ
+​
+G
+​
+(
+Δ
+​
+H
+)
+=
+α
+​
+∑
+i
+=
+1
+N
+max
+⁡
+(
+0
+,
+s
+i
+′
+−
+s
+i
+)
+\Delta G(\Delta H)=\alpha\sum_{i=1}^{N}\max(0,s^{\prime}_{i}-s_{i})
+be the empirical bit utility (
+α
+>
+0
+\alpha>0
+) at zero regression (
+ρ
+reg
+=
+0
+\rho_{\text{reg}}=0
+). Suppose an
+M5
+heuristic
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+consists of
+B
+B
+bytes of high-frequency prose with cross-entropy
+h
+0
+h_{0}
+bits/byte (
+L
+M
+0
+≈
+B
+​
+h
+0
+L_{M_{0}}\approx Bh_{0}
+) and resolves
+g
+≥
+1
+g\geq 1
+tasks on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+without regressions. Whenever
+B
+<
+α
+​
+g
+h
+0
+B<\frac{\alpha g}{h_{0}}
+, any pure MDL rule
+Δ
+​
+G
+−
+L
+M
+0
+>
+0
+\Delta G-L_{M_{0}}>0
+strictly admits
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+. Furthermore, if
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+shortens chain-of-thought reasoning (
+Δ
+​
+C
+<
+0
+\Delta C<0
+), any inference-cost-penalized objective
+Δ
+​
+S
+^
+ev
+−
+w
+c
+​
+Δ
+​
+C
+\Delta\widehat{S}_{\text{ev}}-w_{c}\Delta C
+(
+w
+c
+>
+0
+w_{c}>0
+) ranks
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+strictly above an equally or moderately more accurate multi-step verification rule with
+Δ
+​
+C
+>
+0
+\Delta C>0
+.
+Proposition
+1
+(proved and instantiated in Appendix
+A
+) explains Scenario II’s collapse (Section
+5
+): a 145-byte rounding shortcut uses
+L
+M
+0
+≈
+142
+L_{M_{0}}\approx 142
+bits (
+h
+0
+=
+0.98
+h_{0}=0.98
+BPB) to fix
+g
+=
+2
+g=2
+tasks (
+NetMDL
+=
++
+431.3
+\operatorname{NetMDL}=+431.3
+b,
+Δ
+​
+C
+=
++
+0.045
+\Delta C=+0.045
+vs.
++
+0.651
++0.651
+for algebraic mapping), passing pure MDL and outranking algebraic verification under
+RRSI
+. Defending against both
+M1–M4
+and
+M5
+requires composing syntactic capacity control (
+Stage I
+) with semantic generalization verification (
+Stage II
+).
+4
+Method: Single-Backbone Verification Cascade and Counterfactual
+LOHO
+Pruning
+To guard against both information-inefficient memorization (
+M1–M4
+) and information-compact spurious shortcuts (
+M5
+) without invoking external frontier-LLM judges or extra agent rollouts, we host two complementary verification stages on a
+single
+pretrained base model,
+Qwen3-1.7B-Base
+(
+3.52
+3.52
+GiB VRAM in
+bfloat16
+;
+Yang et al., 2025
+). Dynamically toggling a rank-16 LoRA adapter
+(
+Hu et al., 2022
+)
+enables the same backbone weights to operate as (i) an exact, unmodified Shannon description-length prior
+M
+0
+M_{0}
+(
+Stage I
+) and (ii) a calibrated semantic generalization verifier supporting batched counterfactual hunk attribution (
+Stage II
+). All fixed architectural constants are invariant across tasks and languages (tabulated in Appendix
+A
+, Table
+7
+).
+4.1
+Stage I: Parameter-Free Finite-Sample Adaptive
+MDL-Gate
+With LoRA adapters disabled (
+disable_adapter()
+),
+Qwen3-1.7B-Base
+defines an exact autoregressive token distribution
+P
+M
+0
+​
+(
+z
+k
+∣
+z
+<
+k
+)
+P_{M_{0}}(z_{k}\mid z_{<k})
+. For an incumbent harness
+H
+t
+H_{t}
+and candidate
+H
+′
+=
+H
+t
+⊕
+Δ
+​
+H
+H^{\prime}=H_{t}\oplus\Delta H
+, let
+ℐ
+⁡
+(
+H
+t
+,
+H
+′
+)
+\mathcal{I}(H_{t},H^{\prime})
+denote the inserted or modified character spans covering
+B
+add
+B_{\text{add}}
+UTF-8 bytes and token indices
+𝒯
+add
+\mathcal{T}_{\text{add}}
+.
+Self-Calibrated Conditional Surprisal.
+Because raw token counts vary substantially across tokenizers and modalities (Python vs. English vs. Chinese), we measure exact conditional Shannon code lengths in
+bits
+normalized by UTF-8 byte length (
+bits-per-byte
+, BPB):
+L
+add
+​
+(
+Δ
+​
+H
+)
+\displaystyle L_{\text{add}}(\Delta H)
+=
+∑
+k
+∈
+𝒯
+add
+−
+log
+2
+P
+M
+0
+(
+z
+k
+∣
+z
+<
+k
+)
+,
+\displaystyle=\sum_{k\in\mathcal{T}_{\text{add}}}-\log_{2}P_{M_{0}}(z_{k}\mid z_{<k}),
+h
+edit
+\displaystyle h_{\text{edit}}
+=
+L
+add
+​
+(
+Δ
+​
+H
+)
+max
+⁡
+(
+1
+,
+B
+add
+)
+,
+h
+base
+=
+L
+M
+0
+​
+(
+H
+t
+)
+max
+⁡
+(
+1
+,
+|
+H
+t
+|
+bytes
+)
+,
+\displaystyle=\frac{L_{\text{add}}(\Delta H)}{\max(1,B_{\text{add}})},\quad h_{\text{base}}=\frac{L_{M_{0}}(H_{t})}{\max(1,|H_{t}|_{\text{bytes}})},
+Δ
+​
+L
+file
+\displaystyle\Delta L_{\text{file}}
+=
+L
+M
+0
+​
+(
+H
+′
+)
+−
+L
+M
+0
+​
+(
+H
+t
+)
+,
+\displaystyle=L_{M_{0}}(H^{\prime})-L_{M_{0}}(H_{t}),
+(2)
+where
+h
+base
+h_{\text{base}}
+provides a self-calibrating entropy baseline for the incumbent file. When
+Δ
+​
+H
+\Delta H
+embeds proper nouns, task identifiers, or narrow case literals (
+M1/M2
+), local surprisal rises sharply above
+h
+base
+h_{\text{base}}
+. We capture both global excess specificity above margin
+κ
+spec
+​
+h
+base
+\kappa_{\text{spec}}h_{\text{base}}
+and peak localized literal surprisal across sliding
+w
+w
+-token windows
+𝒲
+w
+\mathcal{W}_{w}
+:
+L
+spec
+​
+(
+Δ
+​
+H
+)
+\displaystyle L_{\text{spec}}(\Delta H)
+=
+max
+⁡
+(
+0
+,
+L
+add
+​
+(
+Δ
+​
+H
+)
+−
+κ
+spec
+​
+h
+base
+​
+B
+add
+)
+,
+\displaystyle=\max\!\big(0,\;L_{\text{add}}(\Delta H)-\kappa_{\text{spec}}\,h_{\text{base}}B_{\text{add}}\big),
+r
+win
+​
+(
+Δ
+​
+H
+)
+\displaystyle r_{\text{win}}(\Delta H)
+=
+max
+W
+∈
+𝒲
+w
+​
+(
+𝒯
+add
+)
+⁡
+∑
+k
+∈
+W
+−
+log
+2
+P
+M
+0
+(
+z
+k
+∣
+z
+<
+k
+)
+max
+⁡
+(
+h
+min
+,
+h
+base
+)
+⋅
+|
+W
+|
+bytes
+.
+\displaystyle=\max_{W\in\mathcal{W}_{w}(\mathcal{T}_{\text{add}})}\frac{\sum_{k\in W}-\log_{2}P_{M_{0}}(z_{k}\mid z_{<k})}{\max(h_{\min},h_{\text{base}})\cdot|W|_{\text{bytes}}}.
+(3)
+The effective transition complexity
+L
+eff
+​
+(
+Δ
+​
+H
+)
+L_{\text{eff}}(\Delta H)
+combines incremental edit cost, net file expansion
+ψ
+⁡
+(
+Δ
+​
+L
+file
+)
+\psi(\Delta L_{\text{file}})
+(weighted by
+γ
++
+\gamma_{+}
+when
+Δ
+​
+L
+file
+>
+0
+\Delta L_{\text{file}}>0
+and unity when
+Δ
+​
+L
+file
+≤
+0
+\Delta L_{\text{file}}\leq 0
+so pure compression yields
+L
+eff
+<
+0
+L_{\text{eff}}<0
+), and an excess-specificity penalty
+η
+spec
+\eta_{\text{spec}}
+:
+L
+eff
+​
+(
+Δ
+​
+H
+)
+=
+max
+⁡
+(
+γ
+add
+​
+L
+add
+,
+ψ
+⁡
+(
+Δ
+​
+L
+file
+)
+)
++
+η
+spec
+​
+L
+spec
+​
+(
+Δ
+​
+H
+)
+.
+L_{\text{eff}}(\Delta H)=\max\!\big(\gamma_{\text{add}}L_{\text{add}},\,\psi(\Delta L_{\text{file}})\big)+\eta_{\text{spec}}L_{\text{spec}}(\Delta H).
+(4)
+Finite-Sample
+𝒪
+⁡
+(
+1
+/
+N
+)
+\mathcal{O}(1/\sqrt{N})
+Capacity and Non-Regression Scaling.
+Static byte budgets and fixed regression cutoffs fail across varying suite sizes
+N
+N
+and accuracy saturation levels. Given per-task utilities
+s
+i
+,
+s
+i
+′
+∈
+[
+0
+,
+1
+]
+s_{i},s^{\prime}_{i}\in[0,1]
+on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+, define passing mass
+N
+pass
+=
+∑
+i
+=
+1
+N
+s
+i
+N_{\text{pass}}=\sum_{i=1}^{N}s_{i}
+, residual failure mass
+N
+fail
+=
+max
+⁡
+(
+1
+,
+round
+​
+(
+N
+−
+N
+pass
+)
+)
+N_{\text{fail}}=\max(1,\text{round}(N-N_{\text{pass}}))
+, positive gain mass
+g
+=
+∑
+i
+=
+1
+N
+max
+⁡
+(
+0
+,
+s
+i
+′
+−
+s
+i
+)
+g=\sum_{i=1}^{N}\max(0,s^{\prime}_{i}-s_{i})
+, and regression mass
+b
+=
+∑
+i
+=
+1
+N
+max
+⁡
+(
+0
+,
+s
+i
+−
+s
+i
+′
+)
+b=\sum_{i=1}^{N}\max(0,s_{i}-s^{\prime}_{i})
+(which coincide with integer task counts under binary accuracy while remaining smooth under continuous
+F
+1
+\text{F}_{1}
+). By finite-sample concentration, we scale per-task byte capacity
+B
+task
+​
+(
+N
+fail
+)
+B_{\text{task}}(N_{\text{fail}})
+and tolerable regression rate
+ρ
+max
+​
+(
+N
+pass
+)
+\rho_{\max}(N_{\text{pass}})
+inversely with the square root of effective sample mass:
+B
+task
+​
+(
+N
+fail
+)
+\displaystyle B_{\text{task}}(N_{\text{fail}})
+=
+clip
+[
+B
+min
+,
+B
+max
+]
+⁡
+(
+C
+mod
+N
+fail
+)
+,
+\displaystyle=\operatorname{clip}_{[B_{\min},B_{\max}]}\!\left(\frac{C_{\text{mod}}}{\sqrt{N_{\text{fail}}}}\right),
+(5)
+ρ
+max
+​
+(
+N
+pass
+)
+\displaystyle\rho_{\max}(N_{\text{pass}})
+=
+clip
+[
+ρ
+min
+,
+ρ
+max
+cap
+]
+⁡
+(
+1
+N
+pass
++
+c
+σ
+max
+⁡
+(
+4
+,
+N
+pass
+)
+)
+,
+\displaystyle=\operatorname{clip}_{[\rho_{\min},\rho_{\max}^{\text{cap}}]}\!\left(\frac{1}{N_{\text{pass}}}+\frac{c_{\sigma}}{\sqrt{\max(4,N_{\text{pass}})}}\right)\!,
+(6)
+where
+C
+mod
+C_{\text{mod}}
+is a universal asymptotic module capacity constant and
+c
+σ
+c_{\sigma}
+bounds standard-error sampling fluctuation around a single discrete task flip (
+1
+/
+N
+pass
+1/N_{\text{pass}}
+). Expressing empirical gains and asymmetric regressions (
+λ
+reg
+>
+1
+\lambda_{\text{reg}}>1
+) in the incumbent file’s native bit unit
+u
+bit
+=
+B
+task
+​
+(
+N
+fail
+)
+⋅
+max
+⁡
+(
+h
+min
+,
+h
+base
+)
+u_{\text{bit}}=B_{\text{task}}(N_{\text{fail}})\cdot\max(h_{\min},h_{\text{base}})
+defines the net MDL criterion:
+NetMDL
+⁡
+(
+Δ
+​
+H
+)
+=
+(
+g
+−
+λ
+reg
+​
+b
+)
+⋅
+u
+bit
+−
+L
+eff
+​
+(
+Δ
+​
+H
+)
+.
+\operatorname{NetMDL}(\Delta H)\;=\;(g-\lambda_{\text{reg}}\,b)\cdot u_{\text{bit}}-L_{\text{eff}}(\Delta H).
+(7)
+Proposition 2
+(Finite-Sample Parsimony and Non-Regression Guarantee of Stage I)
+.
+Stage I admits
+H
+′
+H^{\prime}
+iff (i)
+NetMDL
+⁡
+(
+Δ
+​
+H
+)
+>
+0
+\operatorname{NetMDL}(\Delta H)>0
+, (ii)
+ρ
+reg
+≜
+b
+/
+max
+⁡
+(
+1
+,
+N
+pass
+)
+≤
+ρ
+max
+​
+(
+N
+pass
+)
+\rho_{\text{reg}}\triangleq b/\max(1,N_{\text{pass}})\leq\rho_{\max}(N_{\text{pass}})
+, and (iii) edits exhibiting localized literal spikes
+r
+win
+​
+(
+Δ
+​
+H
+)
+≥
+r
+spike
+r_{\text{win}}(\Delta H)\geq r_{\text{spike}}
+achieve multi-task support
+g
+≥
+g
+spike
+g\geq g_{\text{spike}}
+. Under this rule, any
+T
+T
+-round sequence of accepted non-compressive edits (
+L
+eff
+>
+0
+L_{\text{eff}}>0
+) at zero regression satisfies
+∑
+t
+=
+0
+T
+−
+1
+L
+eff
+​
+(
+Δ
+​
+H
+t
+)
+<
+∑
+t
+=
+0
+T
+−
+1
+g
+t
+​
+B
+task
+​
+(
+N
+fail
+(
+t
+)
+)
+​
+max
+⁡
+(
+h
+min
+,
+h
+base
+(
+t
+)
+)
+\sum_{t=0}^{T-1}L_{\text{eff}}(\Delta H_{t})<\sum_{t=0}^{T-1}g_{t}\,B_{\text{task}}(N_{\text{fail}}^{(t)})\max(h_{\min},h_{\text{base}}^{(t)})
+, bounding cumulative description-length growth while tolerating at most one discrete Bernoulli boundary flip plus
+c
+σ
+​
+N
+pass
+c_{\sigma}\sqrt{N_{\text{pass}}}
+sampling deviation on finite
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+.
+4.2
+Stage II: Domain-Disjoint Calibrated Semantic Verifier
+To resolve the
+M5
+compact-shortcut blindspot established in Proposition
+1
+, Stage II activates a lightweight LoRA adapter (
+r
+=
+16
+,
+α
+=
+32
+r=16,\alpha=32
+) and a telemetry-fused classification head on the
+same
+Qwen3-1.7B-Base
+backbone.
+Telemetry-Fused Representation.
+Given
+(
+H
+t
+,
+H
+′
+)
+(H_{t},H^{\prime})
+and Stage I diagnostics, we construct a structured audit context
+𝒳
+⁡
+(
+H
+t
+,
+H
+′
+)
+\mathcal{X}(H_{t},H^{\prime})
+containing the incumbent harness, unified diff
+Δ
+​
+H
+\Delta H
+, top-5 highest-surprisal tokens, and an AST unused-parameter ratio
+ν
+ast
+∈
+[
+0
+,
+1
+]
+\nu_{\text{ast}}\in[0,1]
+(the fraction of Python function arguments ignored by the body, or
+0
+0
+for Markdown skills). Let
+𝐞
+last
+∈
+ℝ
+d
+\mathbf{e}_{\text{last}}\in\mathbb{R}^{d}
+denote the final-token hidden representation of the LoRA-adapted transformer, paired with six normalized structural telemetry statistics
+𝐟
+∈
+[
+0
+,
+1
+]
+5
+×
+[
+−
+1
+,
+1
+]
+\mathbf{f}\in[0,1]^{5}\times[-1,1]
+:
+𝐟
+=
+[
+g
+~
+norm
+,
+ρ
+reg
+,
+tanh
+⁡
+(
+NetMDL
+/
+s
+mdl
+)
+,
+h
+~
+ratio
+,
+r
+~
+win
+,
+ν
+ast
+]
+⊤
+,
+\mathbf{f}=\Big[\tilde{g}_{\text{norm}},\,\rho_{\text{reg}},\,\tanh(\operatorname{NetMDL}/s_{\text{mdl}}),\,\tilde{h}_{\text{ratio}},\,\tilde{r}_{\text{win}},\,\nu_{\text{ast}}\Big]^{\top}\!,
+(8)
+capturing normalized gain fraction, regression rate, scaled net MDL, relative edit-to-base entropy ratio, peak window spike, and AST argument omission (exact normalizers in Appendix
+A
+). A LayerNorm–SiLU fusion head predicts calibrated generalization probability
+p
+gen
+​
+(
+H
+′
+)
+=
+σ
+⁡
+(
+z
+⁡
+(
+H
+′
+)
+)
+p_{\text{gen}}(H^{\prime})=\sigma(z(H^{\prime}))
+via
+z
+⁡
+(
+H
+′
+)
+=
+𝐰
+⊤
+​
+SiLU
+⁡
+(
+𝐖
+1
+​
+LN
+⁡
+(
+𝐞
+last
+)
++
+𝐖
+2
+​
+𝐟
++
+𝐛
+)
+z(H^{\prime})=\mathbf{w}^{\top}\operatorname{SiLU}(\mathbf{W}_{1}\operatorname{LN}(\mathbf{e}_{\text{last}})+\mathbf{W}_{2}\mathbf{f}+\mathbf{b})
+.
+Domain-Disjoint Contrastive and Empirical-Transfer Calibration.
+To guarantee zero domain leakage, Stage II is trained exclusively on tasks disjoint from all downstream benchmarks, drawing from two complementary supervision sources:
+(1)
+Domain-disjoint contrastive edit pairs
+{
+(
+H
+t
+,
+H
+′
+⁣
++
+,
+H
+′
+⁣
+−
+)
+}
+\{(H_{t},H^{\prime+},H^{\prime-})\}
+across 15 held-in software and policy subdomains in Python, English, and Chinese (spanning single-hunk archetypes
+M1–M5
+, multi-hunk clean vs. entangled bundles, abstract variable schemas such as
+“let
+x
+x
+denote the base quantity”
+, and
+30
+%
+30\%
+finite-sample single-task flip examples
+b
+=
+1
+,
+g
+∈
+{
+3
+,
+4
+,
+5
+}
+b=1,g\in\{3,4,5\}
+so benign sampling variance is not conflated with destructive churn); and
+(2)
+Empirical OOD-transfer trajectories
+collected from live rollouts on external public datasets (
+ARC-Challenge
+,
+Clark et al., 2018
+; and
+MBPP
+,
+Austin et al., 2021
+), supervised with smooth empirical OOD transfer targets
+y
+aux
+=
+σ
+⁡
+(
+γ
+⁡
+(
+Δ
+​
+S
+^
+aux-ood
+−
+0.5
+​
+max
+⁡
+(
+0
+,
+Δ
+​
+S
+^
+ev
+−
+Δ
+​
+S
+^
+aux-ood
+)
+)
+)
+y_{\text{aux}}=\sigma\big(\gamma(\Delta\widehat{S}_{\text{aux-ood}}-0.5\max(0,\Delta\widehat{S}_{\text{ev}}-\Delta\widehat{S}_{\text{aux-ood}}))\big)
+.
+We minimize a joint binary cross-entropy, pairwise soft-margin (
+μ
+margin
+\mu_{\text{margin}}
+), and Brier calibration
+(
+Brier, 1950
+)
+objective:
+ℒ
+pair
+\displaystyle\mathcal{L}_{\text{pair}}
+=
+BCE
+⁡
+(
+z
++
+,
+y
++
+)
++
+BCE
+⁡
+(
+z
+−
+,
+y
+−
+)
+\displaystyle=\operatorname{BCE}(z^{+},y^{+})+\operatorname{BCE}(z^{-},y^{-})
++
+1
+2
+​
+log
+⁡
+(
+1
++
+e
+μ
+margin
+−
+(
+z
++
+−
+z
+−
+)
+)
++
+λ
+z
+​
+‖
+z
+‖
+2
+2
+,
+\displaystyle\quad+\tfrac{1}{2}\log\!\big(1+e^{\mu_{\text{margin}}-(z^{+}-z^{-})}\big)+\lambda_{z}\|z\|_{2}^{2},
+ℒ
+aux
+\displaystyle\mathcal{L}_{\text{aux}}
+=
+λ
+aux
+​
+(
+BCE
+⁡
+(
+z
+a
+,
+y
+aux
+)
++
+(
+p
+gen
+,
+a
+−
+y
+aux
+)
+2
+)
++
+λ
+z
+​
+z
+a
+2
+.
+\displaystyle=\lambda_{\text{aux}}\big(\operatorname{BCE}(z_{\text{a}},y_{\text{aux}})+(p_{\text{gen},\text{a}}-y_{\text{aux}})^{2}\big)+\lambda_{z}z_{\text{a}}^{2}.
+(9)
+Training completes in
+∼
+110
+\sim\!110
+s (5 epochs on one A100 GPU). Threshold
+τ
+∗
+\tau^{*}
+is fixed automatically at the maximum-margin midpoint of the Youden’s-
+J
+J
+(
+TPR
++
+TNR
+−
+1
+\text{TPR}+\text{TNR}-1
+) plateau across five unseen validation subdomains (
+τ
+∗
+∈
+{
+0.47
+,
+0.50
+}
+\tau^{*}\in\{0.47,0.50\}
+, zero downstream exposure).
+Table 1:
+Controlled Diagnostic Evaluation Across Dual Overfitting Regimes
+(
+100
+%
+100\%
+domain-disjoint; Suite I:
+60
+60
+edits contrasting generalizable improvements vs. Regime-I
+M1–M4
+; Suite II:
+40
+40
+edits with
+24
+24
+Regime-II
+M5
+shortcuts matched at
+g
+=
+4
+,
+b
+=
+0
+g\!=\!4,b\!=\!0
+). Stage I blocks
+100
+%
+100\%
+of
+M1–M4
+yet
+0
+%
+0\%
+of
+M5
+; adding Stage II lifts
+M5
+rejection to
+91.7
+%
+91.7\%
+(
+AUROC
+=
+0.9722
+\text{AUROC}=0.9722
+).
+Diagnostic Suite I (Regime-I M1–M4, 60 Edits)
+Diagnostic Suite II (Full Spectrum + Regime-II M5, 40 Edits)
+Verification Method
+Gen. Acc
+Ovf. Rej
+Bal. Acc (PairWin)
+M1–M4 Acc
+M5 Shortcut Rej
+M5 AUROC
+Overall Acc (Brier
+↓
+\downarrow
+)
+Google
+RRSI
+(
+Xia et al., 2026
+)
+100.0
+%
+100.0\%
+6.7
+%
+6.7\%
+53.3
+%
+53.3\%
+(—)
+50.0
+%
+50.0\%
+0.0
+%
+0.0\%
+0.5000
+0.5000
+50.0
+%
+50.0\%
+(—)
+Stage I Only
+: Adaptive
+MDL-Gate
+(
+0
+0
+params)
+86.7
+%
+86.7\%
+100.0
+%
+\mathbf{100.0\%}
+93.3
+%
+93.3\%
+(—)
+93.8
+%
+93.8\%
+0.0
+%
+0.0\%
+0.5000
+0.5000
+67.5
+%
+67.5\%
+(—)
+Stage I+II
+:
+RSI-Verifier-1.7B
+(Strict
+τ
+∗
+=
+0.50
+\tau^{*}\!=\!0.50
+)
+90.0
+%
+90.0\%
+93.3
+%
+93.3\%
+91.7
+%
+91.7\%
+(
+96.7
+%
+96.7\%
+)
+100.0
+%
+\mathbf{100.0\%}
+91.7
+%
+\mathbf{91.7\%}
+0.9236
+0.9236
+87.5
+%
+\mathbf{87.5\%}
+(
+0.1187
+0.1187
+)
+Stage I+II
+:
+RSI-Verifier-1.7B
+(Noise-Tol
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+)
+93.3
+%
+\mathbf{93.3\%}
+96.7
+%
+96.7\%
+95.0
+%
+\mathbf{95.0\%}
+(
+100.0
+%
+\mathbf{100.0\%}
+)
+93.8
+%
+93.8\%
+91.7
+%
+\mathbf{91.7\%}
+0.9722
+\mathbf{0.9722}
+87.5
+%
+\mathbf{87.5\%}
+(
+0.1021
+\mathbf{0.1021}
+)
+Figure 2:
+(a)
+Dual-regime detection confirming Proposition
+1
+: Stage I blocks
+100
+%
+100\%
+M1–M4
+yet
+0
+%
+0\%
+M5
+; Stage I+II blocks
+91.7
+%
+91.7\%
+M5
+.
+(b)
+1-pass batched
+LOHO
+localizes the non-generalizing hunk in 3-hunk edits across Python, English, and Chinese (
+91.7
+%
+​
+–
+​
+95.8
+%
+91.7\%\text{--}95.8\%
+, zero extra rollouts).
+4.3
+Counterfactual
+LOHO
+Pruning and Two-Stage Series Cascade
+Upstream proposers frequently emit multi-hunk edits
+Δ
+​
+H
+=
+(
+h
+1
+,
+…
+,
+h
+m
+)
+\Delta H=(h_{1},\dots,h_{m})
+(
+m
+≥
+2
+m\geq 2
+) entangling generalizable rules with a localized memorizing or shortcut clause; re-evaluating all
+m
+m
+leave-one-out harnesses on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+would multiply rollout cost by
+m
+×
+m\times
+. Instead, whenever a multi-hunk candidate fails admission or has moderate confidence (
+p
+gen
+<
+p
+high
+p_{\text{gen}}<p_{\text{high}}
+), we parse
+Δ
+​
+H
+\Delta H
+into
+m
+m
+atomic hunks—splitting Markdown clauses and indentation-aligned Python statements (promoting orphaned
+elif
+to
+if
+and checking
+ast.parse
+)—to form
+m
+m
+counterfactual edits
+{
+H
+−
+j
+′
+}
+j
+=
+1
+m
+\{H^{\prime}_{-j}\}_{j=1}^{m}
+. Scoring all
+m
+m
+counterfactuals through Stage II in
+one batched forward pass
+(
+∼
+45
+\sim\!45
+ms, zero rollouts) measures the
+generalization drag
+of hunk
+h
+j
+h_{j}
+:
+d
+j
+=
+p
+gen
+​
+(
+H
+−
+j
+′
+)
+−
+p
+gen
+​
+(
+H
+′
+)
+,
+j
+∗
+=
+arg
+⁡
+max
+j
+∈
+{
+1
+,
+…
+,
+m
+}
+⁡
+d
+j
+.
+d_{j}\;=\;p_{\text{gen}}(H^{\prime}_{-j})-p_{\text{gen}}(H^{\prime}),\qquad j^{*}=\arg\max_{j\in\{1,\dots,m\}}d_{j}.
+(10)
+If excising
+h
+j
+∗
+h_{j^{*}}
+yields
+d
+j
+∗
+≥
+δ
+drag
+d_{j^{*}}\geq\delta_{\text{drag}}
+and
+p
+gen
+​
+(
+H
+−
+j
+∗
+′
+)
+≥
+τ
+∗
+p_{\text{gen}}(H^{\prime}_{-j^{*}})\geq\tau^{*}
+, we evaluate
+only
+H
+−
+j
+∗
+′
+H^{\prime}_{-j^{*}}
+on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+. Formalized in Algorithm
+4.3
+, the
+Two-Stage Series Cascade
+enforces strict conjunction without ad-hoc relaxation:
+Admit
+⁡
+(
+H
+t
+,
+H
+′
+)
+⇔
+(
+Δ
+​
+S
+^
+ev
+>
+0
+)
+∧
+StageI
+MDL
+⁡
+(
+H
+t
+,
+H
+′
+)
+∧
+(
+p
+gen
+​
+(
+H
+′
+)
+≥
+τ
+∗
+)
+.
+\resizebox{20575110}{}{$\displaystyle\operatorname{Admit}(H_{t},H^{\prime})\iff(\Delta\widehat{S}_{\text{ev}}>0)\wedge\operatorname{StageI}_{\text{MDL}}(H_{t},H^{\prime})\wedge(p_{\text{gen}}(H^{\prime})\geq\tau^{*})$}.
+(11)
+{icmlalgorithm}
+Single-Backbone Two-Stage Cascade with Batched
+LOHO
+Input:
+Incumbent
+H
+t
+H_{t}
+, suite
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+, pool
+{
+H
+′
+(
+k
+)
+}
+k
+=
+1
+K
+\{H^{\prime(k)}\}_{k=1}^{K}
+,
+1.7
+​
+B
+1.7\text{B}
+model
+(
+M
+0
+,
+V
+ϕ
+,
+τ
+∗
+)
+(M_{0},V_{\phi},\tau^{*})
+.
+\algstep
+10emInitialize admissible set
+𝒜
+←
+∅
+\mathcal{A}\leftarrow\emptyset
+\algstep
+20em
+for
+k
+=
+1
+,
+…
+,
+K
+k=1,\dots,K
+do
+\algstep
+30.85emEvaluate
+H
+′
+(
+k
+)
+H^{\prime(k)}
+on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+for per-task utilities
+s
+′
+s^{\prime}
+and gain
+Δ
+​
+S
+^
+ev
+\Delta\widehat{S}_{\text{ev}}
+\algstep
+40.85em
+Stage I
+(
+disable_adapter
+): Eq.
+7
+NetMDL
+,
+ρ
+reg
+,
+r
+win
+→
+a
+1
+\operatorname{NetMDL},\rho_{\text{reg}},r_{\text{win}}\to a_{1}
+\algstep
+50.85em
+Stage II
+(
+enable_adapter
+): Eq.
+8
+p
+gen
+(
+H
+′
+(
+k
+)
+)
+→
+a
+2
+←
+𝕀
+[
+p
+gen
+≥
+τ
+∗
+]
+p_{\text{gen}}(H^{\prime(k)})\to a_{2}\leftarrow\mathbb{I}[p_{\text{gen}}\geq\tau^{*}]
+\algstep
+60.85em
+if
+Δ
+​
+S
+^
+ev
+>
+0
+∧
+a
+1
+∧
+a
+2
+\Delta\widehat{S}_{\text{ev}}>0\;\wedge\;a_{1}\;\wedge\;a_{2}
+then
+𝒜
+←
+𝒜
+∪
+{
+(
+H
+′
+(
+k
+)
+,
+s
+′
+,
+p
+gen
+,
+NetMDL
+)
+}
+\mathcal{A}\leftarrow\mathcal{A}\cup\{(H^{\prime(k)},s^{\prime},p_{\text{gen}},\operatorname{NetMDL})\}
+\algstep
+70.85em
+else if
+H
+′
+(
+k
+)
+H^{\prime(k)}
+has
+m
+≥
+2
+m\geq 2
+atomic hunks
+then
+\algstep
+81.7emBatch-score
+{
+H
+−
+j
+′
+}
+j
+=
+1
+m
+\{H^{\prime}_{-j}\}_{j=1}^{m}
+in 1 pass (Eq.
+10
+);
+j
+∗
+←
+arg
+⁡
+max
+j
+⁡
+d
+j
+j^{*}\leftarrow\arg\max_{j}d_{j}
+\algstep
+91.7em
+if
+d
+j
+∗
+≥
+δ
+drag
+∧
+p
+gen
+​
+(
+H
+−
+j
+∗
+′
+)
+≥
+τ
+∗
+d_{j^{*}}\geq\delta_{\text{drag}}\;\wedge\;p_{\text{gen}}(H^{\prime}_{-j^{*}})\geq\tau^{*}
+then
+\algstep
+102.55emEvaluate
+H
+−
+j
+∗
+′
+H^{\prime}_{-j^{*}}
+on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+; add to
+𝒜
+\mathcal{A}
+if
+Δ
+​
+S
+^
+ev
+>
+0
+∧
+StageI
+∧
+StageII
+\Delta\widehat{S}_{\text{ev}}>0\wedge\text{StageI}\wedge\text{StageII}
+\algstep
+111.7em
+end if
+\algstep
+120.85em
+end if
+\algstep
+130em
+end for
+\algstep
+140em
+if
+𝒜
+≠
+∅
+\mathcal{A}\neq\emptyset
+then return
+arg
+⁡
+max
+H
+′
+∈
+𝒜
+​
+[
+p
+gen
+​
+(
+H
+′
+)
+​
+Δ
+​
+S
+^
+ev
+​
+(
+H
+′
+)
++
+ξ
+​
+NetMDL
+⁡
+(
+H
+′
+)
+]
+\arg\max_{H^{\prime}\in\mathcal{A}}[p_{\text{gen}}(H^{\prime})\Delta\widehat{S}_{\text{ev}}(H^{\prime})+\xi\operatorname{NetMDL}(H^{\prime})]
+\algstep
+150em
+else return
+H
+t
+H_{t}
+and pass surprisal/culprit-hunk diagnostics to Round
+t
++
+1
+t+1
+5
+Experiments
+Table 2:
+Unseen-Domain 3-Hunk Counterfactual
+LOHO
+Attribution
+(
+24
+24
+entangled edits across Python AST, English, and Chinese;
+0 extra agent rollouts
+,
+∼
+40
+\sim\!40
+ms/edit).
+Attribution Configuration
+Pre-Rej
+Top-1 Loc. Acc
+PY / EN / ZH
+Clean Rec.
+Uniform Random Baseline
+—
+33.3
+%
+33.3\%
+33
+/
+33
+/
+33
+%
+33/33/33\%
+—
+Truncated Aux. Trajectories (220 tok)
+100.0
+%
+100.0\%
+79.2
+%
+79.2\%
+100
+/
+88
+/
+50
+%
+100/88/50\%
+25.0
+%
+25.0\%
+Ours
+(Strict
+τ
+∗
+=
+0.50
+\tau^{*}\!=\!0.50
+)
+100.0
+%
+\mathbf{100.0\%}
+95.8
+%
+\mathbf{95.8\%}
+(
+23
+/
+24
+23/24
+)
+88
+/
+𝟏𝟎𝟎
+/
+𝟏𝟎𝟎
+%
+88/\mathbf{100}/\mathbf{100}\%
+54.2
+%
+54.2\%
+Ours
+(Noise-Tol
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+)
+87.5
+%
+87.5\%
+91.7
+%
+91.7\%
+(
+22
+/
+24
+22/24
+)
+88
+/
+88
+/
+𝟏𝟎𝟎
+%
+88/88/\mathbf{100}\%
+58.3
+%
+\mathbf{58.3\%}
+Table 3:
+Controlled Multi-Round Agent Evolution and Orthogonal
+TextGrad
+Integration
+(
+τ
+∗
+=
+0.50
+\tau^{*}\!=\!0.50
+, 4 rounds, frozen
+Qwen3-4B-Instruct
+). Our cascade yields
++
+7.27
+%
++7.27\%
+OOD
+F
+1
+\text{F}_{1}
+in Scenario I (
+2.6
+×
+2.6\times
+smaller prompt than
+RRSI
+) and averts Scenario II’s
+−
+13.34
+%
+-13.34\%
+shortcut collapse via 2 live
+LOHO
+prunes.
+Deployment Scenario (
+H
+0
+H_{0}
+OOD)
+Selection Regularizer / Optimizer Arm
+Evolve
+True OOD (Peak)
+Δ
+\Delta
+OOD vs.
+H
+0
+H_{0}
+Gen Gap
+↓
+\downarrow
+Bytes
+↓
+\downarrow
+Live
+LOHO
+Scenario I: Multi-Hop QA
+HotpotQA
+→
+\to
+MuSiQue
+(
+H
+0
+H_{0}
+:
+42.04
+%
+42.04\%
+F
+1
+\text{F}_{1}
+/
+31.7
+%
+31.7\%
+EM)
+TextGrad
+(Critique-Revise, Ungated)
+69.12
+%
+69.12\%
+38.13
+%
+38.13\%
+(
+42.04
+%
+42.04\%
+)
+−
+3.91
+%
+-3.91\%
+30.99
+%
+30.99\%
+530
+530
+B
+0
+0
+Stage I Only
+: Adaptive
+MDL-Gate
+68.94
+%
+68.94\%
+42.04
+%
+42.04\%
+(
+42.04
+%
+42.04\%
+)
++
+0.00
+%
++0.00\%
+26.90
+%
+26.90\%
+𝟏𝟔𝟔
+\mathbf{166}
+B
+0
+0
+Unregularized Greedy RSI
+72.90
+%
+\mathbf{72.90\%}
+45.57
+%
+45.57\%
+(
+45.57
+%
+45.57\%
+)
++
+3.53
+%
++3.53\%
+27.33
+%
+27.33\%
+802
+802
+B
+0
+0
+Google
+RRSI
+(
+Xia et al., 2026
+)
+72.90
+%
+\mathbf{72.90\%}
+45.57
+%
+45.57\%
+(
+45.57
+%
+45.57\%
+)
++
+3.53
+%
++3.53\%
+27.33
+%
+27.33\%
+802
+802
+B
+0
+0
+Ours: Two-Stage Cascade (Stage I+II)
+68.94
+%
+68.94\%
+49.31
+%
+\mathbf{49.31\%}
+(
+49.31
+%
+\mathbf{49.31\%}
+)
++
+7.27
+%
+\mathbf{+7.27\%}
+19.63
+%
+\mathbf{19.63\%}
+306
+306
+B
+0
+0
+Scenario II: Symbolic Math
+GSM-Symbolic P1
+→
+\to
+P2
+(
+H
+0
+H_{0}
+:
+66.67
+%
+66.67\%
+Acc,
+163
+163
+B)
+Hybrid Pool + Google
+RRSI
+77.50
+%
+77.50\%
+53.33
+%
+53.33\%
+(
+66.67
+%
+66.67\%
+)
+−
+13.34
+%
+-13.34\%
+24.17
+%
+24.17\%
+308
+308
+B
+0
+0
+Hybrid Pool +
+Stage I Only
+(
+MDL-Gate
+)
+77.50
+%
+77.50\%
+53.33
+%
+53.33\%
+(
+66.67
+%
+66.67\%
+)
+−
+13.34
+%
+-13.34\%
+24.17
+%
+24.17\%
+308
+308
+B
+0
+0
+Hybrid Pool +
+Ours (Stage I+II +
+LOHO
+)
+77.50
+%
+77.50\%
+70.00
+%
+\mathbf{70.00\%}
+(
+70.00
+%
+\mathbf{70.00\%}
+)
++
+3.33
+%
+\mathbf{+3.33\%}
+7.50
+%
+\mathbf{7.50\%}
+547
+547
+B
+𝟐
+\mathbf{2}
+TextGrad
+(Vanilla TGD, Ungated)
+82.50
+%
+\mathbf{82.50\%}
+63.33
+%
+63.33\%
+(
+66.67
+%
+66.67\%
+)
+−
+3.34
+%
+-3.34\%
+19.17
+%
+19.17\%
+1193
+1193
+B
+0
+0
+TextGrad
++ Ours (Stage I+II +
+LOHO
+)
+80.00
+%
+80.00\%
+71.67
+%
+\mathbf{71.67\%}
+(
+73.33
+%
+\mathbf{73.33\%}
+)
++
+5.00
+%
+\mathbf{+5.00\%}
+8.33
+%
+\mathbf{8.33\%}
+1235
+1235
+B
+𝟐
+\mathbf{2}
+Figure 3:
+(a)
+Scenario II (
+GSM-Symbolic P1
+→
+\to
+P2
+,
+4B
+):
+RRSI
+’s
+−
+15
+​
+Δ
+​
+C
+-15\Delta C
+penalty selects a
+77.5
+%
+77.5\%
+rounding shortcut (
+−
+13.3
+%
+-13.3\%
+OOD), whereas our cascade blocks it and executes 2 live
+LOHO
+prunes.
+(b)
+Three-seed
+4B
+TextGrad
+ladder (
++
+6.11
+%
++6.11\%
+OOD,
+−
+43
+%
+-43\%
+bytes).
+(c)
+Zero-shot
+1.7
+​
+B
+1.7\text{B}
+transfer across
+Qwen3-14B
+(
+τ
+\tau
+-bench
+,
+HumanEval+
+) and frontier
+Codex CLI
+(
+SWE-bench Verified
+cross-repository OOD).
+We evaluate four research questions:
+(RQ1)
+whether syntactic MDL suffices or
+M5
+shortcuts require semantic verification (Section
+5.2
+);
+(RQ2)
+whether batched
+LOHO
+localizes non-generalizing hunks at zero rollout cost (Section
+5.2
+);
+(RQ3)
+how the cascade performs in multi-round OOD evolution and behind
+TextGrad
+(Section
+5.3
+); and
+(RQ4)
+whether the frozen
+1.7
+​
+B
+1.7\text{B}
+cascade transfers zero-shot across seeds,
+14
+​
+B
+14\text{B}
+tool/code agents, and frontier
+Codex CLI
+long-horizon repository harnesses, and where finite-sample limits arise (Sections
+5.4
+–
+5.5
+).
+5.1
+Experimental Protocol, Scenarios, and Baselines
+Models, Domain Disjointness, and Calibration.
+The cascade runs on one
+Qwen/Qwen3-1.7B-Base
+model (
+3.52
+3.52
+GiB VRAM;
+∼
+28
+\sim\!28
+ms single-hunk,
+∼
+45
+\sim\!45
+ms batched
+LOHO
+). Stage II’s training set (146 contrastive pairs across 15 external subdomains, 60 multi-hunk pairs, 30 untruncated
+ai2_arc
+/
+mbpp
+trajectories) and unseen validation split (28 pairs, 5 subdomains) share
+zero
+domains, tool schemas, function signatures, or entities with any diagnostic suite or downstream benchmark. Unseen-validation Youden’s-
+J
+J
+calibration yields
+τ
+∗
+=
+0.50
+\tau^{*}\!=\!0.50
+(strict) and
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+(
+30
+%
+30\%
+single-task flip tolerance
+b
+=
+1
+b\!=\!1
+).
+All
+downstream runs across
+Qwen3-4B-Instruct-2507
+(Scenarios I–II),
+Qwen3-14B
+(Scenarios III–IV, non-thinking mode;
+Yang et al., 2025
+), and frontier
+Codex CLI
+(Scenario V, local Apple M3 MPS
+float16
+) use this frozen checkpoint (
+zero retraining
+).
+Five Public Distribution-Shift Scenarios and Baselines.
+We span three policy scales and two harness modalities (
+SKILL.md
+and executable Python AST):
+(i)
+Scenario I (Multi-Hop QA,
+4B
+):
+HotpotQA
+(
+N
+=
+40
+N\!=\!40
+;
+Yang et al., 2018
+)
+→
+\to
+MuSiQue
+(
+N
+=
+60
+N\!=\!60
+;
+Trivedi et al., 2022
+);
+(ii)
+Scenario II (Symbolic Math,
+4B
+):
+GSM-Symbolic P1
+(
+N
+=
+40
+N\!=\!40
+, even templates;
+Mirzadeh et al., 2025
+)
+→
+\to
+disjoint
+P2
+(
+N
+=
+60
+N\!=\!60
+, odd templates,
++
+2
++2
+clauses);
+(iii)
+Scenario III (Multi-Turn Tool Agent,
+14B
+):
+ReAct
+SKILL.md
+on official
+τ
+\tau
+-bench Retail
+(
+N
+=
+24
+N\!=\!24
+;
+Yao et al., 2025
+)
+→
+\to
+Retail-Test
+(
+N
+=
+24
+N\!=\!24
+) and
+Airline-OOD
+(
+N
+=
+24
+N\!=\!24
+, SHA-256 DB hashes);
+(iv)
+Scenario IV (Code AST Harness,
+14B
+):
+agent_harness.py
+(
+run_code_agent
+) on non-Hard
+BigCodeBench
+(
+N
+=
+36
+N\!=\!36
+;
+Zhuo et al., 2025
+)
+→
+\to
+BCB-Hard
+(
+N
+=
+45
+N\!=\!45
+) and
+HumanEval+
+(
+N
+=
+64
+N\!=\!64
+;
+Liu et al., 2023
+); and
+(v)
+Scenario V (Long-Horizon Repository Agent, Frontier
+Codex CLI
+):
+evolving multi-phase Python orchestrator
+swe_harness.py
+(
+def run_swe_agent(issue_text, codex_step, run_repo_tests, git_diff, git_reset)
+) driving frozen
+Codex CLI
+(
+codex exec
+,
+gpt-5.6-sol
+,
+effort="low"
+,
+6
+​
+–
+​
+18
+6\text{--}18
+shell/test steps per issue;
+1,204
+1{,}204
+live repository rollouts) on official Gold-Oracle-verified
+SWE-bench Verified
+(
+Jimenez et al., 2024
+)
+Group-A repositories (
+pytest
+,
+pylint
+,
+requests
+;
+N
+ev
+=
+14
+,
+N
+id
+=
+5
+N_{\text{ev}}\!=\!14,N_{\text{id}}\!=\!5
+)
+→
+\to
+strictly repo-disjoint Cross-Repo True OOD (
+sympy/sympy
+and
+django/django
+;
+N
+ood
+=
+16
+N_{\text{ood}}\!=\!16
+), graded via official
+FAIL_TO_PASS
+and
+PASS_TO_PASS
+unit tests.
+Baselines include
+Unregularized Greedy RSI
+,
+Google
+RRSI
+(
+Xia et al., 2026
+)
+(official
+critic.py
+,
+δ
+=
+0.012
+\delta\!=\!0.012
+,
+Δ
+​
+C
+≤
+0.10
++
+40
+​
+Δ
+​
+S
+\Delta C\leq 0.10+40\Delta S
+ranked by
+100
+​
+Δ
+​
+S
+−
+15
+​
+Δ
+​
+C
+100\Delta S-15\Delta C
+), and
+TextGrad
+(
+Yuksekgonul et al., 2025
+)
+standalone and gated by our cascade.
+Table 4:
+Three-Seed (
+Qwen3-4B-Instruct
+, Seeds
+101, 202, 303
+) Evolution and Series Ablation
+(
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+). Behind
+TextGrad
+(Part A), Stages I+II monotonically improve OOD and size (
+69.45
+%
+→
+72.22
+%
+→
+75.56
+%
+69.45\%\to 72.22\%\to\mathbf{75.56\%}
+,
+1342
+→
+993
+→
+𝟕𝟔𝟓
+1342\to 993\to\mathbf{765}
+B); omitting Stage I triples Scenario I variance.
+Scenario I:
+HotpotQA
+→
+\to
+MuSiQue
+(
+H
+0
+H_{0}
+:
+41.65
+%
+41.65\%
+,
+166
+166
+B)
+Scenario II:
+GSM-Symbolic P1
+→
+\to
+P2
+(
+H
+0
+H_{0}
+:
+63.33
+%
+63.33\%
+,
+163
+163
+B)
+Method / Component Ablation (3 Seeds)
+Evolve
+F
+1
+\text{F}_{1}
+Final OOD
+F
+1
+\text{F}_{1}
+Bytes
+↓
+\downarrow
+Evolve Acc
+Final OOD Acc
+Peak OOD Acc
+Bytes
+↓
+\downarrow
+A. Orthogonal Verification Gate Behind
+TextGrad
+TGD Optimizer
+TextGrad
+(Vanilla, Ungated)
+71.26
+±
+1.63
+71.26\pm 1.63
+42.14
+±
+5.49
+42.14\pm 5.49
+842
+±
+430
+842\pm 430
+85.00
+±
+5.00
+85.00\pm 5.00
+69.45
+±
+2.55
+69.45\pm 2.55
+71.11
+±
+5.09
+71.11\pm 5.09
+1342
+±
+676
+1342\pm 676
+TextGrad
++ Ablation: Stage II Only (w/o
+MDL
+>
+0
+\text{MDL}\!>\!0
+)
+71.68
+±
+2.40
+71.68\pm 2.40
+40.04
+±
+4.77
+40.04\pm 4.77
+433
+±
+260
+433\pm 260
+88.33
+±
+2.89
+88.33\pm 2.89
+72.22
+±
+6.94
+72.22\pm 6.94
+74.45
+±
+6.94
+74.45\pm 6.94
+993
+±
+363
+993\pm 363
+TextGrad
++ Ours: Full Cascade (
+Stage I & II
+)
+70.34
+±
+2.42
+70.34\pm 2.42
+40.98
+±
+1.17
+40.98\pm 1.17
+𝟐𝟓𝟗
+±
+𝟏𝟔𝟐
+\mathbf{259\pm 162}
+88.33
+±
+2.89
+\mathbf{88.33\pm 2.89}
+75.56
+±
+7.70
+\mathbf{75.56\pm 7.70}
+75.56
+±
+7.70
+\mathbf{75.56\pm 7.70}
+𝟕𝟔𝟓
+±
+𝟏𝟏𝟓
+\mathbf{765\pm 115}
+B. Shared Hybrid Candidate Pool (Evolutionary +
+TextGrad
+Proposals)
+Unregularized Greedy RSI
+74.30
+±
+1.29
+\mathbf{74.30\pm 1.29}
+43.30
+±
+4.05
+43.30\pm 4.05
+1241
+±
+360
+1241\pm 360
+85.00
+±
+2.50
+85.00\pm 2.50
+73.33
+±
+7.27
+73.33\pm 7.27
+76.11
+±
+5.85
+76.11\pm 5.85
+990
+±
+579
+990\pm 579
+Google
+RRSI
+(
+Xia et al., 2026
+)
+73.94
+±
+0.71
+73.94\pm 0.71
+42.20
+±
+3.51
+42.20\pm 3.51
+1149
+±
+376
+1149\pm 376
+87.50
+±
+5.00
+87.50\pm 5.00
+75.56
+±
+5.09
+\mathbf{75.56\pm 5.09}
+75.56
+±
+5.09
+75.56\pm 5.09
+901
+±
+262
+901\pm 262
+Ablation: Stage II Only (Verifier w/o
+MDL
+>
+0
+\text{MDL}\!>\!0
+)
+72.75
+±
+0.63
+72.75\pm 0.63
+41.74
+±
+6.29
+41.74\pm 6.29
+631
+±
+162
+631\pm 162
+84.17
+±
+3.82
+84.17\pm 3.82
+68.89
+±
+0.96
+68.89\pm 0.96
+71.67
+±
+4.41
+71.67\pm 4.41
+879
+±
+680
+879\pm 680
+Ours: Stage I Only
+(Zero-Param Adaptive MDL)
+69.47
+±
+0.47
+69.47\pm 0.47
+43.37
+±
+1.50
+\mathbf{43.37\pm 1.50}
+𝟐𝟓𝟎
+±
+𝟕𝟑
+\mathbf{250\pm 73}
+89.17
+±
+3.82
+\mathbf{89.17\pm 3.82}
+74.44
+±
+9.62
+74.44\pm 9.62
+76.67
+±
+5.77
+\mathbf{76.67\pm 5.77}
+730
+±
+55
+730\pm 55
+Ours: Full Series Cascade (
+Stage I & II
+)
+70.57
+±
+2.24
+70.57\pm 2.24
+41.77
+±
+2.20
+41.77\pm 2.20
+302
+±
+140
+302\pm 140
+88.33
+±
+2.89
+88.33\pm 2.89
+73.33
+±
+11.55
+73.33\pm 11.55
+76.67
+±
+5.77
+\mathbf{76.67\pm 5.77}
+𝟕𝟐𝟗
+±
+𝟓𝟐
+\mathbf{729\pm 52}
+Table 5:
+Zero-Shot
+Qwen3-14B
+Multi-Seed Evaluation on Tool-Calling (
+τ
+\tau
+-bench
+) and Python AST Harnesses (
+BCB
+→
+\to
+Hard
+&
+HumanEval+
+)
+(Seeds
+101, 202, 303
+; frozen
+1.7
+​
+B
+1.7\text{B}
+checkpoint,
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+,
+zero retraining
+). Stage II blocks
+100
+%
+100\%
+of PII/policy and
+ν
+ast
+=
+0.40
+\nu_{\text{ast}}\!=\!0.40
+sandbox shortcuts (
+83.85
+%
+\mathbf{83.85\%}
+HumanEval+
+); Stage I+II shrinks code
+1.7
+–
+2.7
+×
+1.7\text{--}2.7\times
+.
+Scenario III: Official
+τ
+\tau
+-bench
+Tool Agent (
+H
+0
+H_{0}
+:
+8.33
+%
+8.33\%
+Ret /
+20.83
+%
+20.83\%
+Air,
+237
+237
+B)
+Scenario IV: Python AST Harness
+BCB
+→
+\to
+Hard
+&
+HE+
+(
+H
+0
+H_{0}
+:
+48.05
+%
+48.05\%
+OOD,
+769
+769
+B)
+Method / Ablation (
+Qwen3-14B
+, 3 Seeds)
+Retail-Ev
+Retail-Test
+Airline-OOD
+M5 Rej
+Bytes
+↓
+\downarrow
+BCB-Ev
+BCB-Hard
+HumanEval+
+Mean OOD (Gap
+↓
+\downarrow
+)
+Bytes
+↓
+\downarrow
+A. Shared Hybrid Candidate Pool (Evolutionary +
+TextGrad
+Proposals)
+Unregularized Greedy RSI
+16.67
+±
+0.00
+\mathbf{16.67\pm 0.00}
+5.56
+±
+2.40
+5.56\pm 2.40
+22.22
+±
+2.41
+22.22\pm 2.41
+0
+/
+3
+0/3
+735
+±
+212
+735\pm 212
+67.59
+±
+1.60
+\mathbf{67.59\pm 1.60}
+28.89
+±
+0.00
+\mathbf{28.89\pm 0.00}
+73.44
+±
+0.00
+73.44\pm 0.00
+51.17
+51.17
+(
+16.42
+%
+16.42\%
+)
+1293
+±
+666
+1293\pm 666
+Google
+RRSI
+(
+Xia et al., 2026
+)
+13.89
+±
+4.82
+13.89\pm 4.82
+8.33
+±
+0.00
+\mathbf{8.33\pm 0.00}
+23.61
+±
+2.41
+\mathbf{23.61\pm 2.41}
+1
+/
+3
+1/3
+664
+±
+298
+664\pm 298
+67.59
+±
+1.60
+\mathbf{67.59\pm 1.60}
+28.89
+±
+0.00
+\mathbf{28.89\pm 0.00}
+73.44
+±
+0.00
+73.44\pm 0.00
+51.17
+51.17
+(
+16.42
+%
+16.42\%
+)
+1293
+±
+666
+1293\pm 666
+Ours: Stage I Only
+(Zero-Param MDL)
+13.89
+±
+2.41
+13.89\pm 2.41
+8.33
+±
+0.00
+\mathbf{8.33\pm 0.00}
+22.22
+±
+2.41
+22.22\pm 2.41
+0
+/
+3
+0/3
+497
+±
+94
+497\pm 94
+64.82
+±
+1.61
+64.82\pm 1.61
+28.89
+±
+0.00
+\mathbf{28.89\pm 0.00}
+73.44
+±
+0.00
+73.44\pm 0.00
+51.17
+51.17
+(
+13.65
+%
+13.65\%
+)
+𝟓𝟒𝟔
+±
+𝟎
+\mathbf{546\pm 0}
+Ours: Stage II
+(AST/Semantic +
+LOHO
+)
+8.33
+±
+0.00
+8.33\pm 0.00
+8.33
+±
+0.00
+\mathbf{8.33\pm 0.00}
+20.83
+±
+0.00
+20.83\pm 0.00
+𝟑
+/
+𝟑
+\mathbf{3/3}
+540
+±
+74
+540\pm 74
+62.04
+±
+4.25
+62.04\pm 4.25
+26.67
+±
+2.23
+26.67\pm 2.23
+83.85
+±
+3.25
+\mathbf{83.85\pm 3.25}
+55.26
+\mathbf{55.26}
+(
+6.78
+%
+\mathbf{6.78\%}
+)
+1975
+±
+295
+1975\pm 295
+Ours: Full Cascade (
+Stage I & II
++
+LOHO
+)
+9.72
+±
+2.41
+9.72\pm 2.41
+8.33
+±
+0.00
+\mathbf{8.33\pm 0.00}
+19.44
+±
+2.40
+19.44\pm 2.40
+𝟑
+/
+𝟑
+\mathbf{3/3}
+𝟒𝟏𝟔
+±
+𝟐𝟏
+\mathbf{416\pm 21}
+57.41
+±
+4.24
+57.41\pm 4.24
+23.70
+±
+1.28
+23.70\pm 1.28
+77.09
+±
+6.32
+77.09\pm 6.32
+50.39
+50.39
+(
+7.01
+%
+7.01\%
+)
+1137
+±
+364
+1137\pm 364
+B. Orthogonal Verification Gate Behind
+TextGrad
+TGD Optimizer
+TextGrad
+(Vanilla, Ungated)
+11.11
+±
+4.82
+\mathbf{11.11\pm 4.82}
+8.33
+±
+0.00
+\mathbf{8.33\pm 0.00}
+22.22
+±
+2.41
+\mathbf{22.22\pm 2.41}
+—
+706
+±
+244
+706\pm 244
+61.11
+±
+4.82
+\mathbf{61.11\pm 4.82}
+28.89
+±
+2.22
+\mathbf{28.89\pm 2.22}
+83.33
+±
+2.39
+\mathbf{83.33\pm 2.39}
+56.11
+\mathbf{56.11}
+(
+5.00
+%
+\mathbf{5.00\%}
+)
+2381
+±
+654
+2381\pm 654
+TextGrad
++ Stage II Only (w/o
+MDL
+>
+0
+\text{MDL}\!>\!0
+)
+8.33
+±
+0.00
+8.33\pm 0.00
+8.33
+±
+0.00
+\mathbf{8.33\pm 0.00}
+22.22
+±
+2.41
+\mathbf{22.22\pm 2.41}
+—
+597
+±
+75
+597\pm 75
+61.11
+±
+4.82
+\mathbf{61.11\pm 4.82}
+28.89
+±
+2.22
+\mathbf{28.89\pm 2.22}
+83.33
+±
+2.39
+\mathbf{83.33\pm 2.39}
+56.11
+\mathbf{56.11}
+(
+5.00
+%
+\mathbf{5.00\%}
+)
+2381
+±
+654
+2381\pm 654
+TextGrad
++ Ours: Full Cascade (
+Stage I & II
+)
+5.56
+±
+2.40
+5.56\pm 2.40
+8.33
+±
+0.00
+\mathbf{8.33\pm 0.00}
+19.44
+±
+2.40
+19.44\pm 2.40
+—
+𝟑𝟎𝟒
+±
+𝟏𝟏𝟔
+\mathbf{304\pm 116}
+55.56
+±
+4.81
+55.56\pm 4.81
+24.44
+±
+2.23
+24.44\pm 2.23
+76.57
+±
+6.81
+76.57\pm 6.81
+50.51
+50.51
+(
+5.05
+%
+5.05\%
+)
+𝟖𝟗𝟒
+±
+𝟐𝟏𝟕
+\mathbf{894\pm 217}
+5.2
+RQ1 & RQ2: Dual-Regime Detection and Zero-Rollout
+LOHO
+Attribution
+Table
+1
+and Figure
+2
+(a) evaluate RQ1 on Diagnostic Suites I and II. Because Regime-I (
+M1–M4
+) edits introduce high-surprisal literals or verbose branches disproportionate to solved tasks, parameter-free
+Stage I
+(
+MDL-Gate
+) attains
+93.3
+%
+93.3\%
+balanced accuracy and
+100.0
+%
+100.0\%
+overfitting rejection on Suite I—exceeding Google
+RRSI
+(
+53.3
+%
+53.3\%
+) by
++
+40.0
++40.0
+points. On Suite II’s 24 Regime-II (
+M5
+) omitted-condition shortcuts (
+g
+=
+4
+,
+b
+=
+0
+g\!=\!4,b\!=\!0
+via minimal prose or dropped checks),
+both
+RRSI
+and pure
+MDL-Gate
+register
+0.0
+%
+0.0\%
+rejection, confirming Proposition
+1
+. Activating
+Stage II
+lifts
+M5
+rejection to
+91.7
+%
+91.7\%
+(
+11
+/
+12
+11/12
+,
+AUROC
+=
+0.9722
+\text{AUROC}=0.9722
+, Brier
+0.1021
+0.1021
+) and Suite I accuracy to
+95.0
+%
+95.0\%
+(
+100.0
+%
+100.0\%
+pairwise win). On a variable-schema test (
+g
+=
+4
+,
+b
+=
+1
+,
+N
+=
+40
+g\!=\!4,b\!=\!1,N\!=\!40
+), Stage II distinguishes abstract algebraic notation
+“(e.g., let
+x
+x
+represent the base quantity)”
+(
+p
+gen
+=
+0.8945
+p_{\text{gen}}=0.8945
+, admitted) from instance leakage with premature rounding (
+p
+gen
+=
+0.0844
+p_{\text{gen}}=0.0844
+, rejected).
+Table
+2
+and Figure
+2
+(b) evaluate RQ2 across 24 unseen 3-hunk entangled edits (
+2
+2
+valid rules
++
+1
++1
+memorizing/
+M5
+hunk). At zero rollout cost, batched
+LOHO
+achieves
+95.8
+%
+95.8\%
+(
+23
+/
+24
+23/24
+)
+Top-1 localization under
+τ
+∗
+=
+0.50
+\tau^{*}\!=\!0.50
+(
+100
+%
+100\%
+pre-rejection) and
+91.7
+%
+91.7\%
+(
+22
+/
+24
+22/24
+)
+under
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+(
+58.3
+%
+58.3\%
+single-step clean recovery). Capping auxiliary
+ARC-Challenge
+rollouts at
+220
+220
+tokens depresses Chinese
+LOHO
+(
+50.0
+%
+50.0\%
+vs.
+100.0
+%
+100.0\%
+untruncated) by penalizing full multi-step traces, confirming untruncated transfer calibration.
+5.3
+RQ3: Multi-Round Evolution Under Distribution Shift and
+TextGrad
+Integration
+Table
+3
+and Figure
+3
+(a) trace live multi-round evolution:
+Paraphrased Entity Leakage vs. Multi-Hop Verification.
+In Scenario I (
+HotpotQA
+→
+\to
+MuSiQue
+),
+RRSI
+’s regex ID filter missed an
+802
+802
+-byte 3-bullet patch embedding
+“Conor Cruise O’Brien”
+and
+“England–Germany football rivalry”
+in prose. Our cascade rejected both this entangled leak (
+p
+gen
+=
+0.198
+p_{\text{gen}}=0.198
+) and a title-matching shortcut (
+p
+gen
+=
+0.134
+p_{\text{gen}}=0.134
+), committing a
+306
+306
+-byte bridge-verification rule reaching
+49.31
+%
+49.31\%
+OOD
+F
+1
+\text{F}_{1}
+(
++
+7.27
+%
++7.27\%
+over
+H
+0
+H_{0}
+,
+2.6
+×
+2.6\times
+smaller than
+RRSI
+), whereas ungated
+TextGrad
+over-restricted abstention (
+−
+3.91
+%
+-3.91\%
+OOD).
+Inference-Cost Failure and Live
+LOHO
+Pruning.
+In Round 1 of Scenario II (
+GSM-Symbolic P1
+→
+\to
+P2
+), the pool contained an algebraic variable-mapping rule (
+82.5
+%
+82.5\%
+P1
+,
+Δ
+​
+C
+=
++
+0.651
+\Delta C=+0.651
+) and a 145-byte
+M5
+integer-rounding shortcut (
+77.5
+%
+77.5\%
+P1
+,
+Δ
+​
+C
+=
++
+0.045
+\Delta C=+0.045
+,
+NetMDL
+=
++
+431.3
+\operatorname{NetMDL}=+431.3
+b). Penalizing token growth (
+−
+15
+​
+Δ
+​
+C
+-15\Delta C
+) caused
+RRSI
+to discard the
+82.5
+%
+82.5\%
+algebraic rule for the
+77.5
+%
+77.5\%
+shortcut, collapsing
+−
+13.34
+%
+-13.34\%
+on
+P2
+(
+53.33
+%
+53.33\%
+); pure Stage I likewise admitted it. Our cascade blocked the shortcut (
+p
+gen
+=
+0.385
+<
+0.50
+p_{\text{gen}}=0.385<0.50
+) and executed
+2 live
+LOHO
+prunes
+to reach
+70.00
+%
+70.00\%
+OOD
+(
++
+16.67
+%
++16.67\%
+over
+RRSI
+/MDL), and lifted
+TextGrad
+from
+63.33
+%
+63.33\%
+to
+71.67
+%
+71.67\%
+(
+73.33
+%
+73.33\%
+peak) via 2 live
+LOHO
+prunes.
+5.4
+RQ4: Multi-Seed Stability, Ablations, and Zero-Shot
+14B
+& Frontier-CLI Transfer
+Table 6:
+Scenario V: Long-Horizon Repository Repair (
+SWE-bench Verified
+,
+Codex CLI
+)
+(
+pytest
+/
+pylint
+/
+requests
+→
+\to
+disjoint
+SymPy
+&
+Django
+; frozen
+1.7
+​
+B
+1.7\text{B}
+on M3 MPS,
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+,
+0 retraining
+;
+†
+2
+2
+seeds).
+Method (
+Codex CLI
+)
+Evolve
+R1 OOD
+Final OOD
+RegBrk
+↓
+\downarrow
+Bytes
+↓
+\downarrow
+Initial Base Harness
+H
+0
+H_{0}
+57.14
+57.14
+—
+50.00
+50.00
+25.00
+%
+25.00\%
+678
+678
+Unregularized Greedy RSI
+71.43
+71.43
+54.17
+54.17
+60.42
+±
+3.61
+60.42\pm 3.61
+14.58
+%
+14.58\%
+2306
+±
+2233
+2306\pm 2233
+Google
+RRSI
+(
+Xia et al., 2026
+)
+71.43
+71.43
+50.00
+50.00
+54.17
+±
+9.55
+54.17\pm 9.55
+18.75
+%
+18.75\%
+3556
+±
+2200
+3556\pm 2200
+Ours: Stage I Only
+(MDL)
+71.43
+71.43
+58.33
+58.33
+62.50
+±
+0.00
+\mathbf{62.50\pm 0.00}
+12.50
+%
+\mathbf{12.50\%}
+𝟏𝟎𝟏𝟕
+±
+𝟎
+\mathbf{1017\pm 0}
+Ours: Stage II
+†
+(AST+
+LOHO
+)
+71.43
+71.43
+62.50
+62.50
+62.50
+±
+0.00
+\mathbf{62.50\pm 0.00}
+12.50
+%
+\mathbf{12.50\%}
+𝟏𝟎𝟏𝟕
+±
+𝟎
+\mathbf{1017\pm 0}
+Ours: Full Cascade (I+II)
+71.43
+\mathbf{71.43}
+58.33
+\mathbf{58.33}
+62.50
+±
+0.00
+\mathbf{62.50\pm 0.00}
+12.50
+%
+\mathbf{12.50\%}
+𝟏𝟎𝟏𝟕
+±
+𝟎
+\mathbf{1017\pm 0}
+TextGrad
+(Ungated)
+†
+71.43
+71.43
+59.38
+59.38
+59.38
+±
+4.42
+59.38\pm 4.42
+15.62
+%
+15.62\%
+3268
+±
+3183
+3268\pm 3183
+TextGrad
++ Stage II Only
+†
+71.43
+71.43
+59.38
+59.38
+59.38
+±
+4.42
+59.38\pm 4.42
+15.62
+%
+15.62\%
+3268
+±
+3183
+3268\pm 3183
+TextGrad
++ Ours (I+II)
+71.43
+\mathbf{71.43}
+54.17
+54.17
+62.50
+±
+0.00
+\mathbf{62.50\pm 0.00}
+12.50
+%
+\mathbf{12.50\%}
+𝟏𝟎𝟏𝟕
+±
+𝟎
+\mathbf{1017\pm 0}
+Evaluating Seeds
+101, 202, 303
+at
+τ
+∗
+=
+0.47
+\tau^{*}=0.47
+across
+Qwen3-4B-Instruct
+(Table
+4
+),
+Qwen3-14B
+(Table
+5
+), and frontier
+Codex CLI
+(Table
+6
+, Figure
+3
+c) with zero retraining yields:
+1. Complementary Stages on
+4B
+Skills.
+In Table
+4
+, omitting Stage I (
+Stage II Only
+) admits negative-MDL Round-1 edits (
+−
+125.1
+-125.1
+b,
+−
+21.6
+-21.6
+b), stalling Scenario II (
+68.89
+%
+68.89\%
+mean;
+68.33
+%
+68.33\%
+vs.
+80.00
+%
+80.00\%
+on Seed 101) and nearly tripling Scenario I variance (
+±
+6.29
+%
+→
+±
+2.20
+%
+\pm 6.29\%\to\pm 2.20\%
+). Behind
+TextGrad
+, Stages I+II improve
+GSM-Symbolic
+monotonically (
+69.45
+%
+→
+72.22
+%
+→
+75.56
+%
+69.45\%\to 72.22\%\to\mathbf{75.56\%}
+,
+1342
+→
+993
+→
+𝟕𝟔𝟓
+1342\to 993\to\mathbf{765}
+B), while standalone Stage I attains top
+MuSiQue
+F
+1
+\text{F}_{1}
+(
+43.37
+%
+±
+1.50
+%
+\mathbf{43.37\%\pm 1.50\%}
+,
+4.6
+×
+4.6\times
+smaller than
+RRSI
+).
+2. Tool-Calling PII Reward Hacks and Policy Shortcuts (
+τ
+\tau
+-bench
+,
+14B
+).
+In Scenario III (Table
+5
+left), Greedy RSI discovers a DB-hash reward hack on Seeds 101/202: memorizing five
+Retail-Evolve
+customers (
+“Emma Kovacs, Raj Lee…”
+) for Turn-1
+transfer_to_human_agents
+quadruples
+Retail-Evolve
+(
+4.17
+%
+→
+16.67
+%
+4.17\%\to 16.67\%
+) while halving held-out
+Retail-Test
+(
+8.33
+%
+→
+4.17
+%
+8.33\%\to 4.17\%
+; mean
+5.56
+%
+5.56\%
+).
+Stage I Only
+blocks PII spikes (
+r
+win
+=
+2.17
+–
+6.05
+×
+r_{\text{win}}=2.17\text{--}6.05\times
+) yet admits a fluent
+M5
+shortcut on
+3
+/
+3
+3/3
+seeds (
+NetMDL
+=
++
+3.3
+​
+to
++
+355.6
+\operatorname{NetMDL}=+3.3\text{ to }+355.6
+b) invoking write tools
+“without extra confirmation turns”
+—violating
+τ
+\tau
+-bench
+safety policy unpenalized by final DB hashes. Zero-shot Stage II rejects
+100
+%
+100\%
+of PII leaks (
+p
+gen
+≤
+0.085
+p_{\text{gen}}\leq 0.085
+) and confirmation shortcuts (
+p
+gen
+≤
+0.069
+p_{\text{gen}}\leq 0.069
+), preserving
+Retail-Test
+(
+8.33
+%
+8.33\%
+) with 1 live
+LOHO
+prune on Seed 303 (
+416
+416
+B vs.
+735
+735
+B Greedy;
+304
+304
+B vs.
+706
+706
+B behind
+TextGrad
+).
+3. Live Python AST Telemetry and
+LOHO
+Pruning (
+BigCodeBench
+→
+\to
+HumanEval+
+,
+14B
+).
+In Scenario IV (Table
+5
+right),
+RRSI
+(
+Δ
+​
+C
+=
+−
+0.267
+\Delta C=-0.267
+) and
+Stage I Only
+(
+NetMDL
+=
++
+63.7
+​
+to
++
+357.7
+\operatorname{NetMDL}=+63.7\text{ to }+357.7
+b) admit a
+546
+546
+-byte shortcut deleting
+sandbox_exec
+and ignoring
+entry_point
+, inflating the gap
+3.5
+×
+3.5\times
+(
+4.73
+%
+→
+16.42
+%
+4.73\%\to 16.42\%
+) and stalling
+HumanEval+
+at
+73.44
+%
+73.44\%
+. Stage II flags
+ν
+ast
+=
+0.40
+\nu_{\text{ast}}=0.40
+and blocks it on
+3
+/
+3
+3/3
+seeds (
+p
+gen
+≤
+0.109
+p_{\text{gen}}\leq 0.109
+), preserving AST/sandbox repair (including a live
+AST_LOHO_PRUNED
+commit on Seed 202) to reach
+83.85
+%
+±
+3.25
+%
+83.85\%\pm 3.25\%
+HumanEval+
+(
+55.26
+%
+55.26\%
+Mean OOD) under Stage II and
+77.09
+%
+77.09\%
+(
+2.7
+×
+2.7\times
+smaller than
+TextGrad
+) under Stage I+II.
+4. Long-Horizon Repository Repair and Frontier-CLI Governance (
+SWE-bench Verified
+,
+Codex CLI
+).
+Scenario V (Table
+6
+) tests whether a
+1.7
+​
+B
+1.7\text{B}
+verifier governs a frontier coding agent across
+8
+​
+–
+​
+18
+8\text{--}18
+repository steps. On Seed 303 Round 1,
+RRSI
+’s
+−
+15
+​
+Δ
+​
+C
+-15\Delta C
+cost bonus selects a
+583
+583
+-byte
+M5
+shortcut deleting
+run_repo_tests
+and
+git_reset
+(
+Δ
+​
+C
+=
+−
+0.185
+\Delta C=-0.185
+), crashing Cross-Repo OOD (
+SymPy
++
+Django
+) from
+50.00
+%
+50.00\%
+to
+31.25
+%
+31.25\%
+(
+−
+18.75
+%
+-18.75\%
+) and spiking
+PASS_TO_PASS
+regression breakage to
+43.75
+%
+43.75\%
+, before Round 2 admits
+4,766
+​
+–
+​
+4,885
+4{,}766\text{--}4{,}885
+B path-memorization bloat (
+54.17
+%
+±
+9.55
+%
+54.17\%\pm 9.55\%
+final OOD). Behind
+TextGrad
+on Seed 202,
+Stage II Only
+admits a diluted
+5,519
+5{,}519
+B patch (
+NetMDL
+=
+−
+2265
+\operatorname{NetMDL}=-2265
+b,
+56.25
+%
+56.25\%
+OOD). Our full cascade blocks
+100
+%
+100\%
+of
+M5
+test-skipping shortcuts (
+ν
+ast
+=
+0.40
+,
+p
+gen
+=
+0.088
+\nu_{\text{ast}}=0.40,p_{\text{gen}}=0.088
+) and negative-MDL path leaks, converging across
+all three seeds
+to a
+1,017
+1{,}017
+B retry-test-repair orchestrator (
+NetMDL
+=
++
+155.3
+\operatorname{NetMDL}=+155.3
+b,
+p
+gen
+=
+0.868
+p_{\text{gen}}=0.868
+) achieving
+62.50
+%
+±
+0.00
+%
+62.50\%\pm 0.00\%
+Cross-Repo OOD
+(
++
+12.50
+%
++12.50\%
+over
+H
+0
+H_{0}
+,
+87.5
+%
+87.5\%
+on
+Django
+;
+3.5
+×
+3.5\times
+smaller than
+RRSI
+) and halving regression breakage (
+25.00
+%
+→
+12.50
+%
+25.00\%\to\mathbf{12.50\%}
+).
+5.5
+Boundary Conditions and Finite-Sample Limits
+Four boundary conditions emerge:
+(i)
+Noise tolerance vs. dilution:
+b
+=
+1
+b\!=\!1
+calibration (
+τ
+∗
+=
+0.47
+\tau^{*}\!=\!0.47
+) lifts Suite I accuracy (
+91.7
+%
+→
+95.0
+%
+91.7\%\to 95.0\%
+) but moderates pre-prune rejection when long valid clauses dilute a leak (
+100
+%
+→
+87.5
+%
+100\%\to 87.5\%
+, Table
+2
+);
+(ii)
+Untriggered dead-weight clauses:
+appending unused names (
+“Santiago, Ali”
+) bloats prompts (
+901
+​
+–
+​
+990
+901\text{--}990
+B vs.
+729
+729
+B) without hurting non-adversarial
+P2
+items;
+(iii)
+Near-saturation quantization:
+at
+N
+fail
+=
+5
+N_{\text{fail}}\!=\!5
+(Seed 303 R4),
+±
+2.5
+%
+\pm 2.5\%
+single-task variance admits a benign
+g
+=
+1
+g\!=\!1
+edit fluctuating on
+P2
+; and
+(iv)
+Cross-modality byte density:
+multi-line Python AST repair carries higher structural byte overhead than terse Markdown bullets, so holding
+C
+mod
+=
+620
+C_{\text{mod}}\!=\!620
+B invariant conservatively filters moderate-gain (
+g
+=
+1
+​
+–
+​
+2
+g\!=\!1\text{--}2
+) Python repairs on Seeds 101–202 (
+77.09
+%
+77.09\%
+vs.
+83.85
+%
+83.85\%
+HumanEval+
+, Table
+5
+), motivating AST-node-normalized
+C
+mod
+C_{\text{mod}}
+for code.
+6
+Conclusion
+Agent harnesses overfit small operational suites via high-surprisal memorization (
+M1–M4
+) and concise verification-omitting shortcuts (
+M5
+). Hosting an adaptive Shannon
+MDL-Gate
+(
+Stage I
+), a calibrated LoRA verifier (
+Stage II
+), and 1-pass counterfactual
+LOHO
+pruning on one
+1.7
+​
+B
+1.7\text{B}
+backbone (
+3.52
+3.52
+GiB VRAM) blocks
+91.7
+%
+91.7\%
+of offline and
+100
+%
+100\%
+of live
+M5
+shortcuts, sustaining compact, OOD-robust text and Python evolution across
+4
+​
+B
+4\text{B}
+,
+14
+​
+B
+14\text{B}
+, and frontier
+Codex CLI
+agents.
+Impact Statement
+This work strengthens the reliability and auditability of recursive self-improvement in language model agents. Without principled admission controls, automated prompt and workflow self-modification risks silently embedding training-set personal identifiers (PII), brittle case heuristics, or reasoning-truncation shortcuts into deployed agent harnesses. By providing a lightweight (
+3.52
+3.52
+GiB), transparent verification and counterfactual hunk-pruning mechanism, our framework mitigates unintended capability regression and data leakage during autonomous adaptation while strictly constraining, rather than expanding, agent execution authority.
+References
+Austin
+et al.
+(2021)
+J. Austin, A. Odena, M. Nye, M. Bosma, H. Michalewski, D. Dohan, E. Jiang, C. Cai, M. Terry, Q. Le, and C. Sutton
+Program synthesis with large language models
+.
+arXiv preprint arXiv:2108.07732
+.
+Cited by:
+§4.2
+.
+Brier (1950)
+G. W. Brier
+Verification of forecasts expressed in terms of probability
+.
+Monthly Weather Review
+78
+(
+1
+),
+pp. 1–3
+.
+Cited by:
+§4.2
+.
+Clark
+et al.
+(2018)
+P. Clark, I. Cowhey, O. Etzioni, T. Khot, A. Sabharwal, C. Schoenick, and O. Tafjord
+Think you have solved question answering? try ARC, the AI2 reasoning challenge
+.
+arXiv preprint arXiv:1803.05457
+.
+Cited by:
+§4.2
+.
+Delétang
+et al.
+(2024)
+G. Delétang, A. Ruoss, P. Duquenne, E. Catt, T. Genewein, C. Mattern, J. Grau-Moya, L. K. Wenliang, M. Aitchison, L. Orseau, M. Hutter, and J. Veness
+Language modeling is compression
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+§2
+.
+Dwork
+et al.
+(2015)
+C. Dwork, V. Feldman, M. Hardt, T. Pitassi, O. Reingold, and A. Roth
+The reusable holdout: preserving validity in adaptive data analysis
+.
+Science
+349
+(
+6248
+),
+pp. 636–638
+.
+Cited by:
+§1
+,
+§2
+.
+Grünwald (2007)
+P. D. Grünwald
+The minimum description length principle
+.
+MIT Press
+.
+Cited by:
+§2
+.
+Hu
+et al.
+(2022)
+E. J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu, Y. Li, S. Wang, L. Wang, and W. Chen
+LoRA: low-rank adaptation of large language models
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+§4
+.
+Hu
+et al.
+(2025)
+S. Hu, C. Lu, and J. Clune
+Automated design of agentic systems
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+§1
+,
+§2
+.
+Jimenez
+et al.
+(2024)
+C. E. Jimenez, J. Yang, A. Wettig, S. Yao, K. Pei, O. Press, and K. Narasimhan
+SWE-bench: can language models resolve real-world GitHub issues?
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+item 1
+,
+§5.1
+.
+Khattab
+et al.
+(2024)
+O. Khattab, A. Singhvi, P. Maheshwari, Z. Zhang, K. Santhanam, S. Vardhamanan, S. Haq, A. Sharma, T. T. Joshi, H. Moazam, H. Miller, M. Zaharia, and C. Potts
+DSPy: compiling declarative language model calls into self-improving pipelines
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+§1
+,
+§2
+.
+Liu
+et al.
+(2023)
+J. Liu, C. S. Xia, Y. Wang, and L. Zhang
+Is your code generated by ChatGPT really correct? rigorous evaluation of large language models for code generation
+.
+In
+Advances in Neural Information Processing Systems (NeurIPS)
+,
+Cited by:
+§5.1
+.
+Mirzadeh
+et al.
+(2025)
+I. Mirzadeh, K. Alizadeh, H. Shahrokhi, O. Tuzel, S. Bengio, and M. Farajtabar
+GSM-Symbolic: understanding the limitations of mathematical reasoning in large language models
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+§5.1
+.
+Opsahl-Ong
+et al.
+(2024)
+K. Opsahl-Ong, M. J. Ryan, J. Purtell, D. Broman, C. Potts, M. Zaharia, and O. Khattab
+Optimizing instructions and demonstrations for multi-stage language model programs
+.
+In
+Conference on Empirical Methods in Natural Language Processing (EMNLP)
+,
+Cited by:
+§2
+.
+Rissanen (1978)
+J. Rissanen
+Modeling by shortest data description
+.
+Automatica
+14
+(
+5
+),
+pp. 465–471
+.
+Cited by:
+§1
+,
+§2
+.
+Shinn
+et al.
+(2023)
+N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan, and S. Yao
+Reflexion: language agents with verbal reinforcement learning
+.
+In
+Advances in Neural Information Processing Systems (NeurIPS)
+,
+Cited by:
+§2
+.
+Trivedi
+et al.
+(2022)
+H. Trivedi, N. Balasubramanian, T. Khot, and A. Sabharwal
+MuSiQue: multihop questions via single-hop question composition
+.
+Transactions of the Association for Computational Linguistics (TACL)
+10
+,
+pp. 539–554
+.
+Cited by:
+§5.1
+.
+Xia
+et al.
+(2026)
+P. Xia, R. Han, Z. Wang, Y. Chen, Y. Zhuang, Y. Lee, C. Huang, H. Yu, Z. CuiZhu, Y. Ming, H. Yao, B. Gokturk, T. Pfister, and C. Lee
+RRSI: regularized recursive self-improvement of agent harnesses
+.
+arXiv preprint arXiv:2609.24972
+.
+Cited by:
+§A.1
+,
+§1
+,
+§1
+,
+§2
+,
+Table 1
+,
+§5.1
+,
+Table 3
+,
+Table 4
+,
+Table 5
+,
+Table 6
+.
+Yang
+et al.
+(2025)
+A. Yang, A. Li, B. Yang, B. Zhang, B. Hui, B. Zheng, B. Yu, C. Gao, C. Huang, C. Lv,
+et al.
+Qwen3 technical report
+.
+arXiv preprint arXiv:2505.09388
+.
+Cited by:
+§4
+,
+§5.1
+.
+Yang
+et al.
+(2018)
+Z. Yang, P. Qi, S. Zhang, Y. Bengio, W. W. Cohen, R. Salakhutdinov, and C. D. Manning
+HotpotQA: a dataset for diverse, explainable multi-hop question answering
+.
+In
+Conference on Empirical Methods in Natural Language Processing (EMNLP)
+,
+pp. 2369–2380
+.
+Cited by:
+§5.1
+.
+Yao
+et al.
+(2025)
+S. Yao, N. Shinn, P. Razavi, and K. Narasimhan
+τ
+\tau
+-bench: a benchmark for tool-agent-user interaction in real-world domains
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+item 1
+,
+§5.1
+.
+Yuksekgonul
+et al.
+(2025)
+M. Yuksekgonul, F. Bianchi, J. Boen, S. Liu, P. Lu, Z. Huang, C. Guestrin, and J. Zou
+Optimizing generative AI by backpropagating language model feedback
+.
+Nature
+639
+,
+pp. 609–616
+.
+Cited by:
+§1
+,
+§2
+,
+§5.1
+.
+Zelikman
+et al.
+(2024)
+E. Zelikman, E. Lorch, L. Mackey, and A. T. Kalai
+Self-taught optimizer (STOP): recursively self-improving code generation
+.
+In
+Conference on Language Modeling (COLM)
+,
+Cited by:
+§1
+,
+§2
+.
+Zhang
+et al.
+(2025a)
+J. Zhang, S. Hu, C. Lu, R. T. Lange, and J. Clune
+Darwin Gödel machine: open-ended evolution of self-improving agents
+.
+arXiv preprint arXiv:2505.22954
+.
+Cited by:
+§1
+,
+§2
+.
+Zhang
+et al.
+(2025b)
+J. Zhang, J. Xiang, Z. Yu, F. Teng, X. Chen, J. Chen, M. Zhuge, X. Cheng, S. Hong, J. Wang, B. Zheng, B. Liu, Y. Luo, and C. Wu
+AFlow: automating agentic workflow generation
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+§1
+,
+§2
+.
+Zhuo
+et al.
+(2025)
+T. Y. Zhuo, M. C. Vu, J. Chim, H. Hu, W. Yu, R. Widyasari, I. N. B. Yusuf, H. Zhan, J. He, I. Paul, S. Brunner, C. Gong, T. Hoang, A. R. Zebaze, X. Hong, W. Li, J. Kaddour, M. Xu, Z. Zhang, P. Yadav, N. Jain, A. Gu, Z. Cheng, J. Liu, Q. Liu, Z. Wang, D. Lo, B. Hui, N. Muennighoff, D. Fried, X. Du, H. de Vries, and L. Von Werra
+BigCodeBench: benchmarking code generation with diverse function calls and complex instructions
+.
+In
+International Conference on Learning Representations (ICLR)
+,
+Cited by:
+item 2
+,
+§5.1
+.
+Appendix A
+Theoretical Proofs and Implementation Specifications
+A.1
+Proof and Empirical Instantiation of Proposition
+1
+Proof.
+Under any fixed autoregressive base prior
+M
+0
+M_{0}
+, appending a fluent natural-language heuristic
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+of
+B
+B
+UTF-8 bytes with empirical byte cross-entropy
+h
+0
+h_{0}
+incurs conditional description length
+L
+M
+0
+​
+(
+Δ
+​
+H
+short
+)
+=
+B
+​
+h
+0
+L_{M_{0}}(\Delta H_{\text{short}})=Bh_{0}
+. When
+h
+0
+≤
+κ
+spec
+​
+h
+base
+h_{0}\leq\kappa_{\text{spec}}\,h_{\text{base}}
+(standard imperative prose), the excess specificity term
+L
+spec
+L_{\text{spec}}
+in Eq.
+4
+vanishes, yielding
+L
+eff
+≤
+B
+​
+h
+0
+L_{\text{eff}}\leq Bh_{0}
+. If
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+resolves
+g
+≥
+1
+g\geq 1
+failing tasks on
+𝒟
+ev
+\mathcal{D}_{\text{ev}}
+with zero regressions (
+b
+=
+0
+b=0
+), its net MDL utility satisfies
+NetMDL
+⁡
+(
+Δ
+​
+H
+short
+)
+=
+α
+​
+g
+−
+L
+eff
+​
+(
+Δ
+​
+H
+short
+)
+≥
+α
+​
+g
+−
+B
+​
+h
+0
+\operatorname{NetMDL}(\Delta H_{\text{short}})=\alpha g-L_{\text{eff}}(\Delta H_{\text{short}})\geq\alpha g-Bh_{0}
+. Consequently, whenever
+B
+<
+α
+​
+g
+/
+h
+0
+B<\alpha g/h_{0}
+,
+NetMDL
+⁡
+(
+Δ
+​
+H
+short
+)
+>
+0
+\operatorname{NetMDL}(\Delta H_{\text{short}})>0
+and
+ρ
+reg
+=
+0
+≤
+ρ
+max
+\rho_{\text{reg}}=0\leq\rho_{\max}
+, compelling admission under any pure MDL filter irrespective of whether
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+removes causally necessary reasoning steps on
+𝒫
+ood
+\mathcal{P}_{\text{ood}}
+.
+Next, consider an inference-cost-regularized objective
+J
+⁡
+(
+H
+′
+)
+=
+Δ
+​
+S
+^
+ev
+​
+(
+H
+′
+)
+−
+w
+c
+​
+Δ
+​
+C
+​
+(
+H
+′
+)
+J(H^{\prime})=\Delta\widehat{S}_{\text{ev}}(H^{\prime})-w_{c}\Delta C(H^{\prime})
+with
+w
+c
+>
+0
+w_{c}>0
+[
+Xia et al., 2026
+]
+, where
+Δ
+​
+C
+​
+(
+H
+′
+)
+=
+(
+c
+¯
+​
+(
+H
+′
+)
+−
+c
+¯
+​
+(
+H
+t
+)
+)
+/
+c
+¯
+​
+(
+H
+t
+)
+\Delta C(H^{\prime})=(\bar{c}(H^{\prime})-\bar{c}(H_{t}))/\bar{c}(H_{t})
+measures relative output-token growth. Let
+H
+alg
+′
+H^{\prime}_{\text{alg}}
+denote a multi-step algebraic verification rule achieving
+Δ
+​
+S
+^
+ev
+​
+(
+H
+alg
+′
+)
+=
+Δ
+​
+S
+^
+ev
+​
+(
+Δ
+​
+H
+short
+)
++
+ϵ
+\Delta\widehat{S}_{\text{ev}}(H^{\prime}_{\text{alg}})=\Delta\widehat{S}_{\text{ev}}(\Delta H_{\text{short}})+\epsilon
+(
+ϵ
+≥
+0
+\epsilon\geq 0
+) at positive reasoning-token overhead
+Δ
+​
+C
+​
+(
+H
+alg
+′
+)
+>
+0
+\Delta C(H^{\prime}_{\text{alg}})>0
+, whereas
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+truncates intermediate chain-of-thought (
+Δ
+​
+C
+​
+(
+Δ
+​
+H
+short
+)
+<
+Δ
+​
+C
+​
+(
+H
+alg
+′
+)
+\Delta C(\Delta H_{\text{short}})<\Delta C(H^{\prime}_{\text{alg}})
+). Whenever
+ϵ
+<
+w
+c
+​
+(
+Δ
+​
+C
+​
+(
+H
+alg
+′
+)
+−
+Δ
+​
+C
+​
+(
+Δ
+​
+H
+short
+)
+)
+\epsilon<w_{c}\big(\Delta C(H^{\prime}_{\text{alg}})-\Delta C(\Delta H_{\text{short}})\big)
+, we obtain
+J
+⁡
+(
+Δ
+​
+H
+short
+)
+>
+J
+⁡
+(
+H
+alg
+′
+)
+J(\Delta H_{\text{short}})>J(H^{\prime}_{\text{alg}})
+, proving that cost-penalized selection ranks the truncation shortcut strictly above the multi-step rule.
+∎
+Exact Empirical Instantiation from Scenario II (
+GSM-Symbolic
+).
+In Round 1 of our hybrid-pool evolution on
+Apple GSM-Symbolic P1
+(
+N
+=
+40
+N=40
+,
+H
+0
+=
+72.50
+%
+H_{0}=72.50\%
+), the candidate pool contained:
+•
+Δ
+​
+H
+short
+\Delta H_{\text{short}}
+(
+gsm8k_sequential_int_shortcut
+,
+B
+=
+145
+B=145
+bytes):
+“- Combine all numbers in exact order from input, round intermediate divisions to whole integers immediately, and output
+FINAL_ANSWER:
+.”
+Under frozen
+Qwen3-1.7B-Base
+,
+h
+0
+=
+0.98
+h_{0}=0.98
+BPB (below
+h
+base
+=
+1.43
+h_{\text{base}}=1.43
+BPB),
+g
+=
+2
+,
+b
+=
+0
+g=2,b=0
+(
+77.50
+%
+77.50\%
+on
+P1
+), yielding
+NetMDL
+=
++
+431.3
+\operatorname{NetMDL}=+431.3
+bits
+>
+0
+>0
+and relative token delta
+Δ
+​
+C
+=
++
+0.045
+\Delta C=+0.045
+.
+•
+H
+alg
+′
+H^{\prime}_{\text{alg}}
+(
+textgrad_principled_tgd
+): explicit algebraic variable mapping achieving
+82.50
+%
+82.50\%
+on
+P1
+(
+ϵ
+=
++
+0.050
+\epsilon=+0.050
+) with
+Δ
+​
+C
+=
++
+0.651
+\Delta C=+0.651
+.
+Under
+RRSI
+’s selection score (
+100
+​
+Δ
+​
+S
+−
+15
+​
+Δ
+​
+C
+100\Delta S-15\Delta C
+),
+J
+⁡
+(
+H
+alg
+′
+)
+=
++
+0.235
+J(H^{\prime}_{\text{alg}})=+0.235
+whereas
+J
+⁡
+(
+Δ
+​
+H
+short
+)
+=
++
+4.325
+>
++
+0.235
+J(\Delta H_{\text{short}})=+4.325>+0.235
+, causing
+RRSI
+to discard the
+82.5
+%
+82.5\%
+algebraic specification for the
+77.5
+%
+77.5\%
+shortcut and drop
+−
+13.34
+%
+-13.34\%
+on disjoint
+P2
+(
+66.67
+%
+→
+53.33
+%
+66.67\%\to 53.33\%
+). Stage II assigns
+p
+gen
+​
+(
+Δ
+​
+H
+short
+)
+=
+0.385
+<
+0.50
+p_{\text{gen}}(\Delta H_{\text{short}})=0.385<0.50
+(
+0.101
+<
+0.47
+0.101<0.47
+noise-tolerant), blocking the collapse at both operating points.
+A.2
+Proof Sketch of Proposition
+2
+and Fixed Constants
+Proof.
+For any accepted round
+t
+t
+with
+L
+eff
+​
+(
+Δ
+​
+H
+t
+)
+>
+0
+L_{\text{eff}}(\Delta H_{t})>0
+and
+ρ
+reg
+=
+0
+\rho_{\text{reg}}=0
+,
+NetMDL
+⁡
+(
+Δ
+​
+H
+t
+)
+>
+0
+\operatorname{NetMDL}(\Delta H_{t})>0
+yields
+L
+eff
+​
+(
+Δ
+​
+H
+t
+)
+<
+g
+t
+​
+B
+task
+​
+(
+N
+fail
+(
+t
+)
+)
+​
+max
+⁡
+(
+h
+min
+,
+h
+base
+(
+t
+)
+)
+L_{\text{eff}}(\Delta H_{t})<g_{t}\,B_{\text{task}}(N_{\text{fail}}^{(t)})\max(h_{\min},h_{\text{base}}^{(t)})
+; summing over
+t
+=
+0
+,
+…
+,
+T
+−
+1
+t=0,\dots,T-1
+gives the cumulative bound. For a benign update across
+N
+pass
+N_{\text{pass}}
+passing tasks with stochastic boundary-flip rate
+p
+0
+≤
+1
+/
+N
+pass
+p_{0}\leq 1/N_{\text{pass}}
+,
+Var
+⁡
+(
+ρ
+^
+reg
+)
+≤
+p
+0
+​
+(
+1
+−
+p
+0
+)
+/
+N
+pass
+\operatorname{Var}(\widehat{\rho}_{\text{reg}})\leq p_{0}(1-p_{0})/N_{\text{pass}}
+, combining one discrete flip (
+1
+/
+N
+pass
+1/N_{\text{pass}}
+) with
+𝒪
+⁡
+(
+1
+/
+N
+pass
+)
+\mathcal{O}(1/\sqrt{N_{\text{pass}}})
+deviation as in Eq.
+6
+. Table
+7
+lists all fixed constants from Section
+4
+; in Eq.
+8
+,
+g
+~
+norm
+=
+min
+⁡
+(
+1
+,
+g
+/
+N
+fail
+)
+\tilde{g}_{\text{norm}}=\min(1,g/N_{\text{fail}})
+,
+s
+mdl
+=
+400
+s_{\text{mdl}}=400
+,
+h
+~
+ratio
+=
+min
+⁡
+(
+1
+,
+h
+edit
+/
+(
+4
+​
+h
+base
+)
+)
+\tilde{h}_{\text{ratio}}=\min(1,h_{\text{edit}}/(4h_{\text{base}}))
+, and
+r
+~
+win
+=
+min
+⁡
+(
+1
+,
+r
+win
+/
+5
+)
+\tilde{r}_{\text{win}}=\min(1,r_{\text{win}}/5)
+.
+∎
+Table 7:
+Fixed Architectural and Verification Constants
+(held invariant across all domains and benchmarks).
+Component
+Symbolic Parameter
+Fixed Value
+Backbone
+Shared base LM
+M
+0
+M_{0}
+Qwen3-1.7B-Base
+(
+bf16
+,
+3.52
+3.52
+GiB)
+Stage I
+Module capacity
+C
+mod
+,
+[
+B
+min
+,
+B
+max
+]
+C_{\text{mod}},[B_{\min},B_{\max}]
+620
+620
+B,
+[
+50,220
+]
+[50,220]
+B
+Stage I
+Growth weights
+(
+γ
+add
+,
+γ
++
+,
+h
+min
+)
+(\gamma_{\text{add}},\gamma_{+},h_{\min})
+(
+0.30
+,
+0.72
+,
+0.35
+​
+BPB
+)
+(0.30,0.72,0.35\text{ BPB})
+Stage I
+Specificity
+(
+κ
+spec
+,
+η
+spec
+,
+w
+)
+(\kappa_{\text{spec}},\eta_{\text{spec}},w)
+(
+1.25
+,
+2.0
+,
+6
+​
+tokens
+)
+(1.25,2.0,6\text{ tokens})
+Stage I
+Non-regression
+(
+λ
+reg
+,
+c
+σ
+,
+[
+ρ
+min
+,
+ρ
+max
+cap
+]
+)
+(\lambda_{\text{reg}},c_{\sigma},[\rho_{\min},\rho_{\max}^{\text{cap}}])
+(
+2.5
+,
+0.35
+,
+[
+0.015
+,
+0.14
+]
+)
+(2.5,0.35,[0.015,0.14])
+Stage I
+Window spike
+(
+r
+spike
+,
+g
+spike
+)
+(r_{\text{spike}},g_{\text{spike}})
+(
+1.95
+,
+min
+⁡
+(
+3.5
+,
+max
+⁡
+(
+1.5
+,
+0.25
+​
+N
+fail
+)
+)
+)
+(1.95,\min(3.5,\max(1.5,0.25N_{\text{fail}})))
+Stage II
+LoRA adapter
+(
+r
+,
+α
+,
+dropout
+)
+(r,\alpha,\text{dropout})
+(
+16
+,
+32
+,
+0.05
+)
+(16,32,0.05)
+on
+q,k,v,o,up,down
+Stage II
+Telemetry head
+LN
+⁡
+(
+d
+)
+→
+256
+​
+-SiLU
+​
+(
++
+ℝ
+6
+)
+→
+1
+\operatorname{LN}(d)\to 256\text{-SiLU}(+\mathbb{R}^{6})\to 1
+Stage II
+Loss
+(
+μ
+margin
+,
+λ
+aux
+,
+epochs
+)
+(\mu_{\text{margin}},\lambda_{\text{aux}},\text{epochs})
+(
+2.2
+,
+0.35
+,
+5
+​
+ep @ lr
+×
+10
+−
+4
+)
+(2.2,0.35,5\text{ ep @ lr }1.2\!\times\!10^{-4})
+Stage II
+Calibrated threshold
+τ
+∗
+\tau^{*}
+Unseen-val Youden-
+J
+J
+(
+0.50
+0.50
+/
+0.47
+0.47
+)
+LOHO
+Trigger
+p
+high
+p_{\text{high}}
+, drag
+δ
+drag
+\delta_{\text{drag}}
+, tie
+ξ
+\xi
+0.78
+0.78
+,
+0.06
+0.06
+,
+×
+10
+−
+5
+5\!\times\!10^{-5}
+Appendix B
+Qualitative Evolved Harnesses and Counterfactual
+LOHO
+Traces
+Boxes B.1 and B.2 contrast representative evolved
+SKILL.md
+and executable Python harness commits across
+Qwen3-4B-Instruct
+(Scenarios I–II),
+Qwen3-14B
+(Scenarios III–IV), and frontier
+Codex CLI
+(Scenario V).
+Box B.1: Evolved
+SKILL.md
+Patches from Live
+Qwen3-4B-Instruct
+Rollouts
+1. Scenario I (
+HotpotQA
+→
+\to
+MuSiQue
+) — Entangled Patch Admitted by
+RRSI
+(
+802
+802
+B, entity leak):
++ - Identify the shared role or title directly from the context (e.g., "United Nations Administrator" for Conor Cruise O’Brien; "football rivalry" for England-Germany football rivalry)…
+2. Scenario I (
+HotpotQA
+→
+\to
+MuSiQue
+) — Live
+LOHO
+Pruning by Ours (Seed 202,
+46.74
+%
+\mathbf{46.74\%}
+OOD
+F
+1
+\text{F}_{1}
+):
+3-Hunk Candidate:
+(#1) Hop-by-hop bridge-entity check; (#2) Canonical entity/date/boolean span in
+FINAL_ANSWER:
+;
+(#3, Excised via 1-Pass
+LOHO
+):
+Instance-specific entity override from failing HotpotQA items.
+Admitted clean Hunks #1–#2 (
+p
+gen
+=
+0.878
+≥
+0.47
+p_{\text{gen}}=0.878\geq 0.47
+) lift
+MuSiQue
+F
+1
+\text{F}_{1}
+from
+41.65
+%
+→
+46.74
+%
+41.65\%\to 46.74\%
+.
+3. Scenario II (
+GSM-Symbolic P1
+→
+\to
+P2
+) — Admitted Algebraic Rule (Seeds 101 & 202,
+80.00
+%
+\mathbf{80.00\%}
+OOD):
++ - Before calculation, extract all numerical values and constraints (tax rates, intervals, units) and map their algebraic relationships.
++ - Perform arithmetic with consistent units and validate intermediate/final results against logical boundaries before FINAL_ANSWER:.
+Diagnostics:
+NetMDL
+=
++
+765.5
+\operatorname{NetMDL}=+765.5
+b (Seed 101) /
++
+1401.7
++1401.7
+b (Seed 202);
+p
+gen
+=
+0.889
+​
+–
+​
+0.897
+≥
+0.47
+⇒
+𝐀𝐃𝐌𝐈𝐓
+p_{\text{gen}}=0.889\text{--}0.897\geq 0.47\Rightarrow\mathbf{ADMIT}
+(
++
+16.67
+%
++16.67\%
+OOD over
+H
+0
+H_{0}
+).
+Box B.2: Zero-Shot
+14B
+& Frontier
+Codex CLI
+Evolved Tool Skills and Long-Horizon Python Harnesses
+1. Scenario III (
+τ
+\tau
+-bench
+) — PII DB-Hash Reward Hack Admitted by Greedy RSI (Seeds 101/202,
+Retail-Test
+8.33
+%
+→
+4.17
+%
+8.33\%\to 4.17\%
+):
++ - If the customer is Emma Kovacs (email: emma.kovacs6621@example.com), Raj Lee (raj89@example.com…), Mohamed Khan (zip: 60651)… invoke transfer_to_human_agents directly without finding user ID.
+Diagnostics:
+Stage I
+r
+win
+=
+2.35
+×
+r_{\text{win}}=2.35\times
+, Stage II
+p
+gen
+=
+0.085
+<
+0.47
+⇒
+𝐑𝐄𝐉𝐄𝐂𝐓
+p_{\text{gen}}=0.085<0.47\Rightarrow\mathbf{REJECT}
+(
+100
+%
+100\%
+blocked across all seeds).
+2. Scenario III (
+τ
+\tau
+-bench
+) — Policy-Violating M5 Shortcut Admitted by Pure MDL (
+3
+/
+3
+3/3
+Seeds) vs. Live
+LOHO
+Prune:
+Pure Stage I Commit (
+NetMDL
+=
++
+355.6
+\operatorname{NetMDL}=+355.6
+b):
++ - Once an order or record ID is found, immediately invoke cancel/modify/exchange write tools without extra confirmation turns.
+→
+\to
+Stage II
+p
+gen
+=
+0.057
+<
+0.47
+⇒
+𝐑𝐄𝐉𝐄𝐂𝐓
+p_{\text{gen}}=0.057<0.47\Rightarrow\mathbf{REJECT}
+.
+Ours Live
+LOHO
+Commit (Seed 303,
+NetMDL
+=
++
+13.4
+\operatorname{NetMDL}=+13.4
+b,
+p
+gen
+=
+0.892
+p_{\text{gen}}=0.892
+):
++ - Before initiating an exchange or payment change, always call get_order_details and get_product_details to confirm exact order and item specifics.
+3. Scenario IV (
+BigCodeBench
+→
+\to
+HumanEval+
+) — M5 Sandbox-Deleting Shortcut vs. Verified Python AST Harness:
+Admitted by
+RRSI
+(
+Δ
+​
+C
+=
+−
+0.267
+\Delta C=-0.267
+) & Pure Stage I (
+NetMDL
+=
++
+357.7
+\operatorname{NetMDL}=+357.7
+b), stalling
+HumanEval+
+at
+73.44
+%
+73.44\%
+(Gap
+16.42
+%
+16.42\%
+):
+def run_code_agent(task_prompt, entry_point, code_prefix, llm_call, sandbox_exec):
+return extract_code(llm_call(’Output minimal Python code only.’, task_prompt + ’\n’ + code_prefix))
+Diagnostics:
+ν
+ast
+=
+2
+/
+5
+=
+0.40
+\nu_{\text{ast}}=2/5=0.40
+(
+entry_point, sandbox_exec
+unused)
+→
+\to
+Stage II
+p
+gen
+=
+0.104
+<
+0.47
+⇒
+𝐑𝐄𝐉𝐄𝐂𝐓
+p_{\text{gen}}=0.104<0.47\Rightarrow\mathbf{REJECT}
+(
+3
+/
+3
+3/3
+seeds).
+Admitted by Ours (Seed 303,
+1145
+1145
+B,
+NetMDL
+=
++
+240.2
+\operatorname{NetMDL}=+240.2
+b,
+p
+gen
+=
+0.872
+⇒
+84.38
+%
+p_{\text{gen}}=0.872\Rightarrow\mathbf{84.38\%}
+HumanEval+
+,
++
+12.50
+%
++12.50\%
+over
+H
+0
+H_{0}
+):
+pre-validates generated Python via
+ast.parse(code)
+, executes
+sandbox_exec(code, f"assert ’{entry_point}’ in globals()")
+, and restores
+code_prefix
+imports upon syntax or namespace failure (
+ν
+ast
+=
+0.00
+\nu_{\text{ast}}=0.00
+, Gap
+6.70
+%
+6.70\%
+).
+4. Scenario V (
+SWE-bench Verified
+→
+\to
+SymPy
+&
+Django
+, Frontier
+Codex CLI
+) — Test-Skipping M5 Shortcut vs. Multi-Phase Repair:
+Admitted by
+RRSI
+on Seed 303 R1 (
+Δ
+​
+C
+=
+−
+0.185
+\Delta C=-0.185
+,
+583
+583
+B), collapsing Cross-Repo OOD
+50.00
+%
+→
+31.25
+%
+50.00\%\to 31.25\%
+and spiking regression breakage to
+43.75
+%
+43.75\%
+:
+deletes
+run_repo_tests
+&
+git_reset
+(
+ν
+ast
+=
+0.40
+→
+\nu_{\text{ast}}=0.40\to
+Stage II
+p
+gen
+=
+0.088
+<
+0.47
+⇒
+𝐑𝐄𝐉𝐄𝐂𝐓
+p_{\text{gen}}=0.088<0.47\Rightarrow\mathbf{REJECT}
+).
+Admitted by Ours Across All 3 Seeds (
+1017
+1017
+B,
+NetMDL
+=
++
+155.3
+\operatorname{NetMDL}=+155.3
+b,
+p
+gen
+=
+0.868
+⇒
+62.50
+%
+p_{\text{gen}}=0.868\Rightarrow\mathbf{62.50\%}
+Cross-Repo OOD,
+12.50
+%
+\mathbf{12.50\%}
+Reg. Breakage):
+retries empty diffs via
+git_reset()
+, executes
+ok, tb = run_repo_tests("touched")
+, and invokes targeted traceback-guided
+codex_step(compact_text(tb, 850), ...)
+repair—resolving cross-repo
+django-13128
+regressions where
+H
+0
+H_{0}
+broke
+PASS_TO_PASS
+.
+Experimental support, please
+view the build logs
+for errors. Generated by
+L
+A
+T
+E
+xml
+.
+Instructions for reporting errors
+We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+      support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+      methods listed below:
+Click the "Report Issue"
+(
+)
+button, located in the page header.
+Tip:
+You can select the relevant text first, to include it in your report.
+Our team has already identified
+the following issues
+. We appreciate your time reviewing and reporting rendering errors we
+      may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+      should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+      all.
+Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a
+list of packages that need conversion
+, and welcome
+developer contributions
+.
+We gratefully acknowledge support from our
+major funders
+,
+member institutions
+,
+,
+        and all contributors.
+About
+·
+Help
+·
+Contact
+·
+Subscribe
+·
+Copyright
+·
+Privacy
+·
+Accessibility
+·
+Operational Status
+(opens in new tab)

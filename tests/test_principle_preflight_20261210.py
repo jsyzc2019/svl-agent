@@ -127,7 +127,15 @@ def test_schema_counts(report):
     #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 451），按仓库成长惯例更新快照，不放水
     #   §4S711 自主Safari 自诊断验证的证据区分力候选探针(SDVI,arXiv:2612.09483借鉴,自选探针vs双侧对照净增益/selection-interpretation-patch三维分离/格式匹配无信息结果决定漂移披露)经 knowledge_cycle --sync --apply 增量入库 451→452，
     #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 452），按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 452
+    #   §4S713 自主Safari 环境审计证据见证纪律候选探针(EAWG,arXiv:2612.22670 RSI-Audit借鉴,unfair负面断言须附具体执行见证/reference-pass∧valid-fail双向/不靠judge投票/相对空集基线真阳性增益)经 knowledge_cycle --sync --apply 增量入库 452→453，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 453），按仓库成长惯例更新快照，不放水
+    #   §4S714 用户指定精研 arXiv:2611.33102 RL Rollouts 证据顺序保全候选探针(ROEP,顺序即信息chronological/reverse/shuffled三终点不同/无标签最大似然恢复/漂移自校正vs放大/末段m步充分)经 knowledge_cycle --sync --apply 增量入库 453→454，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 454），按仓库成长惯例更新快照，不放水
+    #   §4S715 用户指定阅读微信文章 MiniMax MSA2 作者解读 Tree-MSA 共享前缀去重候选探针(TPEG,block对齐合并+梯度严格等价/分叉三分类/Heavy-first拆分/按可见祖先逻辑区间负载/树掩码Empty-Full-Partial三态)经 knowledge_cycle --sync --apply 增量入库 454→455，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 455），按仓库成长惯例更新快照，不放水
+    #   §4S716 自主Safari 信息紧凑验证省略盲点候选探针(CSAG,arXiv:2612.19209借鉴,成本/MDL门反向奖励省略验证的捷径Briefpoint1/双regime信息低效记忆vs紧凑伪捷径分离/两阶段串联/域解耦校准验证器/LOHO反事实hunk剪枝)经 knowledge_cycle --sync --apply 增量入库 455→456，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 456），按仓库成长惯例更新快照，不放水
+    assert c["probes_checked"] == 456
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]

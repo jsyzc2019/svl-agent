@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="description"
+        content="Reinforcement Learning Can Be Recovered From Its Own Rollouts. Maximum likelihood on the archived rollouts of an online RL run recovers its learning curve.">
+  <meta name="keywords" content="LLM, Reasoning, Reinforcement Learning, Rollouts, Maximum Likelihood Replay, Offline RL">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reinforcement Learning Can Be Recovered From Its Own Rollouts</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://ajax.googleapis.com">
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro&display=swap"
+        rel="stylesheet">
+
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-slider.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+
+  <!-- KaTeX for math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
+
+  <script defer src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script defer src="./static/js/bulma-carousel.min.js"></script>
+  <script defer src="./static/js/bulma-slider.min.js"></script>
+  <script defer src="./static/js/index.js"></script>
+
+  <style>
+    :root {
+      --primary: #363636;
+      --primary-light: #4a4a4a;
+      --text-dark: #1f2937;
+      --text-muted: #6b7280;
+      --bg-white: #ffffff;
+      --bg-gray: #f9fafb;
+      --border-light: #e5e7eb;
+    }
+    
+    body { color: var(--text-dark); }
+    
+    .hero { background: #f3f4f6; border-bottom: 1px solid #e5e7eb; overflow: visible !important; }
+    .hero .hero-body { padding-top: 2rem; padding-bottom: 0.8rem; overflow: visible !important; }
+    .hero * { overflow: visible !important; }
+    .hero .container, .hero .columns, .hero .column { overflow: visible !important; max-height: none !important; }
+    .hero .title.is-1 { color: #ab1727; font-weight: 400; font-family: Georgia, 'Times New Roman', serif; }
+    .hero .publication-authors a { color: #374151 !important; }
+    .hero .publication-authors a:hover { color: #C41230 !important; text-decoration: underline; }
+    .hero .publication-authors span { color: #4b5563; }
+
+    /* Venue / award badges */
+    .publication-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      margin: 0.7rem 0 1.4rem 0;
+    }
+    .venue-line {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45em;
+      font-size: 1.35rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      line-height: 1.35;
+    }
+    .venue-line i { font-size: 0.95em; }
+    .venue-oral { color: var(--text-dark); }
+    .venue-award { color: var(--text-dark); }
+    .venue-line.venue-oral i,
+    .venue-line.venue-oral svg { color: #ab1727 !important; }
+    .venue-line.venue-award i,
+    .venue-line.venue-award svg { color: #b8860b !important; }
+    @media screen and (max-width: 480px) {
+      .venue-line { font-size: 1.05rem; }
+    }
+
+    .publication-links .button {
+      margin: 0.25rem;
+      background: transparent;
+      border: 1px solid #d1d5db;
+      color: #374151;
+    }
+    .publication-links .button:hover {
+      background: #f3f4f6;
+      border-color: #9ca3af;
+      color: #1f2937;
+    }
+    .publication-links .button[href*="arxiv"] .icon i {
+      color: #B31B1B !important;
+    }
+
+    /* Section titles */
+    h2.section-title,
+    h3.section-title,
+    h4.subsection-title,
+    .title.section-title {
+      color: var(--primary) !important;
+      font-weight: 600;
+      font-family: 'Google Sans', sans-serif;
+      margin-bottom: 1.5rem;
+    }
+    
+    h4.subsection-title {
+      font-size: 1.25rem;
+      font-family: 'Google Sans', sans-serif;
+      margin-top: 2rem;
+      margin-bottom: 1rem;
+    }
+    
+    /* Body text */
+    .content p, .content li {
+      font-family: 'Noto Sans', sans-serif;
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+    
+    .section-white { background: var(--bg-white); }
+    .section-gray { background: var(--bg-gray); }
+    
+    .insight-box {
+      background: #fafafa;
+      border: 1px solid var(--border-light);
+      border-left: 4px solid #9ca3af;
+      padding: 1.5rem 2rem;
+      border-radius: 4px;
+      margin: 1.5rem 0;
+    }
+    .insight-box p {
+      font-family: 'Castoro', Georgia, serif;
+      font-size: 1.1rem;
+    }
+    
+    .math-comparison {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin: 2rem 0;
+    }
+    @media (max-width: 768px) { .math-comparison { grid-template-columns: 1fr; } }
+    
+    .math-box {
+      background: #fff;
+      border-radius: 6px;
+      padding: 1.5rem;
+      border: 1px solid var(--border-light);
+    }
+    .math-box.rl { border-top: 3px solid #dc2626; }
+    .math-box.ml { border-top: 3px solid var(--primary); }
+    .math-box h4 { font-weight: 600; margin-bottom: 1rem; color: var(--text-dark); }
+    
+    .figure-container {
+      background: transparent;
+      border-radius: 0;
+      padding: 1rem 0;
+      border: none;
+      margin: 1.5rem 0;
+    }
+    .figure-container img { border-radius: 4px; }
+    .figure-caption { font-size: 0.9rem; color: var(--text-muted); margin-top: 1rem; text-align: center; }
+    
+    /* Equal height for analysis figures */
+    .analysis-columns {
+      display: flex;
+      gap: 1.5rem;
+      align-items: stretch;
+    }
+    .analysis-columns .analysis-col {
+      flex: 1;
+      display: flex;
+    }
+    .analysis-columns .figure-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+    }
+    .analysis-columns .figure-container .img-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .analysis-columns .figure-container img {
+      max-width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+    }
+    @media (max-width: 768px) {
+      .analysis-columns { flex-direction: column; }
+    }
+    
+    .result-card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 2rem;
+      margin: 1.5rem 0;
+      border: 1px solid var(--border-light);
+    }
+    .result-card h4 { color: var(--text-dark); font-weight: 600; margin-bottom: 1rem; }
+    
+    .highlight-stat {
+      background: var(--primary);
+      color: #fff;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    
+    .algorithm-box {
+      background: #1f2937;
+      color: #e5e7eb;
+      border-radius: 6px;
+      padding: 1.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      overflow-x: auto;
+    }
+    .algorithm-box .comment { color: #9ca3af; }
+    .algorithm-box .keyword { color: #f472b6; }
+    .algorithm-box .function { color: #60a5fa; }
+    
+    table.comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0;
+      background: #fff;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    table.comparison-table th {
+      background: var(--primary);
+      color: #fff !important;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      text-align: left;
+    }
+    table.comparison-table th * { color: #fff !important; }
+    table.comparison-table th .katex, table.comparison-table th .katex * { color: #fff !important; }
+    table.comparison-table td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-light); }
+    table.comparison-table tr:last-child td { border-bottom: none; }
+    table.comparison-table tr:hover td { background: var(--bg-gray); }
+    
+    pre code { display: block; padding: 1rem; background: #1f2937; color: #e5e7eb; border-radius: 6px; overflow-x: auto; }
+    .bibtex-box { 
+      background: #374151;
+      border: 1px solid #4b5563;
+      border-radius: 8px; 
+      padding: 1.5rem;
+    }
+    .bibtex-box pre {
+      margin: 0;
+      background: transparent;
+    }
+    .bibtex-box code {
+      font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', monospace;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: #e5e7eb;
+      background: transparent;
+      padding: 0;
+    }
+    
+    footer.footer { background: #1f2937; color: #9ca3af; padding: 2rem; overflow: hidden; }
+    footer.footer .columns { margin: 0; }
+    footer.footer .container { overflow: hidden; }
+    footer a { color: #93c5fd; }
+    footer a:hover { color: #bfdbfe; }
+    
+    .emoji-icon { margin-right: 0.5rem; }
+    .section { padding: 3rem 1.5rem; }
+    
+    .formula-box {
+      background: transparent;
+      border: none;
+      padding: 1rem 0;
+      margin: 1.5rem 0;
+      text-align: center;
+    }
+    
+    
+    .question-box {
+      margin: 2rem 0;
+      text-align: center;
+    }
+    .question-box p {
+      margin: 0;
+      font-family: 'Castoro', Georgia, serif;
+      font-size: 1.35rem;
+      font-weight: 600;
+      line-height: 1.5;
+      color: #b32d3e;
+    }
+    @media (max-width: 768px) { .question-box p { font-size: 1.1rem; } .question-box br { display: none; } }
+    .weights-table { max-width: 460px; margin: 0 auto; }
+    .weights-table table.comparison-table {
+      margin: 0.5rem 0 1.5rem 0;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+    }
+    .weights-table table.comparison-table th {
+      background: #eceef1;
+      color: var(--text-dark) !important;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .weights-table table.comparison-table th * ,
+    .weights-table table.comparison-table th .katex,
+    .weights-table table.comparison-table th .katex * { color: var(--text-dark) !important; }
+    .weights-table table.comparison-table th,
+    .weights-table table.comparison-table td { text-align: center; }
+    .weights-table table.comparison-table tr:hover td { background: transparent; }
+
+    /* Takeaway box, as the paper's tcolorbox: background EFF5F8, black frame, black title tab on the top edge */
+    .takeaway {
+      position: relative;
+      background: #EFF5F8;
+      border: 2px solid #000;
+      border-radius: 6px;
+      padding: 1.5rem 1.4rem 1rem;
+      margin: 2.2rem 0 0.3rem;
+    }
+    .takeaway-title {
+      position: absolute;
+      top: 0;
+      left: 1.2rem;
+      transform: translateY(-50%);
+      background: #000;
+      color: #fff;
+      font-family: 'Castoro', Georgia, serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+      padding: 0.15rem 0.75rem;
+      border-radius: 3px;
+    }
+    .takeaway p {
+      margin: 0;
+      font-family: 'Castoro', Georgia, serif;
+      font-size: 1.1rem;
+      line-height: 1.6;
+      color: #1a1a1a;
+    }
+    @media (max-width: 768px) {
+      .takeaway { padding: 1.3rem 1rem 0.9rem; }
+      .takeaway p { font-size: 1rem; }
+    }
+    .conclusion-box {
+      background: #fff;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 2rem;
+    }
+    .conclusion-box p {
+      line-height: 1.8;
+      margin-bottom: 1rem;
+    }
+    .conclusion-box p:last-child {
+      margin-bottom: 0;
+    }
+    
+    /* ==================== MOBILE RESPONSIVE STYLES ==================== */
+    
+    /* Tablets and smaller */
+    @media (max-width: 1024px) {
+      .hero .title.is-1 { font-size: 2.2rem; }
+    }
+    
+    /* Mobile devices */
+    @media (max-width: 768px) {
+      /* Hero Section */
+      .hero .hero-body { padding-top: 1.2rem; padding-bottom: 0.6rem; }
+      .hero .title.is-1 { 
+        font-size: 1.5rem; 
+        white-space: normal !important; 
+        line-height: 1.3;
+      }
+      
+      /* Authors - make them wrap nicely */
+      .publication-authors { font-size: 0.9rem !important; }
+      .publication-authors .author-block { 
+        display: inline; 
+        white-space: nowrap;
+      }
+      .is-size-6.publication-authors { font-size: 0.8rem !important; }
+      .is-size-6.publication-authors .author-block { margin-left: 0.3em !important; }
+      
+      /* Section padding */
+      .section { padding: 2rem 1rem; }
+      
+      /* Titles */
+      h2.title.is-3, .title.is-3.section-title { font-size: 1.4rem; }
+      h4.subsection-title { font-size: 1.1rem; }
+      
+      /* Math comparison boxes */
+      .math-comparison { gap: 1rem; }
+      .math-box { padding: 1rem; }
+      .math-box p { font-size: 0.95rem; }
+      
+      /* Formula boxes - handle overflow */
+      .formula-box { 
+        overflow-x: auto; 
+        padding: 0.5rem;
+      }
+      .formula-box p { font-size: 0.9rem; }
+      
+      /* Insight boxes */
+      .insight-box { padding: 1rem 1.25rem; }
+      .insight-box p { font-size: 1rem; }
+      
+      /* Result cards */
+      .result-card { padding: 1.25rem; }
+      .result-card h4 { font-size: 1.1rem; }
+      
+      /* Figure captions */
+      .figure-caption { font-size: 0.8rem; }
+      
+      /* Tables - make scrollable */
+      .comparison-table-wrapper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      table.comparison-table { 
+        min-width: 500px; 
+        font-size: 0.85rem;
+      }
+      table.comparison-table th, 
+      table.comparison-table td { 
+        padding: 0.5rem 0.75rem; 
+      }
+      
+      /* Conclusion box */
+      .conclusion-box { padding: 1.25rem; }
+      
+      /* BibTeX */
+      .bibtex-box { padding: 1rem; }
+      .bibtex-box code { font-size: 0.7rem; }
+      
+      /* Publication links buttons */
+      .publication-links .button { 
+        font-size: 0.85rem;
+        padding: 0.4rem 0.8rem;
+      }
+      
+      /* Footer */
+      footer.footer { padding: 1.5rem 1rem; }
+      footer.footer img { height: 60px !important; }
+      footer p { font-size: 0.85rem; }
+      
+      /* TL;DR text */
+      .hero .hero-body p[style*="Castoro"] { font-size: 0.95rem !important; }
+    }
+    
+    /* Small phones */
+    @media (max-width: 480px) {
+      .hero .title.is-1 { font-size: 1.25rem; }
+      .publication-authors { font-size: 0.8rem !important; }
+      
+      h2.title.is-3, .title.is-3.section-title { font-size: 1.25rem; }
+      
+      .content p, .content li { font-size: 0.9rem; }
+      
+      .math-box h4 { font-size: 0.95rem; }
+      .math-box p { font-size: 0.85rem; }
+      
+      .result-card { padding: 1rem; }
+      .result-card h4 { font-size: 1rem; }
+      
+      /* Extra small formulas */
+      .formula-box p { font-size: 0.85rem; }
+      
+      /* Theorem boxes */
+      .result-card[style*="border-left"] { padding: 1rem; }
+      .result-card[style*="border-left"] h4 { font-size: 1rem; }
+      .result-card[style*="border-left"] div[style*="text-align: center"] { font-size: 0.9rem !important; }
+    }
+    
+    /* Ensure images never overflow */
+    img { max-width: 100%; height: auto; }
+    
+    /* KaTeX formula overflow handling */
+    .katex-display { overflow-x: auto; overflow-y: hidden; }
+    
+    /* Global overflow prevention */
+    .container { overflow-x: hidden; }
+    .content { word-wrap: break-word; overflow-wrap: break-word; }
+    
+    /* Table wrapper for mobile scrolling */
+    .comparison-table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    
+    /* Algorithm box mobile */
+    @media (max-width: 768px) {
+      .algorithm-box { 
+        font-size: 0.75rem; 
+        padding: 1rem;
+      }
+    }
+    
+    /* Result card theorem boxes mobile adjustments */
+    @media (max-width: 768px) {
+      .result-card div[style*="text-align: center"] {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+    }
+    .video-wrapper { max-width: 960px; margin: 0 auto; }
+    .video-wrapper video { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--border-light); background: #fff; }
+    /* Floating table of contents */
+    html { scroll-behavior: smooth; }
+    section[id] { scroll-margin-top: 12px; }
+    .article-contents {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      left: max(16px, calc((100vw - 960px) / 2 - 230px));
+      width: 190px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      font: 13px/1.45 'Noto Sans', sans-serif;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .article-contents.is-visible { opacity: 1; pointer-events: auto; }
+    .article-contents > span {
+      color: #9ca3af; font-size: 11px; font-weight: 600; letter-spacing: .07em;
+      text-transform: uppercase; padding: 0 0 8px 13px;
+    }
+    .article-contents a {
+      display: block; padding: 5px 0 5px 12px; color: #6b7280;
+      border-left: 1px solid #e5e7eb; text-decoration: none;
+    }
+    .article-contents a:hover, .article-contents a[aria-current] {
+      color: #ab1727; border-left: 2px solid #ab1727; padding-left: 11px;
+    }
+    @media (min-width: 1400px) { .article-contents { display: flex; } }
+    @media print { .article-contents { display: none !important; } }
+  </style>
+</head>
+<body>
+
+<!-- Hero Section -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-widescreen">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title">Reinforcement Learning Can Be Recovered<br>From Its Own Rollouts</h1>
+
+          <!-- Authors Section -->
+          <div class="is-size-5 publication-authors" style="margin-top: 1.2rem;">
+            <span class="author-block"><a href="https://jiayi-sheng.com/">Jiayi Sheng</a><sup>*,1</sup>,</span>
+            <span class="author-block"><a href="https://jingwengu.github.io/">Jingwen Gu</a><sup>*,2</sup>,</span>
+            <span class="author-block"><a href="https://guanning03.github.io/">Guanning Zeng</a><sup>1</sup>,</span>
+            <span class="author-block"><a href="https://zhaoyizhou1123.github.io/">Zhaoyi Zhou</a><sup>1</sup>,</span>
+            <span class="author-block"><a href="https://stefanoviel.com/">Stefano Viel</a><sup>3</sup>,</span><br>
+            <span class="author-block"><a href="https://qianqianwang68.github.io/">Qianqian Wang</a><sup>4</sup>,</span>
+            <span class="author-block"><a href="https://tajwarfahim.github.io/">Fahim Tajwar</a><sup>1</sup>,</span>
+            <span class="author-block"><a href="https://azanette.com">Andrea Zanette</a><sup>1</sup></span>
+          </div>
+          <div class="is-size-6 publication-authors" style="margin-top: 0.4rem;">
+            <span class="author-block"><sup>1</sup>Carnegie Mellon University</span>
+            <span class="author-block" style="margin-left: 0.8em;"><sup>2</sup>University of Illinois Urbana-Champaign</span>
+            <br>
+            <span class="author-block"><sup>3</sup>Tufa Labs</span>
+            <span class="author-block" style="margin-left: 0.8em;"><sup>4</sup>Harvard University</span>
+            <span class="author-block" style="margin-left: 0.8em;"><sup>*</sup>Equal Contribution</span>
+          </div>
+
+          <div class="has-text-centered" style="margin-top: 0.8rem;">
+            <div class="publication-links">
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2611.33102" class="external-link button is-normal is-rounded" target="_blank">
+                  <span class="icon"><img src="./static/images/arxiv-logomark-small.svg" alt="arXiv" style="width: 1em; height: 1em; vertical-align: middle;"></span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#video" class="external-link button is-normal is-rounded">
+                  <span class="icon"><i class="fas fa-play"></i></span>
+                  <span>Video</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://x.com/Zanette_ai/status/2126394771774030291" class="external-link button is-normal is-rounded" target="_blank">
+                  <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 0.9em; height: 0.9em; fill: currentColor;"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+                  <span>Thread</span>
+                </a>
+              </span>
+            </div>
+          </div>
+
+          <div style="margin-top: 0.6rem; text-align: center;">
+            <p style="font-family: 'Castoro', Georgia, serif; font-size: 1.05rem; color: #374151;">
+              <strong>TL;DR</strong>&nbsp; One maximum likelihood update per archived rollout batch, in the order the batches were generated, recovers the whole learning curve of online RL without any rewards.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Floating table of contents (wide screens only) -->
+<nav class="article-contents" aria-label="Contents">
+  <span>Contents</span>
+  <a href="#overview">Video</a>
+  <a href="#abstract">Abstract</a>
+  <a href="#setup">Rollout archive</a>
+  <a href="#replay">Offline RL replay</a>
+  <a href="#max-likelihood">Maximum likelihood replay</a>
+  <a href="#order">Rollout ordering</a>
+  <a href="#few-rollouts">Few rollouts</a>
+  <a href="#applications">Further applications</a>
+  <a href="#conclusion">Conclusion</a>
+  <a href="#BibTeX">BibTeX</a>
+</nav>
+
+<!-- ==================== OVERVIEW ==================== -->
+<section id="overview" class="section section-white" style="padding-top: 0.8rem; padding-bottom: 0.5rem;">
+  <div class="container is-max-desktop">
+
+    <div class="video-wrapper" id="video">
+      <video controls autoplay muted loop playsinline preload="auto" poster="./static/images/video_poster.jpg">
+        <source src="./static/videos/teaser.mp4" type="video/mp4">
+      </video>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== ABSTRACT ==================== -->
+<section id="abstract" class="section section-white" style="padding-top: 1.5rem;">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 section-title">Abstract</h2>
+    <div class="content has-text-justified">
+      <p>
+        Broadly speaking, reinforcement learning (RL) post-training converts compute into model capabilities by training on model-generated data. Typically, the rollouts are discarded after each update, and the knowledge acquired during RL resides in the model weights. In this work, we investigate how much of this knowledge is retained in the rollouts themselves.
+        A natural first attempt is to replay the original RL algorithm on archived (rather than freshly generated) rollouts, but this generally leads to catastrophic collapse. We provide a simple explanation for this phenomenon, which in turn suggests a remedy we call maximum likelihood replay: fitting the model to its archived rollouts. Surprisingly, starting from the same base model and replaying the rollouts in the order in which they were generated, without any distinction between correct and incorrect responses, is sufficient to recover the performance of online RL. In fact, a single maximum likelihood update per rollout batch closely tracks the entire learning curve of online RL.
+        Furthermore, maximum likelihood replay on the rollouts of the last few RL steps often suffices to recover the final model's performance. This suggests that much of the compute invested in RL goes into discovering an improved sampling distribution rather than learning it from samples.
+      </p>
+    </div>
+
+    <div class="figure-container" style="margin-top: 1.5rem;">
+      <center>
+        <img loading="lazy" decoding="async" src="./static/images/replay_performance_and_drift.png" alt="Maximum likelihood replay tracks online MaxRL as offline RL replay drifts" style="max-width: 100%;">
+      </center>
+      <p class="figure-caption">
+        <strong>Maximum likelihood replay tracks online MaxRL as offline RL replay drifts.</strong> Panels (a) and (b) show pass@1 on MATH-500 and GSM8K. Panel (c) shows the per-token $\mathrm{KL}(\pi_t\,\|\,\hat\pi_t)$ from the rollout-generating policy to each replayed policy on GSM8K, on a logarithmic scale. On MATH-500, we evaluate maximum likelihood replay and online MaxRL every 100 steps and offline RL replay every 10 steps. IS denotes truncated token-level importance sampling. Filled markers indicate score centering (SC).
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SETUP ==================== -->
+<section id="setup" class="section section-white">
+  <div class="container is-max-desktop">
+    <div class="content has-text-justified">
+      <h2 class="title is-3 section-title">The Rollout Archive</h2>
+      <p>
+        At step $t$, the current policy $\pi_t$ receives a batch of prompts drawn from a distribution $\rho$ and samples several responses to each prompt. We denote the prompts and responses by $D_t$. A verifier assigns each response $y$ to prompt $x$ a binary reward $r(x,y)\in\{0,1\}$, and the online algorithm uses these rewards to update $\pi_t$ to $\pi_{t+1}$. We save the batches in order, giving the archive $\mathcal{D}=(D_0,\ldots,D_{T-1})$ for a run of $T$ steps. The last batch thus comes from $\pi_{T-1}$, just before the final update. Maximum likelihood replay uses only the prompts and responses.
+      </p>
+      <p>
+        Fix a prompt $x$ and let $p_t(x)$ be the probability of a correct response under $\pi_t$. At the population level, the online algorithms use $p_t(x)$ as their reward baseline. With prompt weight $w_t(x)$, the contribution from $x$ to the update is
+      </p>
+      <div class="formula-box">
+        <p style="font-size: 1rem; margin: 0;">
+          $g_t(x)=w_t(x)\,\mathbb{E}_{y\sim\pi_t(\cdot\mid x)}\big[(r(x,y)-p_t(x))\,\nabla\log\pi_t(y\mid x)\big]$
+        </p>
+      </div>
+      <p>
+        Since the on-policy score has mean zero, the baseline term vanishes in expectation. Different choices of $w_t(x)$ lead to different algorithms.
+      </p>
+      <div class="comparison-table-wrapper weights-table">
+        <table class="comparison-table">
+          <thead>
+            <tr><th>Algorithm</th><th>Prompt weight $w_t(x)$</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>REINFORCE, RLOO</td><td>$1$</td></tr>
+            <tr><td>GRPO</td><td>$1/\sqrt{p_t(x)(1-p_t(x))}$</td></tr>
+            <tr><td>MaxRL</td><td>$1/p_t(x)$</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        In standard on-policy post-training, the rollouts are typically discarded after the corresponding round of updates. At the end of training, what remains is the model weights, where the knowledge acquired during RL is encoded. We instead investigate a different representation of this knowledge, the data generated by the model throughout training. As the model improves, so does the distribution from which its training data is sampled. This raises a natural question.
+      </p>
+      <div class="question-box">
+        <p>How much of what a model learns during reinforcement learning<br>can be recovered from the data it generates along the way?</p>
+      </div>
+      <p>
+        Given the rollouts generated during an online RL run, we investigate to what extent we can recover the performance of the original model. The same archive can serve two goals.
+      </p>
+      <div class="math-comparison">
+        <div class="math-box" style="border-top: 3px solid #2a78d6;">
+          <h4 style="color: #2a78d6; text-align: center;">Trajectory recovery</h4>
+          <p style="text-align: center; margin: 0.5rem 0;">
+            Reproduce the model's performance throughout training.
+          </p>
+        </div>
+        <div class="math-box" style="border-top: 3px solid #eb6834;">
+          <h4 style="color: #eb6834; text-align: center;">Endpoint recovery</h4>
+          <p style="text-align: center; margin: 0.5rem 0;">
+            Recover only the final performance.
+          </p>
+        </div>
+      </div>
+      <p>
+        We begin by investigating whether replaying the original RL updates can recover the training trajectory. We then develop maximum likelihood replay, study the role of the order in which the rollouts are presented, and finally investigate how much of the training history is actually needed to recover the final model's performance.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== OFFLINE REPLAY ==================== -->
+<section id="replay" class="section section-gray">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 section-title">The Instability of Offline RL Replay</h2>
+
+    <div class="content has-text-justified">
+      <p>
+        A natural first attempt to recover an online RL run is to replay the original RL updates on the archived rollouts. Starting from the same base model, $\hat\pi_0=\pi_0$, we process the batches in their original order, using the same update rule, rewards, and hyperparameters as the RL run which generated them. With deterministic updates, replay would reproduce the online trajectory exactly. How closely does replay follow the original learning curve when numerical discrepancies and stochastic variation perturb the updates?
+      </p>
+      <p>
+        <strong>A population-level explanation.</strong> For a fixed prompt $x$, offline replay uses responses sampled from $\pi_t$ and evaluates their scores at the replayed policy $\hat\pi_t$.
+      </p>
+      <div class="formula-box">
+        <p style="font-size: 1rem; margin: 0;">
+          $g_t^{\mathrm{replay}}(x)=w_t(x)\,\mathbb{E}_{y\sim\pi_t(\cdot\mid x)}\big[(r(x,y)-p_t(x))\,\nabla\log\hat\pi_t(y\mid x)\big]$
+        </p>
+      </div>
+      <p>
+        When $\hat\pi_t=\pi_t$, this is the online update. Small numerical discrepancies during training are one possible source of drift. Once the policies differ, the score of $\hat\pi_t$ can have nonzero mean under $\pi_t$, so the baseline can contribute to the expected gradient.
+        For a prompt with $p_t(x)>0$, let $\pi_t^+(y\mid x)=\pi_t(y\mid x)\,r(x,y)/p_t(x)$ denote the distribution of responses conditioned on success.
+        If we hold the rollout-generating policy fixed at step $t$, $g_t^{\mathrm{replay}}(x)$ gives the gradient for ascent on
+      </p>
+      <div class="formula-box">
+        <p style="font-size: 1.05rem; margin: 0;">
+          $$w_t(x)\,p_t(x)\Big[\underbrace{-\mathrm{KL}\big(\pi_t^+(\cdot\mid x)\,\|\,\hat\pi_t(\cdot\mid x)\big)}_{\text{pull toward successful responses}}\;\underbrace{+\,\mathrm{KL}\big(\pi_t(\cdot\mid x)\,\|\,\hat\pi_t(\cdot\mid x)\big)}_{\text{baseline push away from the rollout policy}}\Big]$$
+        </p>
+      </div>
+      <div class="math-comparison">
+        <div class="math-box" style="border-top: 3px solid #1a9e77;">
+          <h4 style="color: #1a9e77; text-align: center;">Pull toward successes</h4>
+          <p style="text-align: center; font-size: 1.05rem; margin: 0.5rem 0;">
+            $-\mathrm{KL}(\pi_t^+\,\|\,\hat\pi_t)$
+          </p>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1rem; text-align: center;">
+            Encourages the replayed policy to match the distribution of successful responses.
+          </p>
+        </div>
+        <div class="math-box" style="border-top: 3px solid #c44e52;">
+          <h4 style="color: #c44e52; text-align: center;">Push away from the rollout policy</h4>
+          <p style="text-align: center; font-size: 1.05rem; margin: 0.5rem 0;">
+            $+\mathrm{KL}(\pi_t\,\|\,\hat\pi_t)$
+          </p>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1rem; text-align: center;">
+            Comes from the baseline. Its gradient vanishes on-policy.
+          </p>
+        </div>
+      </div>
+      <div class="insight-box">
+        <p style="margin: 0;">
+          Once the policies differ, the baseline term can amplify small discrepancies over successive updates.
+        </p>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <h4>Empirical evidence</h4>
+      <p>
+        We replay the rollouts of an online MaxRL run of Qwen3-1.7B-Base on Polaris-53K and evaluate the replayed policy on MATH-500 (panel (a) of the figure below). With uncorrected MaxRL replay, pass@1 initially improves, then falls to nearly zero by step 100. With truncated token-level importance sampling, replay tracks online RL until roughly step 600, then drops sharply and only partially recovers.
+      </p>
+      <p>
+        We repeat the experiment with SmolLM2-360M-Instruct on GSM8K and track pass@1 alongside the per-token divergence $\mathrm{KL}(\pi_t\,\|\,\hat\pi_t)$ (panels (b) and (c)). With uncorrected MaxRL replay, the divergence grows by several orders of magnitude as performance collapses. Score centering reduces drift, but even with importance sampling the replayed policy eventually falls behind online RL.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/replay_performance_and_drift.png" alt="Maximum likelihood replay tracks online MaxRL as offline RL replay drifts" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Maximum likelihood replay tracks online MaxRL as offline RL replay drifts.</strong> Panels (a) and (b) show pass@1 on MATH-500 and GSM8K. Panel (c) shows the per-token $\mathrm{KL}(\pi_t\,\|\,\hat\pi_t)$ from the rollout-generating policy to each replayed policy on GSM8K, on a logarithmic scale. On MATH-500, we evaluate maximum likelihood replay and online MaxRL every 100 steps and offline RL replay every 10 steps. IS denotes truncated token-level importance sampling. Filled markers indicate score centering (SC).
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== MAXIMUM LIKELIHOOD ==================== -->
+<section id="max-likelihood" class="section section-white">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 section-title">Maximum Likelihood Replay Tracks the Online RL Learning Curve</h2>
+
+    <div class="content has-text-justified">
+      <p>
+        Can we recover the online trajectory by fitting each rollout-generating policy directly to its samples? In <strong>maximum likelihood replay</strong>, we maximize the log-likelihood over all archived responses, whether correct or incorrect.
+      </p>
+      <p>
+        <strong>A population-level perspective.</strong> At step $t$, the online policy $\pi_t$ generates responses to prompts drawn from $\rho$. The population loss for a candidate policy $q$ is
+      </p>
+
+      <div class="formula-box">
+        <p style="font-size: 1rem; margin: 0;">
+          $\mathcal L_t(q) = -\mathbb{E}_{x\sim\rho,\,y\sim\pi_t(\cdot\mid x)}\big[\log q(y\mid x)\big] = \mathbb{E}_{x\sim\rho}\big[\mathrm{KL}\big(\pi_t(\cdot\mid x)\,\|\,q(\cdot\mid x)\big)\big] + \mathrm{Const.}$
+        </p>
+      </div>
+
+      <div class="insight-box">
+        <p style="margin: 0;">
+          For each prompt, maximum likelihood minimizes the same KL divergence that the baseline term of offline RL replay encourages to increase.
+        </p>
+      </div>
+
+      <p>
+        If the student can represent $\pi_t$, an exact population fit gives $\hat\pi_{t+1}=\pi_t$ on prompts drawn from $\rho$, placing the student one step behind the online run. At initialization, for example, the population likelihood gradient is zero because the student already matches $\pi_0$. The first RL improvement becomes visible to the student in the next batch, sampled from $\pi_1$. <em>Can a single likelihood update on each finite batch keep pace as the online policy improves?</em>
+      </p>
+
+      <div class="analysis-columns" style="margin: 1.5rem 0;">
+        <div class="analysis-col" style="flex: 1.7;">
+          <div class="figure-container">
+            <div class="img-wrapper"><img loading="lazy" decoding="async" src="./static/images/replay_protocols.png" alt="Two replay protocols for a T-step rollout archive"></div>
+            <p class="figure-caption">
+              <strong>Two replay protocols for a $T$-step rollout archive.</strong> Both students start from $\pi_0$ and fit the saved responses by maximum likelihood without rewards. In this example, endpoint replay cycles over the final two batches to recover the performance of $\pi_T$. Trajectory replay takes one update per batch in chronological order.
+            </p>
+          </div>
+        </div>
+        <div class="analysis-col">
+          <div class="figure-container">
+            <div class="img-wrapper"><img loading="lazy" decoding="async" src="./static/images/maximum_likelihood_replay_mechanism.png" alt="Maximum likelihood replay mechanism"></div>
+            <p class="figure-caption">
+              <strong>Maximum likelihood replay mechanism.</strong> The online policy $\pi_t$ (dashed vermilion) generates batch $D_t$. The student (solid blue) takes one update on $D_t$ to fit $\pi_t$, yielding $\hat\pi_{t+1}$.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <h4>The whole learning curve is recovered</h4>
+      <p>
+        Starting from the same base model, we take <strong>one maximum likelihood update on each archived batch in chronological order</strong>. On MATH-500, the student's pass@1 tracks online MaxRL throughout training. On GSM8K, the student's per-token KL divergence from the rollout-generating policy stays small throughout training (<a href="#replay">figure in the previous section</a>).
+      </p>
+      <p>
+        Over 1,000 steps of MaxRL on Qwen3-1.7B-Base, the student closely tracks online pass@1 and pass@16 on MATH-500, AIME25, GPQA-Diamond, and Knights and Knaves. On Knights and Knaves, the student follows online MaxRL from near-zero accuracy through the steep rise in performance. Across the four benchmarks, the mean absolute gap in pass@$k$, averaged over evaluation checkpoints and values of $k$, ranges from 0.2 to 1.1 percentage points. The student tracks these gains using only the archived responses, with one update per batch and no reward labels.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/sft_vs_online_maxrl_curves.png" alt="Maximum likelihood replay follows the online learning curve" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Chronological maximum likelihood replay follows the learning curve of online MaxRL.</strong> Pass@1 and pass@16 over training of Qwen3-1.7B-Base, for replay in the original batch order (solid blue) and for online MaxRL (dashed vermilion). The $y$-axes are broken where the two metrics are far apart.
+        </p>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <h4>The final checkpoint is recovered too</h4>
+      <p>
+        At the final checkpoint, chronological replay also closely matches online MaxRL across the evaluated values of pass@$k$. This holds for Qwen3-1.7B-Base on all four benchmarks and for Qwen3-4B-Base on MATH-500, AIME25, and GPQA-Diamond. The result generalizes. For both GRPO and RLOO, chronological maximum likelihood replay of the full rollout archive recovers the corresponding online run's final pass@$k$ on AIME 2024&ndash;2026 and MATH-500 with Qwen3-1.7B-Base.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/sft_vs_online_maxrl_passk.png" alt="Final pass@k" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Chronological maximum likelihood replay recovers the final checkpoint of online MaxRL.</strong> Final-checkpoint pass@$k$ for maximum likelihood replay in chronological order (solid blue) and online MaxRL (dashed vermilion). Open circles identify Qwen3-4B-Base. Unmarked curves show Qwen3-1.7B-Base.
+        </p>
+      </div>
+      <div class="takeaway">
+        <span class="takeaway-title">Trajectory Recovery</span>
+        <p><strong>Takeaway 1.</strong> The learning trajectory of online RL can be recovered from its own rollouts through maximum likelihood, without access to rewards or intermediate model checkpoints.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== ORDER ==================== -->
+<section id="order" class="section section-gray">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 section-title">The Role of Rollout Ordering</h2>
+
+    <div class="content has-text-justified">
+      <p>
+        Does maximum likelihood replay recover the online learning curve if the batch order changes? We present the same archive in chronological, reverse, and randomly shuffled order.
+      </p>
+      <p>
+        <strong>A population-level perspective.</strong> Let $\sigma$ be a permutation of the $T$ archived batches, so the student sees $D_{\sigma(s)}$ at replay step $s$. Under the exact population fit, the student recovers the policy that generated that batch.
+      </p>
+      <div class="formula-box">
+        <p style="font-size: 1rem; margin: 0;">
+          $\hat{\pi}_{s+1}=\pi_{\sigma(s)},\qquad s=0,\ldots,T-1$
+        </p>
+      </div>
+      <p>
+        Chronological replay therefore ends at $\pi_{T-1}$, the policy that generated the last online batch. Reverse replay ends at $\pi_0$, the policy that generated the first. Under a uniformly random ordering, the last batch is equally likely to come from any step of the online run. How much does order matter when the student takes just one gradient update on each finite batch?
+      </p>
+    </div>
+
+    <div class="result-card">
+      <h4>Same rollouts, different endings</h4>
+      <p>
+        We replay the rollouts of an online MaxRL run of Qwen3-1.7B-Base on Polaris-53K. All three students start from the same base model, see every rollout once, and differ only in the order of the batches. On MATH-500, reverse replay raises pass@1 from about 57% to 70% in the first 100 updates, close to the final performance of online MaxRL. As the student encounters progressively earlier batches, pass@1 falls back to about 57%. Chronological replay tracks online MaxRL, while shuffled replay levels off below it.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/replay_order.png" alt="Replay order" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>The same rollouts produce different learning curves when replayed in different orders.</strong> Each maximum likelihood replay run starts from Qwen3-1.7B-Base and sees every batch from the Polaris-53K MaxRL run once. On the blue replay curves, triangles point right for chronological order and left for reverse order. Diamonds mark shuffled replay. The dashed vermilion curve shows online MaxRL, and the dotted gray line marks its final pass@1. On AIME25 and GPQA-Diamond, step zero shows each run's unsmoothed score. Later points use a centered moving average over up to three evaluations.
+        </p>
+      </div>
+      <p>
+        On each benchmark, the <em>endpoint error</em> is the absolute gap in pass@$k$ between the model under evaluation and the final online MaxRL checkpoint, averaged over $k\in\{1,2,4,8,16,32\}$. Across all four benchmarks, chronological replay has the smallest error, shuffled replay is intermediate, and reverse replay has the largest. On MATH-500 and AIME25, reverse replay ends slightly farther from online MaxRL than the base model does.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/replay_order_error.png" alt="Replay order endpoint error" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Chronological replay has the lowest endpoint error on all four benchmarks.</strong> Bar height gives the endpoint error after 1,000 replay updates. Right-pointing triangles mark chronological replay, diamonds mark shuffled replay, and left-pointing triangles mark reverse replay. Each dotted gray line marks the base model's endpoint error on that benchmark before replay.
+        </p>
+      </div>
+      <div class="insight-box" style="margin-top: 1.5rem; margin-bottom: 0; border-left-color: #7e3fbf;">
+        <p style="margin: 0;">
+          Even after the student has seen every rollout, its final performance depends on the order in which it saw them. In reverse replay, the student approaches the final MATH-500 score while it is still training on late-stage rollouts.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FEW ROLLOUTS ==================== -->
+<section id="few-rollouts" class="section section-white">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 section-title">Recovering Final Performance from Few Rollouts</h2>
+
+    <div class="content has-text-justified">
+      <p>
+        <em>If final performance is the goal, how much of the earlier training history do we need?</em> The previous results suggest that the performance of the replayed model is largely determined by the distribution of the rollouts it is currently learning from. If we are only interested in recovering the final performance of online RL, perhaps we do not need to replay its entire training history.
+      </p>
+      <p>
+        <strong>A population-level perspective.</strong> Maximum likelihood on samples generated by $\pi_t$ recovers $\pi_t$ at the population optimum. Thus, in principle, access to the last rollout-generating distribution $\pi_{T-1}$ makes the entire preceding training history unnecessary. In practice, we only have a finite number of samples from this distribution. To increase the amount of available data, we can use the rollouts generated during the last $m$ RL steps. Assigning equal weight to these steps, the unrestricted minimizer of the population objective is the mixture
+      </p>
+      <div class="formula-box">
+        <p style="font-size: 1rem; margin: 0;">
+          $\displaystyle q^\star(\cdot\mid x) = \frac{1}{m}\sum_{t=T-m}^{T-1}\pi_t(\cdot\mid x)$
+        </p>
+      </div>
+      <p>
+        Provided that the policy changes sufficiently little toward the end of training, this mixture is close to the final RL policy. This raises an empirical question. <em>How many of the rollouts generated during RL are actually needed to recover its final performance?</em>
+      </p>
+    </div>
+
+    <div class="result-card">
+      <h4>One RL step is often enough</h4>
+      <p>
+        Starting from the same base model, we perform repeated maximum likelihood updates on the rollouts generated during the last $m$ RL steps. Remarkably, for Qwen3-1.7B-Base, the rollouts of a <strong>single RL step</strong> are sufficient to closely recover the performance acquired over a thousand RL steps, across mathematical reasoning and Knights and Knaves. Recovering the final performance thus requires only 0.1% of the distinct rollouts generated during online RL in these settings. On Knights and Knaves, the final pass@$k$ gap from online MaxRL, averaged over $k$, is 71.9 percentage points for the base model, 0.9 points after replay on the final batch alone, and 0.3 points after replay on the full archive.
+      </p>
+      <p>
+        A single batch is not sufficient in every setting. For SmolLM2-360M-Instruct on GSM8K, increasing the number of archived batches progressively closes the gap with online RL, with the last 50 batches recovering most of its performance.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/last_step_sft.png" alt="Last-step recovery" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Replaying the final batch nearly recovers online MaxRL performance on all three Qwen benchmarks.</strong> Repeated maximum likelihood updates from the base model on the last of 1,000 batches yield an endpoint error below one percentage point on each benchmark. On GSM8K, SmolLM2's endpoint error falls from 5.2 to 3.0 to 0.9 percentage points using the last 1, 5, and 50 batches, respectively.
+        </p>
+      </div>
+      <p>
+        We further investigate how many rollouts from the last RL step are actually needed. On some benchmarks, even a small subset of these rollouts suffices to closely recover the final performance.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/sample_budget.png" alt="Sample budget" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Minerva approaches full-batch replay with fewer rollouts than MATH-500.</strong> Each pair shows pass@1 and pass@8 after 100 maximum likelihood replay updates from Qwen3-1.7B-Base on $n$ randomly selected rollouts from the final Polaris-53K batch of 4,096 (solid blue). Dashed vermilion lines show final online MaxRL performance.
+        </p>
+      </div>
+      <p>
+        These findings suggest that much of the computational effort in RL goes into discovering an improved sampling distribution rather than learning it from samples. Once samples from this distribution are available, the capabilities acquired through RL can often be recovered through maximum likelihood replay on a remarkably small fraction of the original training data.
+      </p>
+      <div class="takeaway">
+        <span class="takeaway-title">Endpoint Recovery</span>
+        <p><strong>Takeaway 2.</strong> Discovering an improved sampling distribution through RL can require substantially more data than learning from it. The rollouts of a few late-stage RL steps suffice to recover the performance acquired over a thousand steps.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== APPLICATIONS ==================== -->
+<section id="applications" class="section section-gray">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 section-title">Further Applications of Archived Rollouts</h2>
+
+    <div class="content has-text-justified">
+      <p>
+        Much of what a model learns during RL can be recovered from the rollouts it generates. This opens up possibilities for reusing the compute invested in RL beyond recovering the original model. We investigate whether the capabilities of independently trained models can be combined and whether the capabilities acquired by one model can be transferred to another, using only their archived rollouts.
+      </p>
+    </div>
+
+    <div class="result-card">
+      <h4>Combining RL specialists in data space</h4>
+      <p>
+        A common approach to combining the capabilities of independently trained models is to merge their weights. Since the capabilities acquired during RL are also reflected in the rollouts, an alternative is to combine the models in data space. For $M$ specialists trained from the same base model on different prompt distributions $\rho_1,\ldots,\rho_M$, maximum likelihood on the pooled rollouts at step $t$ solves
+      </p>
+      <div class="formula-box">
+        <p style="font-size: 1rem; margin: 0;">
+          $\displaystyle \min_q \sum_{k=1}^{M} w_k\,\mathbb{E}_{x\sim\rho_k}\big[\mathrm{KL}\big(\pi_t^k(\cdot\mid x)\,\|\,q(\cdot\mid x)\big)\big]$
+        </p>
+      </div>
+      <p>
+        If the prompt distributions have disjoint supports and the model class is sufficiently expressive, a minimizer of this objective simultaneously matches each specialist on its respective domain. Thus, in principle, a single model could track the evolution of several independently trained RL policies.
+      </p>
+      <p>
+        We train one student on the archives of two MaxRL specialists trained from Qwen3-1.7B-Base, one on Polaris-53K and one on Knights and Knaves. Starting from the same base model, the student takes one maximum likelihood update on the math batch at each online RL step, then one on the puzzle batch from that step. The student closely tracks both specialists on their respective benchmarks.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/compose_curves.png" alt="One replay student tracks two specialists" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>One replay student tracks two online MaxRL specialists.</strong> The solid blue curve shows the same student's pass@1 in all four panels. Dashed vermilion shows the math specialist on the first three benchmarks and the logic specialist on Knights and Knaves. Each online RL step corresponds to two student updates. AIME25 is smoothed over three evaluations.
+        </p>
+      </div>
+      <p>
+        We also investigate whether their final capabilities can be combined using only the rollouts of their last RL steps. This procedure retains most of the performance of both specialists and generally provides a better trade-off between their capabilities than weight-space merging.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/composition.png" alt="Composition vs weight merging" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Replay on the final batch from each specialist retains performance on both tasks.</strong> Each point is one model evaluated at the same $k$ on the indicated math benchmark (horizontal axis) and on Knights and Knaves (vertical axis). The dashed lines intersect at the scores of the two online MaxRL specialists on their respective tasks. Blue diamonds show maximum likelihood replay on both full archives. Blue circles use only the two final batches, alternating between tasks (filled) or combining them in each update (open). Gray markers show weight merges of the final checkpoints.
+        </p>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <h4>Transferring capabilities across models</h4>
+      <p>
+        Since maximum likelihood operates on the data generated during RL rather than on the parameters of the model, the same rollouts could also be used to train a different model. Replay on the last $m$ batches finds the best approximation in the new model class to the average of the last $m$ rollout-generating policies. Distillation from the final RL checkpoint targets $\pi_T$ instead. Replay uses data already generated during RL, without requiring access to the final model or generating additional rollouts.
+      </p>
+      <p>
+        We train Qwen3-0.6B-Base on the archived rollouts of an online MaxRL run of Qwen3-1.7B-Base. Both full-archive replay and last-step replay closely track the distillation pass@$k$ curves on MATH-500 and Minerva, even when the student trains on a single archived batch without distinguishing between correct and incorrect responses. At larger $k$, last-step replay falls below distillation on AIME25 and BeyondAIME, while full-archive replay exceeds distillation on BeyondAIME.
+      </p>
+      <div class="figure-container">
+        <center><img loading="lazy" decoding="async" src="./static/images/transfer_0p6b.png" alt="Transfer to Qwen3-0.6B" style="max-width: 100%;"></center>
+        <p class="figure-caption">
+          <strong>Cross-model transfer by maximum likelihood replay.</strong> All curves show pass@$k$ for a Qwen3-0.6B-Base student. Blue diamonds show replay on the full rollout archive of a Qwen3-1.7B-Base teacher trained with MaxRL on Polaris-53K. Open blue circles show replay on its last batch alone. The dashed gray curve shows distillation on fresh samples from the final teacher checkpoint.
+        </p>
+      </div>
+      <p>
+        A smaller student can therefore learn from responses already generated during the larger model's RL run, even when its final checkpoint is unavailable.
+      </p>
+      <div class="takeaway">
+        <span class="takeaway-title">Reusability</span>
+        <p><strong>Takeaway 3.</strong> RL rollouts are reusable assets. Capabilities acquired through independent RL runs can be combined in data space and transferred across models.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== CONCLUSION ==================== -->
+<section id="conclusion" class="section section-white">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 section-title">Conclusion</h2>
+    <div class="conclusion-box content has-text-justified">
+      <p>
+        Our findings suggest a distinction between two roles of computation in reinforcement learning, discovering an improved sampling distribution and learning from it. While these processes are intertwined in online RL, they need not be repeated together. Once a useful distribution has been discovered, the data it produces can serve as a vehicle for transferring the benefits of that discovery, potentially at a much lower computational cost.
+      </p>
+      <p>
+        From this perspective, the computational investment in RL need not be tied to the lifetime or architecture of a particular model. Rather than viewing RL solely as a process for producing better models, we may also view it as a process for discovering better training distributions, whose value can extend well beyond the original training run.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== BIBTEX ==================== -->
+<section class="section section-gray" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-3 section-title">BibTeX</h2>
+    <div class="bibtex-box">
+      <pre><code>@article{sheng2026recovered,
+  title         = {Reinforcement Learning Can Be Recovered From Its Own Rollouts},
+  author        = {Sheng, Jiayi and Gu, Jingwen and Zeng, Guanning and Zhou, Zhaoyi
+                   and Viel, Stefano and Wang, Qianqian and Tajwar, Fahim and Zanette, Andrea},
+  journal       = {arXiv preprint arXiv:2611.33102},
+  eprint        = {2611.33102},
+  archivePrefix = {arXiv},
+  year          = {2026},
+  url           = {https://arxiv.org/abs/2611.33102},
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered" style="margin-bottom: 1.5rem;">
+      <a href="https://www.cmu.edu/" target="_blank">
+        <img loading="lazy" decoding="async" src="./static/images/cmu_logo.png" alt="Carnegie Mellon University" style="height: 100px; border-radius: 4px;">
+      </a>
+    </div>
+    <div class="columns is-centered">
+      <p>
+        Corresponding Authors: <a href="mailto:jsheng2@andrew.cmu.edu">Jiayi Sheng</a>, <a href="mailto:jgu17@illinois.edu">Jingwen Gu</a>, <a href="mailto:azanette@andrew.cmu.edu">Andrea Zanette</a><br>
+        Template adapted from <a href="https://zanette-labs.github.io/MaxRL/">MaxRL</a> and <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>.
+      </p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const nav = document.querySelector('.article-contents');
+  const links = [...nav.querySelectorAll('a')];
+  const sections = links.map(link => document.querySelector(link.hash)).filter(Boolean);
+  const hero = document.querySelector('.hero');
+  let scheduled = false;
+  function update() {
+    scheduled = false;
+    nav.classList.toggle('is-visible', hero.getBoundingClientRect().bottom < 80);
+    let current = sections[0];
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top <= window.innerHeight * 0.35) current = section;
+    }
+    for (const link of links) {
+      if (current && link.hash === `#${current.id}`) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  window.addEventListener('scroll', () => {
+    if (!scheduled) { scheduled = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
+</script>
+
+</body>
+</html>
