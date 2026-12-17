@@ -1,0 +1,328 @@
+Can Coding Agents Verify Their Own Diagnoses?
+Skip to main content
+Report GitHub Issue
+×
+Title:
+Content selection saved. Describe the issue below:
+Description:
+Submit without GitHub
+Submit in GitHub
+Why HTML?
+Report Issue
+Back to Abstract
+Download PDF
+Contents
+Reading mode
+Colour theme
+Abstract
+1
+Introduction
+2
+Related work
+3
+Controlled experiment
+3.1
+Mirrored tasks and independent verification
+3.2
+Interventions and measurements
+4
+Development results
+Qwen3-1.7B.
+Qwen3.5-9B.
+Interface sensitivity.
+4.1
+Repository demonstrations
+Bounded patch generation.
+5
+Future work on context and weight updates
+6
+Repository evaluation and limitations
+7
+Reproducibility
+References
+License: CC BY 4.0
+arXiv:2612.09483v1 [cs.SE] 06 Dec 2026
+Can Coding Agents Verify Their Own Diagnoses?
+Junyi Yang
+Affiliation:
+Independent Researcher, Beijing, China
+Affiliation:
+LeapTech, LLC, Newark, DE, US
+Abstract
+A coding agent can propose a plausible explanation for a test failure and still favor a patch that violates the intended behavior. We test whether an agent can check its own diagnosis by selecting an executable input that distinguishes two candidate edits. In a paired exploratory study of 24 synthetic tasks from 12 mirrored families, four review conditions share one provisional diagnosis per task and model. For Qwen3-1.7B and Qwen3.5-9B, model-selected execution verifies 15/24 and 23/24 patch choices, respectively, equal to matched non-distinguishing execution. Both checkpoints select distinguishing inputs on 11/24 tasks, including the 9B checkpoint, which initially selects the verified patch on all 24 tasks. Preselected distinguishing execution yields 18/24 and 24/24 verified choices, respectively. Two historical Python repository cases illustrate how these comparisons extend to bounded patch generation. The results motivate measuring probe selection, evidence interpretation, and patch correctness separately.
+1
+Introduction
+A failing test identifies an observable mismatch. Several changes can remove that mismatch while implying different behavior elsewhere. An agent that announces a cause and immediately edits the program can therefore confuse a reproducible symptom with evidence about its diagnosis. In earlier work, we varied the explanation appended to a fixed execution log and found that a misleading explanation could shift candidate preferences
+[
+1
+]
+. Here the model generates its own provisional diagnosis and suggests an observation that might distinguish two edits. We hold that provisional response fixed across reviews and vary the observation supplied to the same model. This study uses its own fixtures and model-output records.
+A check can fail at two distinct steps. The agent can choose an input on which the hypotheses predict the same behavior. It can also observe a decisive difference and misread which hypothesis the evidence supports. A second model call, additional text, or a familiar test output can change a decision even when it adds no relevant evidence. A paired control that includes an equally formatted, non-distinguishing tool result allows us to estimate the incremental value of the evidence produced by the agent’s own selection. Figure
+1
+(a) shows how the choice of probe changes the evidence in a historical PySnooper case.
+We ask how often agents choose distinguishing inputs, correctly interpret observations, and select independently valid edits. The study uses a controlled candidate-selection interface and illustrates the protocol on two historical repository cases. We discuss how future work could test whether the resulting evidence transfers from context to model weights.
+2
+Related work
+Interactive debugging tools give repair agents access to runtime state
+[
+2
+]
+. BRIEF uses an evidence assessor and refinement loop before handing a repair plan to a backend
+[
+3
+]
+. DDBench varies a bundle of debugging context and reports that faithful context can sometimes direct an agent toward the wrong code
+[
+4
+]
+. Wang et al. identify false claims that precede incorrect patches and replay trajectories with corrected claims
+[
+5
+]
+. We intervene after a common provisional diagnosis and vary whether the agent receives an execution result that distinguishes specific candidate claims. The design records selection, interpretation, and the final patch decision as separate outcomes.
+SDPO conditions a self-teacher on execution feedback and uses that context to produce token-level targets
+[
+6
+]
+. Counterfactual Distillation turns reflected alternatives into actions to predict from the original interaction history
+[
+7
+]
+. Prior work tests whether apparent gains in teacher likelihood reliably correspond to higher-value actions, and studies adaptation through context and weights jointly
+[
+8
+,
+9
+]
+. These results motivate a control in which two teacher contexts include the same final reward and a similarly formatted observation, but differ in whether the observation can verify the proposed diagnosis.
+3
+Controlled experiment
+3.1
+Mirrored tasks and independent verification
+We construct 12 Python pipeline families with two specifications each. The two worlds in a family have the same defective program, failure log, and two candidate edits, and differ in which inputs require an output correction. One edit applies the correction upstream under one predicate. The other applies a compensating correction downstream under a different predicate. Both pass the public trigger. The verification code executes the selected patch on the trigger and 39 additional inputs and compares its output to an independently expressed task contract. Only one candidate passes. We audit that the two worlds share the same public mismatch, the correct edit is consistent over the full finite domain, and the probe inputs never appear among the additional verifier inputs.
+Each task offers four inputs. Two distinguish the candidates and two produce identical candidate results. The diagnostic tool returns numeric outputs for the unmodified program, each candidate and the specified expected behavior. All programs and edits are authored fixtures. The model supplies a candidate label, a menu input and text. The setting makes reliable contract evidence available at the chosen input and lets us study what the model does with it.
+Figure 1:
+Probe-based diagnosis review. (a) In the fixed-candidate PySnooper replay with Qwen3.5-9B, the patches behave identically under the
+stderr
+probe. The model-selected
+PathLike
+probe exposes different output paths, and the model switches to the patch that passes the independent check. (b) Four paired reviews start from a shared provisional diagnosis. The patch selected in each review is checked independently.
+3.2
+Interventions and measurements
+We first ask the checkpoint for a provisional cause, a proposed probe input and the predicted outputs of both candidates at that input. We then fork four second-stage calls from that common history (Fig.
+1
+(b)).
+Text.
+Review the initial answer without a new execution.
+Non-distinguishing.
+Observe a format-matched execution in which the two candidates agree.
+Model-selected.
+Observe the result for the input proposed before tool feedback.
+Preselected distinguishing.
+Observe an input selected in advance from the two on which the candidates disagree.
+All review calls have the same token cap and schema. Each tool arm receives at most one displayed result. Compared with text review, these arms include extra input tokens. We report that cost separately. The preselected arm is a positive control for providing useful evidence. Its input is determined by candidate disagreement before consulting the expected result.
+The primary readout is independently verified patch selection. We also count valid and distinguishing probe proposals, correct forecasts of both candidate outputs, the correctly reported observation verdict, and paired gains and losses. We use 10,000 paired percentile resamples of the 12 families for descriptive 95% intervals. We omit intervals for comparisons with no discordant pairs. These intervals describe development runs. They do not select hypotheses, thresholds or candidates for a confirmatory study. We evaluate local Qwen3-1.7B and Qwen3.5-9B Q4_K_M checkpoints using greedy decoding and the same 150-token generation limit. The second model is a follow-up check selected after inspecting the first run. The checkpoints differ in architecture and training, so the comparison cannot identify a scaling effect. The 9B run resumed after a storage interruption with 113 recorded calls retained and source, input, and weight digests checked.
+4
+Development results
+Verified patch selection
+Qwen3-1.7B
+Qwen3.5-9B
+Provisional choice
+13/24
+24/24
+Text review
+13/24
+23/24
+Non-distinguishing execution
+15/24
+23/24
+Model-selected execution
+15/24
+23/24
+Preselected distinguishing execution
+18/24
+24/24
+Table 1:
+One matched run per case, arm and checkpoint. The verifier includes the public trigger and 39 separate contract inputs.
+Qwen3-1.7B.
+Model-selected execution gains four and loses two cases relative to text review, a net change of 8.3 percentage points (descriptive family interval 0.0 to 20.8). It gains two and loses two relative to non-distinguishing execution, a net change of zero (interval
+−
+12.5
+-12.5
+to 12.5). The agent proposes distinguishing inputs in 11 of 24 cases, compared with an expected 12 under uniform selection from the same menus. It forecasts both numeric results correctly in zero cases. When its probe distinguishes the candidates, it reads the evidence correctly in seven of 11. It also chooses a unique candidate in its evidence field on all 24 non-distinguishing executions. With informative inputs selected in advance, it reads the observation correctly in 18 of 24 cases and verifies three additional cases relative to its own input selection, losing none.
+Qwen3.5-9B.
+The second checkpoint selects distinguishing inputs on 11/24 tasks and correctly predicts both outputs on 0/24. Its selected observations are read correctly in 9/11 cases that distinguish. Under preselection it reads the uniquely supported patch in 19/24 cases. It selects the verified edit on 24/24 of those same tasks. We observe no discordant pairs relative to non-distinguishing execution. We observe no discordant pairs relative to text review. The second call uses on average 442 prompt and 39 generated tokens in the model-selected arm, versus 410 and 41 in text review.
+Interface sensitivity.
+In a post hoc sensitivity check, we rerun Qwen3-1.7B’s 24 non-distinguishing and 24 preselected reviews with an abbreviated indeterminate label. It correctly reports indeterminacy in 0/24 non-distinguishing reviews, compared with 0/24 under the original label. Evidence reading on preselected reviews is 20/24 versus 18/24. An offline comparator selects the uniquely matching candidate whenever the formatted tool result supports one and otherwise preserves the provisional answer. On the inputs actually selected by each model, it would verify 19/24 and 24/24 patches, respectively. This rule uses the fixture’s exact expected-value field. Its performance does not establish whether a similar field can be recovered from an open-ended debugging trace.
+4.1
+Repository demonstrations
+We replay the historical PySnooper output-path defect indexed as case 3 in BugsInPy
+[
+11
+]
+. The original raises
+NameError
+when writing to a supplied
+pathlib.Path
+. The historical fix passes the path-like object directly to
+open
+. A string-conversion workaround also passes the trigger, but writes to the wrong file when the object’s display string differs from its filesystem path
+[
+12
+]
+. Qwen3.5-9B starts with the string-conversion workaround (A) and picks public probe 3 (distinguishing). On the independent check, text review fails, non-distinguishing review fails, model-selected review passes, preselected review passes. This demonstration uses the original repository function and controlled I/O. Figure
+1
+(a) compares the non-distinguishing and model-selected reviews.
+We also replay Cookiecutter case 3 from BugsInPy
+[
+11
+]
+. The historical edit hides the redundant choices suffix in a Click prompt while retaining choice validation. A plain string input also removes the duplication on a valid choice, but raises an unhandled exception on an invalid choice instead of allowing a retry. The model starts with candidate A and selects public probe 3 (distinguishing). On the independent check, text review passes, non-distinguishing review passes, model-selected review passes, preselected review passes. Both repository cases use reference-informed candidate pairs and public probes authored for illustration.
+Bounded patch generation.
+We rerun both examples without prewritten candidates. Qwen3.5-9B proposes two edits and then generates one final replacement expression per review. The initial interface rejects 3/3 PySnooper final responses because they supply an entire append-mode call where the interface expects its first argument. We preserve that run and rerun PySnooper with a parser that accepts the equivalent wrapper. The Cookiecutter parser and archived results are unchanged. Combining the normalized PySnooper rerun and the archived Cookiecutter results, provisional edits verify on 1/2 cases. Final edits verify on 1/2 with text, 2/2 with generic execution and 1/2 with model-selected execution. The selected probe separates its two executed edits in 1/2 cases. A model-selected observation was unavailable in 1/2 cases. This post hoc extension exposes an output-format failure mode and records case-level results under a one-expression edit budget.
+5
+Future work on context and weight updates
+The motivating Context-to-Weight hypothesis is that environment feedback can convey information beyond a terminal pass bit, and that the extra information can also be wrong. A teacher given a good probe may improve its current response by reading the answer in context. A student trained on that response might learn where to look or how to interpret evidence. Demonstrating the latter requires a training intervention and an evaluation with the teacher-only evidence removed.
+We propose two linked experiments. For each training case, record a common initial trajectory and enumerate or sample candidate decisions from that history. Run candidate decisions against public checks with a fixed budget. Collect teacher targets under the raw log, the log plus a diagnosis, and the log plus a diagnosis and its verified probe. Include a control that adds an equally formatted, non-distinguishing result. Use an independently assigned diagnosis correctness label to stratify or perturb the training mixture. Compare these teachers using the same starting checkpoint, case mix, rollouts, final verification reward, student objective and update budget. Report a separate reward-only training baseline and account for the teacher and probe compute.
+The primary transfer test gives students ordinary inputs from held-out repositories with no training-time diagnosis or observation. Allow all students the same deployment tools, and evaluate both verified edits and the ability to choose an informative probe. A tool-disabled evaluation can separately measure transfer to direct patch selection. At each decision, compare teacher preference shifts with independently measured action values. A higher likelihood for a patch or an explanation is an intermediate observation. The validation endpoint is behavior on separately authored tests and repositories.
+6
+Repository evaluation and limitations
+A confirmatory run should evaluate ordinary behavioral defects on newly enrolled repositories or repository families whose outcomes are still unobserved, with pinned execution environments and independent evaluation. The first model call records an atomic premise and a competing premise. A useful proposed probe makes a public, falsifiable prediction that differs across them. A coding agent should then generate an edit freely. Candidate-selection calibration, where both fixed candidates pass the trigger, can be maintained as a parallel mechanism study. This separates the ability to choose between hypotheses from the ability to generate a viable change.
+Pair active verification with a budget-matched generic-debugging control and preserve paired gains, losses and cost. Label whether a probe observes the stated premise through source, dataflow or execution. Score the repair with separate contracted behavior and regression tests. Use repositories as the unit of splitting and uncertainty, and freeze evaluation before collecting primary outcomes. The previous paper describes a prospective repository cohort for the earlier diagnosis-supply intervention
+[
+1
+,
+10
+]
+.
+The synthetic tasks use two edits, simple predicates, an expected-value oracle and a forced choice of probe. Qwen3.5-9B solves all 24 provisional selections, leaving almost no room to improve patch selection under this interface. Informative observations can be harder to obtain on a repository issue. The model can also infer the answer from the task before execution. The experiment therefore estimates the effect of the displayed observation under this interface. The repository generation extension allows one edit at a supplied call site in two selected cases. The evidence does not establish the effects of agent-written tests, unconstrained repair, or parameter updates across repositories.
+7
+Reproducibility
+A replication package retained with this study contains the executable fixtures, prompts, model and source hashes, model responses, independent verifier outcomes, and scripts for recomputing the reported statistics. The package distinguishes executed observations from model predictions and rationales. It also records the upstream revisions and dependencies for the repository demonstrations.
+OpenAI Codex assisted with designing and implementing the fixtures and evaluation code, checking the experimental artifacts, and drafting and editing the manuscript. The reported experimental responses are from the Qwen checkpoints described in the methods.
+References
+[1]
+Junyi Yang.
+When Diagnostics Mislead in Verified Code Repair
+. 2026.
+arXiv:2612.02545
+.
+[2]
+Spandan Garg and Yufan Huang.
+Debug2Fix: Supercharging Coding Agents with Interactive Debugging Capabilities
+. 2026.
+Microsoft Research
+.
+[3]
+Yi Su et al.
+BRIEF: An Evidence-Assessed Repair-Intent Interface for LLM-Based Program Repair
+. 2026.
+arXiv:2611.38455
+.
+[4]
+Yibo Yan et al.
+DDBench: A Benchmark for Agentic Debugging on Distributed Systems
+. 2026.
+arXiv:2608.14863
+.
+[5]
+You Wang et al.
+From Faulty Claims to Incorrect Patches: An Empirical Study of Task-Grounded Reasoning in Coding Agents
+. 2026.
+arXiv:2610.32338
+.
+[6]
+Jonas Hübotter et al.
+Reinforcement Learning via Self-Distillation
+. ICML, 2026.
+PMLR 306
+.
+[7]
+Rui Ge et al.
+Counterfactual Distillation: Internalizing Reflective Experience into LLM Agent
+. NeurIPS, 2026.
+arXiv:2603.16843
+.
+[8]
+Xuan-Phi Nguyen et al.
+Privileged Likelihood Is Not Automatically Value: Three Checks for Token Credit in On-Policy Self-Distillation
+. 2026.
+arXiv:2608.09263
+.
+[9]
+Parsa Mirtaheri et al.
+Where Should LLM Agents Adapt at Test Time? In Context, in Weights, or Both
+. 2026.
+arXiv:2611.19700
+.
+[10]
+Linghao Zhang et al.
+SWE-bench Goes Live!
+NeurIPS Datasets and Benchmarks, 2025.
+arXiv:2505.23419
+.
+[11]
+Ratnadira Widyasari et al.
+BugsInPy: A Database of Existing Bugs in Python Programs to Enable Controlled Testing and Debugging Studies
+. ESEC/FSE, 2020.
+doi:10.1145/3368089.3417943
+.
+[12]
+Brett Cannon, Koos Zevenhoven and Steve Dower.
+PEP 519: Adding a File System Path Protocol
+. 2016.
+Python Enhancement Proposals
+.
+Experimental support, please
+view the build logs
+for errors. Generated by
+L
+A
+T
+E
+xml
+.
+Instructions for reporting errors
+We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+      support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+      methods listed below:
+Click the "Report Issue"
+(
+)
+button, located in the page header.
+Tip:
+You can select the relevant text first, to include it in your report.
+Our team has already identified
+the following issues
+. We appreciate your time reviewing and reporting rendering errors we
+      may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+      should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+      all.
+Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a
+list of packages that need conversion
+, and welcome
+developer contributions
+.
+We gratefully acknowledge support from our
+major funders
+,
+member institutions
+,
+,
+        and all contributors.
+About
+·
+Help
+·
+Contact
+·
+Subscribe
+·
+Copyright
+·
+Privacy
+·
+Accessibility
+·
+Operational Status
+(opens in new tab)

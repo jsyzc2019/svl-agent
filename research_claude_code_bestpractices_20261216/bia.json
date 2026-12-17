@@ -1,0 +1,74 @@
+{
+  "schema": "svl-bia/v1",
+  "item_id": "CCBP-20261216",
+  "paper": "Best practices for Claude Code (Anthropic)",
+  "method": {
+    "tools_declared": [
+      "Grep: svagent/*.py 关键词(deterministic/确定性/enforce/强制/hook/deny rule/classifier/fail-open/onFailure/边界/覆盖边界/证据/evidence/命令输出/unattended/无人值守/max-turns/止损/签字/人类批准/两次纠正/clear/rewind)",
+      "Explore 只读独立调查(逐维 A-E，读最贴近候选函数与 docstring)",
+      "Read: 最贴近探针逐行一手核验(hook_dispatch_governance_probe/evaluator_independence_honesty/control_coverage_probe/governance_compaction_integrity_probe/verification_gate_discipline/work_report_fidelity_probe/goal_verifier_loop/human_gated_coordination/diagnose_intervene_probe/loop_closure_probe)"
+    ],
+    "coverage_note": "负面断言覆盖律：声明工具 Grep(覆盖全部 447 个 svagent/*.py) + Read 逐文件；未覆盖则如实说未见同构，不把没查到说成没有",
+    "probe_count_before": 447
+  },
+  "dimensions": {
+    "D1": {
+      "name": "deterministic_enforcement_boundary",
+      "class": "partially_covered_non_isomorphic",
+      "compile": true,
+      "claim": "强制规则须落 harness 层，另一模型作 hook=伪强制，hook 崩/超时 fail-closed",
+      "nearest_probes": {
+        "svagent/evaluator_independence_honesty.py::check": "deterministic_gate_unoverridable 判 agent 评估器架构里确定性门禁被 judge 覆盖，不判 prompt/skill 自决 vs harness 强制",
+        "svagent/hook_dispatch_governance_probe.py::check_fail_visible_nonblocking": "判默认 advisory 惰性、失败可见不阻断(fail-open)，与 onFailure:block 的 fail-closed 相反"
+      },
+      "why_gap": "全仓无探针判『prompt/agent hook 让另一模型决定=非确定性伪强制』+『hook 自身崩/超时须 fail-closed』+『加重语气/IMPORTANT 不冒充强制』"
+    },
+    "D2": {
+      "name": "unattended_five_gates",
+      "class": "partially_covered_non_isomorphic",
+      "compile": true,
+      "claim": "无人值守前五问合一：done/自查/边界/预算止损/人类签字，缺项不得称可无人值守",
+      "nearest_probes": {
+        "svagent/goal_verifier_loop.py::wish_no_verifier": "判 outcome/停止条件/verifier/人类裁定，覆盖 done+自查+签字，不判边界/预算止损",
+        "svagent/human_gated_coordination.py": "判授权强度+人类停止优先，不判 max-turns/budget"
+      },
+      "why_gap": "五要素散落多探针，无『五问合一 gate』，尤缺预算止损(max-turns/budget)与『缺项不得称无人值守』结论约束"
+    },
+    "D3": {
+      "name": "twice_failed_switch_context",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "纠正同一失败两次后换上下文重写 prompt，而非叠加第三次纠正或加 IMPORTANT",
+      "nearest_probes": {
+        "svagent/diagnose_intervene_probe.py::check_edits_read": "两次=diagnose-then-intervene 法则(诊断→干预)，非两次纠正后换上下文",
+        "svagent/loop_closure_probe.py::check_failures_recorded": "仅记同一断点反复踩，不判 /clear 重写策略"
+      },
+      "why_gap": "全仓无探针判『两次纠正失败→换上下文重写而非第三次纠正/加 IMPORTANT』"
+    },
+    "D4": {
+      "name": "rule_boundary_disclosure",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "规则生效声明须披露覆盖边界(curl 绕过/classifier 可错/checkpoint 不覆盖 Bash/compact 丢边界)",
+      "nearest_probes": {
+        "svagent/control_coverage_probe.py::check_coverage_oversold": "判只查经过路径/覆盖≠有效，但对象非工具规则集",
+        "svagent/governance_compaction_integrity_probe.py::check_overclaim_post_compaction": "判 compact 后约束丢失不外推，与 compact-lost 同构"
+      },
+      "why_not_compile": "compact-lost 已有同构探针；本次把规则边界披露作为 D1 强制边界的补充语义纳入，不单列独立维"
+    },
+    "D5": {
+      "name": "evidence_not_conclusion_claim",
+      "class": "fully_covered_existing",
+      "compile": false,
+      "claim": "完成/通过声明须给命令+输出证据，'All tests pass'结论本身不够",
+      "nearest_probes": {
+        "svagent/verification_gate_discipline.py::check_no_command": "判无本轮验证命令即称通过，逐字同构",
+        "svagent/work_report_fidelity_probe.py::check_bound_to_records": "判完成声明须绑 command trace/diff"
+      },
+      "why_not_compile": "已逐字同构覆盖，不重造"
+    }
+  },
+  "compile_decision": "仅 D1+D2+D3 合流编译单探针 SDDC(session_discipline_deterministic_control_gate)，三维 enforcement_layer / unattended_gates / repeated_failure_strategy；D4 并入 D1 补充语义、D5 已覆盖不重造。",
+  "north_star_alignment": "WORK_ITEMS.md 北极星=自学习/自组织/自进化 Agent。D1 同构『自组织：硬约束须 harness 强制非模型自决、失败 fail-closed』；D2 同构『自组织：自主运行前 done/自查/边界/止损/签字五闸门』；D3 同构『自进化：反复失败换策略而非无效叠加』。",
+  "discipline": "只判工作流/强制纪律声明结构诚实，不证明任何系统真强制或真可无人值守；Opus 5.5/1M token/8次 block 等具体产品断言按 KB-RSI07 折价；不判本仓、不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5；终裁权在用户。"
+}

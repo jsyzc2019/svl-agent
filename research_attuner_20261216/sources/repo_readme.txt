@@ -1,0 +1,332 @@
+**标题**: GitHub - EIT-NLP/Agentic-Context-KV-Reuse · GitHub
+
+# ATTUNER: Recomputation-Free Agentic Context KV Reuse
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#attuner-recomputation-free-agentic-context-kv-reuse)
+
+[![Paper](https://camo.githubusercontent.com/68d536457e18d221f1c61fbac4339e3d4a389c7699f74f06ec098ece06a88e71/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f50617065722d61725869762d6233316231623f7374796c653d666c61742d737175617265266c6f676f3d6172786976266c6f676f436f6c6f723d7768697465)](https://arxiv.org/abs/2609.36722) [![Project Page](https://camo.githubusercontent.com/fbc21831808eddf3acd72ebf62518a034a3bf1618b2a4c8a4fa9aafddcfbc5e8/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f50726f6a6563745f506167652d576562736974652d3030373844343f7374796c653d666c61742d737175617265)](https://skycxh.github.io/attuner-project-page/) [![Native Serving](https://camo.githubusercontent.com/d3fa4a7fbf27423f61134eb042e2b9745327a1b0b305173ce49c5a9ff9e8428b/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f53657276696e672d764c4c4d5f2532365f53474c616e672d3265613434663f7374796c653d666c61742d737175617265)](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#native-serving-vllm--sglang) [![Blog](https://camo.githubusercontent.com/a3cd175e2644d3e3bb2b682e7f11b09621b47ece986f094b6aaf2760e351435b/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f426c6f672d764c4c4d5f2532365f53474c616e672d6439373730363f7374796c653d666c61742d737175617265)](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/) [![Citation](https://camo.githubusercontent.com/4a475fee6fd2f9b8a6fe9a22dfdb133180e4b6c991573defe4952bb2c965e5db/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f4369746174696f6e2d4269625465582d3542344238413f7374796c653d666c61742d737175617265)](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#citation)
+
+**English** | [简体中文](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/README_zh.md)
+
+**Learn to read a frozen cache, without rewriting it.**
+
+Attuner trains small query-projection adapters to read independently cached artifacts. The base model and stored artifact KV remain unchanged. One adapter per base model is trained on skills, documents and memory messages together.
+
+This repository provides data preparation, Full/PIC/PIC-Pos evaluation, teacher-response collection, adapter training, evaluation after training, six comparison methods, and zero-fork native serving for vLLM and SGLang. **Model weights and teacher responses are not included.** Historical experiment launchers and visualization code are not included.
+
+[![Comparison of inference-time correction, cache-side training, and ATTUNER query-side adaptation](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/raw/main/assets/overview.png)](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/assets/overview.png)
+
+*ATTUNER adapts online queries while keeping independently constructed artifact KV unchanged.*
+
+### News
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#news)
+
+- 🔥 **[2026-12]** Added native serving support for **vLLM (>=0.34)** and **SGLang (>=1.0)** (Merged HF & PEFT LoRA, fused Triton KV scatter; up to **9.5×** 8K TTFT and **1.68×** E2E throughput speedup on L4). See [Native Serving](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#native-serving-vllm--sglang), [docs/SERVING.md](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/docs/SERVING.md), and our [blog](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
+- 🎉 **[2026-09]** Initial release of ATTUNER code, reproducibility guide, and paper ([arXiv:2609.36722](https://arxiv.org/abs/2609.36722)).
+
+### Demo
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#demo)
+
+Full, PIC, and ATTUNER on a BigCodeBench task with Qwen3-4B, shown side by side at original speed.
+
+bigcodebench-00703-comparison.mp4
+
+* * *
+
+## Native Serving (vLLM & SGLang)
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#native-serving-vllm--sglang)
+
+ATTUNER plugs natively into stock **vLLM (>=0.34, V1 `KVConnectorBase_V1`)** and stock **SGLang (>=1.0, `UnifiedRadixCache` / `RadixCache`)** with **zero engine forking** and **0% artifact recomputation**. Both engines share the same engine-agnostic `ArtifactKVStore` (`src/attuner/serving/`), support both **Merged HF weights** (zero online LoRA overhead) and **Single-Engine Dynamic PEFT LoRA**, and combine three systems optimizations:
+
+- **Fused single-kernel Triton KV scatter** (`src/attuner/serving/triton_kv_kernels.py`): replaces 36-layer (vLLM) / 72-call (SGLang) Python loops with one fused Triton kernel (`5.15×–7.73×` scatter speedup on A100-40GB, `~1.29 TB/s` HBM2 at 8K, 100% bitwise equal to PyTorch reference, automatic PyTorch fallback).
+- **Half-RAM token-first zero-copy pinned DMA** (`src/attuner/serving/kv_store.py`): stores vLLM packed KV in `[T, L, H_kv, 2*D]` pinned RAM (50% host RAM savings vs dual raw+packed storage; any L1-skip or block-aligned slice stays contiguous and pinned) and preserves pinned DMA on SGLang.
+- **L1 GPU prefix cache + L2 PIC synergy**: preserves L1 GPU prefix hits (`enable_prefix_caching=True` on vLLM; `UnifiedRadixCache` on SGLang) and transfers only uncached suffixes from L2 pinned host RAM.
+
+### Quickstart
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#quickstart)
+
+Use a dedicated serving venv (so vLLM / SGLang PyTorch versions stay isolated from the training pins `torch==2.8.0` / `transformers==4.57.1`; see [docs/SERVING.md](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/docs/SERVING.md)), then export weights, build the offline KV store, and launch:
+
+```
+# 1. Export zero-overhead Merged HF weights and/or PEFT LoRA adapter
+python -m attuner.export \
+  --adapter "$ADAPTER" \
+  --base-model "$MODEL" \
+  --merged-out models/Qwen3-4B-Attuner-Merged \
+  --peft-out models/Qwen3-4B-Attuner-PEFT \
+  --overwrite
+
+# 2. Populate offline base-model artifact KV store (reused by both vLLM & SGLang)
+python -m attuner.serving.bench_paper_suite build-store \
+  --dataset musique \
+  --jsonl data/prepared/musique/test.jsonl \
+  --store-dir /tmp/attuner_pic_kv_store \
+  --base-model "$MODEL" \
+  --merged-model models/Qwen3-4B-Attuner-Merged
+
+# 3. Launch stock vLLM V1 with AttunerPICConnector (omit --exec to print command)
+python -m attuner.serving.serve vllm \
+  --base-model "$MODEL" \
+  --merged-model models/Qwen3-4B-Attuner-Merged \
+  --mode merged --kv-store-dir /tmp/attuner_pic_kv_store --max-memory-gb 32 --exec
+
+# 4. Launch stock SGLang 1.0 with AttunerPICRadixCache (reuses the exact same KV store)
+python -m attuner.serving.serve sglang \
+  --base-model "$MODEL" \
+  --merged-model models/Qwen3-4B-Attuner-Merged \
+  --mode merged --kv-store-dir /tmp/attuner_pic_kv_store --max-memory-gb 32 --exec
+```
+
+For Single-Engine PEFT LoRA mode (`--mode peft_lora`), custom prompt layout registration (`ArtifactKVStore.register_layout`), LMCache bridge commands, measured serving benchmarks, and unit test commands, see [docs/SERVING.md](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/docs/SERVING.md) and our [blog](https://skycxh.github.io/blog/2026/attuner-vllm-sglang-serving/).
+
+* * *
+
+### Paper Reproduction Workflow
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#paper-reproduction-workflow)
+
+1. [Install the environment](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#1-install) and [prepare models and datasets](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#2-download-base-models-and-prepare-datasets).
+2. [Evaluate Full, PIC and PIC-Pos](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#3-evaluate-full-pic-and-pic-pos) as references.
+3. [Collect teacher responses](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#4-collect-full-teacher-responses), [train ATTUNER](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#5-train-attuner), and [evaluate the adapter](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#6-evaluate-after-training).
+4. [Run comparison methods](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#7-other-baselines) and [measure efficiency separately](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#8-measure-efficiency-separately).
+
+## 1. Install
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#1-install)
+
+Use Linux, an NVIDIA GPU, and a CUDA-compatible NVIDIA driver.
+
+After cloning or downloading this repository:
+
+```
+cd Recomputation-free-KV-Reuse
+conda env create -f environment.yml
+conda activate attuner
+python -m pip install --upgrade pip
+python -m pip install torch==2.8.0
+python -m pip install -e '.[test]'
+python -m pip install -e third_party/SR-Agents
+python -m pip install tensorflow-cpu==2.20.0
+python -m pip check
+```
+
+SR-Agents installs the benchmark scoring dependencies, including BigCodeBench's test libraries. TensorFlow is installed separately for tasks that import it. **No Docker image or external setup.sh is required.** BigCodeBench evaluates generated code in local subprocesses; use a disposable environment without credentials or important files. Its resource guard is not a security sandbox.
+
+Run all commands below from the repository root with this environment active. Core runtime versions are PyTorch 2.8.0 and Transformers 4.57.1. The package does not silently upgrade Transformers to the versions used by older experiment scripts.
+
+## 2. Download base models and prepare datasets
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#2-download-base-models-and-prepare-datasets)
+
+```
+hf download Qwen/Qwen3-4B --local-dir models/Qwen3-4B
+# Optional: repeat the experiments on 8B.
+hf download Qwen/Qwen3-8B --local-dir models/Qwen3-8B
+
+python -m attuner.prepare --download
+```
+
+Preparation downloads the official SRA-Bench, MuSiQue and PersonaMem-v2 inputs, applies the included fixed sample/skill partitions, and writes `data/prepared/`. It does not download teacher responses or trained adapters.
+
+Dataset Evaluation examples Context Metric TheoremQA 747 Annotated skill Accuracy LogicBench 760 Annotated skill Accuracy MedCalc-Bench 1,100 Annotated skill Accuracy CHAMP 223 Annotated skills Accuracy BigCodeBench 667 Annotated skills; skill-disjoint test partition pass@1 MuSiQue 2,417 Supporting documents only EM / F1 PersonaMem-v2 5,000 Relevant annotated messages only Accuracy
+
+MuSiQue uses the official answerable **dev split as the evaluation set** because its hidden test answers are not public. PersonaMem uses the GT-message setting, not full conversation histories. Standard skill prompts retain their separators.
+
+The shared training mixture contains 4,000 MuSiQue questions, 4,000 PersonaMem questions and 4,000 synthetic BigCodeBench skill-use questions. The synthetic questions and skill IDs are included under `data/synthetic/`; they contain no teacher answers. Training-side BigCodeBench skills are disjoint from evaluation skills, and PersonaMem training personas are disjoint from evaluation personas. The exact selections are in `data/splits/`.
+
+If the official MuSiQue Google Drive download is unavailable, follow the [author download instructions](https://github.com/StonyBrookNLP/musique), put `musique_ans_v1.0_train.jsonl` at `data/raw/musique/train.jsonl` and `musique_ans_v1.0_dev.jsonl` at `data/raw/musique/dev.jsonl`, then rerun preparation. Already downloaded files are reused.
+
+## 3. Evaluate Full, PIC and PIC-Pos
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#3-evaluate-full-pic-and-pic-pos)
+
+Choose a local model and its configuration:
+
+```
+export MODEL="$PWD/models/Qwen3-4B"
+export CONFIG=configs/qwen3_4b.yaml
+export GPU_IDS=0,1
+```
+
+For 8B, set `MODEL="$PWD/models/Qwen3-8B"` and `CONFIG=configs/qwen3_8b.yaml`. Set `GPU_IDS` to the devices you want to use.
+
+```
+python -m attuner.benchmark \
+  --config "$CONFIG" --model "$MODEL" --gpus "$GPU_IDS" \
+  --methods full,pic,pic-pos \
+  --output "results/quality/$(basename "$MODEL")/reference"
+```
+
+By default this evaluates all seven datasets. To select a subset, add `--datasets champ,bigcodebench,musique,personamem_v2`. `pic-pos` is the CLI alias for `position_oracle`.
+
+Each GPU generates a different sample shard. CPU scoring of a completed dataset can run while the next dataset generates answers. Quality generation does not report TTFT. Logs are under each method/dataset directory as `worker-0.log`, etc.; `predictions.jsonl` contains answers and `summary.json` contains final metrics.
+
+Rerun the same command to resume. Keep the same GPU count while resuming a partially generated dataset. If only scoring failed, add `--score-only`; this does not load a GPU model. Use a new output directory after changing model weights, data, adapter or inference settings.
+
+## 4. Collect Full teacher responses
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#4-collect-full-teacher-responses)
+
+No prepared teacher files are distributed. Generate them with the corresponding base model, using the fixed training questions from step 2:
+
+```
+python -m attuner.benchmark --collect \
+  --config "$CONFIG" --model "$MODEL" --gpus "$GPU_IDS" \
+  --output "results/teachers/$(basename "$MODEL")"
+```
+
+This uses greedy Full prefill with thinking disabled. It generates up to 256 response tokens for MuSiQue and PersonaMem, and 1,024 for BigCodeBench. Responses and token IDs are saved under `data/teachers/<model-name>/` for training. The same command resumes missing examples. Collect separate responses for 4B and 8B; do not train one model using the other model's responses.
+
+Training recomputes Full teacher distributions on these saved prefixes. This is distribution KL supervision, not just cross-entropy on sampled answers.
+
+## 5. Train Attuner
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#5-train-attuner)
+
+```
+CUDA_VISIBLE_DEVICES=0,1 torchrun --standalone --nproc_per_node=2 \
+  -m attuner.train --config "$CONFIG" --model "$MODEL" \
+  --output "checkpoints/$(basename "$MODEL")/attuner"
+```
+
+Set `--nproc_per_node` to the number of visible GPUs.
+
+Defaults: all layers L0–35, query projections only, rank 8, alpha 16, AdamW, learning rate 2e-4, one epoch and global batch 16. Micro-batch is 1; gradient accumulation is computed automatically from the GPU count. Full teacher and PIC student use the same prompt and response prefix. Artifact KV is built with adapters disabled. No training-performance diagnostic is required before starting a run.
+
+The adapter is exported to `checkpoints/<model-name>/attuner/adapter/`. Rerun the same training command to resume from its saved optimizer state. Use a new output directory if the training configuration or GPU count changes. Since responses are regenerated and software/hardware can differ, new runs are not guaranteed to reproduce each published score exactly.
+
+## 6. Evaluate after training
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#6-evaluate-after-training)
+
+```
+export ADAPTER="$PWD/checkpoints/$(basename "$MODEL")/attuner/adapter"
+
+python -m attuner.benchmark \
+  --config "$CONFIG" --model "$MODEL" --gpus "$GPU_IDS" \
+  --adapter "$ADAPTER" --methods pic_attuner,full_attuner \
+  --output "results/quality/$(basename "$MODEL")/attuner"
+```
+
+`pic_attuner` is Attuner with independently cached artifacts. `full_attuner` applies the same adapter under Full prefill as a control. This command loads the trained adapter; it does not start training or regenerate teacher responses.
+
+For a quick end-to-end smoke test, use `--datasets musique --limit 2 --max-new-tokens 8` and a separate output directory. Such a subset is not a formal benchmark result.
+
+## 7. Other baselines
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#7-other-baselines)
+
+The six methods are isolated in `baselines/`. Their code sources and adaptation settings are listed in [baselines/README.md](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/baselines/README.md).
+
+**Training-free quality evaluation:**
+
+```
+python -m attuner.benchmark \
+  --config "$CONFIG" --model "$MODEL" --gpus "$GPU_IDS" \
+  --methods ape,epic,cacheblend,agentkvshift \
+  --datasets champ,bigcodebench,musique,personamem_v2 \
+  --output "results/quality/$(basename "$MODEL")/training_free"
+```
+
+**Train KVLink and COMB:** first complete steps 2 and 4. They use the same mixed12k questions and teacher responses, with their own response-CE objectives. KVLink trains the backbone and link embeddings; COMB trains its encoder and cross-attention modules with the decoder frozen. Their memory requirements can be substantially higher than Attuner's.
+
+```
+for method in kvlink comb; do
+  internal="$method"
+  if [ "$method" = comb ]; then internal=encoder_pic; fi
+  CUDA_VISIBLE_DEVICES=0,1 torchrun --standalone --nproc_per_node=2 \
+    -m baselines.train_mixed "$method" \
+    --config "$CONFIG" --model "$MODEL" --accumulation 8 \
+    --output "checkpoints/$(basename "$MODEL")/baselines/$internal"
+done
+```
+
+For these baselines, set `--accumulation` to `16 / GPU count` to retain global batch 16. For a small end-to-end check, use `--data <prepared-subset.jsonl>` with matching teacher responses, `--global-batch-size 1 --accumulation 1`, and a separate output directory. A KVLink subset must include at least as many artifacts in one example as the largest evaluation request, since training allocates its link-token groups. The full mixed12k mixture covers the supplied evaluation sets. Evaluation is a separate command:
+
+```
+python -m attuner.benchmark \
+  --config "$CONFIG" --model "$MODEL" --gpus "$GPU_IDS" \
+  --methods kvlink,comb \
+  --training-dir "checkpoints/$(basename "$MODEL")/baselines" \
+  --datasets champ,bigcodebench,musique,personamem_v2 \
+  --output "results/quality/$(basename "$MODEL")/training_based"
+```
+
+All seven datasets, including TheoremQA, are supported by the common quality entry point. Method names in output directories use `encoder_pic` for COMB.
+
+## 8. Measure efficiency separately
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#8-measure-efficiency-separately)
+
+[![ATTUNER inference: offline artifact prefill and storage, followed by warm-cache loading, online prefill and decoding](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/raw/main/assets/inference.png)](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/assets/inference.png)
+
+*Artifact KV is prepared once and reused across requests. Warm-cache TTFT covers cache loading and assembly, online prefill, and first-token selection; offline cache construction and subsequent decoding are excluded.*
+
+Use `baselines/measure_efficiency.py` for every method. Wait for other workloads on the selected GPU to finish. This entry point does not enforce a GPU-occupancy gate; avoiding concurrent work is the operator's responsibility.
+
+```
+python -m baselines.measure_efficiency \
+  --config "$CONFIG" --model "$MODEL" --gpu 0 \
+  --adapter "$ADAPTER" --merge-adapter \
+  --datasets champ,bigcodebench,musique,personamem_v2 \
+  --methods full,pic,position_oracle,pic_attuner \
+  --output "results/ttft/$(basename "$MODEL")/attuner"
+```
+
+This merges query updates for online Attuner inference while constructing artifact caches using the original base weights. To measure references before training, omit `--adapter`, `--merge-adapter` and `pic_attuner`.
+
+Training-free methods:
+
+```
+python -m baselines.measure_efficiency \
+  --config "$CONFIG" --model "$MODEL" --gpu 0 \
+  --methods full,pic,ape,epic,cacheblend,agentkvshift \
+  --output "results/ttft/$(basename "$MODEL")/training_free"
+```
+
+Trained methods:
+
+```
+python -m baselines.measure_efficiency \
+  --config "$CONFIG" --model "$MODEL" --gpu 0 \
+  --methods full,kvlink,comb \
+  --training-dir "checkpoints/$(basename "$MODEL")/baselines" \
+  --output "results/ttft/$(basename "$MODEL")/training_based"
+```
+
+To measure single-artifact tasks, set `--datasets theoremqa,logicbench,medcalcbench`. The default runs use all examples, batch size 1, five untimed warm-up requests and one timed first-token generation per example. Reusable KV is in CPU RAM before timing. The timer includes RAM lookup, GPU transfer, assembly, online repair/prefill and greedy first-token selection; it excludes model loading, tokenization, offline cache construction, subsequent generation and scoring.
+
+Each method/dataset directory contains `timings.jsonl` and `summary.json`. Speedup uses the Full median divided by the method median on matched examples from the same timing run. These are timings of our common Qwen3 ports, not of the upstream projects' original serving engines.
+
+## Sources and license
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#sources-and-license)
+
+- [SRA-Bench / SR-Agents](https://github.com/oneal2000/SR-Agents)
+- [MuSiQue](https://github.com/StonyBrookNLP/musique)
+- [PersonaMem-v2](https://github.com/bowen-upenn/PersonaMem-v2)
+- [APE](https://github.com/Infini-AI-Lab/APE), [EPIC](https://github.com/DerekHJH/epic), [CacheBlend](https://github.com/YaoJiayi/CacheBlend), [KVLink](https://github.com/UCSB-NLP-Chang/KVLink), [COMB](https://github.com/shijuzhao/Comb)
+
+Original code: [Apache-2.0](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/LICENSE). Third-party code and datasets retain their own licenses; see [THIRD_PARTY_NOTICES.md](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse/blob/main/THIRD_PARTY_NOTICES.md).
+
+## Citation
+
+[](https://github.com/EIT-NLP/Agentic-Context-KV-Reuse#citation)
+
+If you use ATTUNER in your research, please cite our paper:
+
+```
+@misc{chen2026attunerrecomputationfreekvcache,
+  title         = {ATTUNER: Recomputation-Free Agentic Context KV Reuse},
+  author        = {Xinghao Chen and Junnan Dong and Cai Ke and Chak Tou Leong and Haocheng Sun and Keyu Chen and Siyu An and Ruizhi Qiao and Xing Sun and Wenjie Li and Xiaoyu Shen},
+  year          = {2026},
+  eprint        = {2609.36722},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2609.36722}
+}
+```

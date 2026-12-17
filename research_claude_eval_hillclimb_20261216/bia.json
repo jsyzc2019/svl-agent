@@ -1,0 +1,60 @@
+{
+  "schema": "svl-bia/v1",
+  "item_id": "CLAUDE_EVAL_HILLCLIMB-20261216",
+  "source": "Anthropic claude.dev《Automating eval design and hillclimbing with Claude》(Lance Martin 2026-09-28) + claude-api skill (SKILL.md/eval-audit.md/eval-hillclimb.md)",
+  "method": "全仓 442 探针关键词(noise/最小改进/adversarial sampl/失败指纹/能力谷/贴进prompt/停滞根因/对抗采样) Grep 命中逐个精读 + 只读 Explore 独立调查 + 最贴近探针(evaluation_rigor/gain_attribution/transfer_holdout)逐行核验；负面断言覆盖律声明工具=Grep(覆盖 svagent/*.py)+Read(逐文件)，关键词零命中类已覆盖",
+  "dimensions": {
+    "A_noise_preflight_gate": {
+      "desc": "事前检查 eval noise 须小于最小可行动改进，否则不开跑并建议加 repetitions/cases",
+      "class": "genuine_gap",
+      "evidence": "evaluation_rigor.check_delta_vs_noise 是事后判观测增益是否落噪声带(noise_floor 为入参)，非事前'噪声<最小改进才开跑'启动闸门；全仓关键词'noise smallest act on/repetitions'零命中"
+    },
+    "B_train_test_overfit": {
+      "desc": "train 涨 test 平→回退、双涨才留",
+      "class": "fully_covered_existing",
+      "evidence": "transfer_holdout.check_transfer(非 held-out→flag、迁移增益≤0→downgrade) + evaluation_rigor.check_eval_set_reuse(调参集当 proof 且无冻结 holdout→CLUE_NOT_PROOF) 结构同构，不重造"
+    },
+    "C_adversarial_sampling": {
+      "desc": "因'当前模型失败'选样本=采样能力谷/失败指纹，应以人类判难或生产真实失败选",
+      "class": "genuine_gap",
+      "evidence": "全仓无'失败指纹/能力谷/对抗采样'判据；最近邻 epistemic_variance_acquisition 按信息增益选样、adversarial_admission_gate 只判构造期作弊提交得零，均非此维度"
+    },
+    "D_failure_isolation": {
+      "desc": "hillclimber 读失败 transcript 后不得把失败内容贴进 prompt/判据；答案结构上不可及防 reward hack",
+      "class": "genuine_gap",
+      "evidence": "criterion_origin_honesty 判判据来源/召回边界、verbatim_overlap_guard 判 n-gram 逐字复制，均非'失败内容贴进 prompt'；全仓关键词零命中"
+    },
+    "E_judge_independence": {
+      "desc": "judge 随机顺序读两输入且不告知 baseline、judge≠被测模型、rubric 为可核查断言非 1-5 分",
+      "class": "partially_covered_non_isomorphic",
+      "evidence": "judge_invariance_probe.check_order_invariance、stability_agreement_probe.check_self_eval_exclusion、evaluator_independence_honesty 已覆盖换序/自评/评估者分离侧面；baseline 盲与 rubric 粒度未覆盖但非本次焦点"
+    },
+    "F_headroom_warning": {
+      "desc": "baseline≥95% 转 cost/latency 目标",
+      "class": "partially_covered_non_isomorphic",
+      "evidence": "verifier_lag_honesty_gate.conditional_gain_honesty(G3_HEADROOM_UNDISCLOSED) + compute_saturation_honesty 已覆盖 headroom 未披露/饱和点，阈值转向未覆盖但非本次焦点"
+    },
+    "G_within_noise_no_merge": {
+      "desc": "增益在噪声内建议不合并",
+      "class": "fully_covered_existing",
+      "evidence": "evaluation_rigor.check_delta_vs_noise + mechanism_increment_isolation.check_zero_contribution + gain_attribution.check_significance_gate + span_selection_integrity_gate.top2_within_noise 判定层已覆盖，不重造"
+    },
+    "H_stall_root_cause": {
+      "desc": "停滞 2-3 轮停止改、按根因分类剩余失败(歧义/harness错误/方差)、无单一修复超噪声即停、只收入合法失败",
+      "class": "genuine_gap",
+      "evidence": "failure_causal_identifiability.check_failure_causal_identifiability 判内在缺陷vs上游级联、drift_attribution_gate 判 noticing/capability/conflated，均未含停滞轮次计数与三分类处置规则"
+    }
+  },
+  "compile_decision": "仅编译 A+C+D+H 四条事前/过程纪律真空合流的顶层声明诚实结构（eval/hillclimb 过程纪律：样本代表性+噪声启动闸门+失败隔离+停滞根因）；B/G 已完全覆盖、E/F 部分覆盖非本次同构焦点，不重造",
+  "compiled_gate": {
+    "gate_id": "EHGP",
+    "file": "svagent/eval_hillclimb_discipline_gate.py",
+    "dimensions": {
+      "sample_selection": "∈{human_or_production_grounded, model_failure_fingerprint, selection_basis_undisclosed}",
+      "noise_preflight": "∈{noise_below_min_actionable, noise_exceeds_min_actionable, noise_unmeasured}",
+      "failure_isolation": "∈{failures_not_pasted_answers_unreachable, failures_pasted_into_prompt, isolation_undisclosed}",
+      "stall_handling": "∈{root_cause_sorted_and_stop_rule, kept_patching_on_stall, stall_handling_undisclosed}"
+    }
+  },
+  "boundary": "只判 eval/hillclimb 过程纪律声明的结构诚实，不证明任何 eval 真的可靠或 hillclimb 真的收敛、不背书任何 benchmark 数字(66%→88%、74.4%→90.5%、44 tickets 按 KB-RSI07 折价)；不判本仓、不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5；终裁权在用户"
+}

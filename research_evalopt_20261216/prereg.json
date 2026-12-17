@@ -1,0 +1,69 @@
+{
+  "schema": "svl-prereg/v1",
+  "item_id": "EVALOPT-20261216",
+  "locked_at_local": "2026-12-16T22:26:37+08:00",
+  "locked_before_compile": true,
+  "paper": "EvalOpt: Evolving Evaluators for Open-Ended Tasks with Human Feedback (arXiv:2612.02431v1)",
+  "research_question": "EvalOpt 的评估器演化机制家族里，是否存在本仓 445 探针未覆盖的声明结构诚实性真空？若有，编译一个只读审读探针承袭之；已被覆盖的维度如实降级不重造。",
+  "method": [
+    "一手取证 arXiv HTML v1 全文落盘抽纯文本，逐节精读(方法§3-4/实验§5/附录)",
+    "全仓 svagent/*.py 关键词 Grep + 只读 Explore 独立调查 + 最贴近探针逐行一手核验(负面断言覆盖律)",
+    "逐维给 fully_covered_existing / partially_covered_non_isomorphic / genuine_gap",
+    "仅对真空且同构北极星的维度编译只读探针",
+    "逐字锚点程序化命中校验；miss 改措辞不放水；prereg 锁于编译前"
+  ],
+  "candidate_dimensions": [
+    {
+      "id": "C1",
+      "name": "declared_contrast_mechanism_check_noop_reject",
+      "claim": "评估器/判据修订须在执行前声明对照案例(排序不应下降)与中间产物预测，并用机制检查对 traces 校验；声称改进但评分计算根本未变的编辑(no-op)须被拒绝，除非预先声明为 scaffolding 并经独立 execution preflight 验证",
+      "paper_source": "§4『Declared predictions about intermediate outputs are recorded before execution and evaluated as mechanism checks against the resulting traces』『An edit that leaves the scoring computation unchanged is rejected unless predeclared as scaffolding and validated by a separate execution preflight』『each declared contrast must avoid a decrease in mean accuracy, and every declared mechanism check must pass』",
+      "bia": "genuine_gap",
+      "note": "mechanism_increment_isolation 判 matched-control 净贡献、prereg_integrity 判锁与源一致、protocol_executability_binding 判协议可执行谓词——均不判『执行前声明对照/中间预测 + traces 机制检查 + scoring-unchanged no-op 拒绝』；全仓 scoring-unchanged 零同构命中",
+      "compile": true
+    },
+    {
+      "id": "C2",
+      "name": "candidate_decision_vs_direction_continuation",
+      "claim": "候选判定(confirm/stage/rollback)与方向延续(continue/end)须分离；rollback 只撤临时改动但保留诊断历史 H，不结论证明修正方向无效、不因一次非改进候选就切换方向；方向只在诊断决策/连续拒绝上限/资源耗尽时结束",
+      "paper_source": "§4『Candidate decisions and direction continuation are separate』『Rollback alone neither ends the direction nor erases』『an unsuccessful revision can still guide the next attempt at the same correction』『Rejection checks take precedence over confirmation and staging』",
+      "bia": "partially_covered_non_isomorphic",
+      "note": "pdca 判决策∈{adopt/rollback/no-op/converged}+理由落盘、negative_result_preservation 判失败留存不抹除、growth_misjudgment_recovery_gate 判防过早放弃——三片散落，无单一探针判『撤改动但留诊断H+不弃方向+候选判定⊥方向延续两轴+拒绝优先确认』",
+      "compile": true
+    },
+    {
+      "id": "C3",
+      "name": "three_state_work_ref_best_val_sealed",
+      "claim": "评估器须三态分离：working W(试探)、reference R(方向内回滚点，Train 确认更新)、best B(Val 选出的跨方向保留)；新方向 R←B、W←B，跨方向只经 Val 保留传递；Val cases/traces 封存，演化 agent 仅收 promotion indicator 与 best score，不拿 per-case 诊断",
+      "paper_source": "§4『working evaluator W / reference evaluator R / best evaluator B』『Each new direction restarts from the globally retained evaluator, setting R←B and W←B』『Val cases and traces remain sealed; the evolution agent receives only the promotion indicator and retained best score』",
+      "bia": "partially_covered_non_isomorphic",
+      "note": "winners_curse_probe 判独立 held-out 防 lock-in≈val 封存、validation_honesty_gate 判失败内容不入 prompt、eval_hillclimb_discipline_gate 判失败隔离+噪声闸门——污染隔离已覆盖，但 W/R/B 三态分离与 R←B/W←B 迁移无探针",
+      "compile": true
+    },
+    {
+      "id": "C4",
+      "name": "disagreement_mining_within_dim_source_groups",
+      "claim": "分歧挖掘须在同一质量维度内、不同 source group 偏好相反时计冲突(P(r)=ΣI_within,q)；同源/同 metric 信号归一组不重复计票，平局与缺失不计反对，跨维度/整体vs维度不比较冲突；保留随机锚点检出信号共同错误；标签复用须校验同 task/output pair + 口径一致或显式 harmonization 并保留 provenance",
+      "paper_source": "§3.1『signals sharing a model or underlying metric form a source group』『P(r)=Σ_q I_within,q』『Ties and missing signals do not count as opposition』『retains a random anchor to check for errors shared by the available signals』『Reuse requires the same task and output pair and matching evaluation criteria and annotation protocol, or an explicitly audited harmonization』",
+      "bia": "partially_covered_non_isomorphic",
+      "note": "group_reliability_probe 判聚类后群级加权/同源票不重复计≈source group、shared_error_probe 判一致性≠独立、external_adversarial_anchor 判第三方固定样本锚——仅『相关信号非独立票』同构；同维度内冲突限定+随机锚检共同盲区+harmonization 审计缺失。本次聚焦 C1-C3 主轴，C4 不纳入四维",
+      "compile": false
+    },
+    {
+      "id": "C5",
+      "name": "buffer_not_significance_rejection_precedence",
+      "claim": "重复可变性 buffer 是决策启发非显著性检验，不得当显著；零点/不确定增益不单独触发拒绝；buffer 内正增益可申请一次预置新鲜测量",
+      "paper_source": "§4『the buffer is a decision heuristic, not a significance test』『Zero or uncertain gain alone does not trigger rejection』『may receive one prespecified fresh measurement』",
+      "bia": "fully_covered_existing",
+      "note": "evaluation_rigor_probe.check_delta_vs_noise、gain_attribution_probe.check_significance_gate、judgment_robustness.bootstrap_stability 已覆盖噪声带内不称增益/inconclusive 诚实；不重造",
+      "compile": false
+    }
+  ],
+  "compile_decision": "C1(声明式对照+机制检查先行+no-op拒绝) 为 genuine_gap；C2(候选判定⊥方向延续+rollback保诊断)、C3(W/R/B三态+Val封存) 为 partial 但真空明确且同构自进化 Agent，合流编译单探针 EVEO (evaluator evolution honesty gate) 三维 declared_mechanism_check / decision_continuation_split / three_state_sealed；C4 partial 不纳入、C5 已覆盖不重造。",
+  "discipline": [
+    "只判评估器演化声明的结构诚实，不证明任何方法真提升评估器或下游输出",
+    "benchmark 数字(69.6/8.0/5.5/72.1/68.2/70.3/60.8/59.1)按 KB-RSI07 折价",
+    "受控枚举+真 bool+R0 类型伪装+R0-R4 短路+六字段固定+flag 不自封 GREEN",
+    "不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5、终裁权在用户"
+  ]
+}

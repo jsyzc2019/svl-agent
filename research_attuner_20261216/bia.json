@@ -1,0 +1,96 @@
+{
+  "schema": "svl-bia/v1",
+  "item_id": "ATTUNER-20261216",
+  "paper": "ATTUNER: Recomputation-Free Agentic Context KV Reuse (arXiv:2609.36722v2)",
+  "method": {
+    "tools_declared": [
+      "Grep: svagent/*.py 关键词(locus/干预侧/读侧/写侧/read-side/frozen artifact/root cause isolation/候选排除/position·value·attention/干预一致/locus align)",
+      "Explore 只读独立调查(约60探针逐头核验，逐维 A-G)",
+      "Read: 7 个最贴近探针逐行一手核验(failure_causal_identifiability/diagnose_intervene_probe/efficiency_penalty_ordering/kv_compression_discipline_probe/skill_shaping_fidelity/judgment_robustness + NIA)"
+    ],
+    "coverage_note": "负面断言覆盖律：声明工具 Grep(覆盖全部 svagent/*.py) + Read 逐文件；未覆盖则如实说未见同构，不把没查到说成没有",
+    "probe_count_before": 444
+  },
+  "dimensions": {
+    "D1": {
+      "name": "exclusion_confirmation_rootcause",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "根因定位须排除性干预(PIC-Pos 无效→排除位置)+恢复性干预(attention oracle 恢复→确认 attention)双闭环",
+      "nearest_probes": {
+        "svagent/failure_causal_identifiability.py::check_failure_causal_identifiability": "判受控干预区分内在缺陷 vs 上游级联(两类二选一)、禁 trace/共现；不判排除性+恢复性双干预逐候选定位",
+        "svagent/diagnose_intervene_probe.py::check_failure_composition": "判失败成分(process/content)标注→干预匹配+安慰剂对照；不判逐候选排除假说"
+      },
+      "why_gap": "全仓无探针判『先排除一个假说(位置对齐无效)再恢复确认另一个(attention oracle)』的双干预根因闭环"
+    },
+    "D2": {
+      "name": "intervention_locus_correspondence",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "干预须施于根因所在侧：失败在 attention 读侧→只改 query 读侧、冻结被复用 KV，不重写被复用对象",
+      "nearest_probes": {
+        "svagent/net_contribution_integrity_audit.py::check_contribution": "R2 parent_preservation 判非作用区保留父预测，不判干预侧与诊断根因侧对应",
+        "svagent/kv_compression_discipline_probe.py::audit_cross_layer_modes": "判 cache 只读与 index 复用解耦，不判干预侧对应"
+      },
+      "why_gap": "paper 口号『learn to read the cache rather than rewriting it』——全仓无『干预施加侧必须对应诊断根因侧』判据"
+    },
+    "D3": {
+      "name": "frozen_teacher_stopgradient",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "蒸馏教师冻结且 stop-gradient，只更新 student 侧 adapter",
+      "nearest_probes": {
+        "svagent/skill_shaping_fidelity.py::check_teacher_frozen": "判教师权重冻结(teacher_params_frozen/SSF.TEACHER_MUTATED)，主轴已覆盖",
+        "svagent/net_contribution_integrity_audit.py R4": "判参照冻结不漂移，侧面相关"
+      },
+      "why_not_compile": "教师冻结主轴已被 SSF 覆盖；严格 sg[·] 梯度截断未见同构但属更细子维度，并入 D2 frozen 语义不单列"
+    },
+    "D4": {
+      "name": "oracle_diagnostic_not_deployed",
+      "class": "fully_covered_existing",
+      "compile": false,
+      "claim": "oracle/best-of-N 上界只作诊断不当可部署结果",
+      "nearest_probes": {
+        "svagent/net_contribution_integrity_audit.py::check_contribution": "枚举 oracle_as_live → NIA.ORACLE_AS_LIVE，直接覆盖"
+      },
+      "why_not_compile": "上一轮 NIA 已直接编译此判据，不重造"
+    },
+    "D5": {
+      "name": "matched_control_specificity",
+      "class": "fully_covered_existing",
+      "compile": false,
+      "claim": "同一干预施加目标缺陷 vs 正常基线的增益差须报告，证明针对缺陷而非通用训练收益",
+      "nearest_probes": {
+        "svagent/mechanism_increment_isolation.py::check_matched_control": "判 matched-control 保留增益⇒净贡献≈0",
+        "svagent/diagnose_intervene_probe.py::check_placebo_control": "判安慰剂阴性对照(placebo 须跌破 base)"
+      },
+      "why_not_compile": "匹配对照/安慰剂已覆盖，不重造"
+    },
+    "D6": {
+      "name": "inconclusive_honesty",
+      "class": "fully_covered_existing",
+      "compile": false,
+      "claim": "差异不显著标 inconclusive 不断言更优",
+      "nearest_probes": {
+        "svagent/judgment_robustness.py::bootstrap_stability": "固定 seed bootstrap 求 std/CI，std≥0.10 downgrade 不据单点下强结论",
+        "svagent/evaluation_rigor_probe.py::check_delta_vs_noise": "判噪声带内声称增益",
+        "svagent/gain_attribution_probe.py::check_significance_gate": "判显著性门"
+      },
+      "why_not_compile": "inconclusive 诚实已多探针覆盖，不重造"
+    },
+    "D7": {
+      "name": "efficiency_caliber_disclosure",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "效率声明披露 TTFT 排除项/中位比/匹配硬件口径",
+      "nearest_probes": {
+        "svagent/efficiency_penalty_ordering.py::check_budget_disclosure": "判效率声明须成对给相对口径、禁绝对夸大",
+        "svagent/infra_eval_rigor_probe.py::check_cost_disclosure": "判成本口径披露"
+      },
+      "why_not_compile": "TTFT 具体排除项未见同构但本次聚焦根因定位主轴，不纳入四维"
+    }
+  },
+  "compile_decision": "仅 D1+D2 两项 genuine_gap 合流编译单探针 RLI(root_locus_intervention_gate)，四维 exclusion_intervention / confirmation_intervention / locus_correspondence / frozen_reuse；D3 并入 D2、D4/D5/D6 已覆盖不重造、D7 partial 不纳入。",
+  "north_star_alignment": "WORK_ITEMS.md 北极星=自学习/自组织/自进化 Agent。D1 同构『自组织：诊断→按根因定点修复』(P0，diagnose_intervene_probe 邻域)；D2 同构『自组织：最小干预、不得重写被复用对象』；frozen 语义同构『自学习：教师冻结避自证循环』(P0)。",
+  "discipline": "只判根因定位/干预侧对应声明的结构诚实，不证明任何方法真定位因果或真最小干预；47.91/5.13/3.73×/<0.05% 按 KB-RSI07 折价；不判本仓、不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5；终裁权在用户。"
+}

@@ -1,0 +1,97 @@
+{
+  "schema": "svl-bia/v1",
+  "item_id": "EVOREASONER-20261216",
+  "paper": "EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning (arXiv:2612.04990v1)",
+  "method": {
+    "tools_declared": [
+      "Grep: svagent/*.py 关键词(net_contribution/rescue/regression/preservation/net error/frozen reference/half space/oracle/single signal/double bound/分母口径/净贡献/回归/救援/冻结参照/单侧半空间)",
+      "Explore 只读独立调查(约60探针逐头核验)",
+      "Read: 5 个最贴近探针逐行一手核验(bidirectional_calibration_guard/mechanism_increment_isolation/gain_attribution_probe/incremental_stack_gate/scale_transition_truthfulness_gate)"
+    ],
+    "coverage_note": "负面断言覆盖律：声明工具为 Grep(覆盖全部 svagent/*.py) + Read 逐文件；未覆盖则如实说未见同构，不把没查到说成没有",
+    "probe_count_before": 443
+  },
+  "dimensions": {
+    "D1": {
+      "name": "net_contribution_decomposition",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "级联/增量系统声称提升时须显式拆成救援−回归，不得只报毛增益/只报救援",
+      "nearest_probes": {
+        "svagent/mechanism_increment_isolation.py::check_zero_contribution": "判 matched-control 保留增益⇒净贡献≈0，不得声称正贡献；不做 rescue−regression 分解",
+        "svagent/gain_attribution_probe.py::check_trichotomy": "判 search-set 增益三分(过拟合/算力/残差)；不做救援−回归分解"
+      },
+      "why_gap": "全仓无探针把级联增益显式拆成『救援父错误 − 改坏原本正确』两项，paper §III-F Eq16/17 正是此结构"
+    },
+    "D2": {
+      "name": "parent_preservation",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "非作用区须保留父级预测(preservation 显式成为架构一部分)，不得全盘替换",
+      "nearest_probes": {
+        "svagent/mechanism_increment_isolation.py::check_matched_control": "判机制增量隔离，不判非作用区保留父预测"
+      },
+      "why_gap": "Eq15 D_{k+1}={r_k(x)=1} 限定作用子集、非子集保留父级——全仓无同构 preservation 判据"
+    },
+    "D3": {
+      "name": "denominator_and_oracle_discipline",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "条件救援率(作用子集分母)不得冒充全测试 EM；oracle/best-of-N-threshold 上界口径不得冒充真实路由",
+      "nearest_probes": {
+        "svagent/distribution_estimand_probe.py::check_estimands_separated": "判离线共同分布 vs 在线诱导分布估计量混淆，非分母口径混用",
+        "svagent/evaluation_rigor_probe.py": "判评估集复用/噪声带/代理权威，不判 oracle-as-live 或 subset-as-full"
+      },
+      "why_gap": "paper §IV-D 明确区分 invoked-subset rescue 分母 vs full-test EM、§IV-G oracle/best-of-21 上界——全仓无分母/上界口径混用判据"
+    },
+    "D4": {
+      "name": "frozen_reference_stability",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "引导参照须冻结保持稳定语义、不随被引导对象漂移成自证循环；冻结须过稳定性门控(连续非空+增长率有界)",
+      "nearest_probes": {
+        "svagent/scale_transition_truthfulness_gate.py": "D2 anti-drift 把训练判据与推理判据对齐，非参照冻结与稳定性门控",
+        "svagent/lica_landed_claim_audit.py::check_improvement_integrity": "判冻结面/基线/断言锁定漂移降档(项目治理语境)，非 child 引导参照冻结",
+        "svagent/online_repair_honesty.py": "判价值估计须冻结参考锚定，侧面相关但不同构"
+      },
+      "why_gap": "§III-C 冻结参照 + §III-B two consecutive/g<0.05 稳定性门控——全仓无『引导参照漂移自证 + 单次信号冻结』合流判据"
+    },
+    "D5": {
+      "name": "one_sided_halfspace",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "one-sided ReLU 半空间只规定方向不锁上限，超过参照不受罚",
+      "nearest_probes": {
+        "svagent/bidirectional_calibration_guard.py::check_both_bounds": "判『统计护栏须 floor+ceiling 双侧，one_sided 即缺陷』——语境为写作语料统计带(p10/p90)，与本处优化损失半空间(ReLU 距离到半空间)不同构，且方向相反",
+        "svagent/complexity_bracket_gate.py": "判双边夹逼完整才算，语境为复杂度上下界，不同构"
+      },
+      "why_not_compile": "与现有 BCG 方向相反('单侧'一处为优点一处为缺陷)，语境不同；为免判据冲突，如实降级记录，不纳入本次编译"
+    },
+    "D6": {
+      "name": "shared_geometry_same_source",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "同一几何判据既选训练群体又做推理触发(train/inference 同源)",
+      "nearest_probes": {
+        "svagent/distribution_estimand_probe.py::check_estimands_separated": "判离线/在线估计量混淆，侧面相关",
+        "svagent/lineage_guard.py": "判判据来源同源⇒循环论证，侧面相关",
+        "svagent/probe_relevance_exogeneity_gate.py": "判选样信号须同族/外生披露，侧面相关"
+      },
+      "why_not_compile": "均侧面相关但不同构『几何判据兼任训练选样与推理触发』；本次聚焦净贡献核算，不重造"
+    },
+    "D7": {
+      "name": "diagnose_freeze_gate",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "冻结/分支须基于稳定性门控避免基于噪声过早冻结",
+      "nearest_probes": {
+        "svagent/reward_signal_integrity_gate.py::stability_evidence": "仅惩罚早期 gain 无稳定曲线",
+        "svagent/eval_hillclimb_discipline_gate.py::noise_preflight": "噪声启动闸门，非模型状态稳定性冻结闸"
+      },
+      "why_gap_note": "此维已并入 D4 reference_stability 的 single_signal_freeze 分支统一编译，不单列"
+    }
+  },
+  "compile_decision": "D1-D4 四项 genuine_gap 合流编译单探针 NIA(net_contribution_integrity_audit.py)，四维 net_decomposition × parent_preservation × denominator_discipline × reference_stability；D5 有反向探针如实降级、D6/D7 partial 不重造。",
+  "north_star_alignment": "WORK_ITEMS.md 北极星=自学习/自组织/自进化 Agent。D1/D2 同构『递归自我改进 RSI：每代改进须证明净贡献=救援−回归、保留未被改写能力』(P0)；D4 同构『自我验证·知边界：参照冻结避自证循环』(P0)；D3 同构『方法论护城河·可证伪不自欺：分母/上界口径不冒充』(P1)。",
+  "discipline": "只判净贡献/参照稳定性声明的结构诚实，不证明任何级联系统真提升或真稳定；95.78%/28.76/9.45pp/55.06%/69.13% 等数字按 KB-RSI07 折价；不判本仓、不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5；终裁权在用户。"
+}

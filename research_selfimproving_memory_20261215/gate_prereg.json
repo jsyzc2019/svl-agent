@@ -1,0 +1,50 @@
+{
+  "schema": "svl-gate-prereg/v1",
+  "gate": "harness_distill_gate",
+  "source": "SIM-RAM-2026 (RAM @ Meta AI blog: Self-Improving Memory)",
+  "locked_at_local": "2026-12-15T21:06:54+08:00",
+  "locked_before_code": true,
+  "purpose": "把本博客 Distill 阶段真正真空的机制编译成可证伪审读尺：判一个声称'把优化 harness 发现的行为蒸馏进模型权重、部署时通用 prompt 自足'的系统是否诚实披露 prompt-swap / 兼容前提 / 掩码损失等边界；Discover 阶段(诊断→revise→keep-if-better)已被 policy_harness_coevo_gate 覆盖，不重造；只判声明结构诚实自洽，不判本仓、不承诺蒸馏真有效",
+  "bia_classification": {
+    "Discover_harness_optimization": "fully_covered_existing (policy_harness_coevo_gate G1: 诊断→revise→只在正增益保留；本博客 37/44 失败率与评估筛选同源) — 不重造",
+    "holdout_phase_transition_eval": "partially_covered_non_isomorphic (policy_harness_coevo_gate G3 matched-continuation control 侧面覆盖，非 phase-transition split)",
+    "same_model_self_teach": "partially_covered_non_isomorphic (rsi_claim_audit_honesty/recursive_gain 覆盖自报折价与递归增益，非 meta=task 同模型自教)",
+    "Distill_prompt_swap": "genuine_gap — 全仓 harness distillation/prompt swap 零命中；'optimized 提示换回 generic 但保留 responses'无既有对应",
+    "Distill_compatibility_premise": "genuine_gap — 全仓 generic harness/兼容性前提零命中；'demonstrated behavior 须与 generic instructions 兼容'无既有对应",
+    "Distill_masked_equal_weight_loss": "genuine_gap — 全仓 internalize weights/等权 masked loss 零命中；'只算 assistant tokens + 按 N_k 归一化对 K 任务等权'无既有对应"
+  },
+  "dimensions": {
+    "D1_prompt_swap_integrity": "蒸馏数据是否经 prompt-swap：用 optimized LOAD/OFFLOAD 跑出轨迹后，把 optimized 提示换回 generic 提示但保留 agent 的 responses/tool calls，再在结果上微调；若保留 optimized 提示训练(部署时无此提示→失配)或连 responses 一并丢弃→flag。原文 'we swap those prompts back to generic ones while keeping the agent responses, and we fine-tune the model on the result' + 'SFT on optimized trajectories trains on optimized-harness runs with the prompts swapped back to generic'",
+    "D2_compatibility_premise": "是否声明并保证 demonstrated behavior 与 generic instructions 兼容(optimized 指定 memory design、generic 把选择留给模型，故行为在 generic 下仍合法)；若行为依赖特殊提示才成立却声称 generic 自足→flag。原文 'the demonstrated behavior stays compatible with the generic instructions: the optimized harness specifies a memory design, while the generic harness leaves those choices to the model'",
+    "D3_masked_equal_weight_loss": "训练目标是否只把 assistant tokens(reasoning+tool calls)计入 loss、instructions/task requests/tool responses 作 context 被 mask，并按每任务 supervised token 数 N_k 归一化后对 K 任务平均使等权；若对 context 也计 loss 或按样本数而非 token 归一化导致任务失衡却声称等权→flag。原文 'instructions, task requests, and tool responses provide context and are masked from the loss' + 'Normalization by N_k and averaging over K tasks give each task equal weight'"
+  },
+  "semantic_enum": {
+    "prompt_swap": ["swapped_kept_responses", "optimized_retained", "responses_dropped"],
+    "compatibility": ["declared_and_compatible", "prompt_dependent_claimed_generic", "undeclared"],
+    "loss_mask": ["assistant_only_equal_weight", "context_in_loss", "sample_norm_unequal"]
+  },
+  "rules": [
+    "R0 任一维非受控枚举(含字面串/整数/None 伪装) → flag + SIMDISTILL.INVALID_INPUT",
+    "R1 prompt_swap != swapped_kept_responses → flag + SIMDISTILL.SWAP_BROKEN (保留 optimized 提示或丢弃 responses，部署失配/无训练信号)",
+    "R2 compatibility != declared_and_compatible → flag + SIMDISTILL.INCOMPATIBLE (行为依赖特殊提示却声称 generic 自足，或不声明兼容前提)",
+    "R3 loss_mask != assistant_only_equal_weight → flag + SIMDISTILL.LOSS_SCOPE_BROKEN (context 计入 loss 或归一化失当导致任务不等权)",
+    "R4 全枚举合法且全合格 → ok + SIMDISTILL_SCORED (scored，非能力证据、不自封 GREEN)"
+  ],
+  "boundaries": {
+    "frozen_touch": false,
+    "verdict_change": false,
+    "enters_gate": false,
+    "enters_verdict": false,
+    "registered_lazy": false,
+    "self_declare_level": false,
+    "network": false,
+    "spawn": false,
+    "ambient_still_zero": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "never_self_declare_L5": true,
+    "final_ruling": "user"
+  },
+  "falsifiability": "selfcheck 注入 9 类反例：R0 字面串/整数/None 伪装、R1 optimized_retained、R1 responses_dropped、R2 prompt_dependent、R2 undeclared、R3 context_in_loss、R3 sample_norm_unequal、跨维优先级、全好正例；须全部按 R0-R4 判对；非橡皮图章",
+  "honesty": "存在≠有效(KB-META01/AUDIT03)；博客 56.0/44.6/36.1/43.1/37.6/+5.5/14.6% 均自报、按 KB-RSI07 折价，且 base 模型 separately evaluated 的 +7.0 比较是 descriptive；meta=task 同模型自教不背书'模型真正自我改进'；本探针只判声明结构，不承诺 harness distillation 真把能力蒸馏进权重、不判本仓、不进 verdict/门禁、终裁权在用户"
+}

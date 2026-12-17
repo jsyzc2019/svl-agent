@@ -1,0 +1,79 @@
+{
+  "schema": "svl-bia/v1",
+  "item_id": "EVALOPT-20261216",
+  "paper": "EvalOpt: Evolving Evaluators for Open-Ended Tasks with Human Feedback (arXiv:2612.02431v1)",
+  "method": {
+    "tools_declared": [
+      "Grep: svagent/*.py 关键词(rollback/回滚/诊断保留/方向延续/confirm/stage/候选判定/working reference best/三态/val 封存/sealed/自适应选择/对照案例/contrast/机制检查/mechanism check/执行前声明/空操作/no-op/scoring unchanged/disagreement/分歧/source group/独立投票/random anchor/随机锚点/provenance/来源/harmonization)",
+      "Explore 只读独立调查(逐维 A-D，读最贴近候选函数与 docstring)",
+      "Read + Grep 全仓复核 scoring-unchanged/no-op/空操作零同构"
+    ],
+    "coverage_note": "负面断言覆盖律：声明工具 Grep(覆盖全部 445 个 svagent/*.py) + Read 逐文件；未覆盖则如实说未见同构，不把没查到说成没有",
+    "probe_count_before": 445
+  },
+  "dimensions": {
+    "C1": {
+      "name": "declared_contrast_mechanism_check_noop_reject",
+      "class": "genuine_gap",
+      "compile": true,
+      "claim": "执行前声明对照/中间预测 + traces 机制检查 + scoring-unchanged no-op 拒绝",
+      "nearest_probes": {
+        "svagent/mechanism_increment_isolation.py::check_matched_control": "判 matched-control 净贡献，不判执行前对照案例与 traces 机制检查",
+        "svagent/prereg_integrity.py": "判锁与源一致且明示不证先于实现，不判中间产物预声明校验",
+        "svagent/protocol_executability_binding.py": "判协议可执行谓词/副作用前阻断，不判评分计算未变的 no-op 被拒"
+      },
+      "why_gap": "全仓 scoring-unchanged/no-op 空操作拒绝零同构命中(grep 到的 noop 均为流程/决策语义)，三者均未编译"
+    },
+    "C2": {
+      "name": "candidate_decision_vs_direction_continuation",
+      "class": "partially_covered_non_isomorphic",
+      "compile": true,
+      "claim": "候选判定⊥方向延续两轴 + rollback 留诊断 H 不弃方向 + 拒绝优先确认",
+      "nearest_probes": {
+        "svagent/pdca.py::PDCALoop": "判决策∈{adopt/rollback/no-op/converged}+理由落盘，不判候选判定⊥方向延续两轴",
+        "svagent/negative_result_preservation.py": "判失败留存/放弃记账/负结果不抹除，不判 continue/end 二分与下次修订复用 H",
+        "svagent/growth_misjudgment_recovery_gate.py": "判防过早放弃+决策可追溯，不判 rollback 不终止方向"
+      },
+      "why_gap": "三片散落，无单一探针编译『撤改动但留 H、不弃方向、拒绝优先确认、一次失败不切换方向』"
+    },
+    "C3": {
+      "name": "three_state_work_ref_best_val_sealed",
+      "class": "partially_covered_non_isomorphic",
+      "compile": true,
+      "claim": "working/reference/best 三态分离 + R←B/W←B 迁移 + val cases/traces 封存只回传 promotion",
+      "nearest_probes": {
+        "svagent/winners_curse_probe.py": "判独立 held-out/基准刷新防 lock-in≈val 封存，不判三态",
+        "svagent/validation_honesty_gate.py::check_no_value_leak": "判失败内容不入 prompt、答案不可达，不判 per-case 诊断对搜索 agent 封存",
+        "svagent/eval_hillclimb_discipline_gate.py": "判失败隔离+噪声闸门，不判 reference 回滚点与 best 仅 val 保留"
+      },
+      "why_gap": "污染隔离已覆盖，但 W/R/B 三态分离与跨方向只经 Val 保留传递无探针"
+    },
+    "C4": {
+      "name": "disagreement_mining_within_dim_source_groups",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "同维度内 source group 反对比 + 随机锚 + harmonization 审计",
+      "nearest_probes": {
+        "svagent/group_reliability_probe.py": "判聚类后群级加权/同源票不重复计≈source group，不判同维度才判冲突",
+        "svagent/shared_error_probe.py": "判一致性≠独立、共享偏斜，不判跨维度不比较与随机锚",
+        "svagent/external_adversarial_anchor.py": "第三方固定样本锚暴露自证循环，非随机锚检共同盲区"
+      },
+      "why_not_compile": "仅『相关信号非独立票』同构；本次聚焦 C1-C3 主轴，C4 不纳入"
+    },
+    "C5": {
+      "name": "buffer_not_significance_rejection_precedence",
+      "class": "fully_covered_existing",
+      "compile": false,
+      "claim": "buffer 是启发非显著、零点不单独拒绝、可申请一次预置新鲜测量",
+      "nearest_probes": {
+        "svagent/evaluation_rigor_probe.py::check_delta_vs_noise": "判噪声带内声称增益，覆盖",
+        "svagent/gain_attribution_probe.py::check_significance_gate": "判显著性门，覆盖",
+        "svagent/judgment_robustness.py::bootstrap_stability": "固定 seed bootstrap 求 std/CI，不据单点下强结论"
+      },
+      "why_not_compile": "inconclusive/噪声带不称增益已多探针覆盖，不重造"
+    }
+  },
+  "compile_decision": "仅 C1(genuine_gap)+C2+C3(partial真空) 合流编译单探针 EVEO(evaluator_evolution_honesty_gate)，三维 declared_mechanism_check / decision_continuation_split / three_state_sealed；C4 partial 不纳入、C5 已覆盖不重造。",
+  "north_star_alignment": "WORK_ITEMS.md 北极星=自学习/自组织/自进化 Agent。C1 同构『自进化：修订须先声明应改变/保持并用机制检查验证，拒空操作』；C2 同构『自组织：撤改动不弃方向、诊断留存』；C3 同构『自学习：探索/参照/最佳三态分离+验证集封存防自适应过拟合』。",
+  "discipline": "只判评估器演化声明的结构诚实，不证明任何方法真提升评估器或下游；69.6/8.0/5.5/72.1/68.2/70.3/60.8/59.1 按 KB-RSI07 折价；不判本仓、不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5；终裁权在用户。"
+}

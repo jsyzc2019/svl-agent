@@ -1,0 +1,77 @@
+{
+  "schema": "svl-bia/v1",
+  "item_id": "ENVOPT-20261216",
+  "paper": "EnvOpt: Closed-Loop Environment Optimization for Agent Post-Training (arXiv:2611.41901v2)",
+  "method": {
+    "tools_declared": [
+      "Grep: svagent/*.py 关键词(追加/重写/覆盖/归并/dedup/append-only/planned·accepted·actual/reward saturation/终态/轨迹/trace/faithful/忠实/目标对齐/可执行/locus/闭环/closed-loop)",
+      "Explore 只读独立调查(约17探针逐头核验，逐维 A-D)",
+      "Read: 最贴近探针逐行一手核验(incremental_context_merge_gate/append_only_integrity/source_identity_dedup_gate/rl_loop_quality_gate/compute_saturation_honesty/three_way_verification/trajectory_paired_discrimination_probe/verification_boundary_honesty/criteria_alignment_probe/protocol_executability_binding)"
+    ],
+    "coverage_note": "负面断言覆盖律：声明工具 Grep(覆盖全部 445 个 svagent/*.py) + Read 逐文件；未覆盖则如实说未见同构，不把没查到说成没有",
+    "probe_count_before": 445
+  },
+  "dimensions": {
+    "D1": {
+      "name": "append_not_rewrite_overlap_match",
+      "class": "partially_covered_non_isomorphic",
+      "compile": true,
+      "claim": "证据地图精修 ⊕ 只追加不重写、已覆盖归并到既有段落、证据层/视图分离",
+      "nearest_probes": {
+        "svagent/incremental_context_merge_gate.py::check_item_identity_stable": "判条目身份稳定+确定性合并+周期去重，不判证据地图精修期 ⊕ 追加不重写与已覆盖归并",
+        "svagent/append_only_integrity.py::verify_append_only": "判字节级前缀哈希锚定与合法追加，非语义条目改写",
+        "svagent/source_identity_dedup_gate.py::check_no_isomorphic_rebuild": "判同源探针/文献复用不重造，对象不同"
+      },
+      "why_gap": "全仓无探针判『source-grounded 证据地图精修时只⊕追加、保留 distinct actors/scopes/branches、已覆盖记录匹配已有段落而非重生成』"
+    },
+    "D2": {
+      "name": "three_way_target_training_eval_alignment",
+      "class": "partially_covered_non_isomorphic",
+      "compile": true,
+      "claim": "训练目标↔实际训练↔目标评估三方对齐 + planned/accepted/actually trained 区分 + 饱和后重定向",
+      "nearest_probes": {
+        "svagent/rl_loop_quality_gate.py::check_advantage_collapse": "判组内 reward 全同→advantage≈0，是 saturation 半边，不判三方对齐与重定向",
+        "svagent/compute_saturation_honesty.py": "判声明饱和点/边际收益，对象是 token scale 非 RL 训练动态",
+        "svagent/three_way_verification.py": "名为三方实判 entail/neutral/contradict 标签，非 planned/accepted/actual"
+      },
+      "why_gap": "saturation 有近似，但 version-aware 三方对齐 + 『检测到饱和须重定向生成到可学习任务』全仓未见同构"
+    },
+    "D3": {
+      "name": "executable_not_faithful_three_failures",
+      "class": "partially_covered_non_isomorphic",
+      "compile": true,
+      "claim": "可执行≠忠实实现目标：missing mechanism/faulty logic/misaligned verifier 三类失败 + 独立 review/探针回放",
+      "nearest_probes": {
+        "svagent/criteria_alignment_probe.py::check_criteria_faithfulness": "判判据超出原指令致虚高，近 misaligned verifier 一角，不判三类完整失败族",
+        "svagent/protocol_executability_binding.py::check_prose_not_predicate": "判散文非可执行谓词、绑定 runtime，对象是组织协议非环境目标",
+        "svagent/faithfulness_gap_two_step_probe.py": "判推理→结论→行动两步忠实，对象是推理链"
+      },
+      "why_gap": "无探针把『可执行产物是否忠实实现声明目标』拆为三类失败并配独立 review+probe rollout 闭环"
+    },
+    "D4": {
+      "name": "verifier_terminal_only_ignores_trace",
+      "class": "fully_covered_existing",
+      "compile": false,
+      "claim": "verifier 只看终态忽略交互 trace 致虚假完成得满分",
+      "nearest_probes": {
+        "svagent/trajectory_paired_discrimination_probe.py::check_reply_verified": "直接判 outcome-only judge 忽略轨迹、虚构回复未核验，同构覆盖",
+        "svagent/verification_boundary_honesty.py": "判绿灯只证一个性质、先看实际命令与返回而非总结，补强看过程"
+      },
+      "why_not_compile": "既有探针已直接覆盖本维度判据，不重造"
+    },
+    "D5": {
+      "name": "behavioral_coverage_completeness",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "claim": "行为分析报告覆盖 task/failure mechanism，冻结参照跨模型族盲评",
+      "nearest_probes": {
+        "svagent/cross_family_judge_probe.py": "判跨模型族评审独立性，覆盖盲评主轴",
+        "svagent/criterion_origin_honesty.py": "判判据来源可信度披露"
+      },
+      "why_not_compile": "覆盖率+冻结参照+跨模型族盲评主轴已覆盖，本次聚焦 D1-D3 闭环主轴，不单列"
+    }
+  },
+  "compile_decision": "仅 D1+D2+D3 合流编译单探针 TCLC(traceable_closed_loop_gate)，三维 append_integrity / three_way_alignment / faithful_realization；D4 已覆盖不重造、D5 partial 不纳入。",
+  "north_star_alignment": "WORK_ITEMS.md 北极星=自学习/自组织/自进化 Agent。D1 同构『自组织：证据层累积不重写、归并去重』；D2 同构『自组织：目标-实际-评估闭环对齐+饱和自适应重定向』；D3 同构『自组织：独立 review 保证忠实实现』。",
+  "discipline": "只判闭环数据改进声明的结构诚实，不证明任何方法真有闭环或真提升能力；78.1/58.8/21.4/58.5/37.1/2.7x/+16.22 按 KB-RSI07 折价；不判本仓、不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5；终裁权在用户。"
+}

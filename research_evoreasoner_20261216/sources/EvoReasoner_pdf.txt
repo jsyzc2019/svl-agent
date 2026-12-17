@@ -1,0 +1,1319 @@
+                                                                                                                                                                                             1
+
+
+
+
+                                                     EvoReasoner: Geometry Guided Expert
+                                                     Specialization for Recursive Reasoning
+                                                              Haowen Chen3,∗ ,              Han Li3,∗ ,    Junyu Zhong1,2 ,          and Guozhang Chen1,2,†
+                                                                             1
+                                                                             State Key Laboratory of Multimedia Information Processing,
+                                                                            School of Computer Science, Peking University, Beijing, China
+                                                                          2
+                                                                            National Key Laboratory for Multimedia Information Processing,
+                                                                                    School of Computer Science, Peking University
+                                                                                         3
+                                                                                           Nanjing University, Nanjing, China
+arXiv:2612.04990v1 [cs.LG] 3 Dec 2026
+
+
+
+
+                                             Abstract—Recursive reasoning models extend computation by repeatedly applying shared parameters, yet a single shared transition
+                                             function must serve solved inputs and unresolved hard instances alike. Adapting parameters to those unresolved instances while
+                                             preserving fast early inference requires a common signal that both selects a specialist’s training population and triggers that specialist on
+                                             new inputs. We introduce EvoReasoner, a geometry guided expert cascade that uses recurrent classification token (CLS) representations
+                                             as this shared operational interface. At an intermediate recurrent checkpoint, principal component analysis and binary K means partition
+                                             CLS states into two clusters, which training correctness labels identify as success enriched and failure enriched regions. Each successor
+                                             expert inherits its parent’s parameters, doubles the maximum recurrent step budget, and fine tunes on the failure enriched training subset
+                                             with a one sided alignment objective referenced to the parent’s success enriched states. At inference, each nonterminal expert projects its
+                                             intermediate CLS state onto the frozen partition to complete the instance locally or forward it to the next specialist. Across Sudoku
+                                             Extreme, N-Queens, Nonogram, Maze Hard, and Graph Coloring, EvoReasoner improves exact match accuracy over standalone Tiny
+                                             Recursive Model (TRM) baselines. On Sudoku Extreme, the three expert cascade reaches 95.78% exact match at 28.76 mean executed
+                                             recurrent steps, improving on standalone TRM-64 by 9.45 percentage points while using 55.06% fewer steps than a flat 64 step execution.
+                                             Component controls and frozen expert router comparisons isolate the contributions of subset fine tuning, geometric routing, and
+                                             conditional expert retention.
+
+                                             Index Terms—Recursive reasoning, expert specialization, adaptive computation, latent representations, instance routing.
+
+                                                                                                                  ✦
+
+
+
+                                        1    I NTRODUCTION                                                            the transition function itself to a selected population of
+                                                                                                                      unresolved instances, making the allocation of learning as
+                                        Structured reasoning tasks require a solver to satisfy cou-
+                                                                                                                      selective as the allocation of computation. Combining spe-
+                                        pled constraints across an entire output, so a single local
+                                                                                                                      cialized parameters with selective depth requires a common
+                                        inconsistency invalidates an otherwise accurate Sudoku grid,
+                                                                                                                      mechanism that identifies which training examples should
+                                        maze path, or graph coloring. Because local assignments
+                                                                                                                      shape a specialist and recognizes when that specialist should
+                                        depend on global context, recursive neural models address
+                                                                                                                      be invoked on a new input. The central question of this paper
+                                        these tasks by iteratively refining a shared latent state rather
+                                                                                                                      is therefore: how can the internal state of a recursive reasoner
+                                        than committing in a single pass. Universal Transformers
+                                                                                                                      coordinate specialist construction and specialist invocation?
+                                        established recurrent depth as a way to extend computation
+                                                                                                                          Several lines of work illuminate parts of this question.
+                                        with shared layers [1]; the Hierarchical Reasoning Model
+                                                                                                                      Adaptive Computation Time (ACT) [4] and PonderNet [5] al-
+                                        (HRM) and Tiny Recursive Model (TRM) developed compact,
+                                                                                                                      locate recurrent updates through learned stopping decisions.
+                                        task trained recursive architectures for challenging structured
+                                                                                                                      Generative Recursive Reasoning Models (GRAM) [6], Proba-
+                                        problems [2], [ 3]. In these models, allocating recurrent
+                                                                                                                      bilistic TRM (PTRM) [7], and Guided Reasoning [8] increase
+                                        computation is a central design decision: a solver can spend
+                                                                                                                      the diversity of latent trajectories explored at inference. Hard
+                                        additional steps refining difficult inputs while keeping its
+                                                                                                                      example learning changes the training distribution using
+                                        parameter footprint compact.
+                                                                                                                      an existing predictor’s errors [9], [ 10]. Expert systems and
+                                            Extending recurrent depth alone, however, still applies
+                                                                                                                      adaptive model growth provide mechanisms for conditional
+                                        one shared transition function to every input. Additional
+                                                                                                                      capacity [11], [ 12]. Together, these approaches expose three
+                                        iterations give that function more opportunities to act, yet
+                                                                                                                      useful design choices: how long to reason, which dynamics
+                                        instances that remain unresolved can call for refinements
+                                                                                                                      to explore, and which parameters to train for an input
+                                        that full population training fails to capture. Parameter
+                                                                                                                      population. We connect the last choice to instance level
+                                        specialization adds a second degree of freedom by adapting
+                                                                                                                      computation through a shared representation geometry.
+                                        ∗ Haowen Chen and Han Li contributed equally to this work.                        Our starting point is the classification token (CLS) state,
+                                        † Corresponding author: Guozhang Chen.                                        the hidden vector at the first sequence position in our
+                                        This work was carried out in Guozhang Chen’s lab.                             recursive backbone. This state summarizes the instance and
+                                                                                                                                2
+
+also drives its halting head. At an intermediate recurrent                  cost accounting, and derive how complementary
+checkpoint, principal component analysis (PCA) and binary                   expert predictions translate into system level gains.
+K means reveal regions with different concentrations of                3)   A component resolved evaluation. Five structured
+solved and unresolved examples. Training correctness la-                    benchmarks, expert count controls, specialization
+bels characterize the regions and orient the first principal                and routing ablations, router comparisons, and
+component (PC1). The result is an operational description                   resource measurements characterize the accuracy
+of a specialist’s target population: a failure enriched region              and computation behavior of the cascade. Each
+that can be identified both on labeled training examples and                analysis tests a specific link between the method’s
+on new inputs using their hidden states. The diagnosis thus                 construction and its predictions.
+supplies a common interface between offline learning and
+online routing.
+    We introduce EvoReasoner, a geometry guided cascade            2   BACKGROUND AND R ELATED W ORK
+of recursive experts. The base expert learns the task on the               Recursive reasoning and trajectory exploration Uni-
+full training distribution. Once its latent partition passes the   versal Transformers reuse self attention transformations
+diagnostic criteria, its parameters and geometric artifacts        across computation steps [1], and recurrent networks have
+are frozen. A successor inherits those parameters, receives        demonstrated easy to hard generalization through additional
+a larger recurrent budget, and is fine tuned on the failure        test time iterations [13]. HRM and TRM develop compact
+enriched subset. A one sided PC1 alignment objective uses          recurrent architectures for structured reasoning [2], [ 3].
+the parent’s success enriched states as a stable auxiliary         Recent work also changes the trajectories explored during
+reference. This process constructs a sequence of increasingly      inference. GRAM learns stochastic latent transitions and sup-
+specialized experts while preserving a common task interface.      ports scaling through both depth and parallel sampling [6].
+At inference, each nonterminal expert applies its frozen           PTRM injects noise into an existing model and uses its
+partition to the current representation and either completes       Q head to select trajectories [7]; Guided Reasoning uses
+the instance locally or forwards it to the next specialist.        stochastic proposals and online reweighting by the early
+    The method’s defining feature is the reuse of geometry         stopping head [8]. EvoReasoner constructs separately trained
+across three decisions. The partition determines where to          successors and selects the expert that processes each instance.
+train a successor. Its oriented projection determines how          Specialist construction adapts transition parameters for a
+to guide the successor’s hidden state. Its stored centers          selected instance population and supplies the corresponding
+determine when to invoke that successor. Parent to child           invocation rule.
+initialization connects the auxiliary reference to a meaningful            Adaptive computation and routing ACT and Pon-
+starting representation, while stage specific diagnosis lets       derNet learn stopping behavior within recurrent computa-
+each expert define the region that remains appropriate             tion [4], [ 5]. Confident Adaptive Language Modeling adapts
+for further specialization. This organization turns a repre-       decoding depth to token level confidence [14], while Mixture-
+sentation analysis into a complete learning and inference          of-Recursions combines shared layers with learned token
+procedure. It also preserves efficient early paths: an instance    level recursion depths [15]. In visual recognition, Glance and
+completing in the base expert pays its recurrent budget, while     Focus Networks adapt spatial processing and stop once suf-
+an instance completing later also pays for the preceding           ficient confidence is reached [16]. Switch Transformers route
+routing checkpoints. Later experts focus on the forwarded          tokens to expert subnetworks within a larger model [11].
+population.                                                        EvoReasoner forwards a complete problem instance between
+    Evaluation across five structured reasoning benchmarks         recurrent models specialized on different training subsets. Its
+demonstrates the value of this coupling. On Sudoku Extreme,        routing statistics are fitted during expert construction and
+the three expert cascade reaches 95.78% exact match at 28.76       then frozen for inference.
+mean executed recurrent steps, improving over standalone                   Hard example learning and adaptive model growth
+TRM-64 by 9.45 percentage points and removing 69.13%               Online hard example mining selects difficult training regions
+of its errors while using 55.06% fewer steps than a flat 64        for object detection [9]. Just Train Twice uses an initial
+step execution. Consistent exact match gains hold across           predictor to identify examples for increased emphasis when
+N-Queens, Nonogram, Maze Hard, and Graph Coloring,                 training a final classifier, targeting group robustness [10].
+ranging from 0.90 to 4.70 percentage points over standalone        Adaptive Neural Trees combine learned routing and repre-
+TRM-64. Capacity sweeps, component controls, and frozen            sentations with data dependent architectural growth [12].
+expert router comparisons isolate the roles of subset fine         These methods establish precedents for learning from model
+tuning, geometric routing, and conditional expert retention.       errors and adapting conditional computation. EvoReasoner
+    Our contributions are threefold:                               uses a correctness validated partition of recurrent states to
+                                                                   select successor training data, define a parent based auxiliary
+   1)   A shared geometric interface for expert specializa-        objective, and supply the subsequent routing rule. Each
+        tion. We connect training time diagnosis, successor        successor retains the task specific backbone while receiving
+        sample selection, parent referenced alignment, and         updated weights and a larger recurrent budget.
+        test time routing through recurrent CLS representa-                Representation based diagnosis and guidance Linear
+        tions.                                                     probes assess information accessible from hidden representa-
+   2)   A concrete mechanism for conditional recursive             tions [17], while Domino uses cross modal embeddings and
+        capacity. We formulate the one sided alignment objec-      an error aware mixture model to discover underperforming
+        tive, the stage specific routing rule, and the full path   data slices [18]. Hidden representations can also guide
+                                                                                                                                                        3
+
+
+
+                                 CLS token
+                                                       Attention
+                content
+               embeddings
+                                                       Attention
+                                                                                                                              on
+                                                                                                                           cti
+                                             zH                          z '                                            ire
+                                                                           H                                          d
+                                                                                                                  1
+                                                                                                            PC
+                                                       Attention                                                                       Good Cluster
+                                                                                                                                       (not selected)
+                  puzzle
+                embeddings                                                                             Bad Cluster
+                                                       Attention
+                                                                                                        (selected)
+
+                                             zL                           z'L               PCA router
+
+                input x                                                                                    PC
+                                                                                                                1d
+                                                                                                                     ire
+                                         E1(ACT=16)                                                                     cti
+                                                                        E1 output                                          on
+
+
+                                    E2(ACT=32)                                                    Bad Cluster
+                                                                        E2 output
+                                                                                                 (not selected)
+
+                                                                                                                                       Good Cluster
+                          E3(ACT=64)                                    E3 output                                                       (selected)
+
+
+Fig. 1. Overview of EvoReasoner. The recursive backbone produces an instance level CLS state, whose PCA partition identifies success enriched and
+failure enriched regions. The failure enriched training subset specializes the next expert. At inference, the stored geometry selects local completion
+or forwarding to a successor with a larger recurrent budget. “Selected” and “omitted” indicate whether an instance is included in the displayed
+processing path. The attention blocks depict the attention based backbone variant; task specific mixers are listed in Appendix A.3.
+
+
+another model’s training: FitNets uses intermediate teacher                     and a gating rule over training cases [31]. Sparse expert layers
+activations as student training targets [19]. EvoReasoner com-                  increase conditional capacity [32], and expert choice routing
+bines diagnosis and guidance using the recursive model’s                        lets experts select tokens under fixed capacity constraints [33].
+own CLS state. Its alignment objective constrains a scalar                      Training population selection also shapes specialization:
+projection relative to an aggregate success enriched reference                  boosting updates example weights across learners [34],
+(Section 3.3). The same fitted geometry is then reused for                      whereas curriculum learning controls the order and difficulty
+instance routing. This coupling gives the representation a                      of presented examples [35], [ 36]. EvoReasoner constructs
+direct role in expert construction and conditional inference.                   a successor from the parent’s failure enriched region and
+        Weight sharing and iterative computation Looped                         retains that region as an inference routing criterion.
+Transformers provide constructive examples of executing                                 Geometric summaries of representations PCA sum-
+programs through repeated shared layers [20], and can                           marizes variance through orthogonal directions [37], and
+learn iterative in-context data fitting procedures [21]. Deep                   centroid based least squares partitions provide the basis
+Equilibrium Models compute a fixed point of a shared trans-                     for K means [38]. Silhouette analysis evaluates within clus-
+formation [22]; their multiscale extension couples feature                      ter cohesion relative to separation [39]. These summaries
+resolutions in an implicit network [23]. These architectures                    describe dominant directions, centroid based regions, and
+support repeated computation through shared transforma-                         cluster separation in latent representations.
+tions, using explicit iteration or an implicit fixed point
+solution.
+        Conditional execution and selective prediction Cas-                     2.1   Algorithmic Design Space
+caded detectors allocate later stages to surviving candidate                    The comparison in Table 1 organizes related algorithms by
+regions [24]. BranchyNet and multi-scale dense networks                         the decision they make and the capacity they adapt. ACT
+attach early exits to shared features [25], [ 26], while SkipNet                changes the duration of a trajectory; stochastic recursive
+learns which residual blocks to execute [27]. These are                         methods change the trajectories explored; hard example
+examples of input dependent execution within the broader                        learning changes the examples emphasized by optimization.
+dynamic network design space [28]. Selective classification                     EvoReasoner couples a selected training population to a
+trades prediction coverage for lower error on accepted                          deployable invocation rule, so the same latent region that
+instances [29]; SelectiveNet learns prediction and rejection                    motivates a successor also identifies the inputs that use it.
+jointly [30].                                                                          Specialization at the problem level. A complete struc-
+        Expert capacity and training populations Adaptive                       tured problem supplies the unit of expert assignment. All
+mixtures of local experts jointly learn expert subnetworks                      output positions are produced by the selected recurrent
+                                                                                                                                                   4
+
+                                                                         TABLE 1
+Compact mechanistic comparison of algorithms for adaptive reasoning and specialization. Unit denotes decision granularity; Comp. denotes adaptive
+inference computation; Spec. denotes dedicated specialist capacity; Hard denotes training emphasis on errors or difficult examples; Route denotes
+explicit inference routing; and Inst. denotes assignment at the complete problem instance level. Check marks indicate presence and crosses absence.
+
+
+Method                                     Unit                   Comp.                 Spec.              Hard           Route               Inst.
+                                                                  Adaptive inference
+ACT [4]                                    Step                      ✓                    ×                    ×            ×                  ×
+PonderNet [5]                              Step                      ✓                    ×                    ×            ×                  ×
+TRM [3]                                   State                      ✓                    ×                    ×            ×                  ×
+GRAM [6]                                Trajectory                   ✓                    ×                    ×            ×                  ×
+PTRM [7]                                Trajectory                   ✓                    ×                    ×            ×                  ×
+Guided Reasoning [8]                    Trajectory                   ✓                    ×                    ×            ×                  ×
+                                                     Conditional capacity and error driven learning
+Switch Transformer [11]                   Token                      ✓                    ✓                    ×            ✓                  ×
+Just Train Twice [10]                    Example                     ×                    ×                    ✓            ×                  ×
+Adaptive Neural Trees [12]                 Tree                      ✓                    ✓                    ×            ✓                  ×
+EvoReasoner (Ours)                       Instance                    ✓                    ✓                    ✓            ✓                  ✓
+
+
+
+expert, preserving a coherent solver for the full grid, path,                Here the routers determine which experts process an instance.
+or graph. This granularity fits exact match evaluation: the                  We measure recurrent steps, FLOPs, and wall clock time to
+system selects a reasoning process for the complete answer.                  characterize logical depth, arithmetic work, and hardware
+By comparison, token level expert assignment allocates                       execution, respectively. The following subsections describe
+subnetworks within a model’s computation. The two forms                      the representation, diagnosis, training objective, expert con-
+of conditional capacity act at different interfaces and can be               struction procedure, and test time route.
+characterized through their respective assignment units.
+        A trainable solver with a fitted geometric route.                    3.1    Failure Related Latent Geometry
+The experts learn the task and stopping behavior through                     The recurrent high level state contains a CLS slot, zH [0] ∈
+supervision. PCA and K means fit a compact description of                    Rd , that receives information from the puzzle and content
+their representations, after which correctness labels identify               representation and drives the ACT halting head. We use
+the direction of specialization. At deployment, the decision                 this same slot for diagnosis, routing, and alignment. For an
+uses stored statistics and a hidden state projection. This                   instance x at expert k , the diagnostic feature is
+division gives the router a precise role: invoke a specialist
+                                                                                                        (s )
+                                                                                                         k
+using the same geometric criterion that selected its training                                 hk (x) = zH,k [0],   sk = ⌊0.75Tk ⌋.             (2)
+population. The trained model supplies the representation,                   The intermediate checkpoint allows routing before spending
+and the fitted partition makes that representation actionable.               the final portion of a nonterminal expert’s budget.
+        Complementary axes of reasoning capacity. Trajec-                        On a training probe, we fit a mean mk and the first
+tory exploration searches multiple state evolutions during                   two principal directions Vk ∈ Rd×2 . The projected feature
+inference. Specialist construction adapts parameters for a                   is uk (x) = Vk⊤ (hk (x) − mk ). K means with two centers
+selected population before deployment. The experiments                       partitions this plane. Correctness labels identify the cluster
+study specialist construction with fixed budget recursive                    with higher exact match accuracy as success enriched and the
+controls and alternative invocation rules, measuring both the                other as failure enriched. The cluster defines a representation
+predictions made available by specialists and the router’s                   based training population whose correctness composition is
+use of those predictions.                                                    measured on the probe. Its membership rule applies directly
+                                                                             to new instances through their latent states.
+3    G EOMETRY G UIDED E XPERT S PECIALIZATION                                   Figure 2 shows the Sudoku base expert’s partition. The
+Given a training set D, we construct a sequence of experts                   low dimensional grouping is associated with solution cor-
+E1 , . . . , EK and routers r1 , . . . , rK−1 . Each expert uses the         rectness at the diagnostic checkpoint. Figure 3 complements
+same task specific TRM backbone, with maximum ACT                            this static view with mean trajectories over ACT steps. Under
+budget Tk . Starting from T1 = 16, successor budgets double,                 the shorter budget, the solved and unresolved groups follow
+giving 16/32/64 for a three expert cascade. The base expert                  different paths in the PCA plane. Under an extended budget,
+is trained from initialization; its training time diagnosis                  the group that is initially missed but later solved exhibits
+determines when a successor is created.                                      a different mean trajectory from the group that remains
+    The resource allocation objective is to improve exact                    unsolved.
+match accuracy subject to a bound on expected inference
+computation:                                                                 3.2    Label Guided Diagnosis During Training
+                                                                             Let ci denote binary cluster membership and bi the exact
+                   max E(x,y)∼P [1{ŷ(x) = y}],
+                 {Ek ,rk }
+                                                                       (1)   match correctness indicator on the training probe. Correct-
+                 subject to Ex∼P [cost(x)] ≤ C.                              ness labels identify the cluster with higher exact match
+                                                                                                                                                    5
+
+
+
+
+                                     PC1
+
+
+
+
+Fig. 2. Binary K means partition of Sudoku CLS states in the PC1–PC2         Fig. 3. Mean CLS trajectories of the Sudoku base expert E1 under short
+plane. Training correctness labels identify the success enriched cluster     and extended ACT budgets, averaged within the plotted behavioral
+after fitting.                                                               groups.
+
+
+accuracy as success enriched (good), assign the remaining
+cluster as failure enriched (bad), and orient PC1 toward the
+success enriched cluster. To assess the partition, we compute
+two correctness association statistics, the adjusted Rand index
+(ARI) [40] and the between cluster exact match gap, alongside
+a latent PC1 cluster separation ratio:
+
+                     ak = ARI(c, b),
+                     gk = |EMgood − EMbad |,
+                                                                      (3)
+                          (µgood − µbad )2
+                     fk =    2       2     .
+                            σgood + σbad
+
+The means and variances in fk refer to PC1 scores within
+each cluster. Whereas ak and gk measure agreement between
+cluster membership and solution correctness, fk measures                    Fig. 4. Silhouette scores for different cluster counts on five benchmarks.
+                                                                            Binary clustering gives the largest score among the displayed settings
+geometric separation between the two clusters along PC1.                    and corresponds to the keep/forward routing decision.
+We declare a split informative when any one of the three
+statistics exceeds its threshold (0.5, 0.30, and 5.0 by default),
+while correctness labels always determine cluster roles and                     Figure 4 compares unsupervised silhouette scores across
+PC1 orientation.                                                            the five tasks. Every task attains its highest displayed silhou-
+    Diagnosis runs periodically while the expert is trained.                ette score at K = 2, whereas finer partitions subdivide the
+In Sudoku, freezing additionally requires two consecutive                   two broad modes and reduce cohesion relative to separation
+nonempty success enriched clusters whose relative size                      (Figure S2 in Appendix B; correctness alignment statistics
+growth gj = (nj − nj−1 )/nj−1 satisfies 0 ≤ gj < 0.05.                      appear separately in Appendix F). The cascade therefore uses
+Once the informative split and stability conditions hold, the               binary clustering for diagnosis and routing.
+parent checkpoint and its geometric artifacts are frozen and
+the successor is initialized. Construction terminates at the                3.3   Successor Training and PC1 Alignment
+current expert when these conditions are not met within the
+stage training budget or when expert or subset size limits                  A child Ek+1 inherits the weights of Ek , receives budget
+are reached.                                                                Tk+1 = 2Tk , and trains on the failure enriched subset of the
+                                                                            parent’s training data. It retains the token level task loss Ltask
+    Diagnosis thus determines when training branches from
+                                                                            and ACT halting loss Lhalt . PC1 alignment adds a one sided
+full distribution learning into subset specialization. In the
+                                                                            penalty using the parent’s frozen oriented first component
+main Sudoku accuracy run (Table 2), E1 freezes at optimizer                                                                ∗(t)
+step 39,060, whereas standalone TRM-16 is trained for its full              vk and success enriched mean projection µk at step t:
+schedule. Appendix E.1 records per expert optimizer steps                                        te                              
+                                                                                                             ∗(t)  (t)
+                                                                                                 X
+and cumulative checkpoint counters for all accuracy runs.                           LPC1 = λ           ReLU µk − ⟨zH,k+1 [0], vk ⟩ .              (4)
+        Why binary clustering? A nonterminal expert makes a                                     t=ts
+binary routing decision: finish the instance locally or forward             The mean targets and child projections use the same coordi-
+it to a successor. Partitioning the PC1–PC2 plane into two                  nate convention. Equation (4) uses uncentered projections;
+clusters matches that interface directly. To evaluate unsu-                 subtracting the same parent mean from both sides leaves
+pervised cluster geometry across granularities, we sweep                    their difference unchanged. The total objective is
+K ∈ {2, 3, 4, 5, 6, 8, 10, 12} in the PC1–PC2 plane (at s1 = 12
+on 30,000 training instances for Sudoku).                                               L = Ltask + Lhalt + LPC1 ,             λ = 0.1.           (5)
+                                                                                                                                  6
+
+The one sided term leaves projections above the reference          computation, while the expert count determines stored
+unpenalized. The alignment window [ts , te ] determines            model capacity. We analyze executed steps and hardware
+which recurrent updates receive this auxiliary signal. Parent      costs separately in Section 4.8.
+targets are frozen during child training, providing a stable
+reference as the child’s representation adapts.                    3.6 Mechanistic Analysis: From Geometry to Useful
+       Effect of the auxiliary gradient. Section 3.6 derives the   Computation
+objective’s half space geometry and its directional relation-      The same latent geometry links expert construction, adapta-
+ship to the parent’s routing boundary.                             tion, and selection. The partition identifies where additional
+       Why initialize from the parent? The principal direction     training is allocated, the oriented projection specifies a direc-
+is expressed in the parent’s hidden state coordinates. Cloning     tion for adaptation, and the routing boundary determines
+preserves those coordinates at initialization and gives the        where the specialist is invoked. The following derivations
+child a useful starting solution on related examples. A            describe these decisions and their accuracy and computation
+small fine tuning learning rate allows adaptation to the           consequences.
+selected subset. Section 4.4 reports the component controls               A geometric router is an affine decision in the original
+and conditional alignment measurements.                            state space. The diagnostic visualization uses two dimen-
+                                                                   sions, while its routing decision has an exact expression in the
+                                                                   original d dimensional CLS space. Suppress the expert index
+3.4   Constructing the Expert Cascade
+                                                                   temporarily and let δ = νb − νg denote the displacement
+The construction procedure repeats because each child has its      from the success enriched center to the failure enriched center.
+own recurrent state and diagnostic partition. The base expert      Expanding the two squared distances gives
+is trained with task and halting losses. At scheduled intervals,
+                                                                             Dg (u) − Db (u) = ∥u − νg ∥22 − ∥u − νb ∥22
+the training probe is evaluated and the three diagnostic                                                                        (7)
+statistics are tested. Once the split is informative, the parent                              = 2δ ⊤ u + ∥νg ∥22 − ∥νb ∥22 .
+checkpoint and geometric artifacts are frozen, its failure         Since u = V ⊤ (h − m), define
+enriched examples define the child’s training subset, and a
+child is cloned with double the maximum ACT budget.                                 w = 2V δ,
+                                                                                                                                (8)
+     The child is fine tuned using Eq. (5) and is then diagnosed                    β = ∥νg ∥22 − ∥νb ∥22 − w⊤ m.
+for further specialization. Construction proceeds while an         The nearest center router then forwards an instance when
+informative split and sufficient selected data are available,
+up to the expert cap. The resulting cascade has progressively                              w⊤ h + β > 0,                        (9)
+specialized training distributions and increasing recurrent        with equality resolved by the fixed cluster tie rule. Thus the
+budgets. Each child is trained to expand the set of correct        partition is a hyperplane whose normal lies in the retained
+predictions available to the router on the selected population.    PCA subspace. The midpoint of the two centers lies on
+Appendix C gives the training procedure, and Appendix A.2          the boundary in the projected plane, and their difference
+lists the optimization settings.                                   determines its normal. The router can use both PC1 and PC2
+                                                                   even though the auxiliary training objective acts along PC1.
+                                                                        The geometric router and the supervised linear probe
+3.5   Instance Routing
+                                                                   use the same representation but fit different coefficients.
+At a nonterminal expert, inference proceeds to sk , projects       The geometric coefficients come from variance directions
+the CLS state using the stored mean and principal directions,      and cluster centers, with training correctness assigning the
+and assigns it to the nearest cluster center. The routing rule     centers their operational roles. The correctness probe learns
+is                                                               its coefficients directly from correctness labels. The geometric
+       rk (x) = 1 arg min ∥uk (x) − νk,c ∥22 = b ,          (6)    rule stores a mean, two directions, two planar centers,
+                        c∈{g,b}
+                                                                   and cluster identity metadata. Algebraically, inference can
+where νk,g and νk,b are the success enriched and failure           evaluate the equivalent pair (w, β) with one inner product.
+enriched centers. An instance with rk (x) = 0 completes                    The routing geometry is invariant to coordinate con-
+inference in the current expert. A locally retained instance       ventions. A PCA component is defined up to sign. Reversing
+continues recurrent processing to its output condition after       a component and the corresponding coordinates of both
+the routing checkpoint. An instance with rk (x) = 1 is             cluster centers preserves every distance in Eq. (7) and every
+forwarded to the next expert, which processes the same             routing decision. More generally, an orthogonal change of
+problem under its larger budget.                                   coordinates within the retained plane preserves the nearest
+    At the final expert, inference completes under TK and          center partition when applied consistently to its features
+returns the prediction. Its mean vector, two PCA directions,       and centers. Orienting PC1 toward the success enriched
+centers, and orientation metadata are frozen after training.       cluster gives “larger projection” a consistent meaning for the
+The router consists of these compact stored statistics and         auxiliary loss. The partition depends on relative geometry.
+their projection rule; expert transitions follow the same state         Routing uses the parent mean because the stored cen-
+initialization convention throughout evaluation.                   ters were fitted in its centered plane. For alignment, let
+                                                                             (t)                      ∗(t)
+    The deepest visited expert determines the recurrent            at = ⟨zH,k+1 [0], vk ⟩ and let µk be the parent reference.
+path taken by an instance. Easy instances can finish in            Subtracting ⟨mk , vk ⟩ from both quantities leaves their differ-
+a low budget expert, while more difficult instances visit          ence unchanged, so the loss has the same value in the two
+later specialists. The exit distribution determines average        coordinate conventions.
+                                                                                                                                     7
+
+       One sided alignment specifies a half space target.                     Each junction owns its coordinate system. Parameter
+For each supervised recurrent step, the reference defines the          inheritance connects the child’s initial representation to the
+admissible set                                                         coordinates in which its parent reference was measured.
+                                            ∗(t)
+                                                                       Subsequent fine tuning adapts the child’s recurrent transfor-
+               Hk,t = {z ∈ Rd : vk⊤ z ≥ µk }.                   (10)   mation to its selected data. When that child is diagnosed, its
+                                                                       own states define a new mean, principal directions, centers,
+Because vk is a unit vector, the corresponding term in Eq. (4)         and success reference. Each junction therefore uses a local
+is λ times the Euclidean distance to this half space:                  geometric interface with its own fitted artifacts.
+                                             ∗(t)                         This locality aligns the training population with the
+   ℓk,t (z) = λ dist(z, Hk,t ) = λ max(0, µk        − vk⊤ z).   (11)   deployment decision. Let D1 be the initial training set. The
+                                                                       successor populations satisfy
+The loss guides the component along vk and leaves the
+other directions available for task representation. Projections                     Dk+1 = {(x, y) ∈ Dk : rk (x) = 1}.            (15)
+beyond the reference receive zero auxiliary penalty, allowing
+the child to encode the detailed solution while following the          Each selected population is defined by the parent’s repre-
+parent defined success direction.                                      sentation, so it retains the examples occupying the same
+                                                                       geometric region, including their varying correctness out-
+   Away from the boundary, the representation gradient is
+                                                                       comes. Specialization learns a solution rule for that region.
+                                             ∗(t)                      At inference, the same geometric predicate selects the in-
+                        (
+                          −λvk , vk⊤ z < µk ,
+              ∇z ℓk,t =                      ∗(t)           (12)       stances that call on the specialist. Repeating this construction
+                          0,        vk⊤ z > µk .                       produces progressively targeted experts with individually
+                                                                       calibrated routing boundaries.
+An isolated gradient step on z increases its projection by
+                                                                              Accuracy gains combine rescue with preservation.
+ηλ while it remains below the reference, where η is the
+                                                                       The contribution of a specialist can be expressed exactly
+step size. In network optimization, this direction reaches the
+                                                                       in terms of the predictions available at a junction. Let
+parameters through the Jacobian of the recurrent represen-
+                                                                       Cp ∈ {0, 1} indicate correctness of the parent’s completed
+tation and combines with task and halting supervision. The
+                                                                       prediction, Cs ∈ {0, 1} correctness of the successor policy’s
+auxiliary term specifies a directional preference, while the
+                                                                       prediction, and r ∈ {0, 1} the forwarding decision. The
+task loss specifies the required answer. The resulting objective
+                                                                       cascade correctness is (1−r)Cp +rCs , so its accuracy relative
+transfers an aggregate geometric property and leaves the
+                                                                       to returning the parent’s answer on every instance is
+child free to specialize.
+         Alignment and routing have a coherent orientation.                        ∆A = Pr(r = 1, Cp = 0, Cs = 1)
+The affine form also relates the auxiliary direction to the                                                                       (16)
+                                                                                       − Pr(r = 1, Cp = 1, Cs = 0).
+parent’s partition. Write the oriented PCA basis as Vk =
+[vk , vk,2 ] and the center displacement as δk = (δk,1 , δk,2 )⊤ .     The first term counts rescued parent errors. The second
+Orthogonality of the principal directions implies                      counts changed answers that were previously correct. Their
+                                                                       difference is the net contribution of the junction. Retaining
+                        wk⊤ vk = 2δk,1 .                        (13)   the parent’s prediction outside the forwarded region makes
+                                                                       preservation an explicit part of the routing architecture.
+Because PC1 is oriented toward the success enriched center,                For a nonempty forwarded population, write α = Pr(r =
+δk,1 ≤ 0. For an active auxiliary term, the isolated representa-       1), q = Pr(Cp = 0 | r = 1), ρ = Pr(Cs = 1 | Cp = 0, r = 1),
+tion update z ′ = z + ηλvk changes the parent’s affine routing         and γ = Pr(Cs = 0 | Cp = 1, r = 1). Then
+score by                                                                                                        
+                                                                                          ∆A = α qρ − (1 − q)γ .                  (17)
+         (wk⊤ z ′ + βk ) − (wk⊤ z + βk ) = 2ηλδk,1 ≤ 0.         (14)   The factors have direct interpretations. The quantity q mea-
+                                                                       sures failure enrichment at the parent’s completed budget,
+The prescribed update moves the representation toward the
+                                                                       ρ measures specialist recovery, γ measures regression, and
+success enriched side of the parent boundary whenever the
+                                                                       α sets the forwarding fraction. Recovery measures specialist
+centers differ along PC1. The two dimensional partition uses
+                                                                       performance on parent errors, while system accuracy com-
+both components to determine membership, while the one
+                                                                       bines rescue and preservation under the router.
+sided objective supplies a direction along the oriented first
+                                                                           The identity extends to the complete chain. Let L be the
+component. The parent geometry provides the training refer-
+                                                                       expert returning the final answer and Ck the correctness of
+ence, and the successor receives its own fitted deployment
+                                                                       expert k ’s completed prediction under the cascade’s fixed
+boundary after diagnosis.
+                                                                       state initialization convention. At a forwarded stage, Ck
+    The step indexed reference also retains temporal struc-
+                                                                       denotes the prediction produced by expert k under full
+ture. Membership in the parent’s success enriched cluster
+                                                                       completion. For every instance,
+is determined at the routing checkpoint, and the mean
+projected trajectory of that group supplies the references                                    K−1
+                                                                                              X
+at the supervised steps. The child thus receives a sequence                      CL = C1 +          1{L > k}(Ck+1 − Ck ).         (18)
+of scalar targets expressed in one fixed parent basis. The                                    k=1
+
+alignment window selects the recurrent updates that receive            Taking expectations decomposes system accuracy into the
+this signal. Freezing the reference keeps its meaning stable           base accuracy and the net contributions of successive junc-
+throughout the child’s optimization.                                   tions. Coverage measures which instances have a correct
+                                                                                                                          8
+
+candidate among the experts, while routing determines          4.1   System Accuracy on Five Structured Tasks
+which candidate becomes the system’s answer. Frozen expert     Table 2 compares one, two, and three expert cascades
+router comparisons isolate this selection function.            against the standalone TRM baselines. Three expert EvoRe-
+       Routing determines the computation break even point.    asoner achieves the highest exact match accuracy on every
+Under full budget completion, the 16/32/64 budgets and         benchmark, reaching 95.78% on Sudoku Extreme (+9.45
+12/24 nonterminal routing checkpoints yield path lengths of    percentage points over standalone TRM-64) and improving
+16, 44, and 100 recurrent steps. Let pk = Pr(L = k) be the     over standalone TRM-64 by 0.90 to 4.70 points across the
+output fractions. The expected count is therefore              remaining four tasks. On Sudoku and Graph Coloring,
+                                                               diagnostic early freezing leaves the single expert checkpoint
+               E[S] = 16p1 + 44p2 + 100p3 .             (19)   below full schedule TRM-16, yet adding the first specialist
+                                                               already lifts the two expert cascade above TRM-64 on all
+An equivalent form uses stage reach probabilities a =          five benchmarks. The following subsections examine how
+Pr(L ≥ 2) and b = Pr(L = 3):                                   recursive depth, parameter organization, subset fine tuning,
+                                                               and routing produce these gains.
+        E[S] = 16 + 28a + 56b,       0 ≤ b ≤ a ≤ 1.     (20)
+                                                               4.2   Accuracy Gains and Expert Count Scaling
+The coefficients quantify the extra computation associated     The strongest system level result is the joint improvement
+with each deeper path relative to the preceding stopping       in accuracy and recurrent computation. Figure 5 places
+option. Against a flat 64-step evaluation, the cascade uses    each cascade operating point, at its mean executed recur-
+fewer expected recurrent steps precisely when                  rent steps (Table S5), beside the fixed budget TRMs from
+                                                               Table 2. On Sudoku, the three expert cascade removes
+                       28a + 56b < 48.                    (21) (A
+                                                                  cascade − A64 )/(100 − A64 ) = 69.13% of TRM-64’s errors
+                                                               and uses 1 − S̄/64 = 55.06% fewer recurrent steps, where S̄
+This condition turns early completion into a measurable is its mean executed step count.
+resource advantage. The deepest path receives the largest               Sudoku: substantial recovery at selective depth. The
+total computation, while the population level cost depends three expert system improves exact match from 86.33% for
+on how many instances require that path. Combining Eq. (17) TRM-64 to 95.78%, reducing the error rate from 13.67% to
+with Eq. (20) shows the operating principle: route compu- 4.22%. Its 28.76 step average places the operating point below
+tation toward regions where specialist rescue contributes the nominal budgets of TRM-32 and TRM-64. Later experts
+the most while preserving accurate low budget predictions contribute specialized solutions while early paths keep
+elsewhere. Hardware results add batch utilization, projection, average recurrent work low. The result combines complete
+and data movement to the recurrent counts.                     answer accuracy with lower recurrent work.
+                                                                        Expert count selects an operating point. Two experts
+                                                               already reach 92.14% on Sudoku at 23.13 average steps. The
+4 E XPERIMENTS                                                 third expert adds 3.64 points for 5.63 additional average
+                                                               steps. The corresponding increments are 0.14 points and 14.20
+We evaluate whole answer exact match accuracy, capacity steps on N-Queens, 1.10 and 8.40 on Nonogram, 0.10 and
+scaling, component ablations, frozen expert routing, and 6.83 on Maze Hard, and 2.80 and 20.75 on Graph Coloring.
+training and inference resources. Cluster count sweeps and The two expert configuration provides a lower computation
+fixed checkpoint test subsampling further characterize the operating point, while the third specialist adds coverage
+geometric partition and evaluation stability.                  of further instances. The two expert configuration already
+        Benchmarks and evaluation. The five benchmarks are exceeds TRM-64 on every benchmark in the main table.
+Sudoku Extreme (302,942 test instances), N-Queens (25,760),             Breadth across constraint families. Nonogram gains
+Nonogram (1,000), Maze Hard (1,000), and Graph Coloring        4.60  points   over TRM-64 and Graph Coloring gains 4.70
+(2,000), spanning grid completion, placement constraints,      points,   extending  the result from grid completion to clue
+clue based reconstruction, pathfinding, and graph labeling.    based   reconstruction and graph labeling. Maze Hard reaches
+All models are trained per task and evaluated by exact         83.00%    with 27.13 average steps. N-Queens reaches 48.28%,
+match (EM), which requires the complete predicted output to    with  most   of the expert count  improvement present in the
+equal the target solution. Dataset construction and symmetry   two  expert   configuration.
+augmentations are detailed in Appendix A.1.
+        Models and training. The primary standalone base- 4.3 Recursive Budget and Parameter Capacity Controls
+lines are independently trained TRM models with maximum Specialization determines how additional parameters are
+ACT budgets T ∈ {16, 32, 64} (TRM-16, TRM-32, and TRM- organized and called. Table 3 compares the cascade with
+64). EvoReasoner constructs up to three experts with budgets a compact TRM at larger recurrent budgets and a larger
+16/32/64, child fine tuning learning rate 10−5 , and PC1 TRM with six L stack layers. The larger model uses the base
+alignment weight λ = 0.1. Architecture, optimizer, batch expert’s other architecture settings and training data budget,
+size, and diagnostic schedules are specified in Appendix A. giving it approximately the same parameter capacity as three
+Whereas TRM-16 is trained for its full baseline schedule, the compact experts.
+cascade freezes E1 when the training time diagnosis triggers       On the full 302,942-instance Sudoku Extreme test set, the
+branching.                                                     cascade achieves 95.78% EM at 28.76 average ACT steps. The
+                                                                                                                                                                                 9
+
+                                                                                         TABLE 2
+Exact match accuracy (%) on five structured reasoning benchmarks.
+
+
+Method                                                  Sudoku                  N-Queens                Nonogram                      Maze Hard             Graph Coloring
+TRM-16                                                  80.20                    45.33                      69.50                       80.70                      83.20
+TRM-32                                                  82.31                    45.35                      70.40                       82.00                      82.40
+TRM-64                                                  86.33                    46.30                      70.50                       82.10                      83.20
+EvoReasoner (1 expert)                                  76.86                    45.33                     69.50                        80.70                      80.10
+EvoReasoner (2 experts)                                 92.14                    48.14                     74.00                        82.90                      85.10
+EvoReasoner (3 experts)                                 95.78                    48.28                     75.10                        83.00                      87.90
+
+
+                           Fixed-budget TRM        EvoReasoner, 1 expert           2 experts            3 experts
+
+                     a Sudoku                      b N-Queens                      c Nonogram                       d Maze Hard                   e Graph Coloring
+                     100                                                                                                                          90
+                                95.78              49                              76                               84
+                                                                                                75.10
+                                                                   48.28                                                                                            87.90
+                      95                                                                                                      83.00               88
+                                                   48
+   Exact match (%)
+
+
+
+
+                                                              48.14                74                               83
+                                 92.14                                                          74.00                          82.90              86
+                      90
+                                                   47
+                                                                                                                    82                                         85.10
+                      85                                                           72                                                             84
+
+                                                   46
+                                                                                                                    81                            82
+                      80
+                                                                                   70
+                                                   45                                                                                             80
+                      75                                                                                            80
+                           16     32          64         16   32           64            16    32           64           16      32         64         16     32            64
+
+                                                                                         Mean recurrent steps
+
+
+
+Fig. 5. Accuracy and recurrent computation across the five reported benchmarks. Blue markers show fixed budget TRMs; red open squares, open
+circles, and filled diamonds show EvoReasoner with one, two, and three experts. A single expert runs its full 16 step budget; the cascade points use
+the mean step counts reported in Appendix E. On N-Queens, Nonogram, and Maze Hard, the single expert’s accuracy equals that of TRM-16. Lines
+connect operating points within a model family. The plot shows the accuracy and computation choices provided by expert count.
+
+
+single model sweeps vary inference depth for each trained                                       returns, while the larger TRM remains nearly flat.
+checkpoint. The larger model is trained from initialization
+with the base expert’s training data budget.                                                    4.4 Component Ablations: Specialize, Route, and Retain
+        Selective expertise at a comparable recurrent budget.                                  Table 4 isolates three effects: successor parameter adaptation,
+At 29 recurrent steps, the compact TRM reaches 82.35%,                                         geometric assignment, and conditional composition. Together
+while the cascade reaches 95.78% at 28.76 average steps, a                                     with expert count scaling, these controls measure what
+13.43 point difference. Raising the compact model’s budget to                                  is learned, which expert is invoked, and how the system
+64 steps yields 86.81%, placing the cascade 8.97 points above                                  combines their predictions.
+that operating point with 55.06% fewer average recurrent up-                                           Specialist learning adds useful capacity. Fine tuning
+dates. The cascade gains this accuracy by directing instances                                  contributes 6.56 points on Sudoku relative to inherited
+to trained functions adapted to their selected populations.                                    weights. The corresponding differences are 2.90, 3.90, 2.20,
+        Organizing a comparable parameter capacity. The                                        and 6.10 points on the other four tasks. Later stages benefit
+larger single TRM reaches 54.16% at 29 steps and 55.78%                                        from adapted parameters in addition to their larger recurrent
+at 64 steps. In this evaluation, distributing capacity across                                  budgets.
+specialized compact experts produces the strongest complete                                            Geometry makes specialist capacity accessible. PCA
+answer accuracy. The three expert construction combines in-                                    routing improves over random routing by 10.37 points on
+herited initialization, selected successor training populations,                               Sudoku, 4.63 on N-Queens, 4.80 on Nonogram, 3.10 on Maze
+and geometric invocation.                                                                      Hard, and 4.55 on Graph Coloring. The Sudoku difference
+    The table reports recurrent updates and parameter                                          is especially pronounced: expert availability translates into
+multipliers. Hardware measurements in Section 4.8 report                                       higher system accuracy when assignment uses the latent
+execution time and memory.                                                                     state.
+    Figure 6 extends the comparison to N-Queens and                                                    Conditional use preserves complementary predictions.
+Nonogram. The cascade operating points are 95.78% at 28.76                                     The full cascade exceeds the standalone specialist by 9.55,
+steps on Sudoku, 48.28% at 41.42 on N-Queens, and 75.10%                                       4.35, 5.30, 11.10, and 5.80 points across the five tasks. An
+at 38.51 on Nonogram. On all three tasks, the cascade lies                                     earlier expert retains its established region while a successor
+above both single model sweep curves. Additional recurrent                                     handles the selected population. Maze Hard provides a clear
+steps raise the compact TRM’s accuracy with diminishing                                        example: conditional composition reaches 83.00%, compared
+                                                                                                                                                                  10
+
+                                                                                  TABLE 3
+Recursive budget and parameter capacity controls on Sudoku Extreme. Parameter multipliers refer to the compact backbone, and the cascade stores
+three experts. Exact match is in %.
+
+
+System                                                              Parameters                            Mean ACT steps                             Exact match
+EvoReasoner (PCA cascade)                                               3×                                       28.76                                    95.78
+Compact TRM (T = 29)                                                    1×                                       29                                       82.35
+Compact TRM (T = 64)                                                    1×                                       64                                       86.81
+Larger TRM (T = 29)                                                     3×                                       29                                       54.16
+Larger TRM (T = 64)                                                     3×                                       64                                       55.78
+
+
+                             Compact TRM        Larger TRM        EvoReasoner
+
+                        a Sudoku Extreme                           b N-Queens                                       c Nonogram
+                                      95.78                        50                                                76
+                                                                                            48.28                                           75.10
+                        95
+      Exact match (%)
+
+
+
+
+                                                                                                                     74
+                                                                   46
+                        80
+                                                                                                                     72
+                                                                   42
+                        65
+                                                                                                                     70
+
+                                                                   38
+                        50                                                                                           68
+                                16         32    48          64              16       32            48      64                16       32           48       64
+
+                                                                                     ACT steps
+
+
+
+Fig. 6. Recurrent budget sweeps for compact and larger single TRMs, together with the three expert cascade at its mean executed steps (Tables 2
+and S5). The larger TRM uses three times the L stack depth and the base expert’s training data budget. Horizontal axes show ACT steps; each
+architecture has its own per step cost. Panels cover Sudoku Extreme, N-Queens, and Nonogram.
+
+                                                                                  TABLE 4
+Component ablations on the full test sets (EM, %). A standalone specialist is evaluated on the full distribution.
+
+
+Configuration                                         Sudoku            N-Queens               Nonogram                   Maze Hard             Graph Coloring
+Inherited weights                                     89.22               45.38                     71.20                   80.80                        81.80
+Random routing                                        85.41               43.65                     70.30                   79.90                        83.35
+Standalone specialist                                 86.23               43.93                     69.80                   71.90                        82.10
+Full three expert cascade                             95.78               48.28                     75.10                   83.00                        87.90
+
+
+with 71.90% for the standalone specialist. The gain comes                              cohesion within clusters and separation between clusters.
+from combining the coverage of the experts under routing.                              The maximum at two clusters identifies the partition used
+       PC1 alignment at its point of application. Conditional                          by the cascade.
+evaluation of PC1 alignment reports rescue rates of 4.98% on                                  Net error reduction from added experts. Adding
+Sudoku, 3.52% on N-Queens, 3.40% on Nonogram, 2.68% on                                 experts also removes errors made by the base expert. Let Ak
+Maze Hard, and 3.41% on Graph Coloring (Table S4). The                                 denote the exact match accuracy (%) of the k expert cascade
+rates use the evaluated subset on which the mechanism is                               in Table 2. We define net error reduction relative to the base
+invoked as their denominator, while Table 4 reports full test                          expert as
+exact match. The auxiliary objective is therefore measured
+on the population it targets.                                                                                       Ak − A1
+                                                                                                         Rk = 100            ,        k ∈ {2, 3}.                (22)
+                                                                                                                    100 − A1
+4.5                Binary Geometry and Net Error Reduction                             This quantity expresses the net decrease in final errors as
+Binary clustering aligns the representation analysis with the                          a percentage of the base expert’s error rate, combining
+keep or forward interface. Figure 4 evaluates this choice                              corrected answers and newly introduced errors.
+over eight cluster counts. The binary setting has the largest                             On Sudoku, two experts reduce the base error rate by
+silhouette score on all five displayed task samples: 0.949 on                          66.03%, and three experts increase this reduction to 81.76%.
+Sudoku, 0.684 on N-Queens, 0.700 on Nonogram, 0.727 on                                 The three expert reductions are 5.40% on N-Queens, 18.36%
+Maze, and 0.593 on Graph Coloring. These scores summarize                              on Nonogram, 11.92% on Maze Hard, and 39.20% on Graph
+                                                                                                                                                                        11
+
+
+
+              a Fine-tuning contribution                    b PCA vs. random routing                      c Cascade vs. standalone specialist
+                    Full cascade − inherited weights           Full cascade − random routing                    Full cascade − standalone specialist
+
+         Sudoku                               +6.56                                              +10.37                                                +9.55
+
+
+       N-Queens                +2.90                                            +4.63                                             +4.35
+
+
+       Nonogram                      +3.90                                        +4.80                                              +5.30
+
+
+      Maze Hard              +2.20                                        +3.10                                                                                +11.10
+
+
+   Graph Coloring                            +6.10                              +4.55                                                   +5.80
+
+                    0             4              8     12     0             4              8        12       0                4                 8               12
+
+                                                                   Accuracy gain (percentage points)
+
+
+
+Fig. 7. Full cascade accuracy gains over each component control, in percentage points. Values are direct differences from Table 4. The three controls
+isolate specialist adaptation, instance assignment, and conditional composition.
+
+
+Coloring. The third expert improves every task, adding 15.73                    4.8       Training and Inference Resources
+percentage points of net error reduction on Sudoku and 14.07                    Table 6 summarizes training cost in GPU hours on a
+on Graph Coloring. The diagnostic separation statistics in                      two RTX 5090 (BF16) reference configuration. On Sudoku,
+Appendix F characterize the representation geometry used                        EvoReasoner is timed directly on an independent cascade
+to select specialist training populations.                                      run reconstructed with seed 0 (35,000, 10,000, and 6,998
+                                                                                optimizer updates across E1 , E2 , and E3 , totaling 10.53
+                                                                                GPU hours), separate from the main accuracy checkpoints
+4.6   Sensitivity to Evaluation Subset Selection                                whose step counts appear in Appendix E.1. Sudoku TRM
+The test subset experiment holds the model checkpoints                          entries reflect calibrated Sudoku reference estimates, and the
+fixed and evaluates five random 80% subsets, using the same                     entries for N-Queens, Nonogram, Maze Hard, and Graph
+subset for both systems at each seed. N-Queens uses 20,608                      Coloring are hardware equivalent projections scaled from
+instances per subset and Maze Hard uses 800. The five gains                     the Sudoku calibration using relative TRM-16 arithmetic
+are positive for both tasks (Appendix D). On N-Queens, the                      workloads, nominal baseline schedules, and the recorded per
+mean gain is 1.99 points with sample standard deviation 0.03;                   expert update counts in Table S6.
+the range is 1.95–2.04. Maze Hard gives a mean gain of 0.90                         The measured Sudoku cascade timing covers optimiza-
+points, standard deviation 0.10, and range 0.75–1.00.                           tion, data loading, training sample monitoring, checkpoint-
+    Across these subsets, the gain remains positive for both                    ing, diagnostic forward passes, PCA fitting, full dataset
+systems. The result is consistent with the full test comparison                 routing, and subset construction, and supplies the per update
+and the component controls.                                                     cascade overhead factor used in the cross task projections.
+                                                                                    Table 7 reports amortized inference time and peak mem-
+                                                                                ory for three tasks. In the single model early exit baseline,
+4.7   Router Comparisons on Frozen Experts                                      every batch contains at least one sample that reaches the cap,
+                                                                                so the baseline executes all 64 steps and has similar timing to
+Table 5 fixes the expert checkpoints, ACT budgets, and                          flat TRM-64. Completed instances remain in the batch until it
+cached activations while varying the routing signal. Random                     finishes. The cascade reaches speedups of 1.90× on Sudoku,
+assignment is evaluated as a component control in Table 4.                      1.41× on N-Queens, and 1.59× on Nonogram relative to flat
+    ACT confidence reuses the trained halting head. Margin                      TRM-64. Keeping all experts resident adds 41, 40, and 47 MiB
+and entropy summarize output uncertainty, while the linear                      of peak memory, respectively.
+probe predicts correctness from the same CLS representation                             Executed recurrent steps. Each forwarded instance
+used by PCA. The PCA router applies the geometric decision                      pays for the nonterminal experts it visits as well as the expert
+rule learned during diagnosis (Section 3.2).                                    that produces its output. For full execution of the retained
+    PCA routing uses the three expert accuracies in Table 2.                    expert’sP budget, let pk be the fraction returning from expert
+Its differences from ACT confidence are 2.08, 2.38, 5.00, and                   k , with k pk = 1. Then
+−0.40 points on Sudoku, N-Queens, Nonogram, and Graph                                                                        
+                                                                                                          K
+Coloring. Its differences from output margin are 5.48, 3.38,                                             X             X
+5.30, and 1.00 points, and its differences from the linear probe                                 E[S] =      pk Tk +      sj  .           (23)
+                                                                                                          k=1                     j<k
+are +0.28, +0.28, +3.70, and −2.50 points.
+    The sweep reports the best EM over 21 thresholds. With                      For budgets 16/32/64 and routing at three quarters of each
+expert outputs fixed, the results compare how effectively                       nonterminal budget, the path lengths are 16, 44, and 100.
+each signal selects among available predictions. The oracle                     Early ACT exits are counted using the actual executed steps.
+selects a correct candidate whenever one is available and                       Device transfers and batch utilization also contribute to wall
+reports the corresponding coverage.                                             clock time.
+                                                                                                                                                 12
+
+                                                                     TABLE 5
+Routing accuracy (EM, %). PCA routing repeats the three expert cascade in Table 2. Each remaining router reports the best EM over 21 thresholds,
+and linear probe values average five fitting seeds. The oracle selects a correct candidate whenever one is available among the fixed expert outputs.
+This comparison does not include Maze Hard.
+
+
+Router                                      Sudoku                    N-Queens                     Nonogram                      Graph Coloring
+PCA routing                                   95.78                      48.28                        75.10                            87.90
+ACT halting confidence                        93.7                       45.9                         70.1                             88.3
+Output margin                                 90.3                       44.9                         69.8                             86.9
+Output entropy                                91.7                       44.7                         69.6                             87.2
+Linear probe                                  95.5                       48.0                         71.4                             90.4
+Oracle                                        96.4                       55.5                         76.3                             96.9
+
+
+                                                                     TABLE 6
+Measured and projected training cost in GPU hours normalized to two RTX 5090 GPUs with BF16 (global batch size 768, or 720 for Maze Hard).
+Sudoku EvoReasoner (10.53) is measured directly on an independent seed 0 cascade run; Sudoku TRM entries are calibrated reference estimates,
+and the remaining four tasks are cross task projections from workload and step ratios.
+
+
+Task                                   TRM-16                         TRM-32                         TRM-64                         EvoReasoner
+Sudoku                                   11.39                           11.49                         11.70                             10.53
+N-Queens                                 28.1                            28.3                          28.9                              19.8
+Nonogram                                 22.5                            22.7                          23.1                              32.4
+Maze Hard                                69.4                            70.1                          71.3                              27.6
+Graph Coloring                           24.2                            24.4                          24.9                              43.5
+
+
+                                                                     TABLE 7
+Inference time and peak GPU memory for the cascade on an RTX 5090 with batch size 256 and all three experts resident. Amortized time is batch
+time divided by batch size (ms/sample).
+
+
+                                             Amortized time (ms/sample)                                              Peak memory (MiB)
+Task                     Flat TRM-64                  Batch early exit              EvoReasoner                  TRM                EvoReasoner
+Sudoku                        23.6                         23.8                          12.4                     767                     808
+N-Queens                      24.7                         24.7                          17.5                     819                     859
+Nonogram                      57.3                         57.3                          36.0                   1,306                   1,353
+
+
+       Parameters and storage. The Sudoku configuration                    task and halting supervision; its fitted geometry turns that
+has approximately 5.0M parameters per base model and                       existing instance summary into a concrete construction and
+15.1M across three experts. The attention based Maze config-               invocation rule.
+uration has 6.8M and 20.5M, respectively. All expert weights                      Complementary expertise is the system level resource.
+are retained, while each instance executes the path selected               The value of a successor is the set of useful predictions it adds
+by routing. For the Sudoku configuration, approximately                    for the selected population. The standalone specialist control
+60 MB of FP32 weights are stored, versus 20 MB for one                     and the random routing control make the two sides of this
+expert. Router storage includes a mean vector, two principal               design visible. Specialization creates differentiated expertise;
+directions, two two dimensional centers, and orientation                   routing combines that expertise with the predictions retained
+metadata per junction. Peak memory in Table 7 is measured                  by earlier experts. The rescue–regression decomposition in
+with all three experts resident on the GPU.                                Section 3.6 expresses this relationship at the instance level.
+                                                                           Together, these analyses measure expert coverage and routing
+                                                                           quality.
+5    D ISCUSSION                                                                  Selecting an accuracy and computation operating
+        Geometry as an interface for adaptive learning.                    point. The two and three expert configurations provide
+EvoReasoner makes the same recurrent representation useful                 explicit choices in recurrent work and coverage. Across
+at three points in the reasoning system. It selects the examples           the reported results, the two expert configuration already
+that shape a successor, provides an oriented reference for                 improves over TRM-64 on all five tasks, and the third expert
+successor optimization, and identifies the inputs that invoke              adds further correct solutions. The path cost analysis includes
+the specialist. This shared interface connects hard example                the computation spent at every visited stage. Together with
+learning [10] with representation guided training [19] and                 the measured latency and storage, it lets a deployment choose
+conditional computation. The CLS feature is learned through                an expert count based on its accuracy target, inference budget,
+                                                                                                                              13
+
+and memory allocation. Additional model capacity is thereby      [6]  J. Baek, M. Jo, M. Kim, M. Ren, Y. Bengio, and
+deployed selectively at the instance level.                           S. Ahn, “Generative Recursive Reasoning,” arXiv
+       Evaluation scope. Our experiments study task trained           preprint arXiv:2605.19376, 2026. [Online]. Available:
+TRM architectures across five structured reasoning bench-             https://arxiv.org/abs/2605.19376
+marks under whole answer exact match evaluation. The             [7] A. Sghaier, A. Parviz, and A. Jolicoeur-Martineau,
+comparisons separate standalone fixed budget baselines,               “Probabilistic Tiny Recursive Model,” arXiv preprint
+single model inference depth sweeps, full test component              arXiv:2605.19943, 2026. [Online]. Available: https:
+controls, subset conditioned alignment rescue, frozen expert          //arxiv.org/abs/2605.19943
+router selection, and measured or projected resource costs.      [8] A. Corbett, A. Sood, A. Tzatzopoulou, S.-A. Ramesh,
+Throughout construction, training correctness labels assign           and T. Dodwell, “Boosting inference with guided
+cluster roles and orient the PCA reference, while test time           reasoning: Stochastic exploration for recursive models,”
+routing uses only frozen training statistics.                         arXiv preprint arXiv:2605.25230, 2026, ICML Workshop
+                                                                      on Structured Probabilistic Inference and Generative
+6     C ONCLUSION                                                     Modeling (SPIGM). [Online]. Available: https://arxiv.
+                                                                      org/abs/2605.25230
+EvoReasoner turns recurrent CLS state geometry into a            [9] A. Shrivastava, A. Gupta, and R. Girshick, “Training
+shared operational interface for specialist learning and              region-based object detectors with online hard example
+instance level computation. An intermediate PCA and K                 mining,” in Proceedings of the IEEE Conference on
+means partition selects failure enriched training subsets,            Computer Vision and Pattern Recognition, 2016, pp.
+a one sided PC1 objective guides successor adaptation                 761–769. [Online]. Available: https://www.cv-foundat
+relative to parent success states, and frozen geometric               ion.org/openaccess/content_cvpr_2016/html/Shriva
+centroids route new instances across experts with expanding           stava_Training_Region-Based_Object_CVPR_2016_pa
+recurrent budgets. On Sudoku Extreme, the three expert                per.html
+cascade reaches 95.78% exact match at 28.76 mean executed        [10] E. Z. Liu, B. Haghgoo, A. S. Chen, A. Raghunathan,
+recurrent steps, outperforming standalone TRM-64 by 9.45              P. W. Koh, S. Sagawa, P. Liang, and C. Finn, “Just
+percentage points while using 55.06% fewer steps than a               train twice: Improving group robustness without
+flat 64 step execution. Consistent accuracy improvements              training group information,” in Proceedings of the
+and component controls across five structured benchmarks              38th International Conference on Machine Learning,
+show that coupling selective parameter specialization with            ser. Proceedings of Machine Learning Research, vol.
+geometric routing converts compact recursive models into              139. PMLR, 2021, pp. 6781–6792. [Online]. Available:
+effective conditional solvers.                                        https://proceedings.mlr.press/v139/liu21f.html
+                                                                 [11] W. Fedus, B. Zoph, and N. Shazeer, “Switch
+ACKNOWLEDGEMENT                                                       Transformers: Scaling to trillion parameter models with
+This work was supported by the National Key R&D Pro-                  simple and efficient sparsity,” Journal of Machine Learning
+gram of China (Project No. 2025YFA1016700), the Bei-                  Research, vol. 23, no. 120, pp. 1–39, 2022. [Online].
+jing Major Science and Technology Project (Contract No.               Available: https://jmlr.org/papers/v23/21-0998.html
+Z251100008125055), the Beijing Academy of Artificial Intelli-    [12] R. Tanno, K. Arulkumaran, D. Alexander, A. Criminisi,
+gence (BAAI), and the National Natural Science Foundation             and A. Nori, “Adaptive neural trees,” in Proceedings
+of China (Grant No. 62576011).                                        of the 36th International Conference on Machine Learning,
+                                                                      ser. Proceedings of Machine Learning Research, vol. 97.
+                                                                      PMLR, 2019, pp. 6166–6175. [Online]. Available:
+R EFERENCES                                                           https://proceedings.mlr.press/v97/tanno19a.html
+[1]   M. Dehghani, S. Gouws, O. Vinyals, J. Uszkoreit, and       [13] A. Schwarzschild, E. Borgnia, A. Gupta, F. Huang,
+      Ł. Kaiser, “Universal Transformers,” in International           U. Vishkin, M. Goldblum, and T. Goldstein, “Can
+      Conference on Learning Representations, 2019. [Online].         you learn an algorithm? generalizing from easy
+      Available: https://arxiv.org/abs/1807.03819                     to hard problems with recurrent networks,” arXiv
+[2]   G. Wang, J. Li, Y. Sun, X. Chen, C. Liu, Y. Wu, M. Lu,          preprint arXiv:2106.04537, 2021. [Online]. Available:
+      S. Song, and Y. Abbasi Yadkori, “Hierarchical reasoning         https://arxiv.org/abs/2106.04537
+      model,” arXiv preprint arXiv:2506.21734, 2025. [Online].   [14] T. Schuster, A. Fisch, J. Gupta, M. Dehghani, D. Bahri,
+      Available: https://arxiv.org/abs/2506.21734                     V. Q. Tran, Y. Tay, and D. Metzler, “Confident adaptive
+[3]   A. Jolicoeur-Martineau, “Less is more: Recursive                language modeling,” in Advances in Neural Information
+      reasoning with tiny networks,” arXiv preprint                   Processing Systems, vol. 35, 2022. [Online]. Available:
+      arXiv:2510.04871, 2025. [Online]. Available: https:             https://arxiv.org/abs/2207.07061
+      //arxiv.org/abs/2510.04871                                 [15] S. Bae, Y. Kim, R. Bayat, S. Kim, J. Ha, T. Schuster,
+[4]   A. Graves, “Adaptive computation time for recurrent             A. Fisch, H. Harutyunyan, Z. Ji, A. Courville,
+      neural networks,” arXiv preprint arXiv:1603.08983, 2016.        and S.-Y. Yun, “Mixture-of-Recursions: Learning
+      [Online]. Available: https://arxiv.org/abs/1603.08983           dynamic recursive depths for adaptive token-level
+[5]   A. Banino, J. Balaguer, and C. Blundell, “PonderNet:            computation,” arXiv preprint arXiv:2507.10524, 2025.
+      Learning to ponder,” arXiv preprint arXiv:2107.05407,           [Online]. Available: https://arxiv.org/abs/2507.10524
+      2021. [Online]. Available: https://arxiv.org/abs/2107.0    [16] G. Huang, Y. Wang, K. Lv, H. Jiang, W. Huang, P. Qi, and
+      5407                                                            S. Song, “Glance and focus networks for dynamic visual
+                                                                                                                               14
+
+     recognition,” IEEE Transactions on Pattern Analysis and           420–436. [Online]. Available: https://link.springer.com/
+     Machine Intelligence, vol. 45, no. 4, pp. 4605–4621, 2023.        chapter/10.1007/978-3-030-01261-8_25
+     [Online]. Available: https://arxiv.org/abs/2201.03014        [28] Y. Han, G. Huang, S. Song, L. Yang, H. Wang, and
+[17] G. Alain and Y. Bengio, “Understanding intermediate               Y. Wang, “Dynamic neural networks: A survey,” IEEE
+     layers using linear classifier probes,” arXiv preprint            Transactions on Pattern Analysis and Machine Intelligence,
+     arXiv:1610.01644, 2016. [Online]. Available: https:               vol. 44, no. 11, pp. 7436–7456, 2022. [Online]. Available:
+     //arxiv.org/abs/1610.01644                                        https://arxiv.org/abs/2102.04906
+[18] S. Eyuboglu, M. Varma, K. Saab, J.-B. Delbrouck,             [29] Y. Geifman and R. El-Yaniv, “Selective classification for
+     C. Lee-Messer, J. Dunnmon, J. Zou, and C. Ré,                     deep neural networks,” in Advances in Neural Information
+     “Domino: Discovering systematic errors with cross-                Processing Systems, vol. 30, 2017. [Online]. Available:
+     modal embeddings,” in International Conference on                 https://proceedings.neurips.cc/paper/2017/hash/4
+     Learning Representations, 2022. [Online]. Available:              a8423d5e91fda00bb7e46540e2b0cf1-Abstract.html
+     https://arxiv.org/abs/2203.14960                             [30] ——, “SelectiveNet: A deep neural network with
+[19] A. Romero, N. Ballas, S. Ebrahimi Kahou, A. Chassang,             an integrated reject option,” in Proceedings of the
+     C. Gatta, and Y. Bengio, “FitNets: Hints for                      36th International Conference on Machine Learning, ser.
+     thin deep nets,” in International Conference on                   Proceedings of Machine Learning Research, vol. 97.
+     Learning Representations, 2015. [Online]. Available:              PMLR, 2019, pp. 2151–2159. [Online]. Available:
+     https://arxiv.org/abs/1412.6550                                   https://proceedings.mlr.press/v97/geifman19a.html
+[20] A. Giannou, S. Rajput, J.-Y. Sohn, K. Lee, J. D.             [31] R. A. Jacobs, M. I. Jordan, S. J. Nowlan, and G. E. Hinton,
+     Lee, and D. Papailiopoulos, “Looped transformers                  “Adaptive mixtures of local experts,” Neural Computation,
+     as programmable computers,” in Proceedings of the                 vol. 3, no. 1, pp. 79–87, 1991. [Online]. Available: https:
+     40th International Conference on Machine Learning, ser.           //www.cs.toronto.edu/~hinton/absps/jjnh91.pdf
+     Proceedings of Machine Learning Research, vol. 202.          [32] N. Shazeer, A. Mirhoseini, K. Maziarz, A. Davis,
+     PMLR, 2023, pp. 11 398–11 442. [Online]. Available:               Q. Le, G. Hinton, and J. Dean, “Outrageously
+     https://proceedings.mlr.press/v202/giannou23a.html                large neural networks: The sparsely-gated mixture-
+[21] L. Yang, K. Lee, R. Nowak, and D. Papailiopoulos,                 of-experts layer,” in International Conference on
+     “Looped transformers are better at learning learning              Learning Representations, 2017. [Online]. Available:
+     algorithms,” in International Conference on Learning              https://arxiv.org/abs/1701.06538
+     Representations, 2024. [Online]. Available: https:           [33] Y. Zhou, T. Lei, H. Liu, N. Du, Y. Huang, V. Zhao, A. Dai,
+     //arxiv.org/abs/2311.12424                                        Z. Chen, Q. Le, and J. Laudon, “Mixture-of-experts with
+[22] S. Bai, J. Z. Kolter, and V. Koltun, “Deep equilibrium            expert choice routing,” in Advances in Neural Information
+     models,” in Advances in Neural Information Processing             Processing Systems, vol. 35, 2022. [Online]. Available:
+     Systems, vol. 32, 2019. [Online]. Available: https://proc         https://proceedings.neurips.cc/paper_files/paper/2
+     eedings.neurips.cc/paper_files/paper/2019/hash/013                022/hash/2f00ecd787b432c1d36f3de9800728eb-Abstr
+     86bd6d8e091c2ab4c7c7de644d37b-Abstract.html                       act-Conference.html
+[23] S. Bai, V. Koltun, and J. Z. Kolter, “Multiscale deep        [34] Y. Freund and R. E. Schapire, “A decision-theoretic
+     equilibrium models,” in Advances in Neural Information            generalization of on-line learning and an application
+     Processing Systems, vol. 33, 2020. [Online]. Available:           to boosting,” Journal of computer and system sciences,
+     https://proceedings.neurips.cc/paper_files/paper/2                vol. 55, no. 1, pp. 119–139, 1997. [Online]. Available:
+     020/hash/3812f9a59b634c2a9c574610eaba5bed-Abstr                   https://www.sciencedirect.com/science/article/abs/
+     act.html                                                          pii/S002200009791504X
+[24] P. Viola and M. Jones, “Rapid object detection               [35] Y. Bengio, J. Louradour, R. Collobert, and J. Weston,
+     using a boosted cascade of simple features,” in                   “Curriculum learning,” in Proceedings of the 26th annual
+     Proceedings of the 2001 IEEE Computer Society                     international conference on machine learning, 2009, pp.
+     Conference on Computer Vision and Pattern Recognition,            41–48. [Online]. Available: https://icml.cc/Conference
+     vol. 1, 2001, pp. I–511–I–518. [Online]. Available:               s/2009/papers/119.pdf
+     https://ieeexplore.ieee.org/document/990517                  [36] P. Soviany, R. T. Ionescu, P. Rota, and N. Sebe,
+[25] S. Teerapittayanon, B. McDanel, and H. T. Kung,                   “Curriculum learning: A survey,” International Journal of
+     “BranchyNet: Fast inference via early exiting from deep           Computer Vision, vol. 130, no. 6, pp. 1526–1565, 2022.
+     neural networks,” in 2016 23rd International Conference           [Online]. Available: https://link.springer.com/article/
+     on Pattern Recognition (ICPR), 2016, pp. 2464–2469.               10.1007/s11263-022-01611-x
+     [Online]. Available: https://ieeexplore.ieee.org/docu        [37] I. T. Jolliffe, Principal Component Analysis, 2nd ed.,
+     ment/7900006                                                      ser. Springer Series in Statistics. New York, NY,
+[26] G. Huang, D. Chen, T. Li, F. Wu, L. van der Maaten,               USA: Springer, 2002. [Online]. Available: https:
+     and K. Q. Weinberger, “Multi-scale dense networks for             //link.springer.com/book/10.1007/b98835
+     resource efficient image classification,” in International   [38] S. P. Lloyd, “Least squares quantization in PCM,”
+     Conference on Learning Representations, 2018. [Online].           IEEE Transactions on Information Theory, vol. 28,
+     Available: https://arxiv.org/abs/1703.09844                       no. 2, pp. 129–137, 1982. [Online]. Available:
+[27] X. Wang, F. Yu, Z.-Y. Dou, T. Darrell, and J. E. Gonzalez,        https://ieeexplore.ieee.org/document/1056489
+     “Skipnet: Learning dynamic routing in convolutional          [39] P. J. Rousseeuw, “Silhouettes: A graphical aid to
+     networks,” in Computer Vision – ECCV 2018, 2018, pp.              the interpretation and validation of cluster analysis,”
+                                                                    15
+
+     Journal of Computational and Applied Mathematics, vol. 20,
+     pp. 53–65, 1987. [Online]. Available: https://www.scie
+     ncedirect.com/science/article/pii/0377042787901257
+[40] L. Hubert and P. Arabie, “Comparing partitions,”
+     Journal of classification, vol. 2, no. 1, pp. 193–218, 1985.
+     [Online]. Available: https://link.springer.com/article/
+     10.1007/BF01908075
+                                                                                                                              16
+
+
+                  Supplementary Material for
+             EvoReasoner: Geometry Guided Expert
+             Specialization for Recursive Reasoning
+                      Haowen Chen3,∗ ,              Han Li3,∗ ,   Junyu Zhong1,2 ,   and Guozhang Chen1,2,†
+                                     1
+                                     State Key Laboratory of Multimedia Information Processing,
+                                    School of Computer Science, Peking University, Beijing, China
+                                  2
+                                    National Key Laboratory for Multimedia Information Processing,
+                                            School of Computer Science, Peking University
+                                                 3
+                                                   Nanjing University, Nanjing, China
+
+
+
+                                                                      ✦
+
+
+
+
+A PPENDIX A
+E XPERIMENTAL S ETUP
+We evaluate on five structured reasoning benchmarks: Sudoku Extreme, N-Queens, Nonogram, Maze Hard, and Graph
+Coloring.
+
+
+A.1    Dataset Construction
+Sudoku Extreme is constructed from the HuggingFace Sudoku Extreme corpus used by HRM/TRM. We keep puzzles with
+difficulty rating at least 5, sample 1,000 base training puzzles, and apply 1,000× symmetry preserving augmentation by
+permuting digits, bands, stacks, rows, columns, and transposition, giving 1,000,000 training examples. The filtered test
+split contains 302,942 puzzles. Maze Hard is constructed from the HuggingFace 30×30 hard maze corpus by retaining
+mazes with shortest path rating at least 110. The resulting split contains 1,000 base training mazes and 1,000 test mazes; for
+training we use two symmetry preserving augmentations per maze, giving 2,000 training examples. Nonogram is generated
+as a 10×10 mixed set with both line solvable and non line solvable instances. The base training set contains 500 line solvable
+puzzles and 500 puzzles for which line propagation stalls but a bounded backtracking solver verifies a unique solution; each
+training puzzle is augmented by row/column permutations and dihedral transforms, giving 101,000 training rows, with
+a held out test set of 1,000 puzzles. N-Queens is built from 1,000 base boards, half 8 × 8 and half 10 × 10. For each base
+board we generate clue mask variants with k ∈ {2, 3, 4, 5} fixed queens and apply the eight dihedral board symmetries,
+producing 200,000 training rows; the test set contains 25,760 rows. Graph Coloring is a mixed size clue augmented 3
+colouring benchmark with n ∈ {20, 22, 25, 28} vertices and k ∈ {1, 2, 3, 5, 8} revealed colour clues. Graphs are sampled
+from sparse Erdos–Renyi bands chosen by n, encoded by a fixed Nmax = 28 upper triangular adjacency block plus clue
+colour slots, and labelled with the lexicographically smallest valid 3 colouring consistent with the clues. The full training
+split contains 200,000 graphs, and our experiments use a 2,000-instance test split.
+
+
+A.2    Hyperparameters
+All experiments use Adam-atan2 with β1 = 0.9, β2 = 0.95, weight decay 1.0, linear warmup, EMA decay 0.999, binary K
+means (K = 2) in the PC1–PC2 plane, and an intermediate routing checkpoint at ⌊0.75T ⌋ ACT steps. Unless otherwise noted,
+the diagnostic gate declares a split informative when any of the correctness association statistics (ak , gk ) or the PC1 cluster
+separation ratio (fk ) exceeds its threshold (τARI = 0.5, τEM = 0.30, and τF = 5.0). In Sudoku, freezing additionally requires
+0 ≤ (nj − nj−1 )/nj−1 < 0.05 across two consecutive nonempty success enriched clusters. Table S1 lists the benchmark
+specific settings for the main accuracy checkpoints (Table 2). The checkpoint counters in Table S1 are cumulative across
+stages, whereas Table S6 lists the optimizer updates executed on each individual expert.
+∗ Haowen Chen and Han Li contributed equally to this work.
+† Corresponding author: Guozhang Chen.
+This work was carried out in Guozhang Chen’s lab.
+                                                                                                                              17
+
+                                                             TABLE S1
+Benchmark specific hyperparameters.
+
+
+Setting                                  Sudoku          N-Queens         Nonogram         Maze Hard         Graph Coloring
+ACT budgets                            16 / 32 / 64     16 / 32 / 64     16 / 32 / 64      16 / 32 / 64       16 / 32 / 64
+Cumulative counter: E1                    39,060           10,416           48,825             6,944             19,530
+Cumulative counter: E2                    48,921           50,951           57,089            17,299             32,673
+Cumulative counter: E3                    52,671           81,889           67,481            19,897             40,349
+Base / child epochs                   60,000 / 16,000     619 / 640     50,000 / 16,000   50,000 / 16,000       120 / 120
+Global batch size                           768              768              768               720                768
+Base / child learning rate             10−4 / 10−5      10−4 / 10−5      10−4 / 10−5       10−4 / 10−5        10−4 / 10−5
+                                                           2,604 /                                               6,510 /
+PCA step interval(s)                      5,000            8,107 /          3,000           3,000–5,000          2,738 /
+                                                            5,801                                                 1,919
+Diagnosis sample size                     30,000           30,000           4,096              2,000             30,000
+PC1 alignment weight                        0.1              0.1             0.1                0.1                0.1
+
+
+
+A.3   TRM Architecture Details
+TRM descends from the Hierarchical Reasoning Model (HRM) of Wang et al. [1], a 27M parameter network with two
+recurrent modules operating at separate timescales. Jolicoeur-Martineau [2] showed that a single tiny two layer network of
+roughly 7M parameters improves generalization over HRM. Our implementation keeps two latent streams zH , zL ∈ RL×d ,
+where the sequence axis L = Lp + Lc + 1 holds a single CLS slot at position 0, a learned puzzle embedding prefix of length
+Lp , and Lc content positions for the input tokens. Each ACT step executes CH outer H cycles: within each H cycle, the L
+level first updates zL for CL iterations conditioned on zH and the input embeddings, followed by one H level update to zH
+conditioned on the refreshed zL (sharing the two layer L module when H layers equals 0 in Table S2). The first CH − 1 H
+cycles execute without gradient tracking and only the final H cycle retains gradients (truncated BPTT, inherited from [1]).
+All experts share the same task specific TRM backbone. Table S2 lists the benchmark specific architecture settings.
+
+                                                             TABLE S2
+Benchmark specific TRM architecture settings.
+
+
+Setting                                  Sudoku          N-Queens         Nonogram         Maze Hard         Graph Coloring
+Sequence length / vocabulary             81 / 11          100 / 3          200 / 13           900 / 6            406 / 6
+Puzzle embedding length                    16               16                16                16                 16
+Hidden size / heads /
+                                        512 / 8 / 4     512 / 8 / 4       512 / 8 / 4       512 / 8 / 4        512 / 8 / 4
+FFN expansion
+H cycles / L cycles                       3/6              3/6              3/6                3/4                3/6
+H layers / L layers                       0/2              0/2              0/2                0/2                0/2
+                                        SwiGLU           SwiGLU           SwiGLU                Self               Self
+L stack mixer                          token MLP        token MLP        token MLP           attention          attention
+                                         RoPE /           RoPE /           RoPE /             RoPE /             RoPE /
+Position encoding / dtype
+                                         bfloat16         bfloat16         bfloat16          bfloat16           bfloat16
+Base ACT budget                             16               16               16                 16                 16
+
+
+    The L and H blocks use SwiGLU [3] feed forward networks and rotary positional encoding [4].
+
+
+A PPENDIX B
+CLS S UMMARY AND A DDITIONAL G EOMETRY
+Diagnosis, routing, and PC1 alignment use the CLS slot zH [0], which also feeds the trained halting head. This instance level
+feature is shaped by supervised training and provides the shared representation for the three operations.
+    Figure S2 complements the silhouette scores in Figure 4 of the main paper. It shows the Sudoku base expert’s partitions
+at the diagnostic checkpoint s1 = 12 on 30,000 instances. Additional centers refine the two broad regions.
+                                                     Sudoku E0 PCA Cluster Statistics Across ACT Steps                                               18
+
+
+
+      Step      C0 (solved)   C1 (failed)   EM C0   EM C1     C0 (solved)   C1 (failed)   EM C0    EM C1     ARI       ARI        Match      Match
+                   Train        Train       Train   Train         Test         Test        Test     Test    Train      Test       Train       Test
+       1           9,237        20,763      0.623   0.002        2,925        27,075      0.687     0.005   0.560      0.741      0.882      0.965
+       2          16,939        13,061      0.995   0.003       11,608        18,392      0.981     0.000   0.983      0.970      0.996      0.993
+       3          20,476        9,524       0.999   0.001       15,471        14,529      0.989     0.000   0.995      0.977      0.999      0.994
+       4          22,415        7,585       0.999   0.000       17,551        12,449      0.992     0.000   0.996      0.981      0.999      0.995
+       5          23,629        6,371       0.999   0.001       18,921        11,079      0.992     0.000   0.997      0.979      0.999      0.995
+       6          24,444        5,556       1.000   0.001       19,883        10,117      0.992     0.000   0.998      0.979      1.000      0.995
+       7          25,024        4,976       1.000   0.000       20,589        9,411       0.992     0.000   0.999      0.978      1.000      0.995
+       8          25,511        4,489       1.000   0.000       21,217        8,783       0.990     0.000   0.999      0.971      1.000      0.993
+       9          25,888        4,112       1.000   0.000       21,713        8,287       0.989     0.000   0.998      0.967      1.000      0.992
+       10         26,180        3,820       1.000   0.000       22,085        7,915       0.990     0.000   0.998      0.969      1.000      0.993
+       11         26,427        3,573       1.000   0.000       22,489        7,511       0.988     0.000   0.999      0.961      1.000      0.991
+       12         26,653        3,347       1.000   0.000       22,817        7,183       0.987     0.000   0.999      0.957      1.000      0.990
+       13         26,841        3,159       1.000   0.000       23,118        6,882       0.984     0.000   0.998      0.948      1.000      0.988
+       14         27,009        2,991       1.000   0.000       23,327        6,673       0.984     0.000   0.999      0.947      1.000      0.988
+       15         27,147        2,853       1.000   0.000       23,563        6,437       0.982     0.000   0.998      0.937      1.000      0.986
+       16         27,266        2,734       1.000   0.000       23,762        6,238       0.981     0.000   0.999      0.933      1.000      0.985
+
+
+
+
+Fig. S1. Per ACT step PCA cluster statistics for the Sudoku base expert E1 . The table reports cluster sizes, exact match rates, ARI, and cluster label
+agreement on training and test probes. The relationship between partition and correctness changes over recurrent steps and differs between the two
+probes.
+
+
+
+
+Fig. S2. K means partitions of the Sudoku base expert’s PC1–PC2 features for K ∈ {2, 3, 4, 5, 6, 8, 10, 12}. Pastel regions are decision cells, gray
+lines mark their boundaries, and black crosses are centroids. Blue points denote correctly solved instances and red points denote failures. Larger
+values of K refine the broad regions shown by the binary partition.
+
+
+A PPENDIX C
+T RAINING AND I NFERENCE P ROCEDURES
+Figure S3 summarizes the cascade construction loop. At each diagnostic interval, correctness labels assign the success
+enriched and failure enriched cluster roles, orient PC1, and evaluate correctness agreement (ak , gk ) alongside PC1 cluster
+separation (fk ). Once the diagnostic gate passes and the stage budget and expert cap allow branching, a child expert is
+cloned from its parent and trained in the next outer iteration against the frozen parent alignment targets.
+        Inference. For k < K , run Ek to its routing checkpoint and apply Pk . If the instance belongs to the success enriched
+cluster, finish in Ek and return. Otherwise forward the instance to Ek+1 . At EK , finish under TK and return. The full budget
+step accounting is given in the main text, and earlier ACT exits use their executed steps.
+                                                                                                                                           19
+
+
+Fig. S3. Geometry guided expert construction.
+Require: Training data D, probe rule, diagnosis interval ∆, thresholds, configured cluster growth condition, expert limit
+    Kmax , training budgets and minimum subset size
+Ensure: Experts E1 , . . . , EK and routing artifacts P1 , . . . , PK−1
+ 1: Initialize E1 ; T1 ← 16; D1 ← D
+ 2: for k = 1, . . . , Kmax do
+ 3:   spawn ← False; initialize probe history
+ 4:   while the training budget for stage k remains do
+ 5:      Update Ek on Dk with task and halting losses
+ 6:      For k > 1, also apply alignment to the frozen parent targets
+ 7:      if k < Kmax and a diagnosis interval ∆ is reached then
+ 8:         Collect CLS states at sk = ⌊0.75Tk ⌋ using the training probe rule
+ 9:         Fit PCA and binary K means; evaluate correctness on the same probe instances
+10:         Use labels to name clusters, orient PC1, and compute ARI and the EM gap
+11:         Compute Fisher separation; test thresholds, configured cluster growth, and subset size
+12:         Update probe history
+13:         if any diagnostic threshold is exceeded and the growth and subset size conditions pass then
+14:            Freeze Ek and Pk (mean, PCA basis, centers, orientation, alignment targets)
+15:            spawn ← True; break
+16:         end if
+17:      end if
+18:   end while
+19:   if not spawn then
+20:      return E1 , . . . , Ek and P1 , . . . , Pk−1
+21:   end if
+22:   Clone Ek into Ek+1 ; Tk+1 ← 2Tk
+23:   Set Dk+1 to the failure enriched subset of Dk
+24: end for
+
+
+A PPENDIX D
+T EST S UBSET S AMPLING S EEDS
+This evaluation holds the trained TRM-64 and three expert EvoReasoner checkpoints fixed while drawing five random 80%
+subsamples of the test split (20,608 of 25,760 instances on N-Queens; 800 of 1,000 on Maze Hard). Both models are evaluated
+on the identical subsample at each draw.
+
+                                                                 TABLE S3
+Paired exact match accuracy (%) and cascade gains (percentage points) across five random 80% test subsets under fixed model checkpoints,
+reported as mean ± sample SD.
+
+
+Task                         Instances per subset                    TRM-64                     EvoReasoner                    Paired gain
+N-Queens                                    20,608                 46.25 ± 0.15                  48.24 ± 0.18                  1.99 ± 0.03
+Maze Hard                                      800                 82.03 ± 0.39                  82.93 ± 0.38                  0.90 ± 0.10
+
+   The standard deviations in Table S3 measure variation across test subset compositions under fixed trained weights rather
+than variance across independent retraining runs.
+
+
+A PPENDIX E
+A DDITIONAL A BLATIONS AND R ESOURCE D ETAILS
+Table S4 reports subset conditioned PC1 alignment rescue rates, and Table S5 reports per instance inference TFLOPs and
+mean executed ACT steps across visited stages. Unlike the full test exact match controls in Table 4 of the main paper, each
+rescue rate in Table S4 uses the evaluated target subset as its denominator.
+                                                                                                                                               20
+
+                                                                    TABLE S4
+Subset conditioned PC1 alignment rescue rate (%), measured as error recovery within the evaluated target subset.
+
+
+                                 Task                                                             Rescue rate
+                                 Sudoku                                                               4.98
+                                 N-Queens                                                             3.52
+                                 Nonogram                                                             3.40
+                                 Maze Hard                                                            2.68
+                                 Graph Coloring                                                       3.41
+
+
+                                                                    TABLE S5
+Per sample inference cost, including every expert visited by each instance.
+
+
+                                                      Two experts                                                   Three experts
+Task                                    TFLOPs                        ACT steps                       TFLOPs                        ACT steps
+Sudoku                                    0.593                          23.13                         0.737                           28.76
+N-Queens                                  0.835                          27.22                         1.270                           41.42
+Nonogram                                  1.827                          30.11                         2.336                           38.51
+Maze Hard                                 3.805                          20.30                         5.086                           27.13
+Graph Coloring                            4.049                          29.75                         6.874                           50.50
+
+
+E.1    Training Step Accounting
+
+                                                                    TABLE S6
+Nominal baseline epoch schedules and per expert optimizer updates for the main accuracy checkpoints (Table 2). Prefix sums of the expert columns
+equal the cumulative counters in Table S1.
+
+
+Task                                    Baseline epochs                       E1 steps                   E2 steps                     E3 steps
+Sudoku                                      60,000                            39,060                       9,861                        3,750
+N-Queens                                       619                            10,416                      40,535                       30,938
+Nonogram                                    50,000                            48,825                       8,264                       10,392
+Maze Hard                                   50,000                             6,944                      10,355                        2,598
+Graph Coloring                                 120                            19,530                      13,143                        7,676
+
+    We report optimizer steps, training epochs, recurrent steps, and floating point operations as distinct measurements. For a
+cascade, optimizer step totals sum across experts, while per instance inference counts sum over the experts visited by that
+instance. Hardware timing also includes utilization and routing overhead.
+                                                                                                                         21
+
+A PPENDIX F
+C ORRECTNESS A LIGNMENT OF D IAGNOSTIC PARTITIONS AND N ET E RROR R EDUCTION
+Complementing the unsupervised silhouette scores in Figure 4, Table S7 summarizes correctness alignment of the diagnostic
+representation across four benchmarks. The adjusted Rand index (ARI) measures agreement between binary cluster
+membership and correctness labels, the EM gap gives the between cluster difference in exact match accuracy, and correctness
+area under the receiver operating characteristic curve (AUC) measures how well the continuous diagnostic score ranks
+correct above incorrect predictions.
+
+                                                                   TABLE S7
+Correctness alignment statistics of the diagnostic representation across four evaluated benchmarks.
+
+
+Task                                             ARI                                 EM gap               Correctness AUC
+Sudoku                                          0.880                                 0.888                     0.982
+N-Queens                                        0.609                                 0.737                     0.940
+Nonogram                                        0.670                                 0.821                     0.767
+Graph Coloring                                  0.290                                 0.403                     0.735
+
+
+   The net error reductions in Section 4.5 follow Eq. (22) using the same one, two, and three expert accuracies as Table 2.
+For Sudoku, the base expert’s error rate is 100 − 76.86 = 23.14%. The two expert gain is 92.14 − 76.86 = 15.28 percentage
+points, giving R2 = 66.03%; the three expert gain is 95.78 − 76.86 = 18.92 points, giving R3 = 81.76%.
+
+
+R EFERENCES
+[1] G. Wang, J. Li, Y. Sun, X. Chen, C. Liu, Y. Wu, M. Lu, S. Song, and Y. Abbasi Yadkori, “Hierarchical reasoning model,”
+    arXiv preprint arXiv:2506.21734, 2025. [Online]. Available: https://arxiv.org/abs/2506.21734
+[2] A. Jolicoeur-Martineau, “Less is more: Recursive reasoning with tiny networks,” arXiv preprint arXiv:2510.04871, 2025.
+    [Online]. Available: https://arxiv.org/abs/2510.04871
+[3] N. Shazeer, “Glu variants improve transformer,” 2020. [Online]. Available: https://arxiv.org/abs/2002.05202
+[4] J. Su, Y. Lu, S. Pan, A. Murtadha, B. Wen, and Y. Liu, “Roformer: Enhanced transformer with rotary position embedding,”
+    2023. [Online]. Available: https://arxiv.org/abs/2104.09864
+

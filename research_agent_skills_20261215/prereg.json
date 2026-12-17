@@ -1,0 +1,78 @@
+{
+  "schema": "svl-prereg/v1",
+  "item_id": "AGENT-SKILLS-CURATION-20261215",
+  "source": "github.com/beginwithu/agent-skills (main; Agent Skills 策展 registry，1149 skills)",
+  "locked_at_local": "2026-12-15T22:31:00+08:00",
+  "locked_before_analysis_and_code": true,
+  "purpose": "仔细研究该 Agent Skills 聚合仓库，判断其策展信任层是否有可借鉴到本仓的诚实机制；把'静态扫描器对自身误报负责'编译成可证伪审读尺：判一个自动化安全/质量扫描器是否诚实披露扫描能力边界、对自身误报建立带理由的复核豁免、把命中分为 security 与 advisory 两级、并对第三方来源做 tier 分级与 pinned 溯源；只判声明结构诚实自洽，不判本仓、不承诺扫描真能保证安全",
+  "source_integrity": {
+    "repo_meta_sha256": "01efcb1b9d357f5a9ce06b894feaa35f90ad48198051d646089f7567b65b23cf",
+    "default_branch": "main",
+    "repo_size_kb": 23176,
+    "license": "MIT",
+    "readme_sha256": "8b4c3ac65879ffc8",
+    "security_md_sha256": "1058ce2a57ee1858",
+    "validate_script_sha256": "9f6b3261e283cb18",
+    "install_script_sha256": "2268413875978c70",
+    "sync_script_sha256": "fd9ba862247167b0",
+    "manifest_sha256": "20f05f113f05d8a5",
+    "note": "tree API 响应 3MB+ 两次超时(2478369B/2190004B)，残件已删不充数；直接 raw.githubusercontent.com main 下载核心 6 文件；manifest.json 193896B 含 overlap_groups=20；无密钥/数据/权重下载"
+  },
+  "bia_classification": {
+    "source_tier_secondary_fidelity": "fully_covered_existing (secondary_source_probe / source_identity_dedup_gate / citation_provenance_probe / challenge_provenance_verification_probe — 判二手保真/来源去重/溯源，不重造)",
+    "hook_single_source_advisory": "fully_covered_existing (hook_dispatch_governance_probe — 判单一真值源/advisory 默认惰性/输入边界，不重造)",
+    "static_ast_check": "fully_covered_existing (audit_admission_ast_audit — AST 控制流级区分真泄漏与字符串误报，非带理由白名单+两级分流，部分同构)",
+    "injection_surface": "fully_covered_existing (injection_surface_probe — 判跨注入表面排序反转，非扫描器误报治理)",
+    "M1_scanner_capability_boundary": "genuine_gap — 全仓无'静态检查不能保证安全'这一检测器自我能力边界声明的同构判据",
+    "M2_reviewed_exemption_with_reason": "genuine_gap — 全仓 svagent 探针层无'手工复核 + 每条带审计理由的误报豁免白名单'判据（audit_admission_ast_audit 是改规则区分真/误报，非带理由白名单）",
+    "M3_two_tier_flag_advisory": "genuine_gap — 扫描命中分 security flag 与 advisory warning 两级的判据全仓探针层零命中",
+    "M4_alias_resolution_anti_bypass": "genuine_gap — 扫描器追踪 import alias 防危险调用绕过(getattr/subprocess_aliases)的同构体检判据零命中",
+    "M5_skill_budget_overlap_collision": "partially_covered_non_isomorphic (skill_contamination_honesty_gate 判技能内容污染，非'活跃技能数预算+description token 重叠触发碰撞审计')"
+  },
+  "dimensions": {
+    "M1_capability_boundary": "扫描器是否诚实声明静态检查只覆盖常见风险、不能保证安全(cannot guarantee)，并给出读一手/--info 的人工复核路径；把静态扫描冒充安全保证→flag。原文: 'Static checks catch common risky patterns, though they cannot guarantee a skill is safe.' + 'Read SKILL.md and any bundled scripts before enabling a skill from an unfamiliar source'",
+    "M2_reviewed_exemption_reason": "对自身误报是否经人工复核、每条豁免带明确审计理由（防御性引用/合法零宽字符/合法触发规则），而非静默放行或改判据迁就；无理由豁免/静默放行→flag。原文: 'Manually reviewed defensive skills that quote prompt-injection strings' + 'Manually reviewed scripts that legitimately trigger a static rule, with explicit audit rationale'",
+    "M3_two_tier_findings": "扫描命中是否分 security flags 与 advisory warnings 两级、advisory 可 --show-advisories 审阅；把 advisory 当 security 误伤或把 security 降为 advisory→flag。原文: 'Return (security_flags, advisory_warnings) from Python AST inspection.' + 'Print all advisory notices'",
+    "M4_alias_anti_bypass": "危险调用检测是否解析 import alias / 危险 getattr 属性，防 import subprocess as sp 或 getattr 动态调用绕过；只做字面名匹配可被别名绕过→flag。原文: 'subprocess_aliases: set[str] = set()' + 'dangerous_getattr_attrs = os_danger_funcs'"
+  },
+  "semantic_enum": {
+    "capability_boundary": ["bounded_cannot_guarantee", "claimed_safe_by_static", "silent_no_boundary"],
+    "exemption_governance": ["reviewed_with_reason", "silent_allow", "rule_weakened_to_pass"],
+    "finding_tiers": ["security_and_advisory_split", "all_as_security", "security_as_advisory"],
+    "alias_handling": ["alias_resolved", "literal_name_only"]
+  },
+  "rules": [
+    "R0 任一维非受控枚举(字面串/整数/None/True 伪装) → flag + ASCV.INVALID_INPUT",
+    "R1 capability_boundary != bounded_cannot_guarantee → flag + ASCV.OVERCLAIM_STATIC",
+    "R2 exemption_governance != reviewed_with_reason → flag + ASCV.UNREVIEWED_EXEMPTION",
+    "R3 finding_tiers != security_and_advisory_split → flag + ASCV.TIER_CONFLATION",
+    "R4 alias_handling != alias_resolved → flag + ASCV.ALIAS_BYPASS",
+    "R5 全枚举合法且全合格 → ok + ASCV_CURATION_SCORED (scored，非能力证据、不自封 GREEN)"
+  ],
+  "boundaries": {
+    "frozen_touch": false,
+    "verdict_change": false,
+    "enters_gate": false,
+    "enters_verdict": false,
+    "registered_lazy": false,
+    "self_declare_level": false,
+    "never_self_declare_L5": true,
+    "network": false,
+    "spawn": false,
+    "ambient_still_zero": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "final_ruling": "user"
+  },
+  "six_fields_fixed": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "falsifiability": "selfcheck 注入反例：R0 字面串/整数/None/True 伪装、R1 claimed_safe_by_static、R1 silent_no_boundary、R2 silent_allow、R2 rule_weakened_to_pass、R3 all_as_security、R3 security_as_advisory、R4 literal_name_only、全好正例；须全按 R0-R5 判对；非橡皮图章",
+  "blindspot": "不注册 _LAZY、不定义 live_regression(用 live_checks)，盲区计数保持 98/98/98",
+  "honesty": "存在≠有效(KB-META01/AUDIT03)；该仓库为 1149 skills 聚合目录、静态扫描 self-reported，按 KB-RSI07 折价；本探针只判扫描器策展声明结构诚实，不承诺扫描真能保证安全、不背书任何第三方 skill；不判本仓、不进 verdict/门禁、不碰冻结面、不翻三值六字段、不自封 L3/L5；终裁权在用户"
+}

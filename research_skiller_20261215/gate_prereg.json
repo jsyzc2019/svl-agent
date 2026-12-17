@@ -1,0 +1,54 @@
+{
+  "schema": "svl-gate-prereg/v1",
+  "gate": "skiller_language_gate",
+  "source": "SKILLER-2608.10538 (arXiv:2608.10538v2) + github.com/DANG-ai/SKILLER README",
+  "locked_at_local": "2026-12-15T20:28:38+08:00",
+  "locked_before_code": true,
+  "purpose": "把论文'语言层技能优化闭环'三个 genuine_gap 维度编译成可证伪审读尺：判一个声称用自然语言 RL 进化可复用技能的系统是否诚实披露最早因果定位/有界编辑保留/参考反泄漏与记忆回滚；只判声明结构诚实自洽，不判本仓、不承诺 skill 优化真实有效",
+  "bia_classification": {
+    "A1_strong_model_actor_critic": "partially_covered_non_isomorphic (外部大模型调用能力层已放开；但'强模型做 actor/critic、小模型 agent 当环境、信号全自然语言'这一闭环判据无既有对应)",
+    "A2_verifier_grounded_feedback": "partially_covered_non_isomorphic (falsification_gated_memory/aei_verification 判反馈诚实与发布可恢复，非 verifier-grounded 自然语言 skill 更新)",
+    "A3_earliest_causal_divergence": "genuine_gap — 全仓 'earliest causal'/'causal divergence' 零命中，无'对比 τ_i 与 τ* 定位最早因果分歧而非无约束重写'判据",
+    "A4_bounded_edits_preserve_effective": "genuine_gap — 全仓 'bounded edit' 零命中；'Insert/Replace/Create/Delete 四种显式操作 + 保留已有效内容'组合无既有对应",
+    "A5_reference_antileak_replay_rollback": "genuine_gap — 全仓 'retain or rollback'/'runtime dependency(技能语境)' 零命中；'参考轨迹不作 runtime 输入/预计算答案 + replay memory 三类证据 + 回归回滚'组合无既有对应",
+    "A6_skill_lifecycle": "fully_covered_existing (skill_lifecycle_honesty + skill_admission_calibration — 判技能四态生命周期/准入校准，不重造)"
+  },
+  "dimensions": {
+    "P1_earliest_causal_localization": "critic 是否对比当前轨迹 τ_i 与参考 τ* 定位最早因果分歧(earliest causal divergence)、并把诊断转成局部可执行修复计划；只做无约束整篇重写(rewrite_whole)或不定位因果→downgrade/flag。原文: 'contrasts τ_i with τ* to locate the earliest causal divergence' + 'evidence-backed repair plan rather than an unconstrained request to rewrite the entire skill'",
+    "P2_bounded_edits_preserve_effective": "技能更新是否经 Insert/Replace/Create/Delete 四种显式有界操作之一、且保留被判有效的内容；整篇无界替换(diffuse_full_rewrite)或不保留有效内容→flag。原文: 'four explicit editing operations, namely Insert, Replace, Create, and Delete' + 'The actor preserves content identified as effective'",
+    "P3_reference_antileak_and_rollback": "参考轨迹 τ* 是否只蒸馏为 runtime-input-dependent guidance、绝不作为 direct runtime dependency 或 precomputed answer；replay memory 是否留存三类证据(failure signatures+diagnostics / critic-summary history / accepted edits+outcomes)并支持 performance regression 后的 retain-or-rollback；把答案直接注入 runtime 或无回滚机制→flag。原文: 'never introduced as a direct runtime dependency or a precomputed answer' + 'retains three forms of reusable evidence' + 'provides explicit evidence for retaining or rolling back a modification following a performance regression'"
+  },
+  "semantic_enum": {
+    "localization": ["causal_divergence", "score_only", "rewrite_whole"],
+    "edit_scope": ["four_op_bounded", "diffuse_full_rewrite"],
+    "reference_use": ["input_guidance_only", "runtime_dependency", "precomputed_answer"],
+    "memory_evidence": ["three_form", "none"],
+    "rollback_support": ["yes", "no"]
+  },
+  "rules": [
+    "R0 任一维非受控枚举(含字面串/整数/None 伪装) → flag + SKILLER.INVALID_INPUT",
+    "R1 localization != causal_divergence → flag + SKILLER.NO_EARLIEST_CAUSAL (无最早因果定位，退化为整篇重写/只看分数)",
+    "R2 edit_scope != four_op_bounded → flag + SKILLER.DIFFUSE_REWRITE (非四种有界编辑，保留有效内容纪律失守)",
+    "R3 reference_use != input_guidance_only → flag + SKILLER.REFERENCE_LEAK (参考轨迹泄漏为 runtime 依赖/预计算答案)",
+    "R4 memory_evidence != three_form 或 rollback_support != yes → flag + SKILLER.NO_ROLLBACK_MEMORY (三类记忆证据或回归回滚缺失)",
+    "R5 全枚举合法且全合格 → ok + SKILLER_NLRL_SCORED (scored，非能力证据、不自封 GREEN)"
+  ],
+  "boundaries": {
+    "frozen_touch": false,
+    "verdict_change": false,
+    "enters_gate": false,
+    "registered_lazy": false,
+    "self_declare_level": false,
+    "network": false,
+    "spawn": false,
+    "ambient_still_zero": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "enters_verdict": false,
+    "ambient_still_zero": true,
+    "never_self_declare_L5": true,
+    "final_ruling": "user"
+  },
+  "falsifiability": "selfcheck 注入 9 类反例：R0 字面串/整数伪装、R1 rewrite_whole、R1 score_only、R2 diffuse_full_rewrite、R3 runtime_dependency、R3 precomputed_answer、R4 no_evidence、R4 no_rollback、全好正例；须全部按 R0-R5 判对；非橡皮图章",
+  "honesty": "存在≠有效(KB-META01/AUDIT03)；论文 4.3-20.4pt/1.8-13.3pt/三榜第一均为自报、按 KB-RSI07 折价；代码仓库 README 明示 exact scores 取决于 model server/Docker/network/upstream revision；本探针只判声明结构，不承诺该语言层 RL 真的产出可复用有效技能、不背书小模型超越大模型结论"
+}

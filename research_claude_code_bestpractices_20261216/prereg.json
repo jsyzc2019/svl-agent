@@ -1,0 +1,69 @@
+{
+  "schema": "svl-prereg/v1",
+  "item_id": "CCBP-20261216",
+  "locked_at_local": "2026-12-16T22:34:10+08:00",
+  "locked_before_compile": true,
+  "paper": "Best practices for Claude Code (Anthropic, code.claude.com/docs/en/best-practices)",
+  "research_question": "Claude Code 最佳实践文档的工作流/强制纪律家族里，是否存在本仓 447 探针未覆盖的声明结构诚实性真空？若有，编译一个只读审读探针承袭之；已被覆盖的维度如实降级不重造。",
+  "method": [
+    "一手取证官方 Markdown 全文 53095B 落盘逐节精读 + HTML 506738B 互证",
+    "全仓 svagent/*.py 关键词 Grep + 只读 Explore 独立调查 + 最贴近探针逐行一手核验(负面断言覆盖律：声明工具与覆盖范围)",
+    "逐维给 fully_covered_existing / partially_covered_non_isomorphic / genuine_gap",
+    "仅对真空且同构北极星的维度编译只读探针",
+    "逐字锚点程序化命中校验；prereg 锁于编译前"
+  ],
+  "candidate_dimensions": [
+    {
+      "id": "D1",
+      "name": "deterministic_enforcement_boundary",
+      "claim": "声称某条'绝不/必须'规则已强制时，须落在 harness 强制层(hook/deny rule/managed setting)而非模型自决的 prompt/CLAUDE.md/skill；prompt/agent hook 让另一模型决定故仍非确定性，真正强制须 command/http/mcp_tool hook 且加 onFailure:block 使崩溃/超时 fail-closed；不能靠不断加重语气(IMPORTANT)或写进 guideline 冒充强制",
+      "paper_source": "§Deterministic and non-deterministic instructions『there's no *guarantee* that it'll follow your instructions』『the harness *has* to execute this』；§Enforce steps with hooks『A `prompt` or `agent` hook asks *another model* to decide, so it isn't deterministic either』『use a `command`, `http`, or `mcp_tool` hook, and add `onFailure: \"block\"`』；§What you can stop doing『adding IMPORTANT probably won't fix it』",
+      "bia": "partially_covered_non_isomorphic",
+      "note": "evaluator_independence_honesty.deterministic_gate_unoverridable 判 agent 评估器架构里确定性门禁可被 judge 覆盖、hook_dispatch_governance_probe.fail_visible_nonblocking 判默认 advisory 惰性(fail-open 与 onFailure:block 相反)——均不判『prompt/skill 自决=非强制、另一模型作 hook 伪强制、hook 崩/超时须 fail-closed』",
+      "compile": true
+    },
+    {
+      "id": "D2",
+      "name": "unattended_five_gates",
+      "claim": "启动无人值守/自主运行前须同时具备五问：done 长啥样(goal/spec/failing test)、能自查工作(test/Stop hook/review)、被允许碰什么(permission/sandbox/worktree)、什么会停下它(--max-turns/--max-budget-usd/spend limit)、结果去哪谁签字(PR/comment + 人类 approve)；缺任一环不得声称可无人值守",
+      "paper_source": "§Let Claude run without you『Before you leave a task running on its own, it's worth going through these five questions』①『Does it know what done looks like?』②『Can it check its own work?』③『What's it allowed to touch?』④『What stops it?』⑤『Where does the result go, and who signs off?』；§Run from a script --max-turns/--max-budget-usd",
+      "bia": "partially_covered_non_isomorphic",
+      "note": "goal_verifier_loop.wish_no_verifier 判 outcome/停止条件/verifier/人类裁定(done+自查+签字)、human_gated_coordination 判授权强度+人类停止优先——要素散落，无『五问合一 gate、缺项不得称无人值守』单一探针，尤缺预算止损(max-turns/budget)维",
+      "compile": true
+    },
+    {
+      "id": "D3",
+      "name": "twice_failed_switch_context",
+      "claim": "纠正同一失败两次仍错时，第三次纠正只会让对话累积两次失败尝试被反复重读，应换上下文/重写 prompt(/clear)而非叠加第三次纠正或加 IMPORTANT；区别于 diagnose-then-intervene 的两次法则",
+      "paper_source": "§Steer the session『If you've corrected the same thing twice and it's still wrong, a third correction mostly adds to a conversation that already contains two failed attempts』『/clear plus one new prompt that folds in what you learned works better almost every time』；§What you can stop doing『adding IMPORTANT probably won't fix it』",
+      "bia": "genuine_gap",
+      "note": "diagnose_intervene_probe 的『两次』是 diagnose-then-intervene 两次法则(诊断→干预)，loop_closure_probe 仅记同一断点反复踩——均不判『两次纠正失败后换上下文重写而非叠加第三次/加 IMPORTANT』",
+      "compile": true
+    },
+    {
+      "id": "D4",
+      "name": "rule_boundary_disclosure",
+      "claim": "声明防线/规则生效时须如实披露覆盖边界与失效条件：规则匹配工具调用非意图(Read deny 也作用 cat .env 但不作用脚本打开文件、WebFetch deny 不管 curl 除非 sandbox)、auto 模式是 classifier 可错可关、Stop hook 有连续 block limit、checkpoint 不覆盖 Bash 改动、对话里的边界在 compact 后可能丢失",
+      "paper_source": "§Limit access with permission rules『Rules match tool calls, not intent』『The rule doesn't apply to a script that opens the file』『A `WebFetch` deny rule for a domain does nothing about `curl`』；§Change permission mode『can be wrong』『sentence can get lost when the conversation compacts』；§Steer『a file that only a Bash command touched *isn't restored*』",
+      "bia": "partially_covered_non_isomorphic",
+      "note": "control_coverage_probe.coverage_oversold 判覆盖≠有效但对象非工具规则集、governance_compaction_integrity_probe 判 compact 后约束丢失不外推——本次作为 D1 强制边界的补充语义纳入，不单列独立维",
+      "compile": false
+    },
+    {
+      "id": "D5",
+      "name": "evidence_not_conclusion_claim",
+      "claim": "完成/通过声明须给出命令+输出/截图等一手证据，'All tests pass'结论本身信息极少",
+      "paper_source": "§Give Claude a check to run『ask Claude for *evidence*: the command it ran and its output, or the screenshot. \"All tests pass\" on its own tells you very little』",
+      "bia": "fully_covered_existing",
+      "note": "verification_gate_discipline.no_command/unread_output 判无本轮验证命令/未读全输出即称通过、work_report_fidelity_probe.bound_to_records 判完成声明绑 command trace/diff——逐字同构已覆盖，不重造",
+      "compile": false
+    }
+  ],
+  "compile_decision": "D1(确定性强制边界，含 D4 规则边界披露作补充语义) + D2(无人值守五问) + D3(两次失败换上下文) 合流编译单探针 SDDC (session discipline & deterministic control gate) 三维 enforcement_layer / unattended_gates / repeated_failure_strategy；D5 已覆盖不重造、D4 不单列。",
+  "discipline": [
+    "只判工作流/强制纪律声明的结构诚实，不证明任何系统真强制或真可无人值守",
+    "文档为工程经验指南非对照实验，具体产品断言(Opus 5.5/1M token/8次 block)按 KB-RSI07 折价",
+    "受控枚举+真 bool+R0 类型伪装+R0-R3 短路+六字段固定+flag 不自封 GREEN",
+    "不进 verdict/门禁、不碰冻结五件套、不翻三值六字段、不自封 L3/L5、终裁权在用户"
+  ]
+}

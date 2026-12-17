@@ -1,0 +1,3813 @@
+Fast-JEPA: Advancing the Success–Latency Frontier for Latent World Models
+Skip to main content
+Title:
+Content selection saved. Describe the issue below:
+Description:
+License: arXiv.org perpetual non-exclusive license
+arXiv:2611.25927v2 [cs.RO] 22 Nov 2026
+Fast-JEPA: Advancing the Success–Latency Frontier for Latent World Models
+Yao Zhang
+Affiliation:
+Wuhan University Zhongguancun Academy
+Affiliation:
+Zhongguancun Institute of Artificial Intelligence DeepCybo
+Bin Yu
+Affiliation:
+Wuhan University Zhongguancun Academy
+Affiliation:
+Zhongguancun Institute of Artificial Intelligence DeepCybo
+Shijie Lian
+Affiliation:
+Wuhan University Zhongguancun Academy
+Affiliation:
+Harbin Institute of Technology Huazhong University of Science and Technology
+Affiliation:
+Zhongguancun Institute of Artificial Intelligence DeepCybo
+Haishan Liu
+Affiliation:
+Wuhan University Zhongguancun Academy
+Affiliation:
+Zhongguancun Institute of Artificial Intelligence DeepCybo
+Changti Wu
+Affiliation:
+Wuhan University Zhongguancun Academy
+Affiliation:
+Nanjing University East China Normal University
+Affiliation:
+Zhongguancun Institute of Artificial Intelligence DeepCybo
+Yu Wu
+Kai Chen
+Affiliation:
+Affiliation:
+Affiliation:
+Affiliation:
+Affiliation:
+Wuhan University Zhongguancun Academy
+Affiliation:
+Zhongguancun Institute of Artificial Intelligence DeepCybo
+Abstract
+Latent world models predict the outcomes of action sequences, but comparing candidate plans through recursive rollout remains expensive at test time. We introduce
+Fast-JEPA
+, a latent world model planning framework that advances the success–latency Pareto frontier of predictive search. Fast-JEPA reorganizes predictive computation to support effective action-sequence search at low planning cost. It constructs a goal-directed plan to guide search and directly predicts the outcomes of complete candidates for efficient comparison, avoiding recursive state rollout during refinement. Across PushT, Reacher, Cube, and TwoRoom, Fast-JEPA achieves 96.50% average success rate with
+2.41
+×
+2.41\times
+faster planning than INTACT. Search-budget sweeps show that its competitive success and low latency extend across candidate counts and refinement depths. We further introduce
+DynaGoal
+, a benchmark for evaluating world-model planning under dynamic out-of-distribution conditions, execution deadlines, and controlled response delays. Fast-JEPA achieves average success rates of 73.83% on DynaGoal-Shift and 87.67% on DynaGoal-Deadline, demonstrating the practical value of low-latency predictive planning under changing control conditions and execution-time constraints. Our project page is available at
+https://deepcybo-physai.github.io/Fast-JEPA/
+.
+0
+0
+footnotetext:
+Corresponding author.
+0
+0
+footnotetext:
+Work done during internship at DeepCybo.
+1
+Introduction
+World models enable visual controllers to compare action
+sequences through predicted outcomes in representation
+space
+[
+16
+,
+24
+]
+.
+However, evaluating many candidate sequences through
+predictive search can incur substantial online computation.
+This raises a central question: how can world-model planning
+advance the success–latency Pareto frontier while retaining
+the benefits of predictive search?
+A complete planner must decide both which actions are worth considering and how much computation to spend comparing them. A strong initial plan reduces the burden on search, but it does not eliminate the potential value of comparing alternatives. Under a limited online budget, refinement must explore useful candidates while controlling the cost of their evaluation. With recursive scoring, each candidate requires a chain of intermediate state predictions, and this computation is repeated across search rounds.
+Figure 1
+:
+Advancing the success–latency Pareto frontier.
+Fast-JEPA achieves 96.50% average success rate at 10.88 ms, improving the observed frontier among the locally evaluated configurations and running
+2.41
+×
+2.41\times
+faster than INTACT.
+Action construction and candidate comparison expose different information to the planner. During sequential construction, later actions remain unspecified, so intermediate outcome predictions provide context for subsequent action choices. Once a candidate is complete, all its actions are known. Under a terminal visual-goal objective, comparison requires only its predicted endpoint. This distinction motivates retaining intermediate queries for action construction and using direct terminal queries for candidate evaluation.
+We introduce
+Fast-JEPA
+, a planning framework that reorganizes predictive computation to support action-sequence search at low planning cost (Figure
+2
+). Fast-JEPA constructs a goal-directed plan through world-model-guided action generation, providing a starting point for predictive search. Complete candidate sequences are then compared through direct terminal predictions under a shared visual-goal objective, avoiding recursive state rollout during refinement. By concentrating search around an informed plan while reducing repeated candidate-evaluation costs, Fast-JEPA retains the benefits of predictive search within a substantially lower computational budget.
+To evaluate world-model planning under dynamic out-of-distribution (OOD) conditions and temporal constraints, we introduce
+DynaGoal
+, a benchmark comprising three complementary protocols across PushT, Reacher, Cube, and TwoRoom. DynaGoal-Shift evaluates adaptation to changing goals and environment geometry, while DynaGoal-Deadline measures goal completion under joint planning and execution time budgets. DynaGoal-Delay further examines robustness to controlled response delays as environments evolve between observation and action.
+Across PushT, Reacher, Cube, and TwoRoom, Fast-JEPA
+achieves 96.50% average success rate with a mean
+complete planning latency of 10.88 ms. This search-based controller plans
+2.41
+×
+2.41\times
+faster than INTACT while attaining higher average success (Figure
+1
+). Search-budget sweeps show that its low-latency operating region extends across candidate counts and refinement depths, and the scoring comparison links lower planning cost to cheaper candidate evaluation. Fast-JEPA also achieves 73.83% average success on DynaGoal-Shift and 87.67% on DynaGoal-Deadline. Together, these results demonstrate that Fast-JEPA maintains competitive success at substantially lower planning latency.
+Our contributions can be summarized as follows:
+•
+We present
+Fast-JEPA
+, a world-model planning
+framework that advances the success–latency Pareto
+frontier by reorganizing predictive computation for
+efficient action-sequence search.
+•
+We introduce
+DynaGoal
+, a benchmark
+evaluating world-model planning under
+out-of-distribution conditions, execution deadlines,
+and response delays.
+•
+Extensive experiments demonstrate that Fast-JEPA advances the success–latency Pareto frontier of world-model planning across diverse control tasks.
+Figure 2
+:
+Fast-JEPA planning overview.
+Current and goal representations condition sequential proposal
+construction, where intermediate outcome queries guide subsequent
+action chunks. Local CEM samples alternatives around
+A
+¯
+\bar{A}
+,
+and batched terminal queries provide goal costs for selecting
+A
+⋆
+A^{\star}
+. Both intermediate and terminal predictions use the
+same forward world model anchored to the current observed
+representation
+z
+t
+z_{t}
+. The
++
++
+symbol denotes conditioning.
+The proposal and best-so-far plan remain eligible during search.
+After selection,
+L
+L
+primitive actions are executed before
+replanning from a new observation.
+2
+Related Work
+Latent world models.
+Visual foresight and latent dynamics enable action selection through predicted
+outcomes
+[
+10
+,
+16
+,
+8
+]
+.
+Dreamer learns behavior through imagined trajectories
+[
+15
+,
+17
+]
+,
+while TD-MPC couples latent planning with learned policies and value
+estimates
+[
+18
+,
+19
+]
+.
+Predictive representation learning extends this direction from images to
+video
+[
+3
+,
+5
+,
+2
+]
+.
+LeWM learns visual latent dynamics
+[
+24
+]
+, while Fast-LeWM improves prediction efficiency through structural design
+[
+13
+]
+. FIRM-WM studies state-factorized recurrent dynamics for visual planning,
+while RC-aux introduces multi-horizon prediction and reachability
+supervision
+[
+36
+,
+22
+]
+.
+Together, these works develop predictive representations and dynamics
+for control through different temporal prediction structures.
+Goal-directed action learning and planning.
+Goal-conditioned learning supplies policies for reaching desired
+states
+[
+1
+,
+25
+,
+14
+]
+.
+Action-chunk and diffusion policies generate candidate behavior through
+sequence modeling
+[
+39
+,
+7
+,
+21
+]
+.
+GC-IDM amortizes control into inverse dynamics
+[
+26
+]
+,
+while INTACT studies intent-to-action learning and reference-guided
+search for latent control
+[
+32
+]
+.
+Learned priors guide planning in POPLIN
+[
+35
+]
+,
+and sampling-based improvements such as iCEM improve search
+efficiency
+[
+30
+]
+.
+LeFlow generates latent paths and verifies their decoded actions,
+while LEAP refines goal-conditioned proposals through differentiable
+rollouts
+[
+20
+,
+29
+]
+.
+IMWM combines retrieval initialization with hybrid
+scoring
+[
+12
+]
+, whereas NGC
+uses neighborhood graphs to define latent-space goal
+distances
+[
+37
+]
+.
+Together, these approaches illustrate different ways to guide
+candidate generation, evaluation, and selection in predictive control.
+3
+Fast-JEPA
+Fast-JEPA organizes world-model queries according to the information required during search (Figure
+2
+). During action construction, outcomes predicted from the observed anchor under the selected actions inform subsequent action choices. Once an action sequence is complete, its predicted terminal outcome is sufficient for comparison under the visual-goal objective. The framework retains sequential dependence in action construction while avoiding recursive state prediction during candidate evaluation.
+3.1
+Problem Formulation
+At decision time
+t
+t
+, an image encoder represents the observation
+o
+t
+o_{t}
+and
+goal image
+o
+g
+o_{g}
+in a common latent space,
+z
+t
+=
+E
+θ
+​
+(
+o
+t
+)
+,
+z
+g
+=
+E
+θ
+​
+(
+o
+g
+)
+.
+z_{t}=E_{\theta}(o_{t}),\quad z_{g}=E_{\theta}(o_{g}).
+(1)
+An action plan
+A
+=
+(
+a
+0
+,
+…
+,
+a
+H
+−
+1
+)
+∈
+ℝ
+H
+×
+B
+×
+d
+u
+A=(a_{0},\ldots,a_{H-1})\in\mathbb{R}^{H\times B\times d_{u}}
+contains
+H
+H
+chunks, each with
+B
+B
+primitive actions of dimension
+d
+u
+d_{u}
+. We write
+A
+:
+k
+=
+(
+a
+0
+,
+…
+,
+a
+k
+−
+1
+)
+A_{:k}=(a_{0},\ldots,a_{k-1})
+for its first
+k
+k
+chunks. Unsupervised
+visual representations make it possible to compare predicted and desired
+outcomes in latent space
+[
+6
+,
+27
+]
+.
+The planning objective is to select an action sequence whose predicted terminal representation is close to the visual goal. The prediction horizon
+H
+​
+B
+HB
+and the feedback interval
+L
+L
+are distinct: the controller executes
+L
+L
+primitive actions from a selected plan before receiving a new observation and replanning. We focus on the online computation required to select complete action sequences under this terminal visual-goal
+objective.
+3.2
+Overall Framework
+To evaluate both partial and complete action sequences within a single planning process, Fast-JEPA uses a shared forward world model. The predictor is accessed through an anchored outcome query,
+𝒬
+ψ
+(
+z
+t
+,
+A
+,
+k
+)
+≜
+W
+ψ
+(
+z
+t
+,
+A
+:
+k
+)
+,
+1
+≤
+k
+≤
+H
+.
+\mathcal{Q}_{\psi}(z_{t},A,k)\triangleq W_{\psi}(z_{t},A_{:k}),\quad 1\leq k\leq H.
+(2)
+The query takes the observed representation
+z
+t
+z_{t}
+, rather than a previously
+predicted state, as its anchor. The prediction horizon
+k
+k
+identifies the requested
+outcome. It is not an additional learned model input. In particular,
+𝒬
+ψ
+​
+(
+z
+t
+,
+A
+,
+k
+)
+\mathcal{Q}_{\psi}(z_{t},A,k)
+supplies intermediate predictions and
+𝒬
+ψ
+​
+(
+z
+t
+,
+A
+,
+H
+)
+\mathcal{Q}_{\psi}(z_{t},A,H)
+supplies the terminal prediction of a complete
+plan. The notation
+𝒬
+ψ
+\mathcal{Q}_{\psi}
+denotes the existing forward world
+model, not a separate prediction network.
+A planning cycle first constructs a goal-directed proposal using
+intermediate outcome queries, then evaluates complete alternatives
+through direct terminal predictions. The resulting search is
+centered on the proposal, which remains eligible for final
+selection. Throughout a solve, the observed anchor
+z
+t
+z_{t}
+and
+model parameters remain fixed.
+3.3
+Prediction-Guided Plan Construction
+The construction process must choose actions that are not yet specified. We
+represent its partial plan by the pair
+ξ
+k
+=
+(
+A
+¯
+:
+k
+,
+z
+^
+k
+)
+\xi_{k}=(\bar{A}_{:k},\hat{z}_{k})
+, where
+A
+¯
+:
+k
+\bar{A}_{:k}
+records the selected
+chunks and
+z
+^
+k
+\hat{z}_{k}
+is their outcome predicted from the observed anchor
+z
+t
+z_{t}
+. Starting with
+A
+¯
+:
+0
+=
+∅
+\bar{A}_{:0}=\varnothing
+and
+z
+^
+0
+=
+z
+t
+\hat{z}_{0}=z_{t}
+, the partial plan is extended sequentially by
+a
+¯
+k
+\displaystyle\bar{a}_{k}
+=
+G
+ϕ
+​
+(
+z
+^
+k
+,
+z
+g
+,
+a
+k
+−
+1
+hist
+)
+,
+\displaystyle=G_{\phi}(\hat{z}_{k},z_{g},a_{k-1}^{\mathrm{hist}}),
+(3)
+A
+¯
+:
+k
++
+1
+\displaystyle\bar{A}_{:k+1}
+=
+A
+¯
+:
+k
+⊕
+a
+¯
+k
+,
+\displaystyle=\bar{A}_{:k}\oplus\bar{a}_{k},
+z
+^
+k
++
+1
+\displaystyle\hat{z}_{k+1}
+=
+𝒬
+ψ
+(
+z
+t
+,
+A
+¯
+:
+k
++
+1
+,
+k
++
+1
+)
+,
+k
+<
+H
+−
+1
+.
+\displaystyle=\mathcal{Q}_{\psi}(z_{t},\bar{A}_{:k+1},k+1),\quad k<H-1.
+The first two operations apply for
+0
+≤
+k
+<
+H
+0\leq k<H
+. The third is needed only
+for
+0
+≤
+k
+<
+H
+−
+1
+0\leq k<H-1
+. Here
+⊕
+\oplus
+denotes concatenation,
+G
+ϕ
+G_{\phi}
+is the conditional mean of the learned action distribution, and
+a
+k
+−
+1
+hist
+=
+a
+¯
+k
+−
+1
+a_{k-1}^{\mathrm{hist}}=\bar{a}_{k-1}
+when
+k
+>
+0
+k>0
+. At
+k
+=
+0
+k=0
+it is the
+latest available chunk from
+h
+t
+h_{t}
+. After all
+H
+H
+chunks are constructed, the resulting
+proposal is
+A
+¯
+=
+A
+¯
+:
+H
+\bar{A}=\bar{A}_{:H}
+.
+This proposal provides a goal-directed starting point
+for subsequent predictive refinement.
+Equation (
+3
+) specifies a sequential action dependency, not a recursive state-transition model. An anchored outcome prediction conditioned on the selected
+actions guides the next chunk, but every world-model call predicts from
+z
+t
+z_{t}
+and the accumulated actions. In particular, the predicted outcome
+z
+^
+k
+\hat{z}_{k}
+is never
+substituted for
+z
+t
+z_{t}
+as the anchor of any subsequent
+world-model query.
+The final action chunk requires no additional intermediate
+query. Construction therefore entails
+H
+H
+action-generation
+steps and only
+H
+−
+1
+H-1
+anchored outcome queries.
+The resulting sequence initializes the search distribution
+and remains eligible for selection under the same goal
+objective used to evaluate subsequent candidates.
+3.4
+Terminal-Guided Predictive Search
+Once a candidate is complete, its full action sequence is known. For the
+terminal visual-goal objective, selection requires the predicted endpoint,
+not a chain of intermediate predictions. We accordingly define
+J
+⁡
+(
+A
+,
+z
+t
+,
+z
+g
+)
+\displaystyle J(A,z_{t},z_{g})
+=
+‖
+𝒬
+ψ
+​
+(
+z
+t
+,
+A
+,
+H
+)
+−
+z
+g
+‖
+2
+2
+,
+\displaystyle=\big\|\mathcal{Q}_{\psi}(z_{t},A,H)-z_{g}\big\|_{2}^{2},
+(4)
+A
+⋆
+\displaystyle A^{\star}
+=
+arg
+⁡
+min
+A
+∈
+𝒮
+​
+J
+​
+(
+A
+,
+z
+t
+,
+z
+g
+)
+,
+\displaystyle=\underset{A\in\mathcal{S}}{\arg\min}\;J(A,z_{t},z_{g}),
+where
+𝒮
+\mathcal{S}
+contains all evaluated candidates, including the original
+proposal and the final mean candidate. Complete candidates are scored by
+batched direct terminal queries from the same observed anchor, without
+recursively feeding intermediate predicted states back into the world model.
+To allocate additional search around the constructed plan, we use
+proposal-centered cross-entropy method (CEM) updates
+[
+31
+]
+. The initial search distribution in the flattened
+action space is
+q
+(
+0
+)
+=
+𝒩
+⁡
+(
+μ
+(
+0
+)
+,
+diag
+⁡
+(
+v
+(
+0
+)
+)
+)
+,
+μ
+(
+0
+)
+=
+A
+¯
+,
+v
+(
+0
+)
+=
+σ
+0
+2
+​
+𝟏
+.
+q^{(0)}=\mathcal{N}(\mu^{(0)},\operatorname{diag}(v^{(0)})),\quad\mu^{(0)}=\bar{A},\quad v^{(0)}=\sigma_{0}^{2}\mathbf{1}.
+(5)
+At refinement round
+j
+j
+, two of the
+N
+N
+candidate slots are reserved for
+A
+¯
+\bar{A}
+and the best plan found so far. The other
+N
+−
+2
+N-2
+are sampled from
+q
+(
+j
+)
+q^{(j)}
+. The best-so-far plan is initialized to
+A
+¯
+\bar{A}
+. After terminal
+scoring, the
+K
+K
+lowest-cost slots define elite indices
+ℰ
+j
+\mathcal{E}_{j}
+. The search distribution is updated using their coordinatewise moments,
+μ
+(
+j
++
+1
+)
+\displaystyle\mu^{(j+1)}
+=
+1
+K
+​
+∑
+i
+∈
+ℰ
+j
+A
+i
+(
+j
+)
+,
+\displaystyle=\frac{1}{K}\sum_{i\in\mathcal{E}_{j}}A_{i}^{(j)},
+(6)
+v
+~
+(
+j
++
+1
+)
+\displaystyle\widetilde{v}^{(j+1)}
+=
+1
+K
+​
+∑
+i
+∈
+ℰ
+j
+(
+A
+i
+(
+j
+)
+−
+μ
+(
+j
++
+1
+)
+)
+⊙
+2
+.
+\displaystyle=\frac{1}{K}\sum_{i\in\mathcal{E}_{j}}\big(A_{i}^{(j)}-\mu^{(j+1)}\big)^{\odot 2}.
+The updated variance
+v
+(
+j
++
+1
+)
+v^{(j+1)}
+is obtained with the standard-deviation
+bounds given in Appendix
+A
+. After
+I
+I
+rounds, the
+final distribution mean
+μ
+(
+I
+)
+\mu^{(I)}
+is also scored. The controller executes
+the lowest-cost evaluated plan. Retaining the original proposal guarantees
+that refinement cannot worsen its predicted goal cost, although this
+does not guarantee improved realized success in actual execution.
+3.5
+Learning and Computational Properties
+Learning anchored outcomes.
+For a training segment
+τ
+∼
+𝒟
+\tau\sim\mathcal{D}
+, let
+z
+k
+τ
+=
+E
+θ
+​
+(
+o
+t
++
+k
+​
+B
+)
+z_{k}^{\tau}=E_{\theta}(o_{t+kB})
+, let
+A
+:
+k
+τ
+A_{:k}^{\tau}
+be the
+first
+k
+k
+recorded action chunks, and let
+z
+0
+τ
+z_{0}^{\tau}
+denote the
+initial observed representation.
+The forward world model is supervised at multiple horizons from a shared
+observed anchor, with each prediction conditioned on the corresponding
+action sequence:
+ℒ
+wm
+=
+𝔼
+τ
+∼
+𝒟
+​
+[
+1
+H
+​
+d
+z
+​
+∑
+k
+=
+1
+H
+‖
+𝒬
+ψ
+​
+(
+z
+0
+τ
+,
+A
+τ
+,
+k
+)
+−
+z
+k
+τ
+‖
+2
+2
+]
+,
+\mathcal{L}_{\mathrm{wm}}=\mathbb{E}_{\tau\sim\mathcal{D}}\!\left[\frac{1}{Hd_{z}}\sum_{k=1}^{H}\big\|\mathcal{Q}_{\psi}(z_{0}^{\tau},A^{\tau},k)-z_{k}^{\tau}\big\|_{2}^{2}\right],
+(7)
+where
+d
+z
+d_{z}
+is the latent dimension.
+Each target is predicted from the same observed anchor,
+allowing intermediate and terminal queries to share
+the learned model.
+Learning goal-conditioned actions.
+The conditional action model parameterizes a diagonal
+Gaussian
+p
+ϕ
+​
+(
+a
+∣
+c
+)
+p_{\phi}(a\mid c)
+, whose mean is used for plan
+construction.
+The action model is trained with two conditioning targets: the immediately following latent state and the segment endpoint.
+For each demonstrated action chunk, we define
+Δ
+k
+r
+=
+{
+z
+k
++
+1
+τ
+−
+z
+k
+τ
+,
+r
+=
+next
+,
+sg
+⁡
+(
+z
+end
+τ
+)
+−
+z
+k
+τ
+,
+r
+=
+end
+,
+\Delta_{k}^{r}=\begin{cases}z_{k+1}^{\tau}-z_{k}^{\tau},&r=\mathrm{next},\\
+\operatorname{sg}(z_{\mathrm{end}}^{\tau})-z_{k}^{\tau},&r=\mathrm{end},\end{cases}
+(8)
+where
+sg
+\operatorname{sg}
+denotes stop-gradient. The corresponding action condition is
+c
+k
+r
+=
+(
+z
+k
+τ
+,
+Δ
+k
+r
+,
+a
+k
+−
+1
+τ
+)
+c_{k}^{r}=(z_{k}^{\tau},\Delta_{k}^{r},a_{k-1}^{\tau})
+.
+Both target spans supervise the same demonstrated
+action chunk through a shared conditional distribution:
+ℒ
+act
+=
+−
+1
+B
+​
+d
+u
+​
+𝔼
+τ
+,
+k
+​
+[
+∑
+r
+∈
+{
+next
+,
+end
+}
+λ
+r
+​
+log
+⁡
+p
+ϕ
+​
+(
+a
+k
+τ
+∣
+c
+k
+r
+)
+]
+.
+\mathcal{L}_{\mathrm{act}}=-\frac{1}{Bd_{u}}\mathbb{E}_{\tau,k}\left[\sum_{r\in\{\mathrm{next},\mathrm{end}\}}\lambda_{r}\log p_{\phi}(a_{k}^{\tau}\mid c_{k}^{r})\right].
+(9)
+The initial preceding action chunk is taken from the
+recorded causal history. The full joint objective,
+conditioning features, action normalization, and
+implementation details are provided in
+Appendix
+A
+.
+Computational analysis.
+Let
+N
+N
+denote the number of candidates per CEM
+round,
+I
+I
+the number of refinement rounds, and
+H
+H
+the action-chunk horizon. Let
+G
+G
+and
+W
+W
+denote the computation required by one action-generator
+evaluation and one world-model prediction, respectively.
+A rollout-based CEM planner requires
+H
+H
+world-model predictions per candidate. In contrast,
+Fast-JEPA constructs an initial proposal using
+H
+H
+action-generator evaluations and
+H
+−
+1
+H-1
+anchored
+outcome predictions, followed by direct terminal
+evaluation of complete candidates. Including one
+final mean-candidate evaluation for both CEM
+variants, the principal model computation is
+C
+CEM
+​
+-
+​
+rollout
+=
+(
+N
+​
+I
++
+1
+)
+​
+H
+​
+W
+,
+C
+Fast
+​
+-
+​
+JEPA
+=
+H
+​
+G
++
+(
+H
+−
+1
+)
+​
+W
+⏟
+Proposal
+​
+construction
++
+(
+N
+​
+I
++
+1
+)
+​
+W
+⏟
+Terminal
+​
+evaluation
+=
+H
+​
+G
++
+(
+H
++
+N
+​
+I
+)
+​
+W
+,
+𝒪
+⁡
+(
+N
+​
+I
+​
+H
+​
+W
+)
+⟶
+𝒪
+⁡
+(
+(
+H
++
+N
+​
+I
+)
+​
+W
+)
+.
+\begin{gathered}\begin{aligned} C_{\mathrm{CEM\text{-}rollout}}&=(NI+1)HW,\\[3.0pt]
+C_{\mathrm{Fast\text{-}JEPA}}&=\underbrace{HG+(H-1)W}_{\begin{subarray}{c}\text{Proposal}\,\text{construction}\end{subarray}}+\underbrace{(NI+1)W}_{\begin{subarray}{c}\text{Terminal}\,\text{evaluation}\end{subarray}}\\[3.0pt]
+&=HG+(H+NI)W,\end{aligned}\\[7.0pt]
+\mathcal{O}(NIHW)\;\longrightarrow\;\mathcal{O}((H+NI)W).\end{gathered}
+(10)
+The asymptotic expression assumes
+G
+=
+O
+⁡
+(
+W
+)
+G=O(W)
+and
+comparable costs for individual world-model predictions.
+Actual planning latency also depends on batching and
+CEM overhead, and is evaluated empirically.
+Figure 3
+:
+Dynamic TwoRoom and response delay.
+(a) A continuously moving doorway. (b,c) Alternative short- and long-delay outcomes from the same initial observation. Blue outlines mark the initial doorway. Trajectories are schematic and doorway displacement is enlarged for clarity.
+Table 1
+:
+Four-task success and planning latency.
+SR is in percent and latency in ms. Bold marks the best local aggregate results.
+Method
+PushT
+Reacher
+Cube
+TwoRoom
+Avg. SR (%)
+Latency (ms)
+Published results
+IMWM
+[
+12
+]
+92.70
+92.70
+83.80
+83.80
+94.70
+94.70
+99.20
+99.20
+92.60
+92.60
+767
+767
+NGC
+[
+37
+]
+91.20
+91.20
+99.40
+99.40
+57.90
+57.90
+99.80
+99.80
+87.08
+87.08
+760
+760
+LEAP
+[
+29
+]
+90.00
+90.00
+89.00
+89.00
+100.00
+100.00
+100.00
+100.00
+94.75
+94.75
+779
+779
+FIRM-WM
+[
+36
+]
+75.70
+75.70
+92.70
+92.70
+88.00
+88.00
+99.00
+99.00
+88.85
+88.85
+175
+175
+LeFlow
+[
+20
+]
+95.20
+95.20
+86.80
+86.80
+100.00
+100.00
+100.00
+100.00
+95.50
+95.50
+85
+85
+RC-aux
+[
+22
+]
+90.80
+90.80
+87.20
+87.20
+76.00
+76.00
+98.00
+98.00
+88.00
+88.00
+743
+743
+SALT
+[
+38
+]
+88.00
+88.00
+90.70
+90.70
+94.00
+94.00
+98.00
+98.00
+92.68
+92.68
+236
+236
+PPWM
+[
+11
+]
+37.67
+37.67
+97.00
+97.00
+45.67
+45.67
+55.33
+55.33
+58.92
+58.92
+221
+221
+Locally evaluated reference configurations
+LeWM
+[
+24
+]
+±
+0.58
+90.67\!\pm\!0.58
+±
+2.52
+86.33\!\pm\!2.52
+±
+1.00
+65.00\!\pm\!1.00
+±
+2.52
+87.67\!\pm\!2.52
+±
+0.14
+82.42\!\pm\!0.14
+±
+1.61
+729.94\!\pm\!1.61
+GC-IDM
+[
+26
+]
+±
+2.00
+86.00\!\pm\!2.00
+±
+0.00
+100.00\!\pm\!0.00
+±
+1.15
+99.33\!\pm\!1.15
+±
+0.00
+100.00\!\pm\!0.00
+±
+0.58
+96.33\!\pm\!0.58
+±
+1.50
+142.41\!\pm\!1.50
+∗
+Fast-LeWM
+[
+13
+]
+±
+1.53
+90.33\!\pm\!1.53
+±
+3.21
+83.33\!\pm\!3.21
+±
+3.06
+69.67\!\pm\!3.06
+±
+2.31
+89.67\!\pm\!2.31
+±
+1.00
+83.25\!\pm\!1.00
+±
+25.93
+389.99\!\pm\!25.93
+Fast-LeWM + SC
+[
+13
+]
+±
+2.00
+92.00\!\pm\!2.00
+±
+2.08
+84.67\!\pm\!2.08
+±
+3.00
+75.00\!\pm\!3.00
+±
+2.31
+86.67\!\pm\!2.31
+±
+0.80
+84.58\!\pm\!0.80
+±
+29.06
+586.15\!\pm\!29.06
+INTACT
+[
+32
+]
+±
+2.31
+87.33\!\pm\!2.31
+±
+0.00
+96.00\!\pm\!0.00
+±
+0.00
+100.00\!\pm\!0.00
+±
+0.00
+99.00\!\pm\!0.00
+±
+0.58
+95.58\!\pm\!0.58
+±
+0.22
+26.19\!\pm\!0.22
+INTACT Guarded A
+[
+32
+]
+±
+1.53
+91.33\!\pm\!1.53
+±
+0.00
+97.00\!\pm\!0.00
+±
+0.58
+99.67\!\pm\!0.58
+±
+0.58
+97.33\!\pm\!0.58
+±
+0.38
+96.33\!\pm\!0.38
+±
+2.81
+127.09\!\pm\!2.81
+Fast-JEPA (Ours)
+±
+3.00
+90.00\!\pm\!3.00
+±
+1.15
+96.33\!\pm\!1.15
+±
+0.00
+100.00\!\pm\!0.00
+±
+0.58
+99.67\!\pm\!0.58
+±
+0.66
+\mathbf{96.50\!\pm\!0.66}
+±
+0.04
+\mathbf{10.88\!\pm\!0.04}
+4
+DynaGoal Benchmark
+Online control must accommodate evolving environments
+while allocating time to planning and execution.
+We introduce
+DynaGoal
+, a benchmark comprising
+three complementary control task families across PushT,
+Reacher, Cube, and TwoRoom: Shift evaluates adaptation
+to changing control conditions, Deadline tests
+time-constrained goal completion, and Delay examines
+robustness to delayed planning responses.
+All tasks reuse models trained on the original
+environments without additional training or fine-tuning.
+DynaGoal-Shift.
+These tasks introduce changing targets or environment
+geometry during control. PushT uses a drifting target
+that reverses direction. Reacher and Cube switch targets,
+and TwoRoom contains a continuously moving doorway
+(Figure
+3
+(a)).
+Success requires sustained goal reaching for PushT
+and TwoRoom, and completion before and after the target
+change for Reacher and Cube.
+Measured planning delay determines when a new plan
+becomes available, directly connecting planning cost
+to control performance in continuously evolving
+environments.
+DynaGoal-Deadline.
+These tasks require goal completion within task-specific
+deadlines that account for both cumulative planning time
+and action execution duration.
+Success therefore depends on the planner’s ability
+to complete the task within the strict time budget
+by balancing planning and execution time.
+Appendix
+B.2
+specifies the
+Shift and Deadline task conditions, success criteria,
+and timing rules.
+DynaGoal-Delay.
+These evaluations extend the four Shift tasks with
+controlled total response delays of 0, 300, 500,
+and 800 ms.
+They assess robustness as the interval between
+observation and plan execution increases
+(Figure
+3
+(b,c)).
+During this interval, the environment advances using
+buffered actions from the previous plan, holding the
+last action when the buffer is empty.
+The new plan replaces the remaining buffered actions
+once available.
+The imposed delay sets the response interval
+independently of measured planning time.
+Each controller is evaluated on 100 episodes per task
+at each delay level using the Shift success criteria.
+Table 2
+:
+DynaGoal-Shift results.
+SR is in percent and average planning latency in ms. Protocols appear in Appendix
+B.2
+.
+Method
+PushT-shift
+Reacher-shift
+Cube-shift
+TwoRoom-shift
+Avg. SR (%)
+Latency (ms)
+LeWM
+[
+24
+]
+±
+0.00
+0.00\!\pm\!0.00
+±
+1.00
+2.00\!\pm\!1.00
+±
+0.58
+1.67\!\pm\!0.58
+±
+2.08
+3.33\!\pm\!2.08
+±
+0.66
+1.75\!\pm\!0.66
+±
+1.72
+767.51\!\pm\!1.72
+Fast-LeWM
+[
+13
+]
+±
+2.31
+1.33\!\pm\!2.31
+±
+2.08
+5.33\!\pm\!2.08
+±
+1.00
+4.00\!\pm\!1.00
+±
+2.52
+11.67\!\pm\!2.52
+±
+0.95
+5.58\!\pm\!0.95
+±
+5.57
+404.43\!\pm\!5.57
+Fast-LeWM + SC
+[
+13
+]
+±
+0.58
+0.67\!\pm\!0.58
+±
+2.08
+3.33\!\pm\!2.08
+±
+1.53
+2.33\!\pm\!1.53
+±
+5.51
+14.33\!\pm\!5.51
+±
+1.84
+5.17\!\pm\!1.84
+±
+12.95
+618.62\!\pm\!12.95
+GC-IDM
+∗
+[
+26
+]
+±
+2.31
+1.33\!\pm\!2.31
+±
+2.00
+7.00\!\pm\!2.00
+±
+3.00
+8.00\!\pm\!3.00
+±
+3.21
+38.67\!\pm\!3.21
+±
+1.25
+13.75\!\pm\!1.25
+±
+3.44
+170.42\!\pm\!3.44
+INTACT
+[
+32
+]
+±
+2.08
+50.67\!\pm\!2.08
+±
+2.65
+73.00\!\pm\!2.65
+±
+1.73
+56.00\!\pm\!1.73
+±
+5.03
+45.33\!\pm\!5.03
+±
+1.64
+56.25\!\pm\!1.64
+±
+0.35
+24.62\!\pm\!0.35
+INTACT Guarded A
+[
+32
+]
+±
+6.35
+36.33\!\pm\!6.35
+±
+3.06
+48.67\!\pm\!3.06
+±
+1.00
+15.00\!\pm\!1.00
+±
+4.36
+41.00\!\pm\!4.36
+±
+1.56
+35.25\!\pm\!1.56
+±
+1.61
+115.43\!\pm\!1.61
+Fast-JEPA (Ours)
+±
+8.62
+57.33\!\pm\!8.62
+±
+4.16
+80.67\!\pm\!4.16
+±
+3.00
+72.00\!\pm\!3.00
+±
+5.13
+85.33\!\pm\!5.13
+±
+4.16
+\mathbf{73.83\!\pm\!4.16}
+±
+0.11
+\mathbf{13.42\!\pm\!0.11}
+Table 3
+:
+DynaGoal-Deadline results.
+SR is in percent and average planning latency in ms. Task-specific execution deadlines and evaluation protocols are specified in Appendix
+B.2
+.
+Method
+PushT-deadline
+Reacher-deadline
+Cube-deadline
+TwoRoom-deadline
+Avg. SR (%)
+Latency (ms)
+LeWM
+[
+24
+]
+±
+0.58
+5.67\!\pm\!0.58
+±
+1.15
+6.67\!\pm\!1.15
+±
+0.58
+3.33\!\pm\!0.58
+±
+3.21
+33.33\!\pm\!3.21
+±
+0.43
+12.25\!\pm\!0.43
+±
+4.51
+767.50\!\pm\!4.51
+Fast-LeWM
+[
+13
+]
+±
+2.08
+14.67\!\pm\!2.08
+±
+1.53
+15.33\!\pm\!1.53
+±
+1.00
+6.00\!\pm\!1.00
+±
+4.73
+47.33\!\pm\!4.73
+±
+0.88
+20.83\!\pm\!0.88
+±
+7.44
+404.14\!\pm\!7.44
+Fast-LeWM + SC
+[
+13
+]
+±
+1.73
+7.00\!\pm\!1.73
+±
+0.58
+4.33\!\pm\!0.58
+±
+1.15
+3.67\!\pm\!1.15
+±
+7.77
+39.67\!\pm\!7.77
+±
+2.13
+13.67\!\pm\!2.13
+±
+16.77
+624.14\!\pm\!16.77
+GC-IDM
+∗
+[
+26
+]
+±
+2.65
+8.00\!\pm\!2.65
+±
+1.53
+4.33\!\pm\!1.53
+±
+2.00
+7.00\!\pm\!2.00
+±
+1.53
+30.33\!\pm\!1.53
+±
+0.14
+12.42\!\pm\!0.14
+±
+0.95
+167.12\!\pm\!0.95
+INTACT
+[
+32
+]
+±
+2.65
+57.00\!\pm\!2.65
+±
+2.65
+82.00\!\pm\!2.65
+±
+2.08
+74.67\!\pm\!2.08
+±
+0.58
+87.67\!\pm\!0.58
+±
+1.18
+75.33\!\pm\!1.18
+±
+0.25
+24.87\!\pm\!0.25
+INTACT Guarded A
+[
+32
+]
+±
+1.15
+54.67\!\pm\!1.15
+±
+2.31
+60.33\!\pm\!2.31
+±
+2.52
+26.67\!\pm\!2.52
+±
+1.53
+93.33\!\pm\!1.53
+±
+0.90
+58.75\!\pm\!0.90
+±
+1.86
+111.40\!\pm\!1.86
+Fast-JEPA (Ours)
+±
+3.21
+72.33\!\pm\!3.21
+±
+2.65
+87.00\!\pm\!2.65
+±
+1.15
+93.33\!\pm\!1.15
+±
+1.00
+98.00\!\pm\!1.00
+±
+0.38
+\mathbf{87.67\!\pm\!0.38}
+±
+0.03
+\mathbf{13.75\!\pm\!0.03}
+Figure 4
+:
+DynaGoal-Delay results.
+Success rates across the four Shift tasks under imposed total response delays of 0, 300, 500, and 800 ms. Each method is evaluated on 100 episodes per task at each delay level.
+5
+Experiments
+We evaluate whether predictive search can deliver
+competitive control at low planning latency.
+Complete-controller comparisons establish the
+success–latency operating point, DynaGoal tests
+performance under changing and time-constrained
+control conditions, and targeted component analyses
+examine the search starting point and candidate-evaluation
+cost. Search-budget sweeps and qualitative behavioral
+examples assess how these choices affect the available
+operating points and selected actions.
+Evaluation setting.
+We evaluate PushT, Reacher, Cube, and TwoRoom using the
+standard native start–goal and success conventions of the
+latent-control benchmarks
+[
+24
+,
+13
+,
+32
+]
+.
+The main comparisons average 100 episodes per task over
+three independently trained models. We report success rate
+and warmed batch-one complete planning latency on an
+RTX PRO 6000 GPU. DynaGoal reuses the original-task
+models without fine-tuning. Full task, implementation,
+and detailed timing protocols appear in
+Appendix
+B
+.
+5.1
+Main Results on Four Tasks
+Fast-JEPA performs predictive search at lower complete-planning latency than INTACT while achieving the highest average success among the locally evaluated methods (Table
+1
+). It reaches
+96.50
+%
+96.50\%
+at
+10.88
+10.88
+ms, compared with
+95.58
+%
+95.58\%
+at
+26.19
+26.19
+ms for INTACT. This corresponds to a
+2.41
+×
+2.41\times
+speedup with a higher average success rate. Relative to INTACT Guarded A, Fast-JEPA maintains a similar success level while reducing planning time from
+127.09
+127.09
+to
+10.88
+10.88
+ms. This operating point demonstrates that retaining candidate search is compatible with low-latency control.
+The task breakdown shows that the aggregate result combines reliable control across distinct environments. Fast-JEPA achieves
+100.00
+%
+100.00\%
+on Cube and
+99.67
+%
+99.67\%
+on TwoRoom, while maintaining high Reacher success. PushT remains more sensitive to the controller choice: Fast-LeWM + SC reaches
+92.00
+%
+92.00\%
+, compared with Fast-JEPA’s
+90.00
+%
+90.00\%
+. Across the four tasks, however, its
+84.58
+%
+84.58\%
+average success and
+586.15
+586.15
+ms latency contrast with Fast-JEPA’s stronger aggregate operating point.
+These results highlight Fast-JEPA’s ability to
+maintain strong performance while
+substantially reducing planning latency across
+diverse tasks.
+5.2
+Results on DynaGoal
+We evaluate the three DynaGoal protocols introduced in Section
+4
+, examining adaptation, timely completion, and robustness to delayed response.
+Adaptation to changing conditions.
+Fast-JEPA leads the reported baselines on all four DynaGoal-Shift conditions (Table
+2
+), reaching
+73.83
+%
+73.83\%
+average success versus
+56.25
+%
+56.25\%
+for INTACT. The largest separation occurs in TwoRoom, where sustained success under moving geometry reaches
+85.33
+%
+85.33\%
+versus
+45.33
+%
+45.33\%
+. Cube also improves from
+56.00
+%
+56.00\%
+to
+72.00
+%
+72.00\%
+under target switching.
+These results extend the original-task performance
+to both changing goals and changing environment
+geometry, with average planning latency of
+13.42
+13.42
+ms across these tasks.
+Table 4
+:
+Fast-JEPA component ablations.
+Fast-JEPA proposal and refinement ablations across
+four tasks. Taskwise and average SR are in percent;
+planning latency is in ms.
+All configurations use matched evaluation settings.
+Case sets and controls appear in
+Appendix
+C
+.
+Configuration
+PushT
+Reacher
+Cube
+TwoRoom
+Avg. SR (%)
+Latency (ms)
+w/o refinement
+±
+2.00
+84.00\!\pm\!2.00
+±
+1.53
+92.67\!\pm\!1.53
+±
+0.00
+100.00\!\pm\!0.00
+±
+0.58
+98.67\!\pm\!0.58
+±
+0.63
+93.83\!\pm\!0.63
+±
+0.00
+5.53\!\pm\!0.00
+w/o proposal
+±
+3.46
+45.00\!\pm\!3.46
+±
+5.13
+77.67\!\pm\!5.13
+±
+2.65
+56.00\!\pm\!2.65
+±
+1.00
+94.00\!\pm\!1.00
+±
+0.14
+68.17\!\pm\!0.14
+±
+0.00
+5.27\!\pm\!0.00
+Fast-JEPA
+±
+1.73
+89.00\!\pm\!1.73
+±
+0.58
+96.33\!\pm\!0.58
+±
+0.00
+100.00\!\pm\!0.00
+±
+0.00
+100.00\!\pm\!0.00
+±
+0.52
+\mathbf{96.33\!\pm\!0.52}
+±
+0.06
+10.78\!\pm\!0.06
+(a) Per-task operating points
+(b) Best observed success within budget
+Figure 5
+:
+Success–latency comparison across search budgets.
+(a) Five methods, each evaluated with 32 search configurations,
+show individual success–latency operating points across the
+evaluated configurations. Colors and shapes identify methods.
+(b) Highest observed success within each mean-latency budget,
+computed from the same points as (a).
+Protocols appear in Appendix
+D.1
+.
+Completion within deadlines.
+Fast-JEPA also leads on every DynaGoal-Deadline task (Table
+3
+), with
+87.67
+%
+87.67\%
+average success compared with
+75.33
+%
+75.33\%
+for INTACT. Cube shows a substantial separation, reaching
+93.33
+%
+93.33\%
+versus
+74.67
+%
+74.67\%
+, while TwoRoom reaches
+98.00
+%
+98.00\%
+. The combination of high success and
+13.75
+13.75
+ms average planning latency provides a favorable operating point when planning and action execution share a task deadline.
+Robustness to delayed response.
+Response delay changes control quality differently across tasks (Figure
+4
+). Fast-JEPA retains a clear advantage in TwoRoom throughout the delay sweep, while Reacher and Cube success falls sharply as delay grows. PushT shows a more gradual decline. The contrast between tasks indicates that delayed feedback interacts with the control condition, rather than imposing the same performance penalty everywhere. Fast-JEPA achieves higher success than the evaluated alternatives at every tested delay on PushT, Reacher, and TwoRoom. Its sustained lead on TwoRoom highlights the value of proposal-guided predictive refinement when the environment continues to change between observation and action.
+The moving-doorway illustration in Figure
+3
+shows how geometry can change between observation and action. Together with Shift and Deadline, these results connect the success–latency comparison to adaptation, timely completion, and robustness under controlled response intervals.
+Figure 6
+:
+Predictive refinement rescues two rollouts.
+Matched PushT and Cube cases share initial states and goals. Callouts highlight observed alignment and grasp differences. Success and failure are determined within the 50-step evaluation budget. Asterisks mark retained successful terminal observations. Rightmost panels show the evaluated goals.
+5.3
+Ablation Studies
+Proposal focuses search.
+Removing the proposal lowers average success from
+96.33
+%
+96.33\%
+to
+68.17
+%
+68.17\%
+at the same search budget
+(Table
+4
+).
+Candidate evaluation alone is therefore insufficient
+to recover the complete controller’s performance
+from broad initialization.
+The proposal supplies a productive neighborhood and
+a retained plan, allowing refinement to focus on
+plausible alternatives.
+Effective search thus depends not only on how many
+candidates are evaluated, but also on where that
+evaluation is concentrated.
+Refinement beyond the proposal.
+Without refinement, the controller achieves
+93.83
+%
+93.83\%
+success at
+5.53
+5.53
+ms, while full Fast-JEPA reaches
+96.33
+%
+96.33\%
+at
+10.78
+10.78
+ms.
+The gains are task-dependent: refinement improves
+PushT and Reacher, while Cube already achieves
+100
+%
+100\%
+success without refinement.
+This suggests that additional search is most valuable
+when the initial proposal leaves room for improvement.
+Proposal-only execution remains a useful low-cost
+mode, while refinement provides an opportunity to
+improve control through candidate comparison.
+5.4
+Success and Latency across Search Budgets
+Figure
+5
+(a) shows a consistent low-latency region for Fast-JEPA across 32 search configurations per task. Its measured planning times span approximately
+9.7
+9.7
+–
+16.8
+16.8
+ms, while INTACT Guarded A spans approximately
+71.8
+71.8
+–
+197.2
+197.2
+ms. Their success ranges overlap on PushT, Reacher, and Cube. On Cube and TwoRoom, every measured Fast-JEPA configuration reaches at least
+99
+%
+99\%
+success. The separation in latency therefore persists across the search sweep rather than depending on a single candidate-count or iteration setting.
+The empirical budget envelopes in Figure
+5
+(b) make this separation operational: Fast-JEPA reaches high-success choices at budgets below those required by the measured INTACT Guarded A configurations. Cube and TwoRoom leave little room for additional success gains once Fast-JEPA reaches this region, whereas PushT and Reacher retain more variation across configurations. These task-dependent patterns explain why more search need not produce a proportional improvement. The two panels use the same measured configurations, with envelope construction described in Appendix
+D.1
+. Across candidate counts and refinement depths, Fast-JEPA achieves competitive success within a
+substantially lower latency range.
+Table 5
+:
+Alternative planning designs.
+Comparisons of proposal construction and candidate scoring
+under matched search budgets. SR is in percent. Scoring
+and complete planning times are in ms.
+Controls and aggregation appear in
+Appendix
+C
+.
+Configuration
+Avg. SR (%)
+Scoring (ms)
+Latency (ms)
+GC-IDM proposal
+±
+0.90
+94.42\!\pm\!0.90
+±
+0.10
+2.40\!\pm\!0.10
+±
+0.21
+132.91\!\pm\!0.21
+Oracle-state proposal
+±
+0.42
+95.77\!\pm\!0.42
+±
+0.09
+2.35\!\pm\!0.09
+±
+0.08
+781.34\!\pm\!0.08
+SC-augmented scoring
+±
+0.33
+92.13\!\pm\!0.33
+±
+0.06
+5.85\!\pm\!0.06
+±
+0.09
+14.77\!\pm\!0.09
+Recursive scoring
+±
+0.76
+96.08\!\pm\!0.76
+±
+0.03
+11.16\!\pm\!0.03
+±
+0.03
+20.54\!\pm\!0.03
+GC-IDM + Recursive
+±
+0.61
+90.03\!\pm\!0.61
+±
+0.11
+11.42\!\pm\!0.11
+±
+0.13
+158.30\!\pm\!0.13
+Fast-JEPA
+±
+0.52
+\mathbf{96.33\!\pm\!0.52}
+±
+0.01
+\mathbf{2.32\!\pm\!0.01}
+±
+0.06
+\mathbf{10.78\!\pm\!0.06}
+Table 6
+:
+Training cost.
+Total GPU-hours across four tasks, reported as mean
+±
+\pm
+SD over three training seeds.
+Metric
+Fast-JEPA
+Fast-LeWM
+LeWM
+INTACT
+GPU-hours
+±
+0.30
+\mathbf{5.95\!\pm\!0.30}
+±
+3.08
+188.05\!\pm\!3.08
+±
+1.06
+18.16\!\pm\!1.06
+±
+0.37
+6.67\!\pm\!0.37
+5.5
+Alternative planning designs.
+Table
+5
+compares alternative
+proposal and scoring designs under matched search budgets.
+Replacing prediction-guided construction with a GC-IDM
+proposal reduces average success from 96.33% to 94.42%
+and increases planning latency to 132.91 ms.
+An oracle-state proposal achieves comparable success
+(95.77%) but requires 781.34 ms due to simulator rollouts,
+supporting the efficiency of learned intermediate predictions.
+For candidate evaluation, direct terminal scoring achieves
+96.33% success at 10.78 ms, compared with 96.08% at
+20.54 ms for recursive scoring, reducing scoring time
+from 11.16 to 2.32 ms.
+These comparisons reveal an asymmetry in the role of prediction during planning. Intermediate predictions help construct useful action sequences, whereas recursively predicting intermediate states during candidate evaluation provides little additional benefit under the terminal-goal objective. The consistent advantage of direct scoring across proposals supports allocating predictive computation according to the information required at each planning stage.
+Table
+6
+reports training costs
+across tasks. Fast-JEPA requires 5.95 GPU-hours,
+compared with 6.67 for INTACT, 18.16 for LeWM,
+and 188.05 for Fast-LeWM.
+Its low-latency planning does not incur
+additional training costs.
+5.6
+Qualitative Refinement Behavior
+The examples in Figure
+6
+show refinement changing the final control outcome. In PushT, the refined trajectory reaches the success criterion while the proposal-only trajectory remains unsuccessful within the evaluation budget. In Cube, the proposal-only trajectory drops the object onto the table, whereas Fast-JEPA retains the grasp and reaches the goal. These cases illustrate how candidate comparison can produce useful behavioral corrections after an informed initial proposal. The paired runs share initial states and goals, and Appendix
+C
+records their evaluation interpretation.
+6
+Conclusion
+We presented Fast-JEPA, a world-model framework
+that advances the success–latency Pareto frontier
+through efficient predictive computation.
+Intermediate predictions guide action construction,
+while direct terminal queries evaluate plans
+without recursive rollout.
+Fast-JEPA achieves 96.50% average success at
+10.88 ms across four tasks.
+Search-budget sweeps confirm its efficiency across
+configurations, while DynaGoal evaluates
+out-of-distribution conditions, execution deadlines,
+and response delays.
+References
+[1]
+M. Andrychowicz, F. Wolski, A. Ray, J. Schneider, R. Fong, P. Welinder, B. McGrew, J. Tobin, P. Abbeel, and W. Zaremba
+(2017)
+Hindsight experience replay
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+30
+.
+Cited by:
+§2
+.
+[2]
+M. Assran, A. Bardes, D. Fan, Q. Garrido, R. Howes, M. Komeili, M. Muckley, A. Rizvi, C. Roberts, K. Sinha, A. Zholus, S. Arnaud, A. Gejji, A. Martin, F. Robert Hogan, D. Dugas, P. Bojanowski, V. Khalidov, P. Labatut, F. Massa, M. Szafraniec, K. Krishnakumar, Y. Li, X. Ma, S. Chandar, F. Meier, Y. LeCun, M. Rabbat, and N. Ballas
+(2025)
+V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning
+.
+arXiv preprint arXiv:2506.09985
+.
+Cited by:
+§2
+.
+[3]
+M. Assran, Q. Duval, I. Misra, P. Bojanowski, P. Vincent, M. Rabbat, Y. LeCun, and N. Ballas
+(2023)
+Self-Supervised Learning From Images With a Joint-Embedding Predictive Architecture
+.
+In
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)
+,
+pp. 15619–15629
+.
+Cited by:
+§2
+.
+[4]
+R. Balestriero and Y. LeCun
+(2025)
+LeJEPA: Provable and Scalable Self-Supervised Learning Without the Heuristics
+.
+Note:
+arXiv preprint arXiv:2511.08544
+External Links:
+2511.08544
+,
+Link
+Cited by:
+Appendix A
+.
+[5]
+A. Bardes, Q. Garrido, J. Ponce, X. Chen, M. Rabbat, Y. LeCun, M. Assran, and N. Ballas
+(2024)
+Revisiting Feature Prediction for Learning Visual Representations from Video
+.
+Note:
+arXiv preprint arXiv:2404.08471
+External Links:
+2404.08471
+,
+Link
+Cited by:
+§2
+.
+[6]
+M. Caron, H. Touvron, I. Misra, H. Jégou, J. Mairal, P. Bojanowski, and A. Joulin
+(2021)
+Emerging Properties in Self-Supervised Vision Transformers
+.
+In
+Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)
+,
+pp. 9650–9660
+.
+Cited by:
+§3.1
+.
+[7]
+C. Chi, Z. Xu, S. Feng, E. Cousineau, Y. Du, B. Burchfiel, R. Tedrake, and S. Song
+(2024)
+Diffusion Policy: Visuomotor Policy Learning via Action Diffusion
+.
+Note:
+arXiv preprint arXiv:2303.04137
+External Links:
+2303.04137
+,
+Link
+Cited by:
+§B.1
+,
+§2
+.
+[8]
+K. Chua, R. Calandra, R. McAllister, and S. Levine
+(2018)
+Deep Reinforcement Learning in a Handful of Trials using Probabilistic Dynamics Models
+.
+In
+Advances in Neural Information Processing Systems
+,
+S. Bengio, H. Wallach, H. Larochelle, K. Grauman, N. Cesa-Bianchi, and R. Garnett (Eds.)
+,
+Vol.
+31
+,
+pp.
+.
+External Links:
+Link
+Cited by:
+§2
+.
+[9]
+A. Dosovitskiy, L. Beyer, A. Kolesnikov, D. Weissenborn, X. Zhai, T. Unterthiner, M. Dehghani, M. Minderer, G. Heigold, S. Gelly, J. Uszkoreit, and N. Houlsby
+(2021)
+An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale
+.
+Note:
+arXiv preprint arXiv:2010.11929
+External Links:
+2010.11929
+,
+Link
+Cited by:
+Appendix A
+.
+[10]
+F. Ebert, C. Finn, S. Dasari, A. Xie, A. Lee, and S. Levine
+(2018)
+Visual Foresight: Model-Based Deep Reinforcement Learning for Vision-Based Robotic Control
+.
+Note:
+arXiv preprint arXiv:1812.00568
+External Links:
+1812.00568
+,
+Link
+Cited by:
+§2
+.
+[11]
+W. Feng, B. Zhang, A. Yu, S. Feng, X. Wang, and X. Gao
+(2026)
+Parallel predictive world models for accurate and efficient long-horizon planning
+.
+External Links:
+2610.08627
+,
+Link
+Cited by:
+Table 1
+.
+[12]
+B. Gao, R. Han, M. Wang, and S. Wang
+(2026)
+IMWM: intuition models complement world models for latent planning
+.
+External Links:
+2606.01626
+,
+Link
+Cited by:
+§2
+,
+Table 1
+.
+[13]
+Y. Gao and X. Xu
+(2026)
+Fast LeWorldModel
+.
+Note:
+arXiv preprint arXiv:2606.26217
+External Links:
+2606.26217
+,
+Link
+Cited by:
+§2
+,
+Table 1
+,
+Table 1
+,
+Table 2
+,
+Table 2
+,
+Table 3
+,
+Table 3
+,
+§5
+.
+[14]
+D. Ghosh, A. Gupta, A. Reddy, J. Fu, C. Devin, B. Eysenbach, and S. Levine
+(2020)
+Learning to Reach Goals via Iterated Supervised Learning
+.
+Note:
+arXiv preprint arXiv:1912.06088
+External Links:
+1912.06088
+,
+Link
+Cited by:
+§2
+.
+[15]
+D. Hafner, T. Lillicrap, J. Ba, and M. Norouzi
+(2020)
+Dream to Control: Learning Behaviors by Latent Imagination
+.
+Note:
+arXiv preprint arXiv:1912.01603
+External Links:
+1912.01603
+,
+Link
+Cited by:
+§2
+.
+[16]
+D. Hafner, T. Lillicrap, I. Fischer, R. Villegas, D. Ha, H. Lee, and J. Davidson
+(2019)
+Learning Latent Dynamics for Planning from Pixels
+.
+In
+Proceedings of the 36th International Conference on Machine Learning
+,
+K. Chaudhuri and R. Salakhutdinov (Eds.)
+,
+Proceedings of Machine Learning Research
+, Vol.
+97
+,
+pp. 2555–2565
+.
+External Links:
+Link
+Cited by:
+§1
+,
+§2
+.
+[17]
+D. Hafner, J. Pasukonis, J. Ba, and T. Lillicrap
+(2025)
+Mastering diverse control tasks through world models
+.
+Nature
+640
+(
+8059
+),
+pp. 647–653
+.
+External Links:
+ISSN 1476-4687
+,
+Link
+,
+Document
+Cited by:
+§2
+.
+[18]
+N. A. Hansen, H. Su, and X. Wang
+(2022)
+Temporal Difference Learning for Model Predictive Control
+.
+In
+Proceedings of the 39th International Conference on Machine Learning
+,
+K. Chaudhuri, S. Jegelka, L. Song, C. Szepesvari, G. Niu, and S. Sabato (Eds.)
+,
+Proceedings of Machine Learning Research
+, Vol.
+162
+,
+pp. 8387–8406
+.
+External Links:
+Link
+Cited by:
+§2
+.
+[19]
+N. Hansen, H. Su, and X. Wang
+(2024)
+TD-MPC2: Scalable, Robust World Models for Continuous Control
+.
+Note:
+arXiv preprint arXiv:2310.16828
+External Links:
+2310.16828
+,
+Link
+Cited by:
+§2
+.
+[20]
+H. Huang, J. Shangguan, J. Lu, and J. Hwang
+(2026)
+LeFlow: generative latent flow planning for world models
+.
+External Links:
+2608.24855
+,
+Link
+Cited by:
+§2
+,
+Table 1
+.
+[21]
+M. Janner, Y. Du, J. Tenenbaum, and S. Levine
+(2022)
+Planning with Diffusion for Flexible Behavior Synthesis
+.
+In
+Proceedings of the 39th International Conference on Machine Learning
+,
+K. Chaudhuri, S. Jegelka, L. Song, C. Szepesvari, G. Niu, and S. Sabato (Eds.)
+,
+Proceedings of Machine Learning Research
+, Vol.
+162
+,
+pp. 9902–9915
+.
+External Links:
+Link
+Cited by:
+§2
+.
+[22]
+W. Li, G. Li, K. Maeda, T. Ogawa, and M. Haseyama
+(2026)
+Predictive but not plannable: rc-aux for latent world models
+.
+External Links:
+2605.07278
+,
+Link
+Cited by:
+§2
+,
+Table 1
+.
+[23]
+I. Loshchilov and F. Hutter
+(2019)
+Decoupled Weight Decay Regularization
+.
+Note:
+arXiv preprint arXiv:1711.05101
+External Links:
+1711.05101
+,
+Link
+Cited by:
+Appendix A
+.
+[24]
+L. Maes, Q. L. Lidec, D. Scieur, Y. LeCun, and R. Balestriero
+(2026)
+LeWorldModel: Stable End-to-End Joint-Embedding Predictive Architecture from Pixels
+.
+Note:
+arXiv preprint arXiv:2603.19312
+External Links:
+2603.19312
+,
+Link
+Cited by:
+§B.1
+,
+§1
+,
+§2
+,
+Table 1
+,
+Table 2
+,
+Table 3
+,
+§5
+.
+[25]
+A. V. Nair, V. Pong, M. Dalal, S. Bahl, S. Lin, and S. Levine
+(2018)
+Visual Reinforcement Learning with Imagined Goals
+.
+In
+Advances in Neural Information Processing Systems
+,
+S. Bengio, H. Wallach, H. Larochelle, K. Grauman, N. Cesa-Bianchi, and R. Garnett (Eds.)
+,
+Vol.
+31
+,
+pp.
+.
+External Links:
+Link
+Cited by:
+§2
+.
+[26]
+H. Nguyen, X. Xu, and X. Huang
+(2026)
+Latent Geometry Beyond Search: Amortizing Planning in World Models
+.
+Note:
+arXiv preprint arXiv:2605.08732
+External Links:
+2605.08732
+,
+Link
+Cited by:
+§2
+,
+Table 1
+,
+Table 2
+,
+Table 3
+.
+[27]
+M. Oquab, T. Darcet, T. Moutakanni, H. Vo, M. Szafraniec, V. Khalidov, P. Fernandez, D. Haziza, F. Massa, A. El-Nouby, M. Assran, N. Ballas, W. Galuba, R. Howes, P. Huang, S. Li, I. Misra, M. Rabbat, V. Sharma, G. Synnaeve, H. Xu, H. Jegou, J. Mairal, P. Labatut, A. Joulin, and P. Bojanowski
+(2024)
+DINOv2: Learning Robust Visual Features without Supervision
+.
+Note:
+arXiv preprint arXiv:2304.07193
+External Links:
+2304.07193
+,
+Link
+Cited by:
+§3.1
+.
+[28]
+S. Park, K. Frans, B. Eysenbach, and S. Levine
+(2025)
+OGBench: Benchmarking Offline Goal-Conditioned RL
+.
+Note:
+arXiv preprint arXiv:2410.20092
+External Links:
+2410.20092
+,
+Link
+Cited by:
+§B.1
+.
+[29]
+P. Pham and A. Bera
+(2026)
+Latent energy action planning with world models
+.
+External Links:
+2609.03294
+,
+Link
+Cited by:
+§2
+,
+Table 1
+.
+[30]
+C. Pinneri, S. Sawant, S. Blaes, J. Achterhold, J. Stueckler, M. Rolinek, and G. Martius
+(2021)
+Sample-efficient Cross-Entropy Method for Real-time Planning
+.
+In
+Proceedings of the 2020 Conference on Robot Learning
+,
+J. Kober, F. Ramos, and C. Tomlin (Eds.)
+,
+Proceedings of Machine Learning Research
+, Vol.
+155
+,
+pp. 1049–1065
+.
+External Links:
+Link
+Cited by:
+§2
+.
+[31]
+R. Rubinstein
+(1999)
+The Cross-Entropy Method for Combinatorial and Continuous Optimization
+.
+Methodology And Computing In Applied Probability
+1
+(
+2
+),
+pp. 127–190
+.
+External Links:
+ISSN 1573-7713
+,
+Link
+,
+Document
+Cited by:
+§3.4
+.
+[32]
+J. Sun, H. Zhao, and G. Zhang
+(2026)
+INTACT: Isomorphic Intent-to-Action Learning for Search-Free World Models
+.
+Note:
+arXiv preprint arXiv:2607.26056
+External Links:
+2607.26056
+,
+Link
+Cited by:
+§2
+,
+Table 1
+,
+Table 1
+,
+Table 2
+,
+Table 2
+,
+Table 3
+,
+Table 3
+,
+§5
+.
+[33]
+Y. Tassa, Y. Doron, A. Muldal, T. Erez, Y. Li, D. de Las Casas, D. Budden, A. Abdolmaleki, J. Merel, A. Lefrancq, T. Lillicrap, and M. Riedmiller
+(2018)
+DeepMind Control Suite
+.
+Note:
+arXiv preprint arXiv:1801.00690
+External Links:
+1801.00690
+,
+Link
+Cited by:
+§B.1
+.
+[34]
+E. Todorov, T. Erez, and Y. Tassa
+(2012)
+MuJoCo: A physics engine for model-based control
+.
+In
+2012 IEEE/RSJ International Conference on Intelligent Robots and Systems
+,
+pp. 5026–5033
+.
+External Links:
+Link
+,
+Document
+Cited by:
+§B.1
+.
+[35]
+T. Wang and J. Ba
+(2019)
+Exploring Model-based Planning with Policy Networks
+.
+Note:
+arXiv preprint arXiv:1906.08649
+External Links:
+1906.08649
+,
+Link
+Cited by:
+§2
+.
+[36]
+Y. Wu, Y. Zhang, A. Li, M. Wang, H. Wu, and A. Zhang
+(2026)
+FIRM-wm: state-factorized factual-interventional recurrent modeling for reward-free visual planning
+.
+External Links:
+2609.22816
+,
+Link
+Cited by:
+§2
+,
+Table 1
+.
+[37]
+Z. You, L. Tao, S. Xu, Y. Wang, and C. Xu
+(2026)
+Latent world models should plan with distances along the latent manifold
+.
+External Links:
+2610.25013
+,
+Link
+Cited by:
+§2
+,
+Table 1
+.
+[38]
+B. Zhang, Y. Du, X. Zhen, and L. Shao
+(2026)
+Beyond one-step accuracy: state-affine latent transition for reliable visual planning
+.
+External Links:
+2609.33595
+,
+Link
+Cited by:
+Table 1
+.
+[39]
+T. Z. Zhao, V. Kumar, S. Levine, and C. Finn
+(2023)
+Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware
+.
+Note:
+arXiv preprint arXiv:2304.13705
+External Links:
+2304.13705
+,
+Link
+Cited by:
+§2
+.
+Appendix A
+Implementation and Training
+Sequential action proposal.
+The action proposer uses the mean of its conditional action distribution. At chunk
+k
+k
+,
+it consumes
+z
+^
+0
+=
+z
+t
+\hat{z}_{0}=z_{t}
+for
+k
+=
+0
+k=0
+, or
+z
+^
+k
+=
+W
+ψ
+(
+z
+t
+,
+A
+¯
+:
+k
+)
+\hat{z}_{k}=W_{\psi}(z_{t},\bar{A}_{:k})
+for
+k
+>
+0
+k>0
+, together with the preceding action.
+The conditional mean action generator is
+G
+ϕ
+G_{\phi}
+as defined in
+Eq. (
+3
+).
+The prediction after the final chunk is unused and omitted.
+Training interface.
+For the three-seed checkpoints, each model family learns its own image
+encoder and action interface. Within a checkpoint, current and future images
+share a ViT-Tiny encoder
+[
+9
+]
+and an MLP projector with BatchNorm, producing
+192-dimensional representations. The outcome prediction is mapped through a
+separate prediction projector into this same space. Latent vectors are not
+ℓ
+2
+\ell_{2}
+-normalized before the MSE objective or terminal-distance scoring.
+Consequently, equal latent dimension does not make separately trained
+checkpoints interchangeable.
+Joint training.
+Combining world-model prediction, SiGReg representation regularization, and action
+supervision gives
+ℒ
+=
+ℒ
+wm
++
+λ
+reg
+​
+ℒ
+SiGReg
++
+ℒ
+act
+.
+\mathcal{L}=\mathcal{L}_{\mathrm{wm}}+\lambda_{\mathrm{reg}}\mathcal{L}_{\mathrm{SiGReg}}+\mathcal{L}_{\mathrm{act}}.
+(11)
+The world-model loss in Eq. (
+7
+) averages squared error over the first five future chunks,
+all latent dimensions, and the batch, with every prediction anchored to the
+first observed representation. Future target embeddings retain gradients
+in this loss. The objective in Eq. (
+11
+) uses
+SiGReg
+[
+4
+]
+, with loss weights
+(
+λ
+reg
+,
+λ
+next
+,
+λ
+end
+)
+=
+(
+0.02
+,
+0.10
+,
+0.05
+)
+.
+(\lambda_{\mathrm{reg}},\lambda_{\mathrm{next}},\lambda_{\mathrm{end}})=(0.02,0.10,0.05).
+(12)
+The action objective in Eq. (
+9
+) uses the next-state and
+endpoint conditions defined in Eq. (
+8
+). Both conditions
+share the same conditional Gaussian predictor.
+The action objective in Eq. (
+9
+) is implemented as a
+coordinate-averaged Gaussian negative log-likelihood, with the additive
+normalization constant omitted. Both conditions supervise the same
+demonstrated action chunk through a shared mean and scale predictor.
+The terminal target embedding is detached for the end-conditioned action
+term, unlike targets in the world-model prediction loss. Actions are
+standardized with the loaded training dataset’s column mean and standard
+deviation before chunking. No self-consistency loss is added.
+The four task configurations use one training epoch, batch size 256, AdamW
+[
+23
+]
+with learning rate
+5
+×
+10
+−
+4
+5\times 10^{-4}
+and weight decay
+10
+−
+3
+10^{-3}
+, and
+BF16 mixed precision.
+CEM implementation.
+The evaluated CEM uses the elite mean and population standard deviation
+without smoothing (
+α
+=
+1
+\alpha=1
+), with standard deviation restricted to
+[
+10
+−
+4
+,
+10
+]
+[10^{-4},10]
+and initial value
+σ
+0
+=
+0.25
+\sigma_{0}=0.25
+. Each round overwrites two
+candidate slots with the original proposal and the best plan found so far.
+The frozen search core scores raw Gaussian actions without clipping them.
+Environment action handling is inherited from the benchmark interface.
+The update shifts probability toward sequences with lower predicted goal cost.
+The evaluated configuration uses
+N
+=
+64
+N=64
+,
+I
+=
+2
+I=2
+, and
+K
+=
+8
+K=8
+. Because two slots
+retain existing plans,
+N
+​
+I
+NI
+counts scored candidate slots rather than distinct
+random alternatives. After the last round, the final distribution mean is
+scored once and compared with the best evaluated plan. The lower-cost plan is
+returned, so the solve scores
+N
+​
+I
++
+1
+NI+1
+sequences across
+I
++
+1
+I+1
+scoring batches.
+This preserves the proposal in predicted cost, without guaranteeing an
+improvement in realized control. The selected plan is executed for
+L
+L
+actions.
+Execution interval.
+The evaluated controller uses
+H
+=
+5
+H=5
+,
+B
+=
+5
+B=5
+, and
+L
+=
+25
+L=25
+: it executes the full
+five-chunk plan before refreshing the observation. Static evaluation permits
+50 primitive actions and uses a goal 25 dataset steps after the initial image.
+Appendix B
+Evaluation Protocol and DynaGoal
+B.1
+Original-task evaluation
+Task sources and controller implementations.
+PushT follows the Diffusion Policy evaluation suite
+[
+7
+]
+. Reacher and Cube are drawn from DeepMind Control
+[
+33
+]
+and OGBench
+[
+28
+]
+, respectively, using the LeWM setup
+[
+24
+]
+. Reacher and Cube use MuJoCo-based simulation
+[
+34
+]
+. Locally evaluated controllers are LeWM, Fast-LeWM, Fast-LeWM + SC, GC-IDM Direct, INTACT, INTACT Guarded A, and Fast-JEPA. Independent timing uses fixed synthetic inputs.
+The original tasks use native success criteria, goal offset 25, and a 50-step execution cap. INTACT and Fast-JEPA use five chunks of five primitive actions and 25-step feedback, with the expert-continuation action history supplied by the benchmark. Training seeds are 0, 42, and 3072, with 100 paired episodes per task and checkpoint. INTACT and INTACT Guarded A share weights. Four-task aggregates first average tasks equally within a trained model, then average the trained-model results.
+All local GPU timing uses an NVIDIA RTX PRO 6000
+Blackwell Server Edition.
+Table 7
+:
+DynaGoal planning latency (ms).
+Condition
+LeWM
+Fast-LeWM
++ SC
+GC-IDM
+∗
+INTACT
+Guarded A
+Fast-JEPA
+Shift PushT
+±
+1.36
+774.70\!\pm\!1.36
+±
+34.49
+408.27\!\pm\!34.49
+±
+48.49
+619.61\!\pm\!48.49
+±
+1.89
+147.68\!\pm\!1.89
+±
+1.62
+24.39\!\pm\!1.62
+±
+6.29
+123.60\!\pm\!6.29
+±
+0.07
+13.58\!\pm\!0.07
+Shift Reacher
+±
+0.99
+754.96\!\pm\!0.99
+±
+0.50
+416.60\!\pm\!0.50
+±
+1.45
+635.59\!\pm\!1.45
+±
+6.62
+174.83\!\pm\!6.62
+±
+0.93
+23.88\!\pm\!0.93
+±
+3.56
+107.56\!\pm\!3.56
+±
+0.21
+13.33\!\pm\!0.21
+Shift Cube
+±
+0.69
+754.76\!\pm\!0.69
+±
+24.43
+402.05\!\pm\!24.43
+±
+49.27
+621.46\!\pm\!49.27
+±
+6.39
+192.75\!\pm\!6.39
+±
+1.86
+25.07\!\pm\!1.86
+±
+7.52
+113.97\!\pm\!7.52
+±
+0.31
+13.32\!\pm\!0.31
+Shift TwoRoom
+±
+8.26
+785.61\!\pm\!8.26
+±
+28.67
+390.79\!\pm\!28.67
+±
+48.54
+597.82\!\pm\!48.54
+±
+3.00
+166.42\!\pm\!3.00
+±
+0.34
+25.14\!\pm\!0.34
+±
+1.72
+116.57\!\pm\!1.72
+±
+0.14
+13.45\!\pm\!0.14
+Deadline PushT
+±
+1.88
+772.84\!\pm\!1.88
+±
+31.24
+410.42\!\pm\!31.24
+±
+50.83
+623.45\!\pm\!50.83
+±
+2.55
+158.08\!\pm\!2.55
+±
+0.18
+26.84\!\pm\!0.18
+±
+8.18
+112.33\!\pm\!8.18
+±
+0.00
+13.96\!\pm\!0.00
+Deadline Reacher
+±
+0.72
+755.95\!\pm\!0.72
+±
+1.52
+419.05\!\pm\!1.52
+±
+2.53
+637.34\!\pm\!2.53
+±
+2.56
+166.42\!\pm\!2.56
+±
+0.02
+23.66\!\pm\!0.02
+±
+0.54
+105.43\!\pm\!0.54
+±
+0.05
+13.30\!\pm\!0.05
+Deadline Cube
+±
+0.66
+755.55\!\pm\!0.66
+±
+28.79
+394.35\!\pm\!28.79
+±
+65.41
+636.20\!\pm\!65.41
+±
+0.76
+192.53\!\pm\!0.76
+±
+1.36
+25.39\!\pm\!1.36
+±
+5.59
+117.30\!\pm\!5.59
+±
+0.10
+14.02\!\pm\!0.10
+Deadline TwoRoom
+±
+16.04
+785.66\!\pm\!16.04
+±
+28.13
+392.74\!\pm\!28.13
+±
+51.08
+599.57\!\pm\!51.08
+±
+0.56
+151.45\!\pm\!0.56
+±
+0.22
+23.58\!\pm\!0.22
+±
+7.82
+110.55\!\pm\!7.82
+±
+0.05
+13.72\!\pm\!0.05
+B.2
+DynaGoal Benchmark
+DynaGoal evaluates original-task models without benchmark-condition training or fine-tuning. OOD refers to changed control conditions and execution constraints, not visual-domain or episode disjointness. Each condition fixes 100 start–goal cases and reuses the three original-task checkpoints. Reproduction requires the same case manifests, checkpoint identities, native success criteria, and timing boundaries.
+The four Shift conditions run for 100 primitive steps with 25-step feedback. PushT drifts at 2 pixels/s, reverses direction after step 50, and requires success throughout the final 25 steps. Reacher switches its target after step 75 and requires success strictly before and after the switch. Cube switches the target after step 25 and requires reaching both stages. TwoRoom has an 8-pixel sliding-door amplitude, a 20-second period, and zero phase. Its physical goal remains fixed while the goal image reflects the current door geometry. Success requires the original 16-pixel goal tolerance throughout the final 25 steps.
+Deadline conditions use 2.50 s for PushT, 1.20 s for Reacher, 1.25 s for Cube, and 2.50 s for TwoRoom. All methods use a 50-step execution cap across the four DynaGoal-Deadline tasks. Native step durations are 0.10, 0.04, 0.05, and 0.10 s for PushT, Reacher, Cube, and TwoRoom. Deadline success requires the first goal hit before cumulative actual planning time plus execution duration exceeds the deadline. In Shift, measured planning delay determines when a plan becomes available in native simulation ticks, with buffered or held actions during the wait.
+Taskwise planning latencies for DynaGoal-Shift and
+DynaGoal-Deadline are reported in
+Table
+7
+.
+GC-IDM latencies marked
+∗
+are single-decision
+times multiplied by 25 for comparison; this scaling
+is not used in deadline evaluation.
+Appendix C
+Component and Behavioral Analyses
+The proposal-only configuration retains the action proposer and its intermediate outcome queries, then executes the proposal without candidate evaluation. Each row aggregates the four tasks within each of three trained models, then reports the mean and sample standard deviation across models, using 100 episodes per task and checkpoint. Qualitative comparisons pair initial states and goals, not identical intermediate-state branches. In the PushT example, native success is first reached at step 23, with the later frame shown for visualization. Both unsuccessful trajectories remain unsuccessful within the 50-step budget.
+Tables
+4
+and
+5
+report component ablations and alternative planning designs, respectively, with
+the complete Fast-JEPA controller as a reference. Every search configuration uses
+N
+=
+64
+N=64
+,
+I
+=
+2
+I=2
+, and
+K
+=
+8
+K=8
+, fixed horizon, feedback, output rules, encoding caches, and unused-terminal pruning. Broad search starts from
+𝒩
+⁡
+(
+0
+,
+I
+)
+\mathcal{N}(0,I)
+in standardized action space without a retained composed proposal. Proposal-centered search starts from the shared Fast-JEPA proposal with standard deviation 0.25 and retains the proposal and best-so-far slots. This tests the proposal mechanism as a whole, including initialization, retention, and computation cost.
+Oracle-state proposal.
+We replace intermediate world-model predictions during
+proposal construction with encoded observations obtained
+by executing action prefixes in a separate simulator
+initialized from the same state.
+The action generator, terminal scorer, and CEM settings
+remain unchanged.
+Appendix D
+Search Budgets and Computational Cost
+D.1
+Search Budgets and Timing
+Five-method configuration sweep.
+Figure
+5
+(a) uses 32 combinations of
+N
+∈
+{
+32
+,
+48
+,
+64
+,
+96
+,
+128
+,
+192
+,
+256
+,
+384
+}
+N\in\{32,48,64,96,128,192,256,384\}
+and
+I
+∈
+{
+1
+,
+2
+,
+3
+,
+5
+}
+I\in\{1,2,3,5\}
+, with
+K
+=
+N
+/
+8
+K=N/8
+. Fast-JEPA, INTACT Guarded A, LeWM, Fast-LeWM, and Fast-LeWM + SC each use a checkpoint trained with seed 0 on each original task. Every configuration is evaluated on 100 fixed cases per task under the 50-step execution cap. Planning covers 25 primitive actions with 25-step feedback. Checkpoints, cases, and method-specific execution settings remain fixed across configurations. The plotted values are success rates for the fixed case set and mean planning times.
+Empirical budget envelope.
+For method
+m
+m
+, task
+t
+t
+, and latency allowance
+b
+b
+, Figure
+5
+(b) plots
+E
+m
+,
+t
+(
+b
+)
+=
+max
+c
+∈
+𝒞
+:
+L
+¯
+m
+,
+t
+,
+c
+≤
+b
+S
+m
+,
+t
+,
+c
+,
+E_{m,t}(b)=\max_{c\in\mathcal{C}:\,\bar{L}_{m,t,c}\leq b}S_{m,t,c},
+(13)
+where
+𝒞
+\mathcal{C}
+is the same 32-configuration grid used in panel (a),
+S
+S
+is observed success, and
+L
+¯
+\bar{L}
+is mean complete planning latency. The envelope is undefined when no measured configuration fits the allowance. Curves change only when an additional configuration becomes feasible and improves observed success. They use no interpolation between configurations. The envelope selects and reports on the same evaluation cases, so it is descriptive rather than an independently validated configuration-selection result. A mean-latency allowance does not guarantee that every call meets a hard deadline.
+D.2
+Computational scaling
+Figure
+7
+varies horizon
+H
+∈
+{
+1
+,
+3
+,
+5
+}
+H\in\{1,3,5\}
+at batch one and batch size
+b
+∈
+{
+1
+,
+2
+,
+4
+,
+8
+,
+16
+}
+b\in\{1,2,4,8,16\}
+at
+H
+=
+5
+H=5
+, holding search at
+64
+×
+2
+64\times 2
+/top8. Available points include all four tasks and three trained models. Full response uses 1,000 synchronized calls per cell, while scoring uses 40 separate profiles. Throughput is total environments divided by batch response time.
+Figure 7
+:
+Planning cost scaling.
+Complete response and scoring are measured separately.
+Appendix E
+DynaGoal-Delay Protocol
+DynaGoal-Delay evaluates controller robustness on the four DynaGoal-Shift tasks defined in Appendix
+B.2
+, retaining their task dynamics and success criteria. Each controller is evaluated on 100 episodes per task under imposed total response delays of 0, 300, 500, and 800 ms. These values set the response interval rather than adding to measured computation time. During this interval, the environment continues to advance using buffered actions from the previous plan. When no buffered actions remain, the last action is held. The new plan is executed once available. All methods use the same delay-handling mechanism.

@@ -1,0 +1,475 @@
+**标题**: EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning
+
+[Skip to main content](https://arxiv.org/html/2612.04990v1#infobox)
+
+[License: arXiv.org perpetual non-exclusive license](https://info.arxiv.org/help/license/index.html#licenses-available)
+
+arXiv:2612.04990v1 [cs.LG] 03 Dec 2026
+
+# EvoReasoner: Geometry Guided Expert Specialization for Recursive ReasoningThanks: *Haowen Chen and Han Li contributed equally to this work.Thanks: †Corresponding author: Guozhang Chen.Thanks: This work was carried out in Guozhang Chen’s lab.
+
+Haowen Chen Affiliation: Nanjing University, Nanjing, China    Han Li Affiliation: Nanjing University, Nanjing, China    Junyu Zhong Affiliation:  State Key Laboratory of Multimedia Information Processing, School of Computer Science, Peking University, Beijing, China Affiliation: National Key Laboratory for Multimedia Information Processing,  
+School of Computer Science, Peking University    and Guozhang Chen Affiliation:  State Key Laboratory of Multimedia Information Processing, School of Computer Science, Peking University, Beijing, China Affiliation: National Key Laboratory for Multimedia Information Processing,  
+School of Computer Science, Peking University
+
+###### Abstract
+
+Recursive reasoning models extend computation by repeatedly applying shared parameters, yet a single shared transition function must serve solved inputs and unresolved hard instances alike. Adapting parameters to those unresolved instances while preserving fast early inference requires a common signal that both selects a specialist’s training population and triggers that specialist on new inputs. We introduce EvoReasoner, a geometry guided expert cascade that uses recurrent classification token (CLS) representations as this shared operational interface. At an intermediate recurrent checkpoint, principal component analysis and binary K means partition CLS states into two clusters, which training correctness labels identify as success enriched and failure enriched regions. Each successor expert inherits its parent’s parameters, doubles the maximum recurrent step budget, and fine tunes on the failure enriched training subset with a one sided alignment objective referenced to the parent’s success enriched states. At inference, each nonterminal expert projects its intermediate CLS state onto the frozen partition to complete the instance locally or forward it to the next specialist. Across Sudoku Extreme, N-Queens, Nonogram, Maze Hard, and Graph Coloring, EvoReasoner improves exact match accuracy over standalone Tiny Recursive Model (TRM) baselines. On Sudoku Extreme, the three expert cascade reaches 95.78% exact match at 28.76 mean executed recurrent steps, improving on standalone TRM-64 by 9.45 percentage points while using 55.06% fewer steps than a flat 64 step execution. Component controls and frozen expert router comparisons isolate the contributions of subset fine tuning, geometric routing, and conditional expert retention.
+
+###### Index Terms:
+
+Recursive reasoning, expert specialization, adaptive computation, latent representations, instance routing.
+
+## I Introduction
+
+Structured reasoning tasks require a solver to satisfy coupled constraints across an entire output, so a single local inconsistency invalidates an otherwise accurate Sudoku grid, maze path, or graph coloring. Because local assignments depend on global context, recursive neural models address these tasks by iteratively refining a shared latent state rather than committing in a single pass. Universal Transformers established recurrent depth as a way to extend computation with shared layers [[Dehghani et al., 2019](https://arxiv.org/html/2612.04990v1#bib.bib4)]; the Hierarchical Reasoning Model (HRM) and Tiny Recursive Model (TRM) developed compact, task trained recursive architectures for challenging structured problems [[Wang et al., 2025](https://arxiv.org/html/2612.04990v1#bib.bib2), [Jolicoeur-Martineau, 2025](https://arxiv.org/html/2612.04990v1#bib.bib1)]. In these models, allocating recurrent computation is a central design decision: a solver can spend additional steps refining difficult inputs while keeping its parameter footprint compact.
+
+Extending recurrent depth alone, however, still applies one shared transition function to every input. Additional iterations give that function more opportunities to act, yet instances that remain unresolved can call for refinements that full population training fails to capture. Parameter specialization adds a second degree of freedom by adapting the transition function itself to a selected population of unresolved instances, making the allocation of *learning* as selective as the allocation of computation. Combining specialized parameters with selective depth requires a common mechanism that identifies which training examples should shape a specialist and recognizes when that specialist should be invoked on a new input. The central question of this paper is therefore: *how can the internal state of a recursive reasoner coordinate specialist construction and specialist invocation?*
+
+Several lines of work illuminate parts of this question. Adaptive Computation Time (ACT) [[Graves, 2016](https://arxiv.org/html/2612.04990v1#bib.bib3)] and PonderNet [[Banino et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib5)] allocate recurrent updates through learned stopping decisions. Generative Recursive Reasoning Models (GRAM) [[Baek et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib26)], Probabilistic TRM (PTRM) [[Sghaier et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib27)], and Guided Reasoning [[Corbett et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib29)] increase the diversity of latent trajectories explored at inference. Hard example learning changes the training distribution using an existing predictor’s errors [[Shrivastava et al., 2016](https://arxiv.org/html/2612.04990v1#bib.bib32), [Liu et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib28)]. Expert systems and adaptive model growth provide mechanisms for conditional capacity [[Fedus et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib9), [Tanno et al., 2019](https://arxiv.org/html/2612.04990v1#bib.bib33)]. Together, these approaches expose three useful design choices: how long to reason, which dynamics to explore, and which parameters to train for an input population. We connect the last choice to instance level computation through a shared representation geometry.
+
+Our starting point is the classification token (CLS) state, the hidden vector at the first sequence position in our recursive backbone. This state summarizes the instance and also drives its halting head. At an intermediate recurrent checkpoint, principal component analysis (PCA) and binary K means reveal regions with different concentrations of solved and unresolved examples. Training correctness labels characterize the regions and orient the first principal component (PC1). The result is an operational description of a specialist’s target population: a failure enriched region that can be identified both on labeled training examples and on new inputs using their hidden states. The diagnosis thus supplies a common interface between offline learning and online routing.
+
+We introduce EvoReasoner, a geometry guided cascade of recursive experts. The base expert learns the task on the full training distribution. Once its latent partition passes the diagnostic criteria, its parameters and geometric artifacts are frozen. A successor inherits those parameters, receives a larger recurrent budget, and is fine tuned on the failure enriched subset. A one sided PC1 alignment objective uses the parent’s success enriched states as a stable auxiliary reference. This process constructs a sequence of increasingly specialized experts while preserving a common task interface. At inference, each nonterminal expert applies its frozen partition to the current representation and either completes the instance locally or forwards it to the next specialist.
+
+The method’s defining feature is the reuse of geometry across three decisions. The partition determines *where to train* a successor. Its oriented projection determines *how to guide* the successor’s hidden state. Its stored centers determine *when to invoke* that successor. Parent to child initialization connects the auxiliary reference to a meaningful starting representation, while stage specific diagnosis lets each expert define the region that remains appropriate for further specialization. This organization turns a representation analysis into a complete learning and inference procedure. It also preserves efficient early paths: an instance completing in the base expert pays its recurrent budget, while an instance completing later also pays for the preceding routing checkpoints. Later experts focus on the forwarded population.
+
+Evaluation across five structured reasoning benchmarks demonstrates the value of this coupling. On Sudoku Extreme, the three expert cascade reaches 95.78% exact match at 28.76 mean executed recurrent steps, improving over standalone TRM-64 by 9.45 percentage points and removing 69.13% of its errors while using 55.06% fewer steps than a flat 64 step execution. Consistent exact match gains hold across N-Queens, Nonogram, Maze Hard, and Graph Coloring, ranging from 0.90 to 4.70 percentage points over standalone TRM-64. Capacity sweeps, component controls, and frozen expert router comparisons isolate the roles of subset fine tuning, geometric routing, and conditional expert retention.
+
+Our contributions are threefold:
+
+1. 1.
+   
+   A shared geometric interface for expert specialization. We connect training time diagnosis, successor sample selection, parent referenced alignment, and test time routing through recurrent CLS representations.
+2. 2.
+   
+   A concrete mechanism for conditional recursive capacity. We formulate the one sided alignment objective, the stage specific routing rule, and the full path cost accounting, and derive how complementary expert predictions translate into system level gains.
+3. 3.
+   
+   A component resolved evaluation. Five structured benchmarks, expert count controls, specialization and routing ablations, router comparisons, and resource measurements characterize the accuracy and computation behavior of the cascade. Each analysis tests a specific link between the method’s construction and its predictions.
+
+Fig. 1: Overview of EvoReasoner. The recursive backbone produces an instance level CLS state, whose PCA partition identifies success enriched and failure enriched regions. The failure enriched training subset specializes the next expert. At inference, the stored geometry selects local completion or forwarding to a successor with a larger recurrent budget. “Selected” and “omitted” indicate whether an instance is included in the displayed processing path. The attention blocks depict the attention based backbone variant; task specific mixers are listed in Appendix [A-C](https://arxiv.org/html/2612.04990v1#A1.SS3 "A-C TRM Architecture Details ‣ Appendix A Experimental Setup ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning").
+
+## II Background and Related Work
+
+#### Recursive reasoning and trajectory exploration
+
+Universal Transformers reuse self attention transformations across computation steps [[Dehghani et al., 2019](https://arxiv.org/html/2612.04990v1#bib.bib4)], and recurrent networks have demonstrated easy to hard generalization through additional test time iterations [[Schwarzschild et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib16)]. HRM and TRM develop compact recurrent architectures for structured reasoning [[Wang et al., 2025](https://arxiv.org/html/2612.04990v1#bib.bib2), [Jolicoeur-Martineau, 2025](https://arxiv.org/html/2612.04990v1#bib.bib1)]. Recent work also changes the trajectories explored during inference. GRAM learns stochastic latent transitions and supports scaling through both depth and parallel sampling [[Baek et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib26)]. PTRM injects noise into an existing model and uses its Q head to select trajectories [[Sghaier et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib27)]; Guided Reasoning uses stochastic proposals and online reweighting by the early stopping head [[Corbett et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib29)]. EvoReasoner constructs separately trained successors and selects the expert that processes each instance. Specialist construction adapts transition parameters for a selected instance population and supplies the corresponding invocation rule.
+
+#### Adaptive computation and routing
+
+ACT and PonderNet learn stopping behavior within recurrent computation [[Graves, 2016](https://arxiv.org/html/2612.04990v1#bib.bib3), [Banino et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib5)]. Confident Adaptive Language Modeling adapts decoding depth to token level confidence [[Schuster et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib13)], while Mixture-of-Recursions combines shared layers with learned token level recursion depths [[Bae et al., 2025](https://arxiv.org/html/2612.04990v1#bib.bib30)]. In visual recognition, Glance and Focus Networks adapt spatial processing and stop once sufficient confidence is reached [[Huang et al., 2023](https://arxiv.org/html/2612.04990v1#bib.bib31)]. Switch Transformers route tokens to expert subnetworks within a larger model [[Fedus et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib9)]. EvoReasoner forwards a complete problem instance between recurrent models specialized on different training subsets. Its routing statistics are fitted during expert construction and then frozen for inference.
+
+#### Hard example learning and adaptive model growth
+
+Online hard example mining selects difficult training regions for object detection [[Shrivastava et al., 2016](https://arxiv.org/html/2612.04990v1#bib.bib32)]. Just Train Twice uses an initial predictor to identify examples for increased emphasis when training a final classifier, targeting group robustness [[Liu et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib28)]. Adaptive Neural Trees combine learned routing and representations with data dependent architectural growth [[Tanno et al., 2019](https://arxiv.org/html/2612.04990v1#bib.bib33)]. These methods establish precedents for learning from model errors and adapting conditional computation. EvoReasoner uses a correctness validated partition of recurrent states to select successor training data, define a parent based auxiliary objective, and supply the subsequent routing rule. Each successor retains the task specific backbone while receiving updated weights and a larger recurrent budget.
+
+#### Representation based diagnosis and guidance
+
+Linear probes assess information accessible from hidden representations [[Alain and Bengio, 2016](https://arxiv.org/html/2612.04990v1#bib.bib19)], while Domino uses cross modal embeddings and an error aware mixture model to discover underperforming data slices [[Eyuboglu et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib34)]. Hidden representations can also guide another model’s training: FitNets uses intermediate teacher activations as student training targets [[Romero et al., 2015](https://arxiv.org/html/2612.04990v1#bib.bib35)]. EvoReasoner combines diagnosis and guidance using the recursive model’s own CLS state. Its alignment objective constrains a scalar projection relative to an aggregate success enriched reference (Section [III-C](https://arxiv.org/html/2612.04990v1#S3.SS3 "III-C Successor Training and PC1 Alignment ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")). The same fitted geometry is then reused for instance routing. This coupling gives the representation a direct role in expert construction and conditional inference.
+
+#### Weight sharing and iterative computation
+
+Looped Transformers provide constructive examples of executing programs through repeated shared layers [[Giannou et al., 2023](https://arxiv.org/html/2612.04990v1#bib.bib17)], and can learn iterative in-context data fitting procedures [[Yang et al., 2024](https://arxiv.org/html/2612.04990v1#bib.bib18)]. Deep Equilibrium Models compute a fixed point of a shared transformation [[Bai et al., 2019](https://arxiv.org/html/2612.04990v1#bib.bib6)]; their multiscale extension couples feature resolutions in an implicit network [[Bai et al., 2020](https://arxiv.org/html/2612.04990v1#bib.bib7)]. These architectures support repeated computation through shared transformations, using explicit iteration or an implicit fixed point solution.
+
+#### Conditional execution and selective prediction
+
+Cascaded detectors allocate later stages to surviving candidate regions [[Viola and Jones, 2001](https://arxiv.org/html/2612.04990v1#bib.bib14)]. BranchyNet and multi-scale dense networks attach early exits to shared features [[Teerapittayanon et al., 2016](https://arxiv.org/html/2612.04990v1#bib.bib11), [Huang et al., 2018](https://arxiv.org/html/2612.04990v1#bib.bib12)], while SkipNet learns which residual blocks to execute [[Wang et al., 2018](https://arxiv.org/html/2612.04990v1#bib.bib15)]. These are examples of input dependent execution within the broader dynamic network design space [[Han et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib25)]. Selective classification trades prediction coverage for lower error on accepted instances [[Geifman and El-Yaniv, 2017](https://arxiv.org/html/2612.04990v1#bib.bib38)]; SelectiveNet learns prediction and rejection jointly [[Geifman and El-Yaniv, 2019](https://arxiv.org/html/2612.04990v1#bib.bib39)].
+
+#### Expert capacity and training populations
+
+Adaptive mixtures of local experts jointly learn expert subnetworks and a gating rule over training cases [[Jacobs et al., 1991](https://arxiv.org/html/2612.04990v1#bib.bib37)]. Sparse expert layers increase conditional capacity [[Shazeer et al., 2017](https://arxiv.org/html/2612.04990v1#bib.bib8)], and expert choice routing lets experts select tokens under fixed capacity constraints [[Zhou et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib10)]. Training population selection also shapes specialization: boosting updates example weights across learners [[Freund and Schapire, 1997](https://arxiv.org/html/2612.04990v1#bib.bib24)], whereas curriculum learning controls the order and difficulty of presented examples [[Bengio et al., 2009](https://arxiv.org/html/2612.04990v1#bib.bib20), [Soviany et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib21)]. EvoReasoner constructs a successor from the parent’s failure enriched region and retains that region as an inference routing criterion.
+
+#### Geometric summaries of representations
+
+PCA summarizes variance through orthogonal directions [[Jolliffe, 2002](https://arxiv.org/html/2612.04990v1#bib.bib36)], and centroid based least squares partitions provide the basis for K means [[Lloyd, 1982](https://arxiv.org/html/2612.04990v1#bib.bib22)]. Silhouette analysis evaluates within cluster cohesion relative to separation [[Rousseeuw, 1987](https://arxiv.org/html/2612.04990v1#bib.bib40)]. These summaries describe dominant directions, centroid based regions, and cluster separation in latent representations.
+
+### II-A Algorithmic Design Space
+
+The comparison in Table [I](https://arxiv.org/html/2612.04990v1#S2.T1 "TABLE I ‣ II-A Algorithmic Design Space ‣ II Background and Related Work ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") organizes related algorithms by the decision they make and the capacity they adapt. ACT changes the duration of a trajectory; stochastic recursive methods change the trajectories explored; hard example learning changes the examples emphasized by optimization. EvoReasoner couples a selected training population to a deployable invocation rule, so the same latent region that motivates a successor also identifies the inputs that use it.
+
+TABLE I: Compact mechanistic comparison of algorithms for adaptive reasoning and specialization. Unit denotes decision granularity; Comp. denotes adaptive inference computation; Spec. denotes dedicated specialist capacity; Hard denotes training emphasis on errors or difficult examples; Route denotes explicit inference routing; and Inst. denotes assignment at the complete problem instance level. Check marks indicate presence and crosses absence.
+
+Method Unit Comp. Spec. Hard Route Inst. Adaptive inference ACT [[Graves, 2016](https://arxiv.org/html/2612.04990v1#bib.bib3)] Step ✓\checkmark ×\times ×\times ×\times ×\times PonderNet [[Banino et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib5)] Step ✓\checkmark ×\times ×\times ×\times ×\times TRM [[Jolicoeur-Martineau, 2025](https://arxiv.org/html/2612.04990v1#bib.bib1)] State ✓\checkmark ×\times ×\times ×\times ×\times GRAM [[Baek et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib26)] Trajectory ✓\checkmark ×\times ×\times ×\times ×\times PTRM [[Sghaier et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib27)] Trajectory ✓\checkmark ×\times ×\times ×\times ×\times Guided Reasoning [[Corbett et al., 2026](https://arxiv.org/html/2612.04990v1#bib.bib29)] Trajectory ✓\checkmark ×\times ×\times ×\times ×\times Conditional capacity and error driven learning Switch Transformer [[Fedus et al., 2022](https://arxiv.org/html/2612.04990v1#bib.bib9)] Token ✓\checkmark ✓\checkmark ×\times ✓\checkmark ×\times Just Train Twice [[Liu et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib28)] Example ×\times ×\times ✓\checkmark ×\times ×\times Adaptive Neural Trees [[Tanno et al., 2019](https://arxiv.org/html/2612.04990v1#bib.bib33)] Tree ✓\checkmark ✓\checkmark ×\times ✓\checkmark ×\times EvoReasoner (Ours) Instance ✓\checkmark ✓\checkmark ✓\checkmark ✓\checkmark ✓\checkmark
+
+#### Specialization at the problem level.
+
+A complete structured problem supplies the unit of expert assignment. All output positions are produced by the selected recurrent expert, preserving a coherent solver for the full grid, path, or graph. This granularity fits exact match evaluation: the system selects a reasoning process for the complete answer. By comparison, token level expert assignment allocates subnetworks within a model’s computation. The two forms of conditional capacity act at different interfaces and can be characterized through their respective assignment units.
+
+#### A trainable solver with a fitted geometric route.
+
+The experts learn the task and stopping behavior through supervision. PCA and K means fit a compact description of their representations, after which correctness labels identify the direction of specialization. At deployment, the decision uses stored statistics and a hidden state projection. This division gives the router a precise role: invoke a specialist using the same geometric criterion that selected its training population. The trained model supplies the representation, and the fitted partition makes that representation actionable.
+
+#### Complementary axes of reasoning capacity.
+
+Trajectory exploration searches multiple state evolutions during inference. Specialist construction adapts parameters for a selected population before deployment. The experiments study specialist construction with fixed budget recursive controls and alternative invocation rules, measuring both the predictions made available by specialists and the router’s use of those predictions.
+
+## III Geometry Guided Expert Specialization
+
+Given a training set 𝒟\mathcal{D}, we construct a sequence of experts E1,…,EKE_{1},\ldots,E_{K} and routers r1,…,rK−1r_{1},\ldots,r_{K-1}. Each expert uses the same task specific TRM backbone, with maximum ACT budget TkT_{k}. Starting from T1=16T_{1}=16, successor budgets double, giving 16/32/6416/32/64 for a three expert cascade. The base expert is trained from initialization; its training time diagnosis determines when a successor is created.
+
+The resource allocation objective is to improve exact match accuracy subject to a bound on expected inference computation:
+
+max{Ek,rk}𝔼(x,y)∼𝒫[𝟏{y^(x)=y}],\displaystyle\max_{\{E_{k},r_{k}\}}\mathbb{E}_{(x,y)\sim\mathcal{P}}[\mathbf{1}\{\hat{y}(x)=y\}], (1) subject to ​𝔼x∼𝒫​[cost⁡(x)]≤C.\displaystyle\text{subject to }\mathbb{E}_{x\sim\mathcal{P}}[\mathrm{cost}(x)]\leq C.
+
+Here the routers determine which experts process an instance. We measure recurrent steps, FLOPs, and wall clock time to characterize logical depth, arithmetic work, and hardware execution, respectively. The following subsections describe the representation, diagnosis, training objective, expert construction procedure, and test time route.
+
+### III-A Failure Related Latent Geometry
+
+The recurrent high level state contains a CLS slot, zH​[0]∈ℝdz_{H}[0]\in\mathbb{R}^{d}, that receives information from the puzzle and content representation and drives the ACT halting head. We use this same slot for diagnosis, routing, and alignment. For an instance xx at expert kk, the diagnostic feature is
+
+hk​(x)=zH,k(sk)​[0],sk=⌊0.75​Tk⌋.h_{k}(x)=z_{H,k}^{(s_{k})}[0],\qquad s_{k}=\lfloor 0.75T_{k}\rfloor. (2)
+
+The intermediate checkpoint allows routing before spending the final portion of a nonterminal expert’s budget.
+
+On a training probe, we fit a mean mkm_{k} and the first two principal directions Vk∈ℝd×2V_{k}\in\mathbb{R}^{d\times 2}. The projected feature is uk​(x)=Vk⊤​(hk​(x)−mk)u_{k}(x)=V_{k}^{\top}(h_{k}(x)-m_{k}). K means with two centers partitions this plane. Correctness labels identify the cluster with higher exact match accuracy as success enriched and the other as failure enriched. The cluster defines a representation based training population whose correctness composition is measured on the probe. Its membership rule applies directly to new instances through their latent states.
+
+Figure [3](https://arxiv.org/html/2612.04990v1#S3.F3 "Fig. 3 ‣ III-A Failure Related Latent Geometry ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") shows the Sudoku base expert’s partition. The low dimensional grouping is associated with solution correctness at the diagnostic checkpoint. Figure [3](https://arxiv.org/html/2612.04990v1#S3.F3 "Fig. 3 ‣ III-A Failure Related Latent Geometry ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") complements this static view with mean trajectories over ACT steps. Under the shorter budget, the solved and unresolved groups follow different paths in the PCA plane. Under an extended budget, the group that is initially missed but later solved exhibits a different mean trajectory from the group that remains unsolved.
+
+Fig. 2: Binary K means partition of Sudoku CLS states in the PC1–PC2 plane. Training correctness labels identify the success enriched cluster after fitting.
+
+Fig. 3: Mean CLS trajectories of the Sudoku base expert E1E_{1} under short and extended ACT budgets, averaged within the plotted behavioral groups.
+
+### III-B Label Guided Diagnosis During Training
+
+Let cic_{i} denote binary cluster membership and bib_{i} the exact match correctness indicator on the training probe. Correctness labels identify the cluster with higher exact match accuracy as success enriched (good\mathrm{good}), assign the remaining cluster as failure enriched (bad\mathrm{bad}), and orient PC1 toward the success enriched cluster. To assess the partition, we compute two correctness association statistics, the adjusted Rand index (ARI) [[Hubert and Arabie, 1985](https://arxiv.org/html/2612.04990v1#bib.bib23)] and the between cluster exact match gap, alongside a latent PC1 cluster separation ratio:
+
+ak\displaystyle a_{k} =ARI⁡(c,b),\displaystyle=\mathrm{ARI}(c,b), (3) gk\displaystyle g_{k} =|EMgood−EMbad|,\displaystyle=|\mathrm{EM}_{\mathrm{good}}-\mathrm{EM}_{\mathrm{bad}}|, fk\displaystyle f_{k} =(μgood−μbad)2σgood2+σbad2.\displaystyle=\frac{(\mu_{\mathrm{good}}-\mu_{\mathrm{bad}})^{2}}{\sigma_{\mathrm{good}}^{2}+\sigma_{\mathrm{bad}}^{2}}.
+
+The means and variances in fkf_{k} refer to PC1 scores within each cluster. Whereas aka_{k} and gkg_{k} measure agreement between cluster membership and solution correctness, fkf_{k} measures geometric separation between the two clusters along PC1. We declare a split informative when any one of the three statistics exceeds its threshold (0.50.5, 0.300.30, and 5.05.0 by default), while correctness labels always determine cluster roles and PC1 orientation.
+
+Diagnosis runs periodically while the expert is trained. In Sudoku, freezing additionally requires two consecutive nonempty success enriched clusters whose relative size growth gj=(nj−nj−1)/nj−1g_{j}=(n_{j}-n_{j-1})/n_{j-1} satisfies 0≤gj<0.050\leq g_{j}<0.05. Once the informative split and stability conditions hold, the parent checkpoint and its geometric artifacts are frozen and the successor is initialized. Construction terminates at the current expert when these conditions are not met within the stage training budget or when expert or subset size limits are reached.
+
+Diagnosis thus determines when training branches from full distribution learning into subset specialization. In the main Sudoku accuracy run (Table [II](https://arxiv.org/html/2612.04990v1#S4.T2 "TABLE II ‣ IV-A System Accuracy on Five Structured Tasks ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")), E1E_{1} freezes at optimizer step 39,060, whereas standalone TRM-16 is trained for its full schedule. Appendix [E-A](https://arxiv.org/html/2612.04990v1#A5.SS1 "E-A Training Step Accounting ‣ Appendix E Additional Ablations and Resource Details ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") records per expert optimizer steps and cumulative checkpoint counters for all accuracy runs.
+
+#### Why binary clustering?
+
+A nonterminal expert makes a binary routing decision: finish the instance locally or forward it to a successor. Partitioning the PC1–PC2 plane into two clusters matches that interface directly. To evaluate unsupervised cluster geometry across granularities, we sweep K∈{2,3,4,5,6,8,10,12}K\in\{2,3,4,5,6,8,10,12\} in the PC1–PC2 plane (at s1=12s_{1}=12 on 30,000 training instances for Sudoku).
+
+Figure [4](https://arxiv.org/html/2612.04990v1#S3.F4 "Fig. 4 ‣ Why binary clustering? ‣ III-B Label Guided Diagnosis During Training ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") compares unsupervised silhouette scores across the five tasks. Every task attains its highest displayed silhouette score at K=2K=2, whereas finer partitions subdivide the two broad modes and reduce cohesion relative to separation (Figure [S2](https://arxiv.org/html/2612.04990v1#A2.F2 "Fig. S2 ‣ Appendix B CLS Summary and Additional Geometry ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") in Appendix [B](https://arxiv.org/html/2612.04990v1#A2 "Appendix B CLS Summary and Additional Geometry ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"); correctness alignment statistics appear separately in Appendix [F](https://arxiv.org/html/2612.04990v1#A6 "Appendix F Correctness Alignment of Diagnostic Partitions and Net Error Reduction ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")). The cascade therefore uses binary clustering for diagnosis and routing.
+
+Fig. 4: Silhouette scores for different cluster counts on five benchmarks. Binary clustering gives the largest score among the displayed settings and corresponds to the keep/forward routing decision.
+
+### III-C Successor Training and PC1 Alignment
+
+A child Ek+1E_{k+1} inherits the weights of EkE_{k}, receives budget Tk+1=2​TkT_{k+1}=2T_{k}, and trains on the failure enriched subset of the parent’s training data. It retains the token level task loss ℒtask\mathcal{L}_{\mathrm{task}} and ACT halting loss ℒhalt\mathcal{L}_{\mathrm{halt}}. PC1 alignment adds a one sided penalty using the parent’s frozen oriented first component vkv_{k} and success enriched mean projection μk∗(t)\mu_{k}^{*(t)} at step tt:
+
+ℒPC1=λ​∑t=tsteReLU⁡(μk∗(t)−⟨zH,k+1(t)​[0],vk⟩).\mathcal{L}_{\mathrm{PC1}}=\lambda\sum_{t=t_{s}}^{t_{e}}\operatorname{ReLU}\!\left(\mu_{k}^{*(t)}-\langle z_{H,k+1}^{(t)}[0],v_{k}\rangle\right). (4)
+
+The mean targets and child projections use the same coordinate convention. Equation ([4](https://arxiv.org/html/2612.04990v1#S3.E4 "In III-C Successor Training and PC1 Alignment ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")) uses uncentered projections; subtracting the same parent mean from both sides leaves their difference unchanged. The total objective is
+
+ℒ=ℒtask+ℒhalt+ℒPC1,λ=0.1.\mathcal{L}=\mathcal{L}_{\mathrm{task}}+\mathcal{L}_{\mathrm{halt}}+\mathcal{L}_{\mathrm{PC1}},\qquad\lambda=0.1. (5)
+
+The one sided term leaves projections above the reference unpenalized. The alignment window [ts,te][t_{s},t_{e}] determines which recurrent updates receive this auxiliary signal. Parent targets are frozen during child training, providing a stable reference as the child’s representation adapts.
+
+#### Effect of the auxiliary gradient.
+
+Section [III-F](https://arxiv.org/html/2612.04990v1#S3.SS6 "III-F Mechanistic Analysis: From Geometry to Useful Computation ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") derives the objective’s half space geometry and its directional relationship to the parent’s routing boundary.
+
+#### Why initialize from the parent?
+
+The principal direction is expressed in the parent’s hidden state coordinates. Cloning preserves those coordinates at initialization and gives the child a useful starting solution on related examples. A small fine tuning learning rate allows adaptation to the selected subset. Section [IV-D](https://arxiv.org/html/2612.04990v1#S4.SS4 "IV-D Component Ablations: Specialize, Route, and Retain ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") reports the component controls and conditional alignment measurements.
+
+### III-D Constructing the Expert Cascade
+
+The construction procedure repeats because each child has its own recurrent state and diagnostic partition. The base expert is trained with task and halting losses. At scheduled intervals, the training probe is evaluated and the three diagnostic statistics are tested. Once the split is informative, the parent checkpoint and geometric artifacts are frozen, its failure enriched examples define the child’s training subset, and a child is cloned with double the maximum ACT budget.
+
+The child is fine tuned using Eq. ([5](https://arxiv.org/html/2612.04990v1#S3.E5 "In III-C Successor Training and PC1 Alignment ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")) and is then diagnosed for further specialization. Construction proceeds while an informative split and sufficient selected data are available, up to the expert cap. The resulting cascade has progressively specialized training distributions and increasing recurrent budgets. Each child is trained to expand the set of correct predictions available to the router on the selected population. Appendix [C](https://arxiv.org/html/2612.04990v1#A3 "Appendix C Training and Inference Procedures ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") gives the training procedure, and Appendix [A-B](https://arxiv.org/html/2612.04990v1#A1.SS2 "A-B Hyperparameters ‣ Appendix A Experimental Setup ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") lists the optimization settings.
+
+### III-E Instance Routing
+
+At a nonterminal expert, inference proceeds to sks_{k}, projects the CLS state using the stored mean and principal directions, and assigns it to the nearest cluster center. The routing rule is
+
+rk(x)={argminc∈{g,b}∥uk(x)−νk,c∥22=b},r_{k}(x)=\mathbf{1}\!\left\{\arg\min_{c\in\{g,b\}}\|u_{k}(x)-\nu_{k,c}\|_{2}^{2}=b\right\}, (6)
+
+where νk,g\nu_{k,g} and νk,b\nu_{k,b} are the success enriched and failure enriched centers. An instance with rk​(x)=0r_{k}(x)=0 completes inference in the current expert. A locally retained instance continues recurrent processing to its output condition after the routing checkpoint. An instance with rk​(x)=1r_{k}(x)=1 is forwarded to the next expert, which processes the same problem under its larger budget.
+
+At the final expert, inference completes under TKT_{K} and returns the prediction. Its mean vector, two PCA directions, centers, and orientation metadata are frozen after training. The router consists of these compact stored statistics and their projection rule; expert transitions follow the same state initialization convention throughout evaluation.
+
+The deepest visited expert determines the recurrent path taken by an instance. Easy instances can finish in a low budget expert, while more difficult instances visit later specialists. The exit distribution determines average computation, while the expert count determines stored model capacity. We analyze executed steps and hardware costs separately in Section [IV-H](https://arxiv.org/html/2612.04990v1#S4.SS8 "IV-H Training and Inference Resources ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning").
+
+### III-F Mechanistic Analysis: From Geometry to Useful Computation
+
+The same latent geometry links expert construction, adaptation, and selection. The partition identifies where additional training is allocated, the oriented projection specifies a direction for adaptation, and the routing boundary determines where the specialist is invoked. The following derivations describe these decisions and their accuracy and computation consequences.
+
+#### A geometric router is an affine decision in the original state space.
+
+The diagnostic visualization uses two dimensions, while its routing decision has an exact expression in the original dd dimensional CLS space. Suppress the expert index temporarily and let δ=νb−νg\delta=\nu_{b}-\nu_{g} denote the displacement from the success enriched center to the failure enriched center. Expanding the two squared distances gives
+
+Dg​(u)−Db​(u)\displaystyle D_{g}(u)-D_{b}(u) =‖u−νg‖22−‖u−νb‖22\displaystyle=\|u-\nu_{g}\|_{2}^{2}-\|u-\nu_{b}\|_{2}^{2} (7) =2​δ⊤​u+‖νg‖22−‖νb‖22.\displaystyle=2\delta^{\top}u+\|\nu_{g}\|_{2}^{2}-\|\nu_{b}\|_{2}^{2}.
+
+Since u=V⊤​(h−m)u=V^{\top}(h-m), define
+
+w\displaystyle w =2​V​δ,\displaystyle=2V\delta, (8) β\displaystyle\beta =‖νg‖22−‖νb‖22−w⊤​m.\displaystyle=\|\nu_{g}\|_{2}^{2}-\|\nu_{b}\|_{2}^{2}-w^{\top}m.
+
+The nearest center router then forwards an instance when
+
+w⊤​h+β>0,w^{\top}h+\beta>0, (9)
+
+with equality resolved by the fixed cluster tie rule. Thus the partition is a hyperplane whose normal lies in the retained PCA subspace. The midpoint of the two centers lies on the boundary in the projected plane, and their difference determines its normal. The router can use both PC1 and PC2 even though the auxiliary training objective acts along PC1.
+
+The geometric router and the supervised linear probe use the same representation but fit different coefficients. The geometric coefficients come from variance directions and cluster centers, with training correctness assigning the centers their operational roles. The correctness probe learns its coefficients directly from correctness labels. The geometric rule stores a mean, two directions, two planar centers, and cluster identity metadata. Algebraically, inference can evaluate the equivalent pair (w,β)(w,\beta) with one inner product.
+
+#### The routing geometry is invariant to coordinate conventions.
+
+A PCA component is defined up to sign. Reversing a component and the corresponding coordinates of both cluster centers preserves every distance in Eq. ([7](https://arxiv.org/html/2612.04990v1#S3.E7 "In A geometric router is an affine decision in the original state space. ‣ III-F Mechanistic Analysis: From Geometry to Useful Computation ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")) and every routing decision. More generally, an orthogonal change of coordinates within the retained plane preserves the nearest center partition when applied consistently to its features and centers. Orienting PC1 toward the success enriched cluster gives “larger projection” a consistent meaning for the auxiliary loss. The partition depends on relative geometry.
+
+Routing uses the parent mean because the stored centers were fitted in its centered plane. For alignment, let at=⟨zH,k+1(t)​[0],vk⟩a_{t}=\langle z_{H,k+1}^{(t)}[0],v_{k}\rangle and let μk∗(t)\mu_{k}^{*(t)} be the parent reference. Subtracting ⟨mk,vk⟩\langle m_{k},v_{k}\rangle from both quantities leaves their difference unchanged, so the loss has the same value in the two coordinate conventions.
+
+#### One sided alignment specifies a half space target.
+
+For each supervised recurrent step, the reference defines the admissible set
+
+ℋk,t={z∈ℝd:vk⊤​z≥μk∗(t)}.\mathcal{H}_{k,t}=\{z\in\mathbb{R}^{d}:v_{k}^{\top}z\geq\mu_{k}^{*(t)}\}. (10)
+
+Because vkv_{k} is a unit vector, the corresponding term in Eq. ([4](https://arxiv.org/html/2612.04990v1#S3.E4 "In III-C Successor Training and PC1 Alignment ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")) is λ\lambda times the Euclidean distance to this half space:
+
+ℓk,t​(z)=λ​dist​(z,ℋk,t)=λ​max⁡(0,μk∗(t)−vk⊤​z).\ell_{k,t}(z)=\lambda\,\mathrm{dist}(z,\mathcal{H}_{k,t})=\lambda\max(0,\mu_{k}^{*(t)}-v_{k}^{\top}z). (11)
+
+The loss guides the component along vkv_{k} and leaves the other directions available for task representation. Projections beyond the reference receive zero auxiliary penalty, allowing the child to encode the detailed solution while following the parent defined success direction.
+
+Away from the boundary, the representation gradient is
+
+∇zℓk,t={−λ​vk,vk⊤​z<μk∗(t),0,vk⊤​z>μk∗(t).\nabla_{z}\ell_{k,t}=\begin{cases}-\lambda v_{k},&v_{k}^{\top}z<\mu_{k}^{*(t)},\\ 0,&v_{k}^{\top}z>\mu_{k}^{*(t)}.\end{cases} (12)
+
+An isolated gradient step on zz increases its projection by η​λ\eta\lambda while it remains below the reference, where η\eta is the step size. In network optimization, this direction reaches the parameters through the Jacobian of the recurrent representation and combines with task and halting supervision. The auxiliary term specifies a directional preference, while the task loss specifies the required answer. The resulting objective transfers an aggregate geometric property and leaves the child free to specialize.
+
+#### Alignment and routing have a coherent orientation.
+
+The affine form also relates the auxiliary direction to the parent’s partition. Write the oriented PCA basis as Vk=[vk,vk,2]V_{k}=[v_{k},v_{k,2}] and the center displacement as δk=(δk,1,δk,2)⊤\delta_{k}=(\delta_{k,1},\delta_{k,2})^{\top}. Orthogonality of the principal directions implies
+
+wk⊤​vk=2​δk,1.w_{k}^{\top}v_{k}=2\delta_{k,1}. (13)
+
+Because PC1 is oriented toward the success enriched center, δk,1≤0\delta_{k,1}\leq 0. For an active auxiliary term, the isolated representation update z′=z+η​λ​vkz^{\prime}=z+\eta\lambda v_{k} changes the parent’s affine routing score by
+
+(wk⊤​z′+βk)−(wk⊤​z+βk)=2​η​λ​δk,1≤0.(w_{k}^{\top}z^{\prime}+\beta_{k})-(w_{k}^{\top}z+\beta_{k})=2\eta\lambda\delta_{k,1}\leq 0. (14)
+
+The prescribed update moves the representation toward the success enriched side of the parent boundary whenever the centers differ along PC1. The two dimensional partition uses both components to determine membership, while the one sided objective supplies a direction along the oriented first component. The parent geometry provides the training reference, and the successor receives its own fitted deployment boundary after diagnosis.
+
+The step indexed reference also retains temporal structure. Membership in the parent’s success enriched cluster is determined at the routing checkpoint, and the mean projected trajectory of that group supplies the references at the supervised steps. The child thus receives a sequence of scalar targets expressed in one fixed parent basis. The alignment window selects the recurrent updates that receive this signal. Freezing the reference keeps its meaning stable throughout the child’s optimization.
+
+#### Each junction owns its coordinate system.
+
+Parameter inheritance connects the child’s initial representation to the coordinates in which its parent reference was measured. Subsequent fine tuning adapts the child’s recurrent transformation to its selected data. When that child is diagnosed, its own states define a new mean, principal directions, centers, and success reference. Each junction therefore uses a local geometric interface with its own fitted artifacts.
+
+This locality aligns the training population with the deployment decision. Let 𝒟1\mathcal{D}_{1} be the initial training set. The successor populations satisfy
+
+𝒟k+1={(x,y)∈𝒟k:rk​(x)=1}.\mathcal{D}_{k+1}=\{(x,y)\in\mathcal{D}_{k}:r_{k}(x)=1\}. (15)
+
+Each selected population is defined by the parent’s representation, so it retains the examples occupying the same geometric region, including their varying correctness outcomes. Specialization learns a solution rule for that region. At inference, the same geometric predicate selects the instances that call on the specialist. Repeating this construction produces progressively targeted experts with individually calibrated routing boundaries.
+
+#### Accuracy gains combine rescue with preservation.
+
+The contribution of a specialist can be expressed exactly in terms of the predictions available at a junction. Let Cp∈{0,1}C_{p}\in\{0,1\} indicate correctness of the parent’s completed prediction, Cs∈{0,1}C_{s}\in\{0,1\} correctness of the successor policy’s prediction, and r∈{0,1}r\in\{0,1\} the forwarding decision. The cascade correctness is (1−r)​Cp+r​Cs(1-r)C_{p}+rC_{s}, so its accuracy relative to returning the parent’s answer on every instance is
+
+Δ​A\displaystyle\Delta A =Pr⁡(r=1,Cp=0,Cs=1)\displaystyle=\Pr(r=1,C_{p}=0,C_{s}=1) (16) −Pr⁡(r=1,Cp=1,Cs=0).\displaystyle-\Pr(r=1,C_{p}=1,C_{s}=0).
+
+The first term counts rescued parent errors. The second counts changed answers that were previously correct. Their difference is the net contribution of the junction. Retaining the parent’s prediction outside the forwarded region makes preservation an explicit part of the routing architecture.
+
+For a nonempty forwarded population, write α=Pr⁡(r=1)\alpha=\Pr(r=1), q=Pr⁡(Cp=0∣r=1)q=\Pr(C_{p}=0\mid r=1), ρ=Pr⁡(Cs=1∣Cp=0,r=1)\rho=\Pr(C_{s}=1\mid C_{p}=0,r=1), and γ=Pr⁡(Cs=0∣Cp=1,r=1)\gamma=\Pr(C_{s}=0\mid C_{p}=1,r=1). Then
+
+Δ​A=α⁡[q​ρ−(1−q)​γ].\Delta A=\alpha\big[q\rho-(1-q)\gamma\big]. (17)
+
+The factors have direct interpretations. The quantity qq measures failure enrichment at the parent’s completed budget, ρ\rho measures specialist recovery, γ\gamma measures regression, and α\alpha sets the forwarding fraction. Recovery measures specialist performance on parent errors, while system accuracy combines rescue and preservation under the router.
+
+The identity extends to the complete chain. Let LL be the expert returning the final answer and CkC_{k} the correctness of expert kk’s completed prediction under the cascade’s fixed state initialization convention. At a forwarded stage, CkC_{k} denotes the prediction produced by expert kk under full completion. For every instance,
+
+CL=C1+∑k=1K−1𝟏{L>k}(Ck+1−Ck).C_{L}=C_{1}+\sum_{k=1}^{K-1}\mathbf{1}\{L>k\}(C_{k+1}-C_{k}). (18)
+
+Taking expectations decomposes system accuracy into the base accuracy and the net contributions of successive junctions. Coverage measures which instances have a correct candidate among the experts, while routing determines which candidate becomes the system’s answer. Frozen expert router comparisons isolate this selection function.
+
+#### Routing determines the computation break even point.
+
+Under full budget completion, the 16/32/6416/32/64 budgets and 12/2412/24 nonterminal routing checkpoints yield path lengths of 1616, 4444, and 100100 recurrent steps. Let pk=Pr⁡(L=k)p_{k}=\Pr(L=k) be the output fractions. The expected count is therefore
+
+𝔼⁡[S]=16​p1+44​p2+100​p3.\mathbb{E}[S]=16p_{1}+44p_{2}+100p_{3}. (19)
+
+An equivalent form uses stage reach probabilities a=Pr⁡(L≥2)a=\Pr(L\geq 2) and b=Pr⁡(L=3)b=\Pr(L=3):
+
+𝔼⁡[S]=16+28​a+56​b,0≤b≤a≤1.\mathbb{E}[S]=16+28a+56b,\qquad 0\leq b\leq a\leq 1. (20)
+
+The coefficients quantify the extra computation associated with each deeper path relative to the preceding stopping option. Against a flat 64-step evaluation, the cascade uses fewer expected recurrent steps precisely when
+
+28​a+56​b<48.28a+56b<48. (21)
+
+This condition turns early completion into a measurable resource advantage. The deepest path receives the largest total computation, while the population level cost depends on how many instances require that path. Combining Eq. ([17](https://arxiv.org/html/2612.04990v1#S3.E17 "In Accuracy gains combine rescue with preservation. ‣ III-F Mechanistic Analysis: From Geometry to Useful Computation ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")) with Eq. ([20](https://arxiv.org/html/2612.04990v1#S3.E20 "In Routing determines the computation break even point. ‣ III-F Mechanistic Analysis: From Geometry to Useful Computation ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")) shows the operating principle: route computation toward regions where specialist rescue contributes the most while preserving accurate low budget predictions elsewhere. Hardware results add batch utilization, projection, and data movement to the recurrent counts.
+
+## IV Experiments
+
+We evaluate whole answer exact match accuracy, capacity scaling, component ablations, frozen expert routing, and training and inference resources. Cluster count sweeps and fixed checkpoint test subsampling further characterize the geometric partition and evaluation stability.
+
+#### Benchmarks and evaluation.
+
+The five benchmarks are Sudoku Extreme (302,942 test instances), N-Queens (25,760), Nonogram (1,000), Maze Hard (1,000), and Graph Coloring (2,000), spanning grid completion, placement constraints, clue based reconstruction, pathfinding, and graph labeling. All models are trained per task and evaluated by exact match (EM), which requires the complete predicted output to equal the target solution. Dataset construction and symmetry augmentations are detailed in Appendix [A-A](https://arxiv.org/html/2612.04990v1#A1.SS1 "A-A Dataset Construction ‣ Appendix A Experimental Setup ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning").
+
+#### Models and training.
+
+The primary standalone baselines are independently trained TRM models with maximum ACT budgets T∈{16,32,64}T\in\{16,32,64\} (TRM-16, TRM-32, and TRM-64). EvoReasoner constructs up to three experts with budgets 16/32/6416/32/64, child fine tuning learning rate 10−510^{-5}, and PC1 alignment weight λ=0.1\lambda=0.1. Architecture, optimizer, batch size, and diagnostic schedules are specified in Appendix [A](https://arxiv.org/html/2612.04990v1#A1 "Appendix A Experimental Setup ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). Whereas TRM-16 is trained for its full baseline schedule, the cascade freezes E1E_{1} when the training time diagnosis triggers branching.
+
+### IV-A System Accuracy on Five Structured Tasks
+
+Table [II](https://arxiv.org/html/2612.04990v1#S4.T2 "TABLE II ‣ IV-A System Accuracy on Five Structured Tasks ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") compares one, two, and three expert cascades against the standalone TRM baselines. Three expert EvoReasoner achieves the highest exact match accuracy on every benchmark, reaching 95.78% on Sudoku Extreme (+9.45 percentage points over standalone TRM-64) and improving over standalone TRM-64 by 0.90 to 4.70 points across the remaining four tasks. On Sudoku and Graph Coloring, diagnostic early freezing leaves the single expert checkpoint below full schedule TRM-16, yet adding the first specialist already lifts the two expert cascade above TRM-64 on all five benchmarks. The following subsections examine how recursive depth, parameter organization, subset fine tuning, and routing produce these gains.
+
+TABLE II: Exact match accuracy (%) on five structured reasoning benchmarks.
+
+Method Sudoku N-Queens Nonogram Maze Hard Graph Coloring TRM-16 80.2080.20 45.3345.33 69.5069.50 80.7080.70 83.2083.20 TRM-32 82.3182.31 45.3545.35 70.4070.40 82.0082.00 82.4082.40 TRM-64 86.3386.33 46.3046.30 70.5070.50 82.1082.10 83.2083.20 EvoReasoner (1 expert) 76.8676.86 45.3345.33 69.5069.50 80.7080.70 80.1080.10 EvoReasoner (2 experts) 92.1492.14 48.1448.14 74.0074.00 82.9082.90 85.1085.10 EvoReasoner (3 experts) 95.78 48.28 75.10 83.00 87.90
+
+### IV-B Accuracy Gains and Expert Count Scaling
+
+The strongest system level result is the joint improvement in accuracy and recurrent computation. Figure [5](https://arxiv.org/html/2612.04990v1#S4.F5 "Fig. 5 ‣ Breadth across constraint families. ‣ IV-B Accuracy Gains and Expert Count Scaling ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") places each cascade operating point, at its mean executed recurrent steps (Table [S5](https://arxiv.org/html/2612.04990v1#A5.T5 "TABLE S5 ‣ Appendix E Additional Ablations and Resource Details ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")), beside the fixed budget TRMs from Table [II](https://arxiv.org/html/2612.04990v1#S4.T2 "TABLE II ‣ IV-A System Accuracy on Five Structured Tasks ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). On Sudoku, the three expert cascade removes (Acascade−A64)/(100−A64)=69.13%(A_{\mathrm{cascade}}-A_{64})/(100-A_{64})=69.13\% of TRM-64’s errors and uses 1−S¯/64=55.06%1-\bar{S}/64=55.06\% fewer recurrent steps, where S¯\bar{S} is its mean executed step count.
+
+#### Sudoku: substantial recovery at selective depth.
+
+The three expert system improves exact match from 86.33% for TRM-64 to 95.78%, reducing the error rate from 13.67% to 4.22%. Its 28.76 step average places the operating point below the nominal budgets of TRM-32 and TRM-64. Later experts contribute specialized solutions while early paths keep average recurrent work low. The result combines complete answer accuracy with lower recurrent work.
+
+#### Expert count selects an operating point.
+
+Two experts already reach 92.14% on Sudoku at 23.13 average steps. The third expert adds 3.64 points for 5.63 additional average steps. The corresponding increments are 0.14 points and 14.20 steps on N-Queens, 1.10 and 8.40 on Nonogram, 0.10 and 6.83 on Maze Hard, and 2.80 and 20.75 on Graph Coloring. The two expert configuration provides a lower computation operating point, while the third specialist adds coverage of further instances. The two expert configuration already exceeds TRM-64 on every benchmark in the main table.
+
+#### Breadth across constraint families.
+
+Nonogram gains 4.60 points over TRM-64 and Graph Coloring gains 4.70 points, extending the result from grid completion to clue based reconstruction and graph labeling. Maze Hard reaches 83.00% with 27.13 average steps. N-Queens reaches 48.28%, with most of the expert count improvement present in the two expert configuration.
+
+Fig. 5: Accuracy and recurrent computation across the five reported benchmarks. Blue markers show fixed budget TRMs; red open squares, open circles, and filled diamonds show EvoReasoner with one, two, and three experts. A single expert runs its full 16 step budget; the cascade points use the mean step counts reported in Appendix [E](https://arxiv.org/html/2612.04990v1#A5 "Appendix E Additional Ablations and Resource Details ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). On N-Queens, Nonogram, and Maze Hard, the single expert’s accuracy equals that of TRM-16. Lines connect operating points within a model family. The plot shows the accuracy and computation choices provided by expert count.
+
+### IV-C Recursive Budget and Parameter Capacity Controls
+
+Specialization determines how additional parameters are organized and called. Table [III](https://arxiv.org/html/2612.04990v1#S4.T3 "TABLE III ‣ IV-C Recursive Budget and Parameter Capacity Controls ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") compares the cascade with a compact TRM at larger recurrent budgets and a larger TRM with six L stack layers. The larger model uses the base expert’s other architecture settings and training data budget, giving it approximately the same parameter capacity as three compact experts.
+
+On the full 302,942-instance Sudoku Extreme test set, the cascade achieves 95.78% EM at 28.76 average ACT steps. The single model sweeps vary inference depth for each trained checkpoint. The larger model is trained from initialization with the base expert’s training data budget.
+
+TABLE III: Recursive budget and parameter capacity controls on Sudoku Extreme. Parameter multipliers refer to the compact backbone, and the cascade stores three experts. Exact match is in %.
+
+System Parameters Mean ACT steps Exact match EvoReasoner (PCA cascade) 3×3\times 28.76 95.78 Compact TRM (T=29T=29) 1×1\times 2929 82.3582.35 Compact TRM (T=64T=64) 1×1\times 6464 86.8186.81 Larger TRM (T=29T=29) 3×3\times 2929 54.1654.16 Larger TRM (T=64T=64) 3×3\times 6464 55.7855.78
+
+#### Selective expertise at a comparable recurrent budget.
+
+At 29 recurrent steps, the compact TRM reaches 82.35%, while the cascade reaches 95.78% at 28.76 average steps, a 13.43 point difference. Raising the compact model’s budget to 64 steps yields 86.81%, placing the cascade 8.97 points above that operating point with 55.06% fewer average recurrent updates. The cascade gains this accuracy by directing instances to trained functions adapted to their selected populations.
+
+#### Organizing a comparable parameter capacity.
+
+The larger single TRM reaches 54.16% at 29 steps and 55.78% at 64 steps. In this evaluation, distributing capacity across specialized compact experts produces the strongest complete answer accuracy. The three expert construction combines inherited initialization, selected successor training populations, and geometric invocation.
+
+The table reports recurrent updates and parameter multipliers. Hardware measurements in Section [IV-H](https://arxiv.org/html/2612.04990v1#S4.SS8 "IV-H Training and Inference Resources ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") report execution time and memory.
+
+Fig. 6: Recurrent budget sweeps for compact and larger single TRMs, together with the three expert cascade at its mean executed steps (Tables [II](https://arxiv.org/html/2612.04990v1#S4.T2 "TABLE II ‣ IV-A System Accuracy on Five Structured Tasks ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") and [S5](https://arxiv.org/html/2612.04990v1#A5.T5 "TABLE S5 ‣ Appendix E Additional Ablations and Resource Details ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")). The larger TRM uses three times the L stack depth and the base expert’s training data budget. Horizontal axes show ACT steps; each architecture has its own per step cost. Panels cover Sudoku Extreme, N-Queens, and Nonogram.
+
+Figure [6](https://arxiv.org/html/2612.04990v1#S4.F6 "Fig. 6 ‣ Organizing a comparable parameter capacity. ‣ IV-C Recursive Budget and Parameter Capacity Controls ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") extends the comparison to N-Queens and Nonogram. The cascade operating points are 95.78% at 28.76 steps on Sudoku, 48.28% at 41.42 on N-Queens, and 75.10% at 38.51 on Nonogram. On all three tasks, the cascade lies above both single model sweep curves. Additional recurrent steps raise the compact TRM’s accuracy with diminishing returns, while the larger TRM remains nearly flat.
+
+### IV-D Component Ablations: Specialize, Route, and Retain
+
+Table [IV](https://arxiv.org/html/2612.04990v1#S4.T4 "TABLE IV ‣ IV-D Component Ablations: Specialize, Route, and Retain ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") isolates three effects: successor parameter adaptation, geometric assignment, and conditional composition. Together with expert count scaling, these controls measure what is learned, which expert is invoked, and how the system combines their predictions.
+
+TABLE IV: Component ablations on the full test sets (EM, %). A standalone specialist is evaluated on the full distribution.
+
+Configuration Sudoku N-Queens Nonogram Maze Hard Graph Coloring Inherited weights 89.2289.22 45.3845.38 71.2071.20 80.8080.80 81.8081.80 Random routing 85.4185.41 43.6543.65 70.3070.30 79.9079.90 83.3583.35 Standalone specialist 86.2386.23 43.9343.93 69.8069.80 71.9071.90 82.1082.10 Full three expert cascade 95.78 48.28 75.10 83.00 87.90
+
+#### Specialist learning adds useful capacity.
+
+Fine tuning contributes 6.56 points on Sudoku relative to inherited weights. The corresponding differences are 2.90, 3.90, 2.20, and 6.10 points on the other four tasks. Later stages benefit from adapted parameters in addition to their larger recurrent budgets.
+
+#### Geometry makes specialist capacity accessible.
+
+PCA routing improves over random routing by 10.37 points on Sudoku, 4.63 on N-Queens, 4.80 on Nonogram, 3.10 on Maze Hard, and 4.55 on Graph Coloring. The Sudoku difference is especially pronounced: expert availability translates into higher system accuracy when assignment uses the latent state.
+
+#### Conditional use preserves complementary predictions.
+
+The full cascade exceeds the standalone specialist by 9.55, 4.35, 5.30, 11.10, and 5.80 points across the five tasks. An earlier expert retains its established region while a successor handles the selected population. Maze Hard provides a clear example: conditional composition reaches 83.00%, compared with 71.90% for the standalone specialist. The gain comes from combining the coverage of the experts under routing.
+
+Fig. 7: Full cascade accuracy gains over each component control, in percentage points. Values are direct differences from Table [IV](https://arxiv.org/html/2612.04990v1#S4.T4 "TABLE IV ‣ IV-D Component Ablations: Specialize, Route, and Retain ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). The three controls isolate specialist adaptation, instance assignment, and conditional composition.
+
+#### PC1 alignment at its point of application.
+
+Conditional evaluation of PC1 alignment reports rescue rates of 4.98% on Sudoku, 3.52% on N-Queens, 3.40% on Nonogram, 2.68% on Maze Hard, and 3.41% on Graph Coloring (Table [S4](https://arxiv.org/html/2612.04990v1#A5.T4 "TABLE S4 ‣ Appendix E Additional Ablations and Resource Details ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")). The rates use the evaluated subset on which the mechanism is invoked as their denominator, while Table [IV](https://arxiv.org/html/2612.04990v1#S4.T4 "TABLE IV ‣ IV-D Component Ablations: Specialize, Route, and Retain ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") reports full test exact match. The auxiliary objective is therefore measured on the population it targets.
+
+### IV-E Binary Geometry and Net Error Reduction
+
+Binary clustering aligns the representation analysis with the keep or forward interface. Figure [4](https://arxiv.org/html/2612.04990v1#S3.F4 "Fig. 4 ‣ Why binary clustering? ‣ III-B Label Guided Diagnosis During Training ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") evaluates this choice over eight cluster counts. The binary setting has the largest silhouette score on all five displayed task samples: 0.949 on Sudoku, 0.684 on N-Queens, 0.700 on Nonogram, 0.727 on Maze, and 0.593 on Graph Coloring. These scores summarize cohesion within clusters and separation between clusters. The maximum at two clusters identifies the partition used by the cascade.
+
+#### Net error reduction from added experts.
+
+Adding experts also removes errors made by the base expert. Let AkA_{k} denote the exact match accuracy (%) of the kk expert cascade in Table [II](https://arxiv.org/html/2612.04990v1#S4.T2 "TABLE II ‣ IV-A System Accuracy on Five Structured Tasks ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). We define net error reduction relative to the base expert as
+
+Rk=100​Ak−A1100−A1,k∈{2,3}.R_{k}=100\,\frac{A_{k}-A_{1}}{100-A_{1}},\qquad k\in\{2,3\}. (22)
+
+This quantity expresses the net decrease in final errors as a percentage of the base expert’s error rate, combining corrected answers and newly introduced errors.
+
+On Sudoku, two experts reduce the base error rate by 66.03%, and three experts increase this reduction to 81.76%. The three expert reductions are 5.40% on N-Queens, 18.36% on Nonogram, 11.92% on Maze Hard, and 39.20% on Graph Coloring. The third expert improves every task, adding 15.73 percentage points of net error reduction on Sudoku and 14.07 on Graph Coloring. The diagnostic separation statistics in Appendix [F](https://arxiv.org/html/2612.04990v1#A6 "Appendix F Correctness Alignment of Diagnostic Partitions and Net Error Reduction ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") characterize the representation geometry used to select specialist training populations.
+
+### IV-F Sensitivity to Evaluation Subset Selection
+
+The test subset experiment holds the model checkpoints fixed and evaluates five random 80% subsets, using the same subset for both systems at each seed. N-Queens uses 20,608 instances per subset and Maze Hard uses 800. The five gains are positive for both tasks (Appendix [D](https://arxiv.org/html/2612.04990v1#A4 "Appendix D Test Subset Sampling Seeds ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")). On N-Queens, the mean gain is 1.99 points with sample standard deviation 0.03; the range is 1.95–2.04. Maze Hard gives a mean gain of 0.90 points, standard deviation 0.10, and range 0.75–1.00.
+
+Across these subsets, the gain remains positive for both systems. The result is consistent with the full test comparison and the component controls.
+
+### IV-G Router Comparisons on Frozen Experts
+
+Table [V](https://arxiv.org/html/2612.04990v1#S4.T5 "TABLE V ‣ IV-G Router Comparisons on Frozen Experts ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") fixes the expert checkpoints, ACT budgets, and cached activations while varying the routing signal. Random assignment is evaluated as a component control in Table [IV](https://arxiv.org/html/2612.04990v1#S4.T4 "TABLE IV ‣ IV-D Component Ablations: Specialize, Route, and Retain ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning").
+
+TABLE V: Routing accuracy (EM, %). PCA routing repeats the three expert cascade in Table [II](https://arxiv.org/html/2612.04990v1#S4.T2 "TABLE II ‣ IV-A System Accuracy on Five Structured Tasks ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). Each remaining router reports the best EM over 21 thresholds, and linear probe values average five fitting seeds. The oracle selects a correct candidate whenever one is available among the fixed expert outputs. This comparison does not include Maze Hard.
+
+Router Sudoku N-Queens Nonogram Graph Coloring PCA routing 95.7895.78 48.2848.28 75.1075.10 87.9087.90 ACT halting confidence 93.793.7 45.945.9 70.170.1 88.388.3 Output margin 90.390.3 44.944.9 69.869.8 86.986.9 Output entropy 91.791.7 44.744.7 69.669.6 87.287.2 Linear probe 95.595.5 48.048.0 71.471.4 90.490.4 Oracle 96.496.4 55.555.5 76.376.3 96.996.9
+
+ACT confidence reuses the trained halting head. Margin and entropy summarize output uncertainty, while the linear probe predicts correctness from the same CLS representation used by PCA. The PCA router applies the geometric decision rule learned during diagnosis (Section [III-B](https://arxiv.org/html/2612.04990v1#S3.SS2 "III-B Label Guided Diagnosis During Training ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning")).
+
+PCA routing uses the three expert accuracies in Table [II](https://arxiv.org/html/2612.04990v1#S4.T2 "TABLE II ‣ IV-A System Accuracy on Five Structured Tasks ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). Its differences from ACT confidence are 2.08, 2.38, 5.00, and −0.40-0.40 points on Sudoku, N-Queens, Nonogram, and Graph Coloring. Its differences from output margin are 5.48, 3.38, 5.30, and 1.00 points, and its differences from the linear probe are +0.28+0.28, +0.28+0.28, +3.70+3.70, and −2.50-2.50 points.
+
+The sweep reports the best EM over 21 thresholds. With expert outputs fixed, the results compare how effectively each signal selects among available predictions. The oracle selects a correct candidate whenever one is available and reports the corresponding coverage.
+
+### IV-H Training and Inference Resources
+
+Table [VI](https://arxiv.org/html/2612.04990v1#S4.T6 "TABLE VI ‣ IV-H Training and Inference Resources ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") summarizes training cost in GPU hours on a two RTX 5090 (BF16) reference configuration. On Sudoku, EvoReasoner is timed directly on an independent cascade run reconstructed with seed 0 (35,000, 10,000, and 6,998 optimizer updates across E1E_{1}, E2E_{2}, and E3E_{3}, totaling 10.53 GPU hours), separate from the main accuracy checkpoints whose step counts appear in Appendix [E-A](https://arxiv.org/html/2612.04990v1#A5.SS1 "E-A Training Step Accounting ‣ Appendix E Additional Ablations and Resource Details ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning"). Sudoku TRM entries reflect calibrated Sudoku reference estimates, and the entries for N-Queens, Nonogram, Maze Hard, and Graph Coloring are hardware equivalent projections scaled from the Sudoku calibration using relative TRM-16 arithmetic workloads, nominal baseline schedules, and the recorded per expert update counts in Table [S6](https://arxiv.org/html/2612.04990v1#A5.T6 "TABLE S6 ‣ E-A Training Step Accounting ‣ Appendix E Additional Ablations and Resource Details ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning").
+
+TABLE VI: Measured and projected training cost in GPU hours normalized to two RTX 5090 GPUs with BF16 (global batch size 768, or 720 for Maze Hard). Sudoku EvoReasoner (10.53) is measured directly on an independent seed 0 cascade run; Sudoku TRM entries are calibrated reference estimates, and the remaining four tasks are cross task projections from workload and step ratios.
+
+Task TRM-16 TRM-32 TRM-64 EvoReasoner Sudoku 11.3911.39 11.4911.49 11.7011.70 10.5310.53 N-Queens 28.128.1 28.328.3 28.928.9 19.819.8 Nonogram 22.522.5 22.722.7 23.123.1 32.432.4 Maze Hard 69.469.4 70.170.1 71.371.3 27.627.6 Graph Coloring 24.224.2 24.424.4 24.924.9 43.543.5
+
+The measured Sudoku cascade timing covers optimization, data loading, training sample monitoring, checkpointing, diagnostic forward passes, PCA fitting, full dataset routing, and subset construction, and supplies the per update cascade overhead factor used in the cross task projections.
+
+TABLE VII: Inference time and peak GPU memory for the cascade on an RTX 5090 with batch size 256 and all three experts resident. Amortized time is batch time divided by batch size (ms/sample).
+
+Amortized time (ms/sample) Peak memory (MiB) Task Flat TRM-64 Batch early exit EvoReasoner TRM EvoReasoner Sudoku 23.623.6 23.823.8 12.412.4 767767 808808 N-Queens 24.724.7 24.724.7 17.517.5 819819 859859 Nonogram 57.357.3 57.357.3 36.036.0 1,3061,306 1,3531,353
+
+Table [VII](https://arxiv.org/html/2612.04990v1#S4.T7 "TABLE VII ‣ IV-H Training and Inference Resources ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") reports amortized inference time and peak memory for three tasks. In the single model early exit baseline, every batch contains at least one sample that reaches the cap, so the baseline executes all 64 steps and has similar timing to flat TRM-64. Completed instances remain in the batch until it finishes. The cascade reaches speedups of 1.90×1.90\times on Sudoku, 1.41×1.41\times on N-Queens, and 1.59×1.59\times on Nonogram relative to flat TRM-64. Keeping all experts resident adds 41, 40, and 47 MiB of peak memory, respectively.
+
+#### Executed recurrent steps.
+
+Each forwarded instance pays for the nonterminal experts it visits as well as the expert that produces its output. For full execution of the retained expert’s budget, let pkp_{k} be the fraction returning from expert kk, with ∑kpk=1\sum_{k}p_{k}=1. Then
+
+𝔼⁡[S]=∑k=1Kpk​(Tk+∑j<ksj).\mathbb{E}[S]=\sum_{k=1}^{K}p_{k}\left(T_{k}+\sum_{j<k}s_{j}\right). (23)
+
+For budgets 16/32/6416/32/64 and routing at three quarters of each nonterminal budget, the path lengths are 1616, 4444, and 100100. Early ACT exits are counted using the actual executed steps. Device transfers and batch utilization also contribute to wall clock time.
+
+#### Parameters and storage.
+
+The Sudoku configuration has approximately 5.0M parameters per base model and 15.1M across three experts. The attention based Maze configuration has 6.8M and 20.5M, respectively. All expert weights are retained, while each instance executes the path selected by routing. For the Sudoku configuration, approximately 60 MB of FP32 weights are stored, versus 20 MB for one expert. Router storage includes a mean vector, two principal directions, two two dimensional centers, and orientation metadata per junction. Peak memory in Table [VII](https://arxiv.org/html/2612.04990v1#S4.T7 "TABLE VII ‣ IV-H Training and Inference Resources ‣ IV Experiments ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") is measured with all three experts resident on the GPU.
+
+## V Discussion
+
+#### Geometry as an interface for adaptive learning.
+
+EvoReasoner makes the same recurrent representation useful at three points in the reasoning system. It selects the examples that shape a successor, provides an oriented reference for successor optimization, and identifies the inputs that invoke the specialist. This shared interface connects hard example learning [[Liu et al., 2021](https://arxiv.org/html/2612.04990v1#bib.bib28)] with representation guided training [[Romero et al., 2015](https://arxiv.org/html/2612.04990v1#bib.bib35)] and conditional computation. The CLS feature is learned through task and halting supervision; its fitted geometry turns that existing instance summary into a concrete construction and invocation rule.
+
+#### Complementary expertise is the system level resource.
+
+The value of a successor is the set of useful predictions it adds for the selected population. The standalone specialist control and the random routing control make the two sides of this design visible. Specialization creates differentiated expertise; routing combines that expertise with the predictions retained by earlier experts. The rescue–regression decomposition in Section [III-F](https://arxiv.org/html/2612.04990v1#S3.SS6 "III-F Mechanistic Analysis: From Geometry to Useful Computation ‣ III Geometry Guided Expert Specialization ‣ EvoReasoner: Geometry Guided Expert Specialization for Recursive Reasoning") expresses this relationship at the instance level. Together, these analyses measure expert coverage and routing quality.
+
+#### Selecting an accuracy and computation operating point.
+
+The two and three expert configurations provide explicit choices in recurrent work and coverage. Across the reported results, the two expert configuration already improves over TRM-64 on all five tasks, and the third expert adds further correct solutions. The path cost analysis includes the computation spent at every visited stage. Together with the measured latency and storage, it lets a deployment choose an expert count based on its accuracy target, inference budget, and memory allocation. Additional model capacity is thereby deployed selectively at the instance level.
+
+#### Evaluation scope.
+
+Our experiments study task trained TRM architectures across five structured reasoning benchmarks under whole answer exact match evaluation. The comparisons separate standalone fixed budget baselines, single model inference depth sweeps, full test component controls, subset conditioned alignment rescue, frozen expert router selection, and measured or projected resource costs. Throughout construction, training correctness labels assign cluster roles and orient the PCA reference, while test time routing uses only frozen training statistics.
+
+## VI Conclusion
+
+EvoReasoner turns recurrent CLS state geometry into a shared operational interface for specialist learning and instance level computation. An intermediate PCA and K means partition selects failure enriched training subsets, a one sided PC1 objective guides successor adaptation relative to parent success states, and frozen geometric centroids route new instances across experts with expanding recurrent budgets. On Sudoku Extreme, the three expert cascade reaches 95.78% exact match at 28.76 mean executed recurrent steps, outperforming standalone TRM-64 by 9.45 percentage points while using 55.06% fewer steps than a flat 64 step execution. Consistent accuracy improvements and component controls across five structured benchmarks show that coupling selective parameter specialization with geometric routing converts compact recursive models into effective conditional solvers.
+
+## Acknowledgement
+
+This work was supported by the National Key R&D Program of China (Project No. 2025YFA1016700), the Beijing Major Science and Technology Project (Contract No. Z251100008125055), the Beijing Academy of Artificial Intelligence (BAAI), and the National Natural Science Foundation of China (Grant No. 62576011).
+
+## References
+
+[content truncated]

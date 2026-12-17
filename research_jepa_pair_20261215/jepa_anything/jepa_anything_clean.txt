@@ -1,0 +1,4348 @@
+JEPA-Anything: Learning Predictive Models across Different Worlds
+Skip to main content
+Title:
+Content selection saved. Describe the issue below:
+Description:
+License: arXiv.org perpetual non-exclusive license
+arXiv:2609.20800v1 [cs.CL] 17 Sep 2026
+\legend
+* Corresponding authors. Organizations and contact details are listed
+in Appendix
+C
+.
+\checkdata
+[Main Contact]wuyc@phai-labs.com;
+yin@phai-labs.com; yang@phai-labs.com
+JEPA-Anything: Learning Predictive Models across Different Worlds
+Taoyong Cui
+\aff
+1,2
+Zhongyao Wang
+\aff
+3
+Xinyue Xu
+\aff
+2
+Weiyang Liu
+\aff
+2
+Zhaochen Yu
+\aff
+1
+Yuying Zhang
+\aff
+4
+Qiang Gao
+\aff
+3
+Mengyue Yang
+\aff
+5
+Wanli Ouyang
+\aff
+2
+Pheng Ann Heng
+\aff
+2,*
+Yingcheng Wu
+\aff
+1,6*
+Zhenfei Yin
+\aff
+1,7*
+Ling Yang
+\aff
+1,8*
+Code: JEPA-Anything
+|
+Models: Jepa-Anything
+Abstract
+World modeling enables intelligence to anticipate consequences, guide interventions, and learn from interaction. Yet predictive models remain domain-specific:
+can a common learning principle support world modeling across radically different systems?
+We introduce
+JEPA
+-Anything
+, a domain-agnostic framework based on
+orthogonal predictive factorization
+(OPF). Extending joint-embedding predictive architectures, OPF decomposes latent targets into complementary factors, learns them through dedicated pathways, and recombines them within a shared predictive design. We evaluate
+JEPA
+-Anything across
+seven domains
+: vision, biology, clinical trajectories, control, molecular dynamics, physical fields, and weather. Experiments span representation learning, intervention prediction, out-of-distribution generalization, and long-horizon dynamics, including
+10 matched dynamics tasks
+, forecasting of
+over 1,000 clinical events
+, and
+100-step molecular rollouts across four systems
+. Against matched JEPA baselines,
+JEPA
+-Anything improves reported metrics on all 10 dynamics tasks and reduces single-intervention prediction error on Interventional Pong by
+34.8%
+. It achieves the lowest one-step and 100-step molecular errors among compared methods in all four systems. Beyond prediction, a factor-nominated biological intervention receives experimental support in cell co-cultures, patient-derived organoids, tumor fragments, and mice; latent orbital modes recover the Keplerian scaling exponent with a fitted slope of
+−
+1.4991
+-1.4991
+. These results support a common factorized predictive principle across heterogeneous worlds, connecting world modeling with intervention and experimentally grounded scientific discovery.
+Figure 1:
+Overview of
+JEPA
+-Anything.
+Upper section:
+Diverse domains share the same predictive problem: inferring
+unobserved, intervened, or future states from context.
+Standard JEPA mixes multiple predictive modes in a monolithic
+target embedding. In contrast,
+JEPA
+-Anything uses orthogonal predictive
+factorization (OPF) to allocate predictive capacity across
+complementary, orthogonal factors, each with a dedicated predictor,
+and synthesize a complete latent world state.
+The shared factorized core supports representation reuse,
+out-of-distribution and intervention prediction, long-horizon
+dynamics, and factor-level scientific analysis.
+Lower section:
+Three evaluation groups illustrate these capabilities.
+Group I (terminal readout) examines controlled visual binding
+and single-cell state representations.
+Group II (latent world dynamics) evaluates intervention-conditioned
+prediction and factor intervention in locomotion.
+Group III (scientific analysis) investigates wet-lab intervention
+nomination and the recovery of an orbital scaling law.
+Within each group, experiments A and B are arranged from left
+to right.
+1
+Introduction
+World models learn internal states that allow an agent or scientific model to
+anticipate unobserved consequences of an observed situation. Early latent world
+models compressed observations and learned recurrent dynamics for control
+Ha and Schmidhuber (2018)
+; more recent systems have shown that learned latent
+dynamics can support planning across diverse control domains
+Hafner et al. (2025)
+. Across these formulations, the central object is
+a predictive state that retains the information needed to anticipate how the
+modeled system can change.
+This perspective extends beyond action-conditioned control. A predictive state
+may summarize a physical configuration, a patient history, a molecular
+trajectory, a partially observed scene, or a cellular profile. The requested
+target may be a future state, a hidden spatial region, another view, or a more
+complete observation of the same system. We therefore use
+latent world
+model
+in a broad but operational sense: a model that constructs a latent state
+from context and uses it to predict another state of the same underlying world.
+A meaningful context–target relation links the observed context to another
+state of the same system, and the learned state supports reuse across target
+queries, task-specific readouts, or repeated state transitions.
+Within this shared interface, each system retains its own predictive structure.
+A visual state may combine location, object, and
+transformation; a biological state may combine cell identity and response; a
+physical state may combine entities, scales, and dynamical modes. The number,
+scale, and difficulty of these predictable components vary across domains, and
+different downstream tasks may reuse different mixtures of them. Some targets
+are relatively focused, such as a local masked region or the short-term effect
+of a single intervention. Others, such as an unseen combination of
+interventions, a future patient state supporting many event risks, or a full
+weather field or molecular configuration, involve multiple entities, variables,
+and scales with unequal predictability.
+Joint-embedding predictive architectures (JEPAs) provide a natural mechanism
+for learning such states
+Assran et al. (2023)
+;
+Bardes et al. (2024)
+. A context encoder summarizes what is observed, a
+target encoder defines the state to be predicted, and a predictor maps between
+the two in representation space. Latent prediction allows the model to focus on
+shared, predictable structure while abstracting away noise, local texture, and
+other raw-space details that may be irrelevant to downstream use. Reconstruction
+can overemphasize high-variance directions that are weakly aligned with
+perceptual usefulness
+Balestriero and LeCun (2024)
+, whereas the learned
+target encoder determines the abstraction level of a JEPA target. This view also
+connects latent prediction to energy-based learning
+LeCun et al. (2006)
+, learned similarity metrics
+Chopra et al. (2005)
+;
+Hadsell et al. (2006)
+, masked image prediction
+Assran et al. (2023)
+, and video representation learning
+Bardes et al. (2024)
+.
+JEPA supplies the common latent-prediction mechanism, but the usual formulation
+still represents the requested world state through one target embedding and one
+prediction pathway. When local and global structure, multiple entities, or
+changes at different scales share this monolithic target, easily predicted or
+high-variance structure may dominate optimization, several latent directions
+may serve similar roles, and weaker predictive structure may receive
+conflicting gradients. This makes latent world-state design a predictive
+capacity-allocation problem: the shared interface should remain fixed while the
+state can be organized into multiple complementary components.
+Can one latent world-model interface organize the differently structured
+predictive states of many context–target systems through multiple factors?
+We answer this question with
+JEPA
+-Anything, a latent world-modeling framework based on
+orthogonal predictive factorization
+. A collection of learned basis
+matrices analyzes each target state into multiple components, and a dedicated
+branch predicts each component from the shared context representation.
+Within-factor and cross-factor orthogonality objectives allocate different
+directions of the target space to different branches. Factor-activity
+regularization maintains variation in projected targets, while an online
+variance term discourages collapse of the trainable encoder. The predicted
+components can be synthesized into a complete latent state for decoding,
+planning, or autoregressive rollout. Factor identities emerge from
+predictability, and the factors jointly shape the complete online state.
+Ordinary downstream tasks read from that encoder state,
+whereas operational transitions and factor-level analyses retain and combine
+the explicit factor coordinates. The number and width of factor blocks can be
+configured to the predictive complexity of an instantiation under the same
+learning principle and latent world-state interface.
+The word
+Anything
+denotes the breadth of the latent world-state
+interface. Each domain defines its observation tokens, context–target views,
+structural descriptors, and encoder; once the context and target states are
+available, the same factorized predictive core applies. Temporal conditioning,
+masking, and partial observation instantiate future, spatial, biological, and
+other structured targets. Adapters define observation geometry, OPF organizes
+predictive capacity, and readout, synthesis, or factor analysis determines how
+the learned state is used.
+We evaluate this argument at three levels. First, visual binding and single-cell
+tasks read the online encoder state, while longitudinal health reads a one-step
+synthesized future state; in all three, evaluation ends at a task-specific
+readout. Second,
+intervention-conditioned sequences, control, molecular dynamics, physical
+fields, and weather test whether the synthesized state supports compositional
+prediction and repeated transition. Third, biological and orbital analyses test
+whether the factor coordinates provide a reusable diagnostic interface. The
+results improve readout quality across vision, cells, and disease forecasting;
+reduce intervention-prediction error on both observed and unseen combinations;
+improve the reported metrics across the ten-task matched dynamics benchmark and
+all four molecular systems; and connect learned coordinates to wet-lab evidence
+and a known physical scaling law.
+Figure
+1
+summarizes the shared predictive architecture and
+the three evaluation modes used throughout the paper.
+Our contributions are summarized as follows:
+•
+We define latent world modeling through a common context–target
+state interface: domain adapters handle observation geometry, while a
+modality-independent core organizes the resulting predictive states.
+•
+We introduce orthogonal predictive factorization, which partitions a
+latent target into learned subspaces with dedicated predictors, providing
+configurable predictive capacity and a complete state for reuse.
+•
+We combine factorized prediction with within- and cross-subspace
+orthogonality, factor activity, and online encoder variance, yielding a
+common interface for stable state synthesis and factor-level diagnostics.
+•
+We instantiate the same core across physical-field, weather,
+molecular, biological, visual, clinical, and control systems, evaluating
+readout, OOD forecasting, planning, rollout stability, and scientific
+diagnostics.
+2
+JEPA-Anything
+2.1
+One Interface, One Predictive Core
+The unifying object in
+JEPA
+-Anything is a latent world-state interface: structured
+observations specify an available context, a requested target, and any target
+descriptors. The top row of Figure
+1
+shows this shared
+architecture. Adapters expose a domain’s predictive state, while OPF distributes
+its capacity across complementary coordinates, allowing observation geometry
+and predictive complexity to vary without changing the interface.
+Let
+δ
+\delta
+index a domain and let
+x
+∼
+𝒟
+δ
+x\sim\mathcal{D}_{\delta}
+be a raw
+observation. A domain adapter
+𝒜
+δ
+\mathcal{A}_{\delta}
+maps
+x
+x
+into content tokens
+H
+=
+{
+h
+i
+}
+i
+∈
+Ω
+H=\{h_{i}\}_{i\in\Omega}
+and structural descriptors
+S
+=
+{
+s
+i
+}
+i
+∈
+Ω
+S=\{s_{i}\}_{i\in\Omega}
+over an index set
+Ω
+\Omega
+. A descriptor may encode a
+patch coordinate, time stamp, graph position, entity identity, or may be empty
+when no additional structure is needed. A view sampler
+𝒱
+δ
+\mathcal{V}_{\delta}
+selects context indices
+C
+⊂
+Ω
+C\subset\Omega
+and target
+indices
+T
+⊂
+Ω
+T\subset\Omega
+. This gives the common interface
+x
+→
+𝒜
+δ
+(
+H
+,
+S
+)
+→
+𝒱
+δ
+(
+H
+C
+,
+S
+C
+,
+T
+,
+S
+T
+)
+.
+x\xrightarrow{\mathcal{A}_{\delta}}(H,S)\xrightarrow{\mathcal{V}_{\delta}}(H_{C},S_{C},T,S_{T}).
+(1)
+The semantics of
+𝒜
+δ
+\mathcal{A}_{\delta}
+and
+𝒱
+δ
+\mathcal{V}_{\delta}
+are
+domain-specific; everything after Equation (
+1
+) follows one
+algorithm.
+An online encoder produces a context representation
+z
+c
+=
+f
+θ
+​
+(
+H
+C
+,
+S
+C
+)
+z_{c}=f_{\theta}(H_{C},S_{C})
+. A target encoder produces a latent target
+z
+t
+=
+f
+θ
+¯
+​
+(
+H
+,
+S
+)
+t
+∈
+ℝ
+d
+z_{t}=f_{\bar{\theta}}(H,S)_{t}\in\mathbb{R}^{d}
+for every
+t
+∈
+T
+t\in T
+. Using a full target view
+includes the familiar JEPA case in which target tokens are selected after
+encoding. The target parameters are updated as an exponential moving average,
+θ
+¯
+←
+m
+​
+θ
+¯
++
+(
+1
+−
+m
+)
+​
+θ
+,
+0
+≤
+m
+<
+1
+,
+\bar{\theta}\leftarrow m\bar{\theta}+(1-m)\theta,\qquad 0\leq m<1,
+(2)
+and receive no gradients. The single-vector formulation is recovered when
+|
+T
+|
+=
+1
+|T|=1
+.
+Table
+1
+states the boundary precisely. Hyperparameters such
+as latent width or number of factors may be selected for computational scale;
+the functional form of the additive OPF objective is unchanged.
+Table 1:
+What changes and what remains invariant across
+JEPA
+-Anything
+instantiations.
+Component
+Domain-specific boundary
+Shared JEPA-Anything core
+Raw representation
+Image, sequence, graph, set, record
+—
+Tokenization and descriptors
+𝒜
+δ
+\mathcal{A}_{\delta}
+Common token interface
+Context–target semantics
+𝒱
+δ
+\mathcal{V}_{\delta}
+Context predicts targets
+Encoder architecture
+ViT, Transformer, GNN, MLP,
+…
+\ldots
+Online/EMA-target scheme
+Predictive learning
+—
+Factorized predictors and state synthesis
+Regularization
+—
+Orthogonality, factor activity, encoder variance
+Training objective
+Original loss
+ℒ
+base
+(
+δ
+)
+\mathcal{L}_{\mathrm{base}}^{(\delta)}
+Additive OPF loss in Equation (
+10
+)
+Downstream use
+Pooling, readout, probe, decoder, planner
+Online-encoder features or synthesized predicted states
+The interface requires a meaningful predictive relation: the target must have
+usable statistical dependence on the context and represent another state of the
+same underlying system. It covers pixels, trajectories, graphs, sets, fields,
+and multivariate records; factor identities emerge from predictive learning
+rather than predefined semantics.
+2.2
+Orthogonal Predictive Factorization
+Standard JEPA training predicts a target embedding through a single predictor.
+We instead introduce
+K
+K
+learned projectors
+P
+k
+∈
+ℝ
+d
+×
+r
+P_{k}\in\mathbb{R}^{d\times r}
+and choose
+r
+r
+such that
+K
+​
+r
+=
+d
+Kr=d
+. In the zero-penalty limit, the resulting mutually
+orthogonal subspaces form a full partition of the target space. We factorize the stop-gradient target
+representation as
+z
+~
+t
+=
+sg
+(
+z
+t
+)
+,
+z
+t
+(
+k
+)
+=
+P
+k
+⊤
+z
+~
+t
+,
+k
+=
+1
+,
+…
+,
+K
+.
+\widetilde{z}_{t}=\operatorname{sg}(z_{t}),\qquad z_{t}^{(k)}=P_{k}^{\top}\widetilde{z}_{t},\qquad k=1,\ldots,K.
+(3)
+Stop-gradient is applied to the target-encoder output, while the projectors
+remain trainable and receive gradients from the predictive, orthogonality, and
+factor-activity terms. The learned subspaces are therefore predictive and
+orthogonality-regularized.
+Each factor has a corresponding predictor
+q
+k
+q_{k}
+that maps the shared context
+representation and, when needed, target descriptor
+s
+t
+s_{t}
+into the same
+r
+r
+-dimensional space,
+z
+^
+t
+(
+k
+)
+=
+q
+k
+​
+(
+z
+c
+,
+s
+t
+)
+.
+\widehat{z}_{t}^{(k)}=q_{k}(z_{c},s_{t}).
+(4)
+The factor predictions are concatenated as
+u
+^
+t
+=
+[
+(
+z
+^
+t
+(
+1
+)
+)
+⊤
+,
+…
+,
+(
+z
+^
+t
+(
+K
+)
+)
+⊤
+]
+⊤
+∈
+ℝ
+d
+\widehat{u}_{t}=[(\widehat{z}_{t}^{(1)})^{\top},\ldots,(\widehat{z}_{t}^{(K)})^{\top}]^{\top}\in\mathbb{R}^{d}
+. The complete target state is
+synthesized through the Moore–Penrose pseudoinverse of the analysis map
+P
+⊤
+P^{\top}
+,
+z
+^
+t
+=
+(
+P
+⊤
+)
+†
+​
+u
+^
+t
+∈
+ℝ
+d
+,
+P
+=
+[
+P
+1
+,
+…
+,
+P
+K
+]
+.
+\widehat{z}_{t}=\left(P^{\top}\right)^{\dagger}\widehat{u}_{t}\in\mathbb{R}^{d},\qquad P=[P_{1},\ldots,P_{K}].
+(5)
+When
+P
+P
+is exactly orthogonal,
+(
+P
+⊤
+)
+†
+=
+P
+(P^{\top})^{\dagger}=P
+, and
+Equation (
+5
+) reduces to
+z
+^
+t
+=
+∑
+k
+P
+k
+​
+z
+^
+t
+(
+k
+)
+\widehat{z}_{t}=\sum_{k}P_{k}\widehat{z}_{t}^{(k)}
+.
+This state is the common interface for applications that decode a future
+latent state or feed predictions back into a multi-step rollout.
+The descriptor specifies the requested target location or identity. Predictors may ignore it when the context
+uniquely determines the target. They may be implemented independently or as a
+shared trunk followed by branch-specific heads.
+For temporal, action-conditioned, or intervention-conditioned instances, let
+ξ
+t
+\xi_{t}
+denote the exogenous input at step
+t
+t
+—for example, an action,
+intervention label, or known forcing. The domain adapter places
+ξ
+t
+\xi_{t}
+in the
+context tokens or target descriptor. When the current context is summarized by
+a latent state
+z
+t
+z_{t}
+, the operational transition takes the form
+u
+^
+t
++
+1
+=
+[
+q
+1
+​
+(
+z
+t
+,
+ξ
+t
+,
+s
+t
++
+1
+)
+;
+…
+;
+q
+K
+​
+(
+z
+t
+,
+ξ
+t
+,
+s
+t
++
+1
+)
+]
+,
+z
+^
+t
++
+1
+=
+(
+P
+⊤
+)
+†
+​
+u
+^
+t
++
+1
+.
+\widehat{u}_{t+1}=\big[q_{1}(z_{t},\xi_{t},s_{t+1});\ldots;q_{K}(z_{t},\xi_{t},s_{t+1})\big],\qquad\widehat{z}_{t+1}=(P^{\top})^{\dagger}\widehat{u}_{t+1}.
+Repeated application defines a latent rollout. A planner may score the resulting
+trajectory with a known domain reward or a task-specific reward readout; this
+division lets OPF supply the predictive state while the application supplies the
+reward specification.
+To preserve both the direction and magnitude required by state synthesis, we
+directly regress each predicted factor to its target,
+ℒ
+pred
+=
+1
+K
+​
+|
+T
+|
+​
+r
+​
+∑
+t
+∈
+T
+∑
+k
+=
+1
+K
+‖
+z
+^
+t
+(
+k
+)
+−
+z
+t
+(
+k
+)
+‖
+2
+2
+,
+\mathcal{L}_{\mathrm{pred}}=\frac{1}{K|T|r}\sum_{t\in T}\sum_{k=1}^{K}\left\|\widehat{z}_{t}^{(k)}-z_{t}^{(k)}\right\|_{2}^{2},
+(6)
+where
+sg
+\operatorname{sg}
+denotes stop-gradient on the EMA target-encoder
+output.
+Distinct predictive factors require an explicit diversity constraint because
+several projectors can otherwise learn the same target directions. We require
+the columns within each projector to be approximately orthonormal and different
+projectors to occupy approximately orthogonal subspaces,
+ℒ
+orth
+=
+∑
+k
+=
+1
+K
+‖
+P
+k
+⊤
+​
+P
+k
+−
+I
+r
+‖
+F
+2
++
+∑
+1
+≤
+i
+<
+j
+≤
+K
+‖
+P
+i
+⊤
+P
+j
+‖
+F
+2
+.
+\begin{split}\mathcal{L}_{\mathrm{orth}}={}&\sum_{k=1}^{K}\left\|P_{k}^{\top}P_{k}-I_{r}\right\|_{F}^{2}\\
+&+\sum_{1\leq i<j\leq K}\left\|P_{i}^{\top}P_{j}\right\|_{F}^{2}.\end{split}
+(7)
+The first term avoids degenerate bases within a factor, while the second
+discourages different factors from repeatedly encoding the same directions.
+This design is related in spirit to redundancy-reduction objectives in
+self-supervised learning
+Zbontar et al. (2021)
+;
+Bardes et al. (2022)
+, but applies
+orthogonality directly to learned predictive target subspaces, complementing
+objectives defined on the statistics of a single embedding.
+For a strict orthogonal decomposition, the concatenated basis can be factorized
+as
+P
+raw
+=
+Q
+​
+R
+P_{\rm raw}=QR
+, where
+Q
+⊤
+​
+Q
+=
+I
+d
+Q^{\top}Q=I_{d}
+, and partitioned as
+Q
+=
+[
+Q
+1
+,
+…
+,
+Q
+K
+]
+Q=[Q_{1},\ldots,Q_{K}]
+. The resulting coordinates
+Q
+k
+⊤
+​
+z
+Q_{k}^{\top}z
+admit transpose
+synthesis
+z
+=
+Q
+​
+Q
+⊤
+​
+z
+=
+∑
+k
+Q
+k
+​
+Q
+k
+⊤
+​
+z
+z=QQ^{\top}z=\sum_{k}Q_{k}Q_{k}^{\top}z
+. The controlled geometry analysis
+uses this strict decomposition. Predictive models use the learned
+orthogonality-regularized projectors and pseudoinverse synthesis in
+Equation (
+5
+).
+Let
+P
+=
+[
+P
+1
+,
+…
+,
+P
+K
+]
+∈
+ℝ
+d
+×
+d
+P=[P_{1},\ldots,P_{K}]\in\mathbb{R}^{d\times d}
+. The geometric role of the
+constraint can be stated directly.
+Proposition 1
+(Orthogonal predictive decomposition)
+.
+If
+P
+i
+⊤
+​
+P
+j
+=
+0
+P_{i}^{\top}P_{j}=0
+for
+i
+≠
+j
+i\neq j
+and
+P
+k
+⊤
+​
+P
+k
+=
+I
+r
+P_{k}^{\top}P_{k}=I_{r}
+, then the factor
+spaces form an orthogonal direct sum and, for every
+z
+∈
+ℝ
+d
+z\in\mathbb{R}^{d}
+,
+‖
+P
+⊤
+​
+z
+‖
+2
+2
+=
+∑
+k
+=
+1
+K
+‖
+P
+k
+⊤
+​
+z
+‖
+2
+2
+=
+‖
+z
+‖
+2
+2
+,
+z
+=
+∑
+k
+=
+1
+K
+P
+k
+​
+P
+k
+⊤
+​
+z
+.
+\|P^{\top}z\|_{2}^{2}=\sum_{k=1}^{K}\|P_{k}^{\top}z\|_{2}^{2}=\|z\|_{2}^{2},\qquad z=\sum_{k=1}^{K}P_{k}P_{k}^{\top}z.
+(8)
+Thus the factors preserve all information in
+z
+z
+up to an orthogonal change of
+basis. In this zero-penalty limit, the pseudoinverse synthesis in
+Equation (
+5
+) reduces to the corresponding orthogonal synthesis
+rule.
+Proof.
+The assumptions and
+K
+​
+r
+=
+d
+Kr=d
+give
+P
+⊤
+​
+P
+=
+P
+​
+P
+⊤
+=
+I
+d
+P^{\top}P=PP^{\top}=I_{d}
+, so
+P
+P
+is orthogonal.
+The norm identity follows by blockwise expansion of
+P
+⊤
+​
+z
+P^{\top}z
+, and
+z
+=
+P
+​
+P
+⊤
+​
+z
+=
+∑
+k
+P
+k
+​
+P
+k
+⊤
+​
+z
+z=PP^{\top}z=\sum_{k}P_{k}P_{k}^{\top}z
+gives exact reconstruction.
+∎
+Corollary 1
+(Stable synthesis versus unconstrained heads)
+.
+Let
+u
+=
+P
+⊤
+​
+z
+u=P^{\top}z
+and let
+e
+∈
+ℝ
+d
+e\in\mathbb{R}^{d}
+denote an error in the concatenated
+predicted factors. Under the assumptions of
+Proposition
+1
+,
+z
+^
+=
+P
+⁡
+(
+u
++
+e
+)
+,
+‖
+z
+^
+−
+z
+‖
+2
+=
+‖
+e
+‖
+2
+,
+κ
+2
+​
+(
+P
+)
+=
+1
+.
+\widehat{z}=P(u+e),\qquad\|\widehat{z}-z\|_{2}=\|e\|_{2},\qquad\kappa_{2}(P)=1.
+Without the cross-factor orthogonality constraint, there exist admissible
+projectors with repeated directions for which
+P
+P
+is rank deficient, and
+full-rank projectors with nearly repeated directions for which
+κ
+2
+​
+(
+P
+)
+\kappa_{2}(P)
+is arbitrarily large. Consequently, unconstrained heads provide
+no uniform guarantee of either complete recovery or stable synthesis.
+Proof.
+Proposition
+1
+makes
+P
+P
+orthogonal, so
+(
+P
+⊤
+)
+†
+=
+P
+(P^{\top})^{\dagger}=P
+,
+P
+⁡
+(
+u
++
+e
+)
+=
+z
++
+P
+​
+e
+P(u+e)=z+Pe
+, and orthogonality preserves
+‖
+e
+‖
+2
+\|e\|_{2}
+. Without the cross-factor
+constraint, duplicate directions can make
+P
+P
+rank deficient, while nearly
+duplicate directions drive its smallest singular value toward zero and its
+condition number without bound.
+∎
+Together, Proposition
+1
+and the corollary
+establish non-overlapping coverage and stable synthesis;
+Table
+5
+reports these properties in a trained model.
+Subsequent experiments evaluate factor activity and domain-level interpretation.
+2.3
+Maintaining Factor and Encoder Activity
+Orthogonality specifies how the subspaces relate to one another, while a
+per-factor activity floor keeps every projected target coordinate active across
+samples.
+For a mini-batch
+ℬ
+\mathcal{B}
+and all its sampled target indices, let
+σ
+k
+,
+j
+fac
+\sigma^{\rm fac}_{k,j}
+be the empirical standard deviation of coordinate
+j
+j
+in
+z
+t
+(
+k
+)
+z_{t}^{(k)}
+.
+Because the target representation is stopped, this term shapes the projectors.
+We also define a separate activity statistic on the online context
+representations.
+Let
+σ
+j
+enc
+\sigma^{\rm enc}_{j}
+denote the empirical standard deviation of coordinate
+j
+j
+in the online context representations
+z
+c
+z_{c}
+; for token-valued contexts, the
+statistic is computed over all valid context tokens in the mini-batch. Standard
+deviations are evaluated as
+Var
++
+ϵ
+\sqrt{\operatorname{Var}+\epsilon}
+. We define
+ℒ
+fac
+\displaystyle\mathcal{L}_{\mathrm{fac}}
+=
+1
+K
+​
+r
+​
+∑
+k
+=
+1
+K
+∑
+j
+=
+1
+r
+max
+⁡
+(
+0
+,
+γ
+fac
+−
+σ
+k
+,
+j
+fac
+)
+,
+\displaystyle=\frac{1}{Kr}\sum_{k=1}^{K}\sum_{j=1}^{r}\max(0,\gamma_{\rm fac}-\sigma^{\rm fac}_{k,j}),
+(9)
+ℒ
+enc
+\displaystyle\mathcal{L}_{\mathrm{enc}}
+=
+1
+d
+​
+∑
+j
+=
+1
+d
+max
+⁡
+(
+0
+,
+γ
+enc
+−
+σ
+j
+enc
+)
+.
+\displaystyle=\frac{1}{d}\sum_{j=1}^{d}\max(0,\gamma_{\rm enc}-\sigma^{\rm enc}_{j}).
+The first term keeps projected targets active; the second sends a direct
+anti-collapse gradient to the online encoder. We collect the factorized
+prediction and regularization terms into an additive OPF loss. If
+ℒ
+base
+(
+δ
+)
+\mathcal{L}_{\mathrm{base}}^{(\delta)}
+denotes the loss already used by the
+original implementation in domain
+δ
+\delta
+, the optimized training loss is
+ℒ
+OPF
+\displaystyle\mathcal{L}_{\mathrm{OPF}}
+=
+ℒ
+pred
++
+λ
+orth
+​
+ℒ
+orth
++
+λ
+fac
+​
+ℒ
+fac
++
+λ
+enc
+​
+ℒ
+enc
+,
+\displaystyle=\mathcal{L}_{\mathrm{pred}}+\lambda_{\mathrm{orth}}\mathcal{L}_{\mathrm{orth}}+\lambda_{\mathrm{fac}}\mathcal{L}_{\mathrm{fac}}+\lambda_{\mathrm{enc}}\mathcal{L}_{\mathrm{enc}},
+(10)
+ℒ
+train
+(
+δ
+)
+\displaystyle\mathcal{L}_{\mathrm{train}}^{(\delta)}
+=
+ℒ
+base
+(
+δ
+)
++
+ℒ
+OPF
+.
+\displaystyle=\mathcal{L}_{\mathrm{base}}^{(\delta)}+\mathcal{L}_{\mathrm{OPF}}.
+Each application combines its base objective with
+ℒ
+OPF
+\mathcal{L}_{\mathrm{OPF}}
+; the adapter, view sampler, encoder family, and
+input tokenization specialize the predictive term to the data.
+2.4
+Shared Predictive Pretraining and Task-Specific Readout
+Every instantiation follows the same optimization loop: (1) adapt a raw
+observation into tokens and descriptors; (2) sample context and targets; (3)
+encode context with the online encoder and targets with the stop-gradient EMA
+encoder; (4) predict every orthogonal target factor; (5) update the online
+encoder, projectors, and predictors using the base-plus-OPF training loss in
+Equation (
+10
+); and
+(6) update the target encoder by EMA. Thus,
+JEPA
+-Anything specifies one common
+algorithm across domain pipelines.
+Representation mode.
+Ordinary downstream evaluation retains the online encoder as a common source of
+reusable features and attaches a readout that follows the structure of the
+domain and task. The EMA target encoder, projectors, and prediction heads are
+discarded. For domain
+δ
+\delta
+and task
+τ
+\tau
+, we write
+h
+δ
+,
+τ
+​
+(
+x
+)
+=
+R
+δ
+,
+τ
+​
+(
+f
+θ
+δ
+​
+(
+𝒜
+δ
+​
+(
+x
+)
+)
+)
+,
+h_{\delta,\tau}(x)=R_{\delta,\tau}\!\left(f_{\theta}^{\delta}(\mathcal{A}_{\delta}(x))\right),
+(11)
+where
+R
+δ
+,
+τ
+R_{\delta,\tau}
+may select a token, pool a set or sequence, preserve a
+time-indexed state, or implement a learned probe. Orthogonal predictive
+factorization therefore acts as a shared training principle that shapes a
+reusable encoder while allowing each modality to use its own aggregation rule.
+Operational world-model mode.
+For future-state prediction, intervention forecasting, planning, and
+autoregressive simulation, the learned projectors and predictors are retained.
+Equation (
+5
+) then supplies the complete next latent state to a
+decoder, planner, or subsequent transition step. Thus the same predictive
+pretraining principle supports two uses: reusable encoder features for state
+readout and an explicit latent transition interface for predictions composed
+over time.
+For factor-level analysis, we retain the learned projectors as a diagnostic
+interface. Let
+z
+δ
+​
+(
+x
+)
+∈
+ℝ
+d
+z_{\delta}(x)\in\mathbb{R}^{d}
+denote the online-encoder state obtained at
+the same token or pooled level on which target factorization was trained. We
+define
+u
+k
+(
+x
+)
+=
+P
+k
+⊤
+z
+δ
+(
+x
+)
+,
+k
+=
+1
+,
+…
+,
+K
+.
+u_{k}(x)=P_{k}^{\top}z_{\delta}(x),\qquad k=1,\ldots,K.
+These factor coordinates expose distinct predictive modes for domain-specific
+analysis, while ordinary downstream tasks use the encoder state directly. In the
+scientific applications below, they provide the interface for intervention
+analysis and spectral characterization.
+3
+Experiments
+We evaluate
+JEPA
+-Anything across heterogeneous visual, biological, clinical,
+control, molecular, physical-field, and weather systems as three linked tests
+of the proposed design. Each system defines its own observations and
+context–target relation while retaining the same JEPA-Anything core. Group I
+evaluates terminal readout: vision and single-cell tasks read the online encoder
+state, while disease forecasting reads a one-step synthesized future state.
+Group II tests whether predicted states can be repeatedly reused in
+intervention-conditioned and autonomous dynamics. Group III tests whether factor
+coordinates can be reused for scientific analysis and external validation.
+3.1
+Common Evaluation Logic
+The quantitative comparisons in Groups I and II combine domain-standard
+baselines, monolithic JEPA baselines, and
+JEPA
+-Anything. In direct standard JEPA
+comparisons, the adapter, encoder architecture, context–target sampler,
+optimization budget, data split, downstream readout, and inherited base loss
+are held fixed. The standard JEPA condition adds its monolithic predictive
+term, whereas
+JEPA
+-Anything adds
+ℒ
+OPF
+\mathcal{L}_{\mathrm{OPF}}
+, including the
+factor-specific regularizers. Other domain baselines establish reference
+points for the performance scale of each task. Table
+2
+summarizes how the shared predictive interface is instantiated and evaluated.
+Table 2:
+Overview of
+JEPA
+-Anything instantiations and evaluation protocols. In
+Groups I and II, each implementation combines its base loss with
+ℒ
+OPF
+\mathcal{L}_{\mathrm{OPF}}
+as specified in
+Equation (
+10
+). Numerical OPF entries use the compact form
+d
+;
+K
+×
+r
+d;\,K\!\times\!r
+, where
+K
+​
+r
+=
+d
+Kr=d
+; symbolic entries denote domain-configured
+widths. Group III reports the factor interface used for analysis and external
+validation.
+Group/domain
+and data
+Context
+→
+\rightarrow
+target
+or analysis
+Backbone or
+interface
+OPF setup /
+interface
+Seeds / splits /
+metrics
+I / vision; controlled MuJoCo scenes
+Visible patches
+→
+\rightarrow
+masked
+patch states
+DINOv3 ViT-S
+SigLIP2 Base
+384
+;
+×
+96
+384;\,4\!\times\!96
+768
+;
+×
+192
+768;\,4\!\times\!192
+10 seeds;
+image-disjoint and leave-one-cell-out; INJ, Coll., Rec.
+I / single cell; kidney, PBMC-10K, Adamson, Norman
+Representation:
+masked expression
+→
+\rightarrow
+complete cell state; Norman:
+target
+z
+response
+:=
+z
+observed
+−
+z
+control
+z_{\mathrm{response}}:=z_{\mathrm{observed}}-z_{\mathrm{control}}
+scGPT
+Norman:
+512
+;
+×
+128
+512;\,4\!\times\!128
+5 seeds; kidney pretraining; PBMC fine-tuned/zero-shot and cross-dataset perturbation
+transfer; AvgBIO, Pearson
+I / clinical; longitudinal multimodal cohort
+Patient history
+→
+\rightarrow
+future patient state
+GPT-2 small; risk decoder
+768
+;
+×
+192
+768;\,4\!\times\!192
+5 seeds; fixed patient-level cohort split; more than
+1,000 event risks; PRAUC
+II / intervention; CITRIS Interventional Pong
+Observation + intervention
+→
+\rightarrow
+next state
+Matched encoder and predictor
+160
+;
+×
+32
+160;\,5\!\times\!32
+5 paired seeds; single- and combined-intervention
+one-step prediction; six-step free rollout; four-channel MSE
+II / dynamics; CausalWorld, DMC, PDEBench, WeatherBench2
+State, frames,
+action, or forcing
+→
+\rightarrow
+next state or field
+Matched task-specific
+encoder and transition
+128
+;
+×
+32
+128;\,4\!\times\!32
+5 seeds;
+held-out/OOD and 6-step rollout; MSE
+and return
+II / PDE audit; APEBench Burgers and KS
+Current field
+→
+\rightarrow
+next
+field
+MLP; first-layer weight
+×
+64
+256\!\times\!64
+128
+;
+×
+32
+128;\,4\!\times\!32
+5 paired
+seeds; held-out late-state prediction; Burgers 6-step rollout; MSE
+II / long rollout; 1-D viscous Burgers, 64 points
+Current field
+→
+\rightarrow
+autoregressive future field
+MLP; input
+x
+dim
+=
+1024
+x_{\rm dim}=1024
+;
+hidden width 256
+128
+;
+×
+32
+128;\,4\!\times\!32
+3 seeds;
+2,000 training steps; ID/high-frequency OOD at H20/H50; MSE
+II / locomotion; Hopper, Walker2d, HalfCheetah
+State + action
+→
+\rightarrow
+future control state
+Latent dynamics; CEM planner
+32
+;
+×
+8
+32;\,4\!\times\!8
+5 seeds; matched resets and 20-step factor interventions; return,
+R
+2
+R^{2}
+, MSE
+II / molecules; water, quartz, paracetamol, benzene
+Atomic state
+→
+\rightarrow
+future molecular state
+TrajCast-style
+O
+⁡
+(
+3
+)
+O(3)
+equivariant;
+l
+=
+1
+l=1
+sector
+64
+;
+×
+16
+64;\,4\!\times\!16
+(channels)
+5 seeds; 100-step free
+rollout; MAE, RMSD
+III / biology; Huh7–PBMC, organoids, tumor fragments, mice
+Factor coordinates
+→
+\rightarrow
+candidate intervention nomination
+OPF factor-analysis
+interface
+Retained
+P
+k
+P_{k}
+3 organoids and 3 fragments plus external mouse validation; killing and
+activation
+III / orbital; simulated position–velocity trajectories
+Factor coordinates
+→
+\rightarrow
+latent spectral modes
+Trajectory encoding; spectral analysis
+Retained
+P
+k
+P_{k}
+One analyzed run with analytic-law validation; slope and
+R
+2
+R^{2}
+The quantitative tasks use their domain metrics rather than averaging raw
+values across incompatible scales. Continuous-control results are summarized
+over five training seeds and matched environment resets. Group III instead
+connects model-derived hypotheses or latent modes to biological experiments or
+established physical laws.
+Figure 2:
+Scenario atlas for
+JEPA
+-Anything. The layout follows the paper’s three
+evaluation groups: terminal readout, latent world dynamics, and scientific
+analysis. Domain-specific contexts and outputs are connected through the same
+factorized predictive-state interface; Group III retains the learned factor
+coordinates for external biological validation and physical-law analysis.
+3.2
+Group I: Terminal Readout of Predictive World States
+This group evaluates a predictive state at a terminal downstream readout. The
+visual and single-cell experiments read the online encoder state directly. The
+disease experiment predicts orthogonal factors, synthesizes one future patient
+state, and reads event risks from that state. The distinction from Group II is
+recursive use: Group I terminates at the readout, while Group II feeds predicted
+states into subsequent transition or planning steps.
+3.2.1
+Controlled Visual Binding
+Question.
+The first scenario tests whether orthogonal predictive factorization improves
+the compositional readout of controlled visual changes. A frozen representation
+must preserve both where a change occurs and which operation occurred, including
+support–operation combinations withheld from readout training.
+Predictive pretraining.
+For DINOv3 ViT-S (
+d
+=
+384
+d=384
+)
+Siméoni et al. (2025)
+and SigLIP2 Base
+(
+d
+=
+768
+d=768
+)
+Tschannen et al. (2025)
+, the frozen baseline directly uses the
+original checkpoint. We use
+K
+=
+4
+K=4
+, giving factor widths
+r
+=
+96
+r=96
+and
+r
+=
+192
+r=192
+,
+respectively. Standard JEPA and
+JEPA
+-Anything start from identical copies and are
+trained by block-masked patch prediction with two-dimensional position
+descriptors. They share the same data, masks, optimization settings, and
+readout architecture; standard JEPA uses a monolithic target, whereas
+JEPA
+-Anything uses the orthogonally factorized target. The resulting encoders are
+frozen for controlled-intervention evaluation.
+Readout and evaluation.
+For each source image and its controlled intervention, the patch-token
+difference defines an innovation field. We evaluate reconstructed MuJoCo scenes
+Todorov et al. (2012)
+with image-disjoint splits, leave-one-cell-out readout, and
+injective Hungarian alignment
+Kuhn (1955)
+. Known grid and learned
+grid are alternative supervision conditions for the downstream structured grid
+readout. Evaluating the frozen checkpoints under both separates supplied from
+estimated grid structure. Standard JEPA and
+JEPA
+-Anything use the same learned-grid readout, so their comparison isolates
+encoder pretraining. We
+report injective held-out-cell accuracy (INJ), collapse rate at threshold
+0.5
+0.5
+(Coll.), and grid recovery (Rec.), averaged over ten seeds. Recovery is not
+applicable when the grid is supplied.
+Table 3:
+Controlled visual binding on MuJoCo, separating encoder pretraining
+from downstream grid supervision. Known grid supplies the
+support–operation taxonomy; learned grid estimates it from flat cell labels.
+Standard JEPA and
+JEPA
+-Anything use the same learned-grid readout.
+Backbone
+Encoder
+pretraining
+Grid
+supervision
+INJ
+↑
+\uparrow
+Coll.
+↓
+\downarrow
+Rec.
+↑
+\uparrow
+DINOv3
+Frozen checkpoint
+Known grid
+.452
+.667
+—
+DINOv3
+Frozen checkpoint
+Learned grid
+.569
+.433
+.643
+DINOv3
+Standard JEPA
+Learned grid
+.572
+.426
+.645
+DINOv3
+JEPA
+-Anything
+Learned grid
+.581
+.417
+.659
+SigLIP2
+Frozen checkpoint
+Known grid
+.476
+.656
+—
+SigLIP2
+Frozen checkpoint
+Learned grid
+.484
+.511
+.676
+SigLIP2
+Standard JEPA
+Learned grid
+.483
+.514
+.679
+SigLIP2
+JEPA
+-Anything
+Learned grid
+.490
+.503
+.688
+With the learned-grid readout held fixed,
+JEPA
+-Anything increases INJ and grid
+recovery while reducing collapse for both DINOv3 and SigLIP2.
+3.2.2
+Single-Cell State Representation and Perturbation Prediction
+Question.
+Single-cell RNA sequencing represents each cell through a high-dimensional but
+extremely sparse expression profile. Gene-level reconstruction can therefore
+devote capacity to technical dropout and count variability. This scenario asks
+whether latent prediction learns a more stable representation of cellular
+state, and whether orthogonal factorization further improves cell-type
+clustering and perturbation-response prediction.
+Protocol.
+Following Cell-JEPA
+ElSheikh et al. (2026)
+, each cell is tokenized by gene
+identity and discretized expression value using an scGPT backbone
+Cui et al. (2024)
+. The representation-learning path follows the masked
+Cell-JEPA construction: a student encoder receives masked expression values and
+predicts the cell-level embedding produced by an EMA teacher from the unmasked
+cell. The Norman perturbation experiment predicts the latent response
+z
+response
+=
+z
+observed
+−
+z
+control
+z_{\mathrm{response}}=z_{\mathrm{observed}}-z_{\mathrm{control}}
+. Its
+512-dimensional response representation uses
+K
+=
+4
+K=4
+factors of width
+r
+=
+128
+r=128
+.
+Cell-JEPA combines its monolithic latent loss with masked-gene reconstruction.
+We re-evaluate it as the monolithic JEPA comparison in
+Table
+4
+, while
+JEPA
+-Anything applies factorized latent prediction
+to the target used by each experiment. Perturbation evaluation follows the
+encoder
+→
+\rightarrow
+factor prediction heads
+→
+\rightarrow
+gating
+→
+\rightarrow
+latent response residual
+→
+\rightarrow
+expression decoder path.
+Evaluation.
+Models are pretrained on approximately 800,000 human kidney cells and evaluated
+on PBMC-10K cell-type clustering under finetuned and zero-shot settings. We also
+evaluate perturbation-response prediction on the Adamson
+Adamson et al. (2016)
+and Norman
+Norman et al. (2019)
+datasets.
+AvgBIO summarizes clustering quality, while Pearson correlation measures
+absolute post-perturbation expression prediction. All reported results are
+averaged over five training seeds.
+Table 4:
+Single-cell representation and perturbation evaluation. Perturbation
+columns report Pearson correlation on absolute post-perturbation expression.
+Model
+JEPA
+Orthogonal
+factors
+PBMC finetuned
+AvgBIO
+↑
+\uparrow
+PBMC zero-shot
+AvgBIO
+↑
+\uparrow
+Norman
+Pearson
+↑
+\uparrow
+Adamson
+Pearson
+↑
+\uparrow
+scGPT
+No
+No
+0.7531
+0.5288
+0.631
+0.905
+Cell-JEPA
+Yes
+No
+0.7830
+0.7194
+0.787
+0.937
+JEPA
+-Anything
+Yes
+Yes
+0.8301
+0.7752
+0.814
+0.942
+JEPA
+-Anything attains the highest value on both PBMC clustering metrics and both
+perturbation-response datasets.
+3.2.3
+Longitudinal Disease-State Forecasting
+Question.
+Longitudinal health records are sparse, irregularly timed, and only partially
+observe the physiological state that drives disease progression. This scenario
+tests whether predicting future latent health states supports broad and
+long-range clinical-event forecasting, and whether orthogonal factorization
+improves prediction across the full event vocabulary.
+Protocol.
+Each patient state combines time-ordered clinical events, demographic context,
+and molecular or biochemical variables. The context encoder and its EMA target
+copy use the GPT-2 small architecture with hidden width
+d
+=
+768
+d=768
+Radford et al. (2019)
+; the former represents past history and the latter a
+future patient state. We use
+K
+=
+4
+K=4
+factors of width
+r
+=
+192
+r=192
+. A monolithic
+health-state JEPA provides the direct comparison. The
+JEPA
+-Anything condition
+predicts orthogonal factors and reconstructs the complete future state with
+Equation (
+5
+). A shared lightweight decoder
+maps the resulting state to risks for more than 1,000 future clinical events.
+Figure
+3
+compares the resulting model rankings.
+Evaluation.
+Mean area under the precision–recall curve (PRAUC) across the full event
+vocabulary is the primary metric because many outcomes are rare. All methods
+use five training seeds and the same fixed patient-level cohort split.
+Figure 3:
+Broad-spectrum prediction of more than 1,000 future clinical events.
+Methods are ranked by mean PRAUC using the same cohort split and event
+vocabulary; higher is better.
+The factorized future state yields a higher mean PRAUC than the matched
+monolithic JEPA across the event vocabulary.
+3.3
+Group II: Latent World Dynamics and Rollout Stability
+This group tests the world-modeling role of the factorized state directly:
+predicted latent states are used repeatedly by a planner or fed back through an
+autoregressive rollout, so representation errors become dynamical errors. It
+therefore evaluates the operational world-model mode. It includes controlled
+and visual dynamics, physical fields, weather forecasting, closed-loop
+planning, and molecular trajectories.
+3.3.1
+Intervention-Conditioned Compositional Prediction
+Question.
+CITRIS Interventional Pong
+Lippe et al. (2022)
+is a controlled dynamical
+environment based on a simplified Pong game. Each sequence records how the
+game state evolves and also identifies which underlying state factors were
+externally changed between observations. Here, an intervention is not an action
+chosen by the model: the experiment changes one or more factors of the system,
+and the model receives both the pre-intervention observation and a label
+specifying what was changed. Its task is to predict the resulting next state.
+Figure
+4
+summarizes the paired prediction results.
+We evaluate two levels of generalization. In the first, a single factor is
+intervened on in a way represented in the training distribution. In the second,
+multiple factors are intervened on together in a combination that was withheld
+from training, even though the individual types of change were observed
+separately. The latter condition therefore asks whether the model merely
+memorizes complete intervention patterns or can recombine learned state-change
+rules when they occur together in a new configuration. Lower prediction error
+in both settings indicates more accurate intervention-conditioned dynamics and
+better compositional reuse of previously learned changes. We additionally
+evaluate six-step free rollout.
+Protocol and evaluation.
+The dense standard JEPA baseline and
+JEPA
+-Anything use the same data, model budget,
+and five fixed training seeds. We report the mean four-channel MSE for
+single-intervention and combined-intervention one-step prediction, and for
+six-step free rollout.
+Figure 4:
+Intervention-conditioned prediction and free rollout on CITRIS
+Interventional Pong. Lower four-channel MSE is better. Points show means over
+five paired seeds; annotations give the reduction computed from the reported
+means.
+Relative to the dense standard JEPA baseline,
+JEPA
+-Anything reduces
+single-intervention one-step MSE from 0.009541 to 0.006218,
+combined-intervention one-step MSE from 0.009441 to 0.008223, and six-step
+free-rollout MSE from 0.009478 to 0.008665. The corresponding reductions are
+34.83%, 12.90%, and 8.58%, respectively.
+Orthogonality mechanism audit.
+We separately isolate the structural role of orthogonality by comparing the
+factor interface with a capacity-matched unconstrained multi-head condition on
+the same official CITRIS data, five training seeds, and 2,500-step budget. The
+audit measures whether the learned factor blocks overlap, whether their
+combined analysis matrix covers the state space with stable singular values,
+whether the original latent state can be synthesized directly from the factor
+coordinates, and whether this structure is obtained without deactivating most
+factors.
+Table 5:
+Mechanism audit of the factor interface on CITRIS Interventional
+Pong. Entries are mean
+±
+\pm
+sample standard deviation over five paired seeds.
+Metric
+Unconstrained multi-head
+Orthogonal factorization
+Cross-factor subspace overlap
+↓
+\downarrow
+0.4550
+±
+0.0420
+0.4550\pm 0.0420
+(
+5.18
+±
+0.34
+)
+×
+10
+−
+16
+(5.18\pm 0.34)\!\times\!10^{-16}
+Minimum singular value
+σ
+min
+​
+(
+P
+)
+\sigma_{\min}(P)
+↑
+\uparrow
+0.00513
+±
+0.00233
+0.00513\pm 0.00233
+0.999989
+±
+0.000003
+0.999989\pm 0.000003
+Condition number
+κ
+2
+​
+(
+P
+)
+\kappa_{2}(P)
+↓
+\downarrow
+438.52
+±
+170.00
+438.52\pm 170.00
+1.00005
+±
+0.000004
+1.00005\pm 0.000004
+Transpose synthesis NMSE
+(exact factors)
+↓
+\downarrow
+0.7886
+±
+0.0299
+0.7886\pm 0.0299
+(
+2.98
+±
+0.11
+)
+×
+10
+−
+14
+(2.98\pm 0.11)\!\times\!10^{-14}
+The four metrics isolate complementary geometric properties. Cross-factor
+overlap measures redundancy between factor subspaces;
+σ
+min
+​
+(
+P
+)
+\sigma_{\min}(P)
+measures
+the weakest-covered state direction; and
+κ
+2
+​
+(
+P
+)
+\kappa_{2}(P)
+measures the sensitivity
+of the coordinate system to errors. The reported synthesis NMSE uses exact
+coordinates
+u
+=
+P
+⊤
+​
+z
+u=P^{\top}z
+and transpose synthesis
+P
+​
+u
+Pu
+, providing a measure of
+factor-interface geometry independent of predictor error. Together, the results
+show that orthogonal factorization
+yields a self-dual, unit-conditioned coordinate system in which
+P
+P
+synthesizes
+the state from
+P
+⊤
+​
+z
+P^{\top}z
+. Orthogonality therefore turns multiple prediction
+outputs into a complete, non-overlapping, and numerically stable world-state
+interface.
+3.3.2
+Out-of-Distribution and Long-Horizon Dynamics
+Question.
+This benchmark evaluates two capabilities required of a predictive world
+model. First, after learning from a limited set of trajectories, the model must
+predict states from unseen initial conditions, held-out episodes, or later time
+periods. This out-of-distribution test asks whether the model has learned a
+reusable transition rule rather than memorized the trajectories used for
+training. Second, the model is rolled forward for six consecutive steps. At
+each step its prediction becomes part of the input for the next prediction, so
+small errors can compound over time. A model with more stable learned dynamics
+should therefore maintain lower error as the rollout proceeds.
+We apply the same evaluation principle to systems represented as moving pixels,
+robot states and control-conditioned observations, and continuous physical or
+weather fields. These settings are instantiated with CausalWorld
+Ahmed et al. (2021)
+, the DeepMind Control Suite
+Tassa et al. (2018)
+, PDEBench
+Takamoto et al. (2022)
+, and
+WeatherBench2
+Rasp et al. (2024)
+. The comparison tests whether
+assigning complementary parts of a latent state transition to separate
+predictive factors produces more accurate predictions on unseen states and
+slows error growth during repeated prediction.
+Protocol.
+The benchmark compares standard JEPA and
+JEPA
+-Anything over ten tasks and five
+random seeds
+{
+11
+,
+23
+,
+37
+,
+53
+,
+71
+}
+\{11,23,37,53,71\}
+. Standard JEPA uses one shared latent target,
+whereas
+JEPA
+-Anything decomposes the target into four factors. Within each task and
+seed, both variants use the same data, encoder and transition backbone,
+optimization budget, evaluation split, and compute backend.
+All rollout tasks receive the true contiguous six-step action or target
+sequence, predict one step at a time, and compare each prediction with ground
+truth at the corresponding time. WeatherBench2 normalization uses statistics
+from the training period only, and control inputs use post-intervention
+observations. Figure
+5
+reports relative changes computed
+from the five-seed means for the prediction tasks and mean
+±
+\pm
+sample standard
+deviation for CausalWorld control.
+Figure 5:
+Results from the ten-task matched dynamics benchmark. Panel (a)
+shows the relative MSE reduction of
+JEPA
+-Anything versus standard JEPA, computed
+from the reported five-seed means for the nine prediction tasks. Panel (b)
+shows CausalWorld closed-loop control return as mean
+±
+\pm
+sample standard
+deviation over five seeds; higher return is better.
+Rollout and factor diagnostics.
+Table
+6
+reports the first and sixth rollout steps
+for four representative systems, making the accumulation of prediction error
+explicit.
+Table 6:
+Six-step rollout diagnostics. Lower MSE is better. Each
+entry is averaged over five seeds; the full evaluation records every
+intermediate step.
+Standard JEPA
+JEPA
+-Anything
+Task
+Step 1
+Step 6
+Step 1
+Step 6
+CausalWorld state prediction
+0.01306
+0.01307
+0.01037
+0.01079
+DMC pixel dynamics
+0.008539
+0.008594
+0.008498
+0.008526
+PDEBench Burgers
+0.001830
+0.006369
+0.001101
+0.004014
+PDEBench shallow water
+0.007090
+0.010510
+0.003999
+0.006522
+Additional APEBench evaluation.
+We additionally evaluate Burgers and Kuramoto–Sivashinsky (KS) dynamics under
+the autoregressive PDE protocol of APEBench
+Koehler et al. (2024)
+. We report these results separately because APEBench
+and PDEBench use different normalizations. The APEBench models use an MLP with
+a first linear-layer weight of shape
+[
+256
+,
+64
+]
+[256,64]
+and OPF dimensions
+d
+=
+128
+d=128
+,
+K
+=
+4
+K=4
+, and
+r
+=
+32
+r=32
+.
+Table
+7
+reports held-out late-state prediction for
+both systems and the six-step Burgers rollout.
+Table 7:
+Prediction results in the additional APEBench evaluation. Lower MSE
+is better.
+System
+Metric
+Standard JEPA
+JEPA
+-Anything
+Burgers
+Held-out late MSE
+↓
+\downarrow
+0.16621
+±
+0.01740
+0.16621\pm 0.01740
+0.08389
+±
+0.01770
+0.08389\pm 0.01770
+Burgers
+Six-step rollout MSE
+↓
+\downarrow
+0.29186
+±
+0.00682
+0.29186\pm 0.00682
+0.16153
+±
+0.03500
+0.16153\pm 0.03500
+Kuramoto–Sivashinsky
+Held-out late MSE
+↓
+\downarrow
+1.1012
+±
+0.0763
+1.1012\pm 0.0763
+0.9558
+±
+0.0340
+0.9558\pm 0.0340
+The Burgers errors decrease by approximately 49.5% on the held-out late
+segment and 44.7% over six rollout steps, with improvement in every seed. KS
+late-state prediction improves by approximately 13.2%, also in every seed.
+This extends the improvement to chaotic nonlinear dynamics.
+Capacity-matched Burgers long-rollout evaluation.
+We additionally evaluate a parameter-matched 50-step protocol. Standard JEPA
+and
+JEPA
+-Anything use the same 1-D
+periodic viscous Burgers data with 64 grid points and
+ν
+=
+0.01
+\nu=0.01
+, and are
+evaluated over three seeds on both in-distribution and high-frequency
+out-of-distribution trajectories. The emulator receives an input of dimension
+x
+dim
+=
+1024
+x_{\rm dim}=1024
+and uses an MLP with hidden width 256. Its latent state has
+d
+=
+128
+d=128
+dimensions and is divided into
+K
+=
+4
+K=4
+factors of width
+r
+=
+32
+r=32
+, giving a
+stacked projector shape of
+(
+4,128
+,
+32
+)
+(4,128,32)
+. Models are trained for 2,000 steps.
+Table
+8
+reports the 20- and 50-step errors.
+Table 8:
+Capacity-matched Burgers long-rollout evaluation over three seeds.
+Lower error is better. Relative change is computed against standard JEPA.
+Split
+Standard H20 / H50
+JEPA
+-Anything H20 / H50
+JEPA
+-Anything relative change
+ID
+1.1185 / 0.8181
+1.0532 / 0.7923
+−
+5.84
+%
+-5.84\%
+/
+−
+3.15
+%
+-3.15\%
+High-frequency OOD
+1.0649 / 0.8452
+1.0116 / 0.8214
+−
+5.01
+%
+-5.01\%
+/
+−
+2.82
+%
+-2.82\%
+The gain persists on both splits and at both horizons, including high-frequency
+OOD trajectories, although it narrows from H20 to H50. The evaluation extends
+the shorter APEBench rollout results to 50 prediction steps.
+For the nine predictive tasks with routing statistics,
+JEPA
+-Anything
+uses an average of
+3.782
+3.782
+effective factors out of four, with an average
+dominant-factor share of
+0.324
+0.324
+, indicating distributed activity across the
+four branches.
+3.3.3
+Continuous-Control Planning
+Question.
+In model-based control, the agent uses the learned world model as an internal
+simulator. Figure
+6
+reports the comparison between
+standard JEPA and the full
+JEPA
+-Anything model. At each decision point, the CEM
+planner generates many
+candidate action sequences, rolls each sequence forward through the model,
+estimates its future return, and executes the first action from the
+highest-scoring sequence.
+The model must therefore predict not only the immediate next state but a chain
+of states under different possible actions. Even a small latent prediction
+error can accumulate across this imagined trajectory, causing the planner to
+rank a poor action sequence above a genuinely better one.
+This experiment asks whether organizing the predicted state into orthogonal
+factors improves the quality of these planning decisions. Standard JEPA and
+JEPA
+-Anything are matched in parameter count and prediction cost, isolating the
+effect of factorization. The final evaluation uses the return obtained in the
+real environment because the central question is whether the learned latent
+dynamics lead the planner to choose better actions.
+Protocol.
+We evaluate Hopper-v5, Walker2d-v5, and HalfCheetah-v5
+Todorov et al. (2012)
+. A dense, capacity-matched standard JEPA and the full
+JEPA
+-Anything model with
+K
+=
+4
+K=4
+use the same data, backbone, optimization budget,
+and evaluation protocol. Training uses seeds
+{
+42,123,456,789
+,
+2026
+}
+\{42,123,456,789,2026\}
+. Each
+checkpoint is evaluated on five identical environment resets, and paired
+comparisons reset the CEM candidate-action randomness.
+Branch widths are calibrated for
+K
+∈
+{
+1
+,
+2
+,
+4
+,
+8
+}
+K\in\{1,2,4,8\}
+. Relative to dense standard
+JEPA, the training-parameter differences are
+0.000
+%
+0.000\%
+,
+0.006
+%
+0.006\%
+,
+0.126
+%
+0.126\%
+,
+and
+0.246
+%
+0.246\%
+, while prediction-head FLOP differences are
+0.000
+%
+0.000\%
+,
+0.742
+%
+0.742\%
+,
+0.992
+%
+0.992\%
+, and
+1.449
+%
+1.449\%
+, respectively, all below
+0.3
+%
+0.3\%
+in parameters and
+2
+%
+2\%
+in FLOPs.
+Figure 6:
+Capacity-matched continuous-control planning. Squares show the mean
+paired CEM-return difference between
+JEPA
+-Anything and standard JEPA over five
+training seeds; error bars show 95% confidence intervals. Positive values
+favor
+JEPA
+-Anything.
+JEPA
+-Anything attains higher mean CEM return on Walker2d and HalfCheetah, while
+Hopper favors standard JEPA. Planning performance is therefore
+environment-dependent. The factor-level interventions below test whether every
+learned factor is functionally used during rollout and planning.
+3.3.4
+Factor Activity and Functional Interventions in Locomotion
+Question and protocol.
+This experiment tests whether the four orthogonal groups in the locomotion
+world model form active and individually usable state channels. For the full
+K
+=
+4
+K=4
+model, the 32-dimensional state is partitioned into four learned
+eight-dimensional subspaces. On held-out transitions, a separate ridge probe
+uses one factor at a time to predict the next-step observation change
+Δ
+​
+o
+t
+=
+o
+t
++
+1
+−
+o
+t
+\Delta o_{t}=o_{t+1}-o_{t}
+. We additionally measure factor-wise standard
+deviation, replace one factor by its training-set mean throughout a 20-step
+rollout, and repeat the intervention during paired CEM evaluation in the real
+environment.
+Descriptive readout.
+The single-factor probes reveal differentiated motion preferences. On Hopper,
+the most readable changes from F1–F4 are foot angle
+(
+R
+2
+=
+0.294
+R^{2}=0.294
+), torso height (
+0.347
+0.347
+), torso angle (
+0.424
+0.424
+), and leg angle
+(
+0.310
+0.310
+), respectively. These are linearly accessible motion preferences
+rather than preassigned one-to-one factor labels; one factor may retain
+information about several related variables.
+Activity and intervention.
+All four groups remain active. Across the analyzed checkpoints, their
+factor-wise standard deviations lie in
+0.692
+0.692
+–
+0.715
+0.715
+on Hopper,
+0.587
+0.587
+–
+0.601
+0.601
+on Walker2d, and
+0.673
+0.673
+–
+0.678
+0.678
+on HalfCheetah. Figure
+7
+reports the change caused by masking one factor.
+Positive heatmap values indicate increased 20-step MSE; negative CEM-return
+changes indicate reduced real-environment return.
+Figure 7:
+Factor-wise functional interventions. Each factor is replaced by its
+training-set mean throughout evaluation. Panel (a) gives the increase in
+20-step rollout MSE. Panel (b) gives the HalfCheetah CEM-return change as mean
+±
+\pm
+sample standard deviation over five training seeds.
+Replacing a factor by its training-set mean removes sample-specific information
+while keeping the intervened coordinate in a typical numerical range. Masking
+any factor increases rollout error in all three environments. In HalfCheetah,
+masking F1 or F3 reduces return in all five training seeds, while masking F2 or
+F4 reduces return in four of five. Together, factor activity, single-factor
+readout, and masking form an active–readable–functionally-used evidence chain.
+They show that orthogonal predictive factorization supplies geometrically
+non-overlapping, active, and individually intervenable state channels.
+3.3.5
+Force-Free Molecular Forecasting
+Question.
+Force-free molecular forecasters directly predict future atomic positions and
+velocities, then feed their own outputs back autoregressively. Small local
+errors can therefore accumulate even when one-step prediction is accurate. This
+scenario tests whether orthogonal future factors improve one-step accuracy and
+long-horizon molecular forecasting stability.
+Protocol.
+Each molecular state contains atomic positions, velocities, species, and the
+simulation cell. We use a TrajCast-style equivariant forecaster
+Thiemann et al. (2026)
+on liquid water, crystalline
+α
+\alpha
+-quartz,
+gas-phase paracetamol, and benzene, and denote the JEPA-pretrained reference
+condition as TrajCast-JEPA.
+JEPA
+-Anything retains the same system data,
+O
+⁡
+(
+3
+)
+O(3)
+-equivariant backbone, prediction intervals, supervised adaptation, and
+rollout protocol while applying orthogonal predictive factorization during
+pretraining. We apply OPF to the 64-channel multiplicity axis of the
+l
+=
+1
+l=1
+sector, using
+d
+=
+64
+d=64
+,
+K
+=
+4
+K=4
+, and
+r
+=
+16
+r=16
+. Because an
+l
+=
+1
+l=1
+irrep has three
+components, the corresponding flattened block contains
+64
+×
+3
+=
+192
+64\times 3=192
+scalar coordinates; the learned channel projections act identically on the
+three components, equivalently as
+P
+k
+⊗
+I
+3
+P_{k}\otimes I_{3}
+, to preserve equivariance.
+Evaluation.
+We report means over five independently trained models. For each seed, we compute the
+one-step displacement MAE and the median final-position RMSD after 100 free
+autoregressive steps, and then average each metric across the five seeds. The
+latter is the primary measure of rollout stability; lower values are better.
+Table
+9
+reports the values in Å.
+Table 9:
+Force-free molecular forecasting with a TrajCast-style backbone.
+Entries are means over five trained seeds. For each seed, we compute one-step
+displacement MAE and median final-position RMSD after 100 autoregressive steps.
+Values are reported in Å; lower is better.
+System
+Metric
+↓
+\downarrow
+Scratch
+TrajCast-JEPA
+JEPA
+-Anything
+Water
+MAE
+0.00387
+0.00452
+0.00376
+Water
+RMSD
+3.331
+2.536
+2.459
+Quartz
+MAE
+0.01080
+0.01043
+0.01011
+Quartz
+RMSD
+2.089
+1.912
+1.877
+Paracetamol
+MAE
+0.00901
+0.00777
+0.00705
+Paracetamol
+RMSD
+3.155
+1.868
+1.776
+Benzene
+MAE
+×
+10
+−
+5
+2.59\!\times\!10^{-5}
+×
+10
+−
+5
+2.10\!\times\!10^{-5}
+×
+𝟏𝟎
+−
+𝟓
+\mathbf{2.05\!\times\!10^{-5}}
+Benzene
+RMSD
+0.0958
+0.0701
+0.0645
+JEPA
+-Anything produces the lowest one-step MAE and 100-step RMSD on all four
+molecular systems.
+3.4
+Group III: Scientific Analysis of Learned World States
+This group tests factor coordinates as a scientific interface. The cancer case
+uses them to nominate an intervention evaluated experimentally, while the
+orbital case tests extracted modes against an established scaling law. Both
+connect factor-level analysis of
+u
+k
+​
+(
+x
+)
+u_{k}(x)
+to external validation.
+3.4.1
+Wet-Lab Evaluation of a Factor-Nominated Intervention
+Domain-specific intervention analysis applied to the orthogonal factor
+coordinates learned by
+JEPA
+-Anything nominated IL-18 combined with
+NT5E
+/CD73 blockade as a candidate intervention. Wet-lab studies
+subsequently supported this prediction, showing enhanced antitumor activity in
+Huh7–PBMC co-culture, patient-derived organoids and tumor fragments, and
+immunocompetent mice. This result illustrates how orthogonal factors learned by
+JEPA
+-Anything can support the formulation of biologically testable hypotheses.
+Figure 8:
+Selected wet-lab results in patient-derived hepatocellular carcinoma
+organoids and tumor fragments. Across three organoid specimens and three
+tumor-fragment specimens, the IL-18 plus CD73 blockade combination showed the
+strongest tumor-cell killing among the tested conditions, together with
+increased immune-cell activation. Colors identify blank control, IL-18, CD73
+inhibition, and the combined intervention.
+3.4.2
+Orbital Scaling as a Physical-Law Diagnostic
+Astronomical trajectories provide a complementary example in which predictive
+latent modes are inspected for an interpretable law rather than used only for
+forecasting. From simulated position–velocity trajectories without physical
+labels, spectral analysis pairs latent frequencies with orbital semimajor axes.
+In the
+JEPA
+-Anything analysis shown in Figure
+9
+, the resulting modes
+recover the Keplerian relation
+f
+∝
+a
+−
+3
+/
+2
+f\propto a^{-3/2}
+with high precision.
+This example illustrates the scientific role of factor-level analysis: learned
+predictive components can be evaluated against candidate symmetries,
+invariants, or scaling relations. Here, agreement with the established
+Keplerian law tests whether the orthogonal factors learned by
+JEPA
+-Anything capture
+a physically meaningful dynamical regularity.
+Figure 9:
+A physical-law diagnostic based on predictive latent modes.
+In a
+JEPA
+-Anything run, the learned spectral modes recover the Keplerian ridge
+f
+=
+(
+2
+π
+)
+−
+1
+a
+−
+3
+/
+2
+f=(2\pi)^{-1}a^{-3/2}
+with fitted slope
+−
+1.4991
+-1.4991
+and
+R
+2
+=
+0.9999999
+R^{2}=0.9999999
+.
+4
+Related Work
+Latent world models and planning.
+Latent world models compress observations into states that can be advanced by
+learned dynamics. Early recurrent world models coupled a latent dynamics model
+to a controller
+Ha and Schmidhuber (2018)
+, while DreamerV3 demonstrated that a
+single model-based reinforcement-learning configuration can support behavior
+learning across diverse domains
+Hafner et al. (2025)
+. Decoder-free
+approaches such as TD-MPC2 optimize latent dynamics directly for scalable
+continuous control
+Hansen et al. (2024)
+. DINO-WM instead predicts features
+from a pretrained visual encoder and plans toward visual goals from offline
+trajectories
+Zhou et al. (2025)
+. V-JEPA 2 combines large-scale
+representation learning with an action-conditioned latent model for robotic
+planning
+Assran et al. (2025)
+. These systems primarily develop latent states
+for visual prediction or control.
+Joint-embedding predictive learning.
+I-JEPA predicts representations of masked image regions from visible context
+Assran et al. (2023)
+, and V-JEPA extends feature prediction to video without
+pixel reconstruction
+Bardes et al. (2024)
+. Subsequent work scales this
+principle to physical understanding and planning
+Assran et al. (2025)
+, while
+Cell-JEPA adapts latent prediction to single-cell transcriptomics
+ElSheikh et al. (2026)
+. Analyses of JEPA objectives also show that their
+learned invariances depend on which signals vary across context–target pairs
+Sobal et al. (2022)
+.
+Structured and factorized representations.
+Factorized representation learning has commonly sought coordinates aligned
+with independent generative variables, as in
+β
+\beta
+-VAE
+Higgins et al. (2017)
+, or entity-aligned slots, as in Slot Attention
+Locatello et al. (2020)
+. Structured world models similarly represent
+states as interacting objects and relations
+Kipf et al. (2020)
+, while CITRIS
+uses temporal interventions to identify causal factors
+Lippe et al. (2022)
+. Such semantic decompositions require corresponding
+inductive biases or supervision; in general, unsupervised semantic
+disentanglement is not identifiable from observations alone
+Locatello et al. (2019)
+.
+Redundancy reduction and collapse prevention.
+Barlow Twins reduces redundancy through cross-correlation matching
+Zbontar et al. (2021)
+, and VICReg combines invariance with explicit variance
+and covariance regularization
+Bardes et al. (2022)
+. Across these lines, OPF
+factorizes predictive target capacity without assuming object, causal, or
+semantic factor identities. It applies orthogonality and activity constraints
+to learned target-subspace bases and retains an explicit synthesis map, linking
+redundancy reduction to a complete latent world state.
+5
+Summary
+JEPA
+-Anything separates domain-specific predictive-state construction from a shared
+OPF core. OPF assigns target capacity to complementary subspaces, keeps them
+active, and synthesizes their predictions into a complete latent state. The
+same latent world-state interface supports terminal encoder readout, recursive
+transition and planning, or factor-level analysis.
+Experiments evaluate these three uses across visual, biological, clinical,
+control, molecular, physical-field, and weather systems. Terminal-readout tasks report stronger
+visual, cellular, and disease-state metrics; CITRIS and the dynamics benchmarks
+support intervention composition, OOD prediction, and repeated rollout. The
+geometry analysis shows non-overlapping, unit-conditioned coordinates and
+near-exact synthesis. Continuous-control means improve on two environments but
+not Hopper, while factor interventions show that all locomotion channels
+contribute to rollout. Biological and orbital cases further illustrate external
+analysis of the learned coordinates. Together, the results support OPF as a
+capacity-organizing core for a reusable latent world-state interface.
+6
+Future Work
+JEPA-Anything provides a common predictive learning principle across
+different worlds. A broader direction is to turn these predictive models
+into components of systems that actively investigate the worlds they
+model. This connects naturally to Discovery Foundation Models
+(DFMs)
+Yang et al. (2026)
+, which frame discovery as a process of
+formulating problems, constructing representations, proposing hypotheses,
+and revising them through external evidence. Within this perspective,
+JEPA-Anything could provide a predictive substrate for comparing
+candidate interventions and identifying discrepancies between expected
+and observed outcomes. Such discrepancies could guide new experiments
+and, when necessary, motivate revisions to the variables, representations,
+or hypotheses used to describe a system.
+A concrete next step is to connect this predictive substrate with
+ScienceIDE
+Geng et al. (2026)
+and
+ScienceBuddy
+Xue et al. (2026)
+.
+ScienceIDE provides executable scientific environments in which agents
+can run analyses, invoke simulations, and obtain verifiable feedback.
+These environments could support the collection of action-conditioned
+experience and the evaluation of decisions informed by learned world
+models. ScienceBuddy provides an interactive research workspace and
+couples harness evolution with model learning. Integrating predictive
+models into this workflow would allow agents to translate researcher
+questions into candidate experiments, use latent predictions to
+prioritize them, and compare their outcomes with computational or
+physical evidence. The resulting experience could inform subsequent
+updates to the predictive model, agent policy, and research procedures.
+Realizing this loop requires progress beyond predictive accuracy.
+Key questions include how to calibrate uncertainty under distribution
+shift, determine when a learned model is reliable enough to guide an
+experiment, and revise predictive factors as new evidence reveals
+missing structure. Orthogonal factors do not by themselves establish
+causal mechanisms, and a shared predictive architecture does not
+guarantee aligned representations across domains. Future evaluation
+should therefore measure the quality and efficiency of experiment
+selection, externally validated hypothesis revision, and transfer to
+subsequent investigations. The long-term goal is a scientific learning
+loop in which better world models enable more informative experiments,
+and those experiments improve both the models and the agents that
+use them.
+References
+Adamson
+et al.
+(2016)
+B. Adamson, T. M. Norman, M. Jost, M. Y. Cho, J. K. Nuñez, Y. Chen, J. E. Villalta, L. A. Gilbert, M. A. Horlbeck, M. Y. Hein, R. A. Pak, A. N. Gray, C. A. Gross, A. Dixit, O. Parnas, A. Regev, and J. S. Weissman
+A multiplexed single-cell CRISPR screening platform enables systematic dissection of the unfolded protein response
+.
+Cell
+167
+(
+7
+),
+pp. 1867–1882.e21
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§3.2.2
+.
+Ahmed
+et al.
+(2021)
+O. Ahmed, F. Träuble, A. Goyal, A. Neitz, Y. Bengio, B. Schölkopf, M. Wüthrich, and S. Bauer
+CausalWorld: a robotic manipulation benchmark for causal structure and transfer learning
+.
+In
+International Conference on Learning Representations
+,
+External Links:
+2010.04296
+,
+Link
+Cited by:
+§3.3.2
+.
+Assran
+et al.
+(2023)
+M. Assran, Q. Duval, I. Misra, P. Bojanowski, P. Vincent, M. Rabbat, Y. LeCun, and N. Ballas
+Self-supervised learning from images with a joint-embedding predictive architecture
+.
+In
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition
+,
+pp. 15619–15629
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§1
+,
+§4
+.
+Assran
+et al.
+(2025)
+M. Assran, A. Bardes, D. Fan, Q. Garrido, R. Howes, M. Komeili, M. Muckley, A. Rizvi, C. Roberts, K. Sinha, A. Zholus, S. Arnaud, A. Gejji, A. Martin, F. R. Hogan, D. Dugas, P. Bojanowski, V. Khalidov, P. Labatut, F. Massa, M. Szafraniec, K. Krishnakumar, Y. Li, X. Ma, S. Chandar, F. Meier, Y. LeCun, M. Rabbat, and N. Ballas
+V-JEPA 2: self-supervised video models enable understanding, prediction and planning
+.
+arXiv preprint arXiv:2506.09985
+.
+External Links:
+2506.09985
+,
+Document
+,
+Link
+Cited by:
+§4
+,
+§4
+.
+Balestriero and LeCun (2024)
+R. Balestriero and Y. LeCun
+How learning by reconstruction produces uninformative features for perception
+.
+In
+Proceedings of the 41st International Conference on Machine Learning
+,
+Proceedings of Machine Learning Research
+, Vol.
+235
+,
+pp. 2566–2585
+.
+External Links:
+Link
+Cited by:
+§1
+.
+Bardes
+et al.
+(2024)
+A. Bardes, Q. Garrido, J. Ponce, X. Chen, M. Rabbat, Y. LeCun, M. Assran, and N. Ballas
+Revisiting feature prediction for learning visual representations from video
+.
+Transactions on Machine Learning Research
+.
+External Links:
+ISSN 2835-8856
+,
+2404.08471
+,
+Link
+Cited by:
+§1
+,
+§4
+.
+Bardes
+et al.
+(2022)
+A. Bardes, J. Ponce, and Y. LeCun
+VICReg: variance-invariance-covariance regularization for self-supervised learning
+.
+In
+International Conference on Learning Representations
+,
+External Links:
+2105.04906
+,
+Link
+Cited by:
+§2.2
+,
+§4
+.
+Chopra
+et al.
+(2005)
+S. Chopra, R. Hadsell, and Y. LeCun
+Learning a similarity metric discriminatively, with application to face verification
+.
+In
+2005 IEEE Computer Society Conference on Computer Vision and Pattern Recognition
+,
+Vol.
+1
+,
+pp. 539–546
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§1
+.
+Cui
+et al.
+(2024)
+H. Cui, C. Wang, H. Maan, K. Pang, F. Luo, N. Duan, and B. Wang
+scGPT: toward building a foundation model for single-cell multi-omics using generative AI
+.
+Nature Methods
+21
+(
+8
+),
+pp. 1470–1480
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§3.2.2
+.
+ElSheikh
+et al.
+(2026)
+A. ElSheikh, R. Wang, W. Wu, Y. Wen, P. Dibaeinia, J. Y. Zhang, J. Y. Hu, M. Knudson, S. Babu, S. Sun, A. A. Khan, and H. Liu
+Cell-JEPA: latent representation learning for single-cell transcriptomics
+.
+arXiv preprint arXiv:2602.02093
+.
+External Links:
+2602.02093
+,
+Document
+,
+Link
+Cited by:
+§3.2.2
+,
+§4
+.
+Geng
+et al.
+(2026)
+H. Geng, Z. Huang, H. Li, W. Li, K. Wu, Z. Zhou, Y. Pang, W. Liu, Z. Xu, Z. Li, Z. Zhang, C. Dong, J. Sun, T. Zheng, F. Xie, Y. Ma, Y. Shi, T. Xie, Z. Di, X. Liu, Q. Gao, Y. Liu, J. Pan, S. Huang, X. Ma, L. Yuan, Z. Zhu, Z. Liu, Z. Xu, J. Wang, K. Liang, J. Xian, Z. Zhao, L. Xu, J. Xie, P. Zhang, Q. Gao, C. Xing, Z. Zhao, X. Wang, Y. Xing, X. Meng, Z. Yin, Y. Wu, and L. Yang
+ScienceIDE: turning world’s scientific codebase into agent learnable environments
+.
+arXiv preprint arXiv:2609.19134
+.
+Cited by:
+§6
+.
+Ha and Schmidhuber (2018)
+D. Ha and J. Schmidhuber
+Recurrent world models facilitate policy evolution
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+31
+,
+pp. 2451–2463
+.
+External Links:
+Link
+Cited by:
+§1
+,
+§4
+.
+Hadsell
+et al.
+(2006)
+R. Hadsell, S. Chopra, and Y. LeCun
+Dimensionality reduction by learning an invariant mapping
+.
+In
+2006 IEEE Computer Society Conference on Computer Vision and Pattern Recognition
+,
+Vol.
+2
+,
+pp. 1735–1742
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§1
+.
+Hafner
+et al.
+(2025)
+D. Hafner, J. Pasukonis, J. Ba, and T. Lillicrap
+Mastering diverse control tasks through world models
+.
+Nature
+640
+(
+8059
+),
+pp. 647–653
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§1
+,
+§4
+.
+Hansen
+et al.
+(2024)
+N. Hansen, H. Su, and X. Wang
+TD-MPC2: scalable, robust world models for continuous control
+.
+In
+International Conference on Learning Representations
+,
+External Links:
+2310.16828
+,
+Link
+Cited by:
+§4
+.
+Higgins
+et al.
+(2017)
+I. Higgins, L. Matthey, A. Pal, C. Burgess, X. Glorot, M. Botvinick, S. Mohamed, and A. Lerchner
+β
+\beta
+-VAE: learning basic visual concepts with a constrained variational framework
+.
+In
+International Conference on Learning Representations
+,
+External Links:
+Link
+Cited by:
+§4
+.
+Kipf
+et al.
+(2020)
+T. Kipf, E. van der Pol, and M. Welling
+Contrastive learning of structured world models
+.
+In
+International Conference on Learning Representations
+,
+External Links:
+1911.12247
+,
+Link
+Cited by:
+§4
+.
+Koehler
+et al.
+(2024)
+F. Koehler, S. Niedermayr, R. Westermann, and N. Thuerey
+APEBench: a benchmark for autoregressive neural emulators of PDEs
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+37
+.
+External Links:
+2411.00180
+,
+Link
+Cited by:
+§3.3.2
+.
+Kuhn (1955)
+H. W. Kuhn
+The hungarian method for the assignment problem
+.
+Naval Research Logistics Quarterly
+2
+(
+1–2
+),
+pp. 83–97
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§3.2.1
+.
+LeCun
+et al.
+(2006)
+Y. LeCun, S. Chopra, R. Hadsell, M. Ranzato, and F. J. Huang
+A tutorial on energy-based learning
+.
+In
+Predicting Structured Data
+,
+G. Bakir, T. Hofmann, B. Schölkopf, A. J. Smola, and B. Taskar (Eds.)
+,
+pp. 191–246
+.
+External Links:
+ISBN 978-0-262-02582-8
+Cited by:
+§1
+.
+Lippe
+et al.
+(2022)
+P. Lippe, S. Magliacane, S. Löwe, Y. M. Asano, T. Cohen, and S. Gavves
+CITRIS: causal identifiability from temporal intervened sequences
+.
+In
+Proceedings of the 39th International Conference on Machine Learning
+,
+Proceedings of Machine Learning Research
+, Vol.
+162
+,
+pp. 13557–13603
+.
+External Links:
+Link
+Cited by:
+§3.3.1
+,
+§4
+.
+Locatello
+et al.
+(2019)
+F. Locatello, S. Bauer, M. Lucic, G. Raetsch, S. Gelly, B. Schölkopf, and O. Bachem
+Challenging common assumptions in the unsupervised learning of disentangled representations
+.
+In
+Proceedings of the 36th International Conference on Machine Learning
+,
+Proceedings of Machine Learning Research
+, Vol.
+97
+,
+pp. 4114–4124
+.
+External Links:
+Link
+Cited by:
+§4
+.
+Locatello
+et al.
+(2020)
+F. Locatello, D. Weissenborn, T. Unterthiner, A. Mahendran, G. Heigold, J. Uszkoreit, A. Dosovitskiy, and T. Kipf
+Object-centric learning with slot attention
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+33
+,
+pp. 11525–11538
+.
+External Links:
+Link
+Cited by:
+§4
+.
+Norman
+et al.
+(2019)
+T. M. Norman, M. A. Horlbeck, J. M. Replogle, A. Y. Ge, A. Xu, M. Jost, L. A. Gilbert, and J. S. Weissman
+Exploring genetic interaction manifolds constructed from rich single-cell phenotypes
+.
+Science
+365
+(
+6455
+),
+pp. 786–793
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§3.2.2
+.
+Radford
+et al.
+(2019)
+A. Radford, J. Wu, R. Child, D. Luan, D. Amodei, and I. Sutskever
+Language models are unsupervised multitask learners
+.
+Technical report
+OpenAI
+.
+Cited by:
+§3.2.3
+.
+Rasp
+et al.
+(2024)
+S. Rasp, S. Hoyer, A. Merose, I. Langmore, P. Battaglia, T. Russell, A. Sanchez-Gonzalez, V. Yang, R. Carver, S. Agrawal, M. Chantry, Z. Ben Bouallegue, P. Dueben, C. Bromberg, J. Sisk, L. Barrington, A. Bell, and F. Sha
+WeatherBench 2: a benchmark for the next generation of data-driven global weather models
+.
+Journal of Advances in Modeling Earth Systems
+16
+(
+6
+),
+pp. e2023MS004019
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§3.3.2
+.
+Siméoni
+et al.
+(2025)
+O. Siméoni, H. V. Vo, M. Seitzer, F. Baldassarre, M. Oquab, C. Jose, V. Khalidov, M. Szafraniec, S. Yi, M. Ramamonjisoa, F. Massa, D. Haziza, L. Wehrstedt, J. Wang, T. Darcet, T. Moutakanni, L. Sentana, C. Roberts, A. Vedaldi, J. Tolan, J. Brandt, C. Couprie, J. Mairal, H. Jégou, P. Labatut, and P. Bojanowski
+DINOv3
+.
+arXiv preprint arXiv:2508.10104
+.
+External Links:
+2508.10104
+,
+Document
+,
+Link
+Cited by:
+§3.2.1
+.
+Sobal
+et al.
+(2022)
+V. Sobal, J. S. V, S. Jalagam, N. Carion, K. Cho, and Y. LeCun
+Joint embedding predictive architectures focus on slow features
+.
+arXiv preprint arXiv:2211.10831
+.
+External Links:
+2211.10831
+,
+Document
+,
+Link
+Cited by:
+§4
+.
+Takamoto
+et al.
+(2022)
+M. Takamoto, T. Praditia, R. Leiteritz, D. MacKinlay, F. Alesiani, D. Pflüger, and M. Niepert
+PDEBench: an extensive benchmark for scientific machine learning
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+35
+,
+pp. 1596–1611
+.
+External Links:
+2210.07182
+,
+Link
+Cited by:
+§3.3.2
+.
+Tassa
+et al.
+(2018)
+Y. Tassa, Y. Doron, A. Muldal, T. Erez, Y. Li, D. de Las Casas, D. Budden, A. Abdolmaleki, J. Merel, A. Lefrancq, T. Lillicrap, and M. Riedmiller
+DeepMind control suite
+.
+arXiv preprint arXiv:1801.00690
+.
+External Links:
+1801.00690
+,
+Document
+,
+Link
+Cited by:
+§3.3.2
+.
+Thiemann
+et al.
+(2026)
+F. L. Thiemann, T. Reschützegger, M. Esposito, T. Taddese, J. D. Olarte-Plata, and F. Martelli
+Force-free molecular dynamics through autoregressive equivariant networks
+.
+Nature Machine Intelligence
+8
+,
+pp. 764–776
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§3.3.5
+.
+Todorov
+et al.
+(2012)
+E. Todorov, T. Erez, and Y. Tassa
+MuJoCo: a physics engine for model-based control
+.
+In
+2012 IEEE/RSJ International Conference on Intelligent Robots and Systems
+,
+pp. 5026–5033
+.
+External Links:
+Document
+,
+Link
+Cited by:
+§3.2.1
+,
+§3.3.3
+.
+Tschannen
+et al.
+(2025)
+M. Tschannen, A. Gritsenko, X. Wang, M. F. Naeem, I. Alabdulmohsin, N. Parthasarathy, T. Evans, L. Beyer, Y. Xia, B. Mustafa, O. Hénaff, J. Harmsen, A. Steiner, and X. Zhai
+SigLIP 2: multilingual vision-language encoders with improved semantic understanding, localization, and dense features
+.
+arXiv preprint arXiv:2502.14786
+.
+External Links:
+2502.14786
+,
+Document
+,
+Link
+Cited by:
+§3.2.1
+.
+Xue
+et al.
+(2026)
+S. Xue, J. Zhong, Z. Nan, W. Li, Z. Yu, J. Ding, Q. Gao, P. Zhan, Y. Zhang, T. Cheng, Z. Yin, Y. Wu, and L. Yang
+ScienceBuddy: recursive-in-recursive self-improvement for interactive scientific agents
+.
+arXiv preprint arXiv:2609.17523
+.
+Cited by:
+§6
+.
+Yang
+et al.
+(2026)
+L. Yang, Z. Yin, and Y. Wu
+Discovery foundation models: toward open-ended discovery intelligence
+.
+arXiv preprint arXiv:2609.15973
+.
+Cited by:
+§6
+.
+Zbontar
+et al.
+(2021)
+J. Zbontar, L. Jing, I. Misra, Y. LeCun, and S. Deny
+Barlow twins: self-supervised learning via redundancy reduction
+.
+In
+Proceedings of the 38th International Conference on Machine Learning
+,
+Proceedings of Machine Learning Research
+, Vol.
+139
+,
+pp. 12310–12320
+.
+External Links:
+Link
+Cited by:
+§2.2
+,
+§4
+.
+Zhou
+et al.
+(2025)
+G. Zhou, H. Pan, Y. LeCun, and L. Pinto
+DINO-WM: world models on pre-trained visual features enable zero-shot planning
+.
+In
+Proceedings of the 42nd International Conference on Machine Learning
+,
+Proceedings of Machine Learning Research
+, Vol.
+267
+,
+pp. 79115–79135
+.
+External Links:
+Link
+Cited by:
+§4
+.
+Appendix A
+Approximate Pseudoinverse-Synthesis Stability
+The exact orthogonal decomposition in
+Proposition
+1
+has a continuous counterpart
+when the learned analysis matrix is only approximately orthogonal and synthesis
+uses the pseudoinverse in Equation (
+5
+).
+Proposition 2
+(Approximate stability)
+.
+Suppose
+P
+∈
+ℝ
+d
+×
+d
+P\in\mathbb{R}^{d\times d}
+satisfies
+‖
+P
+⊤
+​
+P
+−
+I
+d
+‖
+2
+≤
+ϵ
+<
+1
+\|P^{\top}P-I_{d}\|_{2}\leq\epsilon<1
+. Then
+1
+−
+ϵ
+≤
+σ
+i
+​
+(
+P
+)
+≤
+1
++
+ϵ
+,
+κ
+2
+​
+(
+P
+)
+≤
+1
++
+ϵ
+1
+−
+ϵ
+.
+\sqrt{1-\epsilon}\leq\sigma_{i}(P)\leq\sqrt{1+\epsilon},\qquad\kappa_{2}(P)\leq\sqrt{\frac{1+\epsilon}{1-\epsilon}}.
+(12)
+In particular,
+P
+P
+is invertible. For exact factor coordinates
+u
+=
+P
+⊤
+​
+z
+u=P^{\top}z
+and predicted coordinates
+u
+^
+=
+u
++
+e
+\widehat{u}=u+e
+, pseudoinverse synthesis obeys
+z
+^
+=
+(
+P
+⊤
+)
+†
+​
+u
+^
+=
+z
++
+(
+P
+⊤
+)
+−
+1
+​
+e
+,
+‖
+z
+^
+−
+z
+‖
+2
+≤
+1
+1
+−
+ϵ
+​
+‖
+e
+‖
+2
+.
+\widehat{z}=(P^{\top})^{\dagger}\widehat{u}=z+(P^{\top})^{-1}e,\qquad\|\widehat{z}-z\|_{2}\leq\frac{1}{\sqrt{1-\epsilon}}\|e\|_{2}.
+(13)
+Proof.
+The eigenvalues of
+P
+⊤
+​
+P
+P^{\top}P
+lie in
+[
+1
+−
+ϵ
+,
+1
++
+ϵ
+]
+[1-\epsilon,1+\epsilon]
+, which gives
+Equation (
+12
+) and implies
+σ
+min
+​
+(
+P
+)
+≥
+1
+−
+ϵ
+>
+0
+\sigma_{\min}(P)\geq\sqrt{1-\epsilon}>0
+. Hence
+P
+P
+is invertible and
+(
+P
+⊤
+)
+†
+=
+(
+P
+⊤
+)
+−
+1
+(P^{\top})^{\dagger}=(P^{\top})^{-1}
+. Substituting
+u
+^
+=
+P
+⊤
+​
+z
++
+e
+\widehat{u}=P^{\top}z+e
+gives the identity in
+Equation (
+13
+); the bound follows from
+‖
+(
+P
+⊤
+)
+−
+1
+‖
+2
+=
+1
+/
+σ
+min
+​
+(
+P
+)
+\|(P^{\top})^{-1}\|_{2}=1/\sigma_{\min}(P)
+.
+∎
+Thus pseudoinverse synthesis has no reconstruction bias for exact factor
+coordinates, while the measured orthogonality residual controls amplification
+of factor-prediction error.
+Appendix B
+Supplementary Reproducibility Information
+B.1
+Implementation Details
+The APEBench Burgers and Kuramoto–Sivashinsky models use an MLP with a first
+linear-layer weight of shape
+[
+256
+,
+64
+]
+[256,64]
+and OPF dimensions
+d
+=
+128
+d=128
+,
+K
+=
+4
+K=4
+, and
+r
+=
+32
+r=32
+. The Norman single-cell model uses
+d
+=
+512
+d=512
+,
+K
+=
+4
+K=4
+, and
+r
+=
+128
+r=128
+, and
+defines the prediction target as
+z
+response
+=
+z
+observed
+−
+z
+control
+z_{\mathrm{response}}=z_{\mathrm{observed}}-z_{\mathrm{control}}
+.
+B.2
+OPF Coefficients
+Table
+10
+reports the dimensions and three
+additive OPF coefficients in Equation (
+10
+) for the listed
+experiments. Domain-specific terms remain part of
+ℒ
+base
+(
+δ
+)
+\mathcal{L}_{\mathrm{base}}^{(\delta)}
+. The dimensions agree with
+Table
+2
+.
+Table 10:
+OPF dimensions and coefficients of the three additive regularizers in
+Equation (
+10
+).
+Experiment
+d
+d
+K
+K
+r
+r
+λ
+orth
+\lambda_{\mathrm{orth}}
+λ
+fac
+\lambda_{\mathrm{fac}}
+λ
+enc
+\lambda_{\mathrm{enc}}
+CITRIS Interventional Pong
+160
+5
+32
+.10
+.05
+.02
+CausalWorld state/control
+128
+4
+32
+.10
+.05
+.02
+DMC pixel dynamics
+128
+4
+32
+.10
+.05
+.02
+DMC-VB held-out episodes
+128
+4
+32
+.10
+.05
+.02
+PDEBench Burgers
+128
+4
+32
+.10
+.05
+.02
+PDEBench reaction–diffusion
+128
+4
+32
+.10
+.05
+.02
+PDEBench shallow water
+128
+4
+32
+.10
+.05
+.02
+Synthetic PDE
+128
+4
+32
+.10
+.05
+.02
+Synthetic pixel dynamics
+128
+4
+32
+.10
+.05
+.02
+WeatherBench2
+128
+4
+32
+.10
+.05
+.02
+APEBench Burgers / Kuramoto–Sivashinsky
+128
+4
+32
+.10
+.05
+.02
+Hopper-v5, 20-step
+32
+4
+8
+.02
+.10
+.02
+Walker2d-v5, 20-step
+32
+4
+8
+.02
+.10
+.02
+HalfCheetah-v5, 20-step
+32
+4
+8
+.02
+.10
+.02
+B.3
+AI Use Statement
+OpenAI Codex was used for language editing and translation; LaTeX
+restructuring; consistency, bibliographic, and mathematical checks; cropping
+and layout of manuscript figures; and feedback on experimental design,
+statistical reporting, and the interpretation and presentation of results. The
+authors reviewed all proposed changes and checked cited sources, derivations,
+and experimental claims against the original materials. The authors made the
+scientific decisions and take responsibility for the final manuscript.
+B.4
+Ethics Statement
+The clinical experiment uses de-identified UK Biobank participant data accessed
+through its controlled research and data-governance process. Analyses were
+conducted within the scope of an approved research application and applicable
+institutional ethics and data-use requirements. No participant-level data are
+redistributed.
+B.5
+Reproducibility Statement
+Section
+2
+specifies the additive OPF loss, its combination with
+the original implementation loss, the activity statistics, and the synthesis
+map. Section
+3
+identifies the data,
+matched-baseline controls, and metrics, while
+Table
+2
+records context–target construction,
+factor dimensions, evaluation splits, and seed counts. Appendix
+Table
+10
+reports the OPF regularization
+coefficients for the listed experiments. Experiments use the default
+architecture and optimization settings of the cited backbone implementations,
+with non-OPF settings shared within each matched comparison. Tables report
+absolute metrics where scales are comparable, and figures state the aggregation
+used for cross-task summaries.
+Appendix C
+Author Organizations and Correspondence
+Organizations
+1
+PhAI Labs.
+2
+The Chinese University of Hong Kong.
+3
+Fudan University.
+4
+City University of Hong Kong.
+5
+University of Bristol.
+6
+Stanford University.
+7
+University of Oxford.
+8
+Princeton University.
+Correspondence
+*Correspondence:
+pheng@cse.cuhk.edu.hk
+(P.A.H.);
+yin@phai-labs.com
+(Z.Y.);
+wuyc@phai-labs.com
+(Y.W.); and
+yang@phai-labs.com
+(L.Y.).

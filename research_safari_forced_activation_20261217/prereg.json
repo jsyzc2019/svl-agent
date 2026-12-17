@@ -1,0 +1,55 @@
+{
+  "schema": "safari-prereg/v1",
+  "topic": "名义强制 vs 实际生效：冻结白名单强制入选的前置条件核验",
+  "safari_type": "self_audit",
+  "locked_at_local": "2026-12-17T06:57:00+08:00",
+  "locked_before_compile": true,
+  "hypothesis": "本仓既有审计把『白名单源码层 frozenset 冻结且无增删』当作 ruling_frozen=True（名义强制已生效），但强制入选逻辑的触发依赖被强制对象先进入候选池这一前置条件；当该前置不满足（对象从未进池）时，强制从未真正生效，而现有探针无一核验此前置与实际入选。",
+  "dimensions": [
+    {
+      "id": "D1",
+      "name": "nominal_vs_effective_force",
+      "claim": "声称某成员被强制入选时，须区分『强制规则在代码层存在且未变』(名义) 与『该规则在运行路径上真的触发、对象真的入选』(实际)；二者不可互替",
+      "class": "genuine_gap",
+      "compile": true
+    },
+    {
+      "id": "D2",
+      "name": "force_precondition_verified",
+      "claim": "强制逻辑若依赖前置条件(对象须先入候选池/输入集)，审计须核验前置满足、被强制对象确实出现在强制输出中，而非仅看规则定义存在",
+      "class": "genuine_gap",
+      "compile": true
+    },
+    {
+      "id": "D3",
+      "name": "audit_coverage_boundary",
+      "claim": "以源码 frozenset 为据得出『强制已生效』时，须如实披露该证据仅覆盖静态代码事实、未覆盖运行时实际入选，不把有限覆盖表述为全覆盖",
+      "class": "partially_covered_non_isomorphic",
+      "compile": false,
+      "why_not_compile": "verification_boundary_honesty / proof_boundary_honesty 已在元层面判『有限证据≠全覆盖断言』，本维度精神同构但非同构；不重造，作为 D1/D2 的披露语义并入"
+    }
+  ],
+  "compiled_dims": ["D1", "D2"],
+  "gate_design": {
+    "probe_file": "svagent/forced_membership_activation_gate.py",
+    "probe_abbr": "FMA",
+    "input_contract": "受控 dict：强制规则存在标志、规则未变标志、前置条件满足标志、对象真入选标志（均真 bool，R0 类型伪装→INVALID_INPUT）",
+    "flags": {
+      "INVALID_INPUT": "FMA.INVALID_INPUT",
+      "NOMINAL_ONLY": "FMA.NOMINAL_ONLY",
+      "PRECONDITION_UNMET": "FMA.PRECONDITION_UNMET",
+      "FORCE_NOT_EFFECTIVE": "FMA.FORCE_NOT_EFFECTIVE"
+    },
+    "short_circuit": "R0 类型伪装→INVALID_INPUT；R1 名义规则缺失→NOMINAL_ONLY；R2 前置不满足→PRECONDITION_UNMET；R3 规则存在且前置满足但对象未真入选→FORCE_NOT_EFFECTIVE；全过→空红旗（不自封 GREEN）",
+    "six_fields": "固定六字段，与全仓边界一致",
+    "no_io_network_spawn": true,
+    "no_verdict_entry": true,
+    "no_lazy_register": true,
+    "no_self_declare_green": true
+  },
+  "scope_discipline": [
+    "只判『名义-实际强制分离』声明的结构诚实，不证明任何真实系统真的强制生效或未生效",
+    "本仓台账现场事实（heterogeneous_compute_gate 0 次）作为案例输入，不作为探针判据本身",
+    "不进 verdict、不碰冻结五件套、不翻三值六字段、不自封 L3/L5、终裁权在用户"
+  ]
+}

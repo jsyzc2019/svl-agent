@@ -95,8 +95,39 @@ def test_schema_counts(report):
     #   §4S679 Safari 验证型 LICA 已落地改进声称审计探针(本仓自研)经 knowledge_cycle --build 全量重建入库 428→429，
     #   §4S685 Anthropic WP2026-04 RSI节奏诚实性候选探针(RSI_PACE,本仓自研)经 knowledge_cycle --sync --apply 增量入库 429→430，
     #   §4S686 Colombo arXiv:2611.23080v2 复杂度夹逼诚实性候选探针(COMBO,本仓自研)经 knowledge_cycle --sync --apply 增量入库 430→431，
-    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 431），按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 431
+    #   §4S688 SKILLER arXiv:2608.10538v2 语言层技能优化闭环候选探针(本仓自研)经 knowledge_cycle --sync --apply 增量入库 431→432，
+    #   §4S689 Self-Improving Memory(RAM@Meta AI blog) Harness Distillation 候选探针(本仓自研)经 knowledge_cycle --sync --apply 增量入库 432→433，
+    #   §4S690 Fast-JEPA(2611.25927)+JEPA-Anything(2609.20800) 一组两篇锚点守恒/正交因子审计双候选探针(本仓自研)经 knowledge_cycle --sync --apply 增量入库 433→435，
+    #   §4S691 语义坍缩(Nature Mach Intell 2026-12 s42256-026-01345-2) 词汇-语义指标分离候选探针(本仓自研)经 knowledge_cycle --sync --apply 增量入库 435→436，
+    #   §4S692 chinese-novelist-skill 执行期校验-修复循环诚实性候选探针(本仓自研)经 knowledge_cycle --sync --apply 增量入库 436→437，
+    #   §4S693 beginwithu/agent-skills 静态扫描器策展诚实性候选探针(本仓自研)经 knowledge_cycle --sync --apply 增量入库 437→438，
+    #   §4S694 RSI-Exam 1.0(arXiv:2612.12838) 构造期对抗自检门候选探针(RVEX,本仓自研)经 knowledge_cycle --sync --apply 增量入库 438→439，
+    #   §4S695 RSI-Drift(arXiv:2612.21771) 漂移后完成声明归因候选探针(RVDF,本仓自研)经 knowledge_cycle --sync --apply 增量入库 439→440，
+    #   §4S700 MiniMax 一组两篇(arXiv:2612.07395 MSA2 + M4 技术报告) 规模跃迁声明诚实性候选探针(RVST,本仓自研)经 knowledge_cycle --sync --apply 增量入库 440→441，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 441），按仓库成长惯例更新快照，不放水
+    #   §4S701 CM2(arXiv:2602.12268) 奖励信号完整性候选探针(RSIG,本仓自研,信号密度-稳定性声明诚实)经 knowledge_cycle --sync --apply 增量入库 441→442，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 442），按仓库成长惯例更新快照，不放水
+    #   §4S702 Anthropic claude.dev《Automating eval design and hillclimbing》eval/hillclimb过程纪律探针(EHGP,本仓自研)经 knowledge_cycle --sync --apply 增量入库 442→443，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 443），按仓库成长惯例更新快照，不放水
+    #   §4S703 EvoReasoner(arXiv:2612.04990) 净贡献核算诚实性候选探针(NIA,本仓自研,救援−回归/父级保留/分母口径/冻结参照)经 knowledge_cycle --sync --apply 增量入库 443→444，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 444），按仓库成长惯例更新快照，不放水
+    #   §4S704 ATTUNER(arXiv:2609.36722) 根因-干预侧对应诚实性候选探针(RLI,本仓自研,排除性+恢复性双干预/干预侧对应根因侧/冻结复用)经 knowledge_cycle --sync --apply 增量入库 444→445，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 445），按仓库成长惯例更新快照，不放水
+    #   §4S705 EnvOpt(arXiv:2611.41901) 闭环数据改进诚实性候选探针(TCLC,本仓自研,⊕追加不重写/三方对齐+饱和重定向/可执行≠忠实)经 knowledge_cycle --sync --apply 增量入库 445→446，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 446），按仓库成长惯例更新快照，不放水
+    #   §4S706 EvalOpt(arXiv:2612.02431) 评估器演化诚实性候选探针(EVEO,本仓自研,声明式机制检查/候选判定⊥方向延续/三态Val封存)经 knowledge_cycle --sync --apply 增量入库 446→447，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 447），按仓库成长惯例更新快照，不放水
+    #   §4S707 Claude Code 最佳实践(Anthropic) 会话纪律与确定性控制候选探针(SDDC,本仓自研,harness强制/fail-closed/无人值守五闸/两次失败换上下文)经 knowledge_cycle --sync --apply 增量入库 447→448，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 448），按仓库成长惯例更新快照，不放水
+    #   §4S708 自主Safari RSI声称-证据完整性候选探针(RSIC,本仓自研,null-loop选择偏差校准/审计耦合高估/对角不可识别负向判据/Onus保留门合取)经 knowledge_cycle --sync --apply 增量入库 448→449，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 449），按仓库成长惯例更新快照，不放水
+    #   §4S709 自主Safari 名义强制vs实际生效候选探针(FMA,本仓自审,白名单强制入选前置核验/名义-实际分离/源码frozenset静态证据≠运行时实际入选)经 knowledge_cycle --sync --apply 增量入库 449→450，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 450），按仓库成长惯例更新快照，不放水
+    #   §4S710 自主Safari 研究记录审计证据纪律候选探针(RRAD,FalseLead借鉴,cutoff证据时间可得性/发现三分类CONTRADICTED-UNSUPPORTED-NOT_TESTED/误报漏报等权+对手反驳准入)经 knowledge_cycle --sync --apply 增量入库 450→451，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 451），按仓库成长惯例更新快照，不放水
+    #   §4S711 自主Safari 自诊断验证的证据区分力候选探针(SDVI,arXiv:2612.09483借鉴,自选探针vs双侧对照净增益/selection-interpretation-patch三维分离/格式匹配无信息结果决定漂移披露)经 knowledge_cycle --sync --apply 增量入库 451→452，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 452），按仓库成长惯例更新快照，不放水
+    assert c["probes_checked"] == 452
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]
