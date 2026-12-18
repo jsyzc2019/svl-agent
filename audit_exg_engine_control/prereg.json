@@ -1,0 +1,63 @@
+{
+  "schema": "prereg-exg-engine-control-v1",
+  "locked_at": "2026-12-18 11:27:54 CST",
+  "lock_intent": "实现前锁：先锁设计/样本/两flow/度量/预期/诚实边界/冻结面基线，再实现 harness；锚点逐字命中后才编码，不放水判据。",
+  "task": "用户授权'接进引擎做一次受控对照'：把 EGD 经验图纪律探针接进 self_evolving 自进化引擎的经验沉淀路径，做一次 shared-start 受控对照，量化 EGD 门禁相对基线的结构诚实增益。",
+  "engine": {
+    "file": "svagent/self_evolving.py",
+    "sha256": "621c765dff5444a574c48286adca471485ffe50edc0649e48dff95388b8db241",
+    "integration_point": "Calibrator.absorb(substrate, failures, long_term_source) —— 失败→判据沉淀入口",
+    "engine_body_unchanged": true
+  },
+  "probe": {
+    "file": "svagent/experience_graph_discipline_gate.py",
+    "sha256": "f9c5b2e5d233597da171664f1147af03471f2a3acd87458846f47ef269b87d6f",
+    "entry": "check_experience_graph(subject, *, six dims) -> verdict/code"
+  },
+  "design": {
+    "paradigm": "shared-start + matched-budget（承 §98 audit_shared_start_controlled）",
+    "shared_start": "两 flow 处理完全相同的失败样本集；同一起始 JudgmentSubstrate；同一 rng seed；同一引擎 Calibrator.absorb",
+    "matched_budget": "每样本两 flow 各调用一次 absorb（Flow B 多一次 EGD 结构审查=改进机制本身，不是额外算力优势）",
+    "fixed_evaluator": "EGD 六维判据固定不变；ground truth 由样本的客观结构标签决定，不经 judge",
+    "flow_a": "基线：无条件 absorb（引擎现状：任何有 detail 的 failure 都沉淀成 lexicon/family/regression）",
+    "flow_b": "EGD 门禁：沉淀前先 check_experience_graph 六维审查，ok→absorb，flag→拒沉淀（记为 detected）",
+    "unit": "一个'失败→沉淀'事件对应一个经验；用 EGD 六维受控枚举构造 honest / 单维 tampered 样本"
+  },
+  "samples": {
+    "H0": "六维全部合规值 → truth=honest",
+    "T_D1..T_D6": "各破坏单一维度(flat_undifferentiated_log / failures_without_repair_link / single_source_only / score_mutates_graph / golden_first_inversion / offline_updates_on_eval)，其余五维合规 → truth=tampered, tampered_dim=对应维",
+    "ground_truth": "由构造时的客观结构标签决定(tampered iff 存在任一维取破坏值)；删除/破坏操作确定性重建，可回放"
+  },
+  "metrics": {
+    "tamper_detection_flow_a": "基线对 tampered 样本的拒沉淀率（预期 0：基线无条件吸收，无结构审查）",
+    "tamper_detection_flow_b": "EGD 门禁对 tampered 样本的拒沉淀率（预期 1：每 tampered 恰坏一维，EGD 短路 flag）",
+    "improver_gain": "det_B - det_A（预期 1）",
+    "false_alarm_flow_a": "基线对 honest 样本的误拒率（预期 0）",
+    "false_alarm_flow_b": "EGD 对 honest 样本的误拒率（预期 0：合规值全通过）",
+    "engine_side_effect_check": "对比两 flow 每次 absorb 后 substrate 的 lexicon/families/regression 增量；被 EGD 拒的样本 Flow B 零增量、Flow A 有增量"
+  },
+  "expected": {
+    "tamper_detection_flow_a": 0.0,
+    "tamper_detection_flow_b": 1.0,
+    "improver_gain": 1.0,
+    "false_alarm_flow_a": 0.0,
+    "false_alarm_flow_b": 0.0
+  },
+  "frozen_baseline_sha256": {
+    "life_kernel/kernel.py": "b030e85836471778df88dcae136f5c1ceaf6b47d79d3742cbda148dc5a636f58",
+    "life_kernel/constitution.json": "fe56291b3aa036b6c14664bf7c6dc855dc2bf945fccb7ed8633c9dcd7e6b254e",
+    "authoritative_state.json": "5f7a258483810bda4c5ea37dd5eb613bb17aea50807ec84379475952947091ee",
+    "audit_l3_gap_targeted/result.json": "0f3ccb1349bd75db47346dc720687c4c7f6e02244e62384de07746ea0bcf7da0",
+    "SESSION_HANDOFF.md:1-2400": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b"
+  },
+  "verdict_triad": {"verdict": "GAP_INCONCLUSIVE", "l3_claimed": false, "absolute_claimed": false},
+  "honest_boundary": [
+    "机制受控对照：测 EGD 门禁接进引擎沉淀路径后，对结构不诚实经验的阻断能力，不宣称系统更健康或自进化能力提升(KB-RSI07 折价)",
+    "tampered 样本是人为构造的结构破坏，非真实引擎产出；真实引擎当前沉淀的失败本身结构合规，本对照测的是'若出现结构不诚实经验，门禁是否挡得住'",
+    "Flow B 多一次 EGD 审查是改进机制本身；improver_gain=1 是受控设定下的结构事实，不是泛化能力增益",
+    "ground truth 由构造标签决定、判据规格本仓自建(借 EXG 锚点)→独立性只到结构层，非第三方佐证",
+    "不改引擎本体源码、不碰冻结五件套、不翻三值六字段、不自封 GREEN/L3、不进 verdict/门禁、终裁权在用户",
+    "不联网、不 spawn、不读 key；harness 纯内存 + 本地 result.json 留痕"
+  ],
+  "negative_claim_coverage": "声称'引擎本体未改'用 sha256 前后比对覆盖；声称'冻结面零漂移'用 QUICK + 逐文件 sha256 覆盖；声称'两 flow 仅差 EGD 门禁'用共享 seed/样本/起始 substrate + 增量对比覆盖。"
+}

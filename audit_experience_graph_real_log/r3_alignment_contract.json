@@ -1,0 +1,89 @@
+{
+  "title": "R3 口径对齐契约（实现前锁）",
+  "locked_at_local": "2026-12-18 19:32:26 CST",
+  "lock_intent": "诊断结论/对齐方向/判据字面/常量统一/受影响SHA锁先定，实现不改契约；不放水",
+  "diagnosis": {
+    "root_cause": "engine.dimensions() R3 只看 retrieve() 最终候选池(非空+len<=3+无重复)，不检查三源是否各自非空 → corrective/semantic 源已空仍报 ok(宽松漏洞)；interface.adapt() R3 要求三源各自非空(严格)。另两者 query/session 不同(engine=cases[0].session+证伪构念 / interface=§4gb+长query)，cap 不同(3 vs 8)。",
+    "five_scenarios": [
+      {
+        "scene": "①真实基线",
+        "sources_tsc": [
+          3,
+          2,
+          2
+        ],
+        "engine": "three_source_dedup_cap",
+        "interface": "three_source_dedup_cap"
+      },
+      {
+        "scene": "②拆全部fixed_by",
+        "sources_tsc": [
+          3,
+          2,
+          0
+        ],
+        "engine": "three_source_dedup_cap(放过)",
+        "interface": "no_dedup_no_cap"
+      },
+      {
+        "scene": "③拆全部similar_to",
+        "sources_tsc": [
+          3,
+          0,
+          0
+        ],
+        "engine": "three_source_dedup_cap(放过)",
+        "interface": "no_dedup_no_cap"
+      },
+      {
+        "scene": "④仅留1条fixed_by",
+        "sources_tsc": [
+          3,
+          2,
+          1
+        ],
+        "engine": "three_source_dedup_cap",
+        "interface": "three_source_dedup_cap"
+      },
+      {
+        "scene": "⑤不存在session",
+        "sources_tsc": [
+          0,
+          2,
+          2
+        ],
+        "engine": "retrieve返回0→no_dedup_no_cap",
+        "interface": "§4gb独立query下判定"
+      }
+    ]
+  },
+  "alignment": {
+    "direction": "engine(宽松)向interface(严格)对齐，禁止反向放水(放宽判据是红线)",
+    "engine_R3_new": "调用 _three_sources(_R3_SESSION,_R3_DETAIL)，要求 task_local/semantic/corrective 三源各自非空；池 dedup 后无重复且 len<=_R3_CAP。保留一次 retrieve 调用供 D4 的 _graph_hash_before_retrieve 依赖与不改图验证。",
+    "shared_constants": "_R3_SESSION='§4gb', _R3_DETAIL='构念 precision 基础率 富集 外推', _R3_CAP=8 —— 与 egd_interface.adapt R3 逐字一致，消除来源/cap分歧",
+    "interface_unchanged": "interface.adapt R3 已是严格口径，本体不改(SHA facc153d 保持)",
+    "falsifiable_expectation": "对齐后5场景中 engine 与 interface R3 逐场一致；场景②③ engine 从 ok 翻为 no_dedup_no_cap；基线不变；负向自咬(拆边/抹平二分/篡改SHA)仍全部被抓"
+  },
+  "affected_sha_locks": [
+    "audit_experience_graph_real_log/engine.py (3326395f→新SHA, 6处: SESSION_HANDOFF/RELEASE_MANIFEST/result.json/interface_contract.json/egd_interface.py selfcheck/test_egd_real_object_interface)",
+    "tests/test_experience_graph_real_log_20261218.py D3 断言(值不变,加对齐断言)",
+    "新增对齐守卫测试"
+  ],
+  "unchanged_baseline_sha256": {
+    "audit_experience_graph_real_log/egd_interface.py": "facc153df0415f7445298bbc8c480b35e886da78bfc415cb5771186f9fbb0d36",
+    "svagent/experience_graph_discipline_gate.py": "f9c5b2e5d233597da171664f1147af03471f2a3acd87458846f47ef269b87d6f",
+    "falsification_log.jsonl": "bc5b10cf18a71cc6f540012ba7631ccc261ba4f97e6ae66a3b6ca9ae9549d016",
+    "life_kernel/kernel.py": "b030e85836471778df88dcae136f5c1ceaf6b47d79d3742cbda148dc5a636f58",
+    "life_kernel/constitution.json": "fe56291b3aa036b6c14664bf7c6dc855dc2bf945fccb7ed8633c9dcd7e6b254e",
+    "authoritative_state.json": "5f7a258483810bda4c5ea37dd5eb613bb17aea50807ec84379475952947091ee",
+    "audit_l3_gap_targeted/result.json": "0f3ccb1349bd75db47346dc720687c4c7f6e02244e62384de07746ea0bcf7da0",
+    "SESSION_HANDOFF.md:1-2400": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b",
+    "engine.py_BEFORE": "3326395fcb653b5277cf3bb6bc02a192f770e762185818e6db33132388b94edf"
+  },
+  "boundaries": {
+    "no_verdict_no_gate": true,
+    "no_self_declare": true,
+    "final_authority": "用户",
+    "no_water_down": "禁止把interface放宽去迁就engine"
+  }
+}

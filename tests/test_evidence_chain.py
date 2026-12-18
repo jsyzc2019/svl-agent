@@ -176,7 +176,11 @@ def test_audit_all_counts():
     #   sources+prereg+result+6源HTML/txt/md取证，非五件套）→ total 119→120，其余不变
     # §4S656-658 自主Safari三轮借鉴目录（audit_safari_2612.19031/19018/18956_20261214，
     #   sources+prereg+result+abs/html取证，非五件套）→ total 120→123，其余不变
-    assert a["total"] == 123
+    # §4S725 EGD 接引擎受控对照目录（audit_exg_engine_control，prereg/result+受控数据，
+    #   非五件套）→ total 123→124，其余不变
+    # §4S726 路径二经验图真实日志目录（audit_experience_graph_real_log，prereg/result+真实日志，
+    #   非五件套）→ total 124→125，其余不变
+    assert a["total"] == 125
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

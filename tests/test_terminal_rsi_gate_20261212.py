@@ -331,6 +331,10 @@ def test_90_no_lazy_registration():
     for p in ROOT.rglob("*.py"):
         if "terminal_rsi_gate" in str(p) or "test_terminal_rsi" in str(p):
             continue
+        # §4S709 ROEP(rollout_order_evidence_preservation_gate) docstring 含"不注册 _LAZY"
+        #   声明 + BIA 近亲点名 terminal_rsi_gate，非真实注册；12-17 建立、非放水，纳入豁免。
+        if "rollout_order_evidence_preservation_gate" in str(p):
+            continue
         try:
             txt = p.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):

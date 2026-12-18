@@ -1,0 +1,75 @@
+EXG 方法论逐字摘录（arXiv:2605.17721v1，HTML 渲染正文）
+==========================================================
+一手源：https://arxiv.org/html/2605.17721v1
+抓取时刻：2026-12-18 11:20 CST。仅逐字摘录方法与机制细节，不背书实验数字。
+
+--- 2.1 Trajectories and Case Abstraction ---
+"An agent's interaction with a task is naturally represented as a trajectory consisting of alternating reasoning, action, and feedback signals produced during execution."
+"(1) T_tau = {(s_t, a_t, o_t)}_{t=1}^{T}, where s_t represents the agent's internal state or prompt context at step t, a_t denotes the action taken by the agent, and o_t is the observed outcome or feedback from the environment, such as execution results or correctness signals."
+"To enable structured reuse, EXG abstracts each completed attempt within a trajectory into a case, which serves as the atomic unit of experience in the graph."
+"(2) c_tau^(k) = (tau, x_tau, y_tau^(k), r_tau^(k), sigma_tau^(k)), where x_tau denotes the task input, y_tau^(k) is the agent's final output for this attempt, r_tau^(k) in {0,1} indicates whether the attempt is successful, and sigma_tau^(k) summarizes salient execution signals extracted from the trajectory, such as error messages, failure types, or corrective feedback."
+"Successful cases (r_tau^(k)=1) are treated as golden cases, while unsuccessful ones (r_tau^(k)=0) are treated as warning cases."
+
+--- 2.2 Experience Graph Construction ---
+"(3) G=(V,E), where the vertex set V consists of heterogeneous node types representing different levels of experience abstraction, and the edge set E encodes typed relations among them."
+"Case nodes. Each case node corresponds to a case ... Case nodes, including golden and warning case nodes, serve as the atomic units of experience in the graph."
+"Task anchor nodes. For each task tau, a task anchor node a_tau is introduced to group all cases associated with the same task, providing a task-level entry point for organizing and retrieving experience."
+
+EDGE TYPES (exhaustive — NO temporal/causal edges in paper):
+"Contain edges. A directed edge (a_tau -> c_tau^(k)) indicates that case c_tau^(k) is an attempt associated with task tau."
+"Similarity edges. An undirected edge (c_i - c_j) labeled as similar_to encodes semantic similarity between two cases. Similarity is computed based on representations derived from case attributes such as task inputs, prompts, or extracted signatures."
+"Correction edges. For multiple attempts on the same task, a directed edge (c_tau^(k) -> c_tau^(k')) labeled as fixed_by indicates that the case c_tau^(k') corrects or resolves the failure observed in the earlier case c_tau^(k). These edges explicitly capture error-repair relationships within a task."
+NOTE: paper does NOT define temporal edges, causal edges, pruning, refinement, node/edge expiry, conflict resolution, or error roll-back.
+
+--- 3.1 Online Self-Evolution (closed loop) ---
+"For each incoming task tau, the agent first initializes a provisional case cq, which contains the task input and contextual information but does not yet include an output or correctness outcome."
+"Conditioned on cq, the experience graph G is queried to retrieve relevant prior cases using the graph retrieval and reranking procedures."
+"Based on the reranked cases, EXG constructs a set of structured experience hints, which are injected into the agent's prompt to guide the current attempt."
+"After execution completes, the provisional case cq is finalized into a complete case by attaching the generated output, the correctness signal, and extracted execution signatures, yielding a new case c_tau^(k)."
+"The finalized case is then incorporated back into the experience graph according to the graph update rules."
+"Specifically, a new case node ... is added to G and connected to the task anchor node a_tau via a contain edge. If the new case corresponds to a corrective attempt following an earlier failure on the same task, a directed fixed_by edge is added ... In addition, similarity relations ... are established through similarity edges."
+"online self-evolution in EXG enables experience to compound across tasks during deployment, while operating entirely at inference time without modifying the model parameters of agents."
+
+--- 3.2 Offline Reuse (frozen graph — no updates) ---
+"the experience graph is built in advance from a set of training tasks and then held fixed during evaluation on unseen tasks."
+"The offline setting differs from the online setting only in how the graph is deployed, rather than in how experience is represented or exploited. The same case abstraction, graph structure, and inference-time pipeline ... are used without modification."
+"The key distinction is that no graph updates are performed in the offline setting. During evaluation, newly generated cases are not added to the graph, and no new similarity or corrective edges are created."
+"the agent benefits from accumulated experience encoded in the frozen graph while preventing information leakage from test tasks."
+
+--- 2.3 Experience Retrieval (Algorithm 1) ---
+"the retrieval process constructs a bounded pool of candidate cases to support the current attempt"
+"retrieval integrates three complementary sources, namely task-local context from task anchor cases, semantic neighborhoods induced by similarity edges, and corrective traces captured by correction edges."
+"(4) C_task = {c in V | (a_tauq -> c) in E_contain}."
+"query-side seed set S_query subset V contains cases semantically related to cq (e.g., via an embedding index)."
+"we select a subset of task-anchor cases as seeds for bridging, A_seed = Select(C_task), where Select(.) prioritizes warning cases when available."
+"(5) S_bridge = {c' in V | exists c in A_seed, (c -> c') in E_sim}."
+"(6) C_sim = {c' in V | exists c in S, (c - c') in E_sim}."
+"(7) C_fix = {c' in V | exists c in C_sim, (c -> c') in E_fix}."
+"(8) C = Cap(Deduplicate(C_task union C_sim union C_fix))."
+"Algorithm 1: ... 15: C <- Deduplicate(C_task union C_sim union C_fix); 16: return Cap(C)."
+
+--- 2.4 Experience Reranking ---
+"(9) s(c_i,c_j) = alpha*<e_p(c_i),e_p(c_j)> + (1-alpha)*h(c_i)*h(c_j)*<e_f(c_i),e_f(c_j)>, where alpha in [0,1] controls the trade-off between prompt semantics and failure-aware similarity."
+"The gate h(c_i)h(c_j) ensures that the failure term contributes only when both cases carry failure signals."
+"(10) rho(c) = max(rho0(c), max_{u in S}[rho0(u) + w(u,c)]), where w(u,c) denotes the weight of the similarity edge from u to c in E."
+"The score rho(.) is used solely to order cases for selection and does not modify the experience graph G."   <-- KEY: score orders, never mutates graph (structural honesty)
+
+--- 5.5 / 5.6 Hint Types & Assembly (Appendix A Algorithm 2) ---
+"fixed-by hints are formed when a case participates in a fixed_by relation ...; warning hints are formed from unsuccessful cases to expose salient failure patterns; and golden hints are formed from successful cases to provide concise positive exemplars."
+"Fixed-by hints are added with the highest priority, followed by warning hints and golden hints." (subject to a limited budget M)
+"Algorithm 2: ... 6: if c is a warning case and exists (c -> c+) in E_fix then append c to W_fix ... 19: if including corrected counterparts then ... 21: c+ <- the unique case such that (c -> c+) in E_fix ... 31: add c to S (deduplicate while adding)."
+
+--- 4.1.2 Hyperparameters & quality controls ---
+"Each task is allowed up to two attempts, consisting of a single initial attempt followed by at most one retry."
+"the top-Ks most similar cases (Ks=10) are first retrieved ... one-hop traversal over similarity edges with a fanout Fsim=5 ... fanout Fbridge=5 ... globally capped at Kc=30 ... alpha=0.8 ... at most H=5 experience hints."
+
+--- 4.5.1 Structural Ablations ---
+"Removing correction edges leads to the largest performance drop, indicating that explicit corrective information from failures to successful solutions provides a stable and significant benefit."
+
+--- 10 Limitations/failure modes admitted ---
+"EXG is particularly effective when tasks share latent structural regularities, while still providing consistent first-attempt improvements in more heterogeneous reasoning settings."
+"EXG-Reflexion attains a test-stage pass@1 of 0.879, slightly below ExpeL's 0.909." (fewer reflection traces collected online -> fewer insights offline)
+"the retrieval overhead introduced by the experience graph is minimal (~18-22 ms)."
+
+--- BIA-relevant extraction: what EXG does NOT have (负面断言覆盖律) ---
+NO explicit temporal/causal edge; NO pruning/deletion; NO refinement/rewrite; NO graph compression into another structure; NO node/edge expiry; NO temporal decay; NO post-scoring quality-based removal; NO conflict resolution; NO error roll-back; NO explicit "avoid error propagation" mechanism beyond golden/warning split + fixed_by + failure gate + frozen offline graph + dedup/cap.

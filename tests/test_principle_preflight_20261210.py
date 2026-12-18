@@ -135,7 +135,12 @@ def test_schema_counts(report):
     #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 455），按仓库成长惯例更新快照，不放水
     #   §4S716 自主Safari 信息紧凑验证省略盲点候选探针(CSAG,arXiv:2612.19209借鉴,成本/MDL门反向奖励省略验证的捷径Briefpoint1/双regime信息低效记忆vs紧凑伪捷径分离/两阶段串联/域解耦校准验证器/LOHO反事实hunk剪枝)经 knowledge_cycle --sync --apply 增量入库 455→456，
     #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 456），按仓库成长惯例更新快照，不放水
-    assert c["probes_checked"] == 456
+    #   §4S717 用户指定精研 Anthropic Claude Conjectures/Genome Gazing agentic科学发现证据分级纪律候选探针(ADET,conjecture≠confirmed带验证状态标签/逐步specified-in-advance-exploratory标注且探索不得冒充预注册/chance基线+阴性对照/竞争解释坦白+版本化)经 knowledge_cycle --sync --apply 增量入库 456→457，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 457），按仓库成长惯例更新快照，不放水
+    #   §4S720 自主Safari 有界agentic量化研究循环证据纪律候选探针(BQL,arXiv:2611.06607借鉴：声明式边界移除可执行字段/一次性holdout+durable receipt不可重试/绝对门槛合取score只排序不准入/近重复+family quota消耗trial前拒绝/hash链账本+authority stamp/spec+code双SHA预注册)经 knowledge_cycle --sync --apply 增量入库 457→458，
+    #   §4S722 用户指定精研 EXG 经验图结构诚实纪律候选探针(EGD,arXiv:2605.17721借鉴：case二分golden/warning+类型化边/fixed_by修复边/三源检索合取去重cap/failure双门控score不改图/三级hint优先级预算/online增长-offline冻结防泄漏)经 knowledge_cycle --sync --apply 增量入库 458→459，
+    #   现场由 knowledge_index.json 抽取（knowledge_cycle --sync --apply 后 459），按仓库成长惯例更新快照，不放水
+    assert c["probes_checked"] == 459
     assert c["core_principles"] == 8
     assert c["total_hits"] >= 0
     assert 0 <= c["all_principles_hit"] <= c["probes_checked"]

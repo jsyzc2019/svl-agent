@@ -1,0 +1,61 @@
+【来源】WebFetch 渲染 https://arxiv.org/html/2611.06607v1 ，抓取 2026-12-18 10:48 CST
+【说明】方法/设计章节逐字摘录（§2.1–2.4 + §3.1）。只借证据纪律结构，不背书 finance 数字、不判任何策略真伪。
+
+═══════════ §2.1 The declarative hypothesis boundary ═══════════
+"A declarative hypothesis boundary: the model emits data, not code, so the attack surface and the space of searchable hypotheses are both fixed in advance."
+"In the current schema (version 3) a proposal has exactly two fields, hypothesis and rationale."
+"The hypothesis contains a schema version, an entry minute on the five-minute regular-session grid, a bounded Boolean signal expression over approved causal observations (return from the open, return between two earlier times, first touch before entry) and exactly one approved defined-risk options structure (a call debit spread or a put credit spread) with bounded dimensions."
+"Trusted functions interpret the declaration."
+"A response with extra fields, invalid JSON, unsupported vocabulary, malformed timing, excessive nesting or out-of-range parameters is rejected before any scientific evaluation."
+"This boundary replaces an earlier design, preserved in the repository, in which the model returned an executable Python candidate. That design needed a sandbox (credential stripping, import and capability denial, a content-hashed evaluator) and it still left the candidate free to express things the evaluator did not anticipate. Removing the executable field removes the problem rather than containing it: there is nothing to sandbox, and every admissible hypothesis is, by construction, one the evaluator knows how to price."
+
+═══════════ §2.2 Staged evidence and the one-use holdout ═══════════
+"Stage stores are materialized together from one historical source, but each access capability resolves only its own stage, and every store carries a content hash and a manifest hash. Each campaign freezes its own windows."
+"reference SPY mission: discovery is 2016–2021, validation 2022–2024 and the final holdout 2025 onward."
+"0DTE campaigns: discovery 2024-01-19 to 2025-08-05, validation 2025-08-06 to 2026-02-05, holdout 2026-02-06 to 2026-08-10."
+
+── Freeze before the first result ──
+"The mission, policy, vocabulary, interpreter and evaluator versions, stage manifests, base and elevated costs, trial budget, diversity rules and gates are hashed into a campaign contract before the first proposal is evaluated. Changing any of them creates a new campaign; a non-terminal campaign cannot continue under changed semantics."
+
+── The holdout ──
+"The ordinary worker stops at holdout_ready and cannot open the final stage."
+"Holdout access is resolved only after an irreversible receipt has been written durably; a crash after the receipt still consumes the holdout and cannot be retried."
+"Budget exhaustion is a pause, never a success."
+
+── Shortlist 与 validation ──
+"After the discovery budget closes, only candidates that passed every discovery gate are eligible. The coordinator ranks them by their weakest gate component, prefers distinct clusters, freezes at most three and hashes the shortlist."
+"Validation evaluates only that set and divides the 5% lower-tail probability by the shortlist size."
+
+═══════════ §2.3 Gates, not scores ═══════════
+"Every stage must pass every applicable gate:
+- absolute edge after base costs >0;
+- base-cost mean net P&L >0;
+- weekly-cluster bootstrap lower bound on net P&L >0 (2,000 deterministic resamples, clustered by ISO week; cf. block bootstrap);
+- mean net P&L at elevated costs >0;
+- finite metrics and priced rows;
+- sample floors."
+"In the reference SPY mission these are 120 trades and 40 effective weeks in discovery; 60 and 24 in validation, with evidence in each of 2022, 2023 and 2024, at least 15 trades and 8 weeks per year, and no negative year; and 30 and 12 in the holdout."
+"Floors scale with a campaign's windows and are frozen in its contract."
+"A ranking score, the minimum of absolute edge, the bootstrap bound, elevated-cost P&L and the worst year, chooses among candidates that passed; it cannot admit one."
+"A control-relative metric is computed but is diagnostic only, so a weak control cannot rescue a candidate."
+"Modeled option prices are not market prices. Actual OPRA evidence is a separate typed gate with its own coverage floors and states (unavailable, insufficient_coverage, failed_evidence, passed); replay consumes only a hash-verified quote artifact with no fallback price source."
+
+═══════════ §2.4 Ledger, provenance and authority ═══════════
+"Every event (formulation, admission decision, trial, crash, stage transition, holdout receipt) is appended to a ledger in which each record carries the hash of its predecessor. Editing, removing or reordering an event makes the campaign fail closed."
+"A surviving finding is exported as portable JSON built only from frozen aggregate evidence: contract and manifest hashes, per-stage evidence, limitations and invalidation conditions, and an immutable authority stamp (research_only, execution_authorized: false). Whatever consumes a finding downstream knows exactly what it is holding."
+
+── Admission（duplicate / budget）──
+"Formulations and scientific trials are counted separately. Invalid documents are recorded but do not spend a trial. Semantic duplicates and near-duplicates (one numeric knob turned on the same idea) are refused, and a family quota admits at most two candidates per descriptor family. A 50-trial budget therefore buys 50 distinct ideas, and the trial count reported with any result is the number that was actually tried."
+
+── Preregistration ──
+"The same machinery supports pre-registration for campaigns whose data does not yet exist: a specification and the code that will compute its verdict are bound by SHA-256 into the ledger, typed data requirements refuse to run until met, and each campaign is judged once, with the receipt written before any data is read."
+
+═══════════ §3.1 A language-model survivor meets its holdout ═══════════
+"the language-model proposer, in its thirteenth run, produced a rule that sold the near-money put credit spread on Mondays and Tuesdays when the credit exceeded 10% of width."
+"On the traded-bar windows above, and under that campaign's own floors (40, 15 and 15 trades), it passed every discovery and validation gate."
+"On explicit instruction the holdout was spent once. Eight of nine holdout gates passed; the rule stayed net positive, survived doubled costs and the removal of its best day. But expectancy fell by about 90%, the Sharpe ratio by an order of magnitude, and one half of the holdout window was net negative. The rule was rejected, and the holdout window is now permanently marked as spent for this candidate."
+Table 2: Net per trade (% of width) Discovery +5.69 / Validation +4.82 / Holdout +0.52; Net Sharpe 2.94 / 3.34 / 0.26; Trades 221 / 43 / 72; Status passed / passed / rejected.
+"First, the in-sample numbers were not marginal; a loop that accepts on a validation Sharpe above 3 would have promoted this rule."
+"Second, the frozen specification for that campaign had been written to a temporary path and was not on disk when the holdout was requested. Rather than evaluate under a guessed specification, it was reconstructed and checked against the two already-spent stages (discovery Sharpe matched the recorded value to six decimals, and the dataset hash matched the staging manifest) before the holdout was read. The campaign contract is now persisted with the ledger, so this cannot recur."
+
+【边界】原文称引擎 open source，代码 URL https://github.com/henryzhangpku/autonomous-quant-researcher ，但网页未明确 license 名称。

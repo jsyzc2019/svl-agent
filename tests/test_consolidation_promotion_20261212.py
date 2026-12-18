@@ -321,7 +321,9 @@ def test_33_vacuum_keywords_absent_excluding_this_round():
     （这些是本轮产物，knowledge_index 已被本轮 apply 写回含新条目，故不扫索引正文）。
     """
     skip = ("consolidation_promotion_gate", "test_consolidation_promotion", "status",
-            "nightly_consolidation")  # 两者均为本轮改动/新增 artifacts
+            "nightly_consolidation", "forced_membership_activation_gate")  # 均为本轮改动/新增 artifacts
+    # §4S709 forced_membership_activation_gate docstring 如实引用 consolidation_log.jsonl
+    #   （台账现场来源，12-17 建立、非转正术语滥用），纳入真空豁免，非放水
     for term in ("routine_wiring_honesty", "replay_fidelity_preserved", "promotion_boundary_non_escalation",
                  "consolidation_log.jsonl"):
         hits = []

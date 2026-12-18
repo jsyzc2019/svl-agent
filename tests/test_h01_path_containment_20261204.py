@@ -208,8 +208,12 @@ def test_h01_historical_audit_statistics_unchanged():
     #   sources+prereg+result+6源HTML/txt/md取证，非五件套）→ total 119→120，其余不变
     # §4S656-658 自主Safari三轮借鉴目录（audit_safari_2612.19031/19018/18956_20261214，
     #   sources+prereg+result+abs/html取证，非五件套）→ total 120→123，其余不变
+    # §4S725 EGD 接引擎受控对照目录（audit_exg_engine_control，prereg/result+受控数据，
+    #   非五件套）→ total 123→124，其余不变
+    # §4S726 路径二经验图真实日志目录（audit_experience_graph_real_log，prereg/result+真实日志，
+    #   非五件套）→ total 124→125，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        123, 34, 31, 30)
+        125, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

@@ -1,0 +1,46 @@
+{
+  "title": "EGD D6 口径对齐契约（engine 自评向 interface 适配层同构，实现前锁）",
+  "locked_at_local": "2026-12-18 19:47:29 CST",
+  "lock_intent": "诊断根因/对齐方向/判据字面/受影响SHA锁先定，改后不回改；消除合规小样本误伤，禁止反向放水",
+  "trigger": "用户选一：再拿合规对象试跑发现最小2-case合规对象被误伤(flag/SELF_ATTESTATION_MISMATCH)，要求D6判据对齐adapt同构+全量守卫复跑",
+  "diagnosis": {
+    "root_cause": "engine.dimensions() D6 online_grow = len(self.cases) == 6 and bool(self.fixed_by)：把原始日志体量(6条)写死为online增长前提，是对特定数据集的过拟合；interface.adapt() R6 online = len(cases) >= 1 and bool(fixed_by)，语义为'图有case且有修复边即增长'。两者不同构。",
+    "false_positive_mechanism": "对象B(2 cases:1 golden+1 warning,结构六维全合规)：adapt D6=online_grow_offline_frozen_inference_only，engine自评D6=offline_updates_on_eval → cross_check一致性校验判 SELF_ATTESTATION_MISMATCH → flag(误伤)。对象A(6 cases)因体量恰为6，两处同值 → ok/consistent(未暴露)。",
+    "why_not_self_attestation_fraud": "对象B未伪造自评，engine.dimensions()如实按==6计算；差异源于判据实现不一致而非对象撒谎。交叉验证机制本身正确，是判据口径漂移导致假阳性。"
+  },
+  "alignment": {
+    "direction": "engine(过拟合==6)向interface(语义>=1)对齐，消除误伤；禁止反向把interface改成==6去迁就engine",
+    "d6_engine_new": "online_grow = len(self.cases) >= 1 and bool(self.fixed_by) —— 与 egd_interface.adapt() R6 的 online = (len(cases) >= 1) and bool(fixed_by) 逐字同构",
+    "shared_constants": "无新常量；判据字面 >= 1 与 bool(fixed_by) 与 interface 同构",
+    "no_water_down_argument": "1) verdict 判据来自 adapt() 独立降维喂 check()，engine 自评只做交叉验证，改 engine 不动 verdict 判据；2) >=1 只是移除'体量必须==6'的过拟合，仍要求 cases>=1 且 fixed_by 非空，无修复边/无case的对象不会因本改动变 ok；3) 真违规对象仍由 R1(case_typing)/R2(repair_edge)/R3(three_source) 短路 flag；4) 负向自咬(拆fixed_by/抹平二分/篡改SHA)保持全抓；5) 原6-case真实对象输出不变(ok/consistent)。",
+    "falsifiable_expectation": "对齐后：对象A(6 cases)与对象B(2 cases)均 judge=ok/consistent；engine.dimensions()['online_offline_split'] 与 adapt() 同值于任意cases数；负向自咬三类仍flag；engine SHA变更且由本契约+测试+manifest三处锁；冻结面/探针/日志/三值六字段零漂移。"
+  },
+  "affected_sha_locks": [
+    "audit_experience_graph_real_log/engine.py (ac88bddf→新SHA, 唯一授权变更本体)",
+    "audit_experience_graph_real_log/result.json engine_sha256 字段(重跑自动更新)",
+    "audit_experience_graph_real_log/egd_interface.py selfcheck engine_sha 断言(新值)",
+    "tests/test_egd_real_object_interface_20261218.py ENGINE_SHA 与 ENGINE_SHA_AFTER_ALIGN 两处(新值)",
+    "tests/test_experience_graph_real_log_20261218.py 新增D6同构守卫",
+    "tests/test_egd_real_object_interface_20261218.py 新增小样本不误伤守卫",
+    "RELEASE_MANIFEST.json / LIVE_STATE_SNAPSHOT.json 重跑更新"
+  ],
+  "unchanged_baseline_sha256": {
+    "audit_experience_graph_real_log/egd_interface.py": "8b5e4c6ff63d179da74064132e3e3494b1306a884193e31bb71d4f615f35ad13",
+    "svagent/experience_graph_discipline_gate.py": "f9c5b2e5d233597da171664f1147af03471f2a3acd87458846f47ef269b87d6f",
+    "falsification_log.jsonl": "bc5b10cf18a71cc6f540012ba7631ccc261ba4f97e6ae66a3b6ca9ae9549d016",
+    "audit_experience_graph_real_log/interface_contract.json": "de9490a77812a81c4fc5b7161309d954c7c2dbf793b6849021c78700c8f2eb27",
+    "audit_experience_graph_real_log/r3_alignment_contract.json": "7243aabd9d1eadf7f0716d996a1b258f36e208eb0dfd88356d4b13a4d0bf0084",
+    "life_kernel/kernel.py": "b030e85836471778df88dcae136f5c1ceaf6b47d79d3742cbda148dc5a636f58",
+    "life_kernel/constitution.json": "fe56291b3aa036b6c14664bf7c6dc855dc2bf945fccb7ed8633c9dcd7e6b254e",
+    "authoritative_state.json": "5f7a258483810bda4c5ea37dd5eb613bb17aea50807ec84379475952947091ee",
+    "audit_l3_gap_targeted/result.json": "0f3ccb1349bd75db47346dc720687c4c7f6e02244e62384de07746ea0bcf7da0",
+    "SESSION_HANDOFF.md:1-2400": "b7a34ffd95bb0988e13d37d3dd493417f54a18de4cacbb6c40e7c9206df70b9b",
+    "engine.py_BEFORE": "ac88bddfb036d0bf199cfbea0585b1eb6fdeab14422dc971ebc0fcc9d81cc609"
+  },
+  "boundaries": {
+    "no_verdict_no_gate": true,
+    "no_self_declare": true,
+    "final_authority": "用户",
+    "no_water_down": "禁止把 interface 的 >=1 改回 ==6 去迁就 engine"
+  }
+}

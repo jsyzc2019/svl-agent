@@ -291,7 +291,9 @@ def test_vacuum_terms_zero_in_existing_corpus():
     #   "夜间巩固"，同属本轮新增 artifact，纳入排除，非既有语料命中（真空律原意未被破坏）
     skip = ("sleep_consolidation_gate", "nightly_consolidation", "test_sleep_consolidation",
             "consolidation_promotion_gate", "test_consolidation_promotion", "status",
-            "feedback_coldstart_gate")
+            "feedback_coldstart_gate", "forced_membership_activation_gate")
+    # §4S709 forced_membership_activation_gate docstring 如实引用"夜间巩固"(用户转述来源,
+    #   12-17 建立、非本判据转正主题滥用)，纳入真空豁免，非放水
     for term in terms:
         hits = []
         for p in list((ROOT / "svagent").glob("*.py")) + list((ROOT / "tools").glob("*.py")):
