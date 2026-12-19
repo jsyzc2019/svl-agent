@@ -1,0 +1,269 @@
+=== §摘要/贡献 (108-190) ===
+S
+elf-
+I
+mprovement), a cognitive agent motivated by complementary learning systems and sleep-related memory consolidation. Rapid hippocampal encoding and integration into cortical knowledge motivate preserving individual evidence while consolidating shared relations. BoRSI organizes this process through episodic, long-term, and working memory. Within long-term memory, Abstraction links diagnosed episodes into generalizable experience anchors with explicit roles, relations, and applicability boundaries. Reverse Grounding binds these roles to current entities and reconstructs task-specific Chain-of-Thought Action. Independent verification updates the evidence supporting or restricting subsequent reuse. This architecture couples experience consolidation with action reconstruction throughout self-improvement. BoRSI achieves leading performance across three standard benchmarks and one long-horizon software-engineering benchmark, resolving 83.93% of held-out DeepSWE tasks and completing 94.64% of AppWorld computer-use tasks. The results support experience reuse through this brain-inspired organization of agent memory.
+1
+Introduction
+Self-improvement enables general-purpose agents to accumulate capabilities from experience and adapt to unfamiliar tasks. Long-horizon software engineering makes this ability especially important
+(
+Jimenez et al., 2024
+)
+. The harness must organize learning so that new tasks benefit from earlier experience while prior capabilities remain available.
+Recent methods retain textual feedback
+(
+Shinn et al., 2023
+)
+, distill reusable strategies
+(
+Ouyang et al., 2026
+)
+, and improve skills or executable harnesses
+(
+Yang et al., 2026
+;
+Lin et al., 2026
+;
+Xu et al., 2026
+)
+. Repeated selection can overfit feedback
+(
+Dwork et al., 2015
+)
+, with gains shrinking on held-out tasks
+(
+Xia et al., 2026
+)
+. The design problem extends from extracting useful content to organizing how evidence becomes general knowledge and how that knowledge is applied. Complementary learning systems separate rapid episodic encoding from integration into cortical knowledge
+(
+McClelland et al., 1995
+;
+Kumaran et al., 2016
+)
+. Sleep-related reactivation connects individual experiences with subsequent consolidation
+(
+Wilson and McNaughton, 1994
+;
+Girardeau et al., 2009
+;
+Rasch et al., 2007
+)
+, motivating a memory architecture that coordinates evidence preservation, relational abstraction, and task-specific reuse.
+To address memory generalization across tasks, we design BoRSI, a brain-inspired cognitive harness with a fixed solver. Episodic Memory
+(
+Anthropic, 2025
+)
+preserves concrete evidence, Long-Term Memory organizes reusable knowledge, and Working Memory supports current execution. Within LTM, a complementary learning organization links specific instances to generalizable
+Experience Anchors
+.
+Abstraction
+consolidates recurring relations across diagnosed episodes into roles, action patterns, and applicability boundaries.
+Grounding
+reverses this direction, binding abstract roles to current entities to construct Chain-of-Thought Action. Verification feeds the outcome back into memory. The resulting improvement cycle specifies how knowledge is formed, instantiated, and revised.
+We evaluate BoRSI on three standard benchmarks and long-horizon software engineering. It achieves leading reported performance across all four, resolving 83.93% of held-out DeepSWE tasks and completing 94.64% of AppWorld tasks (Table
+1
+). The frozen DeepSWE snapshot also supports held-out generalization alongside final improvement-set retention (Table
+2
+).
+The remaining experiments connect the architecture to its operation. Anchor activations show repeated access to shared relations (Table
+3
+). Paired cross-model evaluation measures the scope and boundaries of frozen knowledge reuse (Table
+4
+). Module ablations test consolidated anchors against raw episodes and task-conditioned Grounding against full-store injection (Table
+5
+). These comparisons assess the complete consolidation and access mechanisms.
+Our main three contributions are as follows::
+•
+Brain-inspired memory architecture.
+We translate complementary learning and consolidation into linked episodic evidence, long-term anchors, and task-specific Working Memory.
+•
+Abstraction and reverse Grounding.
+We couple cross-episode relational consolidation with role binding to construct and verify task-specific Chain-of-Thought Action.
+•
+Empirical validation.
+We evaluate performance on 3+1 benchmarks and examine retention, anchor reuse, cross-model transfer, and module ablations.
+
+=== §三记忆模块与互补学习 (391-412) ===
+BoRSI organizes experience through three memory modules: Episodic Memory, Long-Term Memory, and Working Memory (Figure
+2
+). Their division separates evidence acquisition, relational consolidation, and task-conditioned execution. Abstraction and Grounding connect these computations through the same anchors.
+Episodic Memory.
+ℰ
+t
+\mathcal{E}_{t}
+retains distilled observations, decisions, diagnoses, and verifier outcomes from individual trials. Task and outcome provenance preserves the concrete evidence needed to interpret a success or failure.
+Long-Term Memory.
+𝒮
+t
+\mathcal{S}_{t}
+implements a complementary learning organization within LTM, inspired by the distinction between specific experiences and integrated knowledge
+(
+McClelland et al., 1995
+;
+Kumaran et al., 2016
+)
+. Instance-level links retain episodic evidence. Abstraction groups recurring relations into role-based anchors, and supporting or contradicting episodes revise their applicability. This organization keeps reusable structure linked to the concrete observations from which it was learned. Prerequisite schemas encode general execution contracts through a separate channel, while domain schemas supply conditionally applicable knowledge.
+Working Memory.
+W
+t
+
+=== §Abstraction 锚点 (515-575) ===
+Abstraction: From Episodes to Experience Anchors
+A0. Distill admissible evidence.
+A trial record is
+e
+t
+=
+(
+q
+t
+,
+τ
+t
+,
+y
+t
+,
+v
+t
+,
+p
+t
+,
+j
+t
+)
+e_{t}=(q_{t},\tau_{t},y_{t},v_{t},p_{t},j_{t})
+, where
+p
+t
+p_{t}
+contains pending receipts and
+j
+t
+j_{t}
+is the optional gate audit. RCA supplies diagnosis
+d
+t
+d_{t}
+. Distillation removes source-specific patches, identifiers, paths, credentials, and administrative steps, retaining semantic decisions and structural intervention locations. Atoms are typed as perception (P), reasoning (R), fix pattern (F), safety boundary (S), or verified outcome (M). Each has a content hash and provenance. Outcome admission obeys
+type
+⁡
+(
+a
+)
+=
+M
+⟹
+r
+t
+=
+1
+.
+\operatorname{type}(a)=\mathrm{M}\ \Longrightarrow\ r_{t}=1.
+(2)
+Incomplete trials supply diagnostic evidence. Their candidate artifacts remain in a task-local quarantine and cannot become verified cross-task interventions.
+A1. Resolve receipts and organize relations.
+For improvement trials, independent verification resolves every pending receipt as
+verified
+when
+r
+t
+
+=== §锚点提交/证据边界 (640-722) ===
+E
+±
+E^{\pm}
+, and promotion status
+u
+u
+. Abstraction aligns source-specific entities into shared roles within each relation class and retains the recurring relation and action pattern with their boundaries. Triggers exclude generic template terms and require structural cues shared by at least two source tasks. Roles and action patterns are independent of source-task names. All source evidence must originate in the improvement split.
+Distinct supporting and contradicting tasks determine an anchor’s evidence status. Counterevidence can narrow its scope, while diagnostic guards retain restrictions rather than verified interventions. One supporting task gives provisional status, two give validated status, and at least three with no contradicting task give transferable status. The complete rule is specified in Appendix
+A.1
+.
+A3. Commit and index.
+Abstraction commits the revised anchors and evidence as an immutable snapshot. Separate episodic and schema indexes support later retrieval, with provenance retained for auditing and rollback (Appendix
+A
+).
+3.3
+Grounding: From Anchors to Chain-of-Thought Action
+G1. Represent the current situation.
+The situation graph
+g
+t
+=
+(
+𝜶
+t
+,
+Λ
+t
+,
+Γ
+t
+,
+ℐ
+t
+)
+g_{t}=(\boldsymbol{\alpha}_{t},\Lambda_{t},\Gamma_{t},\mathcal{I}_{t})
+contains continuous capability affinities, candidate causal loci, normalized cues, and available interfaces. Initial observations establish a prior. New environment evidence can refresh Grounding. Once a primary anchor is locked, switching requires an explicit retraction supported by contradicting observations.
+G2. Select sparse compatible schemas.
+For domain schema
+z
+z
+, compatibility is
+s
+t
+​
+(
+z
+)
+=
+∑
+i
+w
+i
+​
+ϕ
+i
+​
+(
+z
+,
+g
+t
+)
+−
+λ
+unverified
+​
+(
+z
+)
+.
+s_{t}(z)=\sum_{i}w_{i}\phi_{i}(z,g_{t})-\lambda_{\rm unverified}(z).
+(5)
+Compatibility combines cue, role, interface, evidence-status, and receipt features, with a penalty for unverified schemas. Grounding selects at most three compatible anchors and at most two per capability–locus pair. Appendix
+A.1
+defines the feasible family
+ℨ
+t
+\mathfrak{Z}_{t}
+. Each anchor supplies at most one supporting and one contradicting episode, excluding the current task and deduplicating across anchors. Negative cases constrain applicability, while strong matches bypass the episodic gate.
+G3. Bind roles to current entities.
+Relational mapping
+(
+Gentner, 1983
+
+=== §Reverse Grounding 角色绑定 (740-750) ===
+t
+)
+.
+B_{t,z}:\rho_{z}\rightharpoonup\mathcal{X}(q_{t},x_{t}).
+(6)
+This binding reverses Abstraction’s movement from local entities to shared roles. Unmatched roles and dependent actions are pruned. Retained actions require bound prerequisites and satisfied boundaries. Current entities and interfaces replace historical identifiers, constants, paths, patches, and answers. The resulting diagnostic hypotheses and checks form an intervention for the solver to test. Grounding therefore reconstructs how a relation applies in the current environment.
+G4. Admit an episodic fallback.
+Within Grounding, an optional proposal gate supplements weak or missing deterministic matches. A bounded fallback ranks at most eight eligible episodes and fixes the highest-ranked episode and a hard negative. Frozen Qwen3-1.7B may accept or decline that proposal, with rejection preserving the baseline. Cross-task interventions require verifier success. The gate cannot retrieve, rerank, or verify tasks. Candidate eligibility, thresholds, and failure handling are specified in Appendix
+A.1
+.
+G5. Package CoT Action and receipts.

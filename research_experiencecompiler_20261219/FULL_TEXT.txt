@@ -1,0 +1,2310 @@
+ExperienceCompiler: Grounding Agent Experience in Verified Instances 
+ Skip to main content 
+ Report GitHub Issue 
+ × 
+ Title: 
+ Content selection saved. Describe the issue below: 
+ Description: 
+ Submit without GitHub 
+ Submit in GitHub 
+ Why HTML? 
+ Report Issue 
+ Back to Abstract 
+ Download PDF 
+ Contents 
+ Reading mode 
+ Colour theme 
+ Abstract 
+ 1 Introduction 
+ 2 Related Work 
+ Textual experience 
+ Executable experience 
+ Governing and revising reusable skills 
+ Producer-consumer transfer 
+ 3 ExperienceCompiler 
+ 3.1 Problem Setting 
+ 3.2 Verified Experience Instances and Exposure Forms 
+ 3.3 Instance Clustering and Regression Verification 
+ 3.4 Compatibility-Constrained Revision Across Batches 
+ 3.5 Instance-Derived Applicability Conditions 
+ Artifact-level applicability cues 
+ Nearest-neighbor evidence-membership routing 
+ Runtime guards for multi-turn tool calling 
+ 4 Experimental Setup 
+ 4.1 Benchmarks and Protocol 
+ WorkBench Revisited 
+ τ 2 \tau^{2} -bench retail 
+ Protocol and statistical reporting 
+ 4.2 Baselines, Controlled Modalities, and Ablations 
+ External baselines 
+ Controlled modalities and complete method 
+ Component ablations 
+ 4.3 Metrics 
+ 5 Results 
+ 5.1 Exposure Form and Transfer Regime 
+ 5.2 Consolidation and Cross-Batch Maintenance 
+ 5.3 Failures Without Exceptions 
+ 5.4 Instance-Derived Applicability Conditions 
+ Single-turn synthesis (WorkBench Revisited) 
+ Multi-turn tool calling ( τ 2 \tau^{2} -bench retail) 
+ 6 Conclusion and Limitations 
+ References 
+ A Algorithms 
+ A.1 Learning between Batches 
+ A.2 Verification and Revision Check 
+ A.3 Consumer at Call Time 
+ A.4 A Published Artifact 
+ A.5 Multi-Turn Tool-Calling Adapter on τ 2 \tau^{2} -Bench Retail 
+ B Implementation, Baseline, and Reproducibility Details 
+ B.1 Benchmark Protocol, Models, and Pricing 
+ B.2 Additional Metric and Reuse-Event Definitions 
+ B.3 External Baseline Implementation Protocols 
+ B.4 Batch Evolution and GLM-5.3 Self-Use 
+ B.5 Reuse-Event Decomposition 
+ B.6 Template Coverage of the Executable Libraries 
+ B.7 Match Labels for Textual Methods 
+ B.8 Lifecycle Cost Breakdown 
+ B.9 Arrival-Order Build Ledger 
+ B.10 τ 2 \tau^{2} -Bench Retail Protocol and Supplementary Breakdowns 
+ Task categories and evaluation 
+ Library construction and invocation diagnostics 
+ B.11 Exploratory Thresholded Routing Diagnostic 
+ License: CC BY 4.0
+arXiv:2612.22033v1 [cs.CL] 14 Dec 2026 
+ ExperienceCompiler: Grounding Agent Experience in Verified Instances 
+ Hongjun Xu   Jiaxin Bai
+ Affiliation:  Department of Computer Science, Hong Kong Baptist University
+ Abstract 
+ Agents that solve recurring tasks in stateful environments reuse past work as text rules, retrieved trajectories, or synthesized functions, but a reusable item is rarely kept linked to the executions it came from. Without that link, gains are hard to attribute, revisions break earlier callers, and tools are called outside their scope. We present \system , which stores each solved request with its initial state, executable trace, and verified final state as an experience instance, and compiles clusters of related instances into parameterized tools that stay linked to their sources. Every revision is replayed against all instances behind a tool, and applicability conditions are derived from the same instances. On WorkBench Revisited, where a strong model builds the library and a weaker model uses it, verified code lifts task success by more than 50 points over prose summaries, and compiled tools match raw-code accuracy with 38.5% to 72.5% fewer completion tokens. Incremental revision reproduces all 47 linked instances in the GLM-5.3 library where matched-budget recompilation reproduces 30. Routing each request by whether it resembles the instances behind a tool reaches 84.9% and 81.3% task success on Qwen3-480B and Qwen2.5-72B, ahead of all 11 external baselines. On τ 2 \tau^{2} -bench retail with DeepSeek-V4-Flash, applicability conditions raise database success from 68.3% to 78.3%. 
+ ExperienceCompiler: Grounding Agent Experience in Verified Instances
+ \correspondence {cshjxu, jbai}@comp.hkbu.edu.hk
+ \codeurl https://github.com/HKBU-KnowComp/ExperienceCompiler
+ \projecturl https://our0boros.party/projects/experiencecompiler/
+ \hfurl https://huggingface.co/datasets/HKBU-KnowComp/experiencecompiler-data 
+ \makepreprinttitle 
+ 1 Introduction 
+ LLM agents increasingly act on persistent external state: they edit spreadsheets, query and update databases, and call tools whose effects outlive a single step  ( Wang et al., 2024a ; Styles et al., 2024 ; Barres et al., 2025 ) . Tasks in these settings recur with shared structure, so the executions an agent has already completed are a natural source of reusable knowledge. A growing line of work therefore turns past executions into a persistent library that later runs consult  ( Lou et al., 2026 ; Lee et al., 2026 ; Lin et al., 2026b ; Wei et al., 2026 ; Lin et al., 2026c ) . 
+ Existing work stores this experience in three forms. Some systems distill traces into natural-language rules and playbooks  ( Zhao et al., 2024 ; Wang et al., 2025b ; Ouyang et al., 2026 ; Ni et al., 2026 ; Zhang et al., 2026b ) . Others retrieve whole trajectories as in-context examples  ( Zhao et al., 2024 ) . A third group compiles traces into executable tools that later runs call directly  ( Cai et al., 2024 ; Yuan et al., 2024 ; Wang et al., 2025a ; Guo et al., 2026 ; Jiang et al., 2026 ) . Whether prose is enough, or executable artifacts are needed, remains disputed, because the systems differ at once in what they store, how they verify it, and how they present it to the model. A reported gain in aggregate task success therefore does not show which choice produced it. 
+ A further weakness lies in how an artifact relates to the executions behind it. A rule is distilled from several traces, or a tool is accepted after checking against the one trace it came from, and the link to the remaining episodes is then discarded ( Figure   1 ). Three problems follow. Revising a tool as new tasks arrive cannot be checked against the episodes it was built from, so earlier coverage can regress unnoticed. What consolidating related episodes into one parameterized tool adds over reusing their raw code is not measured. A call that falls outside the tool’s source episodes often fails without raising an exception, and nothing marks the call as out of scope. 
+ Figure 1 : Experience reuse for stateful agents. Textual playbooks (left) keep prose without workspace states. Single-trace skills (center) keep one source trace, so variants can corrupt state undetected. \system (right) keeps compiled tools linked to all verified instances behind them. 
+ We address these problems with \system , which makes the link between an artifact and its executions part of the library. Its unit is the verified experience instance : a solved request together with its initial workspace, its executable trace, and the final state accepted by the task evaluator ( Section   3 ). Related instances form a cluster , which is compiled into a parameterized tool that keeps links to every instance in the cluster. For example, three calendar tasks that check different preconditions before scheduling an event compile into one procedure linked to all three runs. 
+ The links serve two purposes. First, they let one set of verified runs, produced by the model that builds the library, be shown to the model that uses it as text ( \ectext ), code ( \ecinst ), compiled tools ( \ecart ), or compiled tools with their instances ( \ecfull ), so the forms can be compared on equal evidence. Second, they support the tool lifecycle: regression verification against every instance behind a tool, revision that keeps earlier calls valid, and applicability conditions derived from the stored instances. We evaluate on WorkBench Revisited  ( Styles et al., 2024 ; Styles and Miller, 2026 ) and τ 2 \tau^{2} -bench retail  ( Barres et al., 2025 ) , separating self-transfer (the same model builds and uses the library) from strong-to-weak transfer (a weaker model uses it). 
+ A library kept this way can be audited, revised without losing coverage, and queried for the limits of each tool, which matters wherever agent actions change state that cannot easily be undone. Our contributions are: 
+ • 
+ Method. We introduce \system , an experience library in which every compiled tool stays linked to the verified executions behind it. Those links support cluster-wide regression verification with backward-compatible revision, and applicability conditions derived directly from covered instances ( Section   3 ). 
+ • 
+ Representation and compilation findings. Comparing four exposure forms on identical verified instances shows that executable code, rather than prose, carries the cross-model gain (+52.2 and +63.8 points over text on WorkBench Revisited), and compilation matches raw-code accuracy with 38.5% to 72.5% fewer completion tokens ( Sections   5.1 and  5.2 ). 
+ • 
+ Empirical results. Across revisions, \system reproduces all linked instances in both libraries (47 of 47 and 29 of 29), where matched-budget recompilation reproduces 30 and 12. On WorkBench Revisited, instance-derived applicability conditions bring \system to 84.9% and 81.3% on Qwen3-480B and Qwen2.5-72B, 9.8 and 9.7 points above the strongest of 11 external baselines (ASI), and cut mismatched first calls on Qwen2.5-72B from 13% to 6.4%. On τ 2 \tau^{2} -bench retail with DeepSeek-V4-Flash, \system raises database success to 78.3%, 22.5 points above 11-tool Zero-Shot; with Qwen2.5-72B the gain is not significant ( Sections   5.2 , 5.3 and  5.4 ). 
+ 2 Related Work 
+ Figure 2 : Positioning of \system among experience-reuse methods by representation level (horizontal) and by how far verified source experience constrains later use (vertical). Placement follows each method’s published design, not a measured score. 
+ Textual experience 
+ Agents can reuse past work across episodes without weight updates by storing it as text  ( Park et al., 2023 ; Packer et al., 2023 ) . Reflexion  ( Shinn et al., 2023 ) kept self-critiques of failed attempts, while ExpeL  ( Zhao et al., 2024 ) gathered trajectories by self-play, maintained a rule set through add, edit, remove, and agree operations, and retrieved past trajectories. AWM  ( Wang et al., 2025b ) induced workflows from solved examples, ReasoningBank  ( Ouyang et al., 2026 ) distilled strategies from successes and failures, Trace2Skill  ( Ni et al., 2026 ) merged lessons from parallel trajectories into skill documents, and ACE  ( Zhang et al., 2026b ) maintained an evolving playbook of context-level strategies. 
+ As a non-distilled reference point, Precedent-Text retrieves the raw task descriptions of previously solved episodes without executable code. These textual stores are inexpensive to build, but they do not provide an executable solution: the consumer still writes the program or action sequence, so faithful execution depends on the consumer model. 
+ Executable experience 
+ Agents can act through tool calls  ( Schick et al., 2023 ; Kim et al., 2024 ) or by writing code  ( Wang et al., 2024a ) , which allows a past solution to be packaged as a callable function. Voyager  ( Wang et al., 2023 ) accumulated skills during open-ended exploration, LATM  ( Cai et al., 2024 ) used a strong model to write and test tools for a weaker model, CRAFT  ( Yuan et al., 2024 ) abstracted per-problem solutions into toolsets, and TroVE  ( Wang et al., 2024b ) maintained a toolbox for math, table, and image questions. 
+ In more recent work, ASI  ( Wang et al., 2025a ) and SkillWeaver  ( Zheng et al., 2025 ) induced skills from agent trajectories, verifying each skill on its source trajectory or refining it through practice. SKILL-DISCO  ( Guo et al., 2026 ) distilled reusable structure from successful traces into executable skills, and Assay  ( Wang et al., 2026b ) attributed outcomes to individual skills and suppressed harmful ones. Hajimiri et al. (2026) further found that skill and memory modules do not always justify their token cost. 
+ A single check against the source trace is common before an item is accepted, but methods differ in whether verified evidence continues to constrain the library after publication ( Figure   2 ). Recent analyses placed episodic traces, procedural skills, and declarative rules on one compression spectrum and noted that prior evaluations compared methods within a single representation level, leaving the effect of representation confounded with the method  ( Zhang et al., 2026c ) . Studies that varied memory scale reported that the usability of uncurated memory degraded as stored traces accumulated  ( Shao et al., 2026 ) . 
+ Several concurrent works on skill evolution and procedural memory reuse source traces for building, replaying, or refining skills, including SkillCommit  ( He and Yang, 2026 ) , SkillCAT  ( Chen et al., 2026 ) , GSE  ( Yang et al., 2026a ) , MemP  ( Fang et al., 2025 ) , and trace-compiled skill registries  ( Chalef et al., 2026 ) ; AFTER benchmarks how procedural skills transfer across tasks, roles, and models  ( Belikova et al., 2026 ) . \system instead links each executable Python procedure to the complete state-transition instances behind it. These links support deterministic regression verification over the cluster, signature checks that keep revisions backward compatible, four exposure forms derived from paired producer runs, and applicability conditions derived from covered episodes. 
+ Governing and revising reusable skills 
+ Several studies found that accumulating skills or harness edits without validation could lower reliability  ( Jiang et al., 2026 ; Lin et al., 2026c ) . RBC  ( Pham et al., 2026 ) curated self-written playbooks through randomized experiments to remove harmful lessons, and BASM  ( Lin et al., 2026d ) attached applicability cues and avoidance notes to tool-use memories. 
+ Harness and prompt optimizers  ( Agrawal et al., 2026 ; Novikov et al., 2025 ; Zhang et al., 2025 ; Lou et al., 2026 ; Lee et al., 2026 ; Wei et al., 2026 ) , skill-refinement methods  ( Mi et al., 2026 ; Liu et al., 2026 ; Yang et al., 2026b ; He and Yang, 2026 ; Yao et al., 2026 ; Lin et al., 2026a ; Zhang et al., 2026d ) , and knowledge-base self-improvement  ( Wang et al., 2026a ) revised prompts, policies, or code over time and were usually evaluated by aggregate benchmark score. \system pursues the same goal of controlled reuse, but checks every revision on the tasks the artifact already covers, as in regression testing, while allowing only compatibility-constrained signature changes. 
+ Producer-consumer transfer 
+ Building a library with a strong model and deploying it on a cheaper one is an alternative to weight distillation that separates construction from use  ( Cai et al., 2024 ) . Related work built agents, harnesses, or skill sets with one model and evaluated the result afterwards  ( Zhang et al., 2026a ; Lin et al., 2026b ; Zhong et al., 2026 ; Kim et al., 2026 ) . Comparing same-model self-transfer with strong-to-weak transfer lets us observe invocation errors that a stronger producer avoids by falling back to its own code. 
+ 3 ExperienceCompiler 
+ This section describes the setting and the experience instances that the library stores ( Sections   3.1 and  3.2 ), then clustering with regression verification ( Section   3.3 ), compatibility-constrained revision ( Section   3.4 ), and applicability conditions derived from the instances ( Section   3.5 ). One calendar-scheduling cluster ( Figure   4 ) serves as the running example. 
+ 3.1 Problem Setting 
+ An agent processes stateful tasks in batches. The model that builds the library is the producer , and the model that later uses it is the consumer . Each task gives an instruction and a resettable initial workspace, and a task evaluator accepts or rejects the final workspace. Within a batch, all episodes read the same frozen library, and updates are published only between batches. Learning, development, and test tasks are disjoint, and the library stays frozen at test time. 
+ The library holds two linked collections: verified experience instances and callable Python artifacts . Each artifact is compiled from a cluster of related instances and keeps links to all of them ( Figure   3 ). These links support verification, revision, and applicability checks. 
+ Figure 3 : \system links every verified instance to the procedures compiled from it. Left : call-time use of the frozen library. Middle : accepted trajectories stored as instances and grouped into clusters. Right : compilation and revision, published only after replaying every linked instance. 
+ 3.2 Verified Experience Instances and Exposure Forms 
+ An experience instance stores a solved request with four parts: the instruction, the initial workspace, the executed trace, and the final workspace accepted by the evaluator. It enters the library only after acceptance on the first attempt or after one error-guided repair, and failed trajectories are logged but never compiled. The trace is a Python script over CSV tables on WorkBench Revisited and the sequence of database reads and writes in a dialogue on retail. 
+ A library that keeps only distilled procedures loses the workspace states against which they could be replayed. Keeping the initial and final states makes every compilation, revision, and applicability check replayable, and lets the four exposure forms \ectext , \ecinst , \ecart , and \ecfull be derived from paired producer runs ( Section   4.2 ). 
+ 3.3 Instance Clustering and Regression Verification 
+ The compiler groups instances by the similarity of their instruction wording and of the workspace API calls in their traces. The similarity score s s is the mean of two Jaccard overlaps, shared tokens over all tokens in the instructions and shared calls over all calls in the traces. It is zero when both tasks write to the workspace but through different sets of write calls, so tasks with conflicting writes are never merged. On retail, instances are grouped by write-action category ( Section   A.5 ). In the running example, three first-batch calendar tasks check different preconditions before creating an event, but share write calls and wording and form one cluster. 
+ Grouping is greedy. The instance with the most neighbors at s ≥ 0.35 s\geq 0.35 seeds a cluster with its three nearest neighbors at most, and this repeats until no candidate pair remains ( Algorithm   1 ). The compiler turns a cluster into a callable procedure, a statement of when it applies, and, for each instance, the arguments that reproduce it ( Appendix   A ). 
+ A candidate artifact is published only if it passes signature, distinct-instance, and test-disjointness checks and replays every instance in its cluster. Each replay runs the artifact with the instance’s stored arguments on a fresh copy of the initial workspace in an isolated sandbox. It must finish without error and produce the accepted final workspace under the benchmark comparator ( Section   A.2 ). Rejected candidates are logged. 
+ 3.4 Compatibility-Constrained Revision Across Batches 
+ Between batches, newly solved instances that existing artifacts do not cover are routed to a revision target. If the producer called an artifact, the call failed, and the producer then solved the task directly, the instance goes to that artifact. Otherwise it goes to the artifact with the most similar linked instances, provided the score reaches the clustering threshold ( Section   A.1 ). The compiler reads the current version and the new instances and proposes the next version. 
+ A revision is published only if it keeps earlier calls valid. Writing R v R_{v} for the required parameters and P v P_{v} for all parameters of version v v , the contract enforces Equation   1 : 
+ R v + 1 ⊆ R v , P v ⊆ P v + 1 , R_{v+1}\subseteq R_{v},\qquad P_{v}\subseteq P_{v+1}, 
+ (1) 
+ so required parameters may gain defaults but no new required parameter appears and no name is dropped. The revision must also replay every linked instance, old ones under their stored arguments and new ones under theirs. In the running example, v 1 v_{1} is published after replaying three linked instances. A second-batch task then needs a meeting-gap precondition that v 1 v_{1} rejects, and the accepted v 2 v_{2} adds two optional parameters and replays all four instances ( Figure   4 ). 
+ Figure 4 : Revision of one cluster ( artifact_015 ) across three batches in the GLM-5.3 library, and a contract-breaking rewrite that is rejected. 
+ 3.5 Instance-Derived Applicability Conditions 
+ Passing historical replay does not show that a future request lies inside an artifact’s scope. At invocation, the runtime checks only that the artifact exists and its argument types are valid, so the consumer must decide whether the procedure fits. Three mechanisms built from the stored instances support that decision. 
+ Artifact-level applicability cues 
+ During compilation, the compiler exposes one parameter per independent choice, rejects unsupported inputs with an argument error, and writes an applicability statement grounded in the linked instructions. In \ecfull , retrieved artifacts include their linked instances, which show the consumer concrete calls next to the function body. 
+ Nearest-neighbor evidence-membership routing 
+ On WorkBench Revisited, the consumer either calls a compiled artifact or writes Python from retrieved code examples, so applicability reduces to whether the request resembles an episode behind the candidate tool. The runtime finds the verified learning instance whose instruction is closest to the query by Jaccard overlap. If that instance belongs to the top-ranked artifact’s cluster, the query takes the compiled \ecfull path. Otherwise another cluster or an uncompiled episode is closer than every instance behind the artifact, and the runtime routes to \ecinst ( Appendix   A ). 
+ Runtime guards for multi-turn tool calling 
+ On retail, compiled artifacts sit beside primitive database tools, and the opening user turn is too brief for lexical routing. \system instead pairs contrastive applicability notes with two runtime guards inferred from each artifact’s linked instances, and checks before deployment that both leave every linked learning call unaffected. The order-status guard blocks calls on orders whose live status never appeared in the linked instances, such as an exchange on a pending order. The key-domain guard blocks arguments whose key entity type never appeared there. A blocked call returns a guard message, and the agent can fall back to primitive tools in the same dialogue ( Appendix   A ). 
+ 4 Experimental Setup 
+ We evaluate \system in two stateful environments, each separating same-model self-transfer from strong-to-weak cross-model transfer under matched splits and execution budgets. 
+ 4.1 Benchmarks and Protocol 
+ WorkBench Revisited 
+ WorkBench Revisited  ( Styles et al., 2024 ; Styles and Miller, 2026 ) evaluates single-turn Python synthesis over five office CSV tables. Its 69 task templates are split within each template into learning, development, test, and reserve instantiations, which gives 276 test tasks, each run over three seeds for 828 trials per arm. A trial allows two attempts in an isolated sandbox and passes only if the final workspace exactly matches the gold state. We test self-transfer with DeepSeek-V4-Flash and strong-to-weak transfer from GLM-5.3-Flash (GLM-5.3) to Qwen3-Coder-480B (Qwen3-480B) and Qwen2.5-72B. 
+ τ 2 \tau^{2} -bench retail 
+ τ 2 \tau^{2} -bench retail  ( Barres et al., 2025 ) evaluates multi-turn customer-service dialogues against a simulated user over a JSON retail database. To test whether compiled procedures can reconstruct coupled multi-table writes from low-level primitives, we build a reduced toolset, RetailPrimTools , that replaces the seven stock composite write tools with two generic primitives, db_get and db_set , and keeps nine read, calculator, and transfer helpers ( Section   A.5 ). The 16-tool stock set serves as a zero-shot reference. 
+ The 114 retail tasks span seven single-write categories, read_only , and a composite multi category that requires several writes. They are stratified into 62 learning, 12 development, and 40 test tasks, run over three seeds for 120 trials per arm. Learning clusters trajectories using only visible dialogue and database diffs, without gold actions. At test time, instance retrieval starts after the first customer utterance is visible, which we call turn-1 visible retrieval. 
+ Protocol and statistical reporting 
+ In every track, the producer processes the learning split in three batches and freezes the library and retrieval statistics before evaluation. Development tasks are used only for harness verification, and test feedback never revises artifacts or prompts. Neither applicability condition uses tuned cutoffs. WorkBench Revisited routing depends on the frozen learning store and the query, and retail guards depend on the frozen store and live database state. Because routing is deterministic given the frozen store, we evaluate \system post hoc by selecting, per task and seed, between the logged \ecfull and \ecinst branches, and we charge the spend of the selected branch ( Table   11 ). 
+ Every scheduled task-seed pair is scored as executed. We report unadjusted 95% confidence intervals from 10,000 task-clustered bootstrap resamples. Section   B.10 reports sensitivity to an upstream reference-action exception on retail task 64, and Table   12 measures build-order variance across three arrival orders per producer. 
+ 4.2 Baselines, Controlled Modalities, and Ablations 
+ External baselines 
+ On WorkBench Revisited, we compare against 11 external baselines under the same learning split, prompt frame, sandbox, and attempt budget ( Section   B.3 ). Seven are textual: Precedent-Text, AWM, ReasoningBank, Trace2Skill, ExpeL-Insights, ExpeL, and a frozen build-only ACE variant. Four are executable: LATM, CRAFT, ASI, and SKILL-DISCO. Published executable baselines target single-turn file synthesis, so external comparisons run only on WorkBench Revisited, and retail holds the producer library fixed across exposure forms. 
+ Controlled modalities and complete method 
+ Table   1 compares four controlled exposure forms built from paired producer runs. Running the producer without compilation yields an instance-only store, from which \ectext and \ecinst expose the same retrieved instances as prose summaries or verified code. \ecart and \ecfull expose compiled procedures from the compiled store, without and with linked instances. \system adds nearest-neighbor evidence-membership routing between \ecfull and \ecinst . A diagnostic row, Code (shared), reads the top three code examples from the compiled store without mounting tools, which isolates learning-time writebacks. On retail ( Table   2 ), 11-tool Zero-Shot, \ecinst , \ecart , \ecfull , and \system share one frozen producer library. 
+ Component ablations 
+ Table   4 removes components relative to \ecfull on WorkBench Revisited, in three groups. For verification and revision, we freeze revision at v 1 v_{1} and remove a verification bundle of regression verification, revision, compiler guard prompts, and the check prompt, with or without linked instances. For applicability cues, we drop linked instances, inline source, the check prompt, or compiler guard prompts, singly and together. For learning signals, we drop failure routing or usage feedback. 
+ 4.3 Metrics 
+ On WorkBench Revisited, success rate ( SR \mathrm{SR} ) is exact workspace-match accuracy within two attempts. LowT \mathrm{LowT} counts the templates, out of 69, with mean success below one third, and OutTok \mathrm{OutTok} is mean consumer completion tokens per trial. A reuse event is the top-ranked retrieved item for retrieval methods or the first artifact call for executable methods. It is matched if the test template appears among its source learning templates and mismatched otherwise. Mis . \mathrm{Mis.} is the mismatched share, and SR M \mathrm{SR_{M}} and SR m \mathrm{SR_{m}} are success rates on matched and mismatched events ( Section   B.2 ). A wrong-state trial finishes without a runtime exception or contract refusal but fails state verification. 
+ On retail, \dbsr checks semantic database equivalence with the gold post-task state ( Section   B.10 ). Write-covered accuracy ( WC \mathrm{WC} ) is success on the 20 single-write test tasks that the published libraries cover. Strict DB+NL also requires the natural-language assertions to pass. A false success claim is a failed database trial whose final assistant reply claims success. Dollar costs sum API charges on WorkBench Revisited and list-rate token charges across agent, user-simulator, and judge calls on retail ( Section   B.1 ). 
+ 5 Results 
+ 5.1 Exposure Form and Transfer Regime 
+ Executable code accounted for most of the accuracy gain from reuse ( Table   1 ). Under strong-to-weak transfer from GLM-5.3, \ecinst exceeded \ectext on the same retrieved instances by 52.2 points on Qwen3-480B and 63.8 points on Qwen2.5-72B, and it exceeded all 11 external baselines on both cross-model consumers. Textual methods summarize episodes in prose without workspace APIs or table schemas, so a weaker consumer must reconstruct the script itself. 
+ Self-transfer gains were smaller than cross-model gains. DeepSeek-V4-Flash reusing its own solutions with \ecinst gained 34.3 points over Zero-Shot and reached 70.0%, close to CRAFT at 72.1%. Transfer from GLM-5.3 raised Qwen3-480B by 57.5 points and Qwen2.5-72B by 69.0 points, because verified traces supplied exact domain-API usage that weaker consumers rarely synthesized alone. Replacing instance-only code with the top three examples from the compiled store (Code, shared) added 0.8 to 4.2 points. 
+ Table 1 : Exposure form and routing on WorkBench Revisited (828 trials per arm). \ectext and \ecinst read the instance-only store, \ecart and \ecfull the compiled library, and \system selects per task and seed between logged \ecfull and \ecinst branches ( Section   3.5 ). Code, shared (diagnostic) reads the top three code examples from the compiled store without tools and is excluded from top-three shading. Δ EC \Delta_{\mathrm{EC}} is \system minus each method, and ∗ marks unadjusted 95% task-paired bootstrap intervals excluding zero. LowT \mathrm{LowT} counts the 69 templates with success below one third. 
+ DeepSeek-V4-Flash 
+ GLM-5.3 → \to Qwen3-480B 
+ GLM-5.3 → \to Qwen2.5-72B 
+ Method 
+ SR ↑ \uparrow 
+ 𝚫 𝐄𝐂 \boldsymbol{\Delta_{\mathrm{EC}}} 
+ LowT ↓ \downarrow 
+ OutTok ↓ \downarrow 
+ SR ↑ \uparrow 
+ 𝚫 𝐄𝐂 \boldsymbol{\Delta_{\mathrm{EC}}} 
+ LowT ↓ \downarrow 
+ OutTok ↓ \downarrow 
+ SR ↑ \uparrow 
+ 𝚫 𝐄𝐂 \boldsymbol{\Delta_{\mathrm{EC}}} 
+ LowT ↓ \downarrow 
+ OutTok ↓ \downarrow 
+ No experience 
+ Zero-Shot 
+ 35.7 
+ + 36.0 ∗ +36.0^{*} 
+ 38 
+ 893 
+ 22.9 
+ + 62.0 ∗ +62.0^{*} 
+ 45 
+ 654 
+ 9.1 
+ + 72.2 ∗ +72.2^{*} 
+ 60 
+ 559 
+ Textual experience 
+ Precedent-Text 
+ 35.7 
+ + 36.0 ∗ +36.0^{*} 
+ 34 
+ 780 
+ 25.6 
+ + 59.3 ∗ +59.3^{*} 
+ 45 
+ 685 
+ 9.3 
+ + 72.0 ∗ +72.0^{*} 
+ 61 
+ 615 
+ AWM 
+ 43.5 
+ + 28.3 ∗ +28.3^{*} 
+ 31 
+ 639 
+ 45.8 
+ + 39.1 ∗ +39.1^{*} 
+ 23 
+ 660 
+ 11.7 
+ + 69.6 ∗ +69.6^{*} 
+ 60 
+ 745 
+ ReasoningBank 
+ 39.1 
+ + 32.6 ∗ +32.6^{*} 
+ 33 
+ 698 
+ 29.7 
+ + 55.2 ∗ +55.2^{*} 
+ 39 
+ 716 
+ 8.8 
+ + 72.5 ∗ +72.5^{*} 
+ 61 
+ 723 
+ Trace2Skill 
+ 57.1 
+ + 14.6 ∗ +14.6^{*} 
+ 17 
+ 1013 
+ 26.6 
+ + 58.3 ∗ +58.3^{*} 
+ 40 
+ 545 
+ 19.3 
+ + 62.0 ∗ +62.0^{*} 
+ 49 
+ 733 
+ ExpeL-Insights 
+ 65.5 
+ + 6.3 ∗ +6.3^{*} 
+ 17 
+ 551 
+ 34.2 
+ + 50.7 ∗ +50.7^{*} 
+ 33 
+ 705 
+ 10.5 
+ + 70.8 ∗ +70.8^{*} 
+ 63 
+ 698 
+ ExpeL 
+ 60.4 
+ + 11.4 ∗ +11.4^{*} 
+ 21 
+ 599 
+ 52.9 
+ + 32.0 ∗ +32.0^{*} 
+ 25 
+ 509 
+ 32.1 
+ + 49.2 ∗ +49.2^{*} 
+ 42 
+ 453 
+ ACE (frozen) 
+ 51.8 
+ + 19.9 ∗ +19.9^{*} 
+ 21 
+ 740 
+ 34.9 
+ + 50.0 ∗ +50.0^{*} 
+ 34 
+ 699 
+ 17.9 
+ + 63.4 ∗ +63.4^{*} 
+ 53 
+ 688 
+ Executable experience 
+ LATM 
+ 40.7 
+ + 31.0 ∗ +31.0^{*} 
+ 33 
+ 589 
+ 53.7 
+ + 31.2 ∗ +31.2^{*} 
+ 22 
+ 283 
+ 56.0 
+ + 25.2 ∗ +25.2^{*} 
+ 25 
+ 245 
+ CRAFT 
+ \shadeC 72.1 
+ − 0.4 -0.4\phantom{{}^{*}} 
+ \shadeC 14 
+ 570 
+ 68.4 
+ + 16.5 ∗ +16.5^{*} 
+ 13 
+ 462 
+ 54.2 
+ + 27.1 ∗ +27.1^{*} 
+ 21 
+ 534 
+ ASI 
+ 65.3 
+ + 6.4 ∗ +6.4^{*} 
+ 18 
+ \shadeC 272 
+ 75.1 
+ + 9.8 ∗ +9.8^{*} 
+ 12 
+ \shadeA 156 
+ 71.6 
+ + 9.7 ∗ +9.7^{*} 
+ 17 
+ \shadeC 96 
+ SKILL-DISCO 
+ 66.3 
+ + 5.4 ∗ +5.4^{*} 
+ 17 
+ 381 
+ 67.8 
+ + 17.1 ∗ +17.1^{*} 
+ 16 
+ 214 
+ 65.9 
+ + 15.3 ∗ +15.3^{*} 
+ 18 
+ 165 
+ Ours: controlled exposure modalities and complete adaptive method 
+ \ectext 
+ 36.5 
+ + 35.3 ∗ +35.3^{*} 
+ 33 
+ 718 
+ 28.3 
+ + 56.6 ∗ +56.6^{*} 
+ 42 
+ 669 
+ 14.4 
+ + 66.9 ∗ +66.9^{*} 
+ 56 
+ 580 
+ \ecinst 
+ 70.0 
+ + 1.7 +1.7\phantom{{}^{*}} 
+ 19 
+ 537 
+ \shadeB \second 80.4 
+ + 4.5 ∗ +4.5^{*} 
+ \shadeA 8 
+ 402 
+ \shadeA 78.1 
+ + 3.1 +3.1\phantom{{}^{*}} 
+ \shadeC 9 
+ 422 
+ \ecart 
+ 66.4 
+ + 5.3 ∗ +5.3^{*} 
+ \shadeC 14 
+ \shadeA 349 
+ 78.7 
+ + 6.2 ∗ +6.2^{*} 
+ \shadeB \second 7 
+ \shadeC 139 
+ 72.9 
+ + 8.3 ∗ +8.3^{*} 
+ 13 
+ \shadeA 132 
+ \ecfull 
+ \shadeA 71.6 
+ + 0.1 +0.1\phantom{{}^{*}} 
+ \shadeC 14 
+ \shadeB \second 330 
+ \shadeA 80.3 
+ + 4.6 ∗ +4.6^{*} 
+ 10 
+ \shadeB \second 142 
+ \shadeB \second 78.3 
+ + 3.0 +3.0\phantom{{}^{*}} 
+ \shadeA 10 
+ \shadeB \second 116 
+ Code, shared (diagnostic) 
+ 74.2 
+ − 2.4 -2.4\phantom{{}^{*}} 
+ 13 
+ 483 
+ 81.2 
+ + 3.7 ∗ +3.7^{*} 
+ 8 
+ 439 
+ 82.1 
+ − 0.8 -0.8\phantom{{}^{*}} 
+ 8 
+ 439 
+ \ecours 
+ \shadeB \second 71.7 
+ – 
+ 16 
+ 404 
+ \shadeC 84.9 
+ – 
+ \shadeC 6 
+ 232 
+ \shadeC 81.3 
+ – 
+ \shadeC 9 
+ 230 
+ Figure 5 : Accuracy against mean completion tokens per trial on WorkBench Revisited (828 trials per point). Up and right is better; the token axis is log-scaled and reversed. 
+ On retail ( Table   2 ), removing the seven stock composite write tools lowered DeepSeek-V4-Flash Zero-Shot accuracy to 55.8%, 35 points below the 16-tool reference, and Qwen2.5-72B reached only 26.7%. Under transfer to Qwen2.5-72B, \ecinst with turn-1 visible retrieval raised \dbsr to 35.0%, 8.3 points above Zero-Shot, mainly on composite multi dialogues, where full producer trajectories showed user confirmation and call ordering ( Table   15 ). 
+ Table 2: Results on τ 2 \tau^{2} -bench retail (120 trials per arm: 40 tasks × \times 3 seeds). WC \mathrm{WC} is success on the 20 single-write test tasks, and False claims counts failed database trials whose final reply claims success. Δ Z \Delta_{\mathrm{Z}} is measured against the consumer’s 11-tool Zero-Shot arm ( ∗ : unadjusted 95% paired interval excludes zero). Stock 16-tool Zero-Shot is a different-toolset reference. Bold is the best value per column among 11-tool arms. Producer GLM-5.3 reaches 69.2% \dbsr under 11-tool Zero-Shot. Extended metrics are in Table   13 . 
+ DeepSeek-V4-Flash (self-transfer) 
+ GLM-5.3 → \to Qwen2.5-72B 
+ Condition 
+ DB-SR ↑ \uparrow 
+ 𝚫 𝐙 \boldsymbol{\Delta_{\mathrm{Z}}} 
+ WC ↑ \uparrow 
+ False claims ↓ \downarrow 
+ DB-SR ↑ \uparrow 
+ 𝚫 𝐙 \boldsymbol{\Delta_{\mathrm{Z}}} 
+ WC ↑ \uparrow 
+ False claims ↓ \downarrow 
+ Zero-Shot (Stock 16 tools) 
+ 90.8 
+ + 35.0 ∗ +35.0^{*} 
+ 85.0 
+ 8 
+ – 
+ – 
+ – 
+ – 
+ Zero-Shot (11 primitive tools) 
+ 55.8 
+ – 
+ 60.0 
+ 45 
+ 26.7 
+ – 
+ 36.7 
+ 64 
+ \ecinst (turn-1 visible) 
+ 62.5 
+ + 6.7 +6.7\phantom{{}^{*}} 
+ 68.3 
+ 39 
+ 35.0 
+ + 8.3 ∗ +8.3^{*} 
+ 40.0 
+ 64 
+ \ecart 
+ 70.8 
+ + 15.0 ∗ +15.0^{*} 
+ 73.3 
+ 30 
+ 23.3 
+ − 3.3 -3.3\phantom{{}^{*}} 
+ 33.3 
+ 73 
+ \ecfull 
+ 68.3 
+ + 12.5 ∗ +12.5^{*} 
+ 73.3 
+ 32 
+ 25.8 
+ − 0.8 -0.8\phantom{{}^{*}} 
+ 36.7 
+ 75 
+ \ecours 
+ 78.3 
+ + 22.5 ∗ \mathbf{+22.5^{*}} 
+ 73.3 
+ 20 
+ 34.2 
+ + 7.5 +7.5\phantom{{}^{*}} 
+ 46.7 
+ 65 
+ 5.2 Consolidation and Cross-Batch Maintenance 
+ Raw code already gave a strong accuracy base, so compilation is judged by generation cost and maintenance ( Figures   5 and  1 ). \ecfull matched \ecinst accuracy on all three consumers while cutting mean completion tokens by 38.5%, 64.8%, and 72.5% on DeepSeek-V4-Flash, Qwen3-480B, and Qwen2.5-72B. On DeepSeek-V4-Flash, \ecfull was within 0.5 points of CRAFT with 42% fewer completion tokens, and \system was within 0.4 points with 29% fewer. Dollar spend stayed above \ecinst on all three consumers ( Table   11 ). 
+ On retail, compilation also raised accuracy under self-transfer: DeepSeek-V4-Flash \dbsr rose from 62.5% with \ecinst to 70.8% with \ecart and 68.3% with \ecfull , with no runtime errors in DeepSeek-V4-Flash artifact calls ( Table   14 ). On Qwen2.5-72B, unguarded single-cluster tools fell below \ecinst (23.3% and 25.8% versus 35.0%), because the weaker caller invoked write procedures before it had the needed information. 
+ Linked instances turned revision across batches into a regression check ( Tables   3 , 4 and  6 ). Incremental compatible revision reproduced every linked instance in the revised clusters, 47 of 47 under GLM-5.3 and 29 of 29 under DeepSeek-V4-Flash, whereas matched-budget one-shot recompilation from the same evidence passed 30 of 47 and 12 of 29. On retail, regression verification also rejected six defective candidates before publication, including mismapped item variants in modify_items and an inverted gift-card refund sign in cancel . 
+ Figure 6 : (a) Replay pass rates of revised GLM-5.3 clusters at v 1 v_{1} , one-shot, and final versions. (b) Test success after each learning batch. 
+ Table 3: Revision of linked clusters on WorkBench Revisited. All inst. counts reproduced linked instances across revised clusters, Added counts passes on post- v 1 v_{1} instances, and All-pass clusters counts clusters where every linked instance passes. Test pass and Test SR replay fixed recorded test calls under v 1 v_{1} , single-call one-shot, and v final v_{\mathrm{final}} . Dashes mark rows audited on training evidence only. 
+ Version 
+ All inst. 
+ Added 
+ All-pass clusters 
+ Test pass 
+ Test SR 
+ GLM-5.3 library (9 of 29 clusters revised; 338 recorded test calls across 480B and 72B) 
+ First version ( v 1 v_{1} ) 
+ 28 / 47 
+ 2 / 21 
+ 1 / 9 
+ 153 / 338 
+ 45.3% 
+ One-shot (single call) 
+ 19 / 47 
+ 3 / 21 
+ 2 / 9 
+ 135 / 338 
+ 39.9% 
+ One-shot (matched budget) 
+ 30 / 47 
+ 10 / 21 
+ 3 / 9 
+ – 
+ – 
+ Incremental ( v final v_{\mathrm{final}} ) 
+ 47 / 47 
+ 21 / 21 
+ 9 / 9 
+ 275 / 338 
+ 81.4% 
+ DeepSeek-V4-Flash library (6 of 22 clusters revised; 74 recorded test calls on DeepSeek-V4-Flash) 
+ First version ( v 1 v_{1} ) 
+ 18 / 29 
+ 3 / 14 
+ 0 / 6 
+ 42 / 74 
+ 56.8% 
+ One-shot (single call) 
+ 20 / 29 
+ 7 / 14 
+ 2 / 6 
+ 50 / 74 
+ 67.6% 
+ One-shot (matched budget) 
+ 12 / 29 
+ 3 / 14 
+ 0 / 6 
+ – 
+ – 
+ Incremental ( v final v_{\mathrm{final}} ) 
+ 29 / 29 
+ 14 / 14 
+ 6 / 6 
+ 64 / 74 
+ 86.5% 
+ 5.3 Failures Without Exceptions 
+ Match status separated reuse outcomes ( Tables   5 and  7 (a)). \ecfull succeeded on 87% to 94% of matched calls but on only 30% to 41% of mismatched calls. Its mismatched share of first calls was 7% on Qwen3-480B and 13% on Qwen2.5-72B, against 19% and 22% for ASI and 23% and 29% for SKILL-DISCO. Reweighting over event mix ( Table   9 ) accounted for most of its margin over SKILL-DISCO and ASI on Qwen3-480B and 59% of the ASI margin on Qwen2.5-72B, although \ecfull covered fewer templates than ASI on DeepSeek-V4-Flash ( Table   10 ). Many failures were silent: on Qwen2.5-72B, 131 of 180 failed \ecfull trials finished without an exception, 81 from in-scope parameter-binding errors and 50 from out-of-scope calls, spread across 47 tasks. 
+ Table 4: Component ablation on WorkBench Revisited (828 trials per arm). The verification bundle removes regression verification, revision, compiler guard prompts, and the check prompt; the two bundle rows differ in whether linked instances are kept. Red marks drops whose 95% paired interval against \ecfull excludes zero, darker for larger drops ( < 5 <5 , 5 5 to 10 10 , > 10 >10  pp), and green marks gains. Dashes mark components inapplicable without clustering. Bold is the best rate per column. 
+ Verification 
+ Call time 
+ Learning 
+ Success rate ( ↑ \uparrow ) 
+ Configuration 
+ Regression verif. 
+ Revision 
+ Linked inst. 
+ Statement 
+ Inline source 
+ Guard prompt 
+ Check prompt 
+ Failure routing 
+ Usage feedback 
+ DeepSeek- 
+ V4-Flash 
+ 480B 
+ 72B 
+ \ecours (+ routing) 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ 71.7 
+ \shadeB 84.9 
+ 81.3 
+ \ecfull (reference) 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ 71.6 
+ 80.3 
+ 78.3 
+ Applicability ablations (relative to \ecfull ) 
+ \ecart ( w/o linked instances) 
+ \cmark 
+ \cmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \dropB 66.4 
+ 78.7 
+ \dropB 72.9 
+ w/o inline source 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ 71.6 
+ 77.8 
+ 76.6 
+ w/o check prompt 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ 70.9 
+ 81.0 
+ 77.8 
+ w/o compiler guard prompts 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ 73.7 
+ 77.2 
+ 75.5 
+ w/o statements, source, and guard cues 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \xmark 
+ \xmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ 74.3 
+ \dropC 69.6 
+ \dropC 67.6 
+ Learning-side ablations (relative to \ecfull ) 
+ w/o revision (frozen at v 1 v_{1} ) 
+ \cmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ 72.8 
+ \dropB 75.2 
+ \dropB 73.2 
+ w/o failure routing 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \cmark 
+ \dropB 66.4 
+ 78.9 
+ 78.9 
+ w/o usage feedback 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ 69.0 
+ 79.2 
+ 74.4 
+ Combined removals 
+ w/o revision and instances 
+ \cmark 
+ \xmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \dropB 63.0 
+ \dropC 69.4 
+ \dropC 66.7 
+ w/o failure routing and instances 
+ \cmark 
+ \cmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \cmark 
+ \dropB 62.0 
+ 77.4 
+ 73.6 
+ w/o usage feedback and instances 
+ \cmark 
+ \cmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \dropB 62.4 
+ \dropB 72.7 
+ \dropB 72.1 
+ w/o verification bundle, no instances 
+ \xmark 
+ \xmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \xmark 
+ – 
+ – 
+ \dropB 63.5 
+ \dropC 59.9 
+ \dropC 60.0 
+ w/o verification bundle, instances kept 
+ \xmark 
+ \xmark 
+ \cmark 
+ \cmark 
+ \cmark 
+ \xmark 
+ \xmark 
+ – 
+ – 
+ 69.3 
+ \dropC 67.9 
+ \dropB 69.4 
+ Figure 7 : Mismatched first calls and wrong-state trials on WorkBench Revisited (828 trials per arm). (a)  Routing against \ecfull on Qwen2.5-72B. (b)  Component removals on Qwen3-480B (solid) and Qwen2.5-72B (hatched). 
+ Ablations ( Tables   4 and  7 (b)) tested which mechanisms controlled these failures. 
+ • 
+ Verification and revision. Removing the verification bundle, which dropped regression verification, revision, and both prompt cues, lowered cross-model accuracy by 18 to 20 points and more than doubled wrong-state trials. Keeping linked instances inside the bundle still lost 9 to 12 points. Freezing libraries at v 1 v_{1} cost both cross-model consumers 5.1 points, and dropping linked instances as well widened the loss on all three consumers. 
+ • 
+ Applicability cues. Removing the check prompt, compiler guard prompts, or inline source individually gave paired intervals that included zero. Removing all applicability cues together raised mismatched calls two to three times and lowered both cross-model consumers by more than 10 points. 
+ • 
+ Linked instances. On WorkBench Revisited, withholding linked instances ( \ecart ) lowered accuracy by 5.2 points on DeepSeek-V4-Flash and 5.3 points on Qwen2.5-72B on trials where no artifact was called and examples served as fallback templates. On retail, \ecart matched \ecfull on DeepSeek-V4-Flash (70.8% versus 68.3%), but on Qwen2.5-72B linked instances raised the share of clean calls from 29.4% to 81.0% ( Table   14 ). Among failed \ecfull trials, 37 still misused arguments: 26 passed item IDs where modify_items needed product IDs, and 11 called exchange on pending orders. 
+ Table 5: Reuse events and first-call matching on WorkBench Revisited (828 trials per arm). A reuse event is the top-ranked retrieved item for retrieval methods and the first artifact call for executable methods (CRAFT omitted; Section   B.7 ). Mis . \mathrm{Mis.} is the mismatched share of events, and SR M \mathrm{SR_{M}} and SR m \mathrm{SR_{m}} are success rates on matched and mismatched events. Shading and bold mark the top two executable methods per column. 
+ DeepSeek-V4-Flash 
+ GLM-5.3 → \to Qwen3-480B 
+ GLM-5.3 → \to Qwen2.5-72B 
+ Method 
+ Mis. ↓ \downarrow 
+ 𝐒𝐑 𝐌 ↑ \mathbf{SR_{M}}\uparrow 
+ 𝐒𝐑 𝐦 \mathbf{SR_{m}} 
+ Mis. ↓ \downarrow 
+ 𝐒𝐑 𝐌 ↑ \mathbf{SR_{M}}\uparrow 
+ 𝐒𝐑 𝐦 \mathbf{SR_{m}} 
+ Mis. ↓ \downarrow 
+ 𝐒𝐑 𝐌 ↑ \mathbf{SR_{M}}\uparrow 
+ 𝐒𝐑 𝐦 \mathbf{SR_{m}} 
+ Retrieved experience (one event per trial) 
+ AWM 
+ 31% 
+ 51 
+ 27 
+ 21% 
+ 51 
+ 25 
+ 21% 
+ 14 
+ 5 
+ ReasoningBank 
+ 24% 
+ 39 
+ 38 
+ 20% 
+ 28 
+ 35 
+ 20% 
+ 7 
+ 15 
+ ExpeL 
+ 66% 
+ 87 
+ 47 
+ 73% 
+ 86 
+ 41 
+ 86% 
+ 82 
+ 24 
+ Executable experience (first artifact call per trial) 
+ LATM 
+ 10% 
+ 84 
+ 75 
+ 32% 
+ 71 
+ 31 
+ 29% 
+ 74 
+ 38 
+ ASI 
+ \shadeB \second 
+ 8% 
+ 83 
+ 51 
+ 19% 
+ \shadeC 
+ 89 
+ 34 
+ 22% 
+ 85 
+ 30 
+ SKILL-DISCO 
+ 17% 
+ 92 
+ 58 
+ 23% 
+ 88 
+ 50 
+ 29% 
+ 84 
+ 40 
+ \ecfull 
+ \shadeB \second 
+ 8% 
+ \shadeC 
+ 94 
+ 41 
+ \shadeB \second 
+ 7% 
+ \shadeC 
+ 89 
+ 30 
+ \shadeB \second 
+ 13% 
+ \shadeC 
+ 87 
+ 33 
+ \ecours 
+ \shadeC 
+ 0.4% 
+ \shadeB \second 
+ 93 
+ 100 † 
+ \shadeC 
+ 2.6% 
+ \shadeC 
+ 89 
+ 42 
+ \shadeC 
+ 6.4% 
+ \shadeB \second 
+ 86 
+ 20 
+ † Single mismatched call ( n = 1 / 268 n=1/268 ) on DeepSeek-V4-Flash. 
+ 5.4 Instance-Derived Applicability Conditions 
+ Single-turn synthesis (WorkBench Revisited) 
+ Routing a query to \ecinst when its nearest verified learning instance lay outside the top artifact’s cluster made \system the most accurate controlled modality on every consumer and the most accurate method overall on both cross-model consumers ( Table   1 ). 
+ Routing lowered first-call mismatches on every consumer ( Table   5 ), cut wrong-state reused trials on Qwen2.5-72B from 131 to 70 ( Figure   7 (a)), and, because it made no LLM call, lowered spend below \ecfull on all three consumers ( Table   11 ). 
+ Multi-turn tool calling ( τ 2 \tau^{2} -bench retail) 
+ Order-status and key-domain guards, paired with contrastive applicability notes, blocked 3 invalid calls on DeepSeek-V4-Flash and 19 on Qwen2.5-72B ( Table   14 ). Under DeepSeek-V4-Flash self-transfer ( Table   2 ), \system raised \dbsr from 68.3% to 78.3% ( + 10.0 +10.0 over \ecfull , + 22.5 ∗ +22.5^{*} over 11-tool Zero-Shot). Composite multi passes rose from 17 to 29 of 36 and false success claims fell from 32 to 20, at the same $0.0024 per trial as \ecfull ( Table   13 ). 
+ Under transfer to Qwen2.5-72B, \system gained 8.3 points over \ecfull (31 to 41 of 120) at lower cost than both unguarded compiled arms. The gain concentrated in modify_items , which rose from 0 of 15 under \ecfull and \ecart to 7 of 15 ( Table   15 ). \ecinst remained ahead on composite multi dialogues, 10 of 36 versus 5 of 36, so weaker callers still benefited from full trajectories when planning confirmations across several writes. 
+ 6 Conclusion and Limitations 
+ We have presented \system , which keeps each compiled tool linked to the verified executions behind it. The links give regression tests for compatible revision and evidence for deciding when a tool applies. Across single-turn synthesis and multi-turn tool calling, executable code carried most of the cross-model gain, compilation cut completion tokens by 38.5% to 72.5% at matched accuracy, though dollar spend stayed above \ecinst ’s, and made revision verifiable, and applicability conditions reduced mismatched calls and false success claims. On composite retail tasks, a weaker consumer still gained more from a complete retrieved trajectory than from single-cluster guarded tools. 
+ Four limitations bound our scope: 
+ 1. 
+ Deterministic workspaces. Cluster-wide regression verification assumes resettable CSV or JSON workspaces; extending it to non-deterministic external side effects would require transactional rollbacks or state virtualization. 
+ 2. 
+ Precondition expressiveness. While nearest-neighbor membership routing and schema-level domain guards cover scope and entity-key mismatches, richer behavioral invariants, such as cross-table numerical constraints, still rely on compiler-authored precondition checks. 
+ 3. 
+ Streaming arrival order. \ecfull builds without routing lose up to 6.2 points on DeepSeek-V4-Flash and 5.8 points on Qwen2.5-72B relative to the primary build across task arrival orders ( Table   12 ), leaving order-invariant clustering and periodic consolidation for future work. 
+ 4. 
+ Weak-caller multi-turn composition. Single-cluster runtime guards prevent premature writes on τ 2 \tau^{2} -bench retail but do not replace multi-turn confirmation and planning for weaker callers on composite multi dialogues. 
+ References 
+ Agrawal et al. (2026) 
+ L. A. Agrawal, S. Tan, D. Soylu, N. Ziems, R. Khare, K. Opsahl-Ong, A. Singhvi, H. Shandilya, M. J. Ryan, M. Jiang, C. Potts, K. Sen, A. G. Dimakis, I. Stoica, D. Klein, M. Zaharia, and O. Khattab 
+ GEPA: reflective prompt evolution can outperform reinforcement learning .
+ In International Conference on Learning Representations (ICLR) ,
+ Note: arXiv:2507.19457 
+ Cited by: §2 .
+ Barres et al. (2025) 
+ V. Barres, H. Dong, S. Ray, X. Si, and K. Narasimhan 
+ τ 2 \tau^{2} -Bench: evaluating conversational agents in a dual-control environment .
+ arXiv preprint arXiv:2506.07982 .
+ Cited by: §A.5 ,
+ §B.10 ,
+ Table 6 ,
+ §1 ,
+ §1 ,
+ §4.1 .
+ Belikova et al. (2026) 
+ J. Belikova, R. Parchiev, E. Egorov, G. Davydenko, G. Gusev, A. Savchenko, and M. Makarenko 
+ Managing procedural memory in LLM agents: control, adaptation, and evaluation .
+ arXiv preprint arXiv:2606.23127 .
+ Cited by: §2 .
+ Cai et al. (2024) 
+ T. Cai, X. Wang, T. Ma, X. Chen, and D. Zhou 
+ Large language models as tool makers .
+ In International Conference on Learning Representations (ICLR) ,
+ Note: arXiv:2305.17126 
+ Cited by: 5th item ,
+ §1 ,
+ §2 ,
+ §2 .
+ Chalef et al. (2026) 
+ D. Chalef, P. Evans, P. Paliychuk, M. Patel, P. Rasmussen, and J. Ryan 
+ Learning by doing: autonomously compiling and curating agent skills from verified traces .
+ arXiv preprint arXiv:2611.01386 .
+ Cited by: §2 .
+ Chen et al. (2026) 
+ K. Chen, Q. Zhong, J. Liu, and B. Du 
+ SkillCAT: contrastive, assessment-augmented and topology-aware skill self-evolution for LLM agents .
+ arXiv preprint arXiv:2606.13317 .
+ Cited by: §2 .
+ Fang et al. (2025) 
+ R. Fang, Y. Liang, X. Wang, J. Wu, S. Qiao, P. Xie, F. Huang, H. Chen, and N. Zhang 
+ MemP: exploring agent procedural memory .
+ arXiv preprint arXiv:2508.06433 .
+ Cited by: §2 .
+ Guo et al. (2026) 
+ Z. Guo, D. Qi, H. Gu, P. Cheng, and Y. Xiong 
+ SKILL-DISCO: distilling and compiling agent traces into reusable procedural skills .
+ arXiv preprint arXiv:2606.26669 .
+ Cited by: 5th item ,
+ §1 ,
+ §2 .
+ Hajimiri et al. (2026) 
+ S. Hajimiri, M. Aminbeidokhti, J. Dolz, I. Ben Ayed, I. H. Laradji, S. Gella, and N. Gontier 
+ Are online skill and memory modules always worth their tokens? a budget-constrained study of web agents .
+ In Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing ,
+ pp. 37676–37693 .
+ Note: arXiv:2606.15017 
+ Cited by: §2 .
+ He and Yang (2026) 
+ Y. He and W. Yang 
+ SkillCommit: evolving agent skills through behaviorally validated scope expansion .
+ arXiv preprint arXiv:2608.15165 .
+ Cited by: §2 ,
+ §2 .
+ Jiang et al. (2026) 
+ Z. Jiang, F. Huang, H. Xing, X. Wu, Y. Gao, R. Cao, M. Wang, S. Liu, and Y. Li 
+ Demystifying agent skills: why they work—until they don’t .
+ arXiv preprint arXiv:2608.14036 .
+ Cited by: §1 ,
+ §2 .
+ Kim et al. (2024) 
+ S. Kim, S. Moon, R. Tabrizi, N. Lee, M. W. Mahoney, K. Keutzer, and A. Gholami 
+ An LLM compiler for parallel function calling .
+ In Proceedings of the 41st International Conference on Machine Learning ,
+ Proceedings of Machine Learning Research , Vol. 235 , pp. 24370–24391 .
+ External Links: Link 
+ Cited by: §2 .
+ Kim et al. (2026) 
+ S. Kim, K. Seo, D. Song, J. Yeo, and D. Lee 
+ SkillSandbox: skill verification via dynamic scenario synthesis .
+ arXiv preprint arXiv:2610.10088 .
+ Cited by: §2 .
+ Lee et al. (2026) 
+ Y. Lee, R. Nair, Q. Zhang, K. Lee, O. Khattab, and C. Finn 
+ Meta-harness: end-to-end optimization of model harnesses .
+ arXiv preprint arXiv:2603.28052 .
+ Cited by: §1 ,
+ §2 .
+ Lin et al. (2026a) 
+ H. Lin, P. Li, J. Song, F. Jiang, and T. Zhang 
+ MUSE-autoskill: self-evolving agents via skill creation, memory, management, and evaluation .
+ arXiv preprint arXiv:2605.27366 .
+ Cited by: §2 .
+ Lin et al. (2026b) 
+ J. Lin, S. Liu, C. Pan, L. Lin, S. Dou, Z. Xi, X. Huang, H. Yan, Z. Han, T. Gui, and Y. Jiang 
+ Agentic harness engineering: observability-driven automatic evolution of coding-agent harnesses .
+ arXiv preprint arXiv:2604.25850 .
+ Cited by: §1 ,
+ §2 .
+ Lin et al. (2026c) 
+ M. Lin, J. Wu, Z. Wang, Z. Shi, Y. Sang, B. He, Z. Liu, T. Wei, Z. Wu, Z. Zhang, D. Wang, X. Zhang, B. Dumoulin, C. Xie, Y. Zhou, S. Wang, and H. Lu 
+ Harness updating is not harness benefit: disentangling evolution capabilities in self-evolving LLM agents .
+ In Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing ,
+ pp. 52829–52852 .
+ Note: arXiv:2605.30621 
+ Cited by: §1 ,
+ §2 .
+ Lin et al. (2026d) 
+ Z. Lin, Z. Chen, J. Wei, X. Wang, J. Cao, J. Chai, W. Lin, G. Yin, and R. He 
+ When not to imitate: boundary-aware skill memory for reliable tool-use LLM agents .
+ In Findings of the Association for Computational Linguistics: EMNLP 2026 ,
+ pp. 24166–24182 .
+ Note: arXiv:2608.22339 
+ Cited by: §2 .
+ Liu et al. (2026) 
+ H. Liu, Y. Ming, S. Joty, and C. Zhao 
+ Harnessing LLM agents with skill programs .
+ arXiv preprint arXiv:2605.17734 .
+ Cited by: §2 .
+ Lou et al. (2026) 
+ X. Lou, M. Lázaro-Gredilla, A. Dedieu, C. Wendelken, W. Lehrach, and K. P. Murphy 
+ AutoHarness: improving LLM agents by automatically synthesizing a code harness .
+ arXiv preprint arXiv:2603.03329 .
+ Cited by: §1 ,
+ §2 .
+ Mi et al. (2026) 
+ Q. Mi, Z. Ma, M. Yang, H. Li, Y. Wang, H. Zhang, and J. Wang 
+ Skill-Pro: learning reusable skills from experience via non-parametric PPO for LLM agents .
+ In Proceedings of the 43rd International Conference on Machine Learning ,
+ Note: arXiv:2602.01869 
+ Cited by: §2 .
+ Ni et al. (2026) 
+ J. Ni, Y. Liu, X. Liu, Y. Sun, M. Zhou, P. Cheng, D. Wang, E. Zhao, X. Jiang, and G. Jiang 
+ Trace2Skill: distill trajectory-local lessons into transferable agent skills .
+ In Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing ,
+ pp. 17556–17577 .
+ Note: arXiv:2603.25158 
+ Cited by: 3rd item ,
+ §1 ,
+ §2 .
+ Novikov et al. (2025) 
+ A. Novikov, N. Vũ, M. Eisenberger, E. Dupont, P. Huang, A. Z. Wagner, S. Shirobokov, B. Kozlovskii, F. J. R. Ruiz, A. Mehrabian, M. P. Kumar, A. See, S. Chaudhuri, G. Holland, A. Davies, S. Nowozin, P. Kohli, and M. Balog 
+ AlphaEvolve: a coding agent for scientific and algorithmic discovery .
+ arXiv preprint arXiv:2506.13131 .
+ Cited by: §2 .
+ Ouyang et al. (2026) 
+ S. Ouyang, J. Yan, I. Hsu, Y. Chen, K. Jiang, Z. Wang, R. Han, L. T. Le, S. Daruki, X. Tang, V. Tirumalashetty, G. Lee, M. Rofouei, H. Lin, J. Han, C. Lee, and T. Pfister 
+ ReasoningBank: scaling agent self-evolving with reasoning memory .
+ In International Conference on Learning Representations (ICLR) ,
+ Note: arXiv:2509.25140 
+ Cited by: 3rd item ,
+ §1 ,
+ §2 .
+ Packer et al. (2023) 
+ C. Packer, S. Wooders, K. Lin, V. Fang, S. G. Patil, I. Stoica, and J. E. Gonzalez 
+ MemGPT: towards LLMs as operating systems .
+ arXiv preprint arXiv:2310.08560 .
+ Cited by: §2 .
+ Park et al. (2023) 
+ J. S. Park, J. O’Brien, C. J. Cai, M. R. Morris, P. Liang, and M. S. Bernstein 
+ Generative agents: interactive simulacra of human behavior .
+ In Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology ,
+ pp. 1–22 .
+ External Links: Document ,
+ Link 
+ Cited by: §2 .
+ Pham et al. (2026) 
+ H. Pham, C. Nguyen, D. Le, P. Srey, and A. T. Luu 
+ Reliable memory from unstable growth: curating self-written agent playbooks with randomized experiments .
+ arXiv preprint arXiv:2610.18427 .
+ Cited by: §2 .
+ Schick et al. (2023) 
+ T. Schick, J. Dwivedi-Yu, R. Dessì, R. Raileanu, M. Lomeli, E. Hambro, L. Zettlemoyer, N. Cancedda, and T. Scialom 
+ Toolformer: language models can teach themselves to use tools .
+ In Advances in Neural Information Processing Systems ,
+ Vol. 36 , pp. 68539–68551 .
+ Cited by: §2 .
+ Shao et al. (2026) 
+ J. Shao, Y. Lu, Y. Zhang, and B. Luo 
+ When stored evidence stops being usable: scale-conditioned evaluation of agent memory .
+ arXiv preprint arXiv:2605.07313 .
+ Cited by: §2 .
+ Shinn et al. (2023) 
+ N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan, and S. Yao 
+ Reflexion: language agents with verbal reinforcement learning .
+ In Advances in Neural Information Processing Systems ,
+ Vol. 36 , pp. 8634–8652 .
+ Cited by: §2 .
+ Styles et al. (2024) 
+ O. Styles, S. Miller, P. Cerda-Mardini, T. Guha, V. Sanchez, and B. Vidgen 
+ WorkBench: a benchmark dataset for agents in a realistic workplace setting .
+ arXiv preprint arXiv:2405.00823 .
+ Cited by: Table 6 ,
+ §1 ,
+ §1 ,
+ §4.1 .
+ Styles and Miller (2026) 
+ O. Styles and S. Miller 
+ WorkBench Revisited: workplace agents two years on .
+ arXiv preprint arXiv:2606.13715 .
+ Cited by: Table 6 ,
+ §1 ,
+ §4.1 .
+ Wang et al. (2023) 
+ G. Wang, Y. Xie, Y. Jiang, A. Mandlekar, C. Xiao, Y. Zhu, L. Fan, and A. Anandkumar 
+ Voyager: an open-ended embodied agent with large language models .
+ arXiv preprint arXiv:2305.16291 .
+ Cited by: §2 .
+ Wang et al. (2024a) 
+ X. Wang, Y. Chen, L. Yuan, Y. Zhang, Y. Li, H. Peng, and H. Ji 
+ Executable code actions elicit better LLM agents .
+ In Proceedings of the 41st International Conference on Machine Learning ,
+ Vol. 235 , pp. 50208–50232 .
+ Cited by: §1 ,
+ §2 .
+ Wang et al. (2026a) 
+ X. J. Wang, L. H. Yoon, C. Qu, A. Z. Wang, A. Sehgal, E. Mazumdar, and Y. Yue 
+ Knowledge-centric self-improvement .
+ arXiv preprint arXiv:2607.19592 .
+ Cited by: §2 .
+ Wang et al. (2026b) 
+ Y. Wang, Y. Zhou, Y. Liang, C. Zhang, F. Liu, J. Zhou, and H. Yao 
+ Not all skills help: measuring and repairing agent knowledge .
+ arXiv preprint arXiv:2606.15390 .
+ Cited by: §2 .
+ Wang et al. (2024b) 
+ Z. Wang, G. Neubig, and D. Fried 
+ TroVE: inducing verifiable and efficient toolboxes for solving programmatic tasks .
+ In Proceedings of the 41st International Conference on Machine Learning ,
+ Vol. 235 , pp. 51177–51191 .
+ Cited by: §2 .
+ Wang et al. (2025a) 
+ Z. Z. Wang, A. Gandhi, G. Neubig, and D. Fried 
+ Inducing programmatic skills for agentic tasks .
+ arXiv preprint arXiv:2504.06821 .
+ Cited by: 5th item ,
+ §1 ,
+ §2 .
+ Wang et al. (2025b) 
+ Z. Z. Wang, J. Mao, D. Fried, and G. Neubig 
+ Agent workflow memory .
+ In Proceedings of the 42nd International Conference on Machine Learning ,
+ Vol. 267 , pp. 63897–63911 .
+ Note: arXiv:2409.07429 
+ Cited by: 3rd item ,
+ §1 ,
+ §2 .
+ Wei et al. (2026) 
+ T. Wei, Z. Shi, M. Lin, B. He, Z. Liu, Y. Sang, Y. Bei, X. Ning, J. Zou, T. Li, X. Lin, Y. Zhao, C. Wang, B. Dumoulin, D. Wang, J. He, and H. Lu 
+ Evo-Harness: context-to-harness skill compilation for self-evolving agents .
+ In Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing ,
+ pp. 22343–22358 .
+ Note: arXiv:2608.15071 
+ Cited by: §1 ,
+ §2 .
+ Yang et al. (2026a) 
+ C. Yang, J. Tian, Z. Wang, X. Liu, M. Ye, and J. Chen 
+ Learning globally reusable skills for coding agents .
+ arXiv preprint arXiv:2608.06153 .
+ Cited by: §2 .
+ Yang et al. (2026b) 
+ Y. Yang, Z. Gong, W. Huang, Q. Yang, Z. Zhou, Z. Huang, Y. Li, X. Gao, Q. Dai, B. Liu, K. Qiu, Y. Yang, D. Chen, X. Yang, and C. Luo 
+ SkillOpt: executive strategy for self-evolving agent skills .
+ arXiv preprint arXiv:2605.23904 .
+ Cited by: §2 .
+ Yao et al. (2026) 
+ Z. Yao, Y. Chen, Z. Lu, Z. Xu, Y. Sun, Y. Guo, Y. Lu, Z. Cai, K. Zhang, Z. Han, Z. Wang, Z. Ye, Q. Gu, X. Cai, W. Liu, and Y. Shen 
+ SkillRise: agentic reinforcement learning for cross-task skill evolution .
+ arXiv preprint arXiv:2607.26784 .
+ Cited by: §2 .
+ Yuan et al. (2024) 
+ L. Yuan, Y. Chen, X. Wang, Y. R. Fung, H. Peng, and H. Ji 
+ CRAFT: customizing LLMs by creating and retrieving from specialized toolsets .
+ In International Conference on Learning Representations (ICLR) ,
+ Note: arXiv:2309.17428 
+ Cited by: 5th item ,
+ §1 ,
+ §2 .
+ Zhang et al. (2025) 
+ J. Zhang, S. Hu, C. Lu, R. Lange, and J. Clune 
+ Darwin gödel machine: open-ended evolution of self-improving agents .
+ arXiv preprint arXiv:2505.22954 .
+ Cited by: §2 .
+ Zhang et al. (2026a) 
+ J. Zhang, B. Zhao, W. Yang, J. Foerster, J. Clune, M. Jiang, S. Devlin, and T. Shavrina 
+ Hyperagents .
+ arXiv preprint arXiv:2603.19461 .
+ Cited by: §2 .
+ Zhang et al. (2026b) 
+ Q. Zhang, C. Hu, S. Upasani, B. Ma, F. Hong, V. Kamanuru, J. Rainton, C. Wu, M. Ji, H. Li, U. Thakker, J. Zou, and K. Olukotun 
+ Agentic context engineering: evolving contexts for self-improving language models .
+ In International Conference on Learning Representations (ICLR) ,
+ Note: arXiv:2510.04618 
+ Cited by: 4th item ,
+ §1 ,
+ §2 .
+ Zhang et al. (2026c) 
+ X. Zhang, G. Wang, Y. Cui, W. Qiu, Z. Li, B. Zhu, and P. He 
+ Experience compression spectrum: unifying memory, skills, and rules in LLM agents .
+ arXiv preprint arXiv:2604.15877 .
+ Cited by: §2 .
+ Zhang et al. (2026d) 
+ Z. Zhang, S. Lu, H. Qian, D. He, and Z. Liu 
+ AgentFactory: a self-evolving framework through executable subagent accumulation and reuse .
+ arXiv preprint arXiv:2603.18000 .
+ Cited by: §2 .
+ Zhao et al. (2024) 
+ A. Zhao, D. Huang, Q. Xu, M. Lin, Y. Liu, and G. Huang 
+ ExpeL: LLM agents are experiential learners .
+ In Proceedings of the AAAI Conference on Artificial Intelligence ,
+ Vol. 38 , pp. 19632–19642 .
+ Cited by: 2nd item ,
+ §1 ,
+ §2 .
+ Zheng et al. (2025) 
+ B. Zheng, M. Y. Fatemi, X. Jin, Z. Z. Wang, A. Gandhi, Y. Song, Y. Gu, J. Srinivasa, G. Liu, G. Neubig, and Y. Su 
+ SkillWeaver: web agents can self-improve by discovering and honing skills .
+ arXiv preprint arXiv:2504.07079 .
+ Cited by: §2 .
+ Zhong et al. (2026) 
+ S. Zhong, Y. Lu, J. Ning, Y. Wan, L. Feng, Y. Ao, L. F. R. Ribeiro, M. Dreyer, S. Ammirati, and C. Xiong 
+ SkillLearnBench: benchmarking continual learning methods for agent skill generation on real-world tasks .
+ In Conference on Language Modeling (COLM 2026) ,
+ Note: arXiv:2604.20087 
+ Cited by: §2 .
+ Appendix A Algorithms 
+ This appendix states the three procedures that the main text describes in words. The pseudocode follows our implementation. Names match the paper: a producer builds and revises the library between batches, a consumer calls it at test time, an experience instance is a verified task record, a cluster is a group of related instances identified by a stable artifact identifier, and a version numbers one publication attempt for that cluster (the current version is the most recently accepted artifact). The procedures below follow the WorkBench Revisited configuration. 
+ A.1 Learning between Batches 
+ The producer’s batch driver in Algorithm   1 first executes every task of the batch against the snapshot accepted at the end of the previous batch, so no task can see a cluster created from the same batch. It then calls end_batch , which performs three steps: it routes each new verified instance either as a revision proposal for an existing cluster or as evidence for a new cluster, it sends every proposal through the regression verification of Section   A.2 , and it checkpoints the resulting snapshot for the next batch. Routing prefers the artifact that the producer tried and failed with on that task, when the producer’s fallback then passed; otherwise it selects the artifact whose linked instances are most similar to the new instance, provided the maximum similarity reaches the clustering threshold of 0.35. An instance that no accepted cluster covers and that is not routed to any cluster becomes part of the pool for new clusters. 
+ Two implementation details affect what the library contains. First, the version of a proposal is the number of earlier publication records for that cluster plus one, so a rejected candidate also consumes a version number. Second, when the compiler returns code identical to the current version and the same required and optional parameters, the proposal is recorded as unchanged rather than published: the routed instances are marked as covered for later batch grouping without appending them to evidence_ids , so they are not replayed on later revisions. 
+ Algorithm 1 Learning between batches (producer) 
+ 1: 
+ frozen library ℒ \mathcal{L} , the tasks of one batch, similarity threshold s min = 0.35 s_{\min}=0.35 , minimum cluster size m = 2 m=2 , retrieved items per task k = 3 k=3 
+ 2: 
+ verification events and a new frozen snapshot
+ 3: 
+ 𝑉𝑒𝑟𝑖𝑓𝑖𝑒𝑑 ← \mathit{Verified}\leftarrow empty list
+ 4: 
+ 𝐹𝑎𝑖𝑙𝑒𝑑𝑅𝑒𝑢𝑠𝑒 ← \mathit{FailedReuse}\leftarrow empty map
+ 5: 
+ for each task ( x , W ) (x,W) in the batch do 
+ 6: 
+     𝑆ℎ𝑜𝑤𝑛 ← RetrieveArtifacts ​ ( ℒ , x , k ) \mathit{Shown}\leftarrow\textsc{RetrieveArtifacts}(\mathcal{L},x,k) 
+ 7: 
+     𝑃𝑟𝑒𝑐𝑒𝑑𝑒𝑛𝑡𝑠 ← RetrieveInstances ​ ( ℒ , x , k ) \mathit{Precedents}\leftarrow\textsc{RetrieveInstances}(\mathcal{L},x,k) 
+ 8: 
+     ( 𝐼𝑛𝑠𝑡𝑎𝑛𝑐𝑒 , 𝑆𝑡𝑎𝑡𝑢𝑠 ) ← ConsumerCall ​ ( x , W , 𝑆ℎ𝑜𝑤𝑛 , 𝑃𝑟𝑒𝑐𝑒𝑑𝑒𝑛𝑡𝑠 ) (\mathit{Instance},\mathit{Status})\leftarrow\textsc{ConsumerCall}(x,W,\mathit{Shown},\mathit{Precedents}) 
+ ⊳ \triangleright Algorithm   3 ; at most two attempts
+ 9: 
+     if 𝑆𝑡𝑎𝑡𝑢𝑠 = Verified \mathit{Status}=\textsc{Verified} then 
+ 10: 
+     append 𝐼𝑛𝑠𝑡𝑎𝑛𝑐𝑒 \mathit{Instance} to 𝑉𝑒𝑟𝑖𝑓𝑖𝑒𝑑 \mathit{Verified} 
+ 11: 
+      if the first attempt reused an artifact and its invocation failed, and the task was then verified then 
+ 12: 
+        𝐹𝑎𝑖𝑙𝑒𝑑𝑅𝑒𝑢𝑠𝑒 ⁡ [ 𝐼𝑛𝑠𝑡𝑎𝑛𝑐𝑒 ] ← \mathit{FailedReuse}[\mathit{Instance}]\leftarrow that artifact
+ 13: 
+      end if 
+ 14: 
+     end if 
+ 15: 
+ end for 
+ 16: 
+ add 𝑉𝑒𝑟𝑖𝑓𝑖𝑒𝑑 \mathit{Verified} to the instance store
+ 17: 
+ 𝐶𝑜𝑣𝑒𝑟𝑒𝑑 ← \mathit{Covered}\leftarrow instances linked by ℒ \mathcal{L} , instances of tasks whose reuse passed or was repaired, and instances accepted or left unchanged by earlier proposals
+ 18: 
+ 𝑅𝑜𝑢𝑡𝑒𝑑 ← \mathit{Routed}\leftarrow empty map from cluster identifier to instance list
+ 19: 
+ for each instance e e in 𝑉𝑒𝑟𝑖𝑓𝑖𝑒𝑑 \mathit{Verified} with e ∉ 𝐶𝑜𝑣𝑒𝑟𝑒𝑑 e\notin\mathit{Covered} do 
+ 20: 
+     z ← 𝐹𝑎𝑖𝑙𝑒𝑑𝑅𝑒𝑢𝑠𝑒 ⁡ [ e ] z\leftarrow\mathit{FailedReuse}[e] 
+ 21: 
+     if z z is unset or not a cluster in ℒ \mathcal{L} then 
+ 22: 
+      z ← z\leftarrow the cluster in ℒ \mathcal{L} maximizing max e ′ ∈ ρ z ⁡ s ⁡ ( e , e ′ ) \max_{e^{\prime}\in\rho_{z}}s(e,e^{\prime}) over its linked instances ρ z \rho_{z} , or unset when this maximum is below s min s_{\min} 
+ 23: 
+     end if 
+ 24: 
+     if z z is set then add e e to 𝑅𝑜𝑢𝑡𝑒𝑑 ⁡ [ z ] \mathit{Routed}[z] 
+ 25: 
+     end if 
+ 26: 
+ end for 
+ 27: 
+ for each cluster identifier z z in sorted keys of 𝑅𝑜𝑢𝑡𝑒𝑑 \mathit{Routed} do 
+ 28: 
+     f ′ ← Compile ​ ( z , parent = ℒ ⁡ [ z ] , new = 𝑅𝑜𝑢𝑡𝑒𝑑 ⁡ [ z ] ) f^{\prime}\leftarrow\textsc{Compile}(z,\text{parent}=\mathcal{L}[z],\text{new}=\mathit{Routed}[z]) ⊳ \triangleright one retry; a second failure is logged
+ 29: 
+     𝐸𝑣𝑒𝑛𝑡 ← Publish ​ ( f ′ ) \mathit{Event}\leftarrow\textsc{Publish}(f^{\prime}) ⊳ \triangleright Algorithm   2 
+ 30: 
+     if 𝐸𝑣𝑒𝑛𝑡 . 𝑜𝑢𝑡𝑐𝑜𝑚𝑒 ∈ { accepted , unchanged } \mathit{Event}.\mathit{outcome}\in\{\textsf{accepted},\textsf{unchanged}\} then 
+ 31: 
+     mark the instances in 𝑅𝑜𝑢𝑡𝑒𝑑 ⁡ [ z ] \mathit{Routed}[z] as covered
+ 32: 
+     end if 
+ 33: 
+ end for 
+ 34: 
+ refresh ℒ \mathcal{L} from the accepted versions
+ 35: 
+ 𝑃𝑜𝑜𝑙 ← \mathit{Pool}\leftarrow learning-phase instances that are not covered and are not cluster-linked copies
+ 36: 
+ for each group G G in Cluster ​ ( 𝑃𝑜𝑜𝑙 , s min , m , 4 ) \textsc{Cluster}(\mathit{Pool},s_{\min},m,4) do 
+ 37: 
+     if G G was already proposed as a new cluster then continue 
+ 38: 
+     end if 
+ 39: 
+     z ← z\leftarrow next unused identifier; f ′ ← Compile ​ ( z , parent = none , new = G ) f^{\prime}\leftarrow\textsc{Compile}(z,\text{parent}=\text{none},\text{new}=G) 
+ 40: 
+     𝐸𝑣𝑒𝑛𝑡 ← Publish ​ ( f ′ ) \mathit{Event}\leftarrow\textsc{Publish}(f^{\prime}) 
+ 41: 
+     if 𝐸𝑣𝑒𝑛𝑡 . 𝑜𝑢𝑡𝑐𝑜𝑚𝑒 = accepted \mathit{Event}.\mathit{outcome}=\textsf{accepted} then 
+ 42: 
+     mark G G as covered; continue 
+ 43: 
+     else if | G | > 2 |G|>2 then 
+ 44: 
+      P ← P\leftarrow the highest-similarity pair in G G not tried before, if its similarity is at least s min s_{\min} 
+ 45: 
+      if P P exists then 
+ 46: 
+        z ′ ← z^{\prime}\leftarrow next unused identifier; f ′′ ← Compile ​ ( z ′ , parent = none , new = P ) f^{\prime\prime}\leftarrow\textsc{Compile}(z^{\prime},\text{parent}=\text{none},\text{new}=P) 
+ 47: 
+        𝐸𝑣𝑒𝑛𝑡 ′ ← Publish ​ ( f ′′ ) \mathit{Event}^{\prime}\leftarrow\textsc{Publish}(f^{\prime\prime}) 
+ 48: 
+        if 𝐸𝑣𝑒𝑛𝑡 ′ . 𝑜𝑢𝑡𝑐𝑜𝑚𝑒 = accepted \mathit{Event}^{\prime}.\mathit{outcome}=\textsf{accepted} then 
+ 49: 
+        mark P P as covered
+ 50: 
+        propose G ∖ P G\setminus P as a revision of z ′ z^{\prime} ; mark it covered when accepted or unchanged
+ 51: 
+        end if 
+ 52: 
+      end if 
+ 53: 
+     else 
+ 54: 
+     log the rejected group of two without a fallback pair
+ 55: 
+     end if 
+ 56: 
+ end for 
+ 57: 
+ checkpoint the new snapshot of ℒ \mathcal{L} for the next batch
+ Compile returns the candidate code together with an argument object for every new instance, and Publish is Algorithm   2 . When both compile attempts fail, no candidate reaches verification and the proposal is logged as a compile error. 
+ Cluster applies the greedy threshold grouping of Section   3.3 left to right over the pool, removing each group of two to four instances in turn and dropping singletons. A proposal that fails AST parsing is retried once with the parse error appended to the prompt; a second failure is logged without a candidate. For a revision, the compiler receives the current version and new instances and returns argument objects for all new instances in the same reply. 
+ A.2 Verification and Revision Check 
+ One procedure covers both the first verification of a cluster and the verification of a revision. It receives the candidate, the current version when there is one, and the linked instances together with their stored arguments. Required parameters R R (those without default values) and optional parameters O O (those with literal defaults) are parsed directly from def transform(input_path, output_path, ...) via Python’s AST. Contract checks run before replay, so a candidate with an incompatible signature is rejected without executing it. The candidate is recorded in the candidate log before replay, including when it is rejected; a rejected revision leaves the current version unchanged. 
+ The argument check has two directions: every parameter named in a new instance’s argument object must belong to the candidate’s required or optional parameters, and every required parameter must be bound. For instances linked to the previous version, the stored argument objects are reused unchanged. Test-phase instances are never accepted as evidence; only training, learning, and development instances may be linked. 
+ Algorithm 2 Verification and revision check ( Publish ) 
+ 1: 
+ candidate f ′ f^{\prime} for cluster z z with parameter sets R ′ , O ′ R^{\prime},O^{\prime} ; current version f f with R , O R,O and linked instances ρ \rho (or none); linked instances ρ ′ \rho^{\prime} and stored arguments u i u_{i} for each; new instances C ⊆ ρ ′ C\subseteq\rho^{\prime} 
+ 2: 
+ an accepted new current version, or a logged rejection
+ 3: 
+ require that f ′ f^{\prime} defines transform with first parameters input_path and output_path 
+ 4: 
+ require that it has no positional-only, variadic, or keyword-only parameters, and that its declared required and optional parameters match the signature
+ 5: 
+ require that the parent of f ′ f^{\prime} is the current version of z z , or is none when no version exists
+ 6: 
+ require that this version number of z z has not been evaluated before
+ 7: 
+ if f f exists then 
+ 8: 
+    require R ′ ⊆ R R^{\prime}\subseteq R and R ∪ O ⊆ R ′ ∪ O ′ R\cup O\subseteq R^{\prime}\cup O^{\prime} ⊳ \triangleright Equation   1 
+ 9: 
+    require ρ ⊆ ρ ′ \rho\subseteq\rho^{\prime} 
+ 10: 
+ end if 
+ 11: 
+ require that the linked instances are non-empty and distinct
+ 12: 
+ require that every linked instance has phase in {training, learning, development}
+ 13: 
+ for each new instance e e in C C do 
+ 14: 
+    require that u e u_{e} names only parameters in R ′ ∪ O ′ R^{\prime}\cup O^{\prime} 
+ 15: 
+    require that u e u_{e} names every parameter in R ′ R^{\prime} 
+ 16: 
+ end for 
+ 17: 
+ 𝑅𝑒𝑝𝑙𝑎𝑦𝑃𝑎𝑠𝑠𝑒𝑑 ← true \mathit{ReplayPassed}\leftarrow\mathrm{true} 
+ 18: 
+ for each linked instance e i ∈ ρ ′ e_{i}\in\rho^{\prime} do 
+ 19: 
+     r ← r\leftarrow run f ′ f^{\prime} on a fresh copy of W i W_{i} with arguments u i u_{i} 
+ 20: 
+     𝑅𝑒𝑝𝑙𝑎𝑦𝑃𝑎𝑠𝑠𝑒𝑑 ← 𝑅𝑒𝑝𝑙𝑎𝑦𝑃𝑎𝑠𝑠𝑒𝑑 ∧ \mathit{ReplayPassed}\leftarrow\mathit{ReplayPassed}\wedge{} ( r r exited without error) ∧ \wedge{} ( r r matches W i ∗ W_{i}^{*} )
+ 21: 
+ end for 
+ 22: 
+ if 𝑅𝑒𝑝𝑙𝑎𝑦𝑃𝑎𝑠𝑠𝑒𝑑 \mathit{ReplayPassed} then 
+ 23: 
+    record f ′ f^{\prime} as the current version of cluster z z 
+ 24: 
+ else 
+ 25: 
+    log the rejection with the replay results; f f stays current
+ 26: 
+ end if 
+ A replay counts as passed only when the process exits without error, writes a regular output file, and the written output workspace matches the archived accepted output of the instance. A missing or unreadable check makes the replay fail rather than pass. Because the candidate’s linked set contains every instance of the previous version, the check is a regression test for the whole cluster, not only for the new evidence. 
+ A.3 Consumer at Call Time 
+ Against a frozen snapshot, the consumer retrieves the top k = 3 k=3 artifacts (ranked by closest linked instruction Jaccard overlap plus one quarter of statement overlap, as in Section   3.5 ) and k = 3 k=3 instances from other tasks under smoothed inverse-document-frequency overlap, checks whether any artifact covers the request, and otherwise writes a direct solution guided by the retrieved examples. 
+ Execution runs in a fresh sandbox seeded from the initial workspace for every attempt, so the fallback starts from the initial state by construction rather than by an explicit reset. The fallback is forced to be a direct solution: the consumer may not spend the second attempt on another artifact call. It receives the failed source, the error message, and the failed version, but never the evaluator result. A ValueError raised by the artifact is reported as an execution error in the same way as any other nonzero exit. The final output is checked against the task answer only after the consumer has finished. 
+ Algorithm 3 Consumer at call time 
+ 1: 
+ instruction x x , initial workspace W W , frozen library ℒ \mathcal{L} , retrieved items per list k = 3 k=3 
+ 2: 
+ an output workspace, or a recorded generation error
+ 3: 
+ 𝐴𝑟𝑡𝑖𝑓𝑎𝑐𝑡𝑠 ← RetrieveArtifacts ​ ( ℒ , x , k ) \mathit{Artifacts}\leftarrow\textsc{RetrieveArtifacts}(\mathcal{L},x,k) 
+ 4: 
+ 𝑃𝑟𝑒𝑐𝑒𝑑𝑒𝑛𝑡𝑠 ← RetrieveInstances ​ ( ℒ , x , k ) \mathit{Precedents}\leftarrow\textsc{RetrieveInstances}(\mathcal{L},x,k) from other tasks
+ 5: 
+ 𝐹𝑒𝑒𝑑𝑏𝑎𝑐𝑘 ← none \mathit{Feedback}\leftarrow\text{none} 
+ 6: 
+ for 𝑎𝑡𝑡𝑒𝑚𝑝𝑡 = 1 , 2 \mathit{attempt}=1,2 do 
+ 7: 
+     𝑅𝑒𝑞𝑢𝑖𝑟𝑒𝐷𝑖𝑟𝑒𝑐𝑡 ← ( 𝑎𝑡𝑡𝑒𝑚𝑝𝑡 = 2 ) \mathit{RequireDirect}\leftarrow(\mathit{attempt}=2) or 𝐴𝑟𝑡𝑖𝑓𝑎𝑐𝑡𝑠 = ∅ \mathit{Artifacts}=\emptyset 
+ 8: 
+     𝐷𝑒𝑐𝑖𝑠𝑖𝑜𝑛 ← ConsumerModel ​ ( x , W , 𝐴𝑟𝑡𝑖𝑓𝑎𝑐𝑡𝑠 , 𝑃𝑟𝑒𝑐𝑒𝑑𝑒𝑛𝑡𝑠 , 𝐹𝑒𝑒𝑑𝑏𝑎𝑐𝑘 , 𝑅𝑒𝑞𝑢𝑖𝑟𝑒𝐷𝑖𝑟𝑒𝑐𝑡 ) \mathit{Decision}\leftarrow\textsc{ConsumerModel}(x,W,\mathit{Artifacts},\mathit{Precedents},\mathit{Feedback},\mathit{RequireDirect}) 
+ 9: 
+     if the reply cannot be parsed, or its mode, artifact, or argument object violates the rules below then 
+ 10: 
+      if 𝑎𝑡𝑡𝑒𝑚𝑝𝑡 = 1 \mathit{attempt}=1 then 
+ 11: 
+        𝐹𝑒𝑒𝑑𝑏𝑎𝑐𝑘 ← \mathit{Feedback}\leftarrow the error; continue 
+ 12: 
+      else 
+ 13: 
+       record a generation error and stop
+ 14: 
+      end if 
+ 15: 
+     end if 
+ 16: 
+     if 𝐷𝑒𝑐𝑖𝑠𝑖𝑜𝑛 . mode = reuse \mathit{Decision}.\mathrm{mode}=\textsf{reuse} then 
+ 17: 
+     the consumer has checked the request against the applicability statement, the signature, and any shown code
+ 18: 
+     the system checks that the artifact is in 𝐴𝑟𝑡𝑖𝑓𝑎𝑐𝑡𝑠 \mathit{Artifacts} and that the arguments bind every required parameter and nothing outside R ∪ O R\cup O 
+ 19: 
+     else 
+ 20: 
+     take the new direct solution and derive its contract from its signature; its argument object must bind exactly the required parameters
+ 21: 
+     end if 
+ 22: 
+    create a fresh copy of W W and invoke transform with the task input and the argument object
+ 23: 
+     if the process exited without error and wrote an output file then 
+ 24: 
+      break 
+ 25: 
+     end if 
+ 26: 
+     𝐹𝑒𝑒𝑑𝑏𝑎𝑐𝑘 ← \mathit{Feedback}\leftarrow (failed source, error message, failed version)
+ 27: 
+ end for 
+ 28: 
+ check the final output against the task answer; the result is not shown to the consumer
+ A.4 A Published Artifact 
+ The listing below is the second version of cluster artifact_008 from the DeepSeek-V4-Flash producer run. The first version was compiled from two instances, renaming the last event on November 30 and on December 4, and took the required parameters date and new_name . In the second batch a new instance asked to rename the next Year-End Performance Assessment meeting, which the first version cannot express. The second version adds the optional parameter query , makes the two old parameters optional, and turns the two search modes into an explicit choice, with a ValueError when neither a date nor a query is given. Because both parameters default to None , this guard is reachable. The linked set grew from two instances to three, and the new version replays all three. Blank lines are omitted from the listing; the identifier and version are given in the caption. 
+ Applicability statement of this artifact: “Renames a calendar event to a new name, either the last event on a specified date or the next upcoming event matching a query, depending on which parameters are provided”. 
+ Listing 1: Artifact artifact_008 , version v2. Blank lines are omitted and long lines are wrapped. 
+ ⬇ 
+ import json 
+ def transform ( input_path , output_path , date = None , new_name = None , query = None ): 
+ with open ( input_path , ’ r ’) as f : 
+ data = json . load ( f ) 
+ now = data . get (’ now ’, ’’) 
+ from src . tools . toolkits import all_tools 
+ tools = { t . name : t for t in all_tools } 
+ if date is not None : 
+ result = tools [" calendar . search_events "]( time_min = date + " 00:00:00", time_max = date + " 23:59:59") 
+ events = json . loads ( result ) 
+ if not events : 
+ actions = [] 
+ else : 
+ last_event = max ( events , key = lambda e : e [" event_start "]) 
+ event_id = last_event [" event_id "] 
+ actions = [’ calendar . update_event . func ( event_id =’ + json . dumps ( event_id ) + ’, field =’ + json . dumps (" event_name ") + ’, new_value =’ + json . dumps ( new_name ) + ’)’] 
+ elif query is not None : 
+ events_str = tools [" calendar . search_events "]( query = query , time_min = now ) 
+ events = json . loads ( events_str ) 
+ actions = [] 
+ if events : 
+ events_sorted = sorted ( events , key = lambda e : e . get (" event_start ", "")) 
+ next_event = events_sorted [0] 
+ event_id = next_event . get (" event_id ") 
+ if event_id : 
+ actions . append (’ calendar . update_event . func ( event_id =’ + json . dumps ( str ( event_id )) + ’, field =’ + json . dumps (" event_name ") + ’, new_value =’ + json . dumps ( new_name ) + ’)’) 
+ else : 
+ raise ValueError (" Either date or query must be provided ") 
+ with open ( output_path , ’ w ’) as f : 
+ json . dump ( actions , f ) 
+ The revision illustrates the contract rule of Equation   1 : the required set shrinks from two parameters to none, the new parameter is optional, no old call needs a new argument, and the old calls with a date and a new name replay unchanged. The guard is requested by the compiler prompt and is not checked by regression verification beyond the fact that it does not fire on the linked instances. It is also incomplete: nothing rejects a call without new_name , which would emit an update with a null name. The checked part of the boundary remains the replay; the statement and the guard depend on the compiler and the consumer. 
+ A.5 Multi-Turn Tool-Calling Adapter on τ 2 \tau^{2} -Bench Retail 
+ On τ 2 \tau^{2} -bench retail  ( Barres et al., 2025 ) , the environment runs an interactive multi-turn dialogue of up to 60 steps between the assistant and a customer simulated by DeepSeek-V4-Flash . In our primitive-database setting RetailPrimTools , the seven composite retail write tools ( cancel_pending_order , modify_pending_order_address , modify_pending_order_items , modify_pending_order_payment , modify_user_address , exchange_delivered_order_items , and return_delivered_order_items ) are removed and replaced by low-level JSON database primitives db_get(table, record_id) and db_set(table, record_id, value) alongside existing read and calculator helpers. 
+ • 
+ Experience instances and verification replay: When a learning task succeeds under semantic database evaluation, its first visible customer request, initial database snapshot W i W_{i} , primitive tool-call trace c i c_{i} , and verified final database snapshot W i ∗ W_{i}^{*} are archived as a verified experience instance and clustered purely from visible dialogue and database diffs without reading gold actions. Candidate artifacts define apply(tools, **kwargs) over a sandboxed database bridge inside an isolated subprocess on a temporary database copy before schema validation and atomic commit. Verification in Algorithm   2 replays apply on a fresh copy of W i W_{i} for every linked instance in the cluster and requires exact semantic database match against W i ∗ W_{i}^{*} . 
+ • 
+ Call-time exposure: At test time in LibraryPrimTools , accepted artifacts are callable through apply_artifact(artifact_id, arguments) alongside the 11 primitive tools under a single preset neutral prompt. The consumer may invoke zero, one, or multiple artifacts for compositional execution on multi -write requests, and fall back to db_get or db_set within the same conversation. In \ecinst , instance retrieval triggers only after observing the first visible customer utterance. 
+ Appendix B Implementation, Baseline, and Reproducibility Details 
+ B.1 Benchmark Protocol, Models, and Pricing 
+ Table   6 summarizes both benchmark environments, task splits, consumer tracks, and evaluation metrics. All producer and consumer runs use the DeepInfra inference API inside deterministic local workspaces, running Python 3.11 for WorkBench Revisited and isolated Python 3.12 worker processes for τ 2 \tau^{2} -bench retail. Table   7 lists exact model identifiers, per-million token list rates, and prompt-cache multipliers. On WorkBench Revisited ( Table   11 ), dollar costs sum provider-billed per-call charges across all decision and compilation logs, pricing token-only build and guard summaries at list rates. On τ 2 \tau^{2} -bench retail ( Table   13 ), token counts are summed across all agent, simulated-user, and natural-language judge calls and priced at list rates, reflecting GLM-5.3-Flash’s updated list rate of $0.30/$0.90 per million tokens during the retail evaluation. 
+ Table 6: Summary of benchmarks, task splits, model tracks, and evaluation protocol. 
+ Dimension 
+ WorkBench Revisited   ( Styles et al., 2024 ; Styles and Miller, 2026 ) 
+ τ 2 \tau^{2} -bench retail   ( Barres et al., 2025 ) 
+ Environment 
+ Five CSV domains (analytics, calendar, email, project management, CRM); single-turn Python synthesis 
+ JSON retail database; 11 base tools after replacing seven composite writes with db_get and db_set ; artifact tools vary by condition 
+ Task splits 
+ 207 learn, 69 dev, 276 test, 138 reserve across 69 templates (10 instantiations each) 
+ 62 learn, 12 dev, 40 test across 9 action categories 
+ Test budget 
+ 2 attempts per episode; 3 seeds = = 828 trials/cell 
+ Up to 60 turns with user simulator; 3 seeds = = 120 trials/cell 
+ Same-model track 
+ DeepSeek-V4-Flash (self-transfer) 
+ DeepSeek-V4-Flash (self-transfer) 
+ Cross-model tracks 
+ GLM-5.3 → \to Qwen3-480B, Qwen2.5-72B 
+ GLM-5.3 → \to Qwen2.5-72B 
+ Order builds 
+ 3 task permutations on DeepSeek-V4-Flash and GLM-5.3 libraries 
+ Primary build (single arrival order) 
+ Primary metrics 
+ Exact workspace match SR \mathrm{SR} , LowT \mathrm{LowT} , mean output tokens OutTok \mathrm{OutTok} 
+ Semantic match \dbsr \dbsr , write-covered WC \mathrm{WC} , DB+NL where available, false success claims 
+ Table 7: Exact model identifiers and DeepInfra API pricing in USD per million tokens. § GLM-5.3-Flash was billed at $0.150/$0.500 during WorkBench Revisited runs and at DeepInfra’s updated list rate of $0.300/$0.900 during the later τ 2 \tau^{2} -bench library build. 
+ Role 
+ Model identifier 
+ Input 
+ Output 
+ Cached input 
+ Same-model 
+ deepseek-ai/DeepSeek-V4-Flash-0731 
+ $0.060 
+ $0.180 
+ 0.25 × 0.25\times 
+ Cross producer 
+ zai-org/GLM-5.3-Flash § 
+ $0.150 
+ $0.500 
+ 0.20 × 0.20\times 
+ Cross consumer 
+ Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo 
+ $0.300 
+ $1.000 
+ 0.33 × 0.33\times 
+ Cross consumer 
+ Qwen/Qwen2.5-72B-Instruct 
+ $0.360 
+ $0.400 
+ none 
+ B.2 Additional Metric and Reuse-Event Definitions 
+ On WorkBench Revisited, SR \mathrm{SR} is the percentage of test trials whose output workspace exactly matches the gold workspace within two attempts, and LowT \mathrm{LowT} counts how many of the 69 templates have mean success below one third. SR M \mathrm{SR_{M}} and SR m \mathrm{SR_{m}} denote trial success rates conditioned on matched and mismatched reuse events ( Section   4.3 ). Template coverage is the share of test trials whose template appears among the sources of at least one published executable tool. 
+ B.3 External Baseline Implementation Protocols 
+ To ensure controlled comparison on identical task splits and two-attempt execution budgets, all baselines run through the same workspace harness, 8,192-token completion cap, and bwrap evaluator: 
+ • 
+ Precedent-Text : Retrieves the top five natural-language task descriptions of solved learning tasks without executable code or distilled rules, isolating raw textual task reminders from distilled playbooks. 
+ • 
+ ExpeL and ExpeL-Insights   ( Zhao et al., 2024 ) : Following the official implementation, ExpeL runs one self-play pass with an empty library and a two-attempt Reflexion retry across all 207 learning tasks on each target model, solving 66 tasks on DeepSeek-V4-Flash, 52 on Qwen3-480B, and 25 on Qwen2.5-72B. It then refines rules via AGREE , EDIT , ADD , and REMOVE over fail-to-success pairs and eight-trajectory batches, pruning rules with non-positive votes and keeping at most 20. At test time, ExpeL injects surviving rules alongside top-3 lexically similar self-solved trajectories within a 1,200-token few-shot cap, whereas ExpeL-Insights transfers only the producer’s rules. 
+ • 
+ AWM   ( Wang et al., 2025b ) , ReasoningBank   ( Ouyang et al., 2026 ) , and Trace2Skill   ( Ni et al., 2026 ) : These methods induce structured workflow summaries, contrastive success/failure reasoning items, and analyzer-synthesized skill playbooks respectively over the producer’s 207-task learning run, retrieving the top five entries per test query without raw trajectories. 
+ • 
+ ACE   ( Zhang et al., 2026b ) : Evaluated in frozen build-only mode so that no test episode updates library state. A reflector reads the producer’s learning trajectories in batches of eight, tagging existing playbook bullets as helpful or harmful; a curator appends new bullets on APIs, strategies, and pitfalls while deduplicating. Net-harmful bullets are pruned, leaving 124 bullets for DeepSeek-V4-Flash and 94 for GLM-5.3-Flash, injected in full into the consumer system prompt. 
+ • 
+ LATM   ( Cai et al., 2024 ) , CRAFT   ( Yuan et al., 2024 ) , ASI   ( Wang et al., 2025a ) , and SKILL-DISCO   ( Guo et al., 2026 ) : Each method induces callable Python functions from the same producer trajectories. LATM writes one tool per group of two to four similar tasks, CRAFT abstracts a tool from each solved task and deduplicates the set, ASI writes one skill per verified trajectory, and SKILL-DISCO distills trajectory clusters into specifications before generating code. Every tool is replayed on its source trajectories with the benchmark checker before publication, and failing tools are discarded. All executable methods therefore share a pre-publication replay check; they differ in how many instances the check covers and what remains linked afterward. 
+ To verify whether same-model WorkBench gaps among executable baselines arise from call-time access to verified code instances rather than tool-induction mechanics alone, Table   8 augments all four native executable baselines on DeepSeek-V4-Flash with top-three code instances from either the writeback-free pure store \ecinst or the full-system shared store. Under matched pure instances, all four baselines converge within sampling noise of \ecfull . CRAFT reaches 75.5% only when supplied with the shared store containing replay-verified writebacks, remaining statistically indistinguishable from standalone shared-store code readout at 74.2%. 
+ Table 8: Matched code-instance fairness check on WorkBench Revisited for DeepSeek-V4-Flash over 828 trials per cell. Native follows each baseline’s published protocol from Table   1 ; + Pure \ecinst appends the top-3 retrieved code instances from the writeback-free store, where \ecinst alone scores 70.0%; and + Shared code appends the top-3 entries from the full-system store with replay-verified writebacks, where shared-store code alone scores 74.2%. Δ EC \Delta_{\mathrm{EC}} reports + Pure \ecinst minus \ecfull at 71.6%, with ∗ marking a 95% task-clustered interval excluding zero. 
+ Executable Baseline 
+ Native 
+ + Pure \ecinst 
+ 𝚫 𝐄𝐂 \boldsymbol{\Delta_{\mathrm{EC}}} 
+ + Shared code 
+ CRAFT 
+ 72.1 
+ 72.6 
+ + 1.0 +1.0\phantom{{}^{*}} 
+ 75.5 
+ SKILL-DISCO 
+ 66.3 
+ 74.0 
+ + 2.4 +2.4\phantom{{}^{*}} 
+ 72.5 
+ ASI 
+ 65.3 
+ 70.2 
+ − 1.4 -1.4\phantom{{}^{*}} 
+ 70.5 
+ LATM 
+ 40.7 
+ 69.2 
+ − 2.4 -2.4\phantom{{}^{*}} 
+ 73.0 
+ B.4 Batch Evolution and GLM-5.3 Self-Use 
+ While Table   3 and Figure   6 in the main text report full cluster-level revision pass counts, held-out test-call replay, and per-batch test accuracy across consumers, this section summarizes GLM-5.3 producer self-consumption. Under self-consumption, GLM-5.3 solves 163 of 207 learning episodes across three batches, accepting 29 artifact clusters and 12 revisions across nine clusters while rejecting one candidate cluster and one revision. On the 276 held-out test tasks across three seeds, GLM-5.3 improves from 49.9% zero-shot to 82.2% under \ecart , 82.9% under w/o revision (frozen at v 1 v_{1} ), and 83.1% under \ecfull , invoking an artifact on 83.5% of trials and reducing mean output tokens from 514 to 188 per task. 
+ B.5 Reuse-Event Decomposition 
+ Table   9 lists the observational mix versus within-group decomposition underlying Table   5 and Section   5.3 . The mix term is \ecfull minus the reweighted score ∑ g π g B ​ s g EC \sum_{g}\pi^{\mathrm{B}}_{g}s^{\mathrm{EC}}_{g} ; the within-group term is the reweighted score minus the baseline. On DeepSeek-V4-Flash, trials without an artifact call succeed in 51% of cases under \ecfull versus 36% under ASI, accounting for most of the overall margin. 
+ Table 9: Gap between \ecfull and each executable baseline (points), split into event mix and within-group success. 
+ Consumer 
+ Baseline 
+ Gap 
+ Mix 
+ Within groups 
+ Qwen3-480B 
+ ASI 
+ 5.2 
+ 6.1 
+ − 0.9 -0.9 
+ SKILL-DISCO 
+ 12.6 
+ 13.5 
+ − 0.9 -0.9 
+ LATM 
+ 26.6 
+ 14.3 
+ 12.3 
+ Qwen2.5-72B 
+ ASI 
+ 6.6 
+ 3.9 
+ 2.7 
+ SKILL-DISCO 
+ 12.3 
+ 12.5 
+ − 0.2 -0.2 
+ LATM 
+ 22.2 
+ 12.1 
+ 10.1 
+ B.6 Template Coverage of the Executable Libraries 
+ Table   10 reports how many of the 69 WorkBench templates appear among the source templates of at least one published executable tool and the resulting share of covered test trials. On DeepSeek-V4-Flash, \ecfull covers fewer templates than ASI but outperforms it primarily on trials without an artifact call ( Section   B.5 ). 
+ Table 10: Template coverage of executable libraries on WorkBench Revisited: covered templates out of 69 and percentage of covered test trials. 
+ DeepSeek-V4-Flash 
+ GLM-5.3-Flash libraries 
+ Library 
+ Templates 
+ Trials 
+ Templates 
+ Trials 
+ LATM 
+ 25 
+ 36.2 
+ 45 
+ 65.2 
+ ASI 
+ 51 
+ 73.9 
+ 61 
+ 88.4 
+ SKILL-DISCO 
+ 34 
+ 49.3 
+ 46 
+ 66.7 
+ \ecfull 
+ 43 
+ 62.3 
+ 62 
+ 89.9 
+ B.7 Match Labels for Textual Methods 
+ Textual memories do not store explicit links to their source learning tasks. We assign an AWM workflow or ReasoningBank memory the templates of the learning tasks whose descriptions appear in its query text; a retrieved item counts as matched whenever one of those source templates matches the test template. For ExpeL the label is exact because it retrieves task-indexed trajectories from each consumer’s self-play run, where lexical-overlap retrieval concentrates on only 35, 30, and 16 of the 69 templates across DeepSeek-V4-Flash, Qwen3-480B, and Qwen2.5-72B. Trace2Skill, ExpeL-Insights, and ACE merge trajectories into a single playbook without per-event source links and are omitted from Table   5 . Likewise, CRAFT deduplicates tools without per-tool template provenance and rarely triggers standalone tool calls on DeepSeek-V4-Flash, so it is omitted from Tables   5 , 9 and  10 . 
+ B.8 Lifecycle Cost Breakdown 
+ In Table   11 , Library sums producer learning over 207 tasks (or consumer self-play for ExpeL) together with memory or tool construction and \system revisions, while Use sums consumer inference across all 828 test trials. 
+ Table 11: WorkBench Revisited lifecycle cost in USD. Library sums learning, building, and revision; Use covers all 828 test trials; Total is their sum. For \ecours , Use sums selected-branch consumer spend from the logged \ecfull and \ecinst branches (routing uses zero LLM calls); Library charges the compiled-library build cost because a single \system learning pass produces both the verified instance store and the compiled library (summing the two separate offline build runs without deduplicating shared learning would add $0.097 on DeepSeek-V4-Flash and $0.177 on GLM-5.3, giving un-deduplicated totals of $0.528 / $2.011 / $3.065). 
+ DeepSeek-V4-Flash 
+ GLM-5.3 → \to Qwen3-480B 
+ GLM-5.3 → \to Qwen2.5-72B 
+ Method 
+ Library 
+ Use 
+ Total 
+ Library 
+ Use 
+ Total 
+ Library 
+ Use 
+ Total 
+ Zero-Shot 
+ 0.000 
+ 0.251 
+ 0.251 
+ 0.000 
+ 0.903 
+ 0.903 
+ 0.000 
+ 1.072 
+ 1.072 
+ Precedent-Text 
+ 0.000 
+ 0.289 
+ 0.289 
+ 0.000 
+ 1.652 
+ 1.652 
+ 0.000 
+ 2.521 
+ 2.521 
+ AWM 
+ 0.140 
+ 0.305 
+ 0.445 
+ 0.252 
+ 2.256 
+ 2.507 
+ 0.252 
+ 3.835 
+ 4.087 
+ ReasoningBank 
+ 0.207 
+ 0.312 
+ 0.520 
+ 0.343 
+ 2.340 
+ 2.683 
+ 0.343 
+ 3.920 
+ 4.263 
+ Trace2Skill 
+ 0.264 
+ 0.354 
+ 0.618 
+ 0.415 
+ 1.981 
+ 2.396 
+ 0.415 
+ 3.744 
+ 4.159 
+ ExpeL-Insights 
+ 0.194 
+ 0.244 
+ 0.439 
+ 0.311 
+ 1.882 
+ 2.192 
+ 0.311 
+ 3.218 
+ 3.529 
+ ExpeL 
+ 0.107 
+ 0.248 
+ 0.355 
+ 0.409 
+ 1.448 
+ 1.856 
+ 0.680 
+ 2.416 
+ 3.096 
+ ACE 
+ 0.335 
+ 0.369 
+ 0.704 
+ 0.531 
+ 2.865 
+ 3.396 
+ 0.531 
+ 4.922 
+ 5.453 
+ LATM 
+ 0.144 
+ 0.248 
+ 0.391 
+ 0.280 
+ 1.249 
+ 1.529 
+ 0.280 
+ 2.133 
+ 2.413 
+ CRAFT 
+ 0.142 
+ 0.254 
+ 0.396 
+ 0.273 
+ 1.663 
+ 1.936 
+ 0.273 
+ 2.681 
+ 2.953 
+ ASI 
+ 0.159 
+ 0.175 
+ 0.334 
+ 0.296 
+ 0.999 
+ 1.295 
+ 0.296 
+ 1.858 
+ 2.154 
+ SKILL-DISCO 
+ 0.198 
+ 0.228 
+ 0.427 
+ 0.392 
+ 1.483 
+ 1.875 
+ 0.392 
+ 2.656 
+ 3.048 
+ \ectext 
+ 0.097 
+ 0.224 
+ 0.320 
+ 0.177 
+ 1.333 
+ 1.509 
+ 0.177 
+ 2.633 
+ 2.810 
+ \ecinst 
+ 0.097 
+ 0.227 
+ 0.324 
+ 0.177 
+ 1.106 
+ 1.282 
+ 0.177 
+ 2.052 
+ 2.229 
+ Code, shared (diagnostic) 
+ 0.169 
+ 0.220 
+ 0.390 
+ 0.350 
+ 1.163 
+ 1.514 
+ 0.350 
+ 2.208 
+ 2.559 
+ w/o verif. bundle, no inst. 
+ 0.167 
+ 0.279 
+ 0.446 
+ 0.368 
+ 1.394 
+ 1.762 
+ 0.368 
+ 2.192 
+ 2.560 
+ w/o verif. bundle, w/ inst. 
+ 0.167 
+ 0.245 
+ 0.412 
+ 0.368 
+ 1.788 
+ 2.156 
+ 0.368 
+ 2.886 
+ 3.254 
+ \ecart 
+ 0.169 
+ 0.409 
+ 0.578 
+ 0.350 
+ 2.056 
+ 2.406 
+ 0.350 
+ 2.441 
+ 2.791 
+ w/o inline source 
+ 0.169 
+ 0.204 
+ 0.373 
+ 0.350 
+ 1.363 
+ 1.713 
+ 0.350 
+ 2.519 
+ 2.870 
+ \ecfull 
+ 0.169 
+ 0.301 
+ 0.471 
+ 0.350 
+ 1.775 
+ 2.126 
+ 0.350 
+ 2.920 
+ 3.271 
+ \ecours 
+ 0.169 
+ 0.262 
+ 0.431 
+ 0.350 
+ 1.484 
+ 1.834 
+ 0.350 
+ 2.538 
+ 2.888 
+ B.9 Arrival-Order Build Ledger 
+ Table   12 details the six independent WorkBench learning-stream builds across three arrival orders per producer. 
+ Table 12: WorkBench Revisited build-order sensitivity across three independent learning-stream permutations per producer. Clust., Rev., and Rej. count published clusters, accepted revisions, and rejected publications. Δ ord0 \Delta_{\mathrm{ord0}} is success minus the primary build (pp); ∗ marks a 95% task-paired interval excluding zero. 
+ Build 
+ Clust. 
+ Rev. 
+ Rej. 
+ SR (%) 
+ 𝚫 𝐨𝐫𝐝𝟎 \boldsymbol{\Delta_{\mathrm{ord0}}} 
+ WorkBench Revisited: DeepSeek-V4-Flash (Zero-Shot 35.7%, 828 trials) 
+ Order 0 (main) 
+ 22 
+ 8 
+ 20 
+ 71.6 
+ – 
+ Order 1 
+ 23 
+ 4 
+ 11 
+ 68.2 
+ − 3.4 -3.4\phantom{{}^{*}} 
+ Order 2 
+ 20 
+ 7 
+ 12 
+ 65.5 
+ − 6.2 ∗ -6.2^{*} 
+ WorkBench Revisited: GLM-5.3 → \to Qwen2.5-72B (Zero-Shot 9.1%, 828 trials) 
+ Order 0 (main) 
+ 29 
+ 12 
+ 2 
+ 78.3 
+ – 
+ Order 1 
+ 25 
+ 7 
+ 7 
+ 72.5 
+ − 5.8 ∗ -5.8^{*} 
+ Order 2 
+ 26 
+ 14 
+ 4 
+ 72.8 
+ − 5.4 ∗ -5.4^{*} 
+ B.10 τ 2 \tau^{2} -Bench Retail Protocol and Supplementary Breakdowns 
+ Task categories and evaluation 
+ The 114 retail tasks of τ 2 \tau^{2} -bench  ( Barres et al., 2025 ) are stratified into 62 learning, 12 development, and 40 held-out test tasks spanning seven single-write categories ( exchange , return , modify_items , cancel , address , payment , and user_address ), read_only queries, and composite multi dialogues. Among the 40 test tasks, 20 fall into the four canonical single-write categories forming the 60-trial WC \mathrm{WC} subset, 4 are read_only , 12 are composite multi , and 4 belong to rare uncovered single-write categories. 
+ Primary metric \dbsr verifies semantic JSON equivalence against the gold post-task database state with set equality on item-ID lists, $0.011 numerical tolerance, and sequential replay for bundled edits. Across all 1,440 evaluation trials (1,320 consumer trials across eleven arms plus 120 GLM-5.3 reference trials), natural-language assertion judging completed with zero judge errors. \dbsr coincided with strict DB+NL on every unguarded DeepSeek-V4-Flash arm and on GLM-5.3 Zero-Shot; one DeepSeek-V4-Flash \system trial (task 68, seed 3) and seven Qwen2.5-72B trials (five across unguarded arms and two on \system ) passed database verification without satisfying all natural-language assertions. Because upstream multi test task 64 raises an exception during gold-action replay, Table   13 reports both the full 40-task split and the 39-task sensitivity subset excluding task 64. 
+ Library construction and invocation diagnostics 
+ On the 62-task learning split, DeepSeek-V4-Flash archived 41 verified visible-dialogue instances at $0.21 in API spend, accepting exchange v 3 v_{3} , return v 1 v_{1} , and cancel v 1 v_{1} while rejecting four defective candidates across exchange and modify_items . GLM-5.3-Flash archived 46 verified instances at $0.36 in API spend, accepting exchange v 1 v_{1} , return v 1 v_{1} , and modify_items v 2 v_{2} after rejecting an initial variant-mapping bug in modify_items v 1 v_{1} and an inverted gift-card refund sign in cancel v 1 v_{1} . Table   13 reports extended metrics, 95% intervals, and per-trial costs, Table   14 summarizes compiled-tool invocation diagnostics, and Table   15 breaks down passes across all test categories. 
+ Table 13 : Extended τ 2 \tau^{2} -bench retail results across 40 tasks and three seeds ( N = 120 N=120 deduplicated graded trials per arm, zero NL judge errors). Δ \Delta and its 95% paired task-bootstrap interval (10,000 resamples, seed 42) are measured against consumer 11-tool Zero-Shot; ∗ marks intervals excluding zero. Excl. 64 reports \dbsr on the 39 tasks ( N = 117 N=117 ) excluding upstream-exception task 64. $/tr. reports mean deduplicated evaluation cost per trial excluding library construction ($0.21 for DeepSeek-V4-Flash; $0.36 for GLM-5.3). Stock 16-tool Zero-Shot is shown as an upper-bound reference and excluded from bold highlighting. 
+ Condition 
+ DB-SR ↑ \uparrow 
+ DB+NL ↑ \uparrow 
+ WC ↑ \uparrow 
+ 𝚫 \boldsymbol{\Delta} [95% CI] 
+ Excl. 64 ↑ \uparrow 
+ False cl. ↓ \downarrow 
+ $/tr. ↓ \downarrow 
+ DeepSeek-V4-Flash (DeepSeek-V4-Flash library, 120 trials per arm) 
+ Zero-Shot (Stock 16) 
+ 90.8 
+ 90.8 
+ 85.0 
+ + 35.0 ∗ +35.0^{*} [ + 20.8 , + 49.2 ] [+20.8,+49.2] 
+ 91.5 
+ 8 
+ .0021 
+ Zero-Shot (11 prim.) 
+ 55.8 
+ 55.8 
+ 60.0 
+ – 
+ 55.6 
+ 45 
+ .0021 
+ \ecinst (Turn-1) 
+ 62.5 
+ 62.5 
+ 68.3 
+ + 6.7 +6.7\phantom{{}^{*}} [ − 3.3 , + 16.7 ] [-3.3,+16.7] 
+ 63.2 
+ 39 
+ .0023 
+ \ecart 
+ 70.8 
+ 70.8 
+ 73.3 
+ + 15.0 ∗ +15.0^{*} [ + 2.5 , + 27.5 ] [+2.5,+27.5] 
+ 71.8 
+ 30 
+ .0022 
+ \ecfull 
+ 68.3 
+ 68.3 
+ 73.3 
+ + 12.5 ∗ +12.5^{*} [ + 0.8 , + 24.2 ] [+0.8,+24.2] 
+ 70.1 
+ 32 
+ .0024 
+ \ecours (ours) 
+ 78.3 
+ 77.5 
+ 73.3 
+ + 22.5 ∗ \mathbf{+22.5^{*}} [ + 9.2 , + 35.8 ] [+9.2,+35.8] 
+ 79.5 
+ 20 
+ .0024 
+ GLM-5.3 → \to Qwen2.5-72B (GLM-5.3 library, 120 trials per arm) 
+ GLM-5.3 Zero-Shot (11 ref.) 
+ 69.2 
+ 69.2 
+ 66.7 
+ – 
+ 70.1 
+ 27 
+ .0035 
+ Zero-Shot (11 prim.) 
+ 26.7 
+ 25.0 
+ 36.7 
+ – 
+ 27.4 
+ 64 
+ .0351 
+ \ecinst (Turn-1) 
+ 35.0 
+ 34.2 
+ 40.0 
+ + 8.3 ∗ +8.3^{*} [ + 0.8 , + 15.8 ] [+0.8,+15.8] 
+ 35.9 
+ 64 
+ .0339 
+ \ecart 
+ 23.3 
+ 22.5 
+ 33.3 
+ − 3.3 -3.3\phantom{{}^{*}} [ − 9.2 , + 2.5 ] [-9.2,+2.5] 
+ 23.9 
+ 73 
+ .0421 
+ \ecfull 
+ 25.8 
+ 25.0 
+ 36.7 
+ − 0.8 -0.8\phantom{{}^{*}} [ − 10.8 , + 8.3 ] [-10.8,+8.3] 
+ 26.5 
+ 75 
+ .0445 
+ \ecours (ours) 
+ 34.2 
+ 32.5 
+ 46.7 
+ + 7.5 +7.5\phantom{{}^{*}} [ − 2.5 , + 17.5 ] [-2.5,+17.5] 
+ 34.2 
+ 65 
+ .0410 
+ Table 14: Compiled-tool invocation diagnostics on τ 2 \tau^{2} -bench retail across 120 test trials per arm. Reused counts trials with at least one artifact call, Reuse DB-OK counts reused trials passing semantic database verification, and Clean calls reports error-free invocations over total calls (including 3 guard-blocked calls on DeepSeek-V4-Flash self-transfer and 19 on GLM-5.3 → \to Qwen2.5-72B for \system ). 
+ Track 
+ Condition 
+ Reused 
+ Reuse DB-OK 
+ Clean calls 
+ DeepSeek-V4-Flash self 
+ \ecart 
+ 62 / 120 
+ 44 / 62 
+ 83 / 83 
+ \ecfull 
+ 61 / 120 
+ 42 / 61 
+ 81 / 81 
+ \ecours 
+ 58 / 120 
+ 48 / 58 
+ 73 / 76 
+ GLM-5.3 → \to 72B 
+ \ecart 
+ 81 / 120 
+ 22 / 81 
+ 55 / 187 
+ \ecfull 
+ 85 / 120 
+ 23 / 85 
+ 94 / 116 
+ \ecours 
+ 76 / 120 
+ 32 / 76 
+ 82 / 111 
+ Table 15 : Per-category database-semantic passes on τ 2 \tau^{2} -bench retail over 120 trials per arm (40 tasks × \times 3 seeds). Write-covered tasks (60 trials) span exch. (24), ret. (15), mod. (15), and canc. (6); uncovered single-write categories ( addr.  3, pay.  3, u_addr.  6) total 12 trials. On GLM-5.3 → \to Qwen2.5-72B, \system raises modify_items from 0/15 ( \ecfull / \ecart ) to 7/15 ( + 46.7 ∗ +46.7^{*} unadjusted 95% CI) and the 17-task modify_items + multi subset (51 trials) from 1/51 ( \ecfull ) to 12/51 ( + 21.6 ∗ +21.6^{*} [ + 3.9 , + 41.2 +3.9,+41.2 ]), tying \ecinst (12/51). 
+ Condition 
+ exch. 
+ ret. 
+ mod. 
+ canc. 
+ read 
+ multi 
+ uncov. 
+ Total 
+ Trials per category 
+ 24 
+ 15 
+ 15 
+ 6 
+ 12 
+ 36 
+ 12 
+ 120 
+ DeepSeek-V4-Flash (DeepSeek-V4-Flash library: exch. , ret. , canc. published) 
+ Zero-Shot (Stock 16) 
+ 20 
+ 14 
+ 14 
+ 3 
+ 12 
+ 34 
+ 12 
+ 109 
+ Zero-Shot (11 prim.) 
+ 15 
+ 15 
+ 4 
+ 2 
+ 12 
+ 11 
+ 8 
+ 67 
+ \ecinst 
+ 17 
+ 15 
+ 7 
+ 2 
+ 12 
+ 13 
+ 9 
+ 75 
+ \ecart 
+ 18 
+ 14 
+ 10 
+ 2 
+ 12 
+ 21 
+ 8 
+ 85 
+ \ecfull 
+ 18 
+ 14 
+ 10 
+ 2 
+ 12 
+ 17 
+ 9 
+ 82 
+ \ecours 
+ 18 
+ 15 
+ 8 
+ 3 
+ 12 
+ 29 
+ 9 
+ 94 
+ GLM-5.3 → \to Qwen2.5-72B (GLM-5.3 library: exch. , ret. , mod. published) 
+ GLM-5.3 Zero-Shot (11) 
+ 15 
+ 13 
+ 12 
+ 0 
+ 11 
+ 25 
+ 7 
+ 83 
+ Zero-Shot (11 prim.) 
+ 10 
+ 11 
+ 1 
+ 0 
+ 5 
+ 2 
+ 3 
+ 32 
+ \ecinst 
+ 10 
+ 11 
+ 2 
+ 1 
+ 5 
+ 10 
+ 3 
+ 42 
+ \ecart 
+ 8 
+ 12 
+ 0 
+ 0 
+ 4 
+ 0 
+ 4 
+ 28 
+ \ecfull 
+ 12 
+ 10 
+ 0 
+ 0 
+ 5 
+ 1 
+ 3 
+ 31 
+ \ecours 
+ 12 
+ 9 
+ 7 
+ 0 
+ 4 
+ 5 
+ 4 
+ 41 
+ B.11 Exploratory Thresholded Routing Diagnostic 
+ Table   16 compares nearest-neighbor evidence-membership routing in \system against an exploratory thresholded routing variant ( Jaccard < 0.35 \mathrm{Jaccard}<0.35 ) on WorkBench Revisited under GLM-5.3 → \to Qwen2.5-72B. 
+ Table 16 : Nearest-neighbor routing in \system exceeds a thresholded routing variant on WorkBench Revisited under GLM-5.3 → \to Qwen2.5-72B (828 trials across 276 tasks and 3 seeds; Hard-47 covers 141 trials across 47 mismatched tasks). The exploratory thresholded variant routes queries with lexical Jaccard overlap < 0.35 <0.35 , chosen from offline diagnostics, to \ecinst and otherwise augments \ecfull with argument-binding and cross-cluster contrast examples. Δ \Delta reports the thresholded variant minus each row with 95% task-paired cluster bootstrap CIs (10,000 resamples); ∗ marks intervals excluding zero. 
+ Arm 
+ SR (%) 
+ Pass / 828 
+ 𝚫 \boldsymbol{\Delta} [95% CI] 
+ Hard-47 (%) 
+ OutTok ↓ \downarrow 
+ Use ($) ↓ \downarrow 
+ \ecart 
+ 72.95 
+ 604/828 
+ + 7.00 ∗ ​ [ + 3.02 , + 10.99 ] +7.00^{*}\;[+3.02,+10.99] 
+ 13.48 (19/141) 
+ 131.9 
+ 2.441 
+ w/o inline source 
+ 76.57 
+ 634/828 
+ + 3.38 ​ [ − 0.48 , + 7.25 ] +3.38\phantom{{}^{*}}\;[-0.48,+7.25] 
+ 32.62 (46/141) 
+ 230.3 
+ 2.519 
+ \ecinst 
+ 78.14 
+ 647/828 
+ + 1.81 ​ [ − 2.78 , + 6.28 ] +1.81\phantom{{}^{*}}\;[-2.78,+6.28] 
+ 50.35 (71/141) 
+ 421.6 
+ 2.052 
+ \ecfull 
+ 78.26 
+ 648/828 
+ + 1.69 ​ [ − 1.81 , + 5.31 ] +1.69\phantom{{}^{*}}\;[-1.81,+5.31] 
+ 5.67 (8/141) 
+ 116.0 
+ 2.920 
+ Thresholded ( Jaccard < 0.35 \mathrm{Jaccard}<0.35 ) 
+ 79.95 
+ 662/828 
+ – 
+ 31.91 (45/141) 
+ 189.7 
+ 2.499 
+ \ecours (routed) 
+ 81.28 
+ 673/828 
+ − 1.33 -1.33\phantom{{}^{*}} 
+ – 
+ 230.4 
+ 2.538 
+ Experimental support, please
+ view the build logs 
+ for errors. Generated by
+ L
+ A 
+ T
+ E 
+ xml 
+ .
+ Instructions for reporting errors 
+ We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+ support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+ methods listed below: 
+ Click the "Report Issue" ( 
+ ) button, located in the page header. 
+ Tip: You can select the relevant text first, to include it in your report. 
+ Our team has already identified the following issues . We appreciate your time reviewing and reporting rendering errors we
+ may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+ should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+ all. 
+ Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion , and welcome developer contributions . 
+ We gratefully acknowledge support from our major funders ,
+ member institutions , ,
+ and all contributors.
+ About · 
+ Help · 
+ Contact · 
+ Subscribe · 
+ Copyright · 
+ Privacy · 
+ Accessibility · 
+ Operational Status (opens in new tab)

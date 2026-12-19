@@ -1,0 +1,283 @@
+=== §1 摘要/贡献 (190-280) ===
+stores it in a reusable form, retrieves it when relevant, and revises it when
+later use exposes mistakes. We present Ouroboros, a framework that stores
+tools, skills, and memories in one persistent pool and lets three agents
+manage it: a Worker executes tasks, a Judge assesses execution traces and the
+contribution of each delivered asset, and a Manager writes, revises, and
+retires assets without modifying the ones the agent started with. We
+further build a theoretical framework that estimates the benefit of further
+evolution, bounds the harm of each asset, and characterizes the
+compression of stored knowledge that best balances coverage against
+redundancy. On five public benchmarks, evolution yields significant paired
+gains in every case, including AppWorld Test (86.1% to 90.7%) and
+ScienceWorld (83.9% to 95.3%). When the Manager amends, consolidates, and
+retires assets, the AppWorld pool stays at about one fifth the size of a pool
+that only grows, while reaching higher task and scenario completion. Asset
+records further show that evolved assets are reused across tasks, that the
+best compression level depends on the retrieval method, and that the gain
+from further evolution diminishes.
+Keywords:
+LLM agents, recursive self-improvement, agent memory, tools and skills
+1
+Introduction
+Large language model (LLM) agents are increasingly used in task streams rather
+than isolated prompts. Across these tasks, an agent repeatedly encounters the
+same tool interfaces, planning patterns, and failure modes. Experience from an
+earlier task could therefore improve a later one. The difficulty is that
+experience is not useful merely because it is stored: it must be represented
+at a usable level of abstraction, found when it is relevant, and corrected
+when later use reveals that it is incomplete or misleading.
+Work on recursive self-improvement (RSI) explores this problem from several
+directions. Memory-based agents store reflections or episodic experience; tool-
+and skill-oriented agents acquire reusable procedures or executable
+capabilities; and other systems change agent code, models, or learning
+procedures. These directions establish important pieces of RSI, but
+they leave a practical gap between acquiring an experience and managing it over
+time. In particular, tools, skills, and memories are usually studied in
+separate pathways, while persistent state is often treated as something to
+append or retrieve. There is less agreement on how an agent should decide what
+to preserve, what to revise or retire, and when another update is no longer
+worth its cost. The evidence supporting those decisions is also rarely
+traceable from a task outcome back to the particular tool, skill, or memory
+that the agent used.
+We propose Ouroboros, a framework in which an agent improves across a task
+stream by maintaining persistent external state, while model parameters stay
+fixed. Ouroboros stores tools, skills, and memories as three forms of
+assets
+in one pool. An asset is written from experience, delivered to
+later tasks, revised, and eventually retired. Revision takes three forms: an
+asset is amended when its use exposes a problem, consolidated with similar
+assets, or narrowed to a smaller scope. Three agents
+divide the work: the Worker solves tasks, the Judge records evidence on task
+outcomes and on the contribution of each delivered asset, and the Manager is
+the only agent that updates the pool. Every change to the pool is recorded
+together with its supporting evidence, so the course of evolution can be
+inspected.
+On five public benchmarks, Ouroboros with evolution improves over the same
+system without evolution in every case (paired
+p
+<
+.05
+p<.05
+), including AppWorld
+Test (86.1% to 90.7%) and ScienceWorld (83.9% to 95.3%), and exceeds the
+experience methods ACE
+(
+Zhang et al., 2026b
+)
+and Dynamic
+Cheatsheet
+(
+Suzgun et al., 2026
+)
+on ScienceWorld.
+Our contributions are as follows:
+1.
+Ouroboros, a framework that manages tools, skills, and memories as one
+versioned pool, with separate agents for task execution, assessment, and
+pool updates, and with the evidence for every update recorded.
+2.
+A theoretical framework that estimates the remaining gain from further
+evolution, the harm of each asset, and how far the pool should be compressed.
+3.
+Empirical tests of the theory: the gain from further experience fades
+while unseen demand remains, and the best compression level depends on
+retrieval.
+4.
+Evidence that maintaining the pool matters as much as growing it: a
+maintained pool is smaller and less redundant than one that only grows, yet
+completes more tasks.
+2
+Related Work
+Persistent memory and experiential agents.
+
+=== §角色分工 (405-510) ===
+3
+Ouroboros: From Task Traces to Reusable Assets
+3.1
+Architecture and Asset Lifecycle
+Figure 1:
+Asset lifecycle. The Worker runs a think–act–observe loop for
+each subtask with the delivered assets. The Judge returns a verdict to the
+Worker and a contribution label for each delivered asset to the Manager.
+The Manager, the only writer of the pool, (a) keeps, narrows, or retires
+assets by their label records, (b) promotes proven memories into skills
+and compresses long skills, and (c) amends any asset, editing evolved
+assets in place and base assets through an evolved copy.
+Assets.
+Figure 1
+shows the asset pool
+L
+n
+L_{n}
+after task
+n
+n
+, which
+holds three asset forms. A tool is an
+executable Python function with an interface description; a skill is a
+natural-language procedure for a class of tasks, together with the tools it
+relies on; and a memory is a short lesson of strategic, procedural, or
+tool-usage type. Every asset records its provenance, either base (provided
+before evolution) or evolved (written or revised by the Manager), together
+with its version, source task, delivery count, and the numbers of useful and
+harmful labels it has received. These records drive the cross-task governance
+described below and support the asset-level analyses in
+Section 4.4
+.
+Task loop.
+At task
+x
+n
+x_{n}
+, the Manager applies a retrieval policy
+r
+r
+to deliver
+A
+n
+=
+r
+⁡
+(
+L
+n
+−
+1
+,
+x
+n
+)
+A_{n}=r(L_{n-1},x_{n})
+under a delivery budget
+|
+A
+n
+|
+≤
+k
+|A_{n}|\leq k
+:
+semantic and keyword recall propose candidates, and a language-model
+curation step selects the delivered set. The Worker plans the task as layers
+of subtasks and can request a subtask-specific delivery under the same budget.
+For each subtask, the Judge returns two outputs. A worker-facing verdict,
+produced without ground truth, guides the next planning layer; a
+contribution label in
+{
+useful
+,
+harmful
+,
+neutral
+}
+\{\text{useful},\text{harmful},\text{neutral}\}
+for each
+delivered asset, with supporting trace evidence, is returned only to the Manager. The role-level
+procedures are given in
+Appendix
+B
+.
+Writing and amendment.
+After each task, the Manager distills lessons into memories, successful
+trajectories into skills, and reusable code into tools. New candidates are
+deduplicated against the pool, and tools must pass sandbox tests before
+registration. Amendments are structured edits to an asset’s description or
+code. A base asset is never edited: the change is applied to an evolved copy,
+and if validation fails, the prior version remains active. The Manager is the
+sole writer of persistent state; the Worker and Judge never modify the pool.
+Cross-task governance.
+Every fixed number of tasks, the Manager reviews accumulated contribution-label
+counts.
+Memories that are repeatedly useful and rarely harmful are promoted into a
+matching skill; assets with a useful record but recent harm have their scope
+narrowed; harm-dominant assets are retired; and pairs whose similarity
+reaches the consolidation threshold
+τ
+\tau
+are merged into one asset.
+Default thresholds and intervals are listed in
+Appendix
+
+=== §贡献标签与范围收窄 (1155-1235) ===
+bounds this term and gives a confidence
+bound for estimating
+h
+a
+h_{a}
+from Judge labels under adaptive retrieval.
+Contribution labels and scope narrowing.
+The Judge assigns each delivered memory a contribution label. For window
+t
+t
+, let
+N
+t
+u
+N^{\mathrm{u}}_{t}
+,
+N
+t
+h
+N^{\mathrm{h}}_{t}
+, and
+N
+t
+z
+N^{\mathrm{z}}_{t}
+be the
+counts of useful, harmful, and neutral labels and
+N
+t
+N_{t}
+their sum. We track
+the non-useful-label rate
+1
+−
+u
+t
+J
+1-u_{t}^{J}
+, where
+u
+t
+J
+=
+N
+t
+u
+/
+N
+t
+u_{t}^{J}=N^{\mathrm{u}}_{t}/N_{t}
+.
+Because every harmful label is non-useful, it upper-bounds the harmful-label
+rate
+h
+t
+J
+=
+N
+t
+h
+/
+N
+t
+h_{t}^{J}=N^{\mathrm{h}}_{t}/N_{t}
+. When evidence localizes harm to a task
+region
+B
+B
+, the Manager can narrow the asset’s scope or amend it, while
+retaining its use elsewhere;
+Appendix
+D
+compares this
+with global retirement.
+Lifecycle operations and loss terms.
+The lifecycle operations in
+Section 3.1
+act on these
+terms. In
+Equation 1
+, distillation reduces

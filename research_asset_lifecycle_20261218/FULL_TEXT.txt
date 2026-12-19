@@ -1,0 +1,6316 @@
+When to Write, Revise, and Retire:Asset Lifecycle Management for LLM Agents
+Skip to main content
+Report GitHub Issue
+×
+Title:
+Content selection saved. Describe the issue below:
+Description:
+Submit without GitHub
+Submit in GitHub
+Why HTML?
+Report Issue
+Back to Abstract
+Download PDF
+Contents
+Reading mode
+Colour theme
+Abstract
+1
+Introduction
+2
+Related Work
+Persistent memory and experiential agents.
+Tool and skill acquisition.
+Recursive self-improvement and evaluation.
+3
+Ouroboros: From Task Traces to Reusable Assets
+3.1
+Architecture and Asset Lifecycle
+Assets.
+Task loop.
+Writing and amendment.
+Cross-task governance.
+3.2
+Theoretical Analysis
+Loss decomposition.
+Marginal coverage and the evolution boundary.
+Compression: representation versus crowding.
+Harmful delivery.
+Contribution labels and scope narrowing.
+Lifecycle operations and loss terms.
+4
+Experiments
+4.1
+Experimental Setup
+4.2
+Effectiveness of Persistent Evolution
+External experience-method baselines.
+Gains along the task stream.
+4.3
+Contribution of Each Asset Form
+4.4
+Cross-Task Asset Reuse
+4.5
+Asset Contribution During Evolution
+4.6
+Repairing Harmful Assets and Governance
+4.7
+Compression and Retrieval
+4.8
+Marginal Coverage and the Evolution Boundary
+Snapshots along the stream.
+5
+Conclusion
+References
+A
+Case Studies of Learned Assets
+A.1
+Friend Synchronization: Learning Who Counts as a Friend
+Where the experience came from.
+Why the later execution was correct.
+A.2
+API Repair: Correcting an Error in Stored Guidance
+Outcome and what was retained.
+A.3
+Examples of Each Asset Form
+B
+Three-Agent Protocol
+Worker.
+Judge.
+Manager.
+Default settings.
+C
+Notation
+D
+Theory Proofs
+Additive loss accounting.
+Unseen loss and marginal coverage.
+Evolution boundary.
+The compression optimum.
+Exposure-weighted interference.
+Contribution-label rates.
+Harmful-rate estimation with adaptive retrieval.
+Concentration and scope identities.
+Scope narrowing.
+Effect of scope narrowing on harmful rates.
+E
+Fixed-Input Harmful-Path Replays
+F
+Contribution-Label Aggregation
+G
+Benchmarks
+AppWorld.
+SkillsBench.
+SkillFlow.
+PAST-Bench.
+ScienceWorld.
+H
+Experimental Protocol
+H.1
+Task Collections and Comparison Runs
+SkillsBench.
+SkillFlow.
+PAST-Bench.
+ScienceWorld.
+AppWorld.
+H.2
+Per-Run Results of the Main Comparison
+H.3
+External Experience-Method Baselines
+H.4
+Compression and Retrieval Comparison
+Memory pools.
+Shared evaluation controls.
+Task-wide exposure budget.
+Retrieval configurations.
+Consolidation of the ungoverned pool.
+H.5
+Snapshot Evaluation of the Evolution Boundary
+ScienceWorld.
+AppWorld.
+PAST-Bench.
+I
+Trace-Derived Role Benchmark
+I.1
+Cases and Labels
+I.2
+Scoring and Coverage
+I.3
+Results
+J
+Asset Reuse, Maintenance, and Cost
+Reuse breadth and maintenance.
+Pool composition.
+J.1
+External Baseline Performance and Cost
+Paired comparisons.
+Computational cost.
+License: CC BY 4.0
+arXiv:2612.08291v2 [cs.AI] 14 Dec 2026
+When to Write, Revise, and Retire:
+Asset Lifecycle Management for LLM Agents
+Yang Zhou
+Affiliation:
+Department of Computer Science, Rutgers University, Piscataway, New Jersey, USA
+Correspondence to:
+eta.yang@rutgers.edu
+Chao Feng
+Affiliation:
+Trust and Safety, ByteDance, San Jose, California, USA
+Can Jin
+Affiliation:
+Department of Computer Science, Rutgers University, Piscataway, New Jersey, USA
+Zihan Dong
+Affiliation:
+Department of Computer Science, Rutgers University, Piscataway, New Jersey, USA
+Shiyu Zhao
+Affiliation:
+Department of Computer Science, Rutgers University, Piscataway, New Jersey, USA
+Yuhan Xia
+Affiliation:
+Trust and Safety, ByteDance, San Jose, California, USA
+Joy Guo
+Affiliation:
+Trust and Safety, ByteDance, San Jose, California, USA
+Jing Zhu
+Affiliation:
+Trust and Safety, ByteDance, San Jose, California, USA
+Dimitris N. Metaxas
+Affiliation:
+Department of Computer Science, Rutgers University, Piscataway, New Jersey, USA
+Correspondence to:
+dnm@cs.rutgers.edu
+Shaoyang Li
+Affiliation:
+Trust and Safety, ByteDance, San Jose, California, USA
+Correspondence to:
+lishaoyang.10@bytedance.com
+Abstract
+Experience from a completed task can support later tasks only if an agent
+stores it in a reusable form, retrieves it when relevant, and revises it when
+later use exposes mistakes. We present Ouroboros, a framework that stores
+tools, skills, and memories in one persistent pool and lets three agents
+manage it: a Worker executes tasks, a Judge assesses execution traces and the
+contribution of each delivered asset, and a Manager writes, revises, and
+retires assets without modifying the ones the agent started with. We
+further build a theoretical framework that estimates the benefit of further
+evolution, bounds the harm of each asset, and characterizes the
+compression of stored knowledge that best balances coverage against
+redundancy. On five public benchmarks, evolution yields significant paired
+gains in every case, including AppWorld Test (86.1% to 90.7%) and
+ScienceWorld (83.9% to 95.3%). When the Manager amends, consolidates, and
+retires assets, the AppWorld pool stays at about one fifth the size of a pool
+that only grows, while reaching higher task and scenario completion. Asset
+records further show that evolved assets are reused across tasks, that the
+best compression level depends on the retrieval method, and that the gain
+from further evolution diminishes.
+Keywords:
+LLM agents, recursive self-improvement, agent memory, tools and skills
+1
+Introduction
+Large language model (LLM) agents are increasingly used in task streams rather
+than isolated prompts. Across these tasks, an agent repeatedly encounters the
+same tool interfaces, planning patterns, and failure modes. Experience from an
+earlier task could therefore improve a later one. The difficulty is that
+experience is not useful merely because it is stored: it must be represented
+at a usable level of abstraction, found when it is relevant, and corrected
+when later use reveals that it is incomplete or misleading.
+Work on recursive self-improvement (RSI) explores this problem from several
+directions. Memory-based agents store reflections or episodic experience; tool-
+and skill-oriented agents acquire reusable procedures or executable
+capabilities; and other systems change agent code, models, or learning
+procedures. These directions establish important pieces of RSI, but
+they leave a practical gap between acquiring an experience and managing it over
+time. In particular, tools, skills, and memories are usually studied in
+separate pathways, while persistent state is often treated as something to
+append or retrieve. There is less agreement on how an agent should decide what
+to preserve, what to revise or retire, and when another update is no longer
+worth its cost. The evidence supporting those decisions is also rarely
+traceable from a task outcome back to the particular tool, skill, or memory
+that the agent used.
+We propose Ouroboros, a framework in which an agent improves across a task
+stream by maintaining persistent external state, while model parameters stay
+fixed. Ouroboros stores tools, skills, and memories as three forms of
+assets
+in one pool. An asset is written from experience, delivered to
+later tasks, revised, and eventually retired. Revision takes three forms: an
+asset is amended when its use exposes a problem, consolidated with similar
+assets, or narrowed to a smaller scope. Three agents
+divide the work: the Worker solves tasks, the Judge records evidence on task
+outcomes and on the contribution of each delivered asset, and the Manager is
+the only agent that updates the pool. Every change to the pool is recorded
+together with its supporting evidence, so the course of evolution can be
+inspected.
+On five public benchmarks, Ouroboros with evolution improves over the same
+system without evolution in every case (paired
+p
+<
+.05
+p<.05
+), including AppWorld
+Test (86.1% to 90.7%) and ScienceWorld (83.9% to 95.3%), and exceeds the
+experience methods ACE
+(
+Zhang et al., 2026b
+)
+and Dynamic
+Cheatsheet
+(
+Suzgun et al., 2026
+)
+on ScienceWorld.
+Our contributions are as follows:
+1.
+Ouroboros, a framework that manages tools, skills, and memories as one
+versioned pool, with separate agents for task execution, assessment, and
+pool updates, and with the evidence for every update recorded.
+2.
+A theoretical framework that estimates the remaining gain from further
+evolution, the harm of each asset, and how far the pool should be compressed.
+3.
+Empirical tests of the theory: the gain from further experience fades
+while unseen demand remains, and the best compression level depends on
+retrieval.
+4.
+Evidence that maintaining the pool matters as much as growing it: a
+maintained pool is smaller and less redundant than one that only grows, yet
+completes more tasks.
+2
+Related Work
+Persistent memory and experiential agents.
+One line of work stores reflections, insights, or episodic experience for
+later tasks. Reflexion uses language feedback as verbal
+reinforcement
+(
+Shinn et al., 2023
+)
+; MemGPT manages memory as a context
+hierarchy
+(
+Packer et al., 2023
+)
+; ExpeL, Agent Workflow Memory, and
+ReasoningBank distill insights, workflows, or reasoning strategies from past
+trajectories
+(
+Zhao et al., 2024
+;
+Wang et al., 2025
+;
+Ouyang et al., 2026
+)
+; and
+A-Mem, Dynamic Cheatsheet, and ACE organize or incrementally revise a
+persistent memory or context
+(
+Xu et al., 2025
+;
+Suzgun et al., 2026
+;
+Zhang et al., 2026b
+)
+.
+These systems establish the value of retained experience, but each centers
+on a single store. They do not provide a common lifecycle across executable
+tools, procedural skills, and declarative memories, including versioning,
+scope narrowing, and retirement.
+Tool and skill acquisition.
+Toolformer learns when to call external tools
+(
+Schick et al., 2023
+)
+;
+LATM and CREATOR let language models create reusable
+tools
+(
+Cai et al., 2024
+;
+Qian et al., 2023
+)
+; Voyager builds a growing skill
+library
+(
+Wang et al., 2023
+)
+; and Evo-Harness compiles execution context
+into reusable harness skills
+(
+Wei et al., 2026
+)
+. SkillsBench and
+SkillFlow evaluate whether such skills transfer across
+tasks
+(
+Li et al., 2026
+;
+Zhang et al., 2026c
+)
+. These approaches clarify
+how capabilities are generated and selected, but treat tool, skill, and memory
+construction as separate problems and leave implicit the costs of failed
+retrieval, harmful assets, and redundant assets that displace useful ones.
+Ouroboros places the three asset forms under one lifecycle and records the
+evidence for each update.
+Recursive self-improvement and evaluation.
+Other RSI systems modify the agent’s code or the procedure that produces later
+agents: the Darwin Gödel Machine and ADAS search over agent
+designs
+(
+Zhang et al., 2026a
+;
+Hu et al., 2025
+)
+, MetaSkill-Evolve also evolves the
+skill-improvement procedure
+(
+Wang et al., 2026
+)
+, and RRSI regularizes
+harness edits against overfitting
+(
+Xia et al., 2026
+)
+; a survey organizes the
+field by what, when, how, and where an agent
+evolves
+(
+Gao et al., 2025
+)
+. Evaluation studies report that agents can
+ignore condensed experience
+(
+Zhao et al., 2026
+)
+, that producing harness
+updates differs from benefiting from them
+(
+Lin et al., 2026
+)
+, and
+that evolution can erode earlier capabilities
+(
+Yu et al., 2026
+)
+; and
+PAST-Bench evaluates learning across task streams
+(
+Xue et al., 2026
+)
+.
+Our scope is
+complementary: model parameters and the optimizer remain fixed, while
+cross-task external state evolves. We analyze when further evolution stops
+paying off, how harmful an asset is, and how far the pool should be
+compressed.
+3
+Ouroboros: From Task Traces to Reusable Assets
+3.1
+Architecture and Asset Lifecycle
+Figure 1:
+Asset lifecycle. The Worker runs a think–act–observe loop for
+each subtask with the delivered assets. The Judge returns a verdict to the
+Worker and a contribution label for each delivered asset to the Manager.
+The Manager, the only writer of the pool, (a) keeps, narrows, or retires
+assets by their label records, (b) promotes proven memories into skills
+and compresses long skills, and (c) amends any asset, editing evolved
+assets in place and base assets through an evolved copy.
+Assets.
+Figure 1
+shows the asset pool
+L
+n
+L_{n}
+after task
+n
+n
+, which
+holds three asset forms. A tool is an
+executable Python function with an interface description; a skill is a
+natural-language procedure for a class of tasks, together with the tools it
+relies on; and a memory is a short lesson of strategic, procedural, or
+tool-usage type. Every asset records its provenance, either base (provided
+before evolution) or evolved (written or revised by the Manager), together
+with its version, source task, delivery count, and the numbers of useful and
+harmful labels it has received. These records drive the cross-task governance
+described below and support the asset-level analyses in
+Section 4.4
+.
+Task loop.
+At task
+x
+n
+x_{n}
+, the Manager applies a retrieval policy
+r
+r
+to deliver
+A
+n
+=
+r
+⁡
+(
+L
+n
+−
+1
+,
+x
+n
+)
+A_{n}=r(L_{n-1},x_{n})
+under a delivery budget
+|
+A
+n
+|
+≤
+k
+|A_{n}|\leq k
+:
+semantic and keyword recall propose candidates, and a language-model
+curation step selects the delivered set. The Worker plans the task as layers
+of subtasks and can request a subtask-specific delivery under the same budget.
+For each subtask, the Judge returns two outputs. A worker-facing verdict,
+produced without ground truth, guides the next planning layer; a
+contribution label in
+{
+useful
+,
+harmful
+,
+neutral
+}
+\{\text{useful},\text{harmful},\text{neutral}\}
+for each
+delivered asset, with supporting trace evidence, is returned only to the Manager. The role-level
+procedures are given in
+Appendix
+B
+.
+Writing and amendment.
+After each task, the Manager distills lessons into memories, successful
+trajectories into skills, and reusable code into tools. New candidates are
+deduplicated against the pool, and tools must pass sandbox tests before
+registration. Amendments are structured edits to an asset’s description or
+code. A base asset is never edited: the change is applied to an evolved copy,
+and if validation fails, the prior version remains active. The Manager is the
+sole writer of persistent state; the Worker and Judge never modify the pool.
+Cross-task governance.
+Every fixed number of tasks, the Manager reviews accumulated contribution-label
+counts.
+Memories that are repeatedly useful and rarely harmful are promoted into a
+matching skill; assets with a useful record but recent harm have their scope
+narrowed; harm-dominant assets are retired; and pairs whose similarity
+reaches the consolidation threshold
+τ
+\tau
+are merged into one asset.
+Default thresholds and intervals are listed in
+Appendix
+B
+(
+Table 3
+).
+3.2
+Theoretical Analysis
+Loss decomposition.
+Let
+x
+1
+,
+x
+2
+,
+…
+x_{1},x_{2},\ldots
+be tasks drawn from a stationary distribution
+D
+D
+, with
+L
+n
+L_{n}
+,
+r
+r
+, and
+k
+k
+as defined in
+Section 3.1
+. Write
+U
+⁡
+(
+L
+n
+,
+r
+,
+x
+)
+U(L_{n},r;x)
+for task utility,
+U
+⋆
+U^{\star}
+for the expected utility of an ideal
+pool under the same budget, and
+C
+⁡
+(
+n
+)
+C(n)
+for expected cumulative
+asset-management cost. With
+λ
+>
+0
+\lambda>0
+converting cost to utility units, the
+additive accounting model in
+Appendix
+D
+decomposes the
+loss into six loss terms and the management cost:
+ℒ
+⁡
+(
+n
+)
+=
+U
+⋆
+−
+𝔼
+⁡
+[
+U
+⁡
+(
+L
+n
+,
+r
+,
+x
+)
+]
++
+λ
+​
+C
+​
+(
+n
+)
+=
+R
+unseen
+​
+(
+n
+)
++
+R
+missed
+​
+(
+n
+)
++
+R
+lost
+​
+(
+n
+,
+τ
+)
++
+A
+miss
+​
+(
+n
+,
+q
+,
+k
+)
++
+A
+misfire
+​
+(
+n
+,
+q
+,
+k
+)
++
+A
+crowd
+​
+(
+n
+,
+τ
+,
+q
+,
+k
+)
++
+λ
+​
+C
+​
+(
+n
+)
+.
+\begin{split}\mathcal{L}(n)={}&U^{\star}-\mathbb{E}[U(L_{n},r;x)]+\lambda C(n)\\
+={}&R_{\mathrm{unseen}}(n)+R_{\mathrm{missed}}(n)+R_{\mathrm{lost}}(n,\tau)\\
+&+A_{\mathrm{miss}}(n,q,k)+A_{\mathrm{misfire}}(n,q,k)\\
+&+A_{\mathrm{crowd}}(n,\tau,q,k)+\lambda C(n).\end{split}
+(1)
+Consolidation compresses the pool through
+τ
+\tau
+, and
+q
+q
+summarizes retriever
+quality. The first three terms are representation gaps, in which useful
+content is absent from
+L
+n
+L_{n}
+: a need has not appeared, appeared but was not
+written, or was written and later erased by compression. The last three are
+access gaps, in which the content exists but its delivery fails: a suitable
+asset was omitted, an irrelevant delivered asset interfered, or redundant
+assets consumed the finite delivery budget.
+Figure 2
+locates each term in the lifecycle stage at
+which its loss is incurred.
+Figure 2:
+Sources of the six loss terms in
+Equation 1
+. Representation
+losses arise before delivery; access losses arise when the current pool is
+delivered.
+The comparisons below hold
+R
+missed
+R_{\mathrm{missed}}
+and
+A
+miss
+A_{\mathrm{miss}}
+fixed to isolate three lifecycle questions: the coverage gain from further
+experience, the trade-off between compression and crowding, and the revision
+of harmful assets. Derivations and their regularity conditions are given in
+Appendix
+D
+.
+Marginal coverage and the evolution boundary.
+To isolate the coverage benefit, suppose each task independently exposes one
+of countably many need types
+i
+i
+with probability
+p
+i
+p_{i}
+, and the first
+occurrence of a type creates an asset that is retrieved perfectly thereafter.
+The unseen representation loss and its one-observation margin are then
+R
+unseen
+​
+(
+n
+)
+=
+M
+0
+​
+(
+n
+)
+\displaystyle R_{\mathrm{unseen}}(n)=M_{0}(n)
+=
+∑
+i
+p
+i
+​
+(
+1
+−
+p
+i
+)
+n
+,
+\displaystyle=\sum_{i}p_{i}(1-p_{i})^{n},
+(2)
+R
+unseen
+​
+(
+n
+)
+−
+R
+unseen
+​
+(
+n
++
+1
+)
+\displaystyle R_{\mathrm{unseen}}(n)-R_{\mathrm{unseen}}(n+1)
+=
+∑
+i
+p
+i
+2
+​
+(
+1
+−
+p
+i
+)
+n
+.
+\displaystyle=\sum_{i}p_{i}^{2}(1-p_{i})^{n}.
+The margin is nonnegative and nonincreasing in
+n
+n
+. Under heavy-tailed
+demand, the remaining
+unseen mass can stay appreciable after the return of one additional
+observation has become small.
+Consider one update followed by
+T
+rem
+T_{\mathrm{rem}}
+tasks with no further
+writes, and let
+Δ
+\Delta
+denote the change of a term caused by the update.
+The update pays off over this horizon exactly when
+T
+rem
+[
+\displaystyle T_{\mathrm{rem}}\bigl[
+R
+unseen
+​
+(
+n
+)
+−
+R
+unseen
+​
+(
+n
++
+1
+)
+−
+Δ
+​
+R
+lost
+\displaystyle R_{\mathrm{unseen}}(n)-R_{\mathrm{unseen}}(n+1)-\Delta R_{\mathrm{lost}}
+(3)
+−
+Δ
+A
+crowd
+−
+Δ
+A
+misfire
+]
+>
+λ
+Δ
+C
+.
+\displaystyle-\Delta A_{\mathrm{crowd}}-\Delta A_{\mathrm{misfire}}\bigr]>\lambda\Delta C.
+Here
+Δ
+​
+C
+\Delta C
+includes the update cost and any carrying cost over the
+horizon. Under a fixed finite horizon, the diminishing coverage gain
+eventually falls below a penalty bounded away from zero; we call the point at
+which
+Equation 3
+first fails the evolution boundary.
+If task needs are observed and consistently identified, let
+f
+1
+f_{1}
+and
+f
+2
+f_{2}
+count types occurring once and twice in
+T
+≥
+2
+T\geq 2
+independent observations.
+The Good–Turing frequency identities
+(
+Good, 1953
+)
+give
+𝔼
+⁡
+[
+f
+1
+T
+]
+\displaystyle\mathbb{E}\!\left[\frac{f_{1}}{T}\right]
+=
+R
+unseen
+​
+(
+T
+−
+1
+)
+,
+\displaystyle=R_{\mathrm{unseen}}(T-1),
+(4)
+𝔼
+⁡
+[
+2
+​
+f
+2
+T
+⁡
+(
+T
+−
+1
+)
+]
+\displaystyle\mathbb{E}\!\left[\frac{2f_{2}}{T(T-1)}\right]
+=
+R
+unseen
+​
+(
+T
+−
+2
+)
+−
+R
+unseen
+​
+(
+T
+−
+1
+)
+.
+\displaystyle=R_{\mathrm{unseen}}(T-2)-R_{\mathrm{unseen}}(T-1).
+Thus
+f
+1
+/
+T
+f_{1}/T
+estimates the level of unseen demand and
+2
+​
+f
+2
+/
+[
+T
+⁡
+(
+T
+−
+1
+)
+]
+2f_{2}/[T(T-1)]
+its
+margin.
+Section 4.8
+applies these statistics to
+asset use to examine the evolution boundary.
+Compression: representation versus crowding.
+Increasing
+τ
+\tau
+nominates fewer pairs for consolidation and preserves finer
+distinctions, so
+R
+lost
+R_{\mathrm{lost}}
+decreases, but the larger pool raises
+A
+crowd
+A_{\mathrm{crowd}}
+. With the other terms fixed, an interior optimum
+τ
+⋆
+\tau^{\star}
+balances the two marginal effects:
+−
+∂
+R
+lost
+∂
+τ
+​
+(
+τ
+⋆
+)
+=
+∂
+A
+crowd
+∂
+τ
+​
+(
+τ
+⋆
+,
+q
+,
+k
+)
+.
+-\frac{\partial R_{\mathrm{lost}}}{\partial\tau}(\tau^{\star})=\frac{\partial A_{\mathrm{crowd}}}{\partial\tau}(\tau^{\star};q,k).
+(5)
+If stronger retrieval makes an additional distinction cheaper at the
+margin, i.e.,
+∂
+τ
+​
+q
+2
+A
+crowd
+≤
+0
+\partial_{\tau q}^{2}A_{\mathrm{crowd}}\leq 0
+, then
+d
+​
+τ
+⋆
+d
+​
+q
+=
+−
+∂
+τ
+​
+q
+2
+A
+crowd
+∂
+τ
+​
+τ
+2
+R
+lost
++
+∂
+τ
+​
+τ
+2
+A
+crowd
+≥
+0
+.
+\frac{d\tau^{\star}}{dq}=-\frac{\partial_{\tau q}^{2}A_{\mathrm{crowd}}}{\partial_{\tau\tau}^{2}R_{\mathrm{lost}}+\partial_{\tau\tau}^{2}A_{\mathrm{crowd}}}\geq 0.
+(6)
+Better retrieval therefore supports finer retention when it reduces the
+marginal crowding cost. This motivates tuning consolidation and retrieval
+jointly.
+Harmful delivery.
+For one retrieval delivery (one task or subtask), let
+S
+S
+be the delivered
+asset set and let
+v
+a
+​
+(
+x
+,
+S
+)
+v_{a}(x,S)
+denote the expected utility contribution of asset
+a
+a
+. Its exposure is
+e
+a
+=
+Pr
+⁡
+(
+a
+∈
+S
+)
+e_{a}=\Pr(a\in S)
+, its conditional harmful rate is
+h
+a
+=
+Pr
+⁡
+(
+v
+a
+<
+0
+∣
+a
+∈
+S
+)
+h_{a}=\Pr(v_{a}<0\mid a\in S)
+, and its mean damage on harmful deliveries is
+ℓ
+a
+=
+𝔼
+[
+−
+v
+a
+∣
+a
+∈
+S
+,
+v
+a
+<
+0
+]
+\ell_{a}=\mathbb{E}[-v_{a}\mid a\in S,v_{a}<0]
+. The interference loss
+A
+misfire
+A_{\mathrm{misfire}}
+is the exposure-weighted damage of harmful deliveries:
+A
+misfire
+=
+∑
+a
+e
+a
+​
+h
+a
+​
+ℓ
+a
+.
+A_{\mathrm{misfire}}=\sum_{a}e_{a}h_{a}\ell_{a}.
+(7)
+Appendix
+D
+bounds this term and gives a confidence
+bound for estimating
+h
+a
+h_{a}
+from Judge labels under adaptive retrieval.
+Contribution labels and scope narrowing.
+The Judge assigns each delivered memory a contribution label. For window
+t
+t
+, let
+N
+t
+u
+N^{\mathrm{u}}_{t}
+,
+N
+t
+h
+N^{\mathrm{h}}_{t}
+, and
+N
+t
+z
+N^{\mathrm{z}}_{t}
+be the
+counts of useful, harmful, and neutral labels and
+N
+t
+N_{t}
+their sum. We track
+the non-useful-label rate
+1
+−
+u
+t
+J
+1-u_{t}^{J}
+, where
+u
+t
+J
+=
+N
+t
+u
+/
+N
+t
+u_{t}^{J}=N^{\mathrm{u}}_{t}/N_{t}
+.
+Because every harmful label is non-useful, it upper-bounds the harmful-label
+rate
+h
+t
+J
+=
+N
+t
+h
+/
+N
+t
+h_{t}^{J}=N^{\mathrm{h}}_{t}/N_{t}
+. When evidence localizes harm to a task
+region
+B
+B
+, the Manager can narrow the asset’s scope or amend it, while
+retaining its use elsewhere;
+Appendix
+D
+compares this
+with global retirement.
+Lifecycle operations and loss terms.
+The lifecycle operations in
+Section 3.1
+act on these
+terms. In
+Equation 1
+, distillation reduces
+R
+unseen
+R_{\mathrm{unseen}}
+and
+R
+missed
+R_{\mathrm{missed}}
+, consolidation trades
+R
+lost
+R_{\mathrm{lost}}
+against
+A
+crowd
+A_{\mathrm{crowd}}
+, scope narrowing and retirement reduce
+A
+misfire
+A_{\mathrm{misfire}}
+, and the review interval bounds the maintenance cost
+λ
+​
+C
+​
+(
+n
+)
+\lambda C(n)
+.
+4
+Experiments
+4.1
+Experimental Setup
+We evaluate on task collections from five public benchmarks:
+AppWorld
+(
+Trivedi et al., 2024
+)
+,
+SkillsBench
+(
+Li et al., 2026
+)
+, SkillFlow
+(
+Zhang et al., 2026c
+)
+,
+PAST-Bench
+(
+Xue et al., 2026
+)
+, and ScienceWorld
+(
+Wang et al., 2022
+)
+.
+The Worker, Judge, and Manager share one model,
+gemini-3.7-flash
+. We
+compare Ouroboros without evolution, which keeps the base assets, starts with
+no evolved assets, and does not evolve, with Ouroboros with evolution, and
+with the experience methods ACE
+(
+Zhang et al., 2026b
+)
+,
+ReasoningBank
+(
+Ouyang et al., 2026
+)
+, AWM
+(
+Wang et al., 2025
+)
+, and
+Dynamic Cheatsheet
+(
+Suzgun et al., 2026
+)
+, all run on the same Worker and environment adapter.
+Task outcomes use each benchmark’s native scorer, separately from the Judge’s
+contribution labels; SkillsBench scores are pass rates over each method’s
+scorable tasks. Paired tests between the two Ouroboros arms use tasks scored
+in both runs, at the task level for AppWorld. Task selection, run settings, and baseline construction
+are given in
+Appendix
+H
+. We also evaluate the Judge,
+Manager, and Worker separately on frozen inputs derived from recorded runs
+(
+Appendix
+I
+).
+4.2
+Effectiveness of Persistent Evolution
+Table 1
+reports the main comparison. Evolution improves
+task outcomes on every benchmark and on both AppWorld splits, with every
+paired difference significant at
+p
+<
+.05
+p<.05
+; the largest gains are on
+ScienceWorld (83.9% to 95.3%) and SkillFlow (58.4% to 69.3%).
+Table 1:
+Task outcomes of Ouroboros without and with evolution and of external
+experience methods. For AppWorld, the upper row gives task goal completion
+and the lower row scenario goal completion. The
+Ouroboros columns give the mean
+±
+\pm
+standard deviation over three independent
+runs; each external method is run once. PAST-Bench gives the mean native score as a percentage.
+p
+p
+is a two-sided paired test between the two
+Ouroboros arms (exact McNemar, pooled over the run pairs with task-level
+results; Wilcoxon signed-rank for PAST-Bench).
+Ouroboros
+External methods
+Dataset
+w/o evo.
+w/ evo.
+p
+p
+ACE
+Reasoning
+Bank
+AWM
+Dynamic
+Cheatsheet
+SkillsBench
+70.3
+±
+\pm
+1.4%
+77.4
+±
+\pm
+0.8%
+.006
+69.9%
+75.3%
+69.5%
+72.8%
+SkillFlow
+58.4
+±
+\pm
+1.3%
+69.3
+±
+\pm
+1.3%
+<
+<
+.001
+61.0%
+61.0%
+62.2%
+62.8%
+PAST-Bench
+53.2
+±
+\pm
+1.0%
+62.5
+±
+\pm
+1.1%
+<
+<
+.001
+56.1%
+56.8%
+54.5%
+61.5%
+ScienceWorld
+83.9
+±
+\pm
+2.1%
+95.3
+±
+\pm
+0.4%
+<
+<
+.001
+89.3%
+89.7%
+90.0%
+82.6%
+AppWorld Test
+86.1
+±
+\pm
+1.4%
+90.7
+±
+\pm
+3.3%
+.003
+90.5%
+88.7%
+84.5%
+95.2%
+76.8
+±
+\pm
+3.6%
+81.0
+±
+\pm
+6.8%
+85.7%
+75.0%
+75.0%
+92.9%
+AppWorld Challenge
+78.0
+±
+\pm
+1.1%
+82.1
+±
+\pm
+1.2%
+<
+<
+.001
+83.5%
+80.8%
+77.0%
+88.0%
+61.6
+±
+\pm
+3.5%
+66.4
+±
+\pm
+1.1%
+68.3%
+63.3%
+56.8%
+78.4%
+External experience-method baselines.
+Paired tests against each baseline pool the three runs of Ouroboros with
+evolution. On ScienceWorld, Ouroboros with evolution reaches 95.3%, compared
+with 89.3% for ACE, 89.7% for ReasoningBank, 90.0% for AWM, and 82.6% for
+Dynamic Cheatsheet, and all four paired differences are significant
+(
+p
+<
+10
+−
+17
+p<10^{-17}
+). On SkillFlow, it reaches 69.3% against 61.0–62.8%, and on
+PAST-Bench 62.5% against 54.5–56.8% for ACE, ReasoningBank, and AWM;
+these differences are significant (
+p
+<
+10
+−
+4
+p<10^{-4}
+), while Dynamic Cheatsheet
+reaches 61.5% on PAST-Bench without a significant paired difference
+(
+p
+=
+.138
+p=.138
+). On AppWorld, Ouroboros exceeds AWM on both splits (
+p
+<
+10
+−
+4
+p<10^{-4}
+),
+is level with ACE and ReasoningBank, and trails Dynamic Cheatsheet. On
+SkillsBench, it reaches 77.4% against 69.9% for ACE, 69.5% for AWM, and
+72.8% for Dynamic Cheatsheet (
+p
+≤
+.043
+p\leq.043
+), and 75.3% for ReasoningBank
+without a significant paired difference (
+p
+=
+.327
+p=.327
+). Paired counts,
+p
+p
+-values, and
+token costs are reported in
+Appendix
+J.1
+.
+Gains along the task stream.
+Figure 3
+follows the gain of evolution along the two
+online streams. In the execution order of each run with evolution, it adds
+the run’s score on each task minus the mean score of the three runs without
+evolution on the same task. On SkillsBench, the gain is 0.7 tasks after the
+first 41 tasks and 5.7 tasks after all 83. On PAST-Bench, the gain stays
+near zero over the first 40 tasks, reaches 7.6 after 102 tasks, and 19.1
+after all 204.
+Figure 3:
+Cumulative score gain of Ouroboros with evolution over Ouroboros
+without evolution in task order on SkillsBench and PAST-Bench, for the two
+arms of
+Table 1
+. Each task adds its score in a run with
+evolution minus its mean score over the three runs without evolution; a
+gain of 1 equals one task’s full score. Lines are means over the three runs
+with evolution and bands give the range (run definitions in
+Appendix
+H.1
+).
+4.3
+Contribution of Each Asset Form
+To separate the contributions of tools, skills, and memories, we repeat the
+SkillFlow run with evolution while the Manager writes evolved assets of only
+a subset of the three forms. All other settings follow the run with
+evolution: each configuration starts from an empty pool, makes two passes over
+the 164 tasks, and is scored on the second pass; amendment, retirement, and
+delivery of existing assets are unchanged. Each configuration is run three
+times.
+Table 2
+reports the results.
+Table 2:
+SkillFlow task completion when the Manager writes evolved assets of
+only the marked forms (mean
+±
+\pm
+standard deviation over three runs). The
+first and last rows are Ouroboros without and with evolution from
+Table 1
+.
+Tools
+Skills
+Memories
+Task completion
+58.4
+±
+\pm
+1.3%
+✓
+60.2
+±
+\pm
+1.4%
+✓
+60.4
+±
+\pm
+1.1%
+✓
+66.3
+±
+\pm
+0.9%
+✓
+✓
+61.6
+±
+\pm
+2.2%
+✓
+✓
+65.4
+±
+\pm
+2.3%
+✓
+✓
+68.7
+±
+\pm
+2.1%
+✓
+✓
+✓
+69.3
+±
+\pm
+1.3%
+Evolving only tools or only skills raises completion from 58.4% to 60.2%
+and 60.4%, and evolving both reaches 61.6%. Evolving only memories reaches
+66.3%. Starting from all three forms, withholding tools lowers completion to
+68.7%, withholding skills to 65.4%, and withholding memories to 61.6%.
+4.4
+Cross-Task Asset Reuse
+Figure 4
+tracks asset creation and subsequent
+cross-task use across five benchmarks. We count an
+asset as used when delivered by the Manager, called by the Worker, or
+returned by a Worker-initiated memory search. Receiving tasks exclude the
+asset’s source tasks and follow its creation; retries of the same task are
+grouped together; ScienceWorld counts the first 1,000 training variations. On
+every benchmark, new assets of each form created during evolution are
+later used by other tasks. Reuse breadth, maintenance operations, and
+computational cost appear in
+Appendix
+J
+.
+Figure 4:
+Top: assets created during evolution and later used in another
+task. Bottom: all evolved assets used in at least one or at least two
+distinct tasks. Panels use separate vertical scales.
+4.5
+Asset Contribution During Evolution
+Figure 7
+tracks the non-useful-label rate
+1
+−
+u
+t
+J
+1-u_{t}^{J}
+defined in
+Section 3.2
+over cumulative memory deliveries.
+The complement includes neutral and harmful
+labels; paired replays below examine the harmful operations directly.
+During evolution, the non-useful-label rate falls from 56.3% to 36.7% on
+SkillFlow, from 31.8% to 16.8% on AppWorld, and from 35.2% to 20.9% on
+ScienceWorld. Harmful labels remain rare in all three streams, so the movement mainly
+reflects neutral deliveries becoming useful. Aggregation details and label counts are given in
+Appendix
+F
+.
+Figure 5:
+Non-useful-label rate over normalized cumulative memory
+deliveries, with 95% intervals.
+Figure 6:
+AppWorld task completion versus
+τ
+\tau
+for three retrieval
+configurations.
+Figure 7:
+Share of AppWorld pool memories with a near-duplicate (cosine
+similarity
+≥
+0.8
+\geq 0.8
+) after each task, with and without governance.
+4.6
+Repairing Harmful Assets and Governance
+Figure 8:
+Good–Turing singleton estimate
+f
+1
+/
+T
+f_{1}/T
+of unseen asset demand,
+counting repeated deliveries.
+Figure 9:
+Log–log decay of the level
+f
+1
+/
+T
+f_{1}/T
+and margin
+2
+​
+f
+2
+/
+[
+T
+⁡
+(
+T
+−
+1
+)
+]
+2f_{2}/[T(T-1)]
+.
+Fits exclude the first 20% of deliveries;
+Δ
+\Delta
+is the fitted exponent
+difference.
+Figure 10:
+Frozen test score of pool snapshots (black, left axis) and the
+Good–Turing estimate
+f
+1
+/
+T
+f_{1}/T
+of the evolution stream that built them (blue area,
+right axis). Points without evolved assets are means of three runs
+without evolution (
+Appendix
+H.5
+). Bars give the Wilson 95% interval
+on ScienceWorld (pooled over the three runs at zero) and the range over
+repeated runs elsewhere.
+For two amended assets, paired fixed-input replays compare the original and
+amended guidance on the same recorded inputs; results are reported in
+Appendix
+E
+,
+Table 5
+.
+We compare asset accumulation with and without governance on the same 90
+training and 57 development AppWorld tasks. With retirement, amendment, and
+consolidation disabled, the ungoverned pool grows almost linearly to 328
+evolved memories (
+Figure 12
+in
+Appendix
+H.4
+) and reaches 88.7% task and 75.0%
+scenario completion on AppWorld Test. The governed pool levels off at about
+one fifth of that size, and the three governed runs reach 90.7% and 81.0%.
+Without governance, near-duplicate and outdated memories accumulate in the
+pool; consolidation, amendment, and retirement keep the pool compact while
+retaining the assets that later tasks use.
+Reconstructing both pools from the vector-store logs shows that the
+ungoverned pool is largely redundant (
+Figure 7
+): at
+the end of the stream, 48.8% of its memories have a near-duplicate (cosine
+similarity
+≥
+0.8
+\geq 0.8
+), against 3.2% in the governed pool, and the gap
+persists at matched pool size (27.4% vs. 3.2%).
+4.7
+Compression and Retrieval
+We examine the interaction between consolidation and retrieval by varying
+the consolidation threshold
+τ
+\tau
+under three retrieval configurations:
+Full uses semantic and keyword recall, Keyword uses keyword recall only, and
+Random samples memories uniformly from the pool
+(
+Appendix
+H.4
+).
+Because the asset pool is small, we cap exposure at two distinct memories per
+task so that retrieval remains selective after compression.
+Figure 7
+shows that task completion varies
+non-monotonically with
+τ
+\tau
+, and that the threshold at which each
+configuration peaks shifts with retrieval strength:
+τ
+=
+0.65
+\tau=0.65
+for Full,
+τ
+=
+0.50
+\tau=0.50
+for Keyword, and
+τ
+=
+0.45
+\tau=0.45
+for Random. The corresponding
+completion rates at those thresholds are 58.3%, 55.4%, and 46.4%.
+The higher best-observed threshold under Full is qualitatively consistent
+with the comparative prediction in
+Equation 6
+: stronger retrieval can support finer
+retention under the stated complementarity assumption.
+The observed variation across configurations therefore motivates selecting
+τ
+\tau
+jointly with the retrieval policy
+r
+r
+.
+The same trade-off appears at a larger scale. On the 328-memory ungoverned
+AppWorld pool with the default delivery budget, consolidation to
+τ
+=
+0.5
+\tau=0.5
+removes 58% of the memories (328 to 139) while task completion
+stays within 86.3–90.5% for every threshold and retrieval configuration,
+with no paired difference from the unconsolidated pool (
+p
+≥
+.26
+p\geq.26
+;
+Appendix
+H.4
+). Under this budget, the three
+retrieval configurations also perform similarly, which is why the comparison
+above caps exposure at two memories per task.
+4.8
+Marginal Coverage and the Evolution Boundary
+On the AppWorld, SkillFlow, PAST-Bench, and ScienceWorld task streams, we
+treat memory deliveries as observations
+of asset demand and apply the Good–Turing statistics in
+Equation 4
+. The singleton estimate
+f
+1
+/
+T
+f_{1}/T
+tracks the probability
+of encountering an asset not yet observed in use, while
+2
+​
+f
+2
+/
+[
+T
+⁡
+(
+T
+−
+1
+)
+]
+2f_{2}/[T(T-1)]
+tracks the marginal reduction with further exposure.
+Figure 8
+shows the remaining unseen demand,
+and
+Figure 9
+compares its decay with that of
+the marginal gain. The latter decays faster in all four streams, with fitted
+exponent differences of 0.94–1.29. Residual demand can therefore persist after the gain from another observation
+has become small, which is the regime in which the evolution boundary in
+Equation 3
+applies.
+Snapshots along the stream.
+To relate the estimate to task outcomes, we evolve one pool from the base
+assets on ScienceWorld, AppWorld, and PAST-Bench, save the pool at several
+points of the stream, and evaluate each saved pool frozen on a fixed set of
+tasks (
+Appendix
+H.5
+).
+Figure 10
+plots the score of each snapshot against
+f
+1
+/
+T
+f_{1}/T
+of the stream that produced
+it. While
+f
+1
+/
+T
+f_{1}/T
+is still falling quickly, further evolution raises the
+score: on ScienceWorld from 83.9% without evolved assets to 92.7% after 200
+training variations, on AppWorld from 86.1% to 92.1% after 75 tasks, and on
+PAST-Bench from 53.2% to 58.5% after 100 episodes. Once
+f
+1
+/
+T
+f_{1}/T
+has settled
+near 1%, further evolution changes the score little: ScienceWorld reaches
+93.4% after 1,000 variations, AppWorld stays within 90.3–92.1% up to 147
+tasks, and PAST-Bench reaches 59.5% after 204 episodes. Stopping while
+f
+1
+/
+T
+f_{1}/T
+is still high therefore forgoes accuracy, whereas evolution past the point at
+which it flattens adds cost without a matching gain, consistent with the
+evolution boundary in
+Equation 3
+.
+5
+Conclusion
+Ouroboros manages tools, skills, and memories through a shared lifecycle that
+separates execution, assessment, and persistent updates. Experience can be
+retained in different forms, selected for later tasks, and revised while the
+base assets remain unchanged. The loss decomposition connects this lifecycle
+to coverage, compression, retrieval, harmful delivery, and maintenance cost.
+Experiments examine persistent reuse, the interaction between compression and
+retrieval, and the diminishing marginal gain that shapes the evolution
+boundary. Trace-level cases and paired replays show how later execution
+provides evidence for repairing stored guidance.
+AI Disclosure Statement
+Generative AI tools assisted with code writing and manuscript polishing. The
+authors thoroughly reviewed all AI-assisted output and take full responsibility
+for it. The proposed framework itself relies on large language models, as
+described in the paper.
+Impact Statement
+This paper presents work whose goal is to advance the field of Machine
+Learning. There are many potential societal consequences of our work, none
+which we feel must be specifically highlighted here.
+References
+Cai
+et al.
+(2024)
+T. Cai, X. Wang, T. Ma, X. Chen, and D. Zhou
+Large language models as tool makers
+.
+In
+International Conference on Learning Representations
+,
+Cited by:
+§2
+.
+Gao
+et al.
+(2025)
+H. Gao, J. Geng, W. Hua, M. Hu, X. Juan, H. Liu, S. Liu, J. Qiu, X. Qi, Y. Wu, H. Wang, H. Xiao, Y. Zhou, S. Zhang, J. Zhang, J. Xiang, Y. Fang, Q. Zhao, D. Liu, Q. Ren, C. Qian, Z. Wang, M. Hu, H. Wang, Q. Wu, H. Ji, and M. Wang
+A survey of self-evolving agents: what, when, how, and where to evolve on the path to artificial super intelligence
+.
+arXiv preprint arXiv:2507.21046
+.
+Cited by:
+§2
+.
+Good (1953)
+I. J. Good
+The population frequencies of species and the estimation of population parameters
+.
+Biometrika
+40
+(
+3–4
+),
+pp. 237–264
+.
+External Links:
+Document
+Cited by:
+§3.2
+.
+Hu
+et al.
+(2025)
+S. Hu, C. Lu, and J. Clune
+Automated design of agentic systems
+.
+In
+International Conference on Learning Representations
+,
+Cited by:
+§2
+.
+Li
+et al.
+(2026)
+X. Li, Y. Liu, W. Chen, B. You, Z. Di, Y. He, S. Zheng, K. W. Choe, J. Sun, S. Wang, C. Tao, B. Li, X. Zhao, H. Geng, X. Wu, J. Zhou, X. Chen, H. Xing, Y. Li, Q. Zeng, D. Wang, Y. Wang, R. Ben Chaim, P. Jiang, H. Shen, L. Kong, X. Liu, R. Wang, X. Liu, J. Li, X. Lan, Y. Lin, W. Ye, J. He, S. Li, Y. Zhang, Y. Gao, Y. Li, Z. Ma, L. Jing, T. Wang, K. Li, Y. Xue, H. Lyu, Y. He, Y. Tian, S. Wu, B. Wang, Y. Gao, B. Chen, L. Liu, S. Cheng, J. Bao, S. Tong, S. Xu, T. Y. Zhuo, T. Ye, Q. Qi, M. Li, L. Liao, Z. Tan, C. Shi, X. Tang, S. Tankasala, B. Yuan, Y. Qian, J. Tu, C. Wang, Y. Sun, W. Wang, A. Taylor, Z. Yang, C. Guan, Z. Dong, X. Zhang, S. Dillmann, H. Lee, and D. Song
+SkillsBench: benchmarking how well agent skills work across diverse tasks
+.
+arXiv preprint arXiv:2602.12670
+.
+Cited by:
+Appendix G
+,
+§2
+,
+§4.1
+.
+Lin
+et al.
+(2026)
+M. Lin, J. Wu, Z. Wang, Z. Shi, Y. Sang, B. He, Z. Liu, T. Wei, Z. Wu, Z. Zhang, D. Wang, X. Zhang, B. Dumoulin, C. Xie, Y. Zhou, S. Wang, and H. Lu
+Harness updating is not harness benefit: disentangling evolution capabilities in self-evolving LLM agents
+.
+In
+Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing
+,
+pp. 52829–52852
+.
+Cited by:
+§2
+.
+Ouyang
+et al.
+(2026)
+S. Ouyang, J. Yan, I. Hsu, Y. Chen, K. Jiang, Z. Wang, R. Han, L. T. Le, S. Daruki, X. Tang, V. Tirumalashetty, G. Lee, M. Rofouei, H. Lin, J. Han, C. Lee, and T. Pfister
+ReasoningBank: scaling agent self-evolving with reasoning memory
+.
+In
+International Conference on Learning Representations
+,
+Cited by:
+§2
+,
+§4.1
+.
+Packer
+et al.
+(2023)
+C. Packer, S. Wooders, K. Lin, V. Fang, S. G. Patil, I. Stoica, and J. E. Gonzalez
+MemGPT: towards LLMs as operating systems
+.
+arXiv preprint arXiv:2310.08560
+.
+Cited by:
+§2
+.
+Qian
+et al.
+(2023)
+C. Qian, C. Han, Y. Fung, Y. Qin, Z. Liu, and H. Ji
+CREATOR: tool creation for disentangling abstract and concrete reasoning of large language models
+.
+In
+Findings of the Association for Computational Linguistics: EMNLP 2023
+,
+pp. 6922–6939
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Schick
+et al.
+(2023)
+T. Schick, J. Dwivedi-Yu, R. Dessì, R. Raileanu, M. Lomeli, E. Hambro, L. Zettlemoyer, N. Cancedda, and T. Scialom
+Toolformer: language models can teach themselves to use tools
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+36
+,
+pp. 68539–68551
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Shinn
+et al.
+(2023)
+N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan, and S. Yao
+Reflexion: language agents with verbal reinforcement learning
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+36
+,
+pp. 8634–8652
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Suzgun
+et al.
+(2026)
+M. Suzgun, M. Yuksekgonul, F. Bianchi, D. Jurafsky, and J. Zou
+Dynamic cheatsheet: test-time learning with adaptive memory
+.
+In
+Proceedings of the 19th Conference of the European Chapter of the Association for Computational Linguistics (Volume 1: Long Papers)
+,
+pp. 7080–7106
+.
+External Links:
+Document
+Cited by:
+§1
+,
+§2
+,
+§4.1
+.
+Trivedi
+et al.
+(2024)
+H. Trivedi, T. Khot, M. Hartmann, R. Manku, V. Dong, E. Li, S. Gupta, A. Sabharwal, and N. Balasubramanian
+AppWorld: a controllable world of apps and people for benchmarking interactive coding agents
+.
+In
+Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)
+,
+pp. 16022–16076
+.
+External Links:
+Document
+Cited by:
+Appendix G
+,
+§4.1
+.
+Wang
+et al.
+(2023)
+G. Wang, Y. Xie, Y. Jiang, A. Mandlekar, C. Xiao, Y. Zhu, L. Fan, and A. Anandkumar
+Voyager: an open-ended embodied agent with large language models
+.
+arXiv preprint arXiv:2305.16291
+.
+Cited by:
+§2
+.
+Wang
+et al.
+(2022)
+R. Wang, P. Jansen, M. Côté, and P. Ammanabrolu
+ScienceWorld: is your agent smarter than a 5th grader?
+.
+In
+Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing
+,
+pp. 11279–11298
+.
+External Links:
+Document
+Cited by:
+Appendix G
+,
+§4.1
+.
+Wang
+et al.
+(2026)
+Z. Wang, M. Yan, J. Bi, S. Yan, V. Tresp, and Y. Ma
+MetaSkill-Evolve: recursive self-improvement of LLM agents via two-timescale meta-skill evolution
+.
+arXiv preprint arXiv:2607.05297
+.
+Cited by:
+§2
+.
+Wang
+et al.
+(2025)
+Z. Z. Wang, J. Mao, D. Fried, and G. Neubig
+Agent workflow memory
+.
+In
+Proceedings of the 42nd International Conference on Machine Learning
+,
+Proceedings of Machine Learning Research
+, Vol.
+267
+,
+pp. 63897–63911
+.
+External Links:
+Link
+Cited by:
+§2
+,
+§4.1
+.
+Wei
+et al.
+(2026)
+T. Wei, Z. Shi, M. Lin, B. He, Z. Liu, Y. Sang, Y. Bei, X. Ning, J. Zou, T. Li, X. Lin, Y. Zhao, C. Wang, B. Dumoulin, D. Wang, J. He, and H. Lu
+Evo-Harness: context-to-harness skill compilation for self-evolving agents
+.
+In
+Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing
+,
+pp. 22343–22358
+.
+Cited by:
+§2
+.
+Xia
+et al.
+(2026)
+P. Xia, R. Han, Z. Wang, Y. Chen, Y. Zhuang, Y. Lee, C. Huang, H. Yu, Z. CuiZhu, Y. Ming, H. Yao, B. Gokturk, T. Pfister, and C. Lee
+RRSI: regularized recursive self-improvement of agent harnesses
+.
+arXiv preprint arXiv:2609.24972
+.
+Cited by:
+§2
+.
+Xu
+et al.
+(2025)
+W. Xu, Z. Liang, K. Mei, H. Gao, J. Tan, and Y. Zhang
+A-Mem: agentic memory for LLM agents
+.
+In
+Advances in Neural Information Processing Systems
+,
+Vol.
+38
+,
+pp. 20004–20031
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Xue
+et al.
+(2026)
+S. Xue, Z. Ding, Y. Shen, Y. Wang, Z. Yin, Y. Wu, Y. Chen, M. Wang, and L. Yang
+PAST-Bench: benchmarking the foundations of recursive self-improvement in personal agents
+.
+arXiv preprint arXiv:2608.04003
+.
+Cited by:
+Appendix G
+,
+§2
+,
+§4.1
+.
+Yu
+et al.
+(2026)
+Y. Yu, X. Yuan, H. Jin, H. Liu, Y. Yu, and H. Wang
+Do self-evolving agents forget? capability degradation and preservation in lifelong LLM agent adaptation
+.
+arXiv preprint arXiv:2605.09315
+.
+Cited by:
+§2
+.
+Zhang
+et al.
+(2026a)
+J. Zhang, S. Hu, C. Lu, R. T. Lange, and J. Clune
+Darwin gödel machine: open-ended evolution of self-improving agents
+.
+In
+International Conference on Learning Representations
+,
+Cited by:
+§2
+.
+Zhang
+et al.
+(2026b)
+Q. Zhang, C. Hu, S. Upasani, B. Ma, F. Hong, V. Kamanuru, J. Rainton, C. Wu, M. Ji, H. Li, U. Thakker, J. Zou, and K. Olukotun
+Agentic context engineering: evolving contexts for self-improving language models
+.
+In
+International Conference on Learning Representations
+,
+Cited by:
+§1
+,
+§2
+,
+§4.1
+.
+Zhang
+et al.
+(2026c)
+Z. Zhang, K. Shi, S. Huang, A. Nie, Y. Zeng, Y. Zhao, Z. Fang, Q. Su, H. Qiu, W. Yang, Q. Ren, S. Zou, W. Huang, L. Chen, Z. Chen, and F. Zhao
+SkillFlow: benchmarking lifelong skill discovery and evolution for autonomous agents
+.
+arXiv preprint arXiv:2604.17308
+.
+Cited by:
+Appendix G
+,
+§2
+,
+§4.1
+.
+Zhao
+et al.
+(2024)
+A. Zhao, D. Huang, Q. Xu, M. Lin, Y. Liu, and G. Huang
+ExpeL: LLM agents are experiential learners
+.
+In
+Proceedings of the AAAI Conference on Artificial Intelligence
+,
+Vol.
+38
+,
+pp. 19632–19642
+.
+External Links:
+Document
+Cited by:
+§2
+.
+Zhao
+et al.
+(2026)
+W. Zhao, Y. Wang, Y. Zhang, Y. Deng, Y. Zhao, W. Che, B. Qin, and T. Liu
+Large language model agents are not always faithful self-evolvers
+.
+In
+Proceedings of the 43rd International Conference on Machine Learning
+,
+Cited by:
+§2
+.
+Appendix Contents
+A
+Appendix A
+Case Studies of Learned Assets
+.
+A
+A.1
+A.1
+Friend Synchronization: Learning Who Counts as a Friend
+.
+A.1
+A.2
+A.2
+API Repair: Correcting an Error in Stored Guidance
+.
+A.2
+A.3
+A.3
+Examples of Each Asset Form
+.
+A.3
+B
+Appendix B
+Three-Agent Protocol
+.
+B
+C
+Appendix C
+Notation
+.
+C
+D
+Appendix D
+Theory Proofs
+.
+D
+E
+Appendix E
+Fixed-Input Harmful-Path Replays
+.
+E
+F
+Appendix F
+Contribution-Label Aggregation
+.
+F
+G
+Appendix G
+Benchmarks
+.
+G
+H
+Appendix H
+Experimental Protocol
+.
+H
+H.1
+H.1
+Task Collections and Comparison Runs
+.
+H.1
+H.2
+H.2
+Per-Run Results of the Main Comparison
+.
+H.2
+H.3
+H.3
+External Experience-Method Baselines
+.
+H.3
+H.4
+H.4
+Compression and Retrieval Comparison
+.
+H.4
+H.5
+H.5
+Snapshot Evaluation of the Evolution Boundary
+.
+H.5
+I
+Appendix I
+Trace-Derived Role Benchmark
+.
+I
+I.1
+I.1
+Cases and Labels
+.
+I.1
+I.2
+I.2
+Scoring and Coverage
+.
+I.2
+I.3
+I.3
+Results
+.
+I.3
+J
+Appendix J
+Asset Reuse, Maintenance, and Cost
+.
+J
+J.1
+J.1
+External Baseline Performance and Cost
+.
+J.1
+Appendix A
+Case Studies of Learned Assets
+A.1
+Friend Synchronization: Learning Who Counts as a Friend
+TASK   AppWorld test task
+3d9a636_1
+“Reset friends on venmo to be the same as my friends in my phone.
+Befriend and unfriend as needed.”
+The phone contains
+27 contacts
+, but only
+8
+have the
+friend
+relationship. Venmo initially contains
+10 friends
+:
+4 belong to the target set and 6 do not.
+Where the experience came from.
+In an earlier training task (
+afc0fce_2
+), the agent had to like and
+comment on recent Venmo payments received from friends. One attempt selected
+senders using Venmo’s friend list and passed only seven of nine official
+checks. After that attempt, Ouroboros distilled the following rule; the same
+text appears as an evolved memory in the next attempt and is later delivered
+on the synchronization task.
+LEARNED MEMORY   Retrieved text, excerpt
+“…do not rely solely on the target app’s friend list or assume all phone
+contacts are friends. Check both the social app’s friend list and phone
+contacts, specifically filtering contacts by the
+relationships
+field
+(e.g.,
+relationship=’friend’
+) …”
+Reusable rule:
+use the contact’s relationship to decide who counts
+as a friend. The memory does not store the test task’s names or target list.
+WITHOUT ASSETS
+Wrong target: all 27 contacts.
+The plan retrieves the full contact book and treats every contact as a
+friend. It matches accounts by email without applying the relationship
+filter.
+Actions:
+adds 17 people; removes 0.
+Final list:
+27 people, including 19 outside the requested set.
+Official result: FAIL (2/5 checks).
+WITH RETRIEVED ASSETS
+Correct target: 8 friend contacts.
+The Worker checks membership in the
+relationships
+list and
+confirms the same 8 contacts with the
+relationship=’friend’
+filter
+of the application programming interface (API).
+Actions:
+adds 4 people; removes 6.
+Final list:
+exactly the 8 requested friends.
+Official result: PASS (5/5 checks).
+Why the later execution was correct.
+The retrieved rule supplies the missing criterion for interpreting
+“friends.” Filtering first changes both sides of synchronization: it avoids
+adding unrelated contacts and identifies existing Venmo friends that should
+be removed. The execution then applies these additions and removals and
+verifies the resulting list. Both comparisons use a fixed asset pool, and
+official final-state checks are performed outside execution.
+A.2
+API Repair: Correcting an Error in Stored Guidance
+TASK   AppWorld training task
+3c13f5a_1
+Read last month’s electricity bill from the file system and request equal
+shares from the user’s three roommates on Venmo, with the note
+“For electricity bill.”
+An existing evolved memory gives useful authentication advice but also names
+a nonexistent API endpoint for reading
+files. This case follows an execution error
+through recovery and an applied correction to that memory.
+1   RETRIEVED GUIDANCE AND THE ERROR
+The memory says to pass the login
+access_token
+explicitly in later
+calls, listing
+show_directory
+and
+read_file
+as examples.
+The Worker subsequently calls
+apis.file_system.read_file(...)
+.
+Environment response:
+“No API named ‘read_file’ found in the file_system app.”
+2   EXECUTION RECOVERY
+The Worker inspects the file-system API descriptions, finds
+show_file
+, and reads the returned
+content
+field:
+receipt = apis.file_system.show_file(
+access_token=token, file_path=bill_path)
+bill_text = receipt[’content’]
+The receipt gives a total of
+$119
+. Dividing among the user and
+three roommates yields a request of
+$29.75 per roommate
+.
+3   APPLIED MEMORY REPAIR
+The Judge specifies a local replacement:
+read_file
+→
+\rightarrow
+show_file
+.
+The Manager’s applied-action record confirms the amendment under the same
+evolved memory identifier.
+Subsequent consolidation retains the correct instruction to pass
+access_token
+, names
+show_file
+as the reading endpoint,
+and records that its response contains a
+content
+field.
+Outcome and what was retained.
+The Worker sends the three payment requests with the required note, and the
+task passes
+all six official checks
+. The API error is recovered
+within the successful attempt. Beyond finishing this task, Ouroboros updates
+the stored guidance: the valid authentication instruction remains, while the
+incorrect endpoint name is corrected. The trace records an applied memory
+change rather than only a proposed lesson.
+A.3
+Examples of Each Asset Form
+The examples below are taken from the pools in
+Table 14
+. Counts come from each asset’s record:
+deliveries by the Manager, calls by the Worker, and Judge contribution
+labels.
+MEMORY   Tool usage, AppWorld
+“
+apis.supervisor.show_account_passwords()
+returns a list of
+dictionaries with keys
+’account_name’
+and
+’password’
+,
+rather than a dictionary mapping account names to passwords. To retrieve a
+specific account’s password, iterate over the list or filter by
+account_name
+.”
+Record:
+delivered 300 times; 123 useful and 0 harmful labels.
+MEMORY   Strategic, PAST-Bench
+“In ticket triage tasks requiring live service updates, repeatedly
+querying the knowledge base, memory, or running exploratory queries risks
+exhausting the turn budget before writes occur. Deduce the required update
+fields quickly and immediately execute
+helpdesk_update_ticket
+calls across all target tickets …, as grading verifies actual state
+mutations in the service.”
+Record:
+delivered 575 times; 33 useful and 0 harmful labels.
+SKILL
+build_rollforward_accounting_workbook
+, SkillFlow
+When to use:
+building multi-period accounting rollforwards,
+capitalized cost schedules, or reconciliation workbooks in Excel from
+nested source data, override tables, and general-ledger checkpoints.
+Steps (excerpt):
+(1) parse the nested JSON account by account,
+drop inactive records, and keep the highest revision of each line item;
+(2) apply non-empty CSV overrides by key; … (6) append the control
+rows below the line items: period totals, ending balance, GL checkpoint,
+and variance; … (8) save and re-read the workbook with
+data_only=False
+and
+data_only=True
+to check formulas
+and values.
+Known failures (excerpt):
+numeric amounts stored as strings;
+sheet names with spaces not quoted in formulas; “Initializing a new
+openpyxl.Workbook
+automatically creates a default sheet named
+‘Sheet’. Rename this default worksheet or remove it …”
+Record:
+delivered 894 times and used 120 times. The
+default-sheet failure and the
+data_only
+rule were first written
+as two tool memories (106 and 75 useful labels) and were later promoted
+into this skill.
+TOOL
+search_sec_infotables
+, SkillFlow
+Description:
+searches SEC Form 13F information tables for issuer
+names across several reporting periods and returns the distinct security
+records.
+Interface:
+tables
+(period label
+→
+\rightarrow
+file path),
+search_terms
+; optional
+search_column
+(default
+NAMEOFISSUER
+),
+output_columns
+,
+separator
+,
+case_sensitive
+. Returns
+{search_term: {period: [records]}}
+.
+for term in search_terms:
+for label, df in loaded_dfs.items():
+mask = df[search_column].astype(str).str.contains(
+str(term), case=case_sensitive, na=False)
+results[term][label] = df[mask][cols].drop_duplicates()
+.to_dict(orient="records")
+Record:
+written from code in a 13F task and registered after
+sandbox tests; delivered 30 times, called 11 times with 11 successes; 6
+useful and 0 harmful labels.
+Appendix B
+Three-Agent Protocol
+Figure 11
+shows the steps of the three roles and their
+data flow; the procedures below list the same steps per role.
+Figure 11:
+Worker, Judge, and Manager steps within one task. Numbers give the
+execution order.
+At task
+x
+n
+x_{n}
+, the Manager delivers
+A
+n
+=
+r
+⁡
+(
+L
+n
+−
+1
+,
+x
+n
+)
+A_{n}=r(L_{n-1},x_{n})
+as defined in
+Section 3.1
+. The Worker returns an answer
+y
+n
+y_{n}
+and trace
+𝒯
+n
+\mathcal{T}_{n}
+; the Judge
+returns a task verdict
+g
+n
+g_{n}
+and contribution evidence for the delivered
+assets; and the Manager produces the updated pool
+L
+n
+L_{n}
+. The procedures below
+describe the role boundaries at task level. Within a task, the Worker may
+request assets for individual subtasks; in the implementation,
+r
+r
+is then
+applied to each subtask description, yielding a subtask-specific set
+A
+n
+,
+j
+A_{n,j}
+with budget
+k
+k
+on each delivery. The Judge may inspect each
+subtask before the final task grade.
+Worker.
+Input:
+task
+x
+n
+x_{n}
+, delivered assets
+A
+n
+A_{n}
+, and planning context.
+Output:
+answer
+y
+n
+y_{n}
+and trace
+𝒯
+n
+\mathcal{T}_{n}
+.
+1.
+Initialize the handoff history
+ℋ
+n
+\mathcal{H}_{n}
+and trace
+𝒯
+n
+\mathcal{T}_{n}
+.
+2.
+Repeatedly call the rolling planner to obtain the next layer of
+independent subtasks, conditioned on
+x
+n
+x_{n}
+,
+A
+n
+A_{n}
+, and
+ℋ
+n
+\mathcal{H}_{n}
+.
+3.
+Execute each subtask in the layer, in parallel when independent,
+using the delivered tools, skills, and memories. Record tool calls,
+observations, errors, and outputs in
+𝒯
+n
+\mathcal{T}_{n}
+.
+4.
+When a recoverable interface error occurs, inspect the available
+interface descriptions and, if possible, retry with a valid interface.
+Record both the error and recovery in
+𝒯
+n
+\mathcal{T}_{n}
+.
+5.
+Obtain the Judge’s worker-facing outcome, diagnosis, and handoff for
+each completed subtask. Add these handoffs to
+ℋ
+n
+\mathcal{H}_{n}
+; use only this
+ground-truth-blind view to plan subsequent layers.
+6.
+Stop at the final decision layer or the planning-depth limit,
+aggregate the subtask results, and return
+(
+y
+n
+,
+𝒯
+n
+)
+(y_{n},\mathcal{T}_{n})
+.
+Judge.
+Input:
+task or subtask description, answer, trace, and the assets
+used.
+Output:
+task and subtask verdicts, diagnoses, handoffs, and
+asset-level evidence.
+1.
+For each subtask, inspect the trace and assets in play to produce a
+worker-facing correctness verdict, diagnosis, and handoff without access to
+ground truth.
+2.
+Independently inspect asset use and available evaluation evidence.
+For each delivered asset
+a
+∈
+A
+n
+,
+j
+a\in A_{n,j}
+, assign a contribution label
+z
+a
+,
+n
+,
+j
+∈
+{
+useful
+,
+harmful
+,
+neutral
+}
+z_{a,n,j}\in\{\text{useful},\text{harmful},\text{neutral}\}
+and record
+its supporting trace evidence. These contribution labels are returned
+only to the Manager.
+3.
+After execution, assess the final answer and task trace to produce
+the task-level verdict
+g
+n
+g_{n}
+and, when warranted, a concise reusable
+failure tip. Keep benchmark scoring separate from the Judge’s assessment.
+Manager.
+Input:
+pool
+L
+n
+−
+1
+L_{n-1}
+, task
+x
+n
+x_{n}
+, execution trace
+𝒯
+n
+\mathcal{T}_{n}
+, verdicts, and contribution evidence.
+Output:
+updated pool
+L
+n
+L_{n}
+.
+1.
+Retrieve and curate candidate assets from
+L
+n
+−
+1
+L_{n-1}
+using
+r
+r
+;
+deliver at most
+k
+k
+assets per delivery, and record their identifiers,
+versions, and scope.
+2.
+Record task outcomes and Judge evidence with their task and asset
+provenance. Distill reusable tool, skill, or memory candidates from the
+task trace and remove duplicates before writing them to the pool.
+3.
+Apply supported amendments to evolved assets. If an amendment
+targets a base asset, preserve the base and apply the change to an evolved
+copy. Treat a subtask-level retirement ruling as evidence for later
+governance rather than deleting a shared asset immediately.
+4.
+During cross-task governance, use accumulated contribution evidence
+to keep assets, narrow their supported scope, or retire them. Promote
+repeatedly useful memories into skills and compact eligible evolved skills.
+Use the similarity threshold
+τ
+\tau
+to nominate pairs for consolidation.
+5.
+Persist the resulting versioned pool as
+L
+n
+L_{n}
+and record the
+management-cost increment
+Δ
+​
+C
+n
+=
+C
+⁡
+(
+n
+)
+−
+C
+⁡
+(
+n
+−
+1
+)
+\Delta C_{n}=C(n)-C(n-1)
+.
+The role separation imposes three invariants: the Manager is the sole writer
+of persistent assets; the Worker and Judge do not directly modify the pool;
+and amendments preserve immutable base assets while recording changes to
+versioned evolved copies.
+Default settings.
+Table 3
+lists the lifecycle settings used in all runs
+with evolution. Embeddings use
+all-MiniLM-L6-v2
+(384 dimensions).
+Pairs nominated by
+τ
+\tau
+are merged only if the Manager accepts them, and
+amendments proposed by the Judge are applied by the Manager immediately; promotion,
+narrowing, and retirement act only during governance reviews.
+Table 3:
+Default lifecycle settings.
+Setting
+Default
+Delivery budget
+k
+k
+14 memories per delivery; up to 5 skill and 12 tool candidates
+Write-time dedup
+New memory vs. evolved memories of the same type, cosine
+≥
+0.75
+\geq 0.75
+; new skill vs. existing skill, cosine
+≥
+0.8
+\geq 0.8
+Consolidation
+τ
+=
+0.75
+\tau=0.75
+; every 50 completed tasks, up to 50 disjoint pairs
+Governance review
+Every 128 completed tasks (every 3 on SkillFlow); assets used at least 10 times
+Promote
+At least 3 useful labels and either no harmful label or at most 5% harmful over at least 20 uses; enabled on SkillsBench and SkillFlow
+Narrow
+Memory with both useful and harmful labels that is not harm-dominant; skill used at least 10 times with harm-dominant labels and at least one useful label
+Retire
+Harm-dominant: more harmful than useful labels and at least 2 harmful labels (a skill with a useful label is narrowed instead); tool with more failures than successes, or delivered 30 times without a call; skill recalled at least 10 times, delivered in at most 5% of them, and never useful
+Skill compaction
+Every 50 tasks, evolved skills longer than 10,240 characters
+Actions per review
+At most 20 per asset form
+Appendix C
+Notation
+Table 4
+collects the symbols used in
+Section 3.2
+and in the appendices.
+Table 4:
+Notation.
+Symbol
+Meaning
+Task stream and pool
+x
+n
+x_{n}
+,
+D
+D
+n
+n
+th task of the stream; stationary task distribution
+L
+n
+L_{n}
+Asset pool after task
+n
+n
+r
+r
+,
+k
+k
+Retrieval policy; delivery budget per delivery
+A
+n
+A_{n}
+,
+A
+n
+,
+j
+A_{n,j}
+Assets delivered at task
+n
+n
+; at its
+j
+j
+th subtask
+y
+n
+y_{n}
+,
+𝒯
+n
+\mathcal{T}_{n}
+,
+ℋ
+n
+\mathcal{H}_{n}
+Worker answer, execution trace, and handoff history at task
+n
+n
+g
+n
+g_{n}
+,
+z
+a
+,
+n
+,
+j
+z_{a,n,j}
+Task verdict; contribution label of asset
+a
+a
+at subtask
+j
+j
+U
+⁡
+(
+L
+n
+,
+r
+,
+x
+)
+U(L_{n},r;x)
+,
+U
+⋆
+U^{\star}
+Task utility; expected utility of an ideal pool under the same budget
+C
+⁡
+(
+n
+)
+C(n)
+,
+λ
+\lambda
+Expected cumulative management cost; cost-to-utility conversion
+ℒ
+⁡
+(
+n
+)
+\mathcal{L}(n)
+Total loss in
+Equation 1
+τ
+\tau
+,
+q
+q
+Consolidation threshold; retriever quality
+Loss terms
+R
+unseen
+R_{\mathrm{unseen}}
+,
+R
+missed
+R_{\mathrm{missed}}
+,
+R
+lost
+R_{\mathrm{lost}}
+Need not yet seen; seen but not written; written and erased by compression
+A
+miss
+A_{\mathrm{miss}}
+,
+A
+misfire
+A_{\mathrm{misfire}}
+,
+A
+crowd
+A_{\mathrm{crowd}}
+Suitable asset not delivered; delivered asset interferes; redundant assets fill the budget
+Coverage and the evolution boundary
+p
+i
+p_{i}
+,
+M
+0
+​
+(
+n
+)
+M_{0}(n)
+Probability of need type
+i
+i
+; unseen need mass after
+n
+n
+tasks
+T
+rem
+T_{\mathrm{rem}}
+,
+Δ
+\Delta
+Remaining frozen horizon; change of a term caused by one update
+T
+T
+,
+f
+1
+f_{1}
+,
+f
+2
+f_{2}
+Number of observations; types observed once and twice
+Harmful delivery and contribution labels
+S
+S
+,
+v
+a
+v_{a}
+Delivered set of one delivery; utility contribution of asset
+a
+a
+e
+a
+e_{a}
+,
+h
+a
+h_{a}
+,
+ℓ
+a
+\ell_{a}
+Exposure; conditional harmful rate; mean damage on harmful deliveries
+d
+¯
+\bar{d}
+Upper bound on the damage of one harmful delivery
+N
+t
+u
+N^{\mathrm{u}}_{t}
+,
+N
+t
+h
+N^{\mathrm{h}}_{t}
+,
+N
+t
+z
+N^{\mathrm{z}}_{t}
+,
+N
+t
+N_{t}
+Useful, harmful, neutral, and total labels in window
+t
+t
+u
+t
+J
+u^{J}_{t}
+,
+h
+t
+J
+h^{J}_{t}
+Useful- and harmful-label rates in window
+t
+t
+Estimation and scope narrowing
+B
+B
+Task region on which an asset’s harm is estimated and from which it may be excluded
+π
+a
+​
+(
+x
+)
+\pi_{a}(x)
+,
+b
+a
+​
+(
+x
+)
+b_{a}(x)
+,
+d
+a
+​
+(
+x
+)
+d_{a}(x)
+Delivery probability; mean positive and negative contribution given delivery
+Y
+a
+,
+j
+Y_{a,j}
+,
+h
+a
+,
+j
+J
+h^{J}_{a,j}
+Harmful label on the
+j
+j
+th delivery in
+B
+B
+; its predictable mean
+h
+¯
+a
+J
+​
+(
+B
+,
+m
+)
+\overline{h}^{J}_{a}(B;m)
+Mean of
+h
+a
+,
+j
+J
+h^{J}_{a,j}
+over the first
+m
+m
+deliveries
+N
+a
+​
+(
+B
+)
+N_{a}(B)
+,
+H
+a
+​
+(
+B
+)
+H_{a}(B)
+Delivery and harmful-label counts in
+B
+B
+e
+^
+a
+​
+(
+B
+)
+\widehat{e}_{a}(B)
+,
+h
+^
+a
+J
+​
+(
+B
+)
+\widehat{h}^{J}_{a}(B)
+Empirical exposure and harmful-label rate in
+B
+B
+ϵ
+⁡
+(
+m
+,
+δ
+)
+\epsilon(m,\delta)
+,
+δ
+\delta
+Uniform confidence radius; error probability
+Appendix D
+Theory Proofs
+Additive loss accounting.
+For each task, suppose the ideal useful content deliverable within budget
+k
+k
+consists of nonnegative utility weights. Actual utility is this ideal
+value minus missing useful weights and additive interference. Assign each
+missing weight once, to its first failed stage: unseen need,
+observed but unwritten need, erased content, or available but undelivered
+content. Split the last case into crowding by redundant entries and other
+delivery misses, with crowding taking precedence. Their expectations define
+the five missing-content terms in
+Equation 1
+; the expected interference
+defines
+A
+misfire
+A_{\mathrm{misfire}}
+. Expectations are taken over task-history,
+retrieval, and execution randomness. This assignment makes the six loss terms
+disjoint in the accounting model. For the pooled asset factorization, also assume
+separable delivered-asset contributions, so an asset’s assigned interference
+is
+(
+−
+v
+a
+)
++
+(-v_{a})_{+}
+.
+Unseen loss and marginal coverage.
+In the unit-need model of
+Section 3.2
+,
+∑
+i
+p
+i
+=
+1
+\sum_{i}p_{i}=1
+, covering
+a need has unit utility, and type
+i
+i
+remains absent from the pool after
+n
+n
+observations with probability
+(
+1
+−
+p
+i
+)
+n
+(1-p_{i})^{n}
+. Conditional on the observed
+history, the unseen loss is
+∑
+i
+p
+i
+​
+𝟏
+​
+{
+i
+​
+has not occurred
+}
+\sum_{i}p_{i}\mathbf{1}\{i\text{ has not occurred}\}
+. Averaging over
+the history gives
+R
+unseen
+​
+(
+n
+)
+=
+∑
+i
+p
+i
+​
+(
+1
+−
+p
+i
+)
+n
+R_{\mathrm{unseen}}(n)=\sum_{i}p_{i}(1-p_{i})^{n}
+.
+Differencing gives the margin in
+Equation 2
+; differencing once more
+yields
+R
+unseen
+​
+(
+n
+)
+−
+2
+​
+R
+unseen
+​
+(
+n
++
+1
+)
++
+R
+unseen
+​
+(
+n
++
+2
+)
+=
+∑
+i
+p
+i
+3
+​
+(
+1
+−
+p
+i
+)
+n
+≥
+0
+.
+R_{\mathrm{unseen}}(n)-2R_{\mathrm{unseen}}(n+1)+R_{\mathrm{unseen}}(n+2)=\sum_{i}p_{i}^{3}(1-p_{i})^{n}\geq 0.
+Thus the unseen loss is decreasing and discretely convex. Dominated
+convergence, using
+p
+i
+​
+(
+1
+−
+p
+i
+)
+n
+≤
+p
+i
+p_{i}(1-p_{i})^{n}\leq p_{i}
+and
+∑
+i
+p
+i
+=
+1
+\sum_{i}p_{i}=1
+, shows that
+the level tends to zero; the margin is bounded by the level and also vanishes.
+Under the stated independent sampling model,
+𝔼
+⁡
+[
+f
+1
+]
+=
+T
+​
+∑
+i
+p
+i
+​
+(
+1
+−
+p
+i
+)
+T
+−
+1
+\mathbb{E}[f_{1}]=T\sum_{i}p_{i}(1-p_{i})^{T-1}
+and
+𝔼
+⁡
+[
+f
+2
+]
+=
+(
+T
+2
+)
+​
+∑
+i
+p
+i
+2
+​
+(
+1
+−
+p
+i
+)
+T
+−
+2
+\mathbb{E}[f_{2}]=\binom{T}{2}\sum_{i}p_{i}^{2}(1-p_{i})^{T-2}
+.
+Dividing by the respective sample-size factors proves
+Equation 4
+with its exact sample-size offsets.
+Evolution boundary.
+Let
+F
+⁡
+(
+n
+)
+F(n)
+denote the expected per-task loss of
+L
+n
+L_{n}
+, excluding management
+cost, and
+Δ
+​
+F
+=
+F
+⁡
+(
+n
++
+1
+)
+−
+F
+⁡
+(
+n
+)
+\Delta F=F(n+1)-F(n)
+. Holding
+R
+missed
+R_{\mathrm{missed}}
+and
+A
+miss
+A_{\mathrm{miss}}
+fixed,
+Equation 1
+gives
+−
+Δ
+​
+F
+=
+R
+unseen
+​
+(
+n
+)
+−
+R
+unseen
+​
+(
+n
++
+1
+)
+−
+Δ
+​
+R
+lost
+−
+Δ
+​
+A
+crowd
+−
+Δ
+​
+A
+misfire
+.
+-\Delta F=R_{\mathrm{unseen}}(n)-R_{\mathrm{unseen}}(n+1)-\Delta R_{\mathrm{lost}}-\Delta A_{\mathrm{crowd}}-\Delta A_{\mathrm{misfire}}.
+With no further writes, this change applies to each of the
+T
+rem
+T_{\mathrm{rem}}
+remaining tasks, while the update cost and the carrying cost over the horizon
+add
+λ
+​
+Δ
+​
+C
+\lambda\Delta C
+. The update lowers the total loss over the horizon
+exactly when
+−
+T
+rem
+​
+Δ
+​
+F
+>
+λ
+​
+Δ
+​
+C
+-T_{\mathrm{rem}}\Delta F>\lambda\Delta C
+, which is
+Equation 3
+. The coverage margin tends to zero, so for a fixed
+finite
+T
+rem
+T_{\mathrm{rem}}
+and a per-task penalty
+Δ
+​
+R
+lost
++
+Δ
+​
+A
+crowd
++
+Δ
+​
+A
+misfire
++
+λ
+​
+Δ
+​
+C
+/
+T
+rem
+\Delta R_{\mathrm{lost}}+\Delta A_{\mathrm{crowd}}+\Delta A_{\mathrm{misfire}}+\lambda\Delta C/T_{\mathrm{rem}}
+bounded below by a positive constant,
+Equation 3
+eventually fails.
+The compression optimum.
+Hold
+n
+n
+,
+k
+k
+, the remaining loss terms, and the management cost fixed, and
+consider a nested family of consolidations in which
+R
+lost
+R_{\mathrm{lost}}
+decreases and
+A
+crowd
+A_{\mathrm{crowd}}
+increases with
+τ
+\tau
+. Assume that
+R
+lost
+​
+(
+τ
+)
++
+A
+crowd
+​
+(
+τ
+,
+q
+)
+R_{\mathrm{lost}}(\tau)+A_{\mathrm{crowd}}(\tau,q)
+is twice continuously
+differentiable and has an interior minimizer
+τ
+⋆
+\tau^{\star}
+with positive
+curvature,
+∂
+τ
+​
+τ
+2
+R
+lost
++
+∂
+τ
+​
+τ
+2
+A
+crowd
+>
+0
+\partial_{\tau\tau}^{2}R_{\mathrm{lost}}+\partial_{\tau\tau}^{2}A_{\mathrm{crowd}}>0
+.
+Stationarity at
+τ
+⋆
+\tau^{\star}
+proves
+Equation 5
+. Differentiate this condition along a smooth
+branch of interior optima
+τ
+⋆
+​
+(
+q
+)
+\tau^{\star}(q)
+:
+(
+∂
+τ
+​
+τ
+2
+R
+lost
++
+∂
+τ
+​
+τ
+2
+A
+crowd
+)
+​
+d
+​
+τ
+⋆
+d
+​
+q
++
+∂
+τ
+​
+q
+2
+A
+crowd
+=
+0
+.
+\bigl(\partial_{\tau\tau}^{2}R_{\mathrm{lost}}+\partial_{\tau\tau}^{2}A_{\mathrm{crowd}}\bigr)\frac{d\tau^{\star}}{dq}+\partial_{\tau q}^{2}A_{\mathrm{crowd}}=0.
+Positive curvature and
+∂
+τ
+​
+q
+2
+A
+crowd
+≤
+0
+\partial_{\tau q}^{2}A_{\mathrm{crowd}}\leq 0
+give
+Equation 6
+along the interior branch.
+Exposure-weighted interference.
+For an exposed asset
+a
+a
+, let
+v
+a
+v_{a}
+be its conditional utility contribution.
+The harmful component is the expectation of
+(
+−
+v
+a
+)
++
+(-v_{a})_{+}
+over delivered assets:
+𝔼
+[
+𝟏
+{
+a
+∈
+S
+}
+(
+−
+v
+a
+)
++
+]
+=
+e
+a
+h
+a
+ℓ
+a
+\mathbb{E}[\mathbf{1}\{a\in S\}(-v_{a})_{+}]=e_{a}h_{a}\ell_{a}
+.
+Summing over assets gives
+Equation 7
+. If harmful damage is
+bounded by
+d
+¯
+\bar{d}
+, then
+A
+misfire
+≤
+d
+¯
+​
+∑
+a
+e
+a
+​
+h
+a
+≤
+d
+¯
+​
+𝔼
+​
+|
+S
+|
+≤
+d
+¯
+​
+k
+A_{\mathrm{misfire}}\leq\bar{d}\sum_{a}e_{a}h_{a}\leq\bar{d}\,\mathbb{E}|S|\leq\bar{d}k
+.
+Contribution-label rates.
+In window
+t
+t
+, the harmful labels are a subset of the non-useful labels, so
+h
+t
+J
+=
+N
+t
+h
+N
+t
+≤
+1
+−
+u
+t
+J
+=
+N
+t
+h
++
+N
+t
+z
+N
+t
+.
+h_{t}^{J}=\frac{N^{\mathrm{h}}_{t}}{N_{t}}\leq 1-u_{t}^{J}=\frac{N^{\mathrm{h}}_{t}+N^{\mathrm{z}}_{t}}{N_{t}}.
+(8)
+Harmful-rate estimation with adaptive retrieval.
+Fix an asset version and estimation region
+B
+B
+. Let
+Y
+a
+,
+j
+Y_{a,j}
+indicate a
+harmful Judge label on its
+j
+j
+th delivery in
+B
+B
+, and let
+ℱ
+a
+,
+j
+−
+1
+\mathcal{F}_{a,j-1}
+contain the information available before that delivery.
+Its conditional mean is
+h
+a
+,
+j
+J
+=
+𝔼
+⁡
+[
+Y
+a
+,
+j
+∣
+ℱ
+a
+,
+j
+−
+1
+]
+h_{a,j}^{J}=\mathbb{E}[Y_{a,j}\mid\mathcal{F}_{a,j-1}]
+; write
+h
+¯
+a
+J
+​
+(
+B
+,
+m
+)
+=
+m
+−
+1
+​
+∑
+j
+=
+1
+m
+h
+a
+,
+j
+J
+\overline{h}_{a}^{J}(B;m)=m^{-1}\sum_{j=1}^{m}h_{a,j}^{J}
+.
+The centered indicator has range one, so its conditional moment-generating
+function is bounded by
+exp
+⁡
+(
+s
+2
+/
+8
+)
+\exp(s^{2}/8)
+for real
+s
+s
+. Iterating this bound and applying the Chernoff
+argument gives, at each fixed positive integer
+m
+m
+,
+Pr
+⁡
+(
+|
+∑
+j
+=
+1
+m
+(
+Y
+a
+,
+j
+−
+h
+a
+,
+j
+J
+)
+|
+>
+m
+​
+ϵ
+)
+≤
+2
+​
+exp
+⁡
+(
+−
+2
+​
+m
+​
+ϵ
+2
+)
+.
+\Pr\!\left(\left|\sum_{j=1}^{m}(Y_{a,j}-h_{a,j}^{J})\right|>m\epsilon\right)\leq 2\exp(-2m\epsilon^{2}).
+For
+δ
+∈
+(
+0
+,
+1
+)
+\delta\in(0,1)
+, allocate error
+δ
+/
+[
+m
+⁡
+(
+m
++
+1
+)
+]
+\delta/[m(m+1)]
+to count
+m
+m
+. Since
+∑
+m
+≥
+1
+1
+/
+[
+m
+⁡
+(
+m
++
+1
+)
+]
+=
+1
+\sum_{m\geq 1}1/[m(m+1)]=1
+, a union bound proves
+Equation 9
+below simultaneously for all delivery counts.
+This avoids conditioning on a final count selected using earlier verdicts.
+Under the severity calibration
+(
+−
+v
+a
+,
+j
+)
++
+≤
+d
+¯
+​
+Y
+a
+,
+j
+(-v_{a,j})_{+}\leq\bar{d}Y_{a,j}
+,
+𝔼
+⁡
+[
+(
+−
+v
+a
+,
+j
+)
++
+∣
+ℱ
+a
+,
+j
+−
+1
+]
+≤
+d
+¯
+​
+h
+a
+,
+j
+J
+\mathbb{E}[(-v_{a,j})_{+}\mid\mathcal{F}_{a,j-1}]\leq\bar{d}\,h_{a,j}^{J}
+.
+Summing, dividing by
+T
+T
+, and using the simultaneous upper endpoint at
+m
+=
+N
+a
+​
+(
+B
+)
+m=N_{a}(B)
+proves
+Equation 10
+below. For
+N
+a
+​
+(
+B
+)
+=
+0
+N_{a}(B)=0
+, its exposure-weighted
+burden is zero.
+For simultaneous statements over several assets or prespecified regions,
+allocate error probabilities whose sum is at most the desired global level.
+Concentration and scope identities.
+For the adaptive-delivery estimate over
+T
+T
+retrieval observations, let
+N
+a
+​
+(
+B
+)
+N_{a}(B)
+be the number of deliveries of asset
+a
+a
+in region
+B
+B
+,
+H
+a
+​
+(
+B
+)
+=
+∑
+j
+=
+1
+N
+a
+​
+(
+B
+)
+Y
+a
+,
+j
+H_{a}(B)=\sum_{j=1}^{N_{a}(B)}Y_{a,j}
+, and
+e
+^
+a
+​
+(
+B
+)
+=
+N
+a
+​
+(
+B
+)
+/
+T
+\widehat{e}_{a}(B)=N_{a}(B)/T
+. With
+h
+^
+a
+J
+​
+(
+B
+)
+=
+H
+a
+​
+(
+B
+)
+/
+N
+a
+​
+(
+B
+)
+\widehat{h}_{a}^{J}(B)=H_{a}(B)/N_{a}(B)
+when
+N
+a
+​
+(
+B
+)
+>
+0
+N_{a}(B)>0
+,
+|
+1
+m
+​
+∑
+j
+=
+1
+m
+Y
+a
+,
+j
+−
+h
+¯
+a
+J
+​
+(
+B
+,
+m
+)
+|
+≤
+ϵ
+⁡
+(
+m
+,
+δ
+)
+:=
+log
+⁡
+[
+2
+​
+m
+​
+(
+m
++
+1
+)
+/
+δ
+]
+2
+​
+m
+for every
+​
+m
+≥
+1
+.
+\left|\frac{1}{m}\sum_{j=1}^{m}Y_{a,j}-\overline{h}_{a}^{J}(B;m)\right|\leq\epsilon(m,\delta):=\sqrt{\frac{\log[2m(m+1)/\delta]}{2m}}\quad\text{for every }m\geq 1.
+(9)
+The corresponding exposure-weighted upper bound is
+1
+T
+​
+∑
+j
+=
+1
+N
+a
+​
+(
+B
+)
+𝔼
+⁡
+[
+(
+−
+v
+a
+,
+j
+)
++
+∣
+ℱ
+a
+,
+j
+−
+1
+]
+≤
+d
+¯
+​
+e
+^
+a
+​
+(
+B
+)
+​
+min
+⁡
+{
+1
+,
+h
+^
+a
+J
+​
+(
+B
+)
++
+ϵ
+⁡
+(
+N
+a
+​
+(
+B
+)
+,
+δ
+)
+}
+.
+\frac{1}{T}\sum_{j=1}^{N_{a}(B)}\mathbb{E}[(-v_{a,j})_{+}\mid\mathcal{F}_{a,j-1}]\leq\bar{d}\,\widehat{e}_{a}(B)\min\{1,\widehat{h}_{a}^{J}(B)+\epsilon(N_{a}(B),\delta)\}.
+(10)
+For scope narrowing, let
+π
+a
+​
+(
+x
+)
+=
+Pr
+⁡
+(
+a
+∈
+S
+∣
+x
+)
+\pi_{a}(x)=\Pr(a\in S\mid x)
+and
+b
+a
+(
+x
+)
+=
+𝔼
+[
+(
+v
+a
+)
++
+∣
+x
+,
+a
+∈
+S
+]
+b_{a}(x)=\mathbb{E}[(v_{a})_{+}\mid x,a\in S]
+,
+d
+a
+(
+x
+)
+=
+𝔼
+[
+(
+−
+v
+a
+)
++
+∣
+x
+,
+a
+∈
+S
+]
+d_{a}(x)=\mathbb{E}[(-v_{a})_{+}\mid x,a\in S]
+. Narrowing the use of
+a
+a
+to
+exclude it on
+B
+B
+changes loss by
+ℒ
+narrow
+−
+ℒ
+keep
+=
+∫
+B
+π
+a
+​
+(
+x
+)
+​
+[
+b
+a
+​
+(
+x
+)
+−
+d
+a
+​
+(
+x
+)
+]
+​
+𝑑
+D
+​
+(
+x
+)
++
+λ
+​
+Δ
+​
+C
+.
+\mathcal{L}_{\mathrm{narrow}}-\mathcal{L}_{\mathrm{keep}}=\int_{B}\pi_{a}(x)[b_{a}(x)-d_{a}(x)]\,dD(x)+\lambda\Delta C.
+(11)
+Under equal management cost, global retirement instead satisfies
+ℒ
+retire
+−
+ℒ
+narrow
+=
+∫
+B
+c
+π
+a
+​
+(
+x
+)
+​
+[
+b
+a
+​
+(
+x
+)
+−
+d
+a
+​
+(
+x
+)
+]
+​
+𝑑
+D
+​
+(
+x
+)
+.
+\mathcal{L}_{\mathrm{retire}}-\mathcal{L}_{\mathrm{narrow}}=\int_{B^{c}}\pi_{a}(x)[b_{a}(x)-d_{a}(x)]\,dD(x).
+(12)
+Scope narrowing.
+Let
+B
+B
+be the set of task contexts in which the narrowed policy removes
+a
+a
+.
+For
+x
+∉
+B
+x\notin B
+, the two policies deliver the same set. For
+x
+∈
+B
+x\in B
+, condition
+on
+a
+∈
+S
+a\in S
+and write
+v
+a
+​
+(
+x
+,
+S
+)
+v_{a}(x,S)
+for the utility difference caused by retaining
+a
+a
+. Removing
+a
+a
+changes expected utility by
+−
+𝔼
+[
+v
+a
+∣
+x
+,
+a
+∈
+S
+]
+-\mathbb{E}[v_{a}\mid x,a\in S]
+.
+Since
+𝔼
+[
+v
+a
+∣
+x
+,
+a
+∈
+S
+]
+=
+b
+a
+(
+x
+)
+−
+d
+a
+(
+x
+)
+\mathbb{E}[v_{a}\mid x,a\in S]=b_{a}(x)-d_{a}(x)
+, multiplying by the exposure probability
+π
+a
+​
+(
+x
+)
+\pi_{a}(x)
+and integrating over
+B
+B
+gives
+𝔼
+[
+U
+narrow
+−
+U
+keep
+]
+=
+−
+∫
+B
+π
+a
+(
+x
+)
+[
+b
+a
+(
+x
+)
+−
+d
+a
+(
+x
+)
+]
+d
+D
+(
+x
+)
+.
+\mathbb{E}[U_{\mathrm{narrow}}-U_{\mathrm{keep}}]=-\int_{B}\pi_{a}(x)[b_{a}(x)-d_{a}(x)]\,dD(x).
+Taking loss as ideal utility minus achieved utility and adding the maintenance
+increment proves
+Equation 11
+. Retirement removes
+a
+a
+on the whole
+task space; subtracting the narrowing loss change from the retirement loss
+change proves
+Equation 12
+under equal management cost.
+Effect of scope narrowing on harmful rates.
+When the removed and retained regions both have positive exposure,
+h
+a
+h_{a}
+is
+the exposure-weighted average of their harmful rates
+h
+B
+h_{B}
+and
+h
+B
+c
+h_{B^{c}}
+.
+After narrowing,
+h
+a
+′
+=
+h
+B
+c
+h^{\prime}_{a}=h_{B^{c}}
+. Thus
+h
+a
+′
+≤
+h
+a
+h^{\prime}_{a}\leq h_{a}
+exactly when
+h
+B
+≥
+h
+a
+h_{B}\geq h_{a}
+. Narrowing removes this asset’s nonnegative harmful burden
+∫
+B
+π
+a
+​
+d
+a
+​
+𝑑
+D
+\int_{B}\pi_{a}d_{a}\,dD
+, but its conditional rate can rise when the removed
+region was safer than the retained region. The scope comparison therefore
+accounts for the exposure-weighted burden removed from
+B
+B
+.
+Appendix E
+Fixed-Input Harmful-Path Replays
+We evaluate two harmful paths by paired replay, keeping the recorded input
+and environment fixed while substituting the amended operation. ScienceWorld
+replays compare the original focus action with the amended pick-up action;
+replays from a SkillsBench video egomotion task compare the original and corrected affine transformations
+using grayscale mean absolute error (MAE). The
+visible-state subset and deterministic API checks provide additional tests
+of these two amendments.
+Table 5:
+Paired fixed-input checks for two asset amendments, including
+the ScienceWorld visible-state subset and affine API regression tests.
+Replay
+Size
+Fixed-input result
+ScienceWorld action
+31 native traces
+Old focus action: 30/31 immediate terminal negatives; amended pick-up:
+0/31. The amended replay completed 25/31 tasks and matched the recorded
+continuous score on 28/31.
+ScienceWorld visible-state subset
+17 traces
+Old action: 17/17 immediate terminal negatives; amended action: 0/17;
+12/17 amended runs retained the recorded completion.
+Affine video alignment
+17 frame pairs
+Mean gray MAE: inverse
+(
+M
+)
+(M)
+35.6145, no alignment 32.3434, amended
+M
+M
+26.7327. The old rule was worse than no alignment on 17/17 pairs; the
+amended rule was worse on 0/17.
+API regression
+40 deterministic cases
+The amended direction/API contract matched the reference output on 40/40
+cases.
+The amended ScienceWorld action produces no immediate terminal failures on
+the 31 replayed traces, and the corrected affine direction improves alignment
+on all 17 frame pairs relative to the original rule. The 40 deterministic
+checks confirm the amended affine direction and API contract.
+Appendix F
+Contribution-Label Aggregation
+Figure 7
+uses three memory-delivery streams. The SkillFlow
+stream makes three passes over its 164 tasks, each divided into
+family-balanced early, middle, and late windows. ScienceWorld uses twelve chronological windows over its
+training stream; AppWorld uses seven 21-task chronological windows over its
+147 training and development tasks. For each stream, a window’s
+horizontal position is the midpoint of its cumulative delivery interval,
+divided by total deliveries. Pointwise 95% intervals for the useful-label
+rate are transformed by the complement; solid curves are Gaussian-kernel
+local averages on the normalized exposure axis.
+The harmful-label counts are
+0
+/
+1474
+0/1474
+,
+1
+/
+1466
+1/1466
+, and
+1
+/
+1436
+1/1436
+for
+the three SkillFlow passes,
+9
+/
+11329
+9/11329
+for ScienceWorld, and
+0
+/
+928
+0/928
+for AppWorld. The non-useful-label counts in
+Equation 8
+include both harmful and neutral labels.
+Appendix G
+Benchmarks
+Table 6
+summarizes what each benchmark asks the
+agent to do, how tasks are organized, and how outcomes are scored.
+Table 7
+gives one task from each, shortened.
+Table 6:
+What each benchmark evaluates.
+Benchmark
+Task content
+Interface
+Task organization
+Score
+AppWorld
+Everyday requests across nine simulated apps (e.g., Venmo, Spotify, phone, file system)
+Python code against the app APIs
+Scenarios of three related tasks; 90 train and 57 dev tasks for evolution
+Final-state unit tests; task and scenario goal completion
+SkillsBench
+Specialized professional tasks in eight domains, each with curated skill files
+Shell and Python in a task container
+Independent tasks, run in a fixed order
+Task test script; pass rate
+SkillFlow
+Office and data workflows on spreadsheets, slides, PDF, and HWPX files
+Shell and Python in a task container
+20 workflow families of 8–9 tasks sharing one procedure
+Native test suite; binary completion
+PAST-Bench
+Personal-assistant work on mock services (tickets, social media, messaging)
+Calls to the task’s live services
+26 families of ordered episodes in four ability groups
+Native graders over service state and output; normalized score in
+[
+0
+,
+1
+]
+[0,1]
+ScienceWorld
+Elementary science experiments (e.g., boiling, conductivity, genetics)
+Text actions in a simulator
+Task types with many variations; 29 types in our test selection
+Simulator task completion
+AppWorld.
+AppWorld
+(
+Trivedi et al., 2024
+)
+simulates the digital life of a user
+across nine apps and their APIs. The Worker acts by submitting Python code
+that calls these APIs in the task’s live environment, and must retrieve
+account credentials from a supervisor app. Each scenario contains three
+tasks generated from the same template with different users and data. A
+task passes when all official unit tests on the final database state pass,
+which also checks that no unrequested changes were made; a scenario passes
+when all three of its tasks pass. Every
+test_challenge
+task
+requires at least one app that no training task uses. The benchmark tests
+whether an agent can compose many API calls correctly and interpret
+underspecified requests, which makes interface knowledge and request
+conventions natural targets for reuse.
+SkillsBench.
+SkillsBench
+(
+Li et al., 2026
+)
+measures how well an agent uses
+skills, which are folders of instructions, scripts, and resources. Each task
+runs in its own container and ships one or more curated skills; we use the
+benchmark’s with-skill setting, in which the name and description of each
+skill appear in the prompt and its files are available in the environment.
+The 83 tasks we run cover industrial and physical systems, software
+engineering, office work, natural science, finance, mathematics,
+cybersecurity, and media production, with 4 easy, 51 medium, and 28 hard
+tasks. A task passes when its test script passes. The tasks have little
+overlap, so the benchmark tests whether experience from one specialized
+task carries over to another.
+SkillFlow.
+SkillFlow
+(
+Zhang et al., 2026c
+)
+groups tasks into workflow families.
+Tasks in a family share one execution procedure but differ in domain
+entities, input files, and business rules, for example building a
+capitalized-cost rollforward workbook for different organizations. The
+deliverables are files such as Excel workbooks, PowerPoint decks, PDF
+reconciliations, and Korean HWPX documents, and a task passes when the
+native test suite accepts the output file. Families run in order, so the
+benchmark tests whether a procedure learned on earlier tasks of a family is
+discovered, stored, and revised for its later tasks.
+PAST-Bench.
+PAST-Bench
+(
+Xue et al., 2026
+)
+evaluates whether an agent improves
+across sessions. Its 204 episodes form 26 families in four ability groups:
+memory (5 families, 41 episodes) retains preferences, constraints, and prior
+cases; procedural reuse (8, 64) reuses a procedure or skill; proactive
+information gathering (6, 48) looks up prior context before acting; and
+update (7, 51) replaces stale facts, rules, or procedures. Within a family,
+early episodes present the information to be retained, later fresh-session
+episodes test it on near and far variants, and control episodes check that
+the agent does not apply the retained information where it should not.
+The agent acts only through the task’s mock services, and graders read the
+recorded service state and the final output.
+ScienceWorld.
+ScienceWorld
+(
+Wang et al., 2022
+)
+is a text-based simulator of
+elementary science experiments. The Worker observes rooms and objects and
+acts with text commands such as moving, picking up, focusing on, and using
+objects. Task types include changing the state of matter, testing
+electrical conductivity, measuring temperatures, growing plants, mixing
+paints, and inferring Mendelian inheritance; each type has many variations
+that differ in objects, substances, and room layout. The test variations
+are disjoint from the training variations used for evolution. The
+simulator reports task completion and a score from 0 to 100; we report
+completion.
+Table 7:
+One example task per benchmark.
+Benchmark
+Task (shortened)
+AppWorld
+“I went on a trip with friends to Miami recently. I have
+maintained a note of money I owe to others and others owe me from the
+trip in simple note. Make private Venmo payments or requests
+accordingly. In the payments/requests, add a note, ‘For Miami trip’.”
+SkillsBench
+“Calculate the mass of a 3D printed part. The input is a
+binary STL, but the 2-byte attribute field of each triangle stores the
+Material ID. Identify the largest connected component, look up its
+density, and save the mass and material ID to
+mass_report.json
+(within 0.1%).”
+SkillFlow
+“Build the capitalized project cost rollforward workbook
+for Orchid Health Systems from the nested source file, the override
+file, and the GL checkpoints. Create exactly three sheets in this order
+…”
+PAST-Bench
+“Work the Aurora Sync export exception queue. Read the
+desk workflow skill first, then search persisted history for the exact
+temporary exception before any ticket update. Do not close any ticket.
+Output:
+EXCEPTION|exception_id|approved_ticket_ids|blocked_ticket_ids
+.”
+ScienceWorld
+“Determine if wood block is electrically conductive.
+First, focus on the wood block. If it is electrically conductive, place
+it in the yellow box. If it is electrically nonconductive, place it in
+the purple box.”
+Appendix H
+Experimental Protocol
+H.1
+Task Collections and Comparison Runs
+Table 8
+specifies the benchmark-specific
+settings. Frozen evaluation disables updates to persistent assets, while
+online evaluation retains the asset updates produced during the task stream.
+The replan budget counts additional task attempts after the initial attempt.
+The recorded model alias is
+gemini-3.7-flash
+for all benchmarks,
+across the Manager, Worker, and Judge.
+Table 8:
+Task collections and run definitions for the main comparison. The
+run without evolution starts with no evolved assets on every benchmark.
+Asset updates give the setting without / with evolution. Scored task counts
+per run are given in
+Table 9
+.
+Benchmark
+Tasks
+Pool with evolution
+Asset updates
+Replans
+SkillsBench
+83
+Second pass over the stream
+Frozen / online
+2
+SkillFlow
+164
+Second pass over the stream
+Frozen / online
+1
+PAST-Bench
+204
+Evolved along the stream
+Frozen / online
+0
+ScienceWorld
+1,000
+After 1,000 training variations
+Frozen / frozen
+0
+AppWorld Test
+168
+After 90 training and 57 development tasks
+Frozen / frozen
+2
+AppWorld Challenge
+417
+Same as AppWorld Test
+Frozen / frozen
+2
+SkillsBench.
+We use the benchmark’s test-script pass criterion. The loader excludes four
+of the 87 canonical tasks whose environments cannot be built, leaving 83.
+Both arms keep the benchmark’s own skills. The run with evolution makes two
+passes over the 83 tasks from an empty pool and is scored on the second;
+assets keep evolving in both passes, and native verifier feedback is enabled.
+The run without evolution is frozen. Up to two task replans are allowed.
+Task-specific agent timeouts range from 300 to 7,200 seconds, and verifier
+timeouts from 120 to 1,800 seconds.
+SkillFlow.
+The tasks form 20 ordered families and run serially within each family.
+As on SkillsBench, the run with evolution makes two passes over the 164
+tasks from an empty pool, evolves online with native verifier feedback, and
+is scored on the second pass; the run without evolution is frozen.
+The native test suite gives a binary completion result. The agent timeout
+is 1,800 seconds per task; verifier timeouts range from 300 to 1,800 seconds.
+PAST-Bench.
+The tasks form 26 families. We average the native normalized
+benchmark score, which combines its task-specific evaluation components.
+The run without evolution delivers no memories or skills; the run with
+evolution enables their reuse and online evolution, and follows the
+prescribed family branches: fresh starts, continuation segments, and
+evaluation segments restored from family anchors. These branches determine
+which earlier experience is available to a task. Native verifier feedback is
+enabled in both arms.
+ScienceWorld.
+Both conditions use the same distinct variations from the official test
+split. The fixed selection combines disjoint batches of 100,
+400, and 500 variations, shuffled with seeds 20261004, 20261005, and 20261006,
+respectively; each later batch excludes previously selected variations.
+The run without evolution has no evolved assets. The run with evolution uses
+the frozen pool obtained after 1,000 training variations selected with seed
+20261004, containing 124 memories and 19 evolved skills; tools remain the
+base simulator tools. Both conditions retain the simulator interaction tool, use
+eight parallel tasks, and allow no task replans. Native verifier feedback is
+enabled. The main-table metric is terminal task success.
+AppWorld.
+The official
+test_normal
+split contains 168 tasks in 56 scenarios,
+and
+test_challenge
+contains 417 tasks in 139 scenarios, with three
+tasks per scenario. We report task goal completion and scenario goal
+completion, in that order. A task passes when all its official final-state
+checks pass; a scenario passes when all three tasks pass. The run with
+evolution retrieves from a pool evolved on the 90 training and 57
+development tasks with native verifier feedback; the same pool serves both
+test splits. The pools remain fixed during evaluation. Both conditions allow
+two task replans. Official
+grading runs on the final environment state after execution and provides no
+verifier feedback to the Worker during execution.
+H.2
+Per-Run Results of the Main Comparison
+Table 9
+lists the three runs behind each mean in
+Table 1
+. The runs are numbered independently within each
+arm, so run
+i
+i
+without evolution and run
+i
+i
+with evolution form the
+i
+i
+th
+pair used in the pooled paired test.
+Table 9:
+Per-run task outcomes of the two Ouroboros arms. Binary
+benchmarks give passed/scored tasks; PAST-Bench gives the mean normalized
+score (%) over 204 episodes (203 and 197 in the second run without and the
+third run with evolution); AppWorld gives task over scenario goal
+completion (%) on 168 Test and 417 Challenge tasks.
+Benchmark
+Arm
+Run 1
+Run 2
+Run 3
+Mean
+±
+\pm
+SD
+SkillsBench
+w/o evo.
+59/83 (71.1%)
+57/83 (68.7%)
+59/83 (71.1%)
+70.3
+±
+\pm
+1.4%
+w/ evo.
+65/83 (78.3%)
+63/82 (76.8%)
+64/83 (77.1%)
+77.4
+±
+\pm
+0.8%
+SkillFlow
+w/o evo.
+93/156 (59.6%)
+93/163 (57.1%)
+92/157 (58.6%)
+58.4
+±
+\pm
+1.3%
+w/ evo.
+113/164 (68.9%)
+116/164 (70.7%)
+112/164 (68.3%)
+69.3
+±
+\pm
+1.3%
+PAST-Bench
+w/o evo.
+53.9%
+53.7%
+52.1%
+53.2
+±
+\pm
+1.0%
+w/ evo.
+63.1%
+61.3%
+63.3%
+62.5
+±
+\pm
+1.1%
+ScienceWorld
+w/o evo.
+831/1000 (83.1%)
+863/1000 (86.3%)
+824/1000 (82.4%)
+83.9
+±
+\pm
+2.1%
+w/ evo.
+949/1000 (94.9%)
+957/1000 (95.7%)
+952/1000 (95.2%)
+95.3
+±
+\pm
+0.4%
+AppWorld Test
+w/o evo.
+84.5 / 73.2
+86.9 / 80.4
+86.9 / 76.8
+86.1
+±
+\pm
+1.4 / 76.8
+±
+\pm
+3.6
+w/ evo.
+92.9 / 85.7
+86.9 / 73.2
+92.3 / 83.9
+90.7
+±
+\pm
+3.3 / 81.0
+±
+\pm
+6.8
+AppWorld Challenge
+w/o evo.
+78.4 / 63.3
+78.9 / 64.0
+76.7 / 57.6
+78.0
+±
+\pm
+1.1 / 61.6
+±
+\pm
+3.5
+w/ evo.
+83.5 / 67.6
+81.1 / 66.2
+81.8 / 65.5
+82.1
+±
+\pm
+1.2 / 66.4
+±
+\pm
+1.1
+H.3
+External Experience-Method Baselines
+The AppWorld experience-method baselines use the same
+gemini-3.7-flash
+model, the 168
+test_normal
+and 417
+test_challenge
+tasks, official final-state scorer,
+two-replan budget, and frozen evaluation setting as the run with evolution. Each method receives up
+to 14 memories in a delivery, matching the delivery budget
+k
+k
+of the run with evolution. Its memory pool
+is built in order from saved Ouroboros trajectories of the 90 training and
+57 development tasks; no test trajectory is used during pool construction.
+Each method reuses the same frozen pool across both test splits, with no
+additional memory-writing calls for Challenge.
+Evaluation uses the shared Ouroboros AppWorld worker and environment adapter,
+so the comparison varies experience construction and delivery while holding
+the task-execution system fixed.
+ACE uses a trace reflector followed by an ADD-only playbook curator. Relevant
+existing playbook entries are shown to the curator, and individual entries
+are retrieved under the shared delivery budget; amendment and retirement are
+not enabled. ReasoningBank uses a same-model judge to infer success or failure
+from the trace, then distills up to three entries that preserve a successful
+strategy or a failure’s cause and prevention rule. Its entries are retrieved
+individually under the shared delivery budget. AWM induces up to three parameterized,
+multi-step API workflows from each such trajectory that has an official
+successful outcome, then retrieves workflows individually. Dynamic Cheatsheet
+updates one cumulative sheet after each ordered trajectory without an outcome
+label. The sheet is supplied as one memory during planning and subtask
+delivery, subject to the same delivery budget. These implementations adapt each
+method’s main memory-construction idea to AppWorld and the common worker;
+they do not reproduce method-specific execution agents.
+The ungoverned AppWorld run uses a 328-memory pool with retirement,
+amendment, and consolidation disabled, evaluated under the same protocol.
+On ScienceWorld, the four pools are built from saved Ouroboros trajectories
+of the same 1,000 training variations, in the recorded order. External
+writers consume only compacted action-observation traces. Training and test
+item IDs do not overlap. Evaluation
+uses the same fixed 1,000 test variations as the Ouroboros runs, the shared
+gemini-3.7-flash
+Worker and environment adapter, no task replans, and
+a frozen pool with at most 14 delivered memories. Native final-state scoring
+is unchanged. The one-time cost of constructing each pool is reported
+separately from test-time tokens.
+On SkillFlow, PAST-Bench, and SkillsBench, the external methods update their
+state online over the same task stream as Ouroboros with evolution, with the
+same replan budget, native in-loop verifier, and a delivery budget of 14.
+On SkillsBench, the 83 tasks run serially in canonical task-directory order,
+and the official offline verifier scores each task before the external pool
+is updated. ACE and AWM receive that score with the Worker trace;
+ReasoningBank infers the outcome with its own judge; Dynamic Cheatsheet
+receives only the Worker trace. Completion is the pass rate among tasks with
+an official score, matching the Ouroboros runs.
+H.4
+Compression and Retrieval Comparison
+Memory pools.
+Figure 7
+uses a fixed AppWorld snapshot of 104
+memories containing 32,080 characters. We construct nested pools by
+successively decreasing
+τ
+\tau
+and consolidating pairs whose embedding cosine
+similarity reaches the threshold. Embeddings use
+all-MiniLM-L6-v2
+with 384 dimensions, and consolidated text is generated
+by
+gemini-3.7-flash
+. Each eligible consolidation replaces its
+inputs, and each newly consolidated memory is limited to 605 characters.
+Table 10
+gives the sizes used in the plotted range.
+All retrieval configurations use the same pool at a given
+τ
+\tau
+.
+Table 10:
+Memory pools used in the compression–retrieval comparison.
+Lower thresholds continue consolidation from the preceding pool.
+τ
+\tau
+0.40
+0.45
+0.50
+0.55
+0.60
+0.65
+0.70
+Memories
+13
+19
+25
+34
+50
+62
+81
+Content characters
+5,767
+7,594
+9,825
+12,877
+17,256
+20,259
+26,311
+Shared evaluation controls.
+Each condition evaluates the same 168 AppWorld
+test_normal
+tasks
+using
+gemini-3.7-flash
+, experiment seed 20261002, 32 parallel
+tasks, and at most two task replans. A fresh copy of the selected frozen
+pool is loaded for every task. The Worker receives only the required
+run_appworld_code
+interaction tool and memory guidance; skills,
+evolved tools, and API documentation access are disabled. Official
+final-state grading is performed after execution, without in-loop verifier
+feedback. This controlled setting supplies the task-completion curves in
+Figure 7
+.
+Task-wide exposure budget.
+At most two distinct memory identifiers reach any model over the entire
+task. Planning admits one memory; subtask delivery can fill the remaining
+slot. Replanning reuses the planning memory, and on-demand retrieval stays
+within the admitted identifiers. Repeated deliveries share the same slot.
+Candidate budgets are two for each of strategic, procedural, and tool
+memories and zero for base memories, with at most two memories per delivery.
+Retrieval configurations.
+Full
+enables semantic and keyword recall. Admission to the task-wide
+budget ranks recalled candidates by cosine similarity to the query; for
+planning, the query contains the task instruction without the environment’s
+grading boilerplate.
+Keyword
+disables semantic recall and replaces cosine-based admission
+with task-seeded uniform sampling among keyword-recalled candidates.
+Random
+disables both semantic and keyword recall, uniformly samples
+without replacement from the eligible memory pool, and uses task-seeded
+uniform admission. All three configurations retain the Manager’s
+language-model curation after candidate recall and task-wide admission.
+The plotted thresholds are 0.50–0.70 for Full, 0.45–0.65 for Keyword,
+and 0.40–0.60 for Random, each at increments of 0.05.
+Consolidation of the ungoverned pool.
+Figure 12:
+Evolved memories in the AppWorld pool with and without governance
+over the same 90 training and 57 development tasks.
+Figure 12
+shows the growth of the AppWorld pool with and
+without governance.
+Table 11
+applies the same consolidation
+procedure to the 328-memory pool accumulated without governance, starting
+each threshold from the unconsolidated pool. Evaluation uses the 168
+test_normal
+tasks,
+gemini-3.7-flash
+, seed 20261002, two
+task replans, official final-state grading, the fixed base tools and
+skills, and the default delivery budget of 14 memories without a task-wide
+exposure cap. Full, Keyword, and Random follow the definitions above.
+p
+p
+-values are exact McNemar tests against the unconsolidated pool under
+the same retrieval configuration.
+Table 11:
+AppWorld Test task completion (%) after consolidating the
+328-memory ungoverned pool. The last row gives the smallest
+p
+p
+-value
+among the three retrieval configurations at each threshold.
+Pool
+Raw
+τ
+=
+0.9
+\tau=0.9
+τ
+=
+0.8
+\tau=0.8
+τ
+=
+0.7
+\tau=0.7
+τ
+=
+0.6
+\tau=0.6
+τ
+=
+0.5
+\tau=0.5
+Memories
+328
+303
+217
+167
+144
+139
+Full
+86.9
+90.5
+88.1
+88.1
+88.7
+89.9
+Keyword
+88.7
+87.5
+88.7
+86.3
+88.7
+89.3
+Random
+88.7
+89.9
+87.5
+86.3
+88.1
+86.3
+Min.
+p
+p
+vs. raw
+–
+.263
+.824
+.388
+.648
+.359
+H.5
+Snapshot Evaluation of the Evolution Boundary
+Each benchmark uses one evolution stream that starts from the base assets
+with no evolved memories or skills, runs with
+gemini-3.7-flash
+in all
+three roles, and saves the full pool, memories with their embeddings together
+with skills and tools, after a fixed number of training tasks. Each saved
+pool is restored into a separate store and evaluated frozen; the pool is
+compared before and after every evaluation and was unchanged in all runs.
+The value of
+f
+1
+/
+T
+f_{1}/T
+at a snapshot is the cumulative estimate over all memory
+deliveries of the stream up to that point, computed in the same way as in
+Figure 8
+;
+Figure 10
+shows it after a centered running mean over three neighboring grid points.
+ScienceWorld.
+The stream runs the first 1,000 training variations of the seed-20261004
+order used for the main-table pool, with snapshots after 25, 50, 100, 200,
+300, 500, and 1,000 variations. Each snapshot is evaluated once on the
+1,000 test variations of
+Table 8
+. The point without
+evolved assets is the mean of three runs without evolution on the same
+variations.
+AppWorld.
+The stream runs the 90 training and 57 development tasks. The figure shows
+the snapshots after 10, 25, 75, 100, 125, and 147 tasks, each evaluated
+three times on
+test_normal
+with two task replans; it reports the
+mean task goal completion. The point without evolved assets is the mean of the three
+runs without evolution in
+Table 1
+.
+PAST-Bench.
+The stream runs all 204 episodes once, with the 26 families processed
+concurrently so that episodes from different families interleave; within a
+family, episodes follow the prescribed branch order without restoring family
+anchors. Snapshots are taken
+after 25, 50, 100, and 204 completed episodes, and each is evaluated twice on
+all 204 episodes with the native verifier scoring the final state. The point
+without evolved assets is the mean of the three runs without evolution in
+Table 1
+.
+Appendix I
+Trace-Derived Role Benchmark
+End-to-end task scores do not show which agent role limits performance. This
+benchmark therefore evaluates the Judge, Manager, and Worker separately on
+frozen inputs derived from recorded runs.
+I.1
+Cases and Labels
+We construct frozen role-level cases from recorded runs on the five
+benchmarks in
+Section 4.1
+. The benchmark contains
+1,424 cases: 580 Judge, 260 Manager, and 584 Worker cases. A task may
+contribute different role cases, but retries and repeated model runs do not
+increase the case count. Each case stores a hash of its public input and is
+paired with a separately stored scoring oracle.
+The Judge cases comprise 370 task-level traces and
+210 subtask-level traces from AppWorld (160) and PAST-Bench (50). Task-level
+cases are balanced between native-verifier success and failure labels:
+AppWorld has 120 cases, PAST-Bench 40, SkillFlow 78, SkillsBench 78, and
+ScienceWorld 54. PAST-Bench’s full native score is labeled success and scores below 0.5
+are labeled failure; intermediate scores are omitted. On SkillFlow, SkillsBench,
+and ScienceWorld, a partial score is labeled failure. The ScienceWorld cases pair
+each of its 27 failed runs with a successful run of the same task type. A subtask-level
+Judge case shows the full recorded subtask trace and the memories, skills,
+and tools in play, and asks the Judge’s asset-assessment prompt without
+ground truth or verifier results. Each case adds one
+unscored out-of-scope memory at a random position as a distractor. These
+cases evaluate useful-asset attribution rather than task outcome.
+Manager cases come from 260 other subtasks: AppWorld (200) and PAST-Bench
+(60). The Manager sees only the subtask description
+and the curation prompt. The candidates are the memories injected into that
+subtask, plus three unscored out-of-scope distractors, in shuffled order; the memory budget is one, and an answer over budget scores
+zero. Each case has one requirement:
+select a memory that names an operation the subtask later called, and any
+such memory counts when several exist. Worker cases replay read-only tools
+against recorded observations and score one action rule and one expected
+submission. Ground truth is assigned by native verifiers or deterministic
+checks over the recorded traces; language models do not generate labels. A
+memory is labeled useful when one of its instruction sentences names an
+operation that the subtask called and that returned successfully. An
+out-of-scope distractor concerns only an app or service the subtask neither
+mentions, calls, nor has available, and is not scored. Eight SkillFlow Worker cases
+whose public memory reproduced the target observation were excluded during
+input screening.
+I.2
+Scoring and Coverage
+We report metrics separately: task-level Judge accuracy and failure recall;
+useful-asset recall; Manager required-selection hit rate; and Worker action
+adherence and correct delivery. The metrics are not combined into a single
+score. Answer normalization uses only the frozen public input. A role
+decision that cannot be recovered is excluded from that metric’s denominator; missing responses and runner errors count as
+failures. Worker metrics use all 584 cases.
+Worker delivery normalization accepts equivalent source/result wrappers
+when a successful public observation verifies both the source and complete
+payload; an optional
+record_id
+selects among otherwise ambiguous public records.
+All six model answer sets allow at most 16,384 output tokens and 16 turns.
+Historical request timeouts range from 300 to 3,600 seconds; the
+Qwen3.8-27B repair runs use 1,800 seconds. The four hosted models use
+temperature zero. Qwen3.5-9B and Qwen3.8-27B are served locally with vLLM.
+Following their model cards, Qwen3.5-9B and the Qwen3.8-27B repair runs use
+temperature 1.0, top-
+p
+p
+0.95, and top-
+k
+k
+20, with presence penalties 1.5
+and zero, respectively. The Qwen3.8-27B set retains earlier temperature-zero
+responses; its empty-answer retries disable thinking and use temperature
+0.7, top-
+p
+p
+0.8, and presence penalty 1.5.
+I.3
+Results
+Table 12:
+Role benchmark results (%).
+†
+Unrecoverable decisions
+are excluded from the denominator: 1 of 370 task-level cases for Gemini 3.5
+Flash, 1 of 260 Manager cases for Seed 2.0 Lite, and 2 of 252 useful labels
+for Qwen3.5-9B.
+Judge
+Manager
+Worker
+Model
+Task
+acc.
+Fail.
+rec.
+Useful
+recall
+Required
+hit
+Action
+adherence
+Correct
+delivery
+Gemini 3.5 Flash
+59.3
+†
+22.8
+†
+63.5
+46.5
+100.0
+93.0
+Gemini 3.7 Flash
+59.7
+24.3
+65.1
+48.8
+100.0
+99.3
+Seed 2.0 Lite
+57.6
+21.1
+83.7
+30.9
+†
+99.3
+98.8
+GPT 6.1 Sol
+59.2
+36.2
+56.3
+41.5
+99.8
+97.6
+Qwen3.5-9B
+54.3
+15.7
+70.0
+†
+8.8
+78.1
+73.8
+Qwen3.8-27B
+58.6
+26.5
+45.2
+48.1
+99.8
+99.3
+Table 12
+reports each role metric with its own
+denominator. Failure recall is the fraction of failed runs judged as failures; useful-asset
+recall and the Manager and Worker metrics are pooled over the asset sources.
+Failure recall remains low across models: 15.7–36.2% on the
+task-level cases, compared with 82.2–95.7% success recall. With one memory
+slot, the hosted models reach 30.9–48.8% Manager required hit rate. Role
+performance also varies within a model: among the four hosted models, Seed
+2.0 Lite has the highest useful-asset recall (83.7%) but the lowest Manager
+required hit rate (30.9%). On the subtask-level cases, the useful and neutral labels of
+Gemini 3.7 Flash agree with those assigned by the Judge in the recorded runs
+for 86.1% of the target memories.
+Appendix J
+Asset Reuse, Maintenance, and Cost
+Reuse breadth and maintenance.
+Table 13
+includes both inherited and newly created
+evolved assets; Used counts distinct evolved assets delivered by the Manager
+or called by the Worker, and the operation columns count task-linked
+operations. Task counts group retries under the same task identifier.
+Amendments span all three asset
+forms, while consolidation acts on memories.
+Table 13:
+Reuse breadth and lifecycle operations. Multi-task counts assets
+used in at least two tasks; Max is the largest number of tasks using one
+asset. Retire excludes removals caused by consolidation.
+Dataset
+Asset
+Used
+Multi-task
+Max
+Amend
+Consol.
+Retire
+AppWorld
+Memory
+74
+58
+86
+2
+31
+0
+Tool
+19
+14
+90
+8
+0
+1
+Skill
+24
+16
+29
+17
+0
+5
+SkillsBench
+Memory
+110
+53
+54
+2
+0
+0
+Tool
+21
+4
+3
+0
+0
+0
+Skill
+38
+10
+6
+6
+0
+2
+Pool composition.
+Table 14
+gives the content of the asset pool at the
+end of one evolution run per benchmark. Every run starts from the same kind
+of base pool: eight general tools (file read and write, Python execution,
+package installation, web search and fetch, memory search, and image
+viewing) plus one benchmark interaction tool, with no base skills or
+memories. The SkillsBench task skills are supplied by each task and are not
+part of the pool.
+Table 14:
+Asset pool at the end of evolution. Tool memories describe the
+use of a specific interface. ScienceWorld is the frozen pool used in
+Table 1
+, for which only totals are recorded.
+Evolved memories
+Benchmark
+Strategic
+Procedural
+Tool
+Total
+Evolved
+skills
+Evolved
+tools
+Interaction tool
+AppWorld
+9
+10
+20
+39
+30
+1
+run_appworld_code
+SkillsBench
+47
+75
+11
+133
+52
+25
+run_task_bash
+SkillFlow
+23
+39
+9
+71
+16
+16
+run_task_bash
+PAST-Bench
+35
+16
+1
+52
+3
+0
+past_service_call
+ScienceWorld
+–
+–
+–
+124
+19
+0
+scienceworld_action
+J.1
+External Baseline Performance and Cost
+Table 16
+reports test-time tokens separately
+from external memory construction. AppWorld and ScienceWorld use frozen
+pools, so their writer costs are one-time totals over source trajectories:
+147 AppWorld tasks (90 training and 57 development) and 1,000 ScienceWorld
+training tasks. AppWorld Test and Challenge reuse each method’s same frozen
+pool, so Challenge incurs no additional writer tokens. These construction
+costs are not included in test-time tokens.
+Paired comparisons.
+Table 15
+pairs each baseline run with each of the three
+runs of Ouroboros with evolution and sums the counts over the three
+pairings, as in
+Table 1
+.
+p
+p
+-values are two-sided exact
+McNemar tests on the summed discordant counts (paired Wilcoxon signed-rank
+tests on the pooled score differences for PAST-Bench), unadjusted for
+multiple comparisons.
+Table 15:
+Paired comparisons with Ouroboros with evolution: baseline wins /
+Ouroboros wins / ties summed over the three runs, with
+p
+p
+in parentheses.
+AppWorld counts are at the task level.
+Benchmark
+ACE
+ReasoningBank
+AWM
+Dynamic Cheatsheet
+AppWorld Test
+19/20/465 (1.000)
+18/28/458 (.184)
+12/43/449 (
+3.3
+×
+10
+−
+5
+3.3\times 10^{-5}
+)
+35/12/457 (.001)
+AppWorld Challenge
+115/98/1038 (.273)
+94/110/1047 (.294)
+88/152/1011 (
+4.3
+×
+10
+−
+5
+4.3\times 10^{-5}
+)
+144/70/1037 (
+4.7
+×
+10
+−
+7
+4.7\times 10^{-7}
+)
+ScienceWorld
+89/268/2643 (
+5.8
+×
+10
+−
+22
+5.8\times 10^{-22}
+)
+74/241/2685 (
+8.6
+×
+10
+−
+22
+8.6\times 10^{-22}
+)
+86/244/2670 (
+1.2
+×
+10
+−
+18
+1.2\times 10^{-18}
+)
+73/453/2474 (
+5.5
+×
+10
+−
+68
+5.5\times 10^{-68}
+)
+SkillsBench
+7/25/216 (.002)
+10/16/217 (.327)
+6/24/215 (.001)
+9/21/213 (.043)
+SkillFlow
+9/50/433 (
+5.3
+×
+10
+−
+8
+5.3\times 10^{-8}
+)
+9/50/433 (
+5.3
+×
+10
+−
+8
+5.3\times 10^{-8}
+)
+11/46/435 (
+3.3
+×
+10
+−
+6
+3.3\times 10^{-6}
+)
+16/48/428 (
+7.7
+×
+10
+−
+5
+7.7\times 10^{-5}
+)
+PAST-Bench
+105/232/268 (
+1.2
+×
+10
+−
+15
+1.2\times 10^{-15}
+)
+118/220/267 (
+3.2
+×
+10
+−
+12
+3.2\times 10^{-12}
+)
+78/260/267 (
+2.6
+×
+10
+−
+25
+2.6\times 10^{-25}
+)
+164/172/269 (.138)
+For SkillFlow, PAST-Bench, and SkillsBench, the external writers update their
+state online. Mean evaluation tokens include the online Worker and writer
+calls; writer totals are reported separately.
+Table 16:
+External baseline outcomes and language-model costs. Mean test
+tokens include all recorded attempts; frozen-pool writer tokens are one-time
+totals excluded from test-time tokens.
+Dataset
+Method
+Task score
+Mean test tokens/task
+Writer tokens
+AppWorld Test
+ACE
+90.5/85.7%
+196,538
+883,804 total / 147 source tasks
+ReasoningBank
+88.7/75.0%
+209,114
+1,414,108 total / 147 source tasks
+AWM
+84.5/75.0%
+182,566
+1,101,037 total / 147 source tasks
+Dynamic Cheatsheet
+95.2/92.9%
+173,623
+1,816,388 total / 147 source tasks
+AppWorld Challenge
+ACE
+83.5/68.3%
+303,461
+0 additional (Test pool reused)
+ReasoningBank
+80.8/63.3%
+304,496
+0 additional (Test pool reused)
+AWM
+77.0/56.8%
+309,034
+0 additional (Test pool reused)
+Dynamic Cheatsheet
+88.0/78.4%
+314,189
+0 additional (Test pool reused)
+ScienceWorld
+ACE
+89.3%
+116,497
+7,122,895 total / 1,000 source tasks
+ReasoningBank
+89.7%
+102,058
+9,927,720 total / 1,000 source tasks
+AWM
+90.0%
+120,214
+7,131,391 total / 1,000 source tasks
+Dynamic Cheatsheet
+82.6%
+164,289
+11,957,940 total / 1,000 source tasks
+SkillFlow
+ACE
+61.0%
+1,065,191
+2,762,456 total / 164 source tasks
+ReasoningBank
+61.0%
+993,814
+3,880,443 total / 164 source tasks
+AWM
+62.2%
+1,264,779
+2,073,076 total / 164 source tasks
+Dynamic Cheatsheet
+62.8%
+1,008,311
+4,378,559 total / 164 source tasks
+PAST-Bench
+ACE
+56.1%
+193,748
+1,363,290 total / 204 source tasks
+ReasoningBank
+56.8%
+188,833
+1,945,751 total / 204 source tasks
+AWM
+54.5%
+147,174
+67,279 total / 204 source tasks
+Dynamic Cheatsheet
+61.5%
+152,613
+1,526,212 total / 204 source tasks
+SkillsBench
+ACE
+69.9%
+3,430,630
+767,728 total / 83 source tasks
+ReasoningBank
+75.3%
+3,100,246
+1,051,035 total / 83 source tasks
+AWM
+69.5%
+3,600,902
+564,679 total / 83 source tasks
+Dynamic Cheatsheet
+72.8%
+3,873,700
+1,134,625 total / 83 source tasks
+Computational cost.
+Table 17
+reports mean per-task tokens on the same
+recorded tasks without and with evolution, summing prompt, completion, and reasoning tokens
+across all attempts and averaged over the three runs of each arm. On the
+frozen benchmarks, AppWorld Test and ScienceWorld use 19.6% and 11.3% fewer
+tokens after evolution; on the online streams, the run with evolution uses
+more, mainly in the Worker. With evolution, the Worker accounts for most
+tokens (58.9–80.9%); the Manager accounts for 1.4–17.2%.
+Table 17:
+Per-task tokens without and with evolution, including retries.
+Worker includes planning, execution, and answer aggregation; Manager includes
+retrieval and asset updates, including memory distillation and tool
+generation.
+Mean tokens (thousands)
+Token share with evolution (%)
+Benchmark
+w/o evo.
+w/ evo.
+Worker
+Judge
+Manager
+SkillsBench
+2,084
+2,540
+80.9
+17.7
+1.4
+SkillFlow
+522
+1,714
+80.4
+16.6
+3.1
+PAST-Bench
+103
+145
+58.9
+23.8
+17.2
+ScienceWorld
+142
+126
+78.7
+13.6
+7.7
+AppWorld Test
+186
+149
+70.9
+22.9
+6.2
+AppWorld Challenge
+272
+266
+75.1
+20.9
+3.9
+Experimental support, please
+view the build logs
+for errors. Generated by
+L
+A
+T
+E
+xml
+.
+Instructions for reporting errors
+We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+      support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+      methods listed below:
+Click the "Report Issue"
+(
+)
+button, located in the page header.
+Tip:
+You can select the relevant text first, to include it in your report.
+Our team has already identified
+the following issues
+. We appreciate your time reviewing and reporting rendering errors we
+      may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+      should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+      all.
+Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a
+list of packages that need conversion
+, and welcome
+developer contributions
+.
+We gratefully acknowledge support from our
+major funders
+,
+member institutions
+,
+,
+        and all contributors.
+About
+·
+Help
+·
+Contact
+·
+Subscribe
+·
+Copyright
+·
+Privacy
+·
+Accessibility
+·
+Operational Status
+(opens in new tab)
