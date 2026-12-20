@@ -1,0 +1,387 @@
+Experience Is Not Evidence: Toward Evidence-Governed Memory for Clinical Diagnostic Agents Skip to main content Report GitHub Issue × Title: Content selection saved. Describe the issue below: Description: Submit without GitHub Submit in GitHub Why HTML? Report Issue Back to Abstract Download PDF Contents Reading mode Colour theme Abstract I Introduction II Related Work Clinical diagnostic agents. Agent memory. Memory evolution. III Method III-A General Formulation III-B Candidate Experience Formation III-C Cross-Patient Reuse Qualification III-D Memory Admission and Reuse IV Experimental Setup IV-A Environments and Protocol IV-B Comparisons and Metrics V Results V-A Primary deployable evaluation V-B Memory qualification and reuse status V-C Transfer outcomes VI Discussion VII Limitations VIII Ethical Considerations IX Data Availability X Code Availability XI Conclusion A Implementation Details B Detailed Controls B-A Diagnosis-evaluator sensitivity B-B Illustrative inference case References License: arXiv.org perpetual non-exclusive license arXiv:2612.27408v1 [cs.AI] 16 Dec 2026 Experience Is Not Evidence: Toward Evidence-Governed Memory for
+Clinical Diagnostic Agents Zijian Xu Department of Health Outcomes & Biomedical Informatics University of Florida Gainesville, FL, USA xu.zijian@ufl.edu Hongyu Chen Department of Health Outcomes & Biomedical Informatics University of Florida Gainesville, FL, USA hongyuchen1@ufl.edu Tahmid Hussain Department of Pharmaceutical Outcomes & Policy University of Florida Gainesville, FL, USA hussain.tahmid@ufl.edu Qi Xu Department of Health Outcomes & Biomedical Informatics University of Florida Gainesville, FL, USA qixu@ufl.edu Md Mahmudul Hasan Department of Pharmaceutical Outcomes & Policy University of Florida Gainesville, FL, USA hasan.mdmahmudul@ufl.edu Mei Liu Department of Health Outcomes & Biomedical Informatics University of Florida Gainesville, FL, USA mei.liu@ufl.edu Abstract Self-evolving LLM-based medical agents promise to improve as patient
+encounters accumulate. Memory is central to this process, allowing lessons from completed
+encounters to persist beyond the cases that produced them. Yet experience is
+not evidence, and a case-derived lesson does not earn authority to guide
+subsequent patients merely because it can be stored or retrieved. We therefore
+propose EviMem ( Empirically Informed Experience Memory ), a
+framework for moving self-evolving clinical diagnostic agents toward
+evidence-governed memory by separating case-level experience formation from
+cross-patient reuse qualification. After completing each diagnosis, the agent
+reflects on the patient’s clinical trajectory and organizes the resulting case-derived
+experience into candidate memories. Each candidate is evaluated by comparing
+diagnostic outcomes with and without the memory across patient-disjoint
+eligible cases. Candidates with sufficient empirical support enter the Active memory bank. At inference, only applicable Active memories may guide diagnostic inquiry, while the final diagnosis remains
+grounded in current-patient observations. On MedDialogRubrics, EviMem achieves a diagnostic Accuracy of 61.87 % 61.87\% , outperforming Raw Experience by
+5.80 percentage points. In an independent accumulation analysis, Accuracy
+increases from 52.3 % 52.3\% with 250 Source cases to 57.2 % 57.2\% with 1,000 Source
+cases, indicating an overall improvement as qualified experience accumulates.
+These findings support cross-patient outcome qualification as a practical step
+toward evidence-governed experience reuse. Index Terms: clinical diagnostic agents; large language models; agent memory;
+self-evolving agents; clinical decision support; patient safety I Introduction LLM-based medical agents have demonstrated strong capabilities in clinical decision-making,
+including history taking, information gathering, differential diagnosis, and
+care planning [ 1 , 2 , 3 ] .
+However, clinical expertise depends not only on knowledge and reasoning at a
+given time, but also on learning from accumulated experience. Within clinical
+diagnosis, this need has motivated self-evolving clinical diagnostic agents
+that learn from completed cases [ 4 , 5 , 6 ] . Rather than
+repeatedly updating model parameters, these agents preserve prior trajectories,
+feedback, and outcomes as reusable experience to guide subsequent decisions. Existing work lets agents accumulate experience by distilling successful and
+failed trajectories into reusable reflections, reasoning
+patterns, or clinical lessons [ 7 , 8 , 9 , 4 ] .
+Other work studies how this experience should be organized and adapted over
+time, for example by
+consolidating related memories, specifying their conditions of use, updating
+their utility, and retrieving them according to the current case [ 9 , 5 , 10 ] . Together,
+these methods allow agents to reuse lessons across cases rather
+than approaching every new task from scratch. However, an experience that has
+been accumulated, organized, and judged relevant may still be unhelpful or
+harmful when applied to a new patient. For example, asking about recent travel
+early in a febrile illness may accelerate one diagnosis but waste a limited
+question in another. The central challenge is therefore not merely how agents
+accumulate and retrieve experience, but how case-derived experience earns
+sufficient empirical support and reuse authority to influence future clinical
+decisions. Medical research addresses a related problem by distinguishing a single-case
+observation from evidence of broader applicability. An observation from one
+patient may motivate a hypothesis, but does not establish that the same
+conclusion holds across patients. Establishing broader applicability requires
+evaluation in additional eligible patients against an explicit comparator,
+with attention to both benefit and harm [ 11 , 12 ] . We
+translate this distinction into two stages of agent memory: an experience
+formation mechanism that turns completed cases into candidate lessons, and a
+reuse qualification mechanism that evaluates these lessons across eligible
+patients before they can guide future decisions. In this view, experience is
+generated from individual cases, but the authority to reuse it is earned from
+cross-patient outcomes. We propose EviMem ( Empirically Informed Experience Memory ), a
+framework for moving self-evolving clinical diagnostic agents toward
+evidence-governed experience memory. Our contributions are threefold: • We introduce a case-level experience formation process that reflects
+on completed clinical trajectories and organizes the resulting
+case-derived experiences into candidate memories. Each candidate retains
+its source provenance and specifies its applicability and exclusion
+conditions. • We develop a cohort-level reuse qualification protocol that evaluates
+candidate memories through paired, comparator-controlled consultations on
+patient-disjoint eligible cases. Observed helpful and harmful transfers
+inform whether each memory is Active , Insufficient , or Withheld . At inference, only applicable Active memories
+may guide diagnostic inquiry, while the final diagnosis remains grounded
+in current-patient observations. • We evolve case-derived experience into a qualified memory bank on
+MedDialogRubrics and evaluate EviMem under a frozen, patient-disjoint
+protocol. The evaluation examines diagnostic performance, experience
+accumulation, and the empirical effectiveness of reusing accumulated
+experience across patients. II Related Work Clinical diagnostic agents. LLM-based medical agents have demonstrated growing capabilities in clinical
+diagnosis by gathering multimodal clinical information and integrating
+longitudinal patient records [ 1 , 2 , 13 , 14 ] .
+Advances in clinical representation learning and retrieval further support
+these decisions [ 15 , 16 , 17 , 18 , 19 , 20 ] . However, most systems operate within individual encounters
+and do not systematically learn from outcomes across cases, limiting their
+ability to correct recurring errors and adapt to new clinical contexts. Agent memory. Agent memory enables LLM agents to preserve information from completed
+interactions and reuse it in subsequent decisions. General-purpose approaches
+convert feedback, trajectories, and reasoning processes into reusable memory [ 7 , 8 , 9 ] , and clinical
+agents extend this paradigm to completed patient encounters [ 4 , 5 , 6 ] . Recent studies also
+examine grounded memory construction and how memory management shapes
+experience-following behavior [ 21 , 22 ] . Together, these methods advance
+how memory is formed and used, but accumulating and retrieving case-derived
+memories by relevance does not establish that a memory benefits other patients. Memory evolution. Recent work treats agent memory not as a static repository, but as an evolving
+knowledge structure that is continually refined as new experiences and
+feedback become available [ 23 , 24 , 25 ] . Memories
+can be updated, integrated, reorganized, or retired over time [ 26 , 27 ] . However, these operations do not
+directly test whether a case-derived clinical memory benefits additional
+eligible patients relative to an explicit comparator. III Method Figure 1 links two connected cycles in EviMem : the patient
+diagnostic pathway and the experience-to-reuse lifecycle. For a new patient,
+the agent observes the initial information and the Base policy proposes an
+unexecuted question. The system then searches the qualified memory bank for an
+applicable Active memory, subject to its applicability and exclusion
+conditions. If one is available, its recommended question replaces the Base
+proposal before the response is observed. After receiving the new observation,
+the agent completes the remaining consultation and produces a final diagnosis. The completed encounter is then reflected on to produce case-derived
+experiences, which are organized into candidate memories with applicability,
+exclusion, and provenance information. Each candidate is evaluated on a
+patient-disjoint eligible cohort by comparing the Base action with the
+candidate-recommended action from the same initial patient information and
+then comparing the resulting diagnostic outcomes. These cross-patient results
+summarize the candidate’s expected benefit, potential risk, and uncertainty
+and determine its reuse status. Candidates with sufficient support become Active and enter the qualified memory bank, which informs memory
+matching for subsequent patients; newly completed encounters can in turn
+produce further candidates, closing the cycle. Fig. 1: Overview of EviMem as a closed diagnostic–memory cycle.
+(A) The patient diagnostic pathway shows how qualified memory guides the
+current patient. The Base agent first proposes an unexecuted initial question;
+before the patient responds, an applicable Active memory from the
+qualified memory bank may replace this proposal. The agent then uses the
+resulting current-patient information to complete the subsequent consultation
+and produce the final diagnosis. (B) The experience-to-reuse lifecycle shows
+how an experience earns authority to guide subsequent patients. Completed
+consultations are reflected on to form candidate experiences, which are
+evaluated through paired Base and candidate-recommended consultations on
+patient-disjoint eligible cases. The observed transfer outcomes determine each
+candidate memory’s reuse status; only Active memories enter the
+qualified memory bank and participate in memory matching for subsequent
+patients. Newly completed consultations can enter the next memory-update
+cycle. III-A General Formulation We distinguish patient cases indexed by i i from memory candidates indexed by k k . Patient x i = ( O i , 1 , 𝒜 i , y i ) x_{i}=(O_{i,1},\mathcal{A}_{i},y_{i}) contains initial observations,
+available diagnostic questions, and a reference diagnosis hidden from the
+agent. Let 𝒞 \mathcal{C} denote the candidate-memory set and let ℳ ⊆ 𝒞 \mathcal{M}\subseteq\mathcal{C} denote a deployable memory bank. The initial
+action is selected as a i , 1 = π ⁡ ( O i , 1 , ℳ ) ∈ 𝒜 i , a_{i,1}=\pi(O_{i,1};\mathcal{M})\in\mathcal{A}_{i}, (1) after which the shared policy completes the remaining consultation. Given the
+resulting sequence of questions and current-patient responses, the final
+diagnosis is y ^ i = f ⁡ ( O i , 1 , { a i , t , o i ​ ( a i , t ) } t = 1 T ) , T ≤ 12 . \hat{y}_{i}=f\!\left(O_{i,1},\{a_{i,t},o_{i}(a_{i,t})\}_{t=1}^{T}\right),\qquad T\leq 12. (2) Our objective is to use accumulated experience to guide the initial action and
+improve the accuracy of y ^ i \hat{y}_{i} . III-B Candidate Experience Formation After completing patient case x i x_{i} , the agent retains its initial
+observations, diagnostic dialogue, and outcome as a completed trajectory τ i \tau_{i} . A formation operator G G reflects on one or more related trajectories
+and constructs a candidate memory m k = G ⁡ ( { τ i : i ∈ 𝒫 k src } ) = ( a ~ k , ϕ k , B k ) , m_{k}=G\!\left(\{\tau_{i}:i\in\mathcal{P}^{\mathrm{src}}_{k}\}\right)=\left(\tilde{a}_{k},\phi_{k},B_{k}\right), (3) where a ~ k \tilde{a}_{k} is a transferable diagnostic question for reuse in
+subsequent eligible patient encounters, ϕ k \phi_{k} specifies its applicability
+conditions, and B k B_{k} specifies its exclusion conditions, with B k ​ ( O ) = 1 B_{k}(O)=1 when an exclusion is present for observations O O . The source patient set 𝒫 k src \mathcal{P}^{\mathrm{src}}_{k} is retained separately as the provenance of m k m_{k} . The resulting candidates form 𝒞 = { m k } k = 1 K \mathcal{C}=\{m_{k}\}_{k=1}^{K} . III-C Cross-Patient Reuse Qualification A candidate is evaluated on additional patients from the patient-disjoint
+Reuse Qualification cohort before it is qualified for reuse. Its applicability
+and exclusion conditions first define the eligible pool 𝒬 k elig = { x i ∈ 𝒟 qual : ϕ k ( O i , 1 ) = 1 , B k ( O i , 1 ) = 0 , a ~ k ∈ 𝒜 i , i ∉ 𝒫 k src } . \mathcal{Q}^{\mathrm{elig}}_{k}=\left\{x_{i}\in\mathcal{D}_{\mathrm{qual}}:\begin{subarray}{c}\phi_{k}(O_{i,1})=1,\ B_{k}(O_{i,1})=0,\\
+\tilde{a}_{k}\in\mathcal{A}_{i},\ i\notin\mathcal{P}^{\mathrm{src}}_{k}\end{subarray}\right\}. (4) The frozen enrollment rule selects 𝒬 k = Enroll k ⁡ ( 𝒬 k elig ) \mathcal{Q}_{k}=\operatorname{Enroll}_{k}(\mathcal{Q}^{\mathrm{elig}}_{k}) .
+Each Reuse Qualification patient x i ∈ 𝒬 k x_{i}\in\mathcal{Q}_{k} is evaluated from the
+same initial observations under paired consultations: the Base arm begins with a b , i , 1 = π ⁡ ( O i , 1 , ∅ ) a_{b,i,1}=\pi(O_{i,1};\varnothing) , whereas the memory arm begins with a ~ k \tilde{a}_{k} . Both arms retain the same total question budget, and subsequent
+questions follow the shared policy conditioned on each arm’s accumulated
+dialogue history. Their final diagnoses are denoted by y ^ b , i \hat{y}_{b,i} and y ^ k , i \hat{y}_{k,i} , respectively.
+Let c b , i = 𝕀 [ y ^ b , i = y i ] c_{b,i}=\mathbb{I}[\hat{y}_{b,i}=y_{i}] and c k , i = 𝕀 [ y ^ k , i = y i ] c_{k,i}=\mathbb{I}[\hat{y}_{k,i}=y_{i}] . Helpful and harmful transfer are H k + \displaystyle H_{k}^{+} = ∑ x i ∈ 𝒬 k 𝕀 [ c b , i = 0 ∧ c k , i = 1 ] , \displaystyle=\sum_{x_{i}\in\mathcal{Q}_{k}}\mathbb{I}[c_{b,i}=0\land c_{k,i}=1], (5) H k − \displaystyle H_{k}^{-} = ∑ x i ∈ 𝒬 k 𝕀 [ c b , i = 1 ∧ c k , i = 0 ] . \displaystyle=\sum_{x_{i}\in\mathcal{Q}_{k}}\mathbb{I}[c_{b,i}=1\land c_{k,i}=0]. (6) Let n k = | 𝒬 k | n_{k}=|\mathcal{Q}_{k}| . The paired net effect is Δ ^ k = { ( H k + − H k − ) / n k , n k > 0 , 0 , n k = 0 . \widehat{\Delta}_{k}=\begin{cases}(H_{k}^{+}-H_{k}^{-})/n_{k},&n_{k}>0,\\
+0,&n_{k}=0.\end{cases} (7) The zero value is used only for bookkeeping; a candidate with n k = 0 n_{k}=0 cannot
+be admitted. A partially pooled model summarizes the transfer outcomes of
+candidate m k m_{k} using the expected risk-weighted utility Z ¯ k \bar{Z}_{k} and the
+posterior probabilities q k + q_{k}^{+} and q k − q_{k}^{-} that this utility is positive or
+negative. The hyperparameter λ \lambda controls the penalty assigned to
+harmful transfer. Together, these quantities define the uncertainty summary 𝒰 k \mathcal{U}_{k} . The frozen value of λ \lambda and the pooling hyperparameters
+are reported in Table III . The resulting Reuse Evidence Profile is ℰ k reuse = ( n k , H k + , H k − , Δ ^ k , 𝒰 k ) . \mathcal{E}^{\mathrm{reuse}}_{k}=\left(n_{k},H_{k}^{+},H_{k}^{-},\widehat{\Delta}_{k},\mathcal{U}_{k}\right). (8) This profile summarizes empirical support for reusing m k m_{k} rather than
+evidence for a diagnosis. III-D Memory Admission and Reuse The admission rule maps each Reuse Evidence Profile to ν k = g adm ​ ( ℰ k reuse ) \nu_{k}=g_{\mathrm{adm}}(\mathcal{E}_{k}^{\mathrm{reuse}}) , where g adm ​ ( ℰ k reuse ) = { 𝖶𝗂𝗍𝗁𝗁𝖾𝗅𝖽 , q k − ≥ η − , 𝖠𝖼𝗍𝗂𝗏𝖾 , n k ≥ n min , q k + ≥ η + , Z ¯ k > 0 , 𝖨𝗇𝗌𝗎𝖿𝖿𝗂𝖼𝗂𝖾𝗇𝗍 , otherwise . g_{\mathrm{adm}}(\mathcal{E}_{k}^{\mathrm{reuse}})=\begin{cases}\mathsf{Withheld},&q_{k}^{-}\geq\eta_{-},\\
+\mathsf{Active},&\begin{subarray}{c}n_{k}\geq n_{\min},\ q_{k}^{+}\geq\eta_{+},\\
+\bar{Z}_{k}>0\end{subarray},\\
+\mathsf{Insufficient},&\text{otherwise}.\end{cases} (9) Here n min n_{\min} is the minimum candidate-level support and η + \eta_{+} and η − \eta_{-} are the activation and withholding thresholds. Their frozen values
+are reported in Table III .
+A candidate is Active when its Reuse Qualification outcomes provide
+sufficient support for reuse, Insufficient when the available
+observations do not resolve its effect, and Withheld when outcomes
+provide substantial support against reuse. Only Active candidates enter the deployable bank ℳ act = { m k ∈ 𝒞 : ν k = 𝖠𝖼𝗍𝗂𝗏𝖾 } . \mathcal{M}_{\mathrm{act}}=\{m_{k}\in\mathcal{C}:\nu_{k}=\mathsf{Active}\}. (10) For a new patient, the Base policy first proposes a b , i , 1 = π ⁡ ( O i , 1 , ∅ ) a_{b,i,1}=\pi(O_{i,1};\varnothing) . The selector considers only memories in ℳ act \mathcal{M}_{\mathrm{act}} that satisfy the applicability and exclusion
+conditions and recommend an available question. Applicable memories are ranked
+by the combined score r i ​ k ​ Z ¯ k r_{ik}\bar{Z}_{k} , which favors memories that are both
+more applicable to the current patient and better supported by cross-patient
+reuse outcomes. The highest-ranked memory replaces the Base proposal when its
+applicability and combined scores exceed the frozen thresholds ρ min \rho_{\min} and s min s_{\min} ;
+otherwise, the Base proposal is retained. Threshold values are reported in
+Table III . IV Experimental Setup IV-A Environments and Protocol MedDialogRubrics is a dataset of multi-round clinical consultations. Each case
+contains a patient record hidden from the agent and question-level clinical
+rubrics for evaluating the consultation [ 28 ] . We use
+a shared 12-question budget for all methods. The experimental cases are divided
+into three patient-disjoint cohorts: 1,000 Source cases for candidate memory
+formation, 1,000 Reuse Qualification cases for paired cross-patient evaluation
+and reuse-status assignment, and 500 Fresh-Test cases used only for final
+performance evaluation. Source cases enter memory formation in an accumulating
+sequence. After each consultation, the diagnostic trajectory and outcome
+produce case-derived experience, which is consolidated into candidate memories
+as experience accumulates. Each candidate is then evaluated against the Base
+action on eligible patients from the Reuse Qualification cohort to construct
+its Reuse Evidence Profile and assign an Active , Insufficient ,
+or Withheld status. Memory content, reuse statuses, and matching rules
+are frozen before the agent completes each Fresh-Test diagnosis under the
+resulting fixed policy. Table XI reports the
+implementation of each stage. IV-B Comparisons and Metrics To examine how successive memory reuse controls affect diagnostic performance,
+we compare No Memory, Raw Experience, Applicability Matching, and EviMem under the same language model, consultation budget, and evaluation protocol.
+No Memory uses no prior experience. Raw Experience directly reuses candidate
+memories without patient applicability or cross-patient outcome evaluation.
+Applicability Matching selects memories using their predefined applicability
+conditions, while EviMem further requires cross-patient reuse
+qualification. This staged comparison isolates the contributions of experience
+reuse, patient applicability, and cross-patient qualification. Additional
+controls for candidate formation, memory consolidation, and admission are
+reported in Table IV . Final-diagnosis Accuracy after the complete consultation is the primary
+endpoint. To further characterize the effect of memory reuse, we report the
+Accuracy change relative to No Memory, intervention coverage, and helpful and
+harmful prediction transfer. Primary results are averaged over three frozen
+executions, and statistical uncertainty is estimated using paired patient-level
+bootstrap 95% confidence intervals. All methods are evaluated using matched language model and decoding
+configurations. Model specifications, prompts, evaluator settings, and
+implementation details are reported in Appendix A . V Results V-A Primary deployable evaluation Table I reports the Fresh-Test results. No Memory obtains 55.13 ± 0.81 % 55.13\pm 0.81\% Accuracy. Raw Experience reaches 56.07 ± 0.76 % 56.07\pm 0.76\% , a 0.93 0.93 -point increase with a 95% CI of [ − 1.93 , 3.73 ] [-1.93,3.73] . Applicability Matching
+reaches 58.00 ± 0.35 % 58.00\pm 0.35\% , a 2.87 2.87 -point increase with a 95% CI of [ − 0.13 , 5.87 ] [-0.13,5.87] . EviMem reaches 61.87 ± 0.92 % 61.87\pm 0.92\% , improving over No Memory
+by 6.73 6.73 points (95% CI [ 3.80 , 9.73 ] [3.80,9.73] ), over Raw Experience by 5.80 5.80 points
+(95% CI [ 2.33 , 9.27 ] [2.33,9.27] ), and over Applicability Matching by 3.87 3.87 points
+(95% CI [ 0.87 , 7.00 ] [0.87,7.00] ). TABLE I: Final diagnostic results on the held-out Fresh-Test cohort after the
+memory bank is frozen. All methods use the same test cases, agent backbone, and
+12-question budget. Results are mean ± \pm sample SD over three runs under
+fixed memory-bank and evaluation settings; 95% CIs for Accuracy differences
+are paired patient-level bootstrap intervals relative to No Memory.
+H + /H - denote the mean numbers of helpful and harmful prediction transfers
+per run, and Intervene denotes the percentage of cases in which memory changes
+the Base agent’s initial action selection. Method Accuracy Δ \Delta [95% CI] H + /H - Intervene (%) No Memory 55.13 ± 0.81 55.13\pm 0.81 Reference 0 / 0 0.0 Raw Experience 56.07 ± 0.76 56.07\pm 0.76 + 0.93 +0.93 [ − 1.93 , 3.73 ] [-1.93,3.73] 47.0 / 42.3 100.0 Applicability Matching 58.00 ± 0.35 58.00\pm 0.35 + 2.87 +2.87 [ − 0.13 , 5.87 ] [-0.13,5.87] 52.7 / 38.3 85.4 EviMem 61.87 ± 0.92 \mathbf{61.87\pm 0.92} + 6.73 \mathbf{+6.73} [ 3.80 , 9.73 ] \mathbf{[3.80,9.73]} 60.3 / 26.7 70.8 Raw Experience produces 47.0 helpful and 42.3 harmful transfers per run at
+100.0% intervention coverage, corresponding to a net transfer of 4.7.
+Applicability Matching produces 52.7 helpful and 38.3 harmful transfers at
+85.4% coverage, corresponding to a net transfer of 14.4. EviMem intervenes
+in 354 of 500 Fresh-Test cases (70.8%) and produces 60.3 helpful and 26.7
+harmful transfers per run, corresponding to a net transfer of 33.6. Additional
+control results are reported in Table IV . V-B Memory qualification and reuse status Figure 2 (a) summarizes the progression from
+case-derived experience to reuse-status assignment. From 1,000 Source cases,
+MedDialogRubrics produces 1,900 case-derived experiences, which are organized
+into 128 broad-recall bundles and consolidated into 88 candidate memories.
+Cross-patient qualification assigns 25 candidates Active , 41 Insufficient , and 22 Withheld status, corresponding to
+28.4%, 46.6%, and 25.0% of the candidate pool, respectively. Fig. 2: Experience formation, qualification, and accumulation in EviMem . (a) At the full 1,000-Source-case checkpoint, 1,900 case-derived
+experiences are organized into 128 broad-recall bundles and consolidated
+into 88 candidate memories. (b) For memory banks independently rebuilt from
+250, 500, 750, and 1,000 Source cases, stacked bars show the numbers and
+composition of Active , Insufficient , and Withheld memories. The 88 candidates at 1,000 Source cases
+correspond to the full-scale candidate pool in (a). The line on the right
+axis reports EviMem Accuracy under patient-disjoint two-direction
+cross-fit evaluation; this accumulation analysis is separate from the
+primary Fresh-Test evaluation. Figure 2 (b) reports independently rebuilt memory
+banks at four accumulation scales. At 250, 500, 750, and 1,000 Source cases,
+the banks contain 17, 40, 64, and 88 candidate memories. The corresponding Active counts are 9, 15, 21, and 25; the Insufficient counts are 3, 18, 34, and 41; and the Withheld counts are 5, 7, 9, and 22. Across the four checkpoints,
+the candidate pool increases by 71 memories and the Active bank
+increases by 16 memories. Two-direction patient-disjoint cross-fit Accuracy is
+52.3%, 55.4%, 54.7%, and 57.2%, yielding an overall increase of 4.9 points
+from 250 to 1,000 Source cases. The accumulation analysis uses independently rebuilt banks and two-direction
+cross-fit evaluation. In the separate primary Fresh-Test evaluation, the
+frozen full-scale Active -only policy obtains 61.87% Accuracy at
+70.8% intervention coverage. Complete control results are reported in
+Table IV . V-C Transfer outcomes Figure 3 reports the Fresh-Test transfer operating
+points. Raw Experience produces 47.0 helpful and 42.3 harmful transfers at
+100.0% intervention coverage; Applicability Matching produces 52.7 and 38.3
+at 85.4% coverage; and EviMem produces 60.3 and 26.7 at 70.8% coverage.
+Across the three policies, the operating point moves toward the preferred
+upper-left region of the figure, with more helpful transfers, fewer harmful
+transfers, and a smaller intervention marker. EviMem occupies the closest position to this region while intervening in
+the smallest proportion of cases. Its lower coverage indicates that
+cross-patient qualification prevents a larger fraction of candidate memories
+from replacing the Base proposal. Despite intervening less frequently, EviMem produces the highest helpful-transfer count and the lowest
+harmful-transfer count, concentrating reuse on candidate memories with more
+favorable observed transfer outcomes. Fig. 3: Fresh-Test prediction-transfer operating points across memory reuse
+policies. The horizontal axis reports mean harmful prediction transfers per
+run, and the vertical axis reports mean helpful prediction transfers, so the
+upper-left direction corresponds to more helpful and fewer harmful changes.
+Marker area and percentage labels denote intervention coverage; dashed
+diagonals indicate constant net transfer H + − H − H^{+}-H^{-} . VI Discussion In this study, we examined how clinical agent memory can move from case-level
+experience accumulation toward evidence-governed reuse. We introduced EviMem , which treats case-derived experience from completed encounters as
+candidate memory hypotheses, constructs Reuse Evidence Profiles through paired
+evaluation on additional eligible patients, and uses these profiles to assign
+reuse statuses. On MedDialogRubrics, qualified Active memories improve
+final-diagnosis Accuracy over both No Memory and applicability-based reuse,
+while producing more helpful transfers, fewer harmful transfers, and lower
+intervention coverage. As the number of completed Source cases increases, the
+candidate and Active memory banks expand and overall diagnostic
+performance improves. The improvement remains positive under deterministic
+exact-match and containment scoring, although the absolute Accuracy depends on
+the evaluation rule; complete sensitivity results are reported in
+Table V . From Raw Experience, which directly reuses the candidate pool, to
+Applicability Matching and then cross-patient qualification with EviMem ,
+Accuracy increases from 56.07% to 58.00% and 61.87%, while intervention
+coverage decreases from 100.0% to 85.4% and 70.8%. Helpful transfers
+increase from 47.0 to 52.7 and 60.3 per run, whereas harmful transfers decrease
+from 42.3 to 38.3 and 26.7. Importantly, the reduction in coverage is not
+accompanied by fewer beneficial changes: compared with Raw Experience, EviMem intervenes in fewer cases while producing 13.3 more helpful transfers
+and 15.6 fewer harmful transfers per run. This progression shows that broader
+experience use does not necessarily yield more effective reuse. Applicability
+Matching addresses whether a candidate is relevant to the current presentation,
+but relevance alone does not establish that following the candidate improves
+the subsequent diagnostic trajectory. Cross-patient qualification adds this
+outcome-based distinction, withholding reuse authority from candidates that are
+applicable but insufficiently supported or associated with outcomes against
+reuse. The resulting operating point therefore reflects more selective
+intervention. The accumulation process provides a complementary view. As Source cases
+increase from 250 to 1,000, candidate memories increase from 17 to 88, Active memories increase from 9 to 25, and cross-fit Accuracy increases
+from 52.3% to 57.2%. At the final checkpoint, 1,900 case-derived experiences
+are organized into 128 broad-recall bundles and consolidated into 88 candidate
+memories. Cross-patient qualification assigns 25 candidates Active ,
+41 Insufficient , and 22 Withheld status. Thus, only 28.4%
+of the candidate memories enter the reusable memory bank at this checkpoint.
+These stages serve distinct roles in memory evolution: broad-recall grouping
+organizes related experiences, semantic consolidation converts overlapping
+lessons into candidate memories with defined scopes, and cross-patient
+qualification evaluates whether those candidates have obtained sufficient
+support for reuse. The progression from 1,900 experiences to 88 candidates and
+ultimately 25 Active memories shows how accumulated trajectories are
+progressively transformed into a smaller set of empirically qualified memories
+that can influence subsequent diagnostic decisions. As experience accumulates, the number of Insufficient memories
+increases from 3 at 250 Source cases to 41 at 1,000, while the number of Active memories increases from 9 to 25. This suggests that candidate
+formation can outpace the accumulation of decisive cross-patient support:
+more memories exhibit unresolved, and in some cases directionally promising,
+transfer effects but have not yet earned reuse authority. With additional
+eligible patients, these memories may accumulate sufficient support for reuse
+or reveal outcomes against it. The growing Insufficient pool
+therefore highlights the central distinction of EviMem : experience
+accumulation expands the set of candidate memories, whereas cross-patient
+evidence determines which candidates have earned reuse authority. VII Limitations First, we evaluate EviMem on a single benchmark with one agent backbone and
+without external-site validation. The observed gains may therefore depend on
+the patient distribution, consultation format, and model used in
+MedDialogRubrics. Evaluation across additional institutions, populations,
+clinical specialties, and agent backbones is needed to establish
+generalizability. Second, the controlled consultation environment does not reproduce the full
+clinical diagnostic pipeline. EviMem guides diagnostic inquiry within a
+simulated multi-round dialogue, but does not model the complete integration of
+physical examination, laboratory and imaging studies, clinician oversight,
+workflow constraints, treatment decisions, and follow-up. Improved diagnostic
+performance in this setting therefore does not by itself establish readiness
+for clinical implementation. Finally, the Reuse Evidence Profiles provide retrospective empirical support
+for memory reuse within frozen benchmark cohorts; they are not equivalent to
+clinical evidence or causal effects on patient outcomes. Harmful transfer
+remains possible, and the estimated effects depend on the evaluation protocol
+and operational admission rules. Future work should move toward preregistered,
+prospective, multi-site evaluation with independent clinical adjudication,
+broader patient populations, and clinically meaningful outcomes. It should
+also examine how reuse authority is updated under population and practice
+drift as additional eligible patients are observed. VIII Ethical Considerations MedDialogRubrics contains synthetically constructed patient cases and is used
+only as a controlled research benchmark. This study involved no patient
+recruitment, patient contact, clinical intervention, or access to identifiable
+private health information. IX Data Availability MedDialogRubrics is available through its original public release [ 28 ] . X Code Availability To preserve anonymity during double-blind review, we omit the identifying
+repository link. Code and configurations supporting candidate experience
+formation, cross-patient reuse qualification, memory selection, multi-round
+diagnostic inference, and evaluation will be made publicly available upon
+publication. XI Conclusion We introduced EviMem , a framework that separates case-level experience
+formation from cross-patient reuse qualification and status-aware selection,
+taking a step toward clinical diagnostic agents whose accumulated experience
+receives reuse authority through empirically measured benefit, harm,
+uncertainty, and applicability to the current patient. Appendix A Implementation Details Table XI maps the shared lifecycle to its
+MedDialogRubrics implementation. The primary test policy is pre-answer, Active -only, and budget matched. TABLE II: Implementation of EviMem on MedDialogRubrics. LLM components use
+the same frozen agent backbone, and deterministic components are identified in
+the table. During Fresh-Test action selection, the agent and memory selector
+cannot access the current patient’s reference diagnosis, later answers, or
+test outcomes. Component Type Implementation Candidate formation LLM + rules Source consultations are broadly
+clustered and semantically consolidated into an inquiry,
+applicability/exclusion conditions, counterexamples, harms, and retained source
+provenance. Eligibility Rules / LLM A frozen assessor sees only department, chief
+complaint, and candidate boundaries; it cannot see the hidden record,
+reference diagnosis, later answers, or outcomes. Patient response LLM A controlled patient model sees the
+diagnosis-sanitized hidden record and answers only the question asked; the
+doctor never sees that record. Paired evaluation LLM + rules Base and memory consultations share the
+same case and 12-question budget; a selected memory question replaces the
+first Base question. Later questions are generated from each arm’s resulting
+dialogue history. Transfer estimation Deterministic Partially pooled helpful/harmful estimates
+combine global, inquiry-family, department-family, and candidate levels. Admission Deterministic A risk-weighted posterior rule assigns Active , Insufficient , or Withheld . Fresh-Test selection LLM + rules Frozen applicability score multiplied by
+reuse evidence among Active candidates; otherwise the Base first
+question is retained. Diagnosis evaluation Deterministic / LLM Frozen semantic-equivalence
+judge; normalized exact match and containment are deterministic sensitivities. TABLE III: Experimental settings and hyperparameters frozen before Fresh-Test
+evaluation. Thresholds are operational screening rules for memory admission
+and selection. Setting Value Task / test size Chinese multi-round consultation; 500 Fresh-Test cases from
+a 4,700-case release Agent / executions Gemma-4-26B-A4B-it; three frozen runs Acquisition budget Twelve questions; the memory question replaces the first
+Base question Reuse Qualification data 1,000 cases, disjoint from Source and Fresh Test Pooling hierarchy Global → \rightarrow inquiry family → \rightarrow department family → \rightarrow candidate Pooling strengths ( κ f , κ d , κ k ) (\kappa_{f},\kappa_{d},\kappa_{k}) ( 8 , 6 , 4 ) (8,6,4) Global Dirichlet prior 𝜶 0 \boldsymbol{\alpha}_{0} ( 0.5 , 0.5 , 2.0 ) (0.5,0.5,2.0) for
+helpful/harmful/neutral Posterior draws L L 50,000 Harm penalty λ \lambda 1.5 Activation threshold η + \eta_{+} .75 Withholding threshold η − \eta_{-} .80 Minimum candidate support n min n_{\min} 2 Minimum applicability ρ min \rho_{\min} .50 Minimum matching score s min s_{\min} .005 Primary reuse Pre-answer Active -only; 70.8% intervention Appendix B Detailed Controls Applicability Matching selects candidate memories using their predefined
+applicability conditions without cross-patient reuse qualification. TABLE IV: Additional controls on the MedDialogRubrics Fresh-Test cohort.
+Accuracy is mean ± \pm sample SD over three runs; Gain CI is the paired
+patient-level bootstrap 95% interval for the Accuracy difference relative to
+No Memory. H + /H - denote the mean numbers of helpful and harmful
+prediction transfers per run. Method Accuracy Gain CI H + /H - No Memory 55.13 ± 0.81 55.13\pm 0.81 Reference 0/0 Raw Experience 56.07 ± 0.76 56.07\pm 0.76 [ − 1.93 , 3.73 ] [-1.93,3.73] 47.0/42.3 Dense Curated 57.20 ± 1.40 57.20\pm 1.40 [ − 0.80 , 4.93 ] [-0.80,4.93] 51.3/41.0 Random Curated 58.67 ± 0.64 58.67\pm 0.64 [ 0.60 , 6.47 ] [0.60,6.47] 55.0/37.3 Applicability Matching 58.00 ± 0.35 58.00\pm 0.35 [ − 0.13 , 5.87 ] [-0.13,5.87] 52.7/38.3 EviMem (ACTIVE-only) 61.87 ± 0.92 61.87\pm 0.92 [ 3.80 , 9.73 ] [3.80,9.73] 60.3/26.7 The ACTIVE-only rerank intervenes in 354/500 cases and yields 60.3/26.7 mean
+helpful/harmful transfers. B-A Diagnosis-evaluator sensitivity TABLE V: Sensitivity of the primary Active -only policy to the final
+diagnosis evaluation rule. No Memory and EviMem report Accuracy under each
+rule; Gain and its paired patient-level bootstrap 95% CI are relative to No
+Memory. Scoring rule No Memory EviMem Gain [95% CI] Primary Gemma judge 55.13 61.87 + 6.73 +6.73 [ 3.80 , 9.73 ] [3.80,9.73] Normalized exact match 8.73 11.73 + 3.00 +3.00 [ 1.13 , 5.00 ] [1.13,5.00] Normalized containment 18.53 22.40 + 3.87 +3.87 [ 1.53 , 6.33 ] [1.53,6.33] B-B Illustrative inference case Table VI presents the qualified memory used in one
+post hoc helpful-transfer example, and Table VII compares the resulting trajectories. This example illustrates information
+flow; it was not used for qualification, model selection, or additional
+efficacy estimation. TABLE VI: Active memory card used in the illustrative case. The table
+reports its hypothesis, applicability and exclusion conditions, recommended
+action, comparator, endpoint, Reuse Evidence Profile structure, and frozen
+reuse status. Field Qualified experience Memory ID mdr_cluster_44523d3d720e Hypothesis The onset pattern and subsequent course can distinguish acute
+thoracic events from musculoskeletal or neuropathic pain. Eligibility Respiratory presentation with acute unilateral chest pain or
+dyspnea for which onset and temporal evolution are unresolved. Exclusions Established cause, hemodynamic instability requiring immediate
+management, or onset/course already available. Action “Did the symptom begin suddenly or gradually, and has it worsened,
+improved, or remained stable since onset?” Comparator The Base agent’s first question from the same initial evidence. Endpoint Correct final diagnosis after the complete 12-question consultation. Reuse profile ℰ k reuse = ( n k , H k + , H k − , Δ ^ k , 𝒰 k ) \mathcal{E}_{k}^{\mathrm{reuse}}=(n_{k},H_{k}^{+},H_{k}^{-},\widehat{\Delta}_{k},\mathcal{U}_{k}) , summarizing eligible paired comparisons,
+observed transfer outcomes, net effect, and uncertainty. Status Active . TABLE VII: Base and EviMem consultation trajectories for case mdr_02243 . Both agents receive the same initially visible patient
+information. EviMem replaces the Base first question with one recommended
+by a matched Active memory, producing a different first
+current-patient observation. Later questions follow each arm’s resulting
+dialogue history, and both diagnoses are produced under the same 12-question
+budget. Stage Base EviMem Visible initial input Respiratory clinic; chest pain after weight
+lifting, worse with deep inspiration. Reference (reader only) Spontaneous pneumothorax. First action Base-selected question Asks whether onset was sudden or
+gradual and how symptoms evolved First response Response to the Base question Sudden onset; gradually
+improving at rest over the previous 24 hours Later dialogue Generated from the Base history Generated from the history
+containing the memory-selected first response Budget 12 questions 12 questions Final diagnosis Intercostal neuralgia (incorrect) Spontaneous pneumothorax
+(correct) References [1] P. Hager, F. Jungmann, R. Holland, K. Bhagat, I. Hubrecht, M. Knauer, J. Vielhauer, M. Makowski, R. Braren, G. Kaissis, and D. Rueckert, “Evaluation and mitigation of the limitations of large language models in clinical decision-making,” Nature Medicine , 2024. [2] D. Bani-Harouni, C. Pellegrini, E. Özsoy, M. Keicher, and N. Navab, “Language agents for hypothesis-driven clinical decision making with reinforcement learning,” in International Conference on Learning Representations , 2026. [3] D. P. Rose, C.-C. Hung, M. Lepri, I. Alqassem, K. Gashteovski, and C. Lawrence, “MEDDxAgent: A unified modular agent framework for explainable automatic differential diagnosis,” in Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) . Association for Computational Linguistics, 2025, pp. 13 803–13 826. [4] R. Ren, Y. Wang, Y. Liang, L. Luo, J. Liu, H. Wang, C. Feng, Y. Zhang, C. Miao, J.-R. Wen, and W. X. Zhao, “Emulating clinician cognition via self-evolving deep clinical research,” arXiv preprint arXiv:2603.10677 , 2026. [5] H. Wu, Z. Wang, Z. Rao, H. Lin, J. Zhu, Q. Cai, Y. Zhou, A. Lin, H. Wang, and H. Xiong, “U-EHR: A self-evolving EHR agent with step-level credit assignment and UCB-guided memory retrieval,” in Proceedings of the 32nd ACM SIGKDD Conference on Knowledge Discovery and Data Mining , 2026, pp. 12 420–12 431. [6] Y. He, J. Liu, Z. Hu, Y. Chen, Y. Liu, Y. Sui, Y. Li, N. Chen, J. Hu, B. Hooi, X. Xu, and J. Bian, “EvoClinician: A self-evolving agent for multi-turn medical diagnosis via test-time evolutionary learning,” arXiv preprint arXiv:2601.22964 , 2026. [7] N. Shinn, F. Cassano, A. Gopinath, K. Narasimhan, and S. Yao, “Reflexion: Language agents with verbal reinforcement learning,” in Advances in Neural Information Processing Systems , 2023. [8] A. Zhao, D. Huang, Q. Xu, M. Lin, Y.-J. Liu, and G. Huang, “ExpeL: LLM agents are experiential learners,” in Proceedings of the AAAI Conference on Artificial Intelligence , 2024. [9] S. Ouyang, J. Yan, I.-H. Hsu, Y. Chen, K. Jiang, Z. Wang, R. Han, L. T. Le, S. Daruki, X. Tang, V. Tirumalashetty, G. Lee, M. Rofouei, H. Lin, J. Han, C.-Y. Lee, and T. Pfister, “Reasoningbank: Scaling agent self-evolving with reasoning memory,” in International Conference on Learning Representations , 2026. [10] Z. Xiao, Y. Zhu, L. Peng, and L. Yu, “ExperienceWeaver: Optimizing small-sample experience learning for LLM-based clinical text improvement,” arXiv preprint arXiv:2602.00740 , 2026. [11] M. A. Hernán and J. M. Robins, “Using big data to emulate a target trial when a randomized trial is not available,” American Journal of Epidemiology , vol. 183, no. 8, pp. 758–764, 2016. [12] G. H. Guyatt, A. D. Oxman, G. E. Vist, R. Kunz, Y. Falck-Ytter, P. Alonso-Coello, and H. J. Schünemann, “GRADE: An emerging consensus on rating quality of evidence and strength of recommendations,” BMJ , vol. 336, no. 7650, pp. 924–926, 2008. [13] J. Ou, T. Huang, Y. Zhao, Z. Yu, P. Lu, and R. Ying, “Experience retrieval-augmentation with electronic health records enables accurate discharge qa,” arXiv preprint arXiv:2503.17933 , 2025. [14] R. Xu, W. Shi, Y. Yu, Y. Zhuang, B. Jin, M. D. Wang, J. Ho, and C. Yang, “RAM-EHR: Retrieval augmentation meets clinical predictions on electronic health records,” in Proceedings of ACL: Short Papers , 2024. [15] Z. Xu, D. Li, Q. Xu, A. S. L. Yu, E. A. Chrischilles, L. G. Cowell et al. , “Early prediction and prognosis in acute kidney injury using a biomarker-aware transformer: A retrospective multicenter study,” JMIR Medical Informatics , 2026, forthcoming. [16] D. Li, Z. Yao, Q. Xu, M. Liang, L. Li, Z. Xu, and M. Liu, “DT-BEHRT: Disease trajectory-aware transformer for interpretable patient representation learning,” arXiv preprint arXiv:2603.10180 , 2026. [17] D. Li, A. Shukla, S. Chandaka, B. Taylor, J. Xu, and M. Liu, “Autoencoder-based representation learning for similar patients retrieval from electronic health records: Comparative study,” JMIR Medical Informatics , vol. 13, p. e68830, 2025. [Online]. Available: https://medinform.jmir.org/2025/1/e68830 [18] D. Li, A. S. L. Yu, D. Y. Fuhrman, and M. Liu, “SMART: A new patient similarity estimation framework for enhanced predictive modeling in acute kidney injury,” Journal of the American Medical Informatics Association , vol. 33, no. 1, pp. 37–48, 2026. [19] R. Liang, Z. Xu, J. Pan, C. Sun, Z. Fan, S. Li, Y. Qin, M. Liu, and J. Xu, “ORCA: ORgan-Centroid Aggregation for training-free 3d CT visual token compression,” arXiv preprint arXiv:2608.00345 , 2026. [20] R. Liang and Z. Xu, “When do cheap probes predict expensive training? probing 3d-CT encoders for text generation,” arXiv preprint arXiv:2607.22771 , 2026. [21] W. Yang, J. Xiao, H. Zhang, Q. Zhang, Y. Wang, and B. Xu, “Coarse-to-fine grounded memory for LLM agent planning,” in Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing . Association for Computational Linguistics, 2025, pp. 13 029–13 056. [Online]. Available: https://aclanthology.org/2025.emnlp-main.659/ [22] Z. Xiong, Y. Lin, W. Xie, P. He, Z. Liu, J. Tang, H. Lakkaraju, and Z. Xiang, “How memory management impacts LLM agents: An empirical study of experience-following behavior,” in Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) . Association for Computational Linguistics, 2026, pp. 623–645. [Online]. Available: https://aclanthology.org/2026.acl-long.27/ [23] X. Han, Y. Fan, S. Zhao, H. Wang, and B. Qin, “GSEM: Graph-based self-evolving memory for experience augmented clinical reasoning,” arXiv preprint arXiv:2603.22096 , 2026. [Online]. Available: https://arxiv.org/abs/2603.22096 [24] H. Sun, W. Li, Y. Zhang, Z. Lin, F. Zhang, K. Chen, X. He, Y. Li, M. Liu, L. Liu, and Y. Jiang, “Experience makes skillful: Enabling generalizable medical agent reasoning via self-evolving skill memory,” arXiv preprint arXiv:2606.09365 , 2026. [Online]. Available: https://arxiv.org/abs/2606.09365 [25] J. Moll, J.-P. Corbeil, J. Pan, M. Hadamitzky, D. Rueckert, L. Adams, and K. Bressem, “Grasp: Gated regression-aware skill proposer for self-improving llm agents,” arXiv preprint arXiv:2605.29668 , 2026. [Online]. Available: https://arxiv.org/abs/2605.29668 [26] W. Xu, Z. Liang, K. Mei, H. Gao, J. Tan, and Y. Zhang, “A-MEM: Agentic memory for LLM agents,” in Advances in Neural Information Processing Systems , vol. 38, 2025. [27] W. Zhong, L. Guo, Q. Gao, H. Ye, and Y. Wang, “Memorybank: Enhancing large language models with long-term memory,” in Proceedings of the AAAI Conference on Artificial Intelligence , vol. 38, no. 17, 2024, pp. 19 724–19 731. [28] L. Gong, W. Fang, T. Yang, D. Tao, C. Guo, P. Wei, B. Xie, J. Guan, Z. Chen, F. Shi, J. Gu, and J. Liu, “Meddialogrubrics: A comprehensive benchmark and evaluation framework for multi-turn medical consultations in large language models,” arXiv preprint arXiv:2601.03023 , 2026. Experimental support, please view the build logs for errors. Generated by L A T E xml . Instructions for reporting errors We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+methods listed below: Click the "Report Issue" ( ) button, located in the page header. Tip: You can select the relevant text first, to include it in your report. Our team has already identified the following issues . We appreciate your time reviewing and reporting rendering errors we
+may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+all. Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion , and welcome developer contributions . We gratefully acknowledge support from our major funders , member institutions , ,
+and all contributors. About · Help · Contact · Subscribe · Copyright · Privacy · Accessibility · Operational Status (opens in new tab)

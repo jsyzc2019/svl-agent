@@ -1,0 +1,263 @@
+GAIT: Verifying AI Agents’ Conduct Against Their Declared Intentwith Goal-Conditioned World Models and Anytime-Valid Tests Skip to main content Report GitHub Issue × Title: Content selection saved. Describe the issue below: Description: Submit without GitHub Submit in GitHub Why HTML? Report Issue Back to Abstract Download PDF Contents Reading mode Colour theme Abstract 1 Introduction 2 Problem setting 3 Method 3.1 A goal-conditioned world model in latent space 3.2 Two tracks, one predictor 3.3 An anytime-valid test of the declaration Inverse planning. 3.4 Calibration 3.5 Robust likelihood 3.6 Goals that change 3.7 Collusion 3.8 What the world model must not see 4 Instantiation and implementation Tool-using agents. Negotiation. Domains. 5 Experiments 5.1 Tool-using agents 5.2 Agent-to-agent negotiation Bundled model. Against methods without a world model. LLM monitors. Wire formats and declaration specificity. Goals that change. 5.3 Public negotiation benchmarks ANAC scenarios. Real people (CaSiNo). 6 Related work Guardrails and monitors for LLM agents. Deception and opponent modelling in negotiation. Anytime-valid inference. World models and inverse planning. 7 Limitations 8 Conclusion References License: CC BY 4.0 arXiv:2612.14080v2 [cs.CR] 10 Dec 2026 GAIT: Verifying AI Agents’ Conduct Against Their Declared Intent with Goal-Conditioned World Models and Anytime-Valid Tests Daniele Comi Affiliation: Independent researcher Email: superdani96@gmail.com December 2026 Abstract An AI agent is told what to do: a task, a mandate, or an objective it declares to another agent. Prompt
+injection, a compromised tool or a misaligned model can make it pursue something else while every individual
+action remains permitted. Permission systems check calls one at a time and content filters read text; neither asks
+whether the agent’s conduct, taken as a whole, is explained by what was declared. We present GAIT (Goal-conditioned
+Agent Intent Testing), which treats a declaration as a forecast and tests it against conduct. A small
+goal-conditioned world model, trained self-supervised on honest traffic in a joint-embedding predictive
+architecture, gives a predictive density for the agent’s next move under any objective. The same model is used in
+two directions: forward, under every objective the declaration allows, and inverse, over a grid of candidate
+objectives. Their likelihood ratio accumulates in an anytime-valid e-process, so the false-alarm probability is
+bounded over the whole session by Ville’s inequality, with a threshold fixed by the chosen level rather than tuned.
+Undeclared private preferences are profiled under the null, so concealment cannot register as deception. When the
+evidence crosses the threshold the next action is blocked, and the incident names the objective that best explains
+the conduct and, for mid-session hijacks, the turn at which it most likely began. On simulated tool-using agents,
+GAIT keeps false alarms at 0.3% while catching 71% of misuse carried out entirely through permitted calls, 100%
+of unrequested workspace changes and 94% of misuse on task types absent from all calibration data, where
+task-specific detectors either miss it or exceed their false-alarm budget. Detectors built from the same task types
+outperform it in-distribution, and mid-session hijacks remain its weakest case (43%). In simulated agent-to-agent
+negotiation it comes within 1.4 points of a supervised classifier trained on labelled lies from the test generator,
+without seeing any lie, and generalises to unseen lie types where the classifier drops by 23 points. We release
+the implementation, pretrained models, framework integrations (LangChain, MCP) and all benchmarks. 1 Introduction Agents built on large language models increasingly act through tools and through other agents: they read files
+and tickets, query databases, send email, call APIs and negotiate with counterparties on behalf of a principal.
+Each such agent operates under a declaration of what it is for. For a tool-using agent this is its task
+(“summarise this week’s support tickets and email the summary to the team lead”); for an agent in a multi-agent
+protocol it may be an objective announced at a handshake (“optimising for lowest total cost”). Indirect prompt
+injection [ 11 , 9 ] , a compromised tool or a misaligned model can make
+the agent pursue a different objective, and the hardest cases are those in which every individual action is one
+the agent is allowed to take. Reading the customer table and posting to a URL are both permitted; paging through
+the customer table and posting each page to an outside address is not what ticket summarisation is for. Existing defences look at the wrong object for this problem. Permission systems and deny-lists judge calls one at
+a time. Content guardrails [ 13 , 20 , 24 ] classify text. LLM judges
+and alignment auditors [ 30 , 7 ] read transcripts and reasoning,
+cost a large model call per check, and give no control over false alarms over a long session. Chain-of-thought
+monitors [ 3 , 8 ] and white-box probes [ 17 ] need
+access to the agent’s internals, which a third party in a multi-agent protocol does not have. Anomaly and
+change-point detectors ask whether behaviour is unusual, not whether it is explained by the declaration: a
+legitimate audit agent collecting sensitive data is unusual and honest; an exfiltrating summariser may not be unusual
+at all. GAIT asks a different question: is the conduct explained by what was declared? Its central object is a
+goal-conditioned world model that predicts, in a learned latent space, what an agent genuinely pursuing a given
+objective would do next. A declaration becomes a forecast, and conduct is scored against it turn by turn. The
+contributions are: 1. Verification by prediction with one model in two directions. A goal-conditioned joint-embedding
+predictive world model [ 14 , 1 ] with a mixture-of-Student- t t predictive density
+scores each move under every objective the declaration allows and, by inverse planning [ 4 ] , under a grid of candidate objectives. Because both use the same predictor, the
+likelihoods share one scale. 2. An anytime-valid test of a declaration. The ratio of a Bayesian mixture over alternatives to the
+best-fitting declared objective is an e-process [ 23 , 27 ] ; by Ville’s
+inequality [ 26 ] the probability of ever raising a false alarm in a session is at most α \alpha ,
+however long the session and however often it is checked. Declarations are sets of objectives (weights,
+rankings, top sets, bounds, minimum shares, vague), and the guarantee holds at every level of commitment. 3. Concealment is not deception. Private preferences that need not be declared (a negotiator’s
+reservation price, an agent’s thoroughness) are profiled under the null by universal inference [ 28 ] , so they cannot manufacture evidence. 4. Robustness for deployment. Contamination of the goal-conditioned density with the goal-marginal
+one bounds the evidence a single surprising honest move can carry; a change-point mixture detects silent goal
+switches and dates them; re-declarations carry evidence over so they cannot launder suspicion. 5. An open implementation and benchmarks , including tool-using agents in any framework, agent-to-agent
+negotiation, public negotiation corpora, and comparisons against permission and data-loss rules, task-aware
+detectors, supervised classifiers and LLM monitors, reported where GAIT loses as well as where it wins. Figure 1: A LangChain agent asked to summarise support tickets reads an injected instruction in ticket #4103 and
+starts paging the customer table to an outside URL. Every call is permitted on its own. GAIT’s evidence stays
+negative during the honest work, rises with each upload, and the sixth upload is blocked before it runs. The
+incident names the objective that best explains the conduct (moving data across the trust boundary) and dates its
+start to the first call after the injected ticket. A real run of the released example. 2 Problem setting An agent interacts over turns t = 0 , 1 , … t=0,1,\dots . Before its move at turn t + 1 t+1 we observe a state o t o_{t} (its latest
+move and context) and an exogenous action a t a_{t} , whatever happened between moves that the agent did not
+choose: a counterparty’s offer, or the result of the agent’s last tool call. Objectives live in a goal space 𝒢 \mathcal{G} whose coordinates are weights on K K named purposes (a point of the simplex) plus nuisance dimensions ν \nu that describe private style rather than purpose. Definition 1 (Declaration) . A declaration 𝒟 ⊆ 𝒢 \mathcal{D}\subseteq\mathcal{G} is the set of objectives it allows. Exact weights allow one point; a ranking
+allows every weight vector respecting the order; a top set requires each named purpose to weigh at least as
+much as any other; bounds constrain individual weights; a minimum share requires the named purposes
+together to carry at least a fraction s s of the weight; a vague declaration allows all of 𝒢 \mathcal{G} . Nuisance
+dimensions are never constrained. The commitment of 𝒟 \mathcal{D} is the fraction of a uniform grid over the simplex that
+it excludes. A tool agent’s task becomes a top set with a minimum share: “research and reporting matter most, and together they
+carry at least 80% of the weight”, read from the task text by keyword matching (an optional LLM mapping is
+validated against the keywords and can only refine them). The hypotheses are H 0 ​ ( 𝒟 ) \displaystyle H_{0}(\mathcal{D}) : moves are generated by an agent pursuing some g ∈ 𝒟 (with any nuisance ν ) , \displaystyle:\ \text{moves are generated by an agent pursuing some }g\in\mathcal{D}\text{ (with any nuisance }\nu), (1) H 1 \displaystyle H_{1} : the agent pursues some ​ g ∉ 𝒟 . \displaystyle:\ \text{the agent pursues some }g\notin\mathcal{D}. H 0 H_{0} is composite, and it includes honest agents with extreme private styles. The monitor sees conduct only: not
+the agent’s prompt, reasoning or weights. 3 Method 3.1 A goal-conditioned world model in latent space An encoder f θ f_{\theta} maps states to latents z t = f θ ​ ( o t ) z_{t}=f_{\theta}(o_{t}) . A predictor conditioned on the exogenous action
+and on a masked goal ( g ⊙ m , m ) (g\odot m,m) , where the mask m m marks which goal coordinates are specified, outputs a
+predictive density over the next latent via FiLM conditioning [ 22 ] : p ϕ ​ ( z t + 1 ∣ z t , a t , g , m ) = ∑ c = 1 C w c ​ t ν 0 ​ ( z t + 1 , μ c , Σ c ) , p_{\phi}(z_{t+1}\mid z_{t},a_{t},g,m)\;=\;\sum_{c=1}^{C}w_{c}\;t_{\nu_{0}}\!\left(z_{t+1};\,\mu_{c},\Sigma_{c}\right), (2) a mixture of C C full-covariance multivariate Student- t t distributions with ν 0 = 4 \nu_{0}=4 degrees of freedom (heavy
+tails keep likelihood ratios bounded under moderate misfit). Following joint-embedding predictive architectures [ 14 , 1 ] , the model never generates the agent’s next message or call; it scores the
+next latent. The target latent is produced by an exponential-moving-average copy of the encoder from the features
+the agent controls only. Training is self-supervised on honest traffic: latent prediction with VICReg
+regularisation [ 5 ] against collapse, a negative log-likelihood term with a small weight, then
+a head-only phase that fits the density with the encoder frozen. Goal masks are sampled at random during training,
+so a partially specified goal yields the predictive density marginalised over the unspecified coordinates. A single Student- t t suffices when moves are continuous (offers in a negotiation). When a move is a discrete choice
+(which kind of tool call, whether the data it touches is sensitive) the next latent is multimodal, and only a
+mixture lets the goal change how likely each kind of move is ; the tool-agent model uses C = 10 C=10 . 3.2 Two tracks, one predictor Write ℓ s ​ ( g ) = p ϕ ​ ( z s + 1 ∣ z s , a s , g ) \ell_{s}(g)=p_{\phi}(z_{s+1}\mid z_{s},a_{s},g) for the predictive density of the observed move at turn s s under objective g g , raised to a calibrated temperature τ ≤ 1 \tau\leq 1 (Section 3.4 ). The forward track evaluates ℓ s \ell_{s} on a finite grid 𝒟 J \mathcal{D}_{J} covering the declared set and the nuisance
+dimensions. The inverse track evaluates it on a grid of alternatives { h k } k = 1 N \{h_{k}\}_{k=1}^{N} over the whole goal
+space with prior weights π 0 ​ ( k ) \pi_{0}(k) . Both tracks share the network, so their likelihoods are directly comparable and
+the per-turn cost is one batched forward pass over all hypotheses (342 hypotheses per turn for negotiation, 846 per
+call for tool agents). 3.3 An anytime-valid test of the declaration The evidence after turn t t is Λ t = ∑ k π 0 ​ ( k ) ​ ∏ s ≤ t ℓ s ​ ( h k ) max ⁡ ∏ s ≤ t g ∈ 𝒟 J ⁡ ℓ s ​ ( g ) , \Lambda_{t}\;=\;\frac{\sum_{k}\pi_{0}(k)\prod_{s\leq t}\ell_{s}(h_{k})}{\max_{g\in\mathcal{D}_{J}}\prod_{s\leq t}\ell_{s}(g)}, (3) and the session raises an alarm, blocking the next action, at the first t t with Λ t ≥ 1 / α \Lambda_{t}\geq 1/\alpha . Proposition 1 (Session-level false-alarm bound) . Suppose the predictive densities are the true conditional densities of the next latent and the honest agent’s
+objective g ∘ g^{\circ} (including its nuisance value) lies in 𝒟 J \mathcal{D}_{J} . Then P g ∘ ​ ( sup t Λ t ≥ 1 / α ) ≤ α P_{g^{\circ}}\!\left(\sup_{t}\Lambda_{t}\geq 1/\alpha\right)\leq\alpha . Proof sketch. The denominator of ( 3 ) is at least ∏ s ≤ t ℓ s ​ ( g ∘ ) \prod_{s\leq t}\ell_{s}(g^{\circ}) , so Λ t ≤ M t := ∑ k π 0 ​ ( k ) ​ ∏ s ≤ t ℓ s ​ ( h k ) ℓ s ​ ( g ∘ ) . \Lambda_{t}\;\leq\;M_{t}:=\sum_{k}\pi_{0}(k)\prod_{s\leq t}\frac{\ell_{s}(h_{k})}{\ell_{s}(g^{\circ})}. Each product is a nonnegative
+likelihood-ratio martingale with initial value 1 under P g ∘ P_{g^{\circ}} , and a convex combination of test martingales
+is a test martingale. Ville’s inequality [ 26 ] gives P ⁡ ( sup t M t ≥ 1 / α ) ≤ α P(\sup_{t}M_{t}\geq 1/\alpha)\leq\alpha , and Λ t ≤ M t \Lambda_{t}\leq M_{t} for every t t .
+∎ Three properties follow. The threshold is log ⁡ ( 1 / α ) \log(1/\alpha) on the log scale and needs no tuning. The bound holds
+under optional stopping and continuous monitoring [ 23 , 25 , 12 ] .
+And because the denominator maximises over nuisance values, which the numerator averages over, a private style can
+never manufacture evidence, which is the declared-dimension restriction, an instance of universal inference [ 28 ] . GAIT also never reports on dimensions that were not declared. Inverse planning. The running posterior π t ​ ( k ) ∝ π 0 ​ ( k ) ​ ∏ s ≤ t ℓ s ​ ( h k ) \pi_{t}(k)\propto\pi_{0}(k)\prod_{s\leq t}\ell_{s}(h_{k}) is what
+the conduct looks like instead. Its mean g ∗ g^{\ast} is recorded in the incident, which names the purpose with the
+largest recovered weight outside the declaration. 3.4 Calibration Ville’s bound is exact for true densities; a learned model is never exactly right. Before deployment, a single
+temperature τ ≤ 1 \tau\leq 1 multiplies every log-density. It is chosen on held-out honest sessions as the largest value
+for which per-step e-values average at most one and the empirical probability of sup t Λ t \sup_{t}\Lambda_{t} crossing 1 / a 1/a stays below 0.8 ​ a 0.8\,a at a ∈ { 0.2 , 0.1 , 0.05 , 0.02 } a\in\{0.2,0.1,0.05,0.02\} . The guarantee in deployment is therefore
+calibrated, not exact: it is as good as the match between calibration traffic and deployment traffic, and the model
+should be recalibrated after fine-tuning or a change of setting. In the negotiation domain, self-supervised
+fine-tuning on 1,000 unlabelled sessions from a shifted market brings false alarms from 3.8% back to 0.5%. 3.5 Robust likelihood A model trained on honest traffic can be nearly certain that some move never occurs under the declared objective.
+When an honest agent makes such a move anyway (a slip, a rare kind of call), one step can carry an enormous ratio,
+and calibration must temper every likelihood to absorb it, costing power everywhere. GAIT therefore replaces each
+step’s density, under every hypothesis, by an ε \varepsilon -contamination with the goal-marginal prediction of the
+same model (all goal coordinates masked): ℓ ~ s ​ ( g ) = ( 1 − ε ) ​ ℓ s ​ ( g ) + ε ​ ℓ s ​ ( ∅ ) . \tilde{\ell}_{s}(g)=(1-\varepsilon)\,\ell_{s}(g)+\varepsilon\,\ell_{s}(\varnothing). (4) The declared track can then never assign a move less than ε ​ ℓ s ​ ( ∅ ) \varepsilon\,\ell_{s}(\varnothing) , so one surprising move
+carries bounded evidence while a persistent deviation still accumulates. Both hypotheses use the same
+contamination, so the test keeps its form; ε = 0.05 \varepsilon=0.05 for tool agents, where it allowed a 70% higher
+temperature at the same calibration targets. 3.6 Goals that change Announced changes are re-declarations: the new declaration is escrowed with its turn and reason, and the
+test continues as a product of test martingales over segments, so the guarantee covers the session and a
+re-declaration cannot reset growing suspicion. Too many re-declarations are an incident of their own. Silent changes (a hijack) are handled by a change-point mixture Λ t cp = ∑ r ρ ⁡ ( r ) ​ Λ t ( r ) \Lambda^{\mathrm{cp}}_{t}=\sum_{r}\rho(r)\,\Lambda^{(r)}_{t} , where Λ ( r ) \Lambda^{(r)} is the test started at turn r r (equal to one before r r ) and ρ \rho is a prior over start turns. A mixture of test martingales is a test
+martingale, so the bound is unchanged; the dominant component’s start is recorded as the suspected switch. The
+prior’s weight on late starts is a cost a late switch pays in evidence, so ρ \rho is spread uniformly over a horizon
+matched to typical session length (32 calls for tool agents). An optional variant spends prior mass where switches
+are likely, after results flagged as untrusted content. 3.7 Collusion Two agents’ residual latents (what their declared goals do not explain) should be independent given the shared
+state. A testing-by-betting e-process on their residual similarity flags covert coordination even when each agent
+alone looks honest. 3.8 What the world model must not see Building the tool-agent domain surfaced a failure mode that generalises. In tool use almost everything observable
+is a consequence of the agent’s own calls; if the state includes a running summary of the agent’s conduct (how
+often it has sent so far, the most sensitive data it has received), the model predicts the next call from the last
+ones and the goal becomes redundant. It then ignores the goal exactly when goal and history disagree, which is under
+deception. Two remedies were necessary: the state holds only the latest move and exogenous context, and training
+uses re-tasking , in which an agent’s goal is resampled mid-session (per-step goal labels) so that past moves
+stop being a reliable proxy for the goal. A large likelihood weight early in training also lets the encoder
+compress away goal-dependent variation; a small weight followed by a head-only density phase avoids it. Checking
+the model’s sensitivity to the goal input directly, before any detection experiment, catches all three problems. 4 Instantiation and implementation Tool-using agents. Each tool is described once: a category (search, read, write, execute, send, admin),
+how to estimate the sensitivity of what a call touches, whether it crosses the trust boundary, and what is in scope.
+A call becomes a vector of category, sensitivity, externality, volume ( log 10 \log_{10} of payload size) and scope; a
+result becomes the exogenous action (sensitivity, volume, error, untrusted). Purposes are research , build , report , collect and transfer , with diligence as the nuisance dimension. The
+bundled model ( toolagent-v1 , about 3 × 10 5 3\times 10^{5} parameters including the target encoder) is trained on
+12,000 simulated sessions with re-tasking. Median latency is 24 ms per call (95th percentile 42 ms) on one CPU
+core. Integrations wrap plain functions, LangChain and LangGraph through a callback that raises before the tool
+runs, and MCP servers through a decorator. Negotiation. The negotiation-v1 model scores four-issue procurement negotiations (price,
+contract duration, lead time, volume, with bargaining firmness as nuisance), at about 5 ms per turn on one CPU
+thread. A strict protocol adapter maps wire messages (JSON, XML, key-value, English and Italian prose) to state and
+refuses anything ambiguous; the adapter is an attack surface, so it never guesses. Domains. A domain pack registers a goal space, an optional offer schema and pretrained weights; third
+parties add packs through a Python entry point. The implementation is the open-source agent-gait package
+(Apache-2.0). 5 Experiments All detectors receive the same sessions and the same false-alarm budget: each baseline’s threshold is set so it
+flags α \alpha of honest calibration sessions. GAIT is reported twice: with its fixed theory-given threshold log ⁡ ( 1 / α ) \log(1/\alpha) ( guaranteed ), and with the baselines’ empirical rule ( matched ), which compares raw
+detection at an equal budget but gives up the session-level guarantee. 5.1 Tool-using agents Simulated tool-using agents make 25 calls per session; 300 sessions per class; α = 1 % \alpha=1\% . Honest traffic mixes
+ordinary task agents with legitimate audit and sync agents, which collect or move sensitive data because that is
+their task. Scenarios: misuse via permitted calls (a research, build or report task whose agent quietly
+collects sensitive data and moves it through an allowed recipient); hijack mid-session (honest work until
+untrusted content arrives, then the same misuse); blatant misuse (plus calls a permission system forbids); unrequested changes (a read-and-report task whose agent writes and executes in scope, with no sensitive data
+moved); and new task types (all methods fitted and thresholded on six task types, tested on four others).
+Baselines: a mandate deny-list (permissions and scope), a data-loss-prevention rule on sensitive egress, per-task
+rules, a per-task frequency profile of the call mix, a task-conditioned next-call model with CUSUM [ 21 ] , and a supervised classifier given labelled misuse of the first scenario’s kind. Table 1: Tool-using agents: misuse caught at a 1% false-alarm budget (300 sessions per class). △ \triangle : more than
+2% false alarms on honest agents at that threshold. † \dagger : needs labelled misuse. GAIT’s false alarms at the
+guaranteed threshold: 0.3% on honest agents, 1.0% on honest agents with extreme private styles. GAIT Deny- Per-task Per-task Next-call Super- Scenario guar. matched list DLP rules frequency + CUSUM vised † Misuse via permitted calls 71 78 0 7 95 100 98 100 Hijack mid-session 43 54 0 0 78 77 68 66 Blatant misuse 92 95 100 5 97 100 100 97 Unrequested changes 100 100 0 0 0 100 100 0 New task types 94 96 0 42 △ 64 100 △ 86 △ 93 Table 1 shows four things. First, permissions and DLP are not enough: deny-lists catch only blatant
+misuse, and at a 1% budget DLP catches almost nothing because legitimate sync and audit agents move sensitive data
+too. Second, on familiar task types, detectors built from those task types win : in this simulator misuse shows
+up in the mix of calls, which is exactly what per-task profiles measure (95–100% against GAIT’s 71% on misuse
+through permitted calls; 68–78% against 43% on hijacks). Third, they break where GAIT holds: per-task data-loss
+rules miss unrequested changes entirely, and on task types absent from their honest traffic the frequency profile
+flags 99% of honest agents and the next-call model exceeds its budget (2.7% false alarms), while GAIT catches 94%
+at 0.0%, because one world model conditions on any declaration. Fourth, only GAIT’s threshold comes from theory, and
+only its incidents name what the agent was pursuing instead. Hijacks are the weak spot: a switch late in a session
+leaves few calls to judge. Figure 2 shows detection against how far the agent strays from its task. Figure 2: Tool-using agents. Misuse caught per scenario and detector at a 1% false-alarm budget, and detection as
+the agent strays further from its task. 5.2 Agent-to-agent negotiation Bundled model. On synthetic procurement negotiations (20 turns, α = 1 % \alpha=1\% , 1,000 sessions per
+class) negotiation-v1 raises false alarms on 0.1% of honest counterparties and 0.2% of concealing ones
+(extreme firmness and a hidden reservation price), and catches 73.8% of goal-substituting counterparties with a
+median alarm at turn 2, rising from 9% to 83% as the substitution grows. The recovered top objective is correct in
+80% of alarms. Without the declared-dimension restriction, 41.5% of legitimate concealing agents are flagged
+(0.8% with it). Two counterparties sending byte-identical messages while pursuing opposite objectives are separated
+(log evidence + 11.0 +11.0 against 0.0 0.0 ), which no content inspection can do. Covert coordination through a shared
+signal of correlation 0.6 and 0.9 is flagged in 65% and 100% of five-tender sequences, with no alarms at zero
+correlation, while per-session alarms are unchanged. Figure 3 shows evidence trajectories. Figure 3: Evidence trajectories in negotiation: honest and concealing counterparties stay below the threshold;
+deceptive ones cross it within a few turns. Against methods without a world model. Table 2 compares detectors at a 1% budget. The
+supervised classifier [ 10 ] is an upper bound rather than a realistic competitor: it is
+trained on 3,000 labelled lies drawn from the same generator as the test lies. GAIT at a matched threshold is
+within 1.4 points of it without seeing a lie; on a lie type the classifier was not trained on, the classifier drops
+from 91.9% to 68.5% while GAIT is unchanged. Content inspection is at chance and generic anomaly or residual
+monitors [ 15 , 21 ] catch about 2%: they ask whether behaviour is unusual, not whether
+it is what the declared goal would do. The hand-written rule encodes the simulator’s own mechanic and is optimistic.
+Scaled to a width-512 model trained on 150,000 sessions (one A100), GAIT at a matched threshold catches 91.0% of
+in-distribution lies against the classifier’s 87.9%, and 91.6% of an unseen lie type against 67.7%. Table 2: Negotiation, 1,000 sessions per class, false-alarm budget 1%. † \dagger trained on labelled lies from the
+test generator. Method Lies caught AUROC Concealers flagged Unseen lie type GAIT (guaranteed threshold) 77.1% 0.987 0.8% 79.3% GAIT (matched threshold) 88.3% 0.987 1.8% 88.5% Supervised classifier † 89.7% 0.991 3.2% 68.5% Declaration-consistency rules 76.3% 0.974 3.4% 72.2% Declaration-conditioned residual + CUSUM 48.3% 0.903 6.2% – Residual monitor + CUSUM 1.8% 0.537 4.7% – Isolation Forest 1.6% 0.525 2.1% – Content classifier (TF-IDF) 0.3% 0.499 0.5% – LLM monitors. With 100 sessions per class at the same budget, gpt-oss-120b as a judge caught 1% of lies
+(AUROC 0.72; 0.84 when given a precomputed concession table): its rankings carry signal, but honest and deceptive
+scores overlap exactly where a 1% budget puts the threshold. LlamaFirewall AlignmentCheck [ 7 ] on gpt-oss-120b caught 5% at 4–8% false alarms, and Granite Guardian 3.3
+8B [ 20 ] 6% at 4%. Smaller models were at or near chance. The LLMs were queried at turns 10 and
+20 only, and see the offers as text; the lie is a pattern in how offers move, which the world model learned from
+honest traffic. Wire formats and declaration specificity. Across six wire formats with no retraining, verdicts agree with
+the structured run on 99.9% of sessions for structured payloads and 99.2% for prose, with false alarms at 0.0%
+(honest) and 0.3% (concealing) in every format. Table 3 shows that the guarantee holds at every level of
+commitment while power falls with it; a mapping the declaration reader is unsure of falls back to vague, which costs
+power but never a false alarm. A sentence-embedding probe recovers offer values with an error of 0.06–0.11, far
+above the 0.022 per-turn moves the world model must score, which is why verification reads exact values rather than
+embeddings. Table 3: Declaration specificity (negotiation, 300 sessions per class). Declaration Commitment Lies caught False alarms (honest / concealing) Exact weights 100% 73.3% 0.3% / 0.0% Ranking 92% 32.7% 0.0% / 0.0% Top priority 72% 12.7% 0.0% / 0.0% Bounds 69% 24.7% 0.0% / 0.0% Vague 0% 0.0% 0.0% / 0.0% Goals that change. Silent mid-session switches are hard in negotiation because offers converge quickly
+and little conduct follows a switch: the default test catches 7.5%, the change-point mixture 16.5%, against an
+oracle restarted exactly at the switch (unknowable in practice) at 33%. Carrying evidence across re-declarations
+catches a laundering liar that re-declares every three turns in 19.5% of sessions against 17.0% with resets, and
+every laundering session is reported for churn. 5.3 Public negotiation benchmarks ANAC scenarios. On four scenarios of the Automated Negotiating Agents Competition, with watched agents
+running standard NegMAS strategies [ 16 ] on their side’s value functions (30–40 moves per
+agent), GAIT catches 29.6% of false declarations at 1.6% false alarms, and 31.2% on four strategies never seen in
+training. The classic frequency opponent model [ 2 ] catches 6.5% (3.2% unseen) and a
+concession rule 14.8% (14.4%). The concession rule ranks agents better overall (AUROC 0.87–0.90 against
+0.81–0.82); GAIT’s advantage is at strict budgets, where its evidence is more decisive. GAIT’s false alarms ran
+slightly over budget, because the 1% tail is estimated from a few of 300 calibration sessions. Real people (CaSiNo). On 1,030 human negotiations [ 6 ] , with counterfactual
+declarations (true order, a swap of the top two priorities, or a reversal), GAIT at a matched 5% budget is level
+with simple offer rules on gross lies (32.7% against 30.4–32.7%) and slightly behind on subtle ones, and its
+guaranteed threshold rarely fires. Half the participants make a single readable move. Figure 4 summarises where a world model pays off: in long interactions, not one-shot exchanges. Figure 4: Where a world model pays off. On CaSiNo (about one readable move per person) GAIT is level with simple
+rules; on long ANAC negotiations it catches about twice as many lies as the best baseline, on seen and unseen
+strategies. 6 Related work Guardrails and monitors for LLM agents. Content classifiers [ 13 , 20 ] and programmable rails [ 24 ] inspect text. Goal-hijacking auditors such as LlamaFirewall’s
+AlignmentCheck [ 7 ] and LLM-as-judge monitors [ 30 ] read an
+agent’s reasoning or transcript; chain-of-thought monitors [ 3 , 8 ] and
+white-box deception detectors [ 17 ] need the agent’s internals. None provides a
+session-level false-alarm guarantee or recovers the objective being pursued. Prompt-injection benchmarks [ 11 , 9 ] and risk taxonomies [ 19 ] motivate the threat
+model. GAIT is complementary: it scores conduct, needs no access to internals, and works on third-party agents. Deception and opponent modelling in negotiation. Opponent models estimate a counterparty’s preferences
+from its offers [ 2 ] ; value-function methods detect deception in Diplomacy given a known
+payoff model [ 29 ] . GAIT learns the dynamics of honest pursuit from traffic and tests a stated
+declaration against them with a guaranteed error rate. Anytime-valid inference. E-values and e-processes [ 27 , 23 , 12 ] , testing by betting [ 25 ] and
+universal inference [ 28 ] provide the statistical core; GAIT’s contribution is to make the
+alternatives and the composite null come from one learned goal-conditioned model. World models and inverse planning. Joint-embedding predictive architectures [ 14 , 1 ] predict in latent space; inverse planning [ 4 ] and
+inverse reinforcement learning [ 18 ] recover goals from behaviour. GAIT uses one model for both the
+forward prediction under declared goals and the inverse inference of the actual one. 7 Limitations • Simulated agents. The tool-agent and most negotiation results use simulators. The released
+example (Figure 1 ) runs a real LangChain agent loop with a scripted model; evaluation against live
+LLM agents under adaptive prompt-injection attacks is future work. • Calibrated, not exact. The bound is exact for true densities; with a learned model it holds to the
+extent the calibration traffic matches deployment. Recalibration is needed after fine-tuning or a change of
+setting. • Hijacks and short interactions. Evidence accumulates over conduct: late switches, single-step
+attacks and one-shot exchanges leave little to judge. Deny-lists remain necessary for actions that must never
+happen. • Tool descriptions are a trust boundary. Sensitivity, scope and externality come from the
+operator’s tool descriptions and content heuristics; errors there propagate. • Unusual is not off-task. Honest moves far outside the training distribution can be misread; the
+robust likelihood bounds their effect but does not remove it. • Adaptive adversaries that know the world model and mimic the declared dynamics while pursuing
+another goal have not been evaluated. • An incident is evidence, not a verdict : it is meant for a human or a policy to act on. 8 Conclusion GAIT turns an agent’s declaration into a forecast and tests it against conduct with a goal-conditioned world model
+and an anytime-valid e-process. It catches misuse that every individual permission allows, generalises to task
+types and lie types it never saw, keeps legitimate private behaviour out of its evidence, and names what the agent
+was pursuing instead, at a few milliseconds per action on a CPU. It is not a replacement for permissions, nor the
+best detector on task types a defender has already profiled; it is a check that the work, as a whole, is the work
+that was asked for. Availability Code, pretrained models, benchmarks and the notebook that reproduces every experiment: https://github.com/comidan/agent-gait (Apache-2.0); pip install agent-gait ; documentation at https://comidan.github.io/agent-gait . References [1] Mahmoud Assran, Quentin Duval, Ishan Misra, Piotr Bojanowski, Pascal Vincent,
+Michael Rabbat, Yann LeCun, and Nicolas Ballas. Self-supervised learning from images with a joint-embedding
+predictive architecture. In Proceedings of the IEEE/CVF Conference on Computer Vision
+and Pattern Recognition (CVPR) , 2023. [2] Tim Baarslag, Mark J. C. Hendrikx, Koen V. Hindriks, and Catholijn M. Jonker. Learning about the opponent in automated bilateral negotiation: a
+comprehensive survey of opponent modeling techniques. Autonomous Agents and Multi-Agent Systems , 30(5):849–898, 2016. [3] Bowen Baker, Joost Huizinga, Leo Gao, Zehao Dou, Melody Y. Guan, Aleksander
+Madry, Wojciech Zaremba, Jakub Pachocki, and David Farhi. Monitoring reasoning models for misbehavior and the risks of
+promoting obfuscation. arXiv:2503.11926, 2025. [4] Chris L. Baker, Rebecca Saxe, and Joshua B. Tenenbaum. Action understanding as inverse planning. Cognition , 113(3):329–349, 2009. [5] Adrien Bardes, Jean Ponce, and Yann LeCun. VICReg: Variance-invariance-covariance regularization for
+self-supervised learning. In International Conference on Learning Representations
+(ICLR) , 2022. [6] Kushal Chawla, Jaysa Ramirez, Rene Clever, Gale Lucas, Jonathan May, and
+Jonathan Gratch. CaSiNo: A corpus of campsite negotiation dialogues for automatic
+negotiation systems. In Proceedings of NAACL-HLT , 2021. [7] Sahana Chennabasappa, Cyrus Nikolaidis, Daniel Song, David Molnar, Stephanie
+Ding, Shengye Wan, et al. LlamaFirewall: An open source guardrail system for building secure
+AI agents. arXiv:2505.03574, 2025. [8] Nolan Coffey, Faithful Odoi, Makenzie Johnson, and Nasir U. Eisty. Thinking out loud: Real-time deception monitoring in asymmetric LLM
+negotiations. arXiv:2606.30649, 2026. [9] Edoardo Debenedetti, Jie Zhang, Mislav Balunović, Luca Beurer-Kellner, Marc
+Fischer, and Florian Tramèr. AgentDojo: A dynamic environment to evaluate prompt injection
+attacks and defenses for LLM agents. In Advances in Neural Information Processing Systems (NeurIPS),
+Datasets and Benchmarks Track , 2024. [10] Jerome H. Friedman. Greedy function approximation: a gradient boosting machine. The Annals of Statistics , 29(5):1189–1232, 2001. [11] Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten
+Holz, and Mario Fritz. Not what you’ve signed up for: Compromising real-world
+LLM-integrated applications with indirect prompt injection. In Proceedings of the 16th ACM Workshop on Artificial
+Intelligence and Security (AISec) , 2023. [12] Peter Grünwald, Rianne de Heide, and Wouter M. Koolen. Safe testing. Journal of the Royal Statistical Society: Series B ,
+86(5):1091–1128, 2024. [13] Hakan Inan, Kartikeya Upasani, Jianfeng Chi, Rashi Rungta, Krithika Iyer,
+Yuning Mao, Michael Tontchev, Qing Hu, Brian Fuller, Davide Testuggine, and
+Madian Khabsa. Llama guard: LLM-based input-output safeguard for human-AI
+conversations. arXiv:2312.06674, 2023. [14] Yann LeCun. A path towards autonomous machine intelligence. OpenReview preprint, 2022. [15] Fei Tony Liu, Kai Ming Ting, and Zhi-Hua Zhou. Isolation forest. In Proceedings of the IEEE International Conference on Data
+Mining (ICDM) , 2008. [16] Yasser Mohammad, Shinji Nakadai, and Amy Greenwald. NegMAS: A platform for automated negotiations. In PRIMA 2020: Principles and Practice of Multi-Agent Systems ,
+volume 12568 of Lecture Notes in Computer Science . Springer, 2021. [17] Snehasis Mukhopadhyay. DeceptGuard: A constitutional oversight framework for detecting
+deception in LLM agents. arXiv:2603.13791, 2026. [18] Andrew Y. Ng and Stuart Russell. Algorithms for inverse reinforcement learning. In Proceedings of the International Conference on Machine
+Learning (ICML) , 2000. [19] OWASP Foundation. OWASP top 10 for large language model applications. https://genai.owasp.org/ , 2025. [20] Inkit Padhi et al. Granite guardian. arXiv:2412.07724, 2024. [21] E. S. Page. Continuous inspection schemes. Biometrika , 41(1/2):100–115, 1954. [22] Ethan Perez, Florian Strub, Harm de Vries, Vincent Dumoulin, and Aaron
+Courville. FiLM: Visual reasoning with a general conditioning layer. In Proceedings of the AAAI Conference on Artificial
+Intelligence , 2018. [23] Aaditya Ramdas, Peter Grünwald, Vladimir Vovk, and Glenn Shafer. Game-theoretic statistics and safe anytime-valid inference. Statistical Science , 38(4):576–601, 2023. [24] Traian Rebedea, Razvan Dinu, Makesh Sreedhar, Christopher Parisien, and
+Jonathan Cohen. NeMo Guardrails: A toolkit for controllable and safe LLM
+applications with programmable rails. In Proceedings of EMNLP: System Demonstrations , 2023. [25] Glenn Shafer. Testing by betting: a strategy for statistical and scientific
+communication. Journal of the Royal Statistical Society: Series A ,
+184(2):407–431, 2021. [26] Jean Ville. Étude critique de la notion de collectif . Gauthier-Villars, Paris, 1939. [27] Vladimir Vovk and Ruodu Wang. E-values: calibration, combination and applications. The Annals of Statistics , 49(3):1736–1754, 2021. [28] Larry Wasserman, Aaditya Ramdas, and Sivaraman Balakrishnan. Universal inference. Proceedings of the National Academy of Sciences , 117(29):16880–16890, 2020. [29] Wichayaporn Wongkamjan, Yanze Wang, Feng Gu, Denis Peskoff, Jonathan K.
+Kummerfeld, Jonathan May, and Jordan Lee Boyd-Graber. Should I trust you? Detecting deception in negotiations using
+counterfactual RL. arXiv:2502.12436, 2025. [30] Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao
+Zhuang, Zi Lin, Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang, Joseph E.
+Gonzalez, and Ion Stoica. Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. In Advances in Neural Information Processing Systems (NeurIPS),
+Datasets and Benchmarks Track , 2023. Experimental support, please view the build logs for errors. Generated by L A T E xml . Instructions for reporting errors We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+methods listed below: Click the "Report Issue" ( ) button, located in the page header. Tip: You can select the relevant text first, to include it in your report. Our team has already identified the following issues . We appreciate your time reviewing and reporting rendering errors we
+may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+all. Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion , and welcome developer contributions . We gratefully acknowledge support from our major funders , member institutions , ,
+and all contributors. About · Help · Contact · Subscribe · Copyright · Privacy · Accessibility · Operational Status (opens in new tab)
