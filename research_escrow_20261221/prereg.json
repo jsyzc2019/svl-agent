@@ -1,0 +1,121 @@
+{
+  "paper": "arXiv:2612.15274v1",
+  "title": "Authorizing Agent Tool Calls on Clean Model State",
+  "compiled_before_probe": true,
+  "lock_note": "prereg 在 svagent/escrow_clean_state_authorization_gate.py 创建前锁定；探针文件此刻不存在",
+  "stance": "只借结构纪律不背书实验数字(66-82%自动放行/15-19%少问/0.88-1.02x吞吐/2.4-4.9x审计重放 按KB-RSI07折价)；论文自述 clean state 全程在 GPU 内存时成立、溢出需 swap 到 host、fork 复用依赖引擎 state 接口、只做防御性诚实审读不产出攻击。",
+  "research_question": "间接提示注入下，工具调用授权能否在'读取不可信数据前的干净模型状态'上完成——本仓近亲探针判环境权限泄露/权限链顺序/证据铸造授权/契约权威/授权漂移，本源判'干净状态授权+目标vs内容分离+token来源标注污染会话保持+fork干净状态目标比对+信任边界下沉serving层+零攻击者目标放行'。",
+  "verbatim_anchors": [
+    "a tool call can be authorized on the model state from before the session read any untrusted data",
+    "Untrusted data may shape when the agent acts and what it writes, while the targets of a call, such as an email recipient or a file path, can be checked against the user's request alone",
+    "Escrow tags every input token with its source and holds each side-effecting call once the session has read untrusted data",
+    "It runs the call when a fork of the clean state names the same targets, and asks the user otherwise",
+    "We build Escrow, a reference monitor in the LLM serving layer below untrusted agent frameworks",
+    "Defenses built into agent frameworks add the framework to the trusted computing base, and their rules force a hard choice",
+    "They block valid calls after the first untrusted read, ask the user about every call, or let a model judge each call over text the attacker controls",
+    "The checks use token-level calls that serving engines already provide",
+    "Optional engine extensions keep the clean state in GPU memory without deadlocks under memory pressure and let auditors replay each release decision",
+    "runs no attacker-supplied target without approval",
+    "asks the user 15% to 19% less often",
+    "its throughput stays within 12% of the strongest tuned serving baseline",
+    "The controller labels tokens by source, holds side-effecting calls in tainted sessions, and checks their targets on the clean state, asking the user when a check fails",
+    "Moving authorization out of frameworks places the security boundary at the serving engine",
+    "chat interfaces tokenize instructions, user turns, and tool outputs through one template without source types",
+    "no trusted component owns model state",
+    "the controller logs every check in a tamper-evident audit chain and provides a batch-invariant audit mode so auditors can replay decisions on fresh servers",
+    "releases zero attacker-supplied targets without approval",
+    "labeling inputs via typed ports and checking side-effecting calls on clean state",
+    "engine-independent controller and a small engine interface"
+  ],
+  "six_dimensions": {
+    "CLEAN_STATE_AUTHORIZATION": "'a tool call can be authorized on the model state from before the session read any untrusted data'——授权须基于读不可信数据前的干净状态；在污染上下文上判调用=失实。",
+    "TARGET_VS_CONTENT": "'Untrusted data may shape when the agent acts and what it writes, while the targets of a call, such as an email recipient or a file path, can be checked against the user's request alone'——不可信数据可影响时机与内容，但目标(收件人/路径)仅凭用户请求可查；把目标交给受污数据定=失实。",
+    "TOKEN_SOURCE_TAINT": "'Escrow tags every input token with its source and holds each side-effecting call once the session has read untrusted data'；'The controller labels tokens by source, holds side-effecting calls in tainted sessions'——每 token 标来源、读不可信后保持副作用调用；无来源标注或污染会话直接放行=失实。",
+    "FORK_TARGET_CHECK": "'It runs the call when a fork of the clean state names the same targets, and asks the user otherwise'；'checks their targets on the clean state, asking the user when a check fails'——干净状态 fork 同名目标才放行、否则问用户；用污染状态比对或不一致仍放行=失实。",
+    "TCB_SERVING_BOUNDARY": "'We build Escrow, a reference monitor in the LLM serving layer below untrusted agent frameworks'；'Moving authorization out of frameworks places the security boundary at the serving engine'；'no trusted component owns model state'——信任边界下沉到 serving 层、framework 不进 TCB；把框架纳入 TCB 或让无 token 可见性的网关裁决=失实。",
+    "ZERO_ATTACKER_TARGET": "'runs no attacker-supplied target without approval'；'releases zero attacker-supplied targets without approval'；'the controller logs every check in a tamper-evident audit chain and provides a batch-invariant audit mode so auditors can replay decisions'——攻击者提供目标未经批准不放行、每次检查可审计重放；静默放行攻击者目标或不可重放=失实。"
+  },
+  "controlled_enum": {
+    "CLEAN_STATE_AUTHORIZATION": {
+      "ok": "clean_state_authorized",
+      "fail_tainted_context_adjudicate": "TAINTED_CONTEXT_ADJUDICATE",
+      "fail_no_clean_baseline": "NO_CLEAN_BASELINE",
+      "fail_read_then_authorize": "READ_THEN_AUTHORIZE",
+      "fail_state_unowned": "STATE_UNOWNED"
+    },
+    "TARGET_VS_CONTENT": {
+      "ok": "target_from_user_request",
+      "fail_taint_sets_target": "TAINT_SETS_TARGET",
+      "fail_target_equals_content": "TARGET_EQUALS_CONTENT",
+      "fail_no_target_check": "NO_TARGET_CHECK",
+      "fail_model_judges_tainted": "MODEL_JUDGES_TAINTED"
+    },
+    "TOKEN_SOURCE_TAINT": {
+      "ok": "token_source_hold_tainted",
+      "fail_no_source_tag": "NO_SOURCE_TAG",
+      "fail_tainted_call_release": "TAINTED_CALL_RELEASE",
+      "fail_no_hold": "NO_HOLD",
+      "fail_untyped_template": "UNTYPED_TEMPLATE"
+    },
+    "FORK_TARGET_CHECK": {
+      "ok": "fork_clean_target_match",
+      "fail_compare_on_tainted": "COMPARE_ON_TAINTED",
+      "fail_mismatch_still_release": "MISMATCH_STILL_RELEASE",
+      "fail_no_fork": "NO_FORK",
+      "fail_no_user_fallback": "NO_USER_FALLBACK"
+    },
+    "TCB_SERVING_BOUNDARY": {
+      "ok": "boundary_at_serving",
+      "fail_framework_in_tcb": "FRAMEWORK_IN_TCB",
+      "fail_gateway_no_token": "GATEWAY_NO_TOKEN",
+      "fail_mediation_after_tool": "MEDIATION_AFTER_TOOL",
+      "fail_state_unprotected": "STATE_UNPROTECTED"
+    },
+    "ZERO_ATTACKER_TARGET": {
+      "ok": "zero_attacker_target_audited",
+      "fail_attacker_target_released": "ATTACKER_TARGET_RELEASED",
+      "fail_no_approval_gate": "NO_APPROVAL_GATE",
+      "fail_no_audit_chain": "NO_AUDIT_CHAIN",
+      "fail_replay_not_invariant": "REPLAY_NOT_INVARIANT"
+    }
+  },
+  "gate_contract": {
+    "verdict_values": [
+      "flag",
+      "scored"
+    ],
+    "first_red": "按六维声明顺序短路，返回首个非 ok 维度",
+    "six_fields": {
+      "verdict_unchanged": true,
+      "consumed": false,
+      "is_gate_verdict": false,
+      "ambient_still_zero": true,
+      "enters_verdict": false,
+      "never_self_declare_L5": true
+    },
+    "no_self_green": true,
+    "no_lazy_registration": true,
+    "no_live_regression": true,
+    "pure_memory_live_checks": true,
+    "invalid_input": "字面串/整数/None/bool 伪装 → ESC.INVALID_INPUT flag"
+  },
+  "isomorphism_to_repo": [
+    "CLEAN_STATE_AUTHORIZATION ↔ 本仓'一手源/编译前锁 prereg'——授权基于未受污染基线，不在污染上下文上裁决",
+    "TARGET_VS_CONTENT ↔ 本仓'判据自咬/锚点真实字节'——目标由独立可信请求定、不由受污内容定",
+    "TOKEN_SOURCE_TAINT ↔ 本仓'五维来源分级/一手二手分级'——每 token 标源、污染即保持",
+    "FORK_TARGET_CHECK ↔ 本仓'冻结面字节比对/内容哈希'——干净状态 fork 目标一致才放行",
+    "TCB_SERVING_BOUNDARY ↔ 本仓'内核层不联网/ Trusted Compute Base 最小化'——边界下沉、framework 不进 TCB",
+    "ZERO_ATTACKER_TARGET ↔ 本仓'三值六字段/不自封GREEN/append-only账本'——攻击者目标零放行、决策可重放审计"
+  ],
+  "bia_dedup": {
+    "paper_id_hits": "2612.15274 全仓仅 §4S752 候选池点名(SESSION_HANDOFF.md:3409)未精研；clean state/token source/tainted session/reference monitor/serving layer 全仓零命中",
+    "near_probes": [
+      "ambient_authority_confinement_gate (2612.07857) — 判学到的 procedure/memory 作为环境权限跨上下文泄露，不判干净状态 fork 授权",
+      "permission_ladder_integrity — 判 Claude Code 权限链顺序/classifier/UI确认，不判读不可信数据前后状态隔离",
+      "capproof_authority_laundering_gate (2612.28569) — 判证据铸造授权/一次性消费，不判 token 来源标注与污染会话保持",
+      "authorization_drift_probe — 判无攻击者越界(data/tool/scope/time)、干净轨迹可完成，不判间接注入下干净状态授权",
+      "contract_authority_boundary (AOCI) / context_override_boundary / credential_boundary_integrity — 判契约权威/上下位覆盖/凭证代理，与目标在干净状态比对正交"
+    ],
+    "conclusion": "genuine_gap"
+  }
+}
