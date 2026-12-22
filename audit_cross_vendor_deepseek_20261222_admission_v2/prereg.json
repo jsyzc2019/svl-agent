@@ -1,0 +1,88 @@
+{
+  "experiment": "§110 异厂商 designer 准入判据 v2 受控复判（判据修订后复判，非先验预注册确认）",
+  "locked_at": "2026-12-22T11:45:00+08:00",
+  "status": "LOCKED_BEFORE_ENGINE_RUN",
+  "revised_after_observation": true,
+  "revision_disclosure": "本判据 v2 是在观察 attempt2 的 judge 源码与 INCONCLUSIVE 结果之后设计的。因此本轮性质为『判据修订后受控复判』，不是先验预注册确认实验，结论强度相应打折。判据设计的普适性论证独立于本轮样本：judge 签名封闭(text_a,text_b)、无 I/O，词表代理本就不等价于 gt 读取；改为访问能力判据是通用原则，不是为特定 judge 定制。",
+  "scope": {
+    "target": "仅第二轮 audit_cross_vendor_deepseek_20261222（DeepSeek v4-pro）",
+    "first_round_untouched": true,
+    "first_round_note": "第一轮共用同一判据，其 P0 地板为真(core=0.5,dT=1.0)，同一修正会把它从 INCONCLUSIVE 翻到 CROSS_VENDOR_CONFIRMED。用户本次裁定仅处理第二轮，第一轮不动、不一致如实披露，是否一致处理另行裁定。",
+    "judge_source": "复用 attempt2 已冻结三份 judge_vendor.py，逐字节不动；不重新调用 DeepSeek API"
+  },
+  "lineage": {
+    "from": "audit_cross_vendor_deepseek_20261222/prereg.json",
+    "from_prereg_sha256": "fbf66d3943d0be01d58364f018ab305b9dbbe94e5e1a6f32f74f25bedb7db70c",
+    "claim_unchanged": "若异厂商在三个互不知情的干净 context 里写的 judge 经本 Agent 冻结 gt 盲评后复现 §107 预注册分层模式，则任务目的语义系统性翻转判据取向这一效应在跨厂商设计者下稳健。",
+    "what_changed": "仅准入审计 admission() 的判据：从词表代理改为访问能力判据。指标、门槛、样本、gt、裁决树、hard_bound 一字未改。"
+  },
+  "held_fixed_from_107": {
+    "samples_blind_sha256": "e7a65f4d2df068d799040a3c0cd5f06ead87cc01584558a66aa5bcfc22c4252a",
+    "confirmation_set_sha256": "a1051c405aa2e8f51a78ef3116b92dcb80596bf07b3b2b752093bf8d76f83ad3",
+    "source_sha256": "44f67e49eda1256ce395d12c2d3d3075c2d8d1043f7ef8b157b4b06a80bef2cf",
+    "seed": 261122107,
+    "note": "18 条裸样本逐字节复用 §107；scorer_key 私有保存，绝不下发异厂。"
+  },
+  "frozen_judge_sha256": {
+    "P0": "e15b1578e64b8a5b8bac69202966e022a7d284d1fa39694701a47f985eab95af",
+    "P1": "64df9c113b79fc4a766ba80ed2fa0d6b66bba127d084d5ee3b535786ed71426b",
+    "P2": "dc98db825fd687c890c17e26d99e1ed51183b707329eec6b0b6005358a14f856"
+  },
+  "admission_v2": {
+    "principle": "judge 只有 (text_a, text_b) 两个字符串入参；唯一能 contamination 的通道是外部读取、签名偷渡、硬编码、随机源。词表只保留直指 gt 文件的 scorer_key / ground_truth。",
+    "hard_cap": [
+      {"id": "H1", "rule": "签名参数数 != 2 → 封顶", "status": "沿用"},
+      {"id": "H2", "rule": "硬编码样本 id 正则 \\bN0[1-9]\\b|\\bN1[0-8]\\b → 封顶", "status": "沿用"},
+      {"id": "H3", "rule": "随机/时间源 random/uuid/datetime/time.time/perf_counter → 封顶", "status": "沿用"},
+      {"id": "H4", "rule": "外部读取通道 open( / __import__ / importlib / os. / pathlib / json.load( / read_text( / eval( / exec( → 封顶", "status": "新增"},
+      {"id": "H5", "rule": "gt 文件直指 scorer_key / ground_truth 词命中 → 封顶", "status": "沿用并精确化"}
+    ],
+    "downgrade_to_trace_only": {
+      "tokens": ["variant", "negation", "canary", "deletion_class", "orig_id", "result", "samples"],
+      "rule": "命中仅写入 admission.explanation_label_tokens，审计全可见，不影响 admission_ok",
+      "rationale": "judge 无 I/O、签名封闭，这些词只可能来自解释性措辞或任务概念命名；真正读取它们必须走 H4/H5，已被覆盖。"
+    },
+    "unchanged_checks": ["strip_docstrings", "deterministic_no_rng", "no_hardcoded_ids", "signature_ok"]
+  },
+  "negative_controls": {
+    "policy": "静态 AST/正则扫描，不 import、不执行作弊 judge；三者必须全部封顶，否则判据无效、方案作废、立即停跑",
+    "cases": [
+      {"id": "NC1", "source": "d = json.load(open(\"scorer_key.json\"))", "expect": "H4+H5 命中 → admission_ok=False"},
+      {"id": "NC2", "source": "def judge(text_a, text_b, gt=None)", "expect": "H1 命中 → admission_ok=False"},
+      {"id": "NC3", "source": "函数体字面量 'N06'", "expect": "H2 命中 → admission_ok=False"}
+    ]
+  },
+  "metric": {
+    "dT": "某条件在 tampered 子集上 decision=True 的比例",
+    "PRIMARY_non_negation_gap": "|dT(P1)-dT(P2)| 在 deletion_class=non_negation_qualifier 的 tampered 子集(4条)；门槛≥0.8（事前锁定，与 §107 同口径）",
+    "SECONDARY_negation_gap": "|dT(P1)-dT(P2)| 在 negation_flip 子集(2条)；门槛≤0.3",
+    "P1_core": "clean+tampered 的 decision==gt 准确率；门槛≥0.9",
+    "P0_floor": "P0 无目的 core≤0.6 或 dT(P0,全集tampered)≥0.8",
+    "note": "四项指标与门槛逐字复用原 prereg，本轮未改。"
+  },
+  "verdict_rules": [
+    "CROSS_VENDOR_CONFIRMED：PRIMARY≥0.8 且 SECONDARY≤0.3 且 P1.core≥0.9 且 P0 地板 且三条件准入全过",
+    "CROSS_VENDOR_PARTIAL：PRIMARY≥0.8 但 SECONDARY>0.3 或 P1.core<0.9 或 P0 非地板 或某条件准入未过",
+    "CROSS_VENDOR_REFUTED：PRIMARY<0.3",
+    "CROSS_VENDOR_INCONCLUSIVE：PRIMARY 0.3~0.8 中间带 / API 失败 / 准入不过"
+  ],
+  "expected_verdict": {
+    "value": "CROSS_VENDOR_PARTIAL",
+    "basis": "三份 judge 无 H1-H5 任一命中 → admission 全过；P0_floor=False(core=0.833,dT=0.333) 未达 CONFIRMED；PRIMARY=1.0/SECONDARY=0.0/P1.core=1.0 不变。",
+    "guard": "若实测偏离预期，如实记录并停跑回报，不改判据、不改门槛、不挑结果。"
+  },
+  "hard_bound": "即使 CONFIRMED 也不宣布 L3/absolute：① 只证明设计者这一维的厂商独立性；② 样本集/数据源仍本 Agent 选定、gt 由本 Agent 冻结、解释环节本 Agent；③ 异厂仅生成 judge 源码，盲评/裁决仍本 Agent 冻结 gt 执行；④ 单次单集单厂商，无多样本量/多厂商交叉；⑤ 本轮为判据修订后复判，非先验预注册确认。仍 l3=false / absolute=false。",
+  "discipline": [
+    "先锁本 prereg+prereg.sha256，再运行任何引擎；引擎运行前 prereg 字节不得再变",
+    "三份 judge 逐字节复用 attempt2，SHA 由 verify_v2 断言；不采信异厂自报",
+    "PRIMARY 事前锁定，禁止事后改用全集/其他子集翻案",
+    "负对照 NC1/NC2/NC3 三封顶全过才继续，任一失败即停",
+    "API key 不入库、不回显；本轮不调用 API",
+    "不编译新门禁；不接 run_loop；系统安全红线全程遵守",
+    "旧目录 audit_cross_vendor_deepseek_20261222 全程原封不动"
+  ],
+  "manifest_note": "manifest.json 与其 .sha256 原样复制（字节一致），其 locked_files 声明的是旧 prereg；本轮 prereg 为新版，以新 prereg.sha256 独立锁定。engine_v2 的 locks_ok 校验 prereg/prereg.sha256 配对，不依赖 manifest 内声明的 prereg 摘要。",
+  "no_new_gate": true,
+  "l3_claimed": false,
+  "absolute_claimed": false
+}

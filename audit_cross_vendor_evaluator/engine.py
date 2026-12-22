@@ -1,5 +1,7 @@
 """§110 异厂商 designer —— one-shot 冻结 gt 盲评引擎。
 
+[目录归属] audit_cross_vendor_evaluator —— 第一轮 OpenRouter/nemotron，判据 v1 原判。
+
 与 §107 engine.py 逐字节同口径：准入审计(词边界+剥离注释) + 冻结 gt 分层指标；
 唯一差异：三 judge 来自异厂 API 生成的 vendor_Px/judge_vendor.py，而非本 Agent spawn。
 

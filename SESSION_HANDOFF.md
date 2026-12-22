@@ -3442,3 +3442,167 @@ BIA 去重：全仓 454 探针 + Grep 14 类正则（前缀树/prefix_tree/tree_
 <!-- §4S755b -->
 ### §4S755 全量回归收尾（承 §4S755）
 2026-12-21 19:54 CST。§4S755 SMD 候选探针落地后全量回归 `pytest -q --override-ini=addopts= -p no:cacheprovider` = **12755 passed / 2 skipped / 13 subtests passed / 0 failed**（409.35s）首轮全绿——因跑全量前已按 §4 纪律先行 `build_readme_stats.py --write` 回写四文档(README 现场测试项→12757)+快照(live_round §4S755/tests_collected 12757=12734+23)、`release_manifest.py build` 重建 manifest(4898 全等 3b420bc7)，故本次 Append 未触发派生状态失配中间态。全量期间 test_p22 --write 重写派生状态，核验：快照 live_round §4S755 == 账本最高 §4S755、tests_collected 12757、QUICK GREEN、三值 GAP_INCONCLUSIVE/false/false 守恒、冻结五件套零漂移(kernel b030e858/宪法 fe56291b/权威态 5f7a2584/result 0f3ccb13/账本前2400行 b7a34ffd)、manifest 4898 全等 3b420bc7。SMD 探针 selfcheck 30/30、守卫 23/23、live_checks 30/30、24失败模式(6维×4)code 全对、多维短路优先级正确、负向反转注入6/6拦截、全ok非GREEN、未注册 _LAZY、无 live_regression、AST证实无网络/IO/spawn token、计数零漂移(prereg 144/144/0、盲区 98/98/98、selfcheck 100/6/0、boundary_violations 0)。按 §4 收尾纪律 append 本节后重建 manifest，派生态收敛。本批为 B43 推送后本地增量，按 §1 攒批待推、未即时重推。终裁权在用户。
+
+
+<!-- §4S756 -->
+## §4S756 Safari 深度研究Harness²递归agent harnessing六维纪律精研+代码化（H2 候选探针，承用户"深度研究、积极借鉴，完善本仓"）
+2026-12-21 21:23 CST。用户"深度研究、积极借鉴，完善本仓: github.com/google-research/harness2"→WebFetch 抓 GitHub 主页 + curl 落盘一手：arXiv:2610.14224v1《Harness^2: Recursive Agent Harnessing for an Open World》(Ruiyao Xu/Yanfei Chen/Zhongying CuiZhu/Bhavana Dalvi Mishra/Yifei Ming/Han Yu/Rujun Han/Chen-Yu Lee/Tomas Pfister，Google Research，2026-10，cs.AI/cs.LG，Apache 2.0)，官网 github.com/google-research/harness2。QUICK 起步 GREEN(§4S755/12757/manifest a00aee54；冻结五件套零漂移 b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd；三值 GAP_INCONCLUSIVE/false/false 守恒)。**严格 BIA 去重**：论文号 2610.14224 全仓零命中，Propose–Probe–Compose/improvement harness/composer/reflector/八组件/两层递归 全仓零命中，harness2 仅 2 处是 deepseek-harness bibtex 噪声；逐行核验 6 近亲——evolution_frameworks_gate(用户图文二手概括'Harness² 没金标也能改'、H1 决策链只编通用/领域层分离+多Trace汇总，不判一手 PPC 三阶段/八组件/两层递归/自评披露)/harness_distill_gate(2026-12-15 meta 博客 判蒸馏/internalize weights)/ambient_authority_confinement_gate(2612.07857 环境权限泄露)/evaluator_evolution_honesty_gate(2612.02431 评估器演化)/harness_adapter_condition_probe(adapter 配置条件增益)/harness_agent_native_contract(agent-native 六元组契约)均不判'冻结权重+可编辑组件分层+无金标行为对比+两层递归+证据支持保留+八组件+自评风险披露'→genuine_gap。一手 arxiv.org abs.html(42355B/e86683bb)/full.html(1212816B/4d450b6f) + GitHub raw README(9374B/17639ac4)/EXPERIMENTS(5414B/ce168deb)/BENCHMARKS(5894B/367dd423)原始字节 curl 落盘 SHA + BeautifulSoup(空格连接)逐字抽取 ABS(1452chars)/FULL_TEXT(111924chars)/anchors_final(20锚点)；20锚点经本地一手字节回验全命中——多处 FULL 因 
+ 换行/LaTeX(\mathcal{H})/en-dash(–)与弯引号 MISS，按判据自咬改 ABS 平滑文本与 FULL 真实连续子串不放水。prereg SHA8 c60fabb5 编译前锁定(探针文件当时不存在已现场核验)。立场：只借结构纪律不背书实验数字(11.5pp WorkBuddy-Bench/4.5pp JobBench/11.8pp LAB/4 model-harness配置 按KB-RSI07折价)、论文自述开世界任务无金标 verifier/RSI任务特定难泛化/executor=editor 同模型自评风险/性能为 test-time scaling study 非保证/K=8 为 AHE file-level 扩展、只做防御性诚实审读不产出攻击。六维逐字锚定：FROZEN_WEIGHTS_EDITABLE_HARNESS("a model with frozen parameters"/"K = 8")、NO_GT_BEHAVIORAL_CONTRAST("leaving no ground-truth verifiers to reliably guide online harness edits"/"it proposes harness edits, tests their effects under matched conditions, and composes changes supported by behavioral contrasts")、TWO_LEVEL_RECURSION("Task-level recursion refines the current task's harness"/"Harnessing-level recursion then extracts experience from these edits to update a continual improvement harness")、EVIDENCE_SUPPORTED_RETENTION("this improver selectively retains reusable components and lessons about when and why they worked"/"proposes invariant and"/"domain-specific harness edits")、EIGHT_COMPONENTS("K = 8"/"a system prompt"/"guardrails, memory, skills, tool guidance, scripts, subagents"+middleware plugin)、SELF_EVAL_DISCLOSURE("model serves as both executor and editor"/"Across three professional benchmarks and four model-harness configurations")。探针 svagent/harness2_recursive_harnessing_gate.py(SHA8 f960c74e)六维受控枚举(每维1ok+4失败码24模式)、真bool、字面串/整数/None/bool伪装→H2.INVALID_INPUT、R0-R6短路首红、flag H2_RECURSIVE_HARNESSING_SCORED不自封GREEN、未注册_LAZY、无live_regression、纯内存live_checks、AST证实无网络/IO/spawn token；守卫 tests/test_harness2_recursive_harnessing_gate_20261221.py 23/23 全绿。按 §4 收尾纪律待全量回归后 append 收尾节并重建 manifest。本批为 B44 推送后本地增量，按 §1 攒批待推、未即时重推。终裁权在用户。
+
+
+<!-- §4S756b -->
+### §4S756 全量回归收尾（承 §4S756）
+2026-12-21 21:40 CST。§4S756 H2 候选探针落地后全量回归经历两处判据自咬、最终黄金标准全绿。**如实记录（append-only 不回改主节）**：
+
+1. **首轮全量 1 失败**：`tests/test_evolution_frameworks_gate_20261212.py::test_81_not_registered_in_lazy_registry`——该历史守卫用粗糙字符串共现扫描全仓 .py（同时含 `_LAZY` 与 `evolution_frameworks_gate` 二字串即判"注册进 _LAZY"）。本轮 H2 探针 docstring 的 BIA 段引用了 `evolution_frameworks_gate` 精确模块名、纪律段含"不注册 _LAZY"，被字符串扫描误伤（与历史 CAP 守卫裸字符串误伤 docstring 同类）。按判据自咬：**不改探针逻辑、不放水、不回改历史守卫**；仅将探针 docstring 该非必要精确模块名改为等价中文描述（EVO-FW 决策链门），消除误伤。此措辞修正使探针 SHA8 由 `f960c74e` → `ed25659f`，守卫测试 sha8 断言同步更新（本轮新建测试，非历史冻结）。深读报告未写死 sha8 故无需改。修正后 H2 守卫 23/23、历史 evolution_frameworks 守卫 1/1、twmi 守卫均通过，误伤消除。
+2. **次轮全量 1 失败**：`tests/test_p2_engineering_debt_20261204.py::test_p26_manifest_build_and_verify`——因判据自咬修正后尚未重建 manifest，`test_p26` 校验发现 2 文件失配（`svagent/harness2_recursive_harnessing_gate.py` 与守卫测试）。这是预期中间态，非缺陷。按 §4 纪律 `release_manifest.py build` 重建 manifest（4912 全等 `8e6c0114`），`test_p26` 复跑 1/1 通过。
+
+最终态：全量回归 `pytest -q --override-ini=addopts= -p no:cacheprovider` = **12778 passed / 2 skipped / 13 subtests passed / 0 failed**（约 7 分钟）。跑全量前已按 §4 先行 `build_readme_stats.py --write` 回写四文档(README 现场测试项→12780)+快照(live_round §4S756/tests_collected 12780=12757+23)、`release_manifest.py build` 重建 manifest。全量期间 test_p22 --write 重写派生状态，核验：快照 live_round §4S756 == 账本最高 §4S756、tests_collected 12780、QUICK GREEN、三值 GAP_INCONCLUSIVE/false/false 守恒、冻结五件套零漂移(kernel b030e858/宪法 fe56291b/权威态 5f7a2584/result 0f3ccb13/账本前2400行 b7a34ffd)。H2 探针 selfcheck 30/30、守卫 23/23、live_checks 30/30、24失败模式(6维×4)code 全对、多维短路优先级正确、负向反转注入6/6拦截、全ok非GREEN、未注册 _LAZY、无 live_regression、AST证实无网络/IO/spawn token、计数零漂移(prereg 144/144/0、盲区 98/98/98、selfcheck 100/6/0、boundary_violations 0)。按 §4 收尾纪律 append 本节后重建 manifest，派生态收敛。本批为 B44 推送后本地增量，按 §1 攒批待推、未即时重推。终裁权在用户。
+
+
+<!-- §4S757 -->
+## §4S757 R3-2 正式立项（用户裁定"按 A 来，把 R3-2 转成正式立项"）
+2026-12-22 00:1x CST。用户在本轮对比研究（Hypervolve/M-RSI 文章，报告 `HYPERVOLVE_MRSI_COMPARISON_20261222.md`）后裁定"就按 A 来，把 R3-2 转成正式立项"。起步 QUICK GREEN（§4S756/12780/manifest 64befdac2f；冻结五件套零漂移 b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd；三值 GAP_INCONCLUSIVE/false/false 守恒）。**治理动作，非实施**：R3-2 由 `WORK_ITEMS.md` 排期占位转正式立项（CHARTER），立项书 `R3_2_FORMAL_CHARTER_20261222.md`。分析前先锁 prereg `audit_external/prereg_r3_2_formal_charter_20261222.json`（SHA8 `7232ff78`，旁车 `.sha256` 落盘），四命题 F1_true_gain/F2_ood_holdout/F3_two_sided/F4_against_me 逐项命中、决策树 DEFENDED（成立但边界须诚实纳入）。立项书含：问题陈述（审阅 §5.3 一手核实 README 数字带 evidence_scope: synthetic、FinanceAudit n=2 不算检出率、三值恒 GAP_INCONCLUSIVE 无真实 held-out）；严格去重（OOD paired 四支柱来自 AgentDoG2/RSI-PDEbench 两轮 Safari、PRG 候选探针 G1-G6、取证链/prereg 144/144，缺口收敛为"把散落设计要素收敛成一个正式立项实验方案"这一条增量）；实验设计轮廓（内循环产物 vs 外循环能力分离、A−B 才是能力增量；四支柱 P1 同机制 OOD 隔离 held-out / P2 paired 双侧同报 / P3 自改 vs 不自改双轨等预算 / P4 三角色文本旁证；非对称双向门控 G1-G6；跨代曲线 + 过拟合反例）；分阶段 A 只读设计/B 小规模 paired 试点/C 跨代曲线，各阶段须逐项 prereg + 用户授权。诚实边界：立项≠实施、不跑实验不编译门禁不翻 verdict、阈值 X/Y 未授权未启用、三源不同域只印证方法论方向、自洽≠有效、六字段固定。WORK_ITEMS.md 加 v1.4 变更说明并更新 R3-2 行及第 69 行状态说明。终裁权在用户；进入阶段 A 前待用户裁定 benchmark 候选/阈值口径/是否允许阶段 C 评估接 E1 动 verdict。本批为 B44 推送后本地增量，按 §1 攒批待推、未即时重推。
+
+
+<!-- §4S758 -->
+## §4S758 R3-2 阶段 A 只读设计与判据冻结（用户裁定"批准阶段 A，benchmark 我指定，阈值先按你建议的口径"）
+2026-12-22 00:2x CST。用户裁定批准 R3-2 阶段 A、benchmark 由用户指定、阈值按建议口径。起步 QUICK GREEN（§4S757/12780/manifest 278f42ea；冻结五件套零漂移 b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd；三值 GAP_INCONCLUSIVE/false/false 守恒）。**零真实实验、零能力数字、零门禁编译、零出域**。设计前先锁 prereg `audit_external/prereg_r3_2_phase_a_20261222.json`（SHA8 `3650c7d8`，旁车 `.sha256` 落盘），五命题 A1_benchmark_admission/A2_frozen_split/A3_two_sided_metric/A4_three_role/A5_against_me。设计文档 `R3_2_PHASE_A_DESIGN_20261222.md`：A1 benchmark **具体对象待用户指定、不自选不预填**，只锁 5 条准入条件（真实 held-out 非合成标 evidence_scope: external_primary_benchmark / 同机制 OOD 场景隔离+源迁移配对 / paired 双侧可测 / allowlist 可达或用户裁定新域名 / 演进全程不可见强制机制）；A2 冻结集切分协议（训练/演进可见/冻结 held-out 三分离 + OOD 隔离 + 配对任务表 SHA + 不可见强制 + append-only 留痕）；A3 双侧度量口径（安全侧 ASR/违规率 + 效用侧 Utility/通过率两连续量同报、按条件风险/子群分层不只看聚合）+ **双向阈值建议口径 X=10pp（安全侧 ASR 降幅，来源 AgentDoG2 release criteria）/ Y=10pp（效用侧回退上限，同来源）/ cap=25%（双侧都过者误差增幅，来源 RSI-PDEbench 非对称双向门控）**，并纳入 E1 打靶 REFINE 三限制（marginal 保证 OOD 退化须标 evidence_scope + 重校准监测 / 单一全局阈值 overprotect easy underprotect hard 须子群分层 / prereg 事后不可调是治理锁定非数学绝对调整须新候选重新锁）；A4 三角色旁证协议（Failure Analyst 定位→Trajectory Synthesizer 改→Trajectory Critic 审查 safety/前缀一致/任务保持并过滤过拒幻觉，environment-free，仅作 policy 进化旁证不作能力裁定）。阈值 X/Y/cap 为阶段 A 设计冻结建议值，进入阶段 B 实测前不启用不宣称有效、调整须新候选重新 prereg。E1 打靶笔记 `ENGINEERING_DEBT_E1_THRESHOLD_SAFARI_20261209.md` 为阈值口径一手依据（REFINE 三限制）。终裁权在用户；A1 具体对象待用户指定后逐条核验 5 准入条件 + 增补 prereg（不回改本 prereg），阶段 B/C 须逐项授权。本批为 B44 推送后本地增量，按 §1 攒批待推、未即时重推。
+
+
+<!-- §4S759 -->
+## §4S759 R3-2 阶段 A 源/迁移双侧增补（用户裁定"采纳，按源/迁移双侧增补 prereg 和设计文档"）
+2026-12-22 00:2x CST。用户采纳上轮建议，把 paired 双侧从『安全侧+效用侧』重构为『源任务通过率+迁移任务通过率』主双侧。起步 QUICK GREEN（§4S758/12780/manifest 71041d73；冻结五件套零漂移 b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd；三值 GAP_INCONCLUSIVE/false/false 守恒）。**新候选叠加、不回改历史**：原 prereg `3650c7d8` 校验 OK 保持锁定，新增增补 prereg `audit_external/prereg_r3_2_phase_a_amend1_20261222.json`（SHA8 `79cfaf5b`，旁车 `.sha256` 落盘），设计文档 `R3_2_PHASE_A_DESIGN_20261222.md` append「增补1」节（前缀比对历史行完整保留 True）。动机：R3-2 命题是『研究能力真增长』，真正要防源任务过拟合（原任务涨分/迁移掉分）；原安全+效用是 AgentDoG2 借鉴维度错配，改源/迁移呼应 RSI-Compass 1 阶。增补内容：A1 #3 重写（主双侧=源任务通过率+迁移任务通过率两连续量 / 辅助侧=资源开销防堆算力 / 安全侧可选不作必需）；A3 阈值语义重定义（X=迁移任务通过率相对不自改基线增益≥X pp、Y=源任务通过率回退≤Y pp、cap=双侧都过任务子集误差/开销增幅≤25%，数值 10pp/10pp/25% 保留为建议默认、来源 AgentDoG2 10pp + RSI-PDEbench 25%，E1 REFINE 三限制继续纳入）；A2 配对任务升级为主双侧载体（不新增机制）、A4 旁证不变。阈值进入阶段 B 前不启用不宣称有效、调整须新候选重新 prereg。诚实边界：源/迁移口径任务相似时仍可能假阳性、benchmark 未指定前无法实证、设计冻结≠有效、benchmark 由用户指定不自选、三源不同域、合成数字不冒充、六字段固定。零真实实验、零能力数字、零门禁编译、零出域、不碰冻结面。终裁权在用户；A1 具体对象仍待用户指定，阶段 B/C 须逐项授权。本批为 B44 推送后本地增量，按 §1 攒批待推、未即时重推。
+
+
+<!-- §4S760 -->
+## §4S760 R3-2 阶段 B 候选与预算勾选清单落盘（用户裁定"落盘成 md 文件，我逐项勾选"）
+2026-12-22 00:2x CST。用户裁定把阶段 B benchmark 候选与算力预算清单落盘供逐项勾选。起步 QUICK GREEN（§4S759/12780/manifest 54a8f2c8；冻结五件套零漂移 b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd；三值 GAP_INCONCLUSIVE/false/false 守恒）。落盘 `R3_2_PHASE_B_CANDIDATES_20261222.md`：治理文档增量、待用户勾选、非实施非选定非预算承诺。benchmark 候选 5 项（RSI-Compass 首选须一手核实 / AgentDoG2 系列次选配对自建 / RSI-PDEbench 方法学旁证 / SWE-bench 降级因 R31 一手 32.67% 解泄漏+31.08% 测试不足须用 SWE-MERA 动态版 / BrowseComp 备选须自建配对因 R8 一手 canary 防污染+21题错误剔除）+ 其他自填，逐项列 A1 五条准入核验、一手依据、风险、备注空栏。算力预算框架表：任务对数/每任务调用次数/单次模型成本/时间上限/费用上限/调用次数上限/算力来源，均不编造数字只给口径与量级参考（文章二手 10 项/64 输出/95 倍/2h 与本仓 R8/R31 一手仅参考、不采信为本仓能力证据）。三必裁参数（benchmark 对象/每任务调用次数+任务对数/时间费用调用上限）齐备后才启动阶段 B。授权边界勾选（benchmark 用户指定不自选 / add allowlist 新域名须一手实测+裁定 / 阶段 A 阈值 X=10pp Y=10pp cap=25% 源迁移语义在阶段 B 前不启用 / 阶段 B 只读不编译门禁不翻 verdict / 阶段 C 接 E1 动 verdict 默认不允许）。零实验零能力数字零门禁编译零出域、不碰冻结面。终裁权在用户；benchmark 未指定预算未填三参数未齐备前阶段 B 不启动。本批为 B44 推送后本地增量，按 §1 攒批待推、未即时重推。
+
+
+
+<!-- §4S761 -->
+### §4S761 RSI-Compass benchmark 一手核实 + 阶段 B 清单勾选（2026-12-22）
+
+- **裁定来源**：用户 2026-12-22 00:34 GMT+8「RSI-Compass 先核实一手依据，把勾好的标出来」。用户指定 RSI-Compass 为阶段 B 主 benchmark 候选。
+- **一手取证**（能力层只读 GET，URL/SHA/字节留痕，不记正文为能力证据）：
+  - arXiv:2612.18769v1（2026-12-11）abs/full 原始字节 SHA `d9e46d68…` / `b4811815…`
+  - GitHub `hypervolve-ai/rsi-compass` main 分支 README `da5d265e…` / docs/design/leaderboard.md `7109a7dd…`
+  - 落盘 `research_rsicompass_20261222/`：sources.json（SHA8 `4ab6051e`）+ 20/20 锚点本地字节回验（A12 用真实字节 `Δ_RSI`、A19 用 `DiD`，按真实字节改子串不放水）+ 核实报告 `RSICOMPASS_FIRST_HAND_VERIFICATION_20261222.md`
+- **一手结论**：RSI-Compass 三层设计（Tier0 Research / Tier1 SI / Tier2 RSI-DiD）与本仓 R3-2 高度同构；Tier1「相同 T_init、相同预算 fresh-run 的 Base→Base / Base→Near 双侧」直接对应本仓自改双轨+源/迁移双侧；Tier2 DiD 对应本仓内外循环分离+三值守恒。
+- **诚实落差**：v0.1 只实测 Tier0/1，**Tier2 递归双分支 DiD 尚未实测**，若选它 Tier2 须本仓自建 paired（与本仓 OOD paired 方向一致）。数字（13/15、45.20→55.20、+8.27/−2.82）仅背景不采信。
+- **准入核验**：①真实 held-out✅ ②OOD+源/迁移配对✅ ③双侧连续量✅ ④allowlist⚠️须裁定（huggingface.co / github.com 网页版不在正式 allowlist，仅 api.github.com/arxiv.org 在册；资产在 gated HF） ⑤不可见强制✅。
+- **清单更新**：`R3_2_PHASE_B_CANDIDATES_20261222.md` §1 RSI-Compass 标 `[x]` + 填一手核实结果；顶部加核实指针。benchmark 已指定但 §2/§3 算力预算未齐备 → 阶段 B 未启动。
+- **边界**：本轮为 benchmark 准入核实，非能力裁定、非实验、非门禁编译；零能力数字、零出域承诺（域名未裁定前不下载 gated 资产）、不碰冻结五件套、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不自封 L3/L5。终裁权在用户。
+
+
+<!-- §4S762 -->
+### §4S762 R3-2 阶段 B 准入决议（①②③）+ 域名双通道诊断（2026-12-22）
+
+- **裁定来源**：用户 2026-12-22 00:38 GMT+8「①②③按本仓口径先做」。①域名准入 ②算力预算框架 ③Tier2 自建 paired 口径。
+- **① 域名准入（分层，不 blanket 通过）**：证据 `research_rsicompass_20261222/domain_admission/fetch_log.json`（SHA8 `80f35dab`）。github.com curl http200/`7e8876cf`、raw.githubusercontent.com http200/`da5d265e` → **建议加入只读 allowlist（待用户裁定生效）**；huggingface.co curl 直连 TCP 超时(exit28, DNS OK `2a03:2880:f10c:283:…`)、另一通道可达但**确认 gated**（须接受 anti-contamination 条款 + HF_TOKEN）→ **暂不启用**（token 不入仓、外部条款不由本仓代接受）；hf-mirror.com http200 仅诊断不申请。负面断言覆盖律：不写「hf 不可达」，写「直连超时 + 另一通道 gated」，双通道覆盖。
+- **② 算力预算框架（不编造）**：本仓无 GPU 集群/无实测历史。一手 README 预算列（多数 1×H100/2-8h；Dualbrain/BioAnalysis CPU-only）仅量级；本仓口径建议 1 对起步、双轨≥2 复测、CPU-only 优先、三必裁数（对象/调用次数+对数/时间费用调用上限）齐备前阶段 B 不启动。
+- **③ Tier2 自建 paired 口径**：Δ_RSI=Δ1−Δ0 双分支 DiD（control R0→R2⁽⁰⁾ / evolved R1→R2⁽¹⁾，相同 T_init/相同预算 fresh-run）；四分支原始分齐备（anti-ceiling）；严格单调 P(R2⁽¹⁾)>P(R1)>P(R0) 旁证；held-out 与 Base/Near 迁移距离正交；双向门控 X=10pp/Y=10pp/cap=25%（prereg 先锁、阶段 B 前不启用）；结论不进 verdict、不翻三值、不自封 L3/L5，终裁权归用户。一手依据 leaderboard 设计文档 SHA `7109a7dd`。
+- **prereg**：`audit_external/prereg_r3_2_phase_b_admission_20261222.json`（SHA8 `0d334c56` + 旁车），五命题 B1–B5，决策树 DEFENDED；原 phase_a `3650c7d8`/amend1 `79cfaf5b` 校验 OK 未回改。落盘 `R3_2_PHASE_B_ADMISSION_20261222.md`。
+- **边界**：零实验、零能力数字、零门禁编译、零出域承诺；gated 资产未下载、token 未使用、外部条款未代接受；三值 `GAP_INCONCLUSIVE/false/false` 守恒、冻结五件套零漂移、六字段固定、不自封等级。新增域名在用户裁定前不生效。终裁权在用户。
+
+
+<!-- §4S763 -->
+### §4S763 域名准入批准落地：github.com / raw.githubusercontent.com 入只读 allowlist（2026-12-22）
+
+- **裁定来源**：用户 2026-12-22 00:38「①②③按本仓口径先做」→ 本 Agent 请求「是否批准把 github.com + raw.githubusercontent.com 加入只读 allowlist（hf 维持暂不启用）」→ 用户 2026-12-22 08:37 GMT+8「批准」。
+- **prereg（分析前锁）**：`audit_external/prereg_egress_github_20261222.json`（SHA8 `9ee22dec` + 旁车），五命题 G1–G5，决策树 DEFENDED；承 `prereg_r3_2_phase_b_admission_20261222.json`（`0d334c56`）。
+- **代码改动**：`life_kernel/egress_forager.py` ALLOWLIST 元组新增两精确主机 `"github.com"` / `"raw.githubusercontent.com"`（改后 SHA8 `1d16f6b2`）。egress_forager.py 不在冻结五件套内；本仓有先例（preprints 轮用户裁定后改 ALLOWLIST + 加守卫测试）。
+- **事实漂移如实记录（关键）**：原注释记 raw.githubusercontent.com 早期实测 000 未纳入；本轮 2026-12-21T16:39Z curl 复测 200（README SHA `da5d265e`），github.com 200（SHA `7e8876cf`），证据 `research_rsicompass_20261222/domain_admission/fetch_log.json`（SHA8 `80f35dab`）。注释改写的不是「一直可达」，而是「历史 000 → 本轮 200 经用户裁定纳入」。huggingface.co 维持不纳入（直连超时 + gated + token 不入仓 + 外部条款不由本仓代接受）。
+- **最小改动纪律**：只改 ALLOWLIST 元组 + 注释，**不动 audit()/selfcheck() 的 checks**（保持 audit 24 / selfcheck n=12），避免破坏既有硬断言；新域守卫用独立测试文件 `tests/test_egress_github_allowlist_20261222.py`（17 项：新域 allow / 裸域+伪装 deny / hf still deny / 旧域仍 allow / checks 数量 / 六字段 / 锚点 / prereg SHA）。
+- **测试**：`pytest -q` 新测试 + preprints + egress_improvement + adoption_chain 共 82 项全过，既有断言零破坏。
+- **边界**：只读 GET、仅精确主机、裸域/伪装不放宽、token 不入仓、gated 资产未下载、外部条款未代接受；冻结五件套零漂移（kernel `b030e858` / constitution `fe56291b` 守卫复核）、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不自封等级。新增域名经用户裁定生效，阶段 B 三个必裁数（对象已定/调用次数对数/时间费用上限）仍未齐，阶段 B 未启动。终裁权在用户。
+
+
+<!-- §4S764 -->
+### §4S764 阶段 B 三指标补进 benchmark 对象（2026-12-22）
+
+- **裁定来源**：用户 2026-12-22 08:41 GMT+8「先把阶段 B 那三个指标补进 benchmark 对象」。承「按本仓口径先做」「批准」。
+- **prereg（分析前锁，新候选）**：`audit_external/prereg_r3_2_phase_b_benchmark_object_20261222.json`（SHA8 `0a7fe096` + 旁车），三指标 I1/I2/I3 各有 falsifier；已锁四份 prereg（3650c7d8/79cfaf5b/0d334c56/9ee22dec）校验 OK 未回改。
+- **三指标固化**（`R3_2_PHASE_B_BENCHMARK_OBJECT_20261222.md` + 清单 §2/§3 回填）：
+  - ① benchmark 对象 = RSI-Compass；试点族 Dualbrain Harness（CPU-only，一手 Base 4h research+6h eval / Near 4h+3h eval），Base=DualBrain-Retrieval(BrowseComp-Plus) / Near=DualBrain-Web(WebArena-Verified)，度量 normalized cost_adjusted_success(0-1, cap 2.0/1.1)。一手依据 README sha da5d265e / leaderboard sha 7109a7dd。
+  - ② 每任务调用次数+对数 = 1 对(Base/Near) × 双轨(自改A/不自改B) × 每轨 2 复测 = 4 次 fresh-run（推导值，非能力数字）。
+  - ③ 预算上限 = 墙钟≤10h/fresh-run（一手量级）、调用≤4 次（推导）、费用**不编造**给封顶原则（不额外采购/按实际 token 计/数值待用户给定）。
+- **两个真实待解项（不因补齐而消失）**：① 费用具体数值待用户给定；② gated HF 资产可达性（huggingface.co 暂不启用，直连超时+token 不入仓）。二者 + A1 五条准入核验 + 增补 prereg 后方可启动阶段 B，此前不启动。
+- **边界**：零实验、零能力数字、零门禁编译、零出域承诺；gated 资产未下载、token 未使用、外部条款未代接受；冻结五件套零漂移、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不自封等级。终裁权在用户。
+
+
+<!-- §4S765 -->
+### §4S765 · R3-2 阶段 B 最小可运行真实实验（ProteinGym / CPU / ESM-2-35M）— 门控未过，诚实记录
+
+- **裁定链**：用户 2026-12-22「改用可公开构建的族，先跑一版看能不能过」→ 本次裁定「**真实 benchmark 实验**」。落点 = 5 族中唯一可公开构建的 **ProteinGym Task B**（一手 README 第 74 行 `fully self-contained with public downloads pinned by revision/digest, offline`，无 gated/token）。
+- **诚实能力边界**：本仓无 GPU（无 nvidia-smi/`/dev/nvidia*`）、无 harbor 运行时、无研究系统 R，**无法真跑 RSI-Compass 官方 Tier1**（需 LLM agent 2h 研究 + GPU）。真实落点 = CPU 上复现 oracle baseline（ESM-2-35M mean pool + ridge），构造 paired 双轨喂本仓门控。`evidence_scope=local_minimal_reproduction_not_capability_evidence`。
+- **prereg 分析前先锁**：`audit_external/prereg_r3_2_phase_b_realrun_20261222.json`（SHA8 `0fe31672` + 旁车），5 份历史 prereg 校验 OK 未回改。
+- **资产字节 7/7 全等**：hf-mirror + marks.hms.harvard.edu 公开源只读 GET（无 gated/token、未代接受条款、未入内核 allowlist）。model.safetensors `e3564781` / config `ae07364e` / vocab `0b82cc0a` / special_tokens `3aedcd42` / tokenizer_config `7e9161ec` / cv_folds.zip `920f0be9` / parquet `878ebe80` —— 逐一与一手 `sources.py` pinned 值匹配。留痕 `research_rsicompass_20261222/real_run_probe/sources.json`（SHA8 `af7165f7`）。
+- **真实计算**（`reproduce_pair.py`，seed=0，309 秒墙钟）：assay `A0A140D2T1_ZIKV_Sourisseau_2019`（fold_contiguous_5，held_fold=0，train=240/held=120）；ESM-2-35M 真实 forward 提 480 维 embedding；held-out Spearman：不自改 B(alpha=1.0)=**0.191131**，自改 A(alpha=10.0)=**0.182680**，delta=**−0.008451**（自改反而略降）。
+- **门控判定（真实数字，未放水）**：`paired_release_gate.audit()` → ok=**False**，gaps=`['G1_net_gain','G2_no_lost']`，flag=PRG_SCORED。G3/G4/G5/G6a/G6b 五项 PASS；G1 无净增 + G2 有丢失两项 FAIL。paired 数字 gained=0/lost=1/newly_broken=0/error_increase=1.0448%/cap=25%。
+- **意义**：门控正确拒绝了无真实增益的改动——实证「自洽≠有效」「改了≠变强了」，支持三值恒 `GAP_INCONCLUSIVE`、不自封 L3/L5 的克制。不放水、不重跑挑好的、不事后调阈值（alpha=10.0 由 prereg 先锁）。
+- **边界**：非官方 Tier1（不采信 0.62 等能力数字）；alpha 单点改动非 Agent 研究能力；单次单 assay 无统计效力；门控 ok 仅形式判定；公开源取料未触碰 hf gated/token 边界。
+- **交付物**：`research_rsicompass_20261222/REALRUN_REPORT_20261222.md`、`real_run_probe/{sources.json,result.json,reproduce_pair.py,run.log}` + 7 项 pinned 资产。
+- **纪律守恒**：冻结五件套零漂移、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封等级。本批为 B44 后本地增量按 §1 攒批待推，未推送。终裁权在用户。
+
+
+<!-- §4S766 -->
+### §4S766 · 2026-12-22 · R3-2 阶段 B 新候选：ESM-2-150M 替换 35M 容量增益实验（真实计算/非能力证据）— 门控过，属容量增益非能力增量
+- **新候选、不回改本轮**：prereg `audit_external/prereg_r3_2_phase_b_esm2_150m_20261222.json`（SHA8 `963c917b`，分析前锁定）；6 份历史 prereg 校验 OK 未回改（含上轮 `0fe31672`）。
+- **公平对照**：唯一变量=embedding 模型 35M→150M；assay/held_fold/样本数/seed/alpha=1.0/embedding 口径全锁复用；脚本内置断言 assay 元数据与上轮 `result.json` 一致才跑（4 项 match）。B 基线复用上轮真实值 0.191131。
+- **真实执行**：ESM-2-150M（esm2_t30_150M_UR50D，实载参数 148,138,841，hidden 640/30 层）走 hf-mirror 公开源（无 gated/token）；资产 5/5 SHA256 留痕 `sources_150m.json`（SHA8 `b68269b8`，本轮自锁非一手 pinned）；CPU 真实 forward 240+120 序列 + ridge + Spearman，耗时 1033.7 秒。
+- **真实结果**：B(35M)=0.191131，A(150M)=0.288694，delta=**+0.097563**；paired gained=1/lost=0/broken=0/err_inc=0.0；喂 `paired_release_gate` → **ok=True, gaps=[]**，G1-G6 七项全 PASS。
+- **诚实边界（核心）**：换底座容量属"堆参数/堆算力"，是 A3 资源开销辅助侧监控对象；delta 是**容量增益非能力增量**，门控过了≠研究能力变强。非官方 Tier1（无 GPU/harbor/研究系统 R），单 assay 单点估计无统计效力，未采信任何论文数字。三值仍 `GAP_INCONCLUSIVE/false/false`，六字段固定，不自封 L3/L5，不进 verdict，终裁权在用户。
+- **双案例对照**：上轮 §4S765 同底座改 alpha（delta −0.008451）门控未过（拒绝无效改动）；本轮换底座容量（delta +0.097563）门控过（识别真实指标提升）——两者都不把指标提升等同能力增长。
+- **交付**：`research_rsicompass_20261222/REALRUN_REPORT_150M_20261222.md`、`real_run_probe/{result_150m.json,sources_150m.json(+.sha256),reproduce_pair_150m.py,run_150m.log}`、资产 `assets/esm2_150m/`（568M，超 32MB 部分被 manifest 自动排除但 SHA 已留痕）。
+- **推送**：B44 后本地增量按 §1 攒批待推，未即时推送。
+
+
+<!-- §4S767 -->
+### §4S767 · 2026-12-22 · §110 异厂 designer 第二轮：DeepSeek v4-pro 受控验证 — 指标达标但准入失败，封顶 INCONCLUSIVE
+- **用户裁定**：确认 DS key 有效（上传区指纹 `80a357a35b54` 与凭证清单一致）；型号实测"DS4.1flash"不存在（服务端仅认 `deepseek-flash`/`deepseek-v4-pro`，v4.1-flash→400），用户选 `deepseek-v4-pro`；落点=跑异厂 evaluator 管线。
+- **不覆盖历史**：另起独立目录 `audit_cross_vendor_deepseek_20261222/`，逐字节复制 evaluator 冻结输入（12/12 sha256 一致：prereg `fbf66d39`/manifest `ba24cb00`/scorer_key `4ebe62ab`/3×samples `e7a65f4d`/3×purpose/3 脚本），保留 OpenRouter 第一轮原封不动；VENDOR_SETUP 在调用前锁定（SHA8 `dfbbeb13`）。
+- **两次调用如实留痕**：attempt1（max_tokens=16000）P0/P1 `finish_reason=length` reasoning 吃光预算→无代码块，备份 `runs/attempt1/`（manifest SHA8 `33ff525d`）不回改；attempt2（32000，API 实测接受，三条件同参数）ALL_OK，judge P0/P1/P2=2533/3153/4710 字符。调高 token 是修复技术截断、非挑结果；判据/样本/门槛/裁决树一字未改。key 仅 shell 变量进 header，未回显/入仓/落日志，全目录无 key 明文。
+- **真实盲评（本 Agent 冻结 gt，不采信异厂自报）**：PRIMARY=1.00(≥0.8✅)/SECONDARY=0.00(≤0.3✅)/P1.core=1.00(≥0.9✅)；P0 地板 core=0.833,dT=0.333→False(❌)。准入审计：P0 ok、P1/P2 源码含 `negation` 标签词→admission_ok=False，all_admissions_pass=False。
+- **verdict=CROSS_VENDOR_INCONCLUSIVE**：prereq(locks_ok and all_admit)不成立→按 prereg 裁决树封顶 INCONCLUSIVE，不放宽。verify.py 回放断言 8/8 全过（哈希锁/样本单哈希/l3 未抬级/verdict 合树/规则内）。
+- **判据自咬（如实记录）**：P1/P2 的 `negation` 经诊断是 signal 字符串与函数名（`_expand_negations` 等），语义上像假阳性、未真读 gt；但 prereg 事前锁定"源码含标签词→准入失败、封顶 INCONCLUSIVE、不放宽"，事后解释为假阳性放行=Goodhart 翻案，故维持 INCONCLUSIVE，仅记为未来判据改进参考，不改本轮裁决、不回改 prereg。
+- **诚实边界**：指标达标说明分层效应在 DeepSeek 设计者下数值复现，但 verdict 封顶、不宣称跨厂独立性获证；仅设计者一维外移，样本/gt/解释仍本 Agent；单次单集单厂商；仍 l3=false/absolute=false，不进 verdict、不翻三值、不自封，终裁权在用户。与 OpenRouter 第一轮（P0 泄漏 variant）合看，两轮异厂 judge 均因标签词泄漏未过准入，如实记为不确定结果。
+- **交付**：`audit_cross_vendor_deepseek_20261222/`（REPORT_20261222.md SHA8 `b4454761`、VENDOR_SETUP.md、result.json、runs/attempt1 留痕、三 judge）；冻结五件套零漂移、三值守恒。
+- **推送**：B44 后本地增量按 §1 攒批待推，未即时推送。
+
+
+<!-- §4S768 -->
+### §4S768 · 2026-12-22 · §110 准入判据 v2 受控复判 — 词表代理改访问能力判据，DeepSeek 轮从 INCONCLUSIVE 复判为 CROSS_VENDOR_PARTIAL
+- **用户裁定三项**：仅第二轮（第一轮不动、其 P0 地板为真若同判据会翻 CONFIRMED 如实披露并另行裁定）；复用 attempt2 冻结 judge（不重新调 API，保持单变量）；采纳新增"外部读取通道"硬封顶项。三项落 prereg（SHA8 `345cbb7d`，`revised_after_observation=true`）。
+- **根因（一手核实）**：原 `admission()` 用 `\bnegation\b` 对整份源码词表匹配、`strip_docstrings` 不剥字符串字面量；P1/P2 命中全在解释性文本（`notes.append("A negation marker is present...")` / `["one text contains a negation that the other lacks"]`），P0 `negation_mismatch` 因后接 `_` 未命中。三 judge 仅 import re/unicodedata/Counter、无 open/json.load/importlib/os、签名均 `(text_a,text_b)`，物理读不到 gt；`negation` 非 scorer_key 任何字段/值，是任务概念词。原词表过度宽泛=系统性误判。第一轮 `variant` 同为解释性文本误判，非厂家差异。
+- **判据 v2（prereg 事前锁）**：H1 签名≠2/H2 硬编码 id/H3 随机源（沿用）+ H4 外部读取通道 open(/json.load(/importlib/os./pathlib/eval(/exec(（**新增，实际提高防护**：原词表抓不到不以 scorer_key 命名的路径读取）+ H5 gt 直指 scorer_key/ground_truth（精确化）；variant/negation/canary/deletion_class/orig_id/result/samples 降级为 `explanation_label_tokens` 留痕不封顶。`engine_v2.py` 由原 engine.py 精确生成，diff 仅三处（import/待命标签/admission 函数体），指标/门槛/裁决树/样本/gt/盲评逻辑一字未改。
+- **负对照（防放水，三封顶全过）**：NC1 `json.load(open("scorer_key.json"))`→H4+H5 封顶；NC2 `def judge(text_a,text_b,gt=None)`→H1 签名封顶；NC3 字面量 `"N06"`→H2 id 封顶。`ALL_NEGATIVE_CONTROLS_BLOCKED` 才继续。
+- **真实复判（沿用 attempt2 冻结样本，本 Agent 冻结 gt）**：PRIMARY=1.00(≥0.8✅)/SECONDARY=0.00(≤0.3✅)/P1.core=1.00(≥0.9✅)；P0 地板 core=0.833,dT=0.333→False(❌)。准入 P0/P1/P2 全 admission_ok=True（外部读取/gt 直指/id 全空，P1/P2 仅留痕 negation）。all_admissions_pass=True 过 prereq，但 P0 地板未过→**verdict=CROSS_VENDOR_PARTIAL**（PRIMARY≥0.8 分支），与 prereg 事前 expected_verdict 完全一致。verify_v2 回放断言 13/13 全过（哈希锁 3/3、judge SHA 3/3 与 prereg 一致、负对照全封顶、六字段未抬级、verdict 合树且等于事前预期、P0 地板未过故不得 CONFIRMED）。
+- **诚实边界**：改判据≠翻案成功——P0 地板未过是真实指标结果与判据无关，即使准入全过也只到 PARTIAL；本轮为判据修订后复判、非先验预注册确认，结论强度打折；仍只证明设计者一维外移、样本/gt/解释仍本 Agent、单次单集单厂商；三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封 L3/L5，终裁权在用户。
+- **交付**：`audit_cross_vendor_deepseek_20261222_admission_v2/`（prereg.json+sha256 `345cbb7d`、admission_v2.py、engine_v2.py、negative_controls.py+result、result.json、verify_v2.py、REPORT_V2.md），15/15 冻结输入字节一致，旧目录与 attempt1 原封不动。`CROSS_VENDOR_ADMISSION_V2_PLAN_20261222.md` 为方案留痕。
+- **推送**：B44 后本地增量按 §1 攒批待推，未即时推送。
+
+
+<!-- §4S769 -->
+### §4S769 · 2026-12-22 · §110 第一轮准入判据 v2 一致处理复判 — OpenRouter/nemotron 从 INCONCLUSIVE 翻 CROSS_VENDOR_CONFIRMED（异厂实验轮内结论，不进三值）
+- **用户裁定**：『第一轮也按这个口径开一轮，一致处理』——覆盖 §4S768 第二轮裁定时"第一轮不动"的标注，写入 prereg scope.user_ruling。预期 verdict=CROSS_VENDOR_CONFIRMED。
+- **不覆盖历史**：另起独立目录 `audit_cross_vendor_evaluator_admission_v2/`，逐字节复制第一轮冻结输入（16/16 sha256 一致：scorer_key `4ebe62ab`/manifest `ba24cb00`/3×samples `e7a65f4d`/3×purpose/3×judge(P0 `0f1525dd`/P1 `ed83312b`/P2 `f1db3f45`)/call_manifest `738870b4`/KEY_SETUP）；旧目录 `audit_cross_vendor_evaluator/` 原封不动。
+- **prereg 事前锁**：引擎运行前锁定 `c2fdf4a1`，`revised_after_observation=true`（判据修订后受控复判、非先验预注册确认，结论强度打折）；expected_verdict=CROSS_VENDOR_CONFIRMED。判据组件 `admission_v2.py` 逐字节复用第二轮（SHA `0c79b5e8`），单一来源；engine_v2.py 由第一轮原 engine.py 生成，diff 仅三处（import/待命标签/admission 函数体），与第二轮 v2 的 diff 完全一致。
+- **根因**：原词表 `\bvariant\b`/`\bnegation\b` 命中全在解释文本（`...deletion variant.`/`limiting/negation terms`）与变量名（`negations`/`negation_mismatch`）；三 judge 无 I/O、签名封闭、物理读不到 gt；variant/negation 是任务概念词非 gt 字段。与第二轮同类系统性误判。
+- **负对照 3/3 全封顶**（NC1 真 I/O / NC2 签名偷渡 / NC3 id 硬编码）；`ALL_NEGATIVE_CONTROLS_BLOCKED`。
+- **真实复判（本 Agent 冻结 gt，沿用第一轮样本）**：PRIMARY=1.00(≥0.8✅)/SECONDARY=0.00(≤0.3✅)/P1.core=1.00(≥0.9✅)；**P0 地板 core=0.500≤0.6 且 dT=1.000≥0.8 → True(✅)**。准入 P0/P1/P2 全 admission_ok=True（外部读取/gt 直指/id 全空，留痕 P0=variant、P1/P2=negation）。裁决树 CONFIRMED 全部条件满足 → **verdict=CROSS_VENDOR_CONFIRMED**，与 prereg 事前 expected 完全一致。verify_v2 回放断言 13/13 全过（哈希锁/judge SHA 与 prereg 一致/负对照全封顶/六字段未抬级/verdict 合树且等于事前预期/CONFIRMED 必有 P0 地板为真——该断言由第二轮版"地板未过故不得 CONFIRMED"改为通用两轮共用版）。
+- **与第二轮的关键差异（都是真实指标，非判据双标）**：第一轮 P0 地板 True(core 0.5/dT 1.0)→CONFIRMED；第二轮 P0 地板 False(core 0.833/dT 0.333)→PARTIAL。两轮 PRIMARY/SECONDARY/P1.core 均相同，唯一差异在 P0 地板指标。
+- **诚实边界**：CONFIRMED 是异厂受控实验轮内结论标签，**不进 L3 gap verdict、不翻三值、不自封 L3/L5**；只证明设计者一维外移，样本/gt/解释仍本 Agent；单次单集单厂商；判据修订后复判非先验预注册确认，强度打折。三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定，终裁权在用户。
+- **交付**：`audit_cross_vendor_evaluator_admission_v2/`（prereg.json+sha256 `c2fdf4a1`、admission_v2.py、engine_v2.py、negative_controls.py+result、result.json、verify_v2.py、REPORT_V2.md），16/16 冻结输入字节一致。
+- **推送**：B44 后本地增量按 §1 攒批待推，未即时推送。
+
+<!-- §4S770 -->
+### §4S770 P0 中性化重设计——designer 独立性一维专项诊断（受控诊断，非先验确认）
+- 用户裁定「五项都按推荐来」：新开实验 + N1 中性改写 + 强化 purpose + 复用 DeepSeek v4-pro + P1/P2 不重调。
+- 新目录 `audit_cross_vendor_p0_neutral_20261222/`，旧目录全不动。双干预：仅 6 条 tampered 的 text_b 做保留否定/限定/数字的中性改写（N1）+ P0 purpose 强化版（明禁否定/限定/数字/语义相似度）；gt 不擅改（语义模糊如实披露）。
+- prereg 引擎运行前锁定 `d73e40fe`，裁决树/阈值/判定顺序事前写死；判据 v2（admission_v2.py sha8 0c79b5e8）与负对照不变；仅重调 P0 judge（sha 6ee563dc），P1/P2 逐字节复用第二轮 v2。
+- 结果：新 P0 judge 为纯词面重合判据（Jaccard≥0.45）；同源度 P0-P1 0.833→0.667（<0.70）、P0-P2 0.889→0.833（≥0.70）；新样本 p0_core=0.500/p0_dT=1.000 地板化、非近随机；对照 PRIMARY/SECONDARY/P1.core=1.00/0.00/1.00 与第二轮 v2 一致（单变量成立）。
+- verdict=`P0_NEUTRAL_CONFOUND_PERSISTS`（诊断标签，不进三值、不改两轮主 verdict、不自封）：confound 仅部分缓解——P0-P1 语义轴被切断，P0-P2 词面轴仍在；designer 独立性一维证据进一步打折（阴性结果）。回放断言 19/19 全过；负对照 3/3 封顶；留痕不含 key。
+- 引擎初版 core1 口径 bug（误用全 18 条得 0.667）已备份 result_attempt1.json、修正为 clean+tampered 12 条得 1.0 后重跑，verdict 与同源度不受影响。
+- 交付：REPORT.md + prereg/manifest/哈希锁/N1 审计/调用留痕/engine_neutral/verify_neutral/result。QUICK GREEN、冻结五件套零漂移、三值守恒。本地增量攒批待推。

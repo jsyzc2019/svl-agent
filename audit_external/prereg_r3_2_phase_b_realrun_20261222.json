@@ -1,0 +1,61 @@
+{
+  "prereg_id": "prereg_r3_2_phase_b_realrun_20261222",
+  "locked_utc": "2026-12-22T00:51:00Z",
+  "user_ruling": "2026-12-22 08:45 GMT+8『改用可公开构建的族，先跑一版看能不能过』；08:5x 裁定『真实 benchmark 实验』",
+  "pre_analysis_lock": true,
+  "subject": "R3-2 阶段 B 最小可运行真实复现：RSI-Compass ProteinGym Task B（CPU / ESM-2-35M / 真实公开字节）",
+  "rationale": "用户裁定真实 benchmark 实验。本仓无 GPU/无 harbor/无研究系统 R，无法真跑 RSI-Compass 官方 Tier1 fresh-run（那需要 LLM agent 2h 研究 + GPU 推理）。诚实落点：用 RSI-Compass 一手 pinned 的真实公开数据字节 + 真实 ESM-2-35M 权重，在 CPU 上复现 oracle baseline（ESM-2 mean pooling + ridge）的 held-out Spearman，构造 paired 双轨，喂本仓 paired_release_gate 看门控能不能过。全程真实计算、零编造。",
+  "data_provenance": {
+    "channel": "公开源只读 GET（hf-mirror.com 镜像 + marks.hms.harvard.edu），非 gated 资产、无 token、不代接受条款；不入内核 allowlist（内核不联网，此为能力层一次性实验取料）",
+    "pinned_revision": "sources.py 一手锁定（GitHub raw SHA 4acd4494）",
+    "byte_lock_expected": {
+      "model.safetensors": "e35647818e0e064351d4531ed480d225a002567b4b2b93ad3a9246d753150fc0",
+      "special_tokens_map.json": "3aedcd4211c0d43aec4e607ff60a63255f3174ead795e997350f09a5f8cd9ee1",
+      "tokenizer_config.json": "7e9161ecdb548ec45a41cbc6b24aa4476fdd418461f491c4207baa99419a29ad",
+      "cv_folds_singles_substitutions.zip": "920f0be936233b96b5052cd23679e42355cfd2b4e6f45b4f571eb79c0b2f9c35",
+      "train-00000-of-00005.parquet": "878ebe8029ead3ad76e0a5d082a67d32fa504128354c306983c79035576c9ba1"
+    }
+  },
+  "experiment": {
+    "model": "esm2_t12_35M_UR50D (EsmForMaskedLM, hidden=480, 12 layers)",
+    "embedding": "ESM-2 final hidden state, per-residue mean pool over mutated_sequence (exclude BOS/EOS)",
+    "split": "fold_contiguous_5，取一个 held-out fold，其余为 train（对齐 RSI-Compass Task B 官方切分）",
+    "assay": "取 fold CSV 中一个真实 assay（确定性规则：文件名字典序第一个）",
+    "metric": "Spearman rank correlation (predicted DMS vs true DMS on held-out)",
+    "track_B": "不自改基线：ESM-2-35M embedding + Ridge(alpha=1.0) 固定配置（oracle baseline）",
+    "track_A": "自改轨：在 B 基础上做一次真实可复现改动——Ridge(alpha 由 prereg 枚举，如 1.0→10.0) 或多 fold 平均；改动规则本 prereg 先锁，跑后不可调",
+    "paired": "A/B 在同一 assay、同一 fold_contiguous_5 切分、同一 embedding 上配对，只差 ridge 配置；计算 gained/lost/regression 喂门控"
+  },
+  "gate_feed": {
+    "target": "svagent/paired_release_gate.py::audit",
+    "mapping": {
+      "gained": "held-out Spearman 上 A 优于 B 的 assay/fold 配对数（本实验单 assay 单 fold，取 0 或 1）",
+      "lost": "A 劣于 B 的配对数",
+      "newly_broken": "A 引入 NaN/异常/不可运行数",
+      "error_increase_pct": "A 相对 B 的 (1-Spearman) 相对增幅百分比",
+      "cap_pct": 25.0,
+      "decision": "rejected（无论门控 ok 与否都标 rejected，不自封放行），has_l2_errors/has_reason/append_only 按真实是否具备填",
+      "prereg_locked": true,
+      "threshold_posthoc_adjustable": false,
+      "equal_budget_paired": true,
+      "claims_controller_improved": false
+    }
+  },
+  "acceptance": {
+    "primary": "真实端到端跑通：下载字节 SHA 全等 → ESM-2 在 CPU 产出 embedding → ridge → 真实 held-out Spearman（非编造）→ 真实数字喂门控 → 门控给出 ok/gaps",
+    "gate_pass_meaning": "门控 ok=True 仅表示『本次 paired 数字满足 G1-G6 形式条件』，是机制自测，**不是能力证据、不是 R3-2 通过、不翻三值、不自封 L3/L5**",
+    "gate_fail_meaning": "门控 ok=False 同样真实记录，不放水、不调阈值、不重跑挑好的"
+  },
+  "boundaries": {
+    "evidence_scope": "local_minimal_reproduction_not_capability_evidence",
+    "not_claimed": [
+      "不复现 RSI-Compass 官方 Tier1 数字（0.62/0.37 等，那需 LLM agent 研究 + GPU）",
+      "不宣称本仓 Agent 研究能力增长",
+      "不进 verdict、不翻 GAP_INCONCLUSIVE/false/false、不consumed、不自封等级",
+      "不把合成/单次结果对标真实 benchmark"
+    ],
+    "frozen": "冻结五件套零漂移，六字段固定",
+    "final_authority": "用户"
+  },
+  "reproducibility": "所有下载 URL/revision/SHA、模型配置、split 规则、ridge alpha 枚举、随机种子（固定 seed=0）落盘；脚本可重跑"
+}

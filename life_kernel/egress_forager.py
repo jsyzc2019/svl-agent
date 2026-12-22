@@ -44,11 +44,18 @@ _A = {
 # A7 适当扩大：在 A6 两域基础上新增真跑可达（200）的只读域。
 # export.arxiv.org 200 / arxiv.org 200 / api.crossref.org 200 / api.github.com 200；
 # api.semanticscholar.org 429（可达但限流，纳入但标注）.
-# 不可达（000）不纳入默认：huggingface.co / datasets-server.huggingface.co / raw.githubusercontent.com。
+# 不可达（000）不纳入默认：huggingface.co / datasets-server.huggingface.co。
 # 用户 2026-12-09 指令纳入 www.preprints.org：一手实测 manuscript/202610.2999 与首页均 HTTP 200；
 # 仅精确主机 www.preprints.org，裸域 preprints.org 未授权不纳入（不放宽）。
+# 用户 2026-12-22 裁定纳入 github.com 与 raw.githubusercontent.com（R3-2 阶段 B 域名准入，prereg 9ee22dec）：
+#   一手实测 github.com 200 / raw.githubusercontent.com 200（readme SHA da5d265e），
+#   证据 research_rsicompass_20261222/domain_admission/fetch_log.json（SHA8 80f35dab）。
+#   事实漂移如实记录：raw.githubusercontent.com 早期实测 000 未纳入，本轮复测 200 后经用户裁定纳入；
+#   huggingface.co 维持不纳入（直连超时 + 资产 gated + token 不入仓 + 外部条款不由本仓代接受）。
+#   仅精确主机纳入；裸域/伪装（*.evil.com、user@host）一律 host_denied（不放宽）。
 ALLOWLIST = ("export.arxiv.org", "api.github.com", "arxiv.org",
-             "api.crossref.org", "api.semanticscholar.org", "www.preprints.org")
+             "api.crossref.org", "api.semanticscholar.org", "www.preprints.org",
+             "github.com", "raw.githubusercontent.com")
 _ARXIV_API = "https://export.arxiv.org/api/query"
 
 # A7 领域聚焦 query：AI / 前沿科技 / 金融工程 / 软件工程（arXiv 分类，真跑均有 entry）。

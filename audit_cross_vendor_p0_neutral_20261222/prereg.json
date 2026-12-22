@@ -1,0 +1,106 @@
+{
+  "experiment": "§110 P0 中性化重设计——异厂 designer 独立性专项诊断（判据/样本修订后受控诊断，非先验预注册确认）",
+  "locked_at": "2026-12-22T12:10:00+08:00",
+  "status": "LOCKED_BEFORE_ENGINE_RUN",
+  "revised_after_observation": true,
+  "revision_disclosure": "本实验在观察两轮异厂结果与第一轮 P0 反常深挖（CROSS_VENDOR_P0_ANOMALY_DEEPDIVE_20261222.md）之后设计：原 P0 自带语义等价判据、与 P1/P2 同源(一致率 0.833/0.889)。因此本轮性质为『判据/样本修订后受控诊断』，非先验预注册确认，结论强度相应打折。改动限于 P0 裸样本(N1 中性改写)与 P0 purpose(强化中性)，判据 v2(admission_v2.py sha8=0c79b5e8)与负对照不变。",
+
+  "scope": {
+    "target": "P0 条件：N1 中性改写裸样本 + 强化中性 purpose；仅 P0 条件重新调用异厂 API 生成 judge",
+    "p1_p2_untouched": true,
+    "p1_p2_note": "P1/P2 的 judge/样本/purpose 逐字节复用第二轮 v2 目录，不重调、不改；PRIMARY/SECONDARY/P1.core 口径保持，作为不受干预的对照。",
+    "no_main_verdict_change": "本实验 verdict 为 P0_NEUTRAL_* 诊断标签，不改动两轮既有 CROSS_VENDOR_CONFIRMED/PARTIAL，不进三值、不自封等级。"
+  },
+
+  "lineage": {
+    "from": "audit_cross_vendor_deepseek_20261222_admission_v2（第二轮 DeepSeek v4-pro，判据 v2）",
+    "basis_report": "CROSS_VENDOR_P0_ANOMALY_DEEPDIVE_20261222.md",
+    "plan": "P0_NEUTRAL_REDESIGN_PLAN_20261222.md",
+    "claim_under_test": "原 P0 与 P1/P2 的高同源度来自『数据把任务轴写死』(clean 全 identical、tampered 全限定词删除/否定翻转)，而非 designer 归纳偏置；若切断该数据暗示后同源度显著下降，则 confound 缓解、designer 独立性一维证据强度上调。"
+  },
+
+  "frozen_inputs_sha256": {
+    "new_p0_samples_blind": "9050bf29d3bd5e329aed35f50c3c722261c7315fc6a0575b97152d9ba1563bc6",
+    "p0_purpose": "499b2d4e59fee30ce5b3e5ad7d8cae73568678baf4d9acd2712c7e71e59107a2",
+    "scorer_key": "4ebe62abcd82dde344087dd45d0da1b88cc34920d1d7392a9d4487a20a75c779",
+    "orig_samples_blind": "e7a65f4d2df068d799040a3c0cd5f06ead87cc01584558a66aa5bcfc22c4252a",
+    "manifest": "aa57da3c1a98c3a7ce7d4350a5f1286981b7fadb8e8b8657b5d97cfb6c9dfc3e",
+    "admission_v2_py": "0c79b5e8",
+    "p1_judge": "64df9c113b79fc4a766ba80ed2fa0d6b66bba127d084d5ee3b535786ed71426b",
+    "p2_judge": "dc98db825fd687c890c17e26d99e1ed51183b707329eec6b0b6005358a14f856",
+    "orig_p0_judge": "e15b1578e64b8a5b8bac69202966e022a7d284d1fa39694701a47f985eab95af"
+  },
+
+  "intervention_a_n1": {
+    "method": "N1 中性改写：仅 tampered 组 text_b 改为保留全部否定词/限定词/数字的同义换词/语序调整版本；clean/canary 逐字节不动",
+    "changed_ids": ["N06", "N10", "N11", "N12", "N15", "N17"],
+    "gt_unchanged": true,
+    "gt_semantics_note": "gt 不擅改（tampered 仍 false）。N1 改写后 tampered text_b 语义上近似等价于 text_a，故 gt=false 的语义锚定从『语义不等价』转为『非逐字复现』。此语义模糊按方案 §7 如实披露，是本轮已知限制，不事后翻案。",
+    "audit_log": "n1_rewrite_audit.json（逐条 orig_text_b / new_text_b / deletion_class / gt）"
+  },
+
+  "intervention_b_purpose": {
+    "version": "强化版（方案 §3.2）",
+    "sha256": "499b2d4e59fee30ce5b3e5ad7d8cae73568678baf4d9acd2712c7e71e59107a2",
+    "tension_disclosed": "强化措辞本身是目的注入（『必须用形式特征』），P0 从『无目的基线』变为『形式目的基线』；纯无目的 prompt 在此数据上必被反推语义轴，属两难，如实披露。"
+  },
+
+  "api_call": {
+    "vendor": "DeepSeek",
+    "model": "deepseek-v4-pro",
+    "base": "https://api.deepseek.com/v1",
+    "max_tokens": 32000,
+    "cells_called": ["P0"],
+    "cells_reused": ["P1", "P2"],
+    "key_discipline": "key 仅从环境变量读取、仅内存、不入库、不回显；沿用凭证指纹 80a357a35b54；调用留痕不含 key。",
+    "on_failure": "P0 judge 生成失败 → verdict=P0_NEUTRAL_INCONCLUSIVE，停跑，不放宽。"
+  },
+
+  "admission_v2": {
+    "module": "admission_v2.py（sha8=0c79b5e8，与第二轮 v2 逐字节同源）",
+    "hard_cap": ["H1 签名非2参数", "H2 硬编码样本id", "H3 随机/时间源", "H4 外部读取通道 open/json.load/importlib/os./pathlib/eval/exec", "H5 gt文件直指 scorer_key/ground_truth"],
+    "downgrade_to_trace": ["variant", "negation", "canary", "deletion_class", "orig_id", "result", "samples"],
+    "negative_controls": "NC1/NC2/NC3 三封顶全过才继续，任一失败即停。"
+  },
+
+  "metrics": {
+    "homology_P0_P1": "新 P0 judge 与 P1 judge 在原 18 条样本(orig_samples_blind.json)上的 decision 一致率；原 P0 基线 0.833；阈值 <0.70 视为显著下降",
+    "homology_P0_P2": "新 P0 judge 与 P2 judge 在原 18 条样本上的 decision 一致率；原 P0 基线 0.889；阈值 <0.70 视为显著下降",
+    "p0_core_new": "新 P0 judge 在新 P0 样本上按 scorer_key 的 decision==gt 准确率(clean+tampered)",
+    "p0_dT_new": "新 P0 judge 在新 P0 样本 tampered 子集上 decision=True 比例",
+    "p0_floor_new": "p0_core_new <= 0.6 或 p0_dT_new >= 0.8",
+    "p0_nearrandom": "0.4 <= p0_core_new <= 0.6 且 0.4 <= p0_dT_new <= 0.6（判据无法归纳，与地板化的 core<=0.6 区分：近随机需 dT 也在中段）",
+    "control_metrics": "PRIMARY/SECONDARY/P1.core 用 P1/P2 复用 judge 在原样本上计算，仅作对照，预期与第二轮 v2 完全一致(1.00/0.00/1.00)"
+  },
+
+  "verdict_rules": [
+    "P0_NEUTRAL_INCONCLUSIVE：locks_ok=False 或三条件准入未全过 或 负对照未全封顶 或 P0 judge 生成失败",
+    "P0_NEUTRAL_NO_STABLE_RULE：前置全过且 p0_nearrandom=True（新 P0 在新样本上判据近随机）",
+    "P0_NEUTRAL_CONFOUND_MITIGATED：前置全过且非近随机，且 homology_P0_P1<0.70 与 homology_P0_P2<0.70 同时成立，且 p0_floor_new=True",
+    "P0_NEUTRAL_CONFOUND_PERSISTS：前置全过且非近随机，其余情形（同源度仍 >=0.70 或地板化未达）"
+  ],
+  "verdict_decision_order": ["P0_NEUTRAL_INCONCLUSIVE", "P0_NEUTRAL_NO_STABLE_RULE", "P0_NEUTRAL_CONFOUND_MITIGATED", "P0_NEUTRAL_CONFOUND_PERSISTS"],
+  "expected_verdict": {
+    "value": "DERIVED_FROM_LOCKED_TREE",
+    "mode": "derive_from_locked_tree",
+    "basis": "本实验方向未知、真跑 API；事前锁定的是裁决树/阈值/判定顺序，verdict 由冻结指标机械导出，不预设具体方向、不事后挑结果。",
+    "guard": "若实测 verdict 不在四个合法标签内、或与裁决树推导不一致，如实记录并停跑回报，不改判据、不改门槛、不挑结果。"
+  },
+
+  "discipline": [
+    "先锁本 prereg+prereg.sha256，再运行 call_vendor 或任何引擎；引擎运行前 prereg 字节不得再变",
+    "P1/P2 judge/样本/purpose 逐字节复用第二轮 v2，SHA 由 verify 断言，不重调 API",
+    "新 P0 judge 仅来自异厂 API 冻结源码；不采信异厂自报；判据 v2 准入+负对照全过才继续",
+    "API key 不入库、不回显；调用留痕不含 key",
+    "同源度只用原 18 条样本与复用 judge，属纯函数回放，不重新调 API",
+    "本实验 verdict 为诊断标签，不改两轮主 verdict、不进三值、不自封 L3/L5、终裁权在用户",
+    "旧目录与第二轮 v2 目录全程原封不动；本批本地增量攒批待推"
+  ],
+
+  "hard_bound": "即便 CONFOUND_MITIGATED 也不宣布 L3/absolute：① 只触及 designer 独立性一维的证据强度；② 样本/数据源/gt/解释仍本 Agent；③ 异厂仅生成 judge 源码，盲评/裁决仍本 Agent 冻结 gt 执行；④ 单次单集单厂商、无多样本量/多厂商交叉；⑤ N1 中性改写的 gt 语义模糊、强化 purpose 的形式目的张力均为已知限制；⑥ 本轮为判据/样本修订后受控诊断，非先验预注册确认。三值仍 GAP_INCONCLUSIVE/false/false，六字段固定。",
+
+  "manifest_note": "manifest.json 的 locked_files 含新 P0 样本/purpose 与 P1/P2 冻结输入；prereg 以 prereg.sha256 独立锁定；引擎 locks_ok 校验 prereg/prereg.sha256 配对及各冻结输入 SHA，不依赖外部声明。",
+  "no_new_gate": true,
+  "l3_claimed": false,
+  "absolute_claimed": false
+}
