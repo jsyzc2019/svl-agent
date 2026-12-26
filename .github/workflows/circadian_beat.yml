@@ -109,6 +109,16 @@ jobs:
               print('WARNING: authoritative seven-piece DRIFT detected: %s' % sc['drift'])
           PY
 
+      - name: Nightly substantive evolution (1-2 actions/night)
+        run: |
+          # §4S809 心跳实质动作：夜间（北京 22:00-06:00）按幂等配额执行 1~2 次真实动作——
+          # ① allowlist 内只读 GET 的 arXiv Safari（prereg 前锁 + 一手 SHA + 逐字锚点）；
+          # ② 契约感知判据体检 + check_g2 反例回放 + 加严型改进提案。
+          # 边界：仅外部 runner 能力层执行，内核不联网不 spawn；不改冻结五件套/判定三值六字段，
+          # 不编译门禁、不自动改生产判据；产物只 append 到 heartbeat_evolution_log.jsonl
+          # （与 LEDGER_RE 同源，被 manifest/推送排除），Ambient 恒 0、不进 verdict。
+          python3.11 tools/heartbeat_evolution.py --run
+
       - name: Commit beat ledger back to shared repository
         run: |
           git config user.name "life-kernel-base[bot]"
@@ -123,7 +133,7 @@ jobs:
           # 保证 git pull --rebase 工作区干净（避免 cannot pull with rebase 卡死→心跳链停滞）。
           # 内核/判定/冻结六件套一律不动。
           # 只暂存存在的台账：git add 对不存在的路径会整体失败，故逐文件存在性判断逐个 add。
-          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl; do
+          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl heartbeat_evolution_log.jsonl; do
             if [ -f "life_kernel/data/$f" ]; then
               git add -- "life_kernel/data/$f"
             fi
@@ -132,7 +142,7 @@ jobs:
             echo "No ledger changes to commit."
           else
             git commit -m "Base beat §4ba run ${GITHUB_RUN_ID}: external woken_by + real takeover execution receipt"
-            # §4S540 F2: commit 已锁定 5 本白名单台账（含 heartbeat_log）；此时工作区若有
+            # §4S540 F2 / §4S809: commit 已锁定 6 本白名单台账（含 heartbeat_log / heartbeat_evolution_log）；此时工作区若有
             # unstaged 改动，必是内核运行时写入的旁路台账(agenda_log 等)，不属本次持久化内容。
             # heartbeat_log 已在白名单内被提交，不再被 stash 丢弃（F2 自伤循环解除）。
             # stash 掉其余旁路使工作区干净，rebase 才能进行；rebase/push 后丢弃该 stash。
@@ -154,7 +164,7 @@ jobs:
             git stash drop >/dev/null 2>&1 || true
             if [ "$ok" -ne 1 ]; then
               echo "PUSH_FAILED_AFTER_RETRIES: salvaging ledgers to job log"
-              for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl; do
+              for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl heartbeat_evolution_log.jsonl; do
                 if [ -f "life_kernel/data/$f" ]; then
                   echo "LEDGER_SALVAGE_$f=$(base64 -w0 "life_kernel/data/$f")"
                 fi
