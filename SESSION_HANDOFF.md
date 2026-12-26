@@ -4211,3 +4211,20 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **判据修正（v1→v2，收紧非放水）**：v1 要求 held-out 严格正差分，而真实数据上 baseline 在 held-out 已打满 → 判据在真实数据上不可达（E2 空转在规则层重现）。显式锁 `prereg_v2.json`（不回改 v1）：改用**全量真实配对严格正差分** ∧ held-out 与 dev 零退化 ∧ 候选非退化 ∧ 静态验证通过 ∧ 证据链完整；v1 判据结果仍逐次落账对照。
 
 **诚实边界**：采纳规则依赖的三个真实标签字段目前均为单侧（`label_balance.single_sided_fields`），判别力尚未被真实负样本检验，由 `EVO_EXPERIENCE` + `EVO_ROLLBACK_PROPOSAL` 持续检验；真实样本量受真实夜数限制（4 对），非能力增益的统计证明；OR 通道实测不可用（HTTP 402 额度不足 + 区域限制/模型下线）如实记录，未以 DS 冒充 OR；外部模型只提供建议候选，采纳判据不含其输出；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5；终裁权在用户。
+
+**§4S816 推送与验收补记**：commit `b0cb3937b2a0`（parent `fc407c3b9076`），60 文件；推前双闸门 `LIVE_SELFCHECK_GREEN`（violations=0，§4S661b 计时外预热）+ `SYNC_PLAN_SAFE`（push=60/ledgers_in_push=0/would_lose=0/remote_missing=0），受限 write PAT SHA12 `b37508a257f5` 仅内存未打印未入仓；推后独立回源 `BLOB_MATCH 6353/6353 MISMATCH 0 MISSING 0`、远端冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666` 与本地全等、远端 manifest git blob sha `d4bc50192c43` 与本地逐字节全等。全量 pytest 13063 passed + 2 skipped + 0 failed（13065 collected，9m19s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`（治理台账 260 行、幂等 events_appended=0），`accept all_ok=true`、自进化姿态 `all_ok=true`（采纳 1 / SCHEDULED 2 行）。冻结五件套、判定三值与六字段零漂移，终裁权在用户。
+
+<!-- §4S817 -->
+## §4S817 真实样本复跑：False 样本补齐与采纳的真实检验
+
+用户指令原文（2026-12-27 07:37 GMT+8）：「拿真实样本跑一遍采纳，看 False 样本能不能补上」。
+
+**分析前锁**：`audit_self_evolution_refactor_20261227/prereg_v3.json`（不回改 v1/v2）：锁定标签三态语义（真实未发生且可判定 → False；无判定依据 → None 不计分）、样本面扩展到全部真实动作（SAFARI + CRITERION_IMPROVE）、特征白名单新增（`last_action_was_criterion` / `candidates_all_duplicate` / `candidate_signal_count_positive` / `proposal_history_ge2` / `proposal_history_ge4` 等，候选族 288→692）、判据沿用 v2 不变。
+
+**答案**：**False 样本能补上，但补上后采纳不再成立**。只读探针先验：仅标签语义修正仍 0 False（7 对）；必须同时扩样到全部真实动作 → 22 对/25 False；实施后真实 19 对、38 个可计分字段、**25 个 False**（recurring 13 False/5 True；hit_zero 12 False/2 True）；`no_regression` 仍单侧（真实台账无回归事件，如实记为残余缺口，不构造样本）。原因：旧语义把「窗口内有动作但无新提案」记为未观测 None 且不计分，False 被系统性抹掉。
+
+**真实复跑结果（MANUAL，窗口外，不占配额，已如实标注）**：候选 `r|proposal_history_nonempty|h|always_false|n|always_false` 全量真实配对更优（+5，30/38 vs 生产规则 25/38）但 **held-out 退化 −4** → `heldout_not_worse=false` → **按锁定 v2 判据拒绝采纳**（`EVO_JUDGEMENT` adopted=false，判据全量落账）。台账另落 `EVO_VENDOR_CALL`（DS `deepseek-flash`）、`EVO_EXPERIENCE`；六字段守恒、治理不变量与姿态 `all_ok=true`、冻结五件套与判定三值零漂移。
+
+**顺带发现的真问题**：§4S816 的采纳是在单侧标签下达成的；扩样到含 False 的真实样本后，该生产规则真实表现仅 **25/38（65.8%）** —— 单侧标签下的采纳判别力未被真实负样本检验。本轮已把该表现落为基线（`production_rule_full_correct/scored`），后续退化即落 `EVO_ROLLBACK_PROPOSAL`；**不自动回滚**，是否回滚由用户裁定。结论：判据在真实负样本下正确拒绝了虚高采纳 —— 判据正确工作不是失败，强行采纳才是失败。
+
+**诚实边界**：False 样本来自真实历史事件窗口，非构造、非回填、未改写历史行；`no_regression` 的真实 False 仍缺（台账无回归事件）；按夜配对语义与 §4S815/§4S816 已锁证据链未动（标签语义修正只作用于动作级配对）；报告 `REAL_SAMPLE_FALSE_FILL_20261227.md`、证据 `audit_self_evolution_refactor_20261227/real_sample_run_result.json`、守卫 `tests/test_self_evolution_refactor_20261227.py`（14 例）；终裁权在用户。

@@ -567,7 +567,7 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
     hb_rows_now = read_ledger(hb_path)
     gov_rows_now = G.read_ledger(gov_path)
     pairs = SE.build_action_pairs(hb_rows_now, gov_rows_now)
-    pair_source = "action_level_real_pairs"
+    pair_source = "action_level_all_actions"
     if len(pairs) < 2:
         pairs = MIP.build_real_pairs(hb_rows_now, gov_rows_now)
         pair_source = "night_level_real_pairs"
@@ -583,6 +583,9 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         extra_rules = SE.llm_suggested_rules(vres.get("text"))
     judgement = SE.search_and_judge(pairs, baseline, extra_rules=extra_rules)
     static = SE.verify_rule_static(judgement.get("best_rule") or {})
+    active_rule = MIP.current_rule(gov_rows_now)
+    prod_perf = SE.production_rule_performance(active_rule, pairs)
+    prod_check = SE.production_regression_check(prod_perf, gov_rows_now)
     evo_events = []
     if judgement.get("adopt") and static["passed"]:
         best = judgement["best_rule"]
@@ -598,6 +601,9 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "rule_id": best["rule_id"], "rule_sha256": MIP.rule_sha256(best),
             "improvement_delta": judgement["improvement_delta"],
             "label_balance": SE.label_balance(pairs),
+            "production_rule_id": active_rule.get("rule_id"),
+            "production_rule_full_correct": prod_perf["correct"],
+            "production_rule_full_scored": prod_perf["scored"],
             "adoption_basis": basis, "auto_accepted": True, "auto_adopt_allowed": True,
             "signal_sha": basis["basis_sha256"], **G._boundary()})
     else:
@@ -608,6 +614,12 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "baseline_rule_id": baseline.get("rule_id"),
             "best_rule_id": (judgement.get("best_rule") or {}).get("rule_id"),
             "static_verification_passed": static["passed"],
+            "production_rule_id": active_rule.get("rule_id"),
+            "production_rule_full_correct": prod_perf["correct"],
+            "production_rule_full_scored": prod_perf["scored"],
+            "production_rule_accuracy": prod_perf["accuracy"],
+            "production_regression_check": prod_check,
+            "label_balance": SE.label_balance(pairs),
             "auto_accepted": False, "auto_adopt_allowed": False,
             "signal_sha": MIP._canonical_sha(judgement), **G._boundary()})
     if vendor_trace:
@@ -629,6 +641,17 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "event": "EVO_ROLLBACK_PROPOSAL", "ts": hl_ts, **rollback,
             "active_rule_id": active_rule.get("rule_id"), "auto_accepted": False,
             "signal_sha": MIP._canonical_sha(rollback), **G._boundary()})
+    if prod_check.get("rollback_proposed"):
+        evo_events.append({
+            "event": "EVO_ROLLBACK_PROPOSAL", "ts": hl_ts,
+            "reason": "PRODUCTION_RULE_REGRESSION_ON_REAL_PAIRS",
+            "production_rule_id": prod_check.get("baseline_rule_id") or active_rule.get("rule_id"),
+            "baseline_correct": prod_check.get("baseline_correct"),
+            "baseline_scored": prod_check.get("baseline_scored"),
+            "current_correct": prod_check.get("current_correct"),
+            "current_scored": prod_check.get("current_scored"),
+            "auto_adopt_allowed": False, "auto_accepted": False,
+            "signal_sha": MIP._canonical_sha(prod_check), **G._boundary()})
     events.extend(evo_events)
     self_evolution = {
         "failure_modes": modes,
@@ -643,6 +666,8 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "active_rule_id": active_rule.get("rule_id"),
         "label_balance": SE.label_balance(pairs),
         "rollback": rollback,
+        "production_rule_performance": prod_perf,
+        "production_regression_check": prod_check,
         "experience": exp,
         "vendor": {k: vendor_trace.get(k) for k in ("channel", "status", "http", "model", "latency_sec")}
                   if vendor_trace else None,

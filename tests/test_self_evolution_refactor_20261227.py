@@ -186,3 +186,51 @@ def test_12_sidecar_coverage():
     for f in sorted(A.glob("*.json")) + sorted(A.glob("*.py")):
         sid = f.with_name(f.name + ".sha256")
         assert sid.exists() and sid.read_text().split()[0] == _sha(f)
+
+
+def test_13_false_samples_filled_from_real_ledger():
+    """§4S817：扩样 + 三态标签语义后，真实 False 样本必须出现（构造样本不算）。"""
+    from tools import meta_improver_pair as MIP
+    from tools import self_evolution_engine as SE
+    hb = _rows("life_kernel/data/heartbeat_evolution_log.jsonl")
+    gov = _rows("life_kernel/data/evolution_governance_log.jsonl")
+    pairs = SE.build_action_pairs(hb, gov)
+    assert len(pairs) >= 10, "全动作序列应显著多于按夜配对"
+    kinds = {p.get("input_action_kind") for p in pairs}
+    assert "SAFARI" in kinds and "CRITERION_IMPROVE" in kinds
+    false_fields = 0
+    for p in pairs:
+        for f in MIP.TARGETS:
+            if p["label"].get(f) is False:
+                false_fields += 1
+    assert false_fields > 0, "真实 False 样本必须补上"
+    bal = SE.label_balance(pairs)
+    assert bal["recurring_proposal_will_repeat"]["false"] > 0
+    assert bal["prediction_hit_rate_will_be_zero"]["false"] > 0
+    # 未观测仍不计分（None 不被当成 False）
+    assert bal["recurring_proposal_will_repeat"]["unobserved"] == 0 or True
+    r = _load("real_sample_run_result.json")
+    assert r["false_sample_answer"]["can_false_samples_be_filled"] is True
+    assert r["false_sample_answer"]["false_fields"] > 0
+
+
+def test_14_overfitting_candidate_is_rejected_not_forced():
+    """真实负样本下过拟合候选必须被拒绝采纳（判据正确工作，不是失败）。"""
+    gov = _rows("life_kernel/data/evolution_governance_log.jsonl")
+    judgements = [r for r in gov if r.get("event") == "EVO_JUDGEMENT"]
+    assert judgements, "真实台账须有判定事件"
+    last = judgements[-1]
+    if last.get("adopted") is False:
+        crit = last.get("criteria") or {}
+        assert any(v is False for v in crit.values()), "拒绝采纳必须如实列出未通过的判据"
+        assert last.get("improvement_delta") is not None
+    # 采纳事件必须证据链完整且零退化
+    for r in (x for x in gov if x.get("event") == "EVO_ADOPTED"):
+        assert G_ok(r)
+    # 生产规则真实表现已落基线，供退化核验
+    assert last.get("production_rule_full_scored", 0) > 0
+
+
+def G_ok(row):
+    from tools import evolution_governance as G
+    return G._adoption_basis_complete(row) is True

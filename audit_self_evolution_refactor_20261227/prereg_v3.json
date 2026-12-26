@@ -1,0 +1,77 @@
+{
+  "schema": "implementation_prereg_v1_analysis_lock",
+  "id": "prereg_v3_audit_self_evolution_refactor_20261227",
+  "version": "v3",
+  "supersedes": "prereg v1（判据）/ prereg v2（判据修正），两者均不回改",
+  "captured_at_utc": "2026-12-27T00:00:00Z",
+  "authorization_verbatim": "拿真实样本跑一遍采纳，看 False 样本能不能补上",
+  "question": "在真实样本上，标签语义修正 + 样本面扩展能否补上 False 样本？补上后采纳结论如何变化？",
+  "first_hand_probe": {
+    "method": "只读探针（未写盘）：对真实心跳动作序列逐窗口重算标签",
+    "before_current_semantics": {"pairs": 4, "scored_fields": 8, "false_fields": 0,
+      "why_no_false": "标签语义把「窗口内无新增提案」记为未观测 None 且不计分；且仅以 CRITERION_IMPROVE 动作为输入样本，其后几乎总有新提案 → 三字段皆单侧（无 False）"},
+    "after_v3_semantics_criterion_only": {"pairs": 7, "scored_fields": 10, "false_fields": 0,
+      "note": "仅标签语义修正不足以补 False"},
+    "after_v3_semantics_all_actions": {"pairs": 22, "scored_fields": 36, "false_fields": 25,
+      "breakdown": {"recurring_false": 13, "hit_zero_false": 12, "recurring_true": 5, "no_regression_true": 4},
+      "note": "把全部真实动作（SAFARI + CRITERION_IMPROVE）纳入输入样本序列后，SAFARI 之后的窗口真实地没有新提案 → False 样本补齐"}
+  },
+  "label_semantics_locked_v3": {
+    "rule": "标签取值三态：True（真实发生）/ False（真实未发生且可判定）/ None（无判定依据，不计分）",
+    "recurring_proposal_will_repeat": "窗口内有新增 PROPOSAL 且其 kind ∈ 输入时刻之前的真实历史 kind 集合 → True；窗口内有动作但无新增 PROPOSAL → False（真实地没有复发）；窗口内无任何动作 → None",
+    "prediction_hit_rate_will_be_zero": "窗口内有新增 PROPOSAL 且其 sim.prediction_hit_rate 非 null → (值 == 0.0)；有 PROPOSAL 但 hit_rate 为 null → None（未观测）；窗口内有动作但无新增 PROPOSAL → False（真实地无预测落空）；窗口内无动作 → None",
+    "no_regression": "窗口内有 PAIRWISE_CHECK → (status == NO_REGRESSION)；无 PAIRWISE_CHECK → None（该窗口未做回归检查，不可判定）；窗口内无动作 → None",
+    "causality": "输入快照仅含输入时刻（含）之前真实事件与该动作自身结果；标签仅取下一动作之前的真实事件窗口，禁止未来信息泄漏"
+  },
+  "sample_surface_locked_v3": {
+    "input_samples": "全部真实心跳动作（SAFARI 与 CRITERION_IMPROVE 均入），按 ts 升序；每个动作作为一个输入样本，其后到下一动作之间的真实事件窗口作为标签",
+    "action_features_safari": ["action_kind", "candidates_all_duplicate", "candidate_signal_count", "anchors_checked"],
+    "action_features_criterion": ["action_kind", "contract_scan", "g2_replay", "self_bite", "pairwise"],
+    "note": "SAFARI 动作的真实现场字段来自其 evidence（all_candidates_duplicate / candidate_signals / anchors_checked），非构造"
+  },
+  "feature_whitelist_additions_locked": {
+    "last_action_was_criterion": "上一真实动作为 CRITERION_IMPROVE",
+    "candidates_all_duplicate": "当次 SAFARI 动作 all_candidates_duplicate 为真",
+    "candidate_signal_count_positive": "当次 SAFARI 动作候选信号数 > 0",
+    "proposal_history_ge2": "历史提案数 ≥ 2",
+    "proposal_history_ge4": "历史提案数 ≥ 4",
+    "reframe_history_nonempty": "历史存在 DESTRUCTIVE_REFRAME",
+    "meta_history_nonempty": "历史存在 META_PROPOSAL",
+    "last_pairwise_check_present": "历史存在带 ts 的 PAIRWISE_CHECK",
+    "constraint": "全部特征仍须为确定性纯函数（无随机/无网络/无 LLM/无外部读）；只增不改既有特征语义"
+  },
+  "decision_rule_locked": {
+    "judgement_criteria": "沿用 prereg v2 的 criteria_v2（全量真实配对严格正差分 ∧ held-out/dev 零退化 ∧ 候选非退化 ∧ 静态验证通过），本轮不改判据",
+    "acceptance_of_run": "本轮『跑一遍采纳』的成功标准是：False 样本被真实补上 ∧ 采纳结论如实落账（采纳或拒绝均可，只要判据全跑、证据链完整、缺项如实列出）",
+    "no_post_hoc_tuning": "标签语义、样本面、特征白名单、判据在分析前锁定，事后不得调整以求采纳"
+  },
+  "invariants_locked": {
+    "frozen_five_unchanged": true,
+    "verdict_three_values_unchanged": true,
+    "six_fields_unchanged": true,
+    "no_gate_compilation": true,
+    "no_verdict_entry": true,
+    "no_consumed": true,
+    "never_self_declare_L5": true,
+    "kernel_no_network_no_spawn": true,
+    "llm_output_never_in_judgement_chain": true,
+    "no_adoption_without_evidence": true,
+    "production_criteria_never_relaxed": true,
+    "token_memory_only_never_printed_never_committed": true,
+    "append_only_ledger_no_history_rewrite": true,
+    "v1_v2_prereg_and_anchors_never_rewritten": true
+  },
+  "probed_artifacts": [
+    "audit_self_evolution_refactor_20261227/real_sample_run_result.json"
+  ],
+  "probe_file_exists_at_lock": false,
+  "six_fields_boundary": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "honesty_caveat": "False 样本的补齐依赖真实动作序列扩展与标签语义修正（真实可判定为否者记 False）；样本仍来自历史真实台账，不构造、不回填、不改写历史行；采纳结论以真实判据为准，若判据不通过即如实不采纳"
+}

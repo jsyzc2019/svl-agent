@@ -40,16 +40,31 @@ ACTION_TARGETS = ("recurring_proposal_will_repeat", "prediction_hit_rate_will_be
                   "no_regression", "reframe_triggered", "meta_proposal_raised")
 
 
-def build_action_pairs(heartbeat_rows: list, governance_rows: list) -> list:
-    """动作级真实配对：把每个真实 CRITERION_IMPROVE 动作当作输入样本，标签取自下一动作前的真实事件窗口。
+def _action_features(action: dict) -> dict:
+    """动作真实现场特征（SAFARI 与 CRITERION_IMPROVE 各取自身证据字段，非构造）。"""
+    ev = action.get("evidence") or {}
+    kind = action.get("action_kind")
+    feats = {"action_kind": kind}
+    if kind == "SAFARI":
+        sigs = ev.get("candidate_signals")
+        feats["candidates_all_duplicate"] = bool(ev.get("all_candidates_duplicate"))
+        feats["candidate_signal_count"] = len(sigs) if isinstance(sigs, list) else 0
+        anchors = ev.get("anchors_checked")
+        feats["anchors_checked_count"] = len(anchors) if isinstance(anchors, list) else 0
+    return feats
 
-    相对按夜配对，样本量与标签维度都更高（E4 反馈密度的实质提升）：
-      - 输入 S_i：动作 i 时刻之前的真实治理事件 + 动作 i 自身现场（严格因果，不含未来信息）；
-      - 标签 Y_{i+1}：区间 (t_i, t_{i+1}] 内真实落账事件的可判定结果。
+
+def build_action_pairs(heartbeat_rows: list, governance_rows: list) -> list:
+    """动作级真实配对：全部真实心跳动作为输入样本，标签取自下一动作前的真实事件窗口。
+
+    §4S817 语义（prereg_v3 锁定）：
+      - 输入 S_i：输入时刻（含）之前真实治理事件 + 该动作自身真实现场（严格因果）；
+      - 标签 Y_{i+1}：区间 (t_i, t_{i+1}] 内真实事件的三态可判定结果
+        True（真实发生）/ False（真实未发生且可判定）/ None（无判定依据，不计分）。
     """
     acts = [r for r in heartbeat_rows
-            if r.get("action_kind") == "CRITERION_IMPROVE" and r.get("night_key") and r.get("ts")]
-    acts.sort(key=lambda r: (r.get("ts") or "", r.get("night_key") or ""))
+            if r.get("action_kind") in ("SAFARI", "CRITERION_IMPROVE") and r.get("ts")]
+    acts.sort(key=lambda r: (r.get("ts") or "", r.get("action_kind") or ""))
     gov = [r for r in governance_rows if r.get("ts")]
     pairs = []
     for i in range(len(acts) - 1):
@@ -57,6 +72,7 @@ def build_action_pairs(heartbeat_rows: list, governance_rows: list) -> list:
         t_in, t_lab = a_in["ts"], a_lab["ts"]
         before = [r for r in gov if (r["ts"] or "") <= t_in]
         window = [r for r in gov if t_in < (r["ts"] or "") <= t_lab]
+        window_actions = [r for r in acts if t_in < (r["ts"] or "") <= t_lab]
         ev = a_in.get("evidence") or {}
         scan = ev.get("contract_scan") or {}
         g2 = ev.get("g2_replay") or {}
@@ -70,6 +86,8 @@ def build_action_pairs(heartbeat_rows: list, governance_rows: list) -> list:
                        for r in before if r.get("event") == "PAIRWISE_CHECK"]
         snapshot = {
             "night_key": a_in.get("night_key"), "ts": t_in,
+            "action_kind": a_in.get("action_kind"),
+            "action_features": _action_features(a_in),
             "history_proposals": hist_props,
             "history_pairwise_checks": hist_checks,
             "history_reframes": [r for r in before if r.get("event") == "DESTRUCTIVE_REFRAME"],
@@ -87,28 +105,39 @@ def build_action_pairs(heartbeat_rows: list, governance_rows: list) -> list:
         prior_kinds = {p["kind"] for p in hist_props if p.get("kind")}
         win_props = [r for r in window if r.get("event") == "PROPOSAL"]
         win_checks = [r for r in window if r.get("event") == "PAIRWISE_CHECK"]
-        hit_rates = [(r.get("sim") or {}).get("prediction_hit_rate") for r in win_props]
+        rates = [(r.get("sim") or {}).get("prediction_hit_rate") for r in win_props]
+        if window_actions:
+            recurring = (any(r.get("kind") in prior_kinds for r in win_props)
+                         if win_props else False)
+            non_null = [x for x in rates if x is not None]
+            if non_null:
+                hit_zero = (non_null[0] == 0.0)
+            elif win_props:
+                hit_zero = None
+            else:
+                hit_zero = False
+        else:
+            recurring = hit_zero = None
+        no_reg = (win_checks[-1].get("status") == "NO_REGRESSION") if win_checks else None
         label = {
             "night_key": a_lab.get("night_key"),
-            "recurring_proposal_will_repeat": (
-                any(r.get("kind") in prior_kinds for r in win_props) if win_props else None),
-            "prediction_hit_rate_will_be_zero": (
-                any(h == 0.0 for h in hit_rates) if any(h is not None for h in hit_rates) else None),
-            "no_regression": (
-                win_checks[-1].get("status") == "NO_REGRESSION" if win_checks else None),
-            "reframe_triggered": (
-                any(r.get("event") == "DESTRUCTIVE_REFRAME" for r in window)),
-            "meta_proposal_raised": (
-                any(r.get("event") == "META_PROPOSAL" for r in window)),
+            "recurring_proposal_will_repeat": recurring,
+            "prediction_hit_rate_will_be_zero": hit_zero,
+            "no_regression": no_reg,
         }
         fields = [f for f in TARGETS if label.get(f) is not None]
-        label["extra_labels"] = {f: label.get(f) for f in ACTION_TARGETS if f not in TARGETS}
+        label["extra_labels"] = {
+            "window_action_count": len(window_actions),
+            "window_proposal_count": len(win_props),
+            "input_action_kind": a_in.get("action_kind"),
+        }
         if not fields:
             continue
         label["denominator"] = len(fields)
         pairs.append({
             "input_night_key": a_in.get("night_key"), "label_night_key": a_lab.get("night_key"),
             "input_ts": t_in, "label_ts": t_lab,
+            "input_action_kind": a_in.get("action_kind"),
             "snapshot": snapshot, "label": label,
             "snapshot_sha256": MIP._canonical_sha(snapshot),
             "label_sha256": MIP._canonical_sha(label),
@@ -149,6 +178,39 @@ def rollback_check(experience_events: list, *, threshold: int = 3) -> dict:
     return {"consecutive_misses": misses, "threshold": threshold,
             "rollback_proposed": misses >= threshold,
             "proposal": "EVO_ROLLBACK_PROPOSAL" if misses >= threshold else "NONE"}
+
+
+def production_rule_performance(rule: dict, pairs: list) -> dict:
+    """生产规则在全部真实配对上的真实表现（用于退化核验与回滚提案）。"""
+    if not pairs:
+        return {"correct": 0, "scored": 0, "accuracy": 0.0, "rule_id": rule.get("rule_id")}
+    sc = MIP.score_rule(rule, pairs)
+    return {"correct": sc["correct"], "scored": sc["scored"], "accuracy": sc["accuracy"],
+            "rule_id": rule.get("rule_id")}
+
+
+def production_regression_check(perf: dict, ledger_rows: list) -> dict:
+    """生产规则表现是否较上一条台账基线退化 → 回滚提案（不自动回滚，裁定权在用户）。"""
+    baselines = [r for r in ledger_rows
+                 if r.get("event") in ("EVO_JUDGEMENT", "EVO_ADOPTED")
+                 and isinstance(r.get("production_rule_full_correct"), int)
+                 and isinstance(r.get("production_rule_full_scored"), int)
+                 and r["production_rule_full_scored"] > 0]
+    if not baselines:
+        return {"status": "BASELINE_RECORDED", "regressed": False, "rollback_proposed": False,
+                "baseline_correct": None, "baseline_scored": None,
+                "current_correct": perf.get("correct"), "current_scored": perf.get("scored")}
+    last = baselines[-1]
+    regressed = perf["correct"] < last["production_rule_full_correct"]
+    return {
+        "status": "COMPARED", "regressed": bool(regressed),
+        "rollback_proposed": bool(regressed),
+        "proposal": "EVO_ROLLBACK_PROPOSAL" if regressed else "NONE",
+        "baseline_correct": last["production_rule_full_correct"],
+        "baseline_scored": last["production_rule_full_scored"],
+        "current_correct": perf.get("correct"), "current_scored": perf.get("scored"),
+        "baseline_rule_id": last.get("production_rule_id"),
+    }
 
 
 def detect_failure_modes(governance_rows: list, heartbeat_rows: list) -> list:

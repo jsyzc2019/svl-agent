@@ -404,14 +404,27 @@ FEATURES = {
     "reframe_history_nonempty": lambda s: bool(s.get("history_reframes")),
     "meta_history_nonempty": lambda s: bool(s.get("history_meta_proposals")),
     "last_pairwise_check_present": lambda s: bool(s.get("history_pairwise_checks")),
+    # §4S817 白名单扩展：真实动作序列（SAFARI + CRITERION_IMPROVE）带来的可算特征
+    "last_action_was_criterion": lambda s: (
+        (s.get("action_features") or {}).get("action_kind") == "CRITERION_IMPROVE"),
+    "candidates_all_duplicate": lambda s: bool(
+        (s.get("action_features") or {}).get("candidates_all_duplicate")),
+    "candidate_signal_count_positive": lambda s: int(
+        (s.get("action_features") or {}).get("candidate_signal_count") or 0) > 0,
+    "proposal_history_ge2": lambda s: len(s.get("history_proposals") or []) >= 2,
+    "proposal_history_ge4": lambda s: len(s.get("history_proposals") or []) >= 4,
 }
 RECURRING_FEATURES = ("always_false", "always_true", "hist_kind_count_ge1", "hist_kind_count_ge2",
-                      "proposal_history_nonempty", "no_contract_modules_positive")
+                      "proposal_history_nonempty", "no_contract_modules_positive",
+                      "last_action_was_criterion", "proposal_history_ge2",
+                      "proposal_history_ge4", "candidates_all_duplicate")
 HITZERO_FEATURES = ("always_false", "always_true", "last_hit_rate_zero", "last_hit_rate_nonnull",
-                    "any_hit_rate_zero")
+                    "any_hit_rate_zero", "candidates_all_duplicate",
+                    "candidate_signal_count_positive")
 NOREGRESSION_FEATURES = ("always_true", "always_false", "pairwise_last_no_regression",
                          "night_regressions_empty", "pairwise_last_and_night_empty",
-                         "g2_all_passed", "self_bite_all_true", "error_modules_zero")
+                         "g2_all_passed", "self_bite_all_true", "error_modules_zero",
+                         "last_pairwise_check_present", "reframe_history_nonempty")
 
 
 def predict_rule(rule: dict, snapshot: dict) -> dict:
