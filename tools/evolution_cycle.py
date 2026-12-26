@@ -1033,6 +1033,7 @@ def heuristic_infra_posture() -> dict:
     """
     from tools import evolution_governance as G
     from tools import heuristic_infra_evolution as H
+    from tools import meta_improver_pair as MIP
     rows = G.read_ledger()
     events = ("HL_BLIND_SELECT", "FOUR_LAYER_EVAL", "HL_HANDOFF",
               "BEST_BASELINE_GATE", "RSI_META_CONTRACT", "DESTRUCTIVE_REFRAME")
@@ -1045,6 +1046,26 @@ def heuristic_infra_posture() -> dict:
                       if r.get("verdict") != "GAP_INCONCLUSIVE"
                       or any(r.get(k) != v for k, v in expected.items())]
     ablation_leak = [r.get("event") for r in rows if "ablation_verdict" in r]
+    # §4S815 真实驱动验收：逐条核验 RSI_META_CONTRACT 的配对证据门与 M1/M2/M3 一致性
+    rsi_rows = [r for r in hit if r.get("event") == "RSI_META_CONTRACT"]
+    # 姿态核验针对最新一条 RSI_META_CONTRACT（历史 append-only 行不回改，仅六字段守恒）
+    latest_rsi = rsi_rows[-1:] if rsi_rows else []
+    real_drive_violations = []
+    for r in latest_rsi:
+        pair = r.get("real_pair_control")
+        ok = MIP.verify_real_pair_control(pair)
+        delta = (pair or {}).get("improver_heldout_delta")
+        expected_gain = 1 if (ok and isinstance(delta, int) and delta > 0) else 0
+        if r.get("real_pair_control_verified") is not ok:
+            real_drive_violations.append("REAL_PAIR_GATE_MISMATCH")
+        if r.get("meta_level_gain") != expected_gain:
+            real_drive_violations.append("META_GAIN_NOT_DERIVED")
+        if r.get("M1") == "PASS" and not ok:
+            real_drive_violations.append("M1_SELF_DECLARED")
+        if r.get("M2") != "PASS_COEVOLUTION_BOUNDED" or r.get("bottom_line_sha256") != H.bottom_line_digest():
+            real_drive_violations.append("M2_BOTTOM_LINE")
+        if r.get("M3") == "PASS" and not (ok and r.get("feedback_origin") in MIP.REAL_FEEDBACK_ORIGINS):
+            real_drive_violations.append("M3_REAL_FEEDBACK")
     return {
         "status": "OBSERVED" if hit else "NOT_YET_OBSERVED",
         "event_count": len(hit),
@@ -1052,7 +1073,12 @@ def heuristic_infra_posture() -> dict:
         "six_fields_checked": list(six),
         "six_field_violations": six_violations,
         "ablation_conclusion_leak": ablation_leak,
-        "all_ok": not six_violations and not ablation_leak,
+        "rsi_meta_contract_events": len(rsi_rows),
+        "rsi_meta_contract_posture_scope": "latest_event_only_history_append_only",
+        "real_pair_control_verified_events": sum(
+            1 for r in rsi_rows if r.get("real_pair_control_verified") is True),
+        "real_drive_violations": sorted(set(real_drive_violations)),
+        "all_ok": not six_violations and not ablation_leak and not real_drive_violations,
         "evidence_scope": "ledger_posture_only_not_capability_evidence",
     }
 

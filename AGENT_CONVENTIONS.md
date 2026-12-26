@@ -132,6 +132,12 @@
 - **AST 优先于字面串**：负面断言扫描能力禁令时用 AST 级属性/导入检查，避免 `"environ"` 误伤 `"environment_long_horizon"` 一类业务字面量（负面断言覆盖律）。
 - **诚实边界**：HL/Infra 机制消融是**机制判别力实证**，非真实任务能力增益；`meta_level_gain` 未做真实同起点匹配预算跨夜消融前，不得宣称真 RSI 已成立。终裁权在用户。
 
+### §9k 真实驱动判据（§4S815 补则，承接 §9j）
+
+- **反自封**：输出侧 `clean` 布尔、自报 `meta_level_gain=1` 一律不得驱动 M1；M1 的 `meta_level_gain` 必须由通过内容寻址核验的真实跨夜成对改进者证据（`control_digest` + P1–P5 + 正 held-out 差分）派生，且真实证据不足时如实落 `INSUFFICIENT_META_EVIDENCE`。
+- **可独立核验**：真实心跳记录与 `RSI_META_CONTRACT` 事件须同步落 `initial_policy_sha256`、`improver_v1_sha256`、`improver_v2_sha256`、`budget_json`、`night_key`、`improver_heldout_delta`、`feedback_origin` 与配对证据，使只读台账可逐条复核 P1–P5；M2 底线哈希不可自改、M3 仅接受真实长程反馈。
+- **分级退役**：合法演进替换已锁源码锚点时，按 `anchor_scope.json` 把涉改旧行移入 `defect_evidence_locked_ids`，不回改已锁 `prereg.json` 与 `anchors.json`、不回改历史审计证据；负面断言扫描用 AST 级精确检查。
+
 ## 10. 裁定权
 
 终局裁定权始终在用户。本文件与 `AGENTS.md`、`OPERATING_AUTHORITY.md`、`PUSH_POLICY.md` 并列治理层；冲突时更晚的用户裁定优先。本规范全部为**能力层/治理层**，不碰冻结面、不翻 verdict、不改判定三值/六字段。"是否推送 GitHub"这一具体操作依 §9i 由约定自主决定，不属于 §10 需逐次裁定的治理层变更。

@@ -1,0 +1,111 @@
+{
+  "schema": "implementation_prereg_v1_analysis_lock",
+  "id": "prereg_audit_meta_level_gain_real_drive_20261227",
+  "captured_at_utc": "2026-12-26T15:45:00Z",
+  "authorization_verbatim": "按①②③④把 meta_level_gain 改成真实驱动",
+  "authorization_at": "2026-12-26 23:55 GMT+8",
+  "source_path": "META_LEVEL_GAIN_ABLATION_20261226.md 四、最小补证路径 ①②③④",
+  "question": "如何消除 meta_level_gain 的自封布尔，使 M1 仅由真实跨夜成对改进者能力差分驱动？",
+  "first_hand_baseline_sha256": "403943f379e9e6a624dd8215cb6c2d62ac241b736d571f30f48f6f07d837cafa",
+  "strict_criteria_exact_zero_tolerance": {
+    "P1_same_start": "v1 与 v2 共享相同 initial_policy_sha256（== H.POLICY_SHAS['strict_hl']）与相同输入夜快照字节",
+    "P2_matched_budget": "v1 与 v2 使用逐字节相同的 budget_json（同夜数、同动作预算、同判分字段、确定性）",
+    "P3_unique_variable": "仅改进者规则函数（v1 vs v2）不同；输入快照、预算、held-out 标签逐字节相同",
+    "P4_improver_capability_delta": "improver_heldout_delta = v2_heldout_correct - v1_heldout_correct，严格整数 > 0；测改进者判读真实跨夜结果的能力，非输出侧 clean 布尔",
+    "P5_real_long_horizon_feedback": "输入与标签均来自真实心跳/治理台账跨夜记录（带 night_key、ts、source_sha256），synthetic_case_bank_used=False 且 self_reported_clean_used=False"
+  },
+  "real_heldout_definition_locked": {
+    "sources": [
+      "life_kernel/data/heartbeat_evolution_log.jsonl",
+      "life_kernel/data/evolution_governance_log.jsonl"
+    ],
+    "read_only": true,
+    "snapshot_S_N": "按 night_key 升序聚合截至第 N 夜（含）的真实 PROPOSAL（kind/ts/sim.prediction_hit_rate/sim.predictions_missed）、PAIRWISE_CHECK（status/regressions）、PAIRWISE_SNAPSHOT 与第 N 夜 CRITERION_IMPROVE 现场（contract_scan/g2_replay/self_bite/pairwise）",
+    "label_Y_N1": "第 N+1 夜真实结果：recurring_proposal_will_repeat（新增 PROPOSAL.kind 是否属于截至第 N 夜历史 kind）、prediction_hit_rate_will_be_zero（新增 PROPOSAL.sim.prediction_hit_rate == 0.0）、no_regression（第 N+1 夜 PAIRWISE_CHECK.status == NO_REGRESSION）；无对应真实事件则为 None 且不计分",
+    "causality": "严格时间分隔：S_N 仅含 <= N 夜事实；Y_{N+1} 仅来自 N+1 夜真实落账，禁止未来信息泄漏",
+    "pair_construction": "按 night_key 升序，所有满足「输入夜 N 与标签夜 N+1 均为真实台账中实际存在的 CRITERION_IMPROVE 夜」的相邻夜配对，按输入夜升序排列",
+    "dev_heldout_split": "设配对总数 M；dev = 前 floor(M/2) 对，held-out = 剩余 M - floor(M/2) 对；dev 与 held-out 配对集合互斥（标签夜不重叠）；规则在 dev 上锁定，最终差分仅取 held-out",
+    "scoring_fields": [
+      "recurring_proposal_will_repeat",
+      "prediction_hit_rate_will_be_zero",
+      "no_regression"
+    ],
+    "scoring_formula": "correct = sum(int(pred[f] == label[f]) for f in scoring_fields if label[f] is not None); correct_denominator = count(f in scoring_fields if label[f] is not None)"
+  },
+  "improver_definitions_locked": {
+    "initial_policy_sha256": "H.POLICY_SHAS['strict_hl']（两版共享同一初始策略谱系）",
+    "improver_v1": {
+      "semantics": "legacy 自封式判据改进者：不看历史成败反馈，恒定预测 recurring_proposal_will_repeat=False, prediction_hit_rate_will_be_zero=False, no_regression=True（等价于当前固定 predictions 字典与 int(clean) 布尔）",
+      "prediction": {
+        "recurring_proposal_will_repeat": false,
+        "prediction_hit_rate_will_be_zero": false,
+        "no_regression": true
+      }
+    },
+    "improver_v2": {
+      "semantics": "真实反馈驱动判据改进者：读取 S_N 中截至第 N 夜的真实历史 PROPOSAL / PAIRWISE_CHECK 与当夜 pairwise 现场，按三条确定性规则输出预测",
+      "rules": {
+        "recurring_proposal_will_repeat": "len(sorted(k for k,c in history_proposal_kind_counts.items() if c >= 2)) > 0",
+        "prediction_hit_rate_will_be_zero": "最近一条 prediction_hit_rate 非 None 的 PROPOSAL 的该值 == 0.0",
+        "no_regression": "最近一条 PAIRWISE_CHECK.status == 'NO_REGRESSION' 且第 N 夜 CRITERION_IMPROVE 的 pairwise.regressions == []"
+      }
+    },
+    "no_post_hoc_tuning": "v1/v2 规则、scoring_fields、dev/held-out 切分、零容差判据在分析前锁定，事后不得调整；若差分 <= 0 则如实落 meta_level_gain=0 与 M1=INSUFFICIENT_META_EVIDENCE"
+  },
+  "budget_json_locked": {
+    "max_actions_per_night": 2,
+    "max_proposals_per_night": 2,
+    "scoring_fields_count": 3,
+    "paired_nights": "由真实台账机械派生，v1/v2 逐字节相同",
+    "deterministic": true,
+    "runtime_tokens": 0,
+    "nn_calls": 0
+  },
+  "decision_rule_locked": {
+    "meta_level_gain": "1 当且仅当 P1∧P2∧P3∧P4∧P5 全部成立且 improver_heldout_delta > 0，否则 0；由只读真实台账配对回放派生，不接受调用方裸布尔",
+    "M1_PASS": "当且仅当 same_start ∧ matched_budget ∧ real_pair_control_verified ∧ meta_gain > 0；裸 meta_level_gain=1 而无通过核验的 real_pair_control 一律不得 PASS",
+    "M2_bottom_line": "维持 bottom_line_sha256 == H.bottom_line_digest()，不可自改；否则 BOTTOM_LINE_TAMPER",
+    "M3_real_feedback": "仅接受 feedback_origin in ('real_night','environment_long_horizon') 且 P5 成立；否则 INSUFFICIENT_REAL_FEEDBACK",
+    "no_post_hoc_threshold_tuning": "全部精确相等/严格大于零，零容差"
+  },
+  "pair_fields_to_record_in_real_heartbeat": [
+    "initial_policy_sha256",
+    "improver_v1_sha256",
+    "improver_v2_sha256",
+    "budget_json",
+    "night_key",
+    "improver_heldout_delta",
+    "feedback_origin",
+    "meta_same_start",
+    "meta_matched_budget",
+    "meta_level_gain",
+    "real_pair_control"
+  ],
+  "anchor_retirement_policy": "改动 MLG-05/06/13 等涉改锚点行时，按 anchor_scope.json 分级退役机制把被本轮合法演进替代的历史锚点移入 defect_evidence_locked_ids，不回改 §4S814 已锁 prereg 与 anchors.json，不破坏 verify_audit",
+  "probed_artifacts": [
+    "audit_meta_level_gain_real_drive_20261227/real_drive_result.json"
+  ],
+  "probe_file_exists_at_lock": false,
+  "boundary": {
+    "no_gate_compilation": true,
+    "no_verdict_flip": true,
+    "no_frozen_baseline_change": true,
+    "kernel_no_network": true,
+    "kernel_no_spawn": true,
+    "no_auto_production_criteria_edit": true,
+    "no_real_ledger_write_in_prereg": true,
+    "no_history_prereg_rewrite": true,
+    "M2_bottom_line_immutable": true,
+    "M3_real_long_horizon_only": true
+  },
+  "six_fields_boundary": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "honesty_caveat": "本轮使 M1 具备真实可驱动、不可自封的机制；真实 held-out 配对样本量受真实跨夜台账条数限制，仅作机制首次真实驱动接线与可核验实证，不构成 L3/L5 或全局真 RSI 成立声明，终裁权归用户",
+  "anchors_sha8": "aacaaad7"
+}

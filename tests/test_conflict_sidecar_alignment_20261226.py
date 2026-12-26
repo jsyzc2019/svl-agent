@@ -68,7 +68,7 @@ def test_02_alignment_exact_and_no_quarantine_trace():
 
 def test_03_tiered_managed_and_full_panorama():
     m = E.discover_managed_dirs()
-    assert m["tiers"] == {"tier1": 14, "tier2": 146}  # §4S813 新增 1 个 Tier-1 审计目录
+    assert m["tiers"] == {"tier1": 16, "tier2": 146}  # §4S815 新增 1 个 Tier-1 审计目录
     assert "conflict_quarantine" not in m
     assert E.CONFLICT_ALIGN_TARGET.rsplit("/", 1)[0] in m["tier2_historical_dirs"]
     assert E.sidecar_audit(*m["all_sidecar_managed_dirs"])["ok"] is True
@@ -131,7 +131,7 @@ def test_05_posture_refuses_revived_conflict_manifest(monkeypatch):
 def test_06_metrics_monotonic_and_invariants():
     m = E.metrics()
     assert m["subcommands"] == 12 and m["doctor_all_ok"] is True
-    assert m["tier1_managed_dirs"] == 14 and m["tier2_historical_dirs"] == 146  # §4S813 Tier-1 单调演进
+    assert m["tier1_managed_dirs"] == 16 and m["tier2_historical_dirs"] == 146  # §4S815 Tier-1 单调演进
     assert "conflict_quarantine" not in m
     assert m["sidecar_gaps_count"] == 0 and m["sidecars_checked"] >= 647
     assert E.frozen_five_check()["all_ok"] is True

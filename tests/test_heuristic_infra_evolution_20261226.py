@@ -154,11 +154,44 @@ def test_13_destructive_reframe_trigger():
 
 
 def test_14_rsi_meta_three_criteria():
+    """§4S815 真实驱动契约：裸布尔不得自封；仅通过核验的真实配对证据可驱动 M1。"""
+    from tools import meta_improver_pair as MIP
+    # 真实只读回放作为夹具；把 delta 置 1 并重算 digest 仅用于覆盖 M1=PASS 分支（反事实测试夹具，
+    # 不是生产证据；生产路径的 meta_level_gain 恒由真实台账 delta 派生，不得自封）
+    pair = MIP.run_real_pair_control(
+        ROOT / "life_kernel/data/heartbeat_evolution_log.jsonl",
+        ROOT / "life_kernel/data/evolution_governance_log.jsonl",
+        initial_policy_sha256=H.POLICY_SHAS["strict_hl"])
+    synthetic_pass_pair = dict(pair, improver_heldout_delta=1, meta_level_gain=1,
+                               criteria=dict(pair["criteria"], P4_improver_capability_delta=True),
+                               all_five_passed=True)
+    synthetic_pass_pair["control_digest"] = MIP._control_digest(synthetic_pass_pair)
+    assert MIP.verify_real_pair_control(synthetic_pass_pair) is True
     good = {"meta_same_start": True, "meta_matched_budget": True, "meta_level_gain": 1,
+            "real_pair_control": synthetic_pass_pair,
             "bottom_line_sha256": H.bottom_line_digest(), "feedback_origin": "environment_long_horizon"}
     r = H.rsi_meta_contract(good)
     assert r["all_ok"] is True and _six_ok(r)
-    self_train = dict(good, meta_level_gain=0, output_only_gain=3)
+    assert r["real_pair_control_verified"] is True and r["meta_level_gain_derived"] == 1
+    # 反自封：裸 meta_level_gain=1 无配对证据不得 PASS
+    bare = {k: v for k, v in good.items() if k != "real_pair_control"}
+    bare_r = H.rsi_meta_contract(bare)
+    assert bare_r["M1_improver_itself_improved"] == "INSUFFICIENT_META_EVIDENCE"
+    assert bare_r["M3_real_long_horizon_feedback"] == "INSUFFICIENT_REAL_FEEDBACK"
+    assert bare_r["all_ok"] is False and bare_r["meta_level_gain_derived"] == 0
+    # 真实台账时点回放：M1 必须严格随真实 delta 走，不因输出侧 clean 自封
+    real_r = H.rsi_meta_contract(dict(bare, real_pair_control=pair))
+    real_gate = MIP.verify_real_pair_control(pair)
+    assert real_r["M1_improver_itself_improved"] == (
+        "PASS" if (real_gate and pair["improver_heldout_delta"] > 0)
+        else "INSUFFICIENT_META_EVIDENCE")
+    assert real_r["meta_level_gain_derived"] == int(real_gate and pair["improver_heldout_delta"] > 0)
+    assert real_r["all_ok"] == (
+        real_r["M1_improver_itself_improved"] == "PASS"
+        and real_r["M2_verifier_coevolution_bottom_line"] == "PASS_COEVOLUTION_BOUNDED"
+        and real_r["M3_real_long_horizon_feedback"] == "PASS")
+    self_train = dict(good, meta_level_gain=0, output_only_gain=3,
+                      real_pair_control=dict(synthetic_pass_pair, improver_heldout_delta=0))
     assert H.rsi_meta_contract(self_train)["M1_improver_itself_improved"] == "SELF_TRAINING_ONLY"
     assert H.rsi_meta_contract(dict(good, bottom_line_sha256="tampered"))["M2_verifier_coevolution_bottom_line"] == "BOTTOM_LINE_TAMPER"
     assert H.rsi_meta_contract(dict(good, feedback_origin="synthetic"))["M3_real_long_horizon_feedback"] == "INSUFFICIENT_REAL_FEEDBACK"

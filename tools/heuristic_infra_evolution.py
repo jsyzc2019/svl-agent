@@ -507,17 +507,23 @@ def rsi_meta_contract(meta_state: dict, *, ablation: str = "full") -> dict:
                 "M2_verifier_coevolution_bottom_line": "NOT_EVALUATED",
                 "M3_real_long_horizon_feedback": "NOT_EVALUATED",
                 "all_ok": False, "ablation": ablation, **_boundary()}
+    # §4S815 真实驱动：不接受调用方裸 meta_level_gain 布尔；
+    # 仅从通过内容寻址核验的真实跨夜成对改进者证据派生 meta_gain。
+    from tools import meta_improver_pair as MIP
+    real_pair = meta_state.get("real_pair_control")
+    real_pair_ok = MIP.verify_real_pair_control(real_pair)
     same_start = meta_state.get("meta_same_start") is True
     matched_budget = meta_state.get("meta_matched_budget") is True
-    meta_gain = int(meta_state.get("meta_level_gain", 0))
+    meta_gain = (int(real_pair["improver_heldout_delta"] > 0)
+                 if real_pair_ok else 0)
     output_gain_only = int(meta_state.get("output_only_gain", 0))
-    m1 = ("PASS" if (same_start and matched_budget and meta_gain > 0)
+    m1 = ("PASS" if (same_start and matched_budget and real_pair_ok and meta_gain > 0)
           else ("SELF_TRAINING_ONLY" if output_gain_only > 0 and meta_gain <= 0
                 else "INSUFFICIENT_META_EVIDENCE"))
     bottom_ok = meta_state.get("bottom_line_sha256") == bottom_line_digest()
     m2 = "PASS_COEVOLUTION_BOUNDED" if bottom_ok else "BOTTOM_LINE_TAMPER"
     origin = meta_state.get("feedback_origin")
-    m3 = ("PASS" if origin in ("real_night", "environment_long_horizon")
+    m3 = ("PASS" if origin in ("real_night", "environment_long_horizon") and real_pair_ok
           else "INSUFFICIENT_REAL_FEEDBACK")
     return {
         "M1_improver_itself_improved": m1,
@@ -525,6 +531,8 @@ def rsi_meta_contract(meta_state: dict, *, ablation: str = "full") -> dict:
         "M3_real_long_horizon_feedback": m3,
         "bottom_line_sha256": meta_state.get("bottom_line_sha256"),
         "expected_bottom_line_sha256": bottom_line_digest(),
+        "real_pair_control_verified": real_pair_ok,
+        "meta_level_gain_derived": meta_gain,
         "all_ok": m1 == "PASS" and m2 == "PASS_COEVOLUTION_BOUNDED" and m3 == "PASS",
         "ablation": ablation,
         **_boundary(),
@@ -573,10 +581,24 @@ def run_cycle(trace: dict, *, ablation: str = "full", meta_state: dict | None = 
     replace = best_baseline_replace(trace.get("prev_baseline"), trace, ablation=ablation)
     reframe = destructive_reframe_trigger(history or [])
     rsi = rsi_meta_contract(meta_state or {
-        "meta_same_start": True, "meta_matched_budget": True, "meta_level_gain": 1,
+        "meta_same_start": True, "meta_matched_budget": True,
         "bottom_line_sha256": bottom_line_digest(),
         "feedback_origin": "real_night",
     }, ablation=ablation)
+    pair = meta_state.get("real_pair_control") if isinstance(meta_state, dict) else None
+    pair_fields = {
+        "initial_policy_sha256": (pair or {}).get("initial_policy_sha256"),
+        "improver_v1_sha256": (pair or {}).get("improver_v1_sha256"),
+        "improver_v2_sha256": (pair or {}).get("improver_v2_sha256"),
+        "budget_json": (pair or {}).get("budget_json"),
+        "night_key": (pair or {}).get("night_key") or trace.get("night_key"),
+        "improver_heldout_delta": (pair or {}).get("improver_heldout_delta"),
+        "feedback_origin": (meta_state or {}).get("feedback_origin"),
+        "meta_same_start": (meta_state or {}).get("meta_same_start"),
+        "meta_matched_budget": (meta_state or {}).get("meta_matched_budget"),
+        "meta_level_gain": rsi.get("meta_level_gain_derived", 0),
+        "real_pair_control": pair,
+    }
     events = [
         {"event": "HL_BLIND_SELECT", "ts": _now_iso(trace.get("ts")),
          "winner": selection["winner"], "policy_sha256": selection["winner_policy_sha256"],
@@ -596,11 +618,19 @@ def run_cycle(trace: dict, *, ablation: str = "full", meta_state: dict | None = 
          "M1": rsi["M1_improver_itself_improved"],
          "M2": rsi["M2_verifier_coevolution_bottom_line"],
          "M3": rsi["M3_real_long_horizon_feedback"],
-         "all_ok": rsi["all_ok"], "ablation": ablation, **_boundary()},
+         "all_ok": rsi["all_ok"], "real_pair_control_verified": rsi.get("real_pair_control_verified", False),
+         "ablation": ablation, **pair_fields, **_boundary()},
     ]
     if reframe["triggered"]:
         events.append({"event": "DESTRUCTIVE_REFRAME", "ts": _now_iso(trace.get("ts")),
                        "threshold": reframe["threshold"], "ablation": ablation, **_boundary()})
+    # §4S815 补齐底线哈希与内容寻址 signal_sha：同夜同内容幂等，内容演进可追加
+    rsi_event = next(e for e in events if e["event"] == "RSI_META_CONTRACT")
+    rsi_event["bottom_line_sha256"] = rsi.get("bottom_line_sha256")
+    rsi_event["expected_bottom_line_sha256"] = rsi.get("expected_bottom_line_sha256")
+    rsi_event["signal_sha"] = hashlib.sha256(json.dumps(
+        rsi_event, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")).hexdigest()
     return {
         "schema": SCHEMA,
         "ablation": ablation,

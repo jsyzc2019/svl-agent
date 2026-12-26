@@ -410,7 +410,8 @@ def _g2_counterexample_replay() -> dict:
 
 
 def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = False,
-                           governance_path: str | None = None) -> dict:
+                           governance_path: str | None = None,
+                           heartbeat_path: str | None = None) -> dict:
     """真实判据优化改进动作：全仓体检 + 反例回放 + 加严型提案（不自动改生产判据）。"""
     prereg_sha = _sha(_prereg_payload(now_iso, night_key, CRITERION_IMPROVE))
     if dry_run:
@@ -504,8 +505,27 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
     # 夜归属日事实确定性 ts → 同一夜重复运行幂等去重，跨夜累积真实长程反馈曲线；
     # 不改窗口/配额/allowlist/ACTION_KIND，不自动改生产判据。
     from tools import heuristic_infra_evolution as H
+    from tools import meta_improver_pair as MIP
     hl_ts = f"{night_key}T00:00:00Z"
     clean = bool(replay["all_passed"] and bite_ok and not pairwise["regressions"])
+    # §4S815 真实驱动：只读回放截至上一夜的真实台账，派生同起点/匹配预算/唯一变量/
+    # held-out 能力差分/真实长程反馈五判据；不接受输出侧 clean 布尔自封。
+    hb_path = heartbeat_path or os.path.join(ROOT, LEDGER_REL)
+    real_pair = MIP.run_real_pair_control(
+        hb_path, gov_path, initial_policy_sha256=H.POLICY_SHAS["strict_hl"])
+    pair_fields = {
+        "initial_policy_sha256": real_pair["initial_policy_sha256"],
+        "improver_v1_sha256": real_pair["improver_v1_sha256"],
+        "improver_v2_sha256": real_pair["improver_v2_sha256"],
+        "budget_json": real_pair["budget_json"],
+        "night_key": night_key,
+        "improver_heldout_delta": real_pair["improver_heldout_delta"],
+        "feedback_origin": "real_night",
+        "meta_same_start": True,
+        "meta_matched_budget": True,
+        "meta_level_gain": real_pair["meta_level_gain"],
+        "real_pair_control": real_pair,
+    }
     hl_trace = {
         "counterexample_count": replay["n"],
         "anti_cheat_ok": True,
@@ -525,16 +545,14 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "regression_count": len(pairwise["regressions"]),
         "measured_delta": int(clean),
         "prev_baseline": {"night_key": night_key},
+        "night_key": night_key,
         "ts": hl_ts,
     }
     hl = H.run_cycle(
         hl_trace,
         meta_state={
-            "meta_same_start": True,
-            "meta_matched_budget": True,
-            "meta_level_gain": int(clean),
+            **pair_fields,
             "bottom_line_sha256": H.bottom_line_digest(),
-            "feedback_origin": "real_night",
         },
         history=snaps,
     )
@@ -542,6 +560,7 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
     return {
         "status": "SUCCESS",
         "prereg_sha256": prereg_sha,
+        **pair_fields,
         "contract_scan": scan,
         "g2_replay": replay,
         "self_bite": self_bite,
@@ -557,7 +576,11 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "handoff_lineage_sha256": hl["handoff"]["handoff_lineage_sha256"],
             "baseline_replace": hl["baseline_replace"]["result"],
             "destructive_reframe": hl["destructive_reframe"]["proposal"],
-            "rsi_meta": {k: v for k, v in hl["rsi_meta"].items() if k.startswith("M")},
+            "rsi_meta": {k: v for k, v in hl["rsi_meta"].items()
+                         if k.startswith("M") or k in ("real_pair_control_verified",
+                                                       "meta_level_gain_derived")},
+            "real_pair_control_verified": hl["rsi_meta"]["real_pair_control_verified"],
+            "improver_heldout_delta": real_pair["improver_heldout_delta"],
             "events_appended": len(hl["governance_events"]),
         },
         "governance_events": events,
@@ -609,14 +632,19 @@ def run_beat_evolution(now=None, *, dry_run: bool = False, force: bool = False,
                          governance_path=gov_path)
     elif kind == CRITERION_IMPROVE:
         ev = criterion_improve_once(slot["utc_iso"], slot["night_key"], dry_run=dry_run,
-                                    governance_path=gov_path)
+                                    governance_path=gov_path, heartbeat_path=ledger_path)
     else:  # pragma: no cover - ACTION_KIND 受控枚举保护
         raise ValueError("unknown action_kind: " + str(kind))
     ok = ev.get("status") == "SUCCESS" or (dry_run and ev.get("status") == "DRY_RUN")
+    pair_top = {k: ev[k] for k in (
+        "initial_policy_sha256", "improver_v1_sha256", "improver_v2_sha256",
+        "budget_json", "improver_heldout_delta", "feedback_origin",
+        "meta_same_start", "meta_matched_budget", "meta_level_gain",
+        "real_pair_control") if k in ev}
     rec = {**base, "status": ev.get("status"), "action_kind": kind,
            "quota_consumed": bool(base["trigger_source"] == "SCHEDULED" and ok
                                   and not dry_run and ev.get("status") == "SUCCESS"),
-           "slot": slot, "selection": sel, "evidence": ev}
+           "slot": slot, "selection": sel, **pair_top, "evidence": ev}
     if not dry_run and ev.get("status") in ("SUCCESS", "FAILED"):
         G.append_events(ev.get("governance_events", []), gov_path)
         _append_record(rec, ledger_path)

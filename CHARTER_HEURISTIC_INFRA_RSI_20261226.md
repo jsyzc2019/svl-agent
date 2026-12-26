@@ -62,3 +62,7 @@
 4. 接线后真实心跳动作幂等、六字段守恒、治理台账 `ablation_conclusion_leak=[]`；
 5. 全量 pytest + manifest verify + 双闸门推送 + 推后独立回源全绿；
 6. 账本 append-only §4S813，WORK_ITEMS / PUSH_POLICY 同步。
+
+## §4S815 增补：M1 真实驱动收口
+
+上文「需逐项裁定」中的「对 `meta_level_gain` 做同起点匹配预算的真实消融」已按用户「按①②③④把 meta_level_gain 改成真实驱动」裁定落地：`tools/meta_improver_pair.py` 只读回放真实跨夜台账派生 P1–P5 与 `improver_heldout_delta`，`rsi_meta_contract` 取消裸布尔自封，心跳记录 11 项配对字段，真实台账首次出现 HL 事件流与 `RSI_META_CONTRACT`。M2 底线哈希不可自改、M3 仅真实长程反馈不变；终裁权在用户。详见 `META_LEVEL_GAIN_REAL_DRIVE_20261226.md`。

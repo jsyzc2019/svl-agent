@@ -4156,3 +4156,39 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **综合立项**：按用户「两项在完成以下任务后，一并综合立项」，将 §4S811（212 条历史提案只读回放治理 + 治理闭环到 `finalize`）、§4S812（Safari 候选遮蔽四缺陷修复 + `SYNC_CLOSEOUT` 接线）与本轮 §4S813 合并为 `CHARTER_HEURISTIC_INFRA_RSI_20261226.md`，同步 `WORK_ITEMS.md` 综合立项节与 `AGENT_CONVENTIONS.md` §9j「消融→接线→上线」三段式纪律；212 条采纳/淘汰、E1 阈值 X/Y、workflow scope、真实跨夜 meta-level gain 隔离消融均**未裁定**，终裁权在用户。
 
 **诚实边界**：冻结五件套零漂移（b030e858 / fe56291b / 5f7a2584 / 0f3ccb13 / b7a34ffd）、判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；`kernel.py` 一字未改，内核不联网不 spawn；不编译门禁、不注册 `_LAZY`、不进 verdict、不 consumed、不自封 L3/L5。消融是确定性机制判别力实证，非真实任务能力增益；dev/held-out 同源构造，跨分布泛化未验证；M1 `meta_level_gain` 接线中当前由 clean 布尔驱动，未做真实跨夜同起点匹配预算消融，如实标 `structured_mechanism_ready, real_meta_gain_unverified`，不宣称真 RSI 已成立。
+
+> **§4S813 B48 推送结果补记（append-only，不回改历史行）**：commit `5bf7fbdf26d3`（parent `895c9b32e674`，禁 force、父提交连续），82 文件，按 §1/§2/§9i 攒批到期自主推送（B47 后累积 §4S812+§4S813 共 2 批）。推前双闸门 `LIVE_SELFCHECK_GREEN`（violations=0；按 §4S661b 计时外预热消除 `boundary_attestation` 冷态 10.00s 超时，未放宽硬超时）+ `SYNC_PLAN_SAFE`（push=82/ledgers_in_push=0/would_lose=0/remote_missing=0），受限 token SHA12 `b37508a257f5` 仅内存、未打印未入仓；推后独立回源 `BLOB_MATCH 6270/6270 MISMATCH 0 MISSING 0`、远端冻结四文件 SHA `dff89a34/90ac48d6/b94e6666/2463df8e` 与本地全等、冻结五件套零漂移、三值六字段守恒、`QUICK GREEN`。全量 pytest 13033 passed + 2 skipped + 0 failed，`finalize` `FINALIZE_ALL_OK`。本补记行与 manifest 重建为推送后本地增量，留待下批，不即时重推。终裁权在用户。
+
+<!-- §4S814 -->
+## §4S814 `meta_level_gain` 严格真证明消融：M1_NOT_PROVEN（不能真证明）
+
+用户要求原文：「把 meta_level_gain 的消融也跑一遍，看能不能真证明」（2026-12-26 23:40 GMT+8）。
+
+分析前锁：`audit_meta_level_gain_ablation_20261226/prereg.json`（`captured_at_utc=2026-12-26T15:41:05Z`，25 锚点逐字唯一命中 `28d054b0`，`verify_audit all_ok=true`）。锁死严格判据 P1 同起点 / P2 匹配预算 / P3 唯一变量 / P4 改进者能力差分 / P5 真实长程反馈（零容差、事后不可调）：`M1_PROVEN` 当且仅当真实台账审计满足 P1∧P2∧P3∧P4∧P5 且受控改进者对照满足 P3∧P4，否则 `M1_NOT_PROVEN`。
+
+**结论：`M1_NOT_PROVEN` —— 不能真证明。** 三探针（`audit_meta_level_gain_ablation_20261226/runner.py` → `ablation_result.json`）：① 消融 A 唯一变量 `meta_level_gain` 1→0，M1 由 `PASS` 翻 `SELF_TRAINING_ONLY`、`all_ok` 同步翻转（`degrades`），证明当前 M1 判据仅由 `tools/heartbeat_evolution.py` 的 `int(clean)` 自封布尔驱动，与改进者能力差分无关；② 消融 B 只读全量心跳 19 行 + 治理 235 行（同步后 236 行），P1–P5 **全 false**，真实 `RSI_META_CONTRACT` 事件 **0** 条、真实 HL 事件 **0** 条、心跳含 `heuristic_infra` **0** 行——§4S813 接线代码已入仓但真实夜班尚未跑到该分支，§4S813 的 5 条 HL 事件只存在于隔离台账 MANUAL 强制回放，不能冒充真实跨夜证据；③ 消融 C 同起点 `permissive`、同 4 候选、同 dev 13 / held-out 9 预算，full 改进者相对 `no_blind_select+no_handoff_gate` 的 held-out 差分 **+6**（`degrades`），但 dev/held-out 为同源构造冻结反例库，证据层级 `STRUCTURAL_DISCRIMINATION_ONLY`，P5=false，不得据此宣称真 RSI 成立。六字段违例 0。
+
+**判据自咬一处**：新审计目录顶层 `result.json` 被内核 `regression_vs_gap_probe()` 的 `audit_*/result.json` 扫描器计入，造成 `decision_digest` 41/43→42/44 非证据性漂移；按 §4S813 先例改名为 `ablation_result.json` 对齐协议，不变项回到 41/43，前锁 prereg 不回改、证据内容与判据零变化，并在证据中记录命名差异说明。另 `missing_for_real_proof` P5 重复列出一处修为去重，不放宽判据。
+
+**计数维护配套**：`E.build_plan`/`E.sync` 精确同步 RDB-25 与 E1 rebaseline26（`SYNC_AND_E1_PASS`、`GOVERNANCE_CLOSEOUT_PASS`），`audit_all_exact` 160→161（RDB-25）、`tier1_managed_dirs` 14→15、tier2 保持 146、`CURRENT_PLAN` 指针轮换；守卫 `tests/test_meta_level_gain_ablation_20261226.py` 9/9，报告 `META_LEVEL_GAIN_ABLATION_20261226.md`，`PUSH_POLICY.md` 记 B49 待推（按 §1/§2/§9i 攒批，未到期不即时重推）。
+
+**最小补证路径（需用户裁定，未自动接线）**：① 真实心跳夜触发 `criterion_improve_once` HL 分支并落非 0 的 `RSI_META_CONTRACT` 事件；② 真实台账记录可独立核验的配对字段（起点 SHA、v1/v2 改进者 SHA、预算 JSON、夜归属、`improver_heldout_delta`、`feedback_origin`）；③ 经裁定后把 `meta_level_gain` 改由真实成对 `improver_heldout_delta > 0` 驱动，而非 `clean` 布尔；④ 维持 M2 底线哈希不可自改、M3 仅接受真实长程反馈。
+
+**诚实边界**：冻结五件套零漂移（b030e858 / fe56291b / 5f7a2584 / 0f3ccb13 / b7a34ffd）、判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；`kernel.py` 一字未改，不联网不 spawn；探针只读真实台账、不写生产台账、不编译门禁、不注册 `_LAZY`、不进 verdict、不 consumed、不自封 L3/L5。终裁权在用户。
+
+<!-- §4S815 -->
+## §4S815 `meta_level_gain` 改成真实驱动：①②③④ 落地，消除自封布尔
+
+用户要求原文：「按①②③④把 meta_level_gain 改成真实驱动」（2026-12-26 23:55 GMT+8），①②③④ 为 §4S814 报告「四、最小补证路径」。
+
+分析前锁：`audit_meta_level_gain_real_drive_20261227/prereg.json`（一手基线 `first_hand_baseline.json` SHA-256 `403943f379e9…`，24 锚点逐字节唯一命中 `aacaaad7`，`probe_file_exists_at_lock=false`）；锁死 P1–P5 零容差、真实 held-out 严格时间因果、v1/v2 规则文本与内容寻址 SHA、dev/held-out 机械切分、决策规则与不变量。
+
+**机制改造**：新增 `tools/meta_improver_pair.py`（只读真实台账回放，派生 `initial_policy_sha256`、`improver_v1_sha256=094bbe42…`、`improver_v2_sha256=d1478b9b…`、`budget_json`、`improver_heldout_delta`、`control_digest` 与 P1–P5 五判据）；`tools/heuristic_infra_evolution.py::rsi_meta_contract` 完全忽略调用方裸 `meta_level_gain` 布尔，仅从通过 `verify_real_pair_control` 的真实配对证据派生 `meta_level_gain_derived`，M1 须证据门通过、M3 须 P5 成立；`tools/heartbeat_evolution.py::criterion_improve_once` 以 `real_pair["meta_level_gain"]` 替换 `int(clean)`，心跳记录顶层与 `RSI_META_CONTRACT` 事件同步落 11 项可独立核验配对字段；`tools/evolution_cycle.py::heuristic_infra_posture` 扩展为对最新 `RSI_META_CONTRACT` 事件逐条核验真实驱动一致性，历史事件维持 append-only 不回改。
+
+**真实夜班实证**：真实心跳两次执行并落账，真实 HL 事件由 0 → **7**、`RSI_META_CONTRACT` 由 0 → **2**、含 `heuristic_infra` 的心跳记录由 0 → **2**。第一次真实回放 `improver_heldout_delta=0`，M1 如实为 `INSUFFICIENT_META_EVIDENCE`、M3 为 `INSUFFICIENT_REAL_FEEDBACK`（证明不自封）；第一次落账的真实跨夜反馈进入历史快照后，第二次真实回放 `improver_heldout_delta=+1`（v1=1、v2=2，held-out 1 对 2 个有效判分字段），P1–P5 全真、M1=`PASS`、M2=`PASS_COEVOLUTION_BOUNDED`、M3=`PASS`。裸 `meta_level_gain=1` 与篡改 `control_digest`/`v2_sha`/`delta`/`synthetic_case_bank_used` 均被证据门拒绝。证据 `audit_meta_level_gain_real_drive_20261227/real_drive_result.json`、报告 `META_LEVEL_GAIN_REAL_DRIVE_20261226.md`。
+
+**判据自咬与锚点分级退役**：`heuristic_infra_posture` 初版漏检 `bottom_line_sha256` 落账字段致误报 `M2_BOTTOM_LINE`，补齐底线哈希与内容寻址 `signal_sha`（同夜同内容幂等、内容演进可追加）后真实再跑一次心跳追加完整事件，姿态核验收敛为 `all_ok=true`。涉改旧行按分级退役：本轮 `anchor_scope.json` 退役 RD-02/03/04/05，上轮 `anchor_scope.json` 退役 MLG-05/06/13；已锁 `prereg.json` 与 `anchors.json` 一字未回改，§4S814 `M1_NOT_PROVEN` 历史证据字节不变，两目录 `verify_audit` 均 `all_ok=true`。
+
+**计数维护配套**：`E.build_plan`/`E.sync` 精确同步 RDB-26 与 E1 rebaseline27（`audit_all_exact` 161→162，其余三项不变，`decision_digest` 保持 41/43），`CURRENT_PLAN` 轮换；守卫 `tests/test_meta_level_gain_real_drive_20261227.py`（11 例）；`PUSH_POLICY.md` 记 B50 待推。
+
+**诚实边界**：M1=PASS 仅表示真实台账中五判据成立，held-out 仅 1 对、统计效力弱，不构成强统计证明；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5；冻结五件套、三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；内核不联网不 spawn；终裁权在用户。

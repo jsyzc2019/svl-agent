@@ -45,3 +45,7 @@
 - reflex 缓存短路已在 `hl_policy_contract` 与 `four_layer_eval` 保留冻结反例回放作为独立底线，但真实心跳当前尚未启用缓存命中路径（仅机制就位并经消融验证）。
 - M1 `meta_level_gain` 在真实心跳接线中当前由 `clean` 布尔驱动（同起点/匹配预算字段为真），**尚未做真实跨夜 meta-level 同起点匹配预算消融**，不得据此宣称真 RSI 已成立；如实标注为 `structured_mechanism_ready, real_meta_gain_unverified`。
 - 终裁权在用户。
+
+## §4S815 更新（append-only，不回改上文历史锚点行）
+
+按用户「按①②③④把 meta_level_gain 改成真实驱动」裁定，上文的 `structured_mechanism_ready, real_meta_gain_unverified` 状态已由 `tools/meta_improver_pair.py` 与 `rsi_meta_contract` 真实证据门升级：真实心跳夜班首次落账 7 条 HL 事件与 11 项可独立核验配对字段，`improver_heldout_delta=+1` 时 P1–P5 全真、M1/M2/M3 PASS；第一次真实回放 delta=0 时如实判 `INSUFFICIENT_META_EVIDENCE`，证明自封布尔已消除。held-out 仅 1 对、统计效力弱，不编译门禁、不进 verdict、不自封 L3/L5，终裁权仍在用户。详见 `META_LEVEL_GAIN_REAL_DRIVE_20261226.md`。
