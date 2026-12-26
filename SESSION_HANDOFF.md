@@ -4113,3 +4113,46 @@ BIA 去重：全仓 454 探针 + Grep 14 类正则（前缀树/prefix_tree/tree_
 台账增长配套（机械单调同步，未放宽任何断言）：`audit_all_exact` 157→158（RDB-22 / E1 rebaseline23）、`tier1_managed_dirs` 11→12、tier2 保持 146、`attested_count` 514→515、`CURRENT_PLAN` 指针由 §4S810 计划轮换到 §4S811 计划（断点续跑态指向本轮，dry-run 实跑 `DRY_RUN_RESUME_VERIFIED`）。
 
 冻结五件套零漂移（kernel b030e858 / constitution fe56291b / authoritative_state 5f7a2584 / result 0f3ccb13 / handoff 前 2400 行 b7a34ffd），判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；不编译门禁、不注册 `_LAZY`、不自封 L3/L5、不推送（待推 2 批、上限 3，`PUSH_NOT_DUE`，攒批不推；日常用受限 token）。212 条采纳/淘汰**未裁定**，归档仅记已实现事实，终裁权在用户。
+
+<!-- §4S812 -->
+## §4S812 Safari 一手检索 + 候选遮蔽缺陷修复
+
+用户授权原文：「去Safari吧」（2026-12-26 21:44 GMT+8）。
+
+一手审计：`audit_safari_signal_masking_fix_20261226/`（prereg 前锁 `b30aa3d3`，anchors 60/60 逐字节唯一命中、零 miss 零豁免，`verify-audit all_ok=true`）；报告 `SAFARI_SIGNAL_MASKING_20261226.md`；守卫测试 `tests/test_safari_signal_masking_20261226.py` 9/9。
+
+Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:00–06:00）：allowlist 硬检查 `EGRESS.FETCH_OK`（host `export.arxiv.org`），HTTP 200 / 8551 字节 / 原始字节 SHA256 `0a23d3ac2e85c2c63e660183be5914640d940f8945b662fb0f1d3881f0859189`、分析前锁 SHA256 `dd4a2b8d9c0883414f20bdb12d4778c1ca7a2f699ef737580fb54d4fc6d42ebb`；三条一手锚点逐字 2/2 全绿：`2612.41455` WorldShop（训练无关场景编辑）、`2612.41454` WAM Beats VLA on Most Tasks in a Controlled Comparison、`2612.41447` Strongly Language-Centric Causal World Models（另按 id 单独取证其一手 Atom SHA `c7df1299ddb2e006...` / `7676b44d06a81b11...`）。
+
+实跑当场暴露**四个真实缺陷**，全部改实现修掉（不放宽判据、不改去重语义、不动 allowlist/配额/窗口）：
+
+- **D1 候选遮蔽（signal masking）**：`tools/heartbeat_evolution.py::safari_once` 原先只取首条逐字通过条目并只对它判重 → 首条 `2612.41455` 已在 §4S809 留痕 → 整轮判 `SAFARI_DUPLICATE`，列表内真正的新候选 `2612.41454`/`2612.41447` 既未入候选库也无留痕。改为收集全部逐字通过条目逐条判重、`picked` 取首个未被去重命中者、全列表判重结果逐条留痕（`candidate_signals`）；全部重复时如实报 `all_candidates_duplicate=True` + `picked_entry=None`，不硬造新候选。
+- **D2 幂等缺口（与 §4S811 HISTORICAL_REPLAY 同构）**：事件 `ts` 原用墙钟，而 `append_events` 去重键含 ts → 同一候选跨运行重复落账。`dedup_safari` 新增 `fact_ts` 参数，ts 取候选自身 published（事实确定性），墙钟另存 `observed_at`；不传 fact_ts 时退回墙钟（向后兼容）。
+- **D3 无界增长**：`signal_sha` 原含整份 Atom 的 `source_sha256` → arXiv 每夜有新论文 → 字节变 → sig 变 → 同 arxiv_id 每夜产生新事件 → 台账无界增长（实测第二跑 231→233）。改为候选级（arxiv_id+url），批次字节另存 `batch_signal_sha` 作取料证据。
+- **D4 锚点假阳性（取料判据过松）**：原判定用「子串是否出现在整份 raw 里」，短 id（如 `other`）极易假阳性——实测 fixture `<id>other</id>` 非 arXiv URL 却因子串命中被判为逐字锚点。**收紧**（非放宽）：id 须为完整 arXiv abs URL 形态且原文逐字出现在 `<id>` 标签内、title 须逐字出现在 `<title>` 标签内；真实场景三条锚点修复后仍全绿。
+
+验收：修复后两条新候选成功入候选库（`SAFARI_SIGNAL`）；台账 233 行、六字段逐行守恒、违例 0 行、`auto_accepted=True` 行数 0；稳态幂等实测跑次 228→231→233→233→233（首次登记 +2、一次性 SIGNAL→DUPLICATE 转换 +2、此后完全稳定）；真实场景修复后再跑 `all_candidates_duplicate=true`/`picked_entry=null`（三条均已入库 → 如实报整轮重复，语义正确而非缺陷）。既有测试零回归：`test_heartbeat_evolution_push_20261226` + `test_evolution_governance_20261226` + 本轮 9 例 = 32 passed；台账增长配套走既定 `plan`→`sync`（RDB-23 / E1 rebaseline24，`audit_all_exact` 158→159、`tier1_managed_dirs` 12→13、tier2 保持 146），`sync` 返回 `SYNC_AND_E1_PASS` 且治理收口随接线自动落账（`SYNC_CLOSEOUT` +1，§4S811 接线在真实链路生效）。
+
+治理台账为运行态 append-only（未被任何 prereg 字节锁、不在 manifest/推送面），修复前的墙钟 ts 行按既有先例用备份恢复基线至 228 行，§4S809 历史留痕逐字保留。
+
+冻结五件套与判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false`、六字段零漂移；本轮联网仅在能力层 allowlist 内只读 GET（内核未联网、`life_kernel/kernel.py` 未改一字）；不编译门禁、不注册 `_LAZY`、不自封 L3/L5、`auto_compiled=false`、不进 verdict、不 consumed；三条新候选仅入库为 SIGNAL（`borrow_stage=SIGNAL`），**是否立项/机制代码化由主会话按 §9c 裁定**，未自动写回生产判据/KB。不推送（待推批次按 PUSH_POLICY 攒批，见推送账期）。终裁权在用户。
+
+<!-- §4S813 -->
+## §4S813 两篇文章深度借鉴落地：HL + Agentic Infra + 真 RSI 消融、接线与综合立项
+
+用户授权原文：「两项在完成以下任务后，一并综合立项。请深度研究并借鉴落地两篇文章的思想和方法，要不折不扣和本Agent消融、接线和上线」（2026-12-26 22:44 GMT+8）。
+
+一手审计：`audit_heuristic_infra_rsi_20261226/`（prereg 前锁 `a1572026`，61 锚点逐字节唯一命中、零 miss 零豁免，`verify-audit all_ok=true`）；报告 `HEURISTIC_INFRA_RSI_BORROWING_20261226.md`；综合立项 `CHARTER_HEURISTIC_INFRA_RSI_20261226.md`；守卫测试 `tests/test_heuristic_infra_evolution_20261226.py` 20/20。取证诚实边界：两篇用户给定 URL 的正文经 WebFetch 提取落盘（原始 HTML 直连第一篇 2.8MB 超时、知乎返回 650B 反爬拦截页，均如实标注，不冒充原始 HTML 字节）；publisher 自报数字（16/16、52/58、66.0%、75% 等）只作方法动机、不吸收为本仓能力证据。
+
+**思想抽取与不折扣映射**：文章 A《Beating Neural Nets with Code》→ `hl_policy_contract`（`action=policy(obs,step)` 公开观测白名单 + AST 自审 + 0 token / 0 NN 调用）、`hl_blind_select`（极简标量 dev 13 例盲选，选择后释放 held-out 9 例复核，SHA-256 绑定策略源码）、`reflex_cache_get/put`（source_digest + contract_version 失效键，命中仍跑冻结反例）、SHA-256 谱系；文章 B《做训练其实是做数据，做数据其实是做 Infra》→ `preflight_before_action`（评判前移）、`four_layer_eval`（L1 题 / L2 评测器 / L3 跨版本可比 / **L4 轨迹质量层**，直接编译 §4S811/§4S812 真实踩过的墙钟幂等漂移、候选遮蔽、无界增长、脏上下文、LLM 判断替代确定性验证五类缺陷）、`handoff_bundle`（冻结最佳策略 SHA + 极简标量 + 预算，清空脏上下文）、`best_baseline_replace`（反例全过 ∧ 零退化 ∧ 实测改善三合取）、`destructive_reframe_trigger`（连续 3 轮停滞 → 提案）、`rsi_meta_contract`（M1 改进者本身被改进 / M2 独立底线哈希不可自改 / M3 真实长程反馈）。聚优元原则 `HL-META-INVARIANT`：纯代码策略可演化 + 独立验证底线不可自改，二者必须同时成立。
+
+**接线**：`tools/heartbeat_evolution.py::run_beat_evolution` 动作执行前加只读确定性评判前移（拒则 `FAILED/PREFLIGHT_REJECT`，不写盘不占配额），窗口/配额/allowlist/ACTION_KIND 零改动；`criterion_improve_once` 在既有治理事件后追加 `HL_BLIND_SELECT` / `FOUR_LAYER_EVAL` / `HL_HANDOFF` / `BEST_BASELINE_GATE` / `RSI_META_CONTRACT` 五类事件，`ts` 取夜归属日事实时间戳 `"{night_key}T00:00:00Z"` 经 `G.append_events` 单一 append-only 入口落 `life_kernel/data/evolution_governance_log.jsonl`（被 `LEDGER_RE` 排除，不进 manifest/推送）；`tools/evolution_cycle.py::accept` 接只读 `heuristic_infra_posture()` 核验六字段守恒与 `ablation_conclusion_leak=[]`，无事件如实标 `NOT_YET_OBSERVED` 不冒充生效。
+
+**真跑消融实证**（`audit_heuristic_infra_rsi_20261226/ablation_runner.py` → `ablation_result.json`，临时副本、唯一变量、不写真实台账）：结论 `DEGRADES`；6/6 机制消融（`no_blind_select` / `no_reflex_cache` / `no_trajectory_layer` / `no_handoff_gate` / `no_rsi_meta` / `llm_judge_mode`）全 `degrades`；4/4 接线消融（真实缺陷样本上有 L4 vs 无 L4）全 `degrades`；真实心跳 `criterion_improve_once` 接线后产出 5 条 HL 事件，二次运行 `rerun_appended=0`，六字段违例 0。
+
+**判据自咬五处（全为改实现/改锚点/改探针，零放宽）**：① 首轮 5 条锚点非唯一或未逐字命中→改锚点；② dev 缺「缓存命中但底层失效」样本致 `reflex_only` 凭 SHA 字典序侥幸胜出→增 c13/h09 两条假阳性反例；③ `no_rsi_meta` 用 `all_ok` 布尔混淆「明确拒绝」与「未评估」→改探针 `bottom_line_tamper_named`；④ 消融结论键 `verdict` 与治理六字段 `verdict` 字典展开冲突→改名 `ablation_verdict`；⑤ 字面串 `"environ"` 误伤样本值 `"environment_long_horizon"`→改 AST 级精确能力检查（负面断言覆盖律）。
+
+**计数维护配套**（机械单调同步，未放宽任何断言）：`audit_all_exact` 159→160（RDB-24，新增 Tier-1 审计目录）、`tier1_managed_dirs` 13→14、tier2 保持 146、`attested_count` 515→516、`CURRENT_PLAN` 指针轮换。
+
+**综合立项**：按用户「两项在完成以下任务后，一并综合立项」，将 §4S811（212 条历史提案只读回放治理 + 治理闭环到 `finalize`）、§4S812（Safari 候选遮蔽四缺陷修复 + `SYNC_CLOSEOUT` 接线）与本轮 §4S813 合并为 `CHARTER_HEURISTIC_INFRA_RSI_20261226.md`，同步 `WORK_ITEMS.md` 综合立项节与 `AGENT_CONVENTIONS.md` §9j「消融→接线→上线」三段式纪律；212 条采纳/淘汰、E1 阈值 X/Y、workflow scope、真实跨夜 meta-level gain 隔离消融均**未裁定**，终裁权在用户。
+
+**诚实边界**：冻结五件套零漂移（b030e858 / fe56291b / 5f7a2584 / 0f3ccb13 / b7a34ffd）、判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；`kernel.py` 一字未改，内核不联网不 spawn；不编译门禁、不注册 `_LAZY`、不进 verdict、不 consumed、不自封 L3/L5。消融是确定性机制判别力实证，非真实任务能力增益；dev/held-out 同源构造，跨分布泛化未验证；M1 `meta_level_gain` 接线中当前由 clean 布尔驱动，未做真实跨夜同起点匹配预算消融，如实标 `structured_mechanism_ready, real_meta_gain_unverified`，不宣称真 RSI 已成立。

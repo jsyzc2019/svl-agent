@@ -15,7 +15,7 @@ import evolution_cycle as E  # noqa: E402
 AUD = ROOT / "audit_self_evolution_cycle_20261225"
 LOCKED_PLAN = AUD / "sync_plan_example.json"
 # §4S809 后现场为 156（RDB-20 / E1-21），续跑复核指向最新锁定计划（§4S804 计划原位不动）
-CURRENT_PLAN = ROOT / "audit_governance_replay_finalize_20261226" / "sync_plan.json"
+CURRENT_PLAN = ROOT / "audit_heuristic_infra_rsi_20261226" / "sync_plan.json"
 
 
 def _locked_plan():
@@ -40,7 +40,9 @@ def test_02_frozen_five_and_invariants_live():
     inv = E.live_invariants()
     # §4S808 新增 1 个审计目录（判读口径错配修复）→ total 154→155，其余不变（RDB-19）
     # §4S811 新增 1 个审计目录（治理回放/finalize 收口）→ total 157→158，其余不变（RDB-22）
-    assert inv["audit_all_exact"] == [158, 34, 31, 30]
+    # §4S812 新增 1 个审计目录（Safari 候选遮蔽修复）→ total 158→159，其余不变（RDB-23）
+    # §4S813 新增 1 个审计目录（HL + Infra + 真 RSI 消融接线）→ total 159→160，其余不变（RDB-24）
+    assert inv["audit_all_exact"] == [160, 34, 31, 30]
     assert inv["gap_schema_exact"] == {
         "total_question_marks": 12, "NO_TOPLEVEL_VERDICT": 12,
         "misread_count": 0, "misread_rate": 0.0}

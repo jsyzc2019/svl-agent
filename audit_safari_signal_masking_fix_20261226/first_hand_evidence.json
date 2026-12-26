@@ -1,0 +1,214 @@
+{
+  "schema": "first_hand_evidence_safari_signal_masking_v1",
+  "captured_at": "2026-12-26T13:45:10Z",
+  "probe_type": "read_only_structural_probe",
+  "trigger": "§4S811 用户指令「去Safari吧」→ 真实 Safari 实跑暴露候选遮蔽缺陷",
+  "safari_run": {
+    "ts": "2026-12-26T13:44:04Z",
+    "night_key": "2026-12-26",
+    "trigger_source": "MANUAL",
+    "status": "SUCCESS",
+    "quota_consumed": false,
+    "url": "https://export.arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:cs.SE&start=0&max_results=3&sortBy=submittedDate&sortOrder=descending",
+    "http_status": 200,
+    "source_bytes": 8551,
+    "source_sha256": "0a23d3ac2e85c2c63e660183be5914640d940f8945b662fb0f1d3881f0859189",
+    "prereg_sha256": "dd4a2b8d9c0883414f20bdb12d4778c1ca7a2f699ef737580fb54d4fc6d42ebb",
+    "verbatim_anchors_ok": true,
+    "query": "cat:cs.AI OR cat:cs.SE"
+  },
+  "three_one_hand_anchors": [
+    {
+      "id": "http://arxiv.org/abs/2612.41455v1",
+      "title": "WorldShop: Training-Free Scene Editing for Interactive World Models",
+      "published": "2026-12-24T18:59:54Z",
+      "verbatim_hits": 2,
+      "verbatim_expected": 2,
+      "verbatim_verified": true
+    },
+    {
+      "id": "http://arxiv.org/abs/2612.41454v1",
+      "title": "WAM Beats VLA on Most Tasks in a Controlled Comparison",
+      "published": "2026-12-24T18:59:52Z",
+      "verbatim_hits": 2,
+      "verbatim_expected": 2,
+      "verbatim_verified": true
+    },
+    {
+      "id": "http://arxiv.org/abs/2612.41447v1",
+      "title": "Strongly Language-Centric Causal World Models",
+      "published": "2026-12-24T18:59:21Z",
+      "verbatim_hits": 2,
+      "verbatim_expected": 2,
+      "verbatim_verified": true
+    }
+  ],
+  "picked_entry": {
+    "id": "http://arxiv.org/abs/2612.41455v1",
+    "title": "WorldShop: Training-Free Scene Editing for Interactive World Models",
+    "published": "2026-12-24T18:59:54Z",
+    "summary_excerpt": "Autoregressive world models turn a single reference image into an explorable environment, generating unseen content chunk by chunk as the user navigates. However, while these models allow users to control how a world is explored, revising content that has already been generated r"
+  },
+  "candidate_governance_event": {
+    "event": "SAFARI_DUPLICATE",
+    "arxiv_id": "2612.41455",
+    "signal_sha": "92a2f2aca2a62c4e",
+    "ts": "2026-12-26T13:44:04Z",
+    "first_seen": "2026-12-26T15:30:00Z",
+    "borrow_stage": "SIGNAL",
+    "verdict": "GAP_INCONCLUSIVE",
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "defect": {
+    "defect_id": "D1_SAFARI_PICK_ONLY_FIRST",
+    "defect_class": "候选遮蔽（signal masking）",
+    "severity": "真实缺陷：同一 Atom 列表内后续真正的新候选被整体遮蔽",
+    "evidence_fact": "本轮 Atom 列表 3 条逐字验证全绿，但 picked_entry 只取首条 2612.41455（§4S809 已留痕），去重判重只对 picked 做 → 整轮判 SAFARI_DUPLICATE；列表内真正的新候选 2612.41454 / 2612.41447 未进入候选库、未留痕",
+    "root_cause_lines": "tools/heartbeat_evolution.py:228 picked=None；241-243 只取首条逐字通过条目；255-257 只对 picked 调 G.dedup_safari",
+    "why_not_a_data_problem": "三条锚点 verbatim_hits 均为 2/2、verbatim_verified 均为 true，取料与逐字回验环节无缺陷；缺陷在「选哪一条 + 只判一条」",
+    "not_fixed_yet": false,
+    "fix_direction": "改为遍历全部逐字通过条目逐条判重，取首个未被去重命中的条目为 picked；并把全列表判重结果逐条留痕（新增候选 + 已留痕重复各一条事实），不改去重判据本身、不放宽 verbatim 锚点要求、不改 allowlist、不改配额",
+    "anchor_overlap_check": "本轮锚点覆盖 tools/heartbeat_evolution.py 第 3-112 行；缺陷代码在第 225-257 行 → 零重叠",
+    "fix_status": "FIXED_AND_VERIFIED",
+    "fix_implementation": [
+      "tools/heartbeat_evolution.py::safari_once —— 改为收集全部逐字通过条目 verified[]，逐条调 G.dedup_safari，picked 取首个未被去重命中者；全列表判重结果逐条留痕（candidate_signals）；全部重复时如实报 all_candidates_duplicate=True + picked_entry=None，不硬造新候选",
+      "tools/evolution_governance.py::dedup_safari —— 新增 fact_ts 参数：事件 ts 取候选自身published（事实确定性），墙钟另存 observed_at；signal_sha 改为候选级（arxiv_id+url）不含批次字节 source_sha256，批次字节另存 batch_signal_sha"
+    ],
+    "secondary_defects_found_and_fixed": [
+      {
+        "defect_id": "D2_SAFARI_TS_WALLCLOCK",
+        "defect_class": "幂等缺口（与 §4S811 HISTORICAL_REPLAY 同构）",
+        "evidence_fact": "首版修复把 ts 设为墙钟 → append_events 去重键含 ts → 同一候选跨运行重复落账",
+        "fix": "ts 改取候选 published 事实时间戳；墙钟另存 observed_at"
+      },
+      {
+        "defect_id": "D3_SAFARI_SIG_BATCH_DEPENDENT",
+        "defect_class": "无界增长",
+        "evidence_fact": "signal_sha 含整份 Atom 的 source_sha256 → arXiv 每夜有新论文 → 字节变 → sig 变 → 同 arxiv_id 每夜产生新事件 → 台账无界增长（实测第二跑 231→233）",
+        "fix": "signal_sha 改为候选级（arxiv_id+url）；批次字节另存 batch_signal_sha 作取料证据"
+      },
+      {
+        "defect_id": "D4_SAFARI_ANCHOR_SUBSTRING_FALSE_POSITIVE",
+        "defect_class": "锚点假阳性（取料判据过松）",
+        "evidence_fact": "原判定用「子串是否出现在整份 raw 里」，短 id（如 'other'）极易假阳性——实测 fixture <id>other</id> 非 arXiv URL 却因子串命中被判为逐字锚点",
+        "fix": "收紧（非放宽）：id 须为完整 arXiv abs URL 形态且原文逐字出现在 <id> 标签内；title 须逐字出现在 <title> 标签内。真实场景三条锚点仍全绿"
+      }
+    ],
+    "post_fix_real_run": {
+      "status": "SUCCESS",
+      "all_candidates_duplicate": true,
+      "picked_entry": null,
+      "anchors_all_verified": true,
+      "anchors": [
+        {
+          "id": "http://arxiv.org/abs/2612.41455v1",
+          "title": "WorldShop: Training-Free Scene Editing for Interactive World Models",
+          "hits": "2/2"
+        },
+        {
+          "id": "http://arxiv.org/abs/2612.41454v1",
+          "title": "WAM Beats VLA on Most Tasks in a Controlled Comparison",
+          "hits": "2/2"
+        },
+        {
+          "id": "http://arxiv.org/abs/2612.41447v1",
+          "title": "Strongly Language-Centric Causal World Models",
+          "hits": "2/2"
+        }
+      ],
+      "semantics": "全部候选已入库 → 如实报整轮重复、picked=None，不硬造新候选（语义正确）"
+    },
+    "ledger_stability": {
+      "rows_final": 233,
+      "run_sequence": [
+        228,
+        231,
+        233,
+        233,
+        233
+      ],
+      "interpretation": "首次登记 2 条新 SIGNAL（+2）；下一轮 SIGNAL→DUPLICATE 一次性转换（+2）；此后完全稳定（233 → 233 → 233）→ 稳态幂等成立、无无界增长"
+    }
+  },
+  "new_candidates_masked_this_run": [
+    {
+      "arxiv_id": "2612.41454",
+      "title": "WAM Beats VLA on Most Tasks in a Controlled Comparison",
+      "published": "2026-12-24T18:59:52Z",
+      "one_hand_atom_sha256": "c7df1299ddb2e0066ba64a9ce17dcc33c0b6bbe9b371bf3b865462f69fdfb8b3",
+      "verbatim_hits": "2/2",
+      "verbatim_verified": true,
+      "reached_candidate_library": false
+    },
+    {
+      "arxiv_id": "2612.41447",
+      "title": "Strongly Language-Centric Causal World Models",
+      "published": "2026-12-24T18:59:21Z",
+      "one_hand_atom_sha256": "7676b44d06a81b11b6559606c5caa5badca79995969a514300a093a808769379",
+      "verbatim_hits": "2/2",
+      "verbatim_verified": true,
+      "reached_candidate_library": false
+    }
+  ],
+  "prior_safari_candidate_library": {
+    "safari_events_total": 3,
+    "events": [
+      {
+        "event": "SAFARI_SIGNAL",
+        "arxiv_id": "2612.41455",
+        "signal_sha": "3aceb3f72d68610e",
+        "first_seen": null,
+        "borrow_stage": "SIGNAL"
+      },
+      {
+        "event": "SAFARI_DUPLICATE",
+        "arxiv_id": "2612.41455",
+        "signal_sha": "3aceb3f72d68610e",
+        "first_seen": "2026-12-26T15:30:00Z",
+        "borrow_stage": "SIGNAL"
+      },
+      {
+        "event": "SAFARI_DUPLICATE",
+        "arxiv_id": "2612.41455",
+        "signal_sha": "92a2f2aca2a62c4e",
+        "first_seen": "2026-12-26T15:30:00Z",
+        "borrow_stage": "SIGNAL"
+      }
+    ]
+  },
+  "boundaries": {
+    "no_network_in_kernel": true,
+    "no_verdict_flip": true,
+    "no_write_to_locked_bytes": true,
+    "no_gate_compilation": true,
+    "no_self_declared_level": true,
+    "allowlist_respected": true,
+    "manual_run_not_quota_consumed": true
+  },
+  "six_fields_boundary": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "evidence_scope": "structural_and_one_hand_atomic_evidence_not_capability_evidence",
+  "candidate_library_after_fix": {
+    "SAFARI_SIGNAL_arxiv_ids": [
+      "2612.41455",
+      "2612.41454",
+      "2612.41447"
+    ],
+    "newly_admitted_this_round": [
+      "2612.41454",
+      "2612.41447"
+    ],
+    "note": "修复前 2612.41454/2612.41447 被首条重复遮蔽、未入库；修复后已入库"
+  }
+}

@@ -80,3 +80,16 @@
 |---|---|---|---|---|---|
 | E1 | **双闸门 → 论文式双向阈值发版门槛** | `AGENTDOG2_REVIEW_20261209.md` §2.1 / arXiv:2611.41434v1 §5.2.2+A.5.2 | 双闸门现为布尔（`LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`），保证结构自洽；无"冻结集 paired 度量 + 双向阈值 + 冻结版本化制品 + 拒绝留痕"层 | ① 冻结 paired 集产安全/效用两个连续量（禁合成冒充）；② 双向阈值形如"安全改善 X pp 且效用回退 ≤ Y pp"，prereg 先锁事后不可调；③ 达标冻结为版本化制品纳入 manifest；④ 被拒候选 append-only 留痕供下轮 | **正式立项（CHARTER，2026-12-23）**，详见 `E1_DUAL_GATE_THRESHOLD_CHARTER_20261223.md`；prereg `5c3d4c53` 先锁；实施须逐项授权，阈值 X/Y 与冻结集清单暂 `null` |
 
+## 综合立项（2026-12-26 · §4S811–§4S813）
+
+> 用户裁定原文：「两项在完成以下任务后，一并综合立项。请深度研究并借鉴落地两篇文章的思想和方法，要不折不扣和本Agent消融、接线和上线」。
+> 立项书：`CHARTER_HEURISTIC_INFRA_RSI_20261226.md`；借鉴报告 `HEURISTIC_INFRA_RSI_BORROWING_20261226.md`；本轮 prereg `audit_heuristic_infra_rsi_20261226/prereg.json`（前锁 `a1572026` / 61 锚点）。
+
+| 组成 | 内容 | 状态 |
+|---|---|---|
+| ① §4S811 | 212 条历史提案只读回放治理 + 治理闭环推进到 `sync`/`finalize`（`state=ARCHIVED_FACT`，不自动采纳） | 已落地并验收（`FINALIZE_ALL_OK`，21 守卫） |
+| ② §4S812 | Safari 候选遮蔽等四缺陷修复 + 事实确定性幂等 + `SYNC_CLOSEOUT` 接线 | 已落地并验收（9 守卫，稳态幂等） |
+| ③ §4S813 | 两篇文章（`Beating Neural Nets with Code` + `做训练其实是做数据，做数据其实是做 Infra`）机制化：HL 纯代码策略/极简标量盲选/reflex 缓存/谱系、四层评测含轨迹质量层、轮间交接与三合取替换、破坏性重构、真 RSI 三标准；评判前移接入心跳 | 已落地 + 消融 `DEGRADES`（6/6 机制 + 4/4 接线）+ 20 守卫 + 接线幂等 |
+
+**未裁定项（终裁权在用户）**：212 条历史提案采纳/淘汰、E1 阈值 X/Y、workflow 凭证范围、真实跨夜 meta-level gain 隔离消融是否启动。本立项不代为裁定、不编译门禁、不翻 verdict、不自封 L3/L5。
+

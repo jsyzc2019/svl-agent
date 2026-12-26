@@ -1025,6 +1025,38 @@ def verify_audit(audit_dir: Path) -> dict:
     }
 
 
+def heuristic_infra_posture() -> dict:
+    """§4S813 只读姿态核验：HL/Infra/RSI 事件六字段守恒 + 消融结论不混入生产台账。
+
+    纯只读、不联网、不 spawn、不写盘；无事件时如实标 NOT_YET_OBSERVED，不判失败
+    （负面断言覆盖律：未观测≠不存在，也不冒充已接线生效）。
+    """
+    from tools import evolution_governance as G
+    from tools import heuristic_infra_evolution as H
+    rows = G.read_ledger()
+    events = ("HL_BLIND_SELECT", "FOUR_LAYER_EVAL", "HL_HANDOFF",
+              "BEST_BASELINE_GATE", "RSI_META_CONTRACT", "DESTRUCTIVE_REFRAME")
+    hit = [r for r in rows if r.get("event") in events]
+    six = ("verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero",
+           "enters_verdict", "never_self_declare_L5")
+    expected = {"verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+                "ambient_still_zero": True, "enters_verdict": False, "never_self_declare_L5": True}
+    six_violations = [r.get("event") for r in hit
+                      if r.get("verdict") != "GAP_INCONCLUSIVE"
+                      or any(r.get(k) != v for k, v in expected.items())]
+    ablation_leak = [r.get("event") for r in rows if "ablation_verdict" in r]
+    return {
+        "status": "OBSERVED" if hit else "NOT_YET_OBSERVED",
+        "event_count": len(hit),
+        "event_types": sorted({r.get("event") for r in hit}),
+        "six_fields_checked": list(six),
+        "six_field_violations": six_violations,
+        "ablation_conclusion_leak": ablation_leak,
+        "all_ok": not six_violations and not ablation_leak,
+        "evidence_scope": "ledger_posture_only_not_capability_evidence",
+    }
+
+
 def accept(pytest_log: Path | None = None) -> dict:
     """只读总验收（含判定三值六字段、旁车全景与权威快照一致性）。"""
     frozen = frozen_five_check()
@@ -1035,6 +1067,7 @@ def accept(pytest_log: Path | None = None) -> dict:
     managed = discover_managed_dirs()
     sidecars = sidecar_audit(*managed["all_sidecar_managed_dirs"])
     posture = historical_sidecar_posture()
+    hi_posture = heuristic_infra_posture()
     audit_checks = {
         d: verify_audit(ROOT / d)["all_ok"]
         for d in managed["managed_dirs"]
@@ -1057,6 +1090,7 @@ def accept(pytest_log: Path | None = None) -> dict:
         "managed_audit_dirs": managed["managed_dirs"],
         "managed_audit_checks": audit_checks,
         "historical_sidecar_posture": posture,
+        "heuristic_infra_posture": hi_posture,
         "tiers": managed["tiers"],
         "live_state_snapshot": {
             "round": snap.get("live_round"), "ledger_round": ledger_round,
@@ -1067,8 +1101,9 @@ def accept(pytest_log: Path | None = None) -> dict:
     out["all_ok"] = (out["frozen_all_ok"] and out["quick_green"]
                      and out["manifest_verify_ok"] and sidecars["ok"]
                      and posture["ok"]
-                     and all(audit_checks.values())
-                     and boundary["all_ok"] and snap_ok and collected_ok
+        and all(audit_checks.values())
+        and hi_posture["all_ok"]
+        and boundary["all_ok"] and snap_ok and collected_ok
                      and (progress is None or progress["ok"]))
     return out
 

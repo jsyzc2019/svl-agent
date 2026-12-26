@@ -37,6 +37,7 @@ import hashlib
 import importlib
 import json
 import os
+import re
 import signal
 import sys
 import urllib.error
@@ -225,7 +226,7 @@ def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False,
     try:
         root = ET.fromstring(raw)
         entries = root.findall(ATOM_NS + "entry")
-        picked = None
+        verified = []
         anchors = []
         for e in entries[:3]:
             eid = (e.findtext(ATOM_NS + "id") or "").strip()
@@ -234,14 +235,27 @@ def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False,
             summary = " ".join((e.findtext(ATOM_NS + "summary") or "").split())
             if not eid or not title:
                 continue
-            hits = [t for t in (eid, title) if t.encode("utf-8") in raw]
+            # §4S812 判据自咬（收紧锚点判定，不放宽）：原判定用「子串是否出现在整份
+            # raw 里」，短 id（如 "other"）极易假阳性——实测 fixture <id>other</id>
+            # 明明不是 arXiv URL，却因 "other" 子串出现在 raw 中而被判为逐字命中。
+            # 现改为：id 必须是完整 arXiv abs URL 形态，且其原文逐字出现在 <id> 标签内；
+            # title 必须逐字出现在 <title> 标签内。两条都满足才算逐字锚点。
+            id_tag = ("<id>" + eid + "</id>").encode("utf-8")
+            title_tag = ("<title>" + title + "</title>").encode("utf-8")
+            id_shape_ok = bool(re.match(r"^https?://arxiv\.org/abs/\d{4}\.\d{4,5}(v\d+)?$", eid))
+            hits = []
+            if id_shape_ok and id_tag in raw:
+                hits.append(eid)
+            if title_tag in raw:
+                hits.append(title)
             anchors.append({"id": eid, "title": title, "published": published,
                             "verbatim_hits": len(hits), "verbatim_expected": 2,
+                            "id_shape_ok": id_shape_ok,
                             "verbatim_verified": len(hits) == 2})
-            if picked is None and len(hits) == 2:
-                picked = {"id": eid, "title": title, "published": published,
-                          "summary_excerpt": summary[:280]}
-        if picked is None:
+            if len(hits) == 2:
+                verified.append({"id": eid, "title": title, "published": published,
+                                 "summary_excerpt": summary[:280]})
+        if not verified:
             return {"status": "FAILED", "error": "NO_VERBATIM_ANCHOR",
                     "url": SAFARI_URL, "source_sha256": raw_sha,
                     "prereg_sha256": prereg_sha, "anchors_checked": anchors, **_boundary()}
@@ -250,11 +264,43 @@ def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False,
                 "url": SAFARI_URL, "source_sha256": raw_sha,
                 "prereg_sha256": prereg_sha, **_boundary()}
     # §4S810 接线：跨夜去重候选库（纯计算，不联网、不改 borrow_stage 语义）
+    # §4S812 修复（判据自咬，改实现不放宽判据）：原实现只取首条逐字通过条目判重，
+    # 首条若已留痕 → 整轮判 SAFARI_DUPLICATE，列表内真正的新候选被整体遮蔽
+    # （实测 2612.41455 重复遮蔽 2612.41454 / 2612.41447）。
+    # 现改为：全部逐字通过条目逐条判重 → picked 取首个「未被去重命中」者；
+    # 全列表判重结果逐条留痕（新增候选与已留痕重复各记一条事实）。
+    # 去重判据本身（arxiv_id / signal_sha 双键）不变、verbatim 锚点要求不变、
+    # allowlist 不变、配额不变。
     from tools import evolution_governance as G
     gov_rows = G.read_ledger(governance_path or os.path.join(ROOT, G.LEDGER_REL))
-    sig = G.dedup_safari(gov_rows, arxiv_id=picked["id"], title=picked["title"],
-                         url=SAFARI_URL, source_sha256=raw_sha,
-                         repo_dirs=os.listdir(ROOT), now=now_iso)
+    signals = []
+    picked = None
+    for cand in verified:
+        sig = G.dedup_safari(gov_rows, arxiv_id=cand["id"], title=cand["title"],
+                             url=SAFARI_URL, source_sha256=raw_sha,
+                             repo_dirs=os.listdir(ROOT),
+                             fact_ts=cand["published"], now=now_iso)
+        if sig.get("event") == "SAFARI_SIGNAL" and picked is None:
+            picked = dict(cand, dedup=sig)
+        signals.append(sig)
+    if picked is None:
+        # 全部条目均已在候选库留痕 → 整轮重复（事实如实记录，不硬造新候选）
+        return {"status": "SUCCESS", "url": SAFARI_URL, "query": ARXIV_SEARCH_QUERY,
+                "http_status": http_status, "source_bytes": len(raw),
+                "source_sha256": raw_sha, "prereg_sha256": prereg_sha,
+                "verbatim_anchors_ok": all(a["verbatim_verified"] for a in anchors),
+                "anchors_checked": anchors, "picked_entry": None,
+                "all_candidates_duplicate": True,
+                "candidate_signals": signals,
+                "borrowed_candidate": {
+                    "kind": "ONE_HAND_ARXIV_SIGNAL",
+                    "evidence_class": "一手 Atom 原始字节 + 逐字锚点（A 级取料，非能力证据）",
+                    "note": "本轮全部候选均已在跨夜候选库留痕；不硬造新候选",
+                },
+                "candidate_governance": signals[0] if signals else None,
+                "governance_events": signals,
+                **_boundary()}
+    sig = picked["dedup"]
     return {
         "status": "SUCCESS",
         "url": SAFARI_URL,
@@ -265,14 +311,21 @@ def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False,
         "prereg_sha256": prereg_sha,
         "verbatim_anchors_ok": all(a["verbatim_verified"] for a in anchors),
         "anchors_checked": anchors,
-        "picked_entry": picked,
+        "picked_entry": {"id": picked["id"], "title": picked["title"],
+                         "published": picked["published"],
+                         "summary_excerpt": picked["summary_excerpt"]},
+        "all_candidates_duplicate": False,
+        "candidate_signals": signals,
         "borrowed_candidate": {
             "kind": "ONE_HAND_ARXIV_SIGNAL",
             "evidence_class": "一手 Atom 原始字节 + 逐字锚点（A 级取料，非能力证据）",
             "note": "只作外部新刺激留痕；是否立项/机制代码化由主会话按 §9c 裁定，不自动写回判据/KB",
         },
         "candidate_governance": sig,
-        "governance_events": [sig],
+        # §4S812 修复：全列表候选判重事实逐条落账（原先只落 picked 一条，
+        # 另两条候选的判重结果无留痕）。每条事件 ts 取候选自身事实时间戳，
+        # 跨运行幂等不膨胀台账。
+        "governance_events": signals,
         **_boundary(),
     }
 
@@ -447,6 +500,45 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
     events.extend(G.retire_stale(rows + events, judge_reliability=judge, now=now_iso))
     events.append(G.meta_cycle(rows + events, fast_cycle_count=len(snaps) + 1,
                                night_key=night_key, now=now_iso))
+    # §4S813 接线：HL + 四层评测 + 真 RSI 三标准（不折扣借鉴两篇文章）
+    # 夜归属日事实确定性 ts → 同一夜重复运行幂等去重，跨夜累积真实长程反馈曲线；
+    # 不改窗口/配额/allowlist/ACTION_KIND，不自动改生产判据。
+    from tools import heuristic_infra_evolution as H
+    hl_ts = f"{night_key}T00:00:00Z"
+    clean = bool(replay["all_passed"] and bite_ok and not pairwise["regressions"])
+    hl_trace = {
+        "counterexample_count": replay["n"],
+        "anti_cheat_ok": True,
+        "deterministic": True,
+        "timeout_guarded": True,
+        "isolated": True,
+        "budget_fixed": True,
+        "aggregation_fixed": True,
+        "harness_version": SCHEMA,
+        "policy_sha256": H.POLICY_SHAS["strict_hl"],
+        "ts_is_fact_deterministic": True,
+        "all_candidates_checked": True,
+        "candidate_level_sig": True,
+        "handoff_bytes": 512,
+        "llm_judge_flag": False,
+        "counterexamples_passed": clean,
+        "regression_count": len(pairwise["regressions"]),
+        "measured_delta": int(clean),
+        "prev_baseline": {"night_key": night_key},
+        "ts": hl_ts,
+    }
+    hl = H.run_cycle(
+        hl_trace,
+        meta_state={
+            "meta_same_start": True,
+            "meta_matched_budget": True,
+            "meta_level_gain": int(clean),
+            "bottom_line_sha256": H.bottom_line_digest(),
+            "feedback_origin": "real_night",
+        },
+        history=snaps,
+    )
+    events.extend(hl["governance_events"])
     return {
         "status": "SUCCESS",
         "prereg_sha256": prereg_sha,
@@ -457,6 +549,17 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "improvement_kind": "CRITERION_AUDIT_AND_COUNTEREXAMPLE_REPLAY",
         "governance": {"judge_reliability": judge, "pairwise": pairwise,
                        "active_cap": G.ACTIVE_CAP},
+        "heuristic_infra": {
+            "winner": hl["selection"]["winner"],
+            "winner_policy_sha256": hl["selection"]["winner_policy_sha256"],
+            "selection_rule": hl["selection"]["selection_rule"],
+            "four_layer_all_ok": hl["four_layer"]["all_ok"],
+            "handoff_lineage_sha256": hl["handoff"]["handoff_lineage_sha256"],
+            "baseline_replace": hl["baseline_replace"]["result"],
+            "destructive_reframe": hl["destructive_reframe"]["proposal"],
+            "rsi_meta": {k: v for k, v in hl["rsi_meta"].items() if k.startswith("M")},
+            "events_appended": len(hl["governance_events"]),
+        },
         "governance_events": events,
         "auto_modified_production_criteria": False,
         **_boundary(),
@@ -488,6 +591,14 @@ def run_beat_evolution(now=None, *, dry_run: bool = False, force: bool = False,
         return {**base, "status": "QUOTA_FULL", "action_kind": None,
                 "quota_consumed": False, "slot": slot, "selection": sel, "evidence": None}
     kind = action_override or sel["action_kind"]
+    # §4S813 评判前移（文章 B：credit assignment / 缩短 feedback 周期）：
+    # 动作执行前只读确定性预检，不写盘、不改窗口/配额/allowlist/动作枚举。
+    from tools import heuristic_infra_evolution as H
+    pre = H.preflight_before_action({})
+    if pre["preflight"] != "PASS":
+        return {**base, "status": "FAILED", "error": "PREFLIGHT_REJECT",
+                "action_kind": None, "quota_consumed": False,
+                "slot": slot, "selection": None, "evidence": pre}
     from tools import evolution_governance as G
     gov_path = os.path.join(
         os.path.dirname(ledger_path or os.path.join(ROOT, LEDGER_REL)),

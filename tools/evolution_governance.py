@@ -287,17 +287,36 @@ _DEEPDIG_RE = re.compile(r"(?:arxiv|safari|research|audit)_[a-z0-9.]*_?(\d{4}\.\
 
 def dedup_safari(rows: Iterable[dict], *, arxiv_id: str, title: str, url: str,
                  source_sha256: str, repo_dirs: Iterable[str] = (),
-                 now=None) -> dict:
-    """Safari 一手信号去重与候选库登记（跨夜幂等 + 仓内沉淀去重提示）。"""
+                 fact_ts: str | None = None, now=None) -> dict:
+    """Safari 一手信号去重与候选库登记（跨夜幂等 + 仓内沉淀去重提示）。
+
+    幂等口径（§4S812 判据自咬修复）：事件 `ts` 取**候选自身的事实时间戳**
+    （arXiv published，fact_ts 参数），而非墙钟——因为 append_events 的去重键
+    含 ts，若 ts 为墙钟则同一候选每夜重复落账（与 §4S811 HISTORICAL_REPLAY
+    同构缺陷）。墙钟另存 observed_at。去重判据本身（arxiv_id / signal_sha
+    双键）不变。
+    """
     clean_id = _ARXIV_ID_RE.search(str(arxiv_id))
     key = clean_id.group(0).split("v")[0] if clean_id else _canonical_sha({"url": url, "title": title})[:16]
-    sig = _canonical_sha({"arxiv_id": key, "url": url, "source_sha256": source_sha256})[:16]
+    # §4S812 幂等口径修复（判据自咬）：信号身份必须是**候选本身**（arxiv_id + url），
+    # 不能含批次字节 source_sha256——arXiv 每夜有新论文 → 整份 Atom 字节变 → sig 变
+    # → 同一 arxiv_id 每夜产生新事件 → 台账无界增长（实测第二跑 231→233）。
+    # 故 SIGNAL 与 DUPLICATE 共享同一候选级 signal_sha：
+    # append_events 去重键为 (event, proposal_id, ts, signal_sha)，候选级键使
+    # 「首次 SIGNAL 落 1 行 + 之后每轮 DUPLICATE 命中同一键不再落行」成立。
+    # 批次字节另存 source_sha256（SIGNAL）与 batch_source_sha256（DUPLICATE）作取料证据。
+    sig = _canonical_sha({"arxiv_id": key, "url": url})[:16]
+    batch_sig = _canonical_sha({"arxiv_id": key, "url": url,
+                                 "source_sha256": source_sha256})[:16]
     seen = [r for r in rows if r.get("event") == "SAFARI_SIGNAL" and
             (r.get("arxiv_id") == key or r.get("signal_sha") == sig)]
-    ts = _now_iso(now)
+    observed_at = _now_iso(now)
+    ts = fact_ts or observed_at
     if seen:
         return {"event": "SAFARI_DUPLICATE", "arxiv_id": key, "signal_sha": sig,
-                "ts": ts, "first_seen": seen[0].get("ts"), "borrow_stage": seen[0].get("borrow_stage"),
+                "batch_signal_sha": batch_sig,
+                "ts": ts, "observed_at": observed_at,
+                "first_seen": seen[0].get("ts"), "borrow_stage": seen[0].get("borrow_stage"),
                 **_boundary()}
     # 与仓内既有目录/文件名的 arXiv id 对照（只做去重提示，不宣称语义等价）
     existing = []
@@ -307,6 +326,8 @@ def dedup_safari(rows: Iterable[dict], *, arxiv_id: str, title: str, url: str,
             existing.append(str(name))
     return {
         "event": "SAFARI_SIGNAL", "arxiv_id": key, "signal_sha": sig, "ts": ts,
+        "observed_at": observed_at,
+        "batch_signal_sha": batch_sig,
         "title": title, "url": url, "source_sha256": source_sha256,
         "borrow_stage": "SIGNAL", "auto_compiled": False,
         "repo_id_hits": existing[:20],
