@@ -11,19 +11,19 @@
 | 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
 | 推导进度 | §1–§115 | `commentary.md` 最高节 |
-| 交接账本 | §4S767 | `SESSION_HANDOFF.md` 最高节标记 |
+| 交接账本 | §4S809 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
-| 会拦门禁 check_* | 1609 | `svagent/*.py` AST 扫描 |
+| 会拦门禁 check_* | 1616 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 12797 | `pytest --collect-only` 现场实测 |
-| 测试文件 | 503 | `tests/` + `life_kernel/tests/` |
-| 可执行模块 | 478 | `svagent/*.py`（不含 `__init__.py`） |
+| 现场测试项 | 12975 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 521 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 486 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
 | 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
 | 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
 | 边界违规 | 0 | `run_mechanism_selfcheck()` |
 | 预注册完整性 | 144/144，drift 0 | `check_prereg_integrity()` |
-| 证据目录 | 126（五件套齐全 34） | `audit_*/` 实测 |
+| 证据目录 | 156（五件套齐全 34） | `audit_*/` 实测 |
 
 > 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
 > 的输出均标注 `evidence_scope: synthetic`，是方法演示，不外推为真实世界自进化能力。
@@ -66,6 +66,13 @@ core → verifiers → harness → handoff          L0 产物层：生成→判�
       → insight / telos / axiology / mechanism / estimation   认知升级→目的论→价值→机制→估参
       → knowledge_base + 各 *gate/*analysis                   知识库与把外部经验编译成的门禁
 ```
+
+> **⚠ 两套 L 坐标，勿混读（R3-3 术语消歧，2026-12-22，与 README「三层递归」同口径）**：
+> - **机制层 L0/L1/L2**（即上方代码分层、`README.md` 三层递归、`LIFE_KERNEL.md` 所用）：描述 agent 内部递归结构——产物层 / 判据层 / 元层。
+> - **RSI 自主度 L1–L5**（`SESSION_HANDOFF.md`、`R3_2_*`、各 `audit_*` 所用）：描述 Recursive Self-Improvement 的自主程度阶梯，即权威态 `l3_claimed` 指向的 L3。
+>
+> 两者**不是同一把尺子**。本仓「不宣称 L3 / `l3=false`」恒指 **RSI 自主度 L3**，与机制层是否已实现 L2 元层无关；
+> 读者不得把「机制层 L2」读成「RSI L2」或据此推断已自封 RSI L3。三值守恒、终裁权在用户。
 
 ---
 
@@ -272,6 +279,50 @@ core → verifiers → harness → handoff          L0 产物层：生成→判�
 3. **后验不伪装**：`rsi_structure_amendment.json` 明确标注为全文到手后的增量，与 `rsi_structure_preregistration.json` 的哈希严格区分。
 
 因此本仓长期采用 **"保路径 + 强导航"** 的整理策略：结构清晰靠本文档，不靠移动文件。**2026-11-25 工作区梳理**：在不违反上述纪律的前提下，对**零代码依赖、无哈希锁、无动态集合统计**的纯产物做了选择性物理归档（详见 §5）；凡被脚本/测试/内核/哈希锁/动态统计依赖的对象一律保留原位。
+
+---
+
+## 4.5 单一状态源三态清单（R3-1，2026-12-22）
+
+> 第三方审阅 R3-1 要求：在状态源里给关键对象标注「现行 / 历史 / 作废」三态，读者按本表即可定位权威文件。
+> **纪律：只标注、不移动文件**——写死路径脚本（如 `build_readme_stats.py`、各 `audit_*/engine.py`）与哈希锁依赖精确路径，移动即破坏可复现性。
+> 本表为**导航层标注**，不改变任何文件内容、路径或哈希。
+
+### 4.5.1 现行主干（权威文件，勿归档、勿改名）
+
+| 对象 | 权威角色 | 不可替代原因 |
+|---|---|---|
+| `AGENTS.md` | 治理层唯一入口（路标，非真相源） | 新会话/每任务开局入口，指向现场核验命令 |
+| `OPERATING_AUTHORITY.md` / `PUSH_POLICY.md` | 授权边界 / 推送纪律 | 红线与双闸门，治理层并列 |
+| `authoritative_state.json` | 权威态（机器可读） | `life_kernel/authoritative_state.py` 现场抽取源 |
+| `audit_l3_gap_targeted/result.json` | 判定三值内核权威源 | 内核 `life_kernel/kernel.py` 引用 6 处、测试 21 处 |
+| `SESSION_HANDOFF.md` | append-only 交接账本 | 前 2400 行冻结；最高 `§4S*` 标记 = 现场 round 源 |
+| `LIVE_STATE_SNAPSHOT.json` / `RELEASE_MANIFEST.json` | round/tests 机器快照 / 发布清单 | `build_readme_stats.py`、`status.py`、manifest verify 依赖 |
+| `README.md` / `REPOSITORY_MAP.md` / `LIFE_KERNEL.md` | 核心命题 / 文件地图 / 内核说明 | 写死引用与阅读顺序锚点 |
+| `WORK_ITEMS.md` | 话题版图与 R3 排期 | P0/P1/P2 与 R3 三线正式定义 |
+| `svagent/` / `tests/` / `life_kernel/` | 可执行代码 / 回归测试 / 内核 | 模块一一对应，移动即断 |
+
+### 4.5.2 失效历史（含原因与替代物，保留原位仅作溯源）
+
+| 对象 | 状态 | 失效原因 | 替代物（现行） |
+|---|---|---|---|
+| `SESSION_HANDOFF.md` 第 43 行等散文数字 | 陈旧标注 | 流水账数字随轮次过期、自相矛盾 | `tools/status.py` 现场抽取 + §4.5.1 权威态文件 |
+| 根目录 `ROUND5`–`ROUND26_*.html`（22 个） | 已归档 | 无代码依赖的纯轮次报告，视觉杂乱 | `archive/rounds/`（2026-11-25 批次1，见 §5.2） |
+| `ai_detect_result.json` / `sse_result.json` / `ssq_result.json` | 已归档 | 无引用中间态 | `archive/results/`（批次2）；带引用的 `*_full_result.json` 仍原位 |
+| 20 个无 `__file__` 定位的 `build_*.py` | 已归档 | 无入度引用、CWD 相对路径 | `tools/builders/`（批次4）；被引用者仍原位 |
+| 第三方审阅 R3-1/R3-3 的「缺三态标注 / 术语未消歧」 | 本次闭合 | 审阅指出的文档缺口 | 本 §4.5 三态清单 + README/本文件双坐标标注 |
+
+### 4.5.3 `audit_*` 状态（132 个证据目录，不移动、不回改）
+
+| 类别 | 判定/角色 | 纪律 |
+|---|---|---|
+| `audit_l3_gap_targeted/` | 判定源（三值） | 冻结、只读；result.json 为内核权威 |
+| `audit_r3_2_*`（含 B-1/B-2/B-2b） | R3-2 真实实验线 | 各目录独立 prereg/result/report，append-only，不自封 |
+| `audit_cross_*` / `audit_l3_*` / `audit_interpreter_*` 等 | 各受控验证线 | 自有 manifest/prereg/result；结论不进 verdict |
+| 其余 `audit_<线名>/` | 外部经验编译/精研线 | 五件套齐全者 34 个（见顶部 DOCSTATS 实测） |
+
+> 完整性边界：本表依据现场 `ls -d audit_*`（132 个）与 §5.2 归档记录，**不声称穷尽每个目录内部状态**；
+> 逐目录精确状态以其自身 `prereg.json` / `result.json` / `REPORT.md` 为准（一手源优先于本导航表）。
 
 ---
 

@@ -34,3 +34,14 @@
 - 本文件是 A5/A6/A7 逐次授权要求的**概括授权替代**，由用户终局裁定权背书；不改动冻结修正案本身（宪法原文保持 `fe56291b`）。
 - 与 `PUSH_POLICY.md` 并列为治理层文件；两者冲突时，更晚的用户裁定优先。
 - 本裁定属"零散治理留痕"，按 `PUSH_POLICY.md` 攒批推送，不触发即时推送；终局裁定权仍归用户。
+
+## 5. 治理规则元数据（四字段模板，§4S790 NK-2 追加）
+
+> 以下仅对上文已有授权边界做元数据化复述，不新增放行条件、不改冻结面、不改判定三值六字段；原文前缀逐字不变。模板来源：`audit_negative_knowledge_schema_20261223/rule_template.md`；分析前锁 `audit_negative_knowledge_closure_20261223/prereg.json`（SHA8 `01bfb6e5`）。
+
+## RULE: AUTH-RED-001
+- 触发条件: 能力层操作涉及内核层联网、冻结基线、判定边界、推送纪律、凭证边界或 allowlist 新增域名
+- 适用范围: 本仓操作授权边界，终局裁定权归用户；不跨上下文自动迁移
+- 反例与区分案例: 若把「其余放开」误读为可改冻结基线或翻 verdict，须以本文件 §3 明确不放开清单与 status.py --quick 冻结面字节核对区分
+- 状态: active
+- 指令: must:preserve_frozen_baseline_and_verdict_boundary

@@ -13,19 +13,19 @@
 | 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
 | 推导进度 | §1–§115 | `commentary.md` 最高节 |
-| 交接账本 | §4S767 | `SESSION_HANDOFF.md` 最高节标记 |
+| 交接账本 | §4S809 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
-| 会拦门禁 check_* | 1609 | `svagent/*.py` AST 扫描 |
+| 会拦门禁 check_* | 1616 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 12797 | `pytest --collect-only` 现场实测 |
-| 测试文件 | 503 | `tests/` + `life_kernel/tests/` |
-| 可执行模块 | 478 | `svagent/*.py`（不含 `__init__.py`） |
+| 现场测试项 | 12975 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 521 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 486 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
 | 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
 | 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
 | 边界违规 | 0 | `run_mechanism_selfcheck()` |
 | 预注册完整性 | 144/144，drift 0 | `check_prereg_integrity()` |
-| 证据目录 | 126（五件套齐全 34） | `audit_*/` 实测 |
+| 证据目录 | 156（五件套齐全 34） | `audit_*/` 实测 |
 
 > 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
 > 的输出均标注 `evidence_scope: synthetic`，是方法演示，不外推为真实世界自进化能力。
@@ -91,6 +91,14 @@ CI/CD            →  人工裁决 → 标注 → 判据回归
 ```
 
 ## 三层递归
+
+> **⚠ 两套 L 坐标，勿混读（R3-3 术语消歧，2026-12-22）**：本仓存在两套互不相同的 `L0/L1/...` 命名，
+> 下表、`LIFE_KERNEL.md` 与本节的 **L0/L1/L2 是「机制层」**（产物层 → 判据层 → 元层，描述 agent 内部递归结构）；
+> 而 `SESSION_HANDOFF.md` / `R3_2_*` / 各 `audit_*` 中反复出现的 **L1–L5 是「RSI 自主度等级」**
+> （Recursive Self-Improvement 的自主程度阶梯，即各权威态 `l3_claimed` 所指的 L3）。
+> 两者**不是同一把尺子**：本仓长期声明的「不宣称 L3 / `l3=false`」指的是 **RSI 自主度 L3**，
+> 与机制层是否已实现 L2 元层无关；切不可把「机制层 L2」读成「RSI L2」，或据此推断已自封 RSI L3。
+> 判定权始终在用户，三值 `GAP_INCONCLUSIVE / l3=false / absolute=false` 守恒。
 
 | 层级 | 递归体 | 产物 |
 |---|---|---|

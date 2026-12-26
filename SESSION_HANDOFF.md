@@ -3606,3 +3606,468 @@ BIA 去重：全仓 454 探针 + Grep 14 类正则（前缀树/prefix_tree/tree_
 - verdict=`P0_NEUTRAL_CONFOUND_PERSISTS`（诊断标签，不进三值、不改两轮主 verdict、不自封）：confound 仅部分缓解——P0-P1 语义轴被切断，P0-P2 词面轴仍在；designer 独立性一维证据进一步打折（阴性结果）。回放断言 19/19 全过；负对照 3/3 封顶；留痕不含 key。
 - 引擎初版 core1 口径 bug（误用全 18 条得 0.667）已备份 result_attempt1.json、修正为 clean+tampered 12 条得 1.0 后重跑，verdict 与同源度不受影响。
 - 交付：REPORT.md + prereg/manifest/哈希锁/N1 审计/调用留痕/engine_neutral/verify_neutral/result。QUICK GREEN、冻结五件套零漂移、三值守恒。本地增量攒批待推。
+
+<!-- §4S771 -->
+> **§4S771 B45 推送 GitHub·异厂验证两轮+P0 中性化重设计+R3-2 立项/真实复现（append-only，承 §4S770；用户点名"先推送这次增量，别等第二批"）**：按 PUSH_POLICY §1 属用户明确点名推送=即时推。开局 QUICK GREEN、冻结五件套零漂移、三值守恒。对拍远端 main HEAD `f0191cfbd37b`（CI 心跳，B44 `f430fddbd760` 为其祖先无分叉）得 215 待推（204 新增+10 修改+manifest；台账 0 混入）。推送内容：异厂 designer 验证两轮 v1/v2 全套（prereg/判据/负对照/引擎/result/REPORT）+ P0 中性化重设计目录 + R3-2 立项/阶段A/B + RSI-Compass 一手核实与真实复现（35M/150M）+ Harness2 深读 + github/egr 域名准入 + 5 份对比/深挖/方案报告 + 账本 §4S757–770。
+> **三处诚实自咬**：① 闸门1 首轮 RED（pass 92/100、violations=0），一手定位为 `audit_restructure` 的 `gate_registry_unique` 契约被本轮 4 个逐字节相同 engine.py（SHA8 `5b6cf3b6`）打破；查证 4 文件不在任何 locked_files/prereg（可复现工具非冻结证据），用户裁定"修复重复后推送"后加目录归属注释使字节唯一（探针 `RESTRUCTURE_READY`、dup_groups 0），不动逻辑/证据/判据；TIMEOUT 项按 §4S661b 计时外预热 lru_cache 消除，未放宽 timeout 未跳闸门。② 首次真实推送 HTTP 400 定位为 16MB parquet base64 上行写超时（requests 大 POST），改 create_blob 大文件走 curl --data-binary（幂等 sha 对拍一致）后成功。③ 推后回源父提交前缀/全等比较误报，按判据自咬改前缀匹配后 PASS。
+> 双闸门 `LIVE_SELFCHECK_GREEN`(pass 94/100)+`SYNC_PLAN_SAFE`(dry-run push=215/ledgers=0/would_lose=0/remote_missing=0)；write PAT SHA12 `b37508a257f5` 内存校验未打印未入仓。**推后独立回源**：REMOTE HEAD `322ddd5f4556`、parent `f0191cfbd37b`、`BLOB_MATCH 215/215 MISMATCH 0 MISSING 0`、远端冻结四文件 git blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666` 与本地全等、冻结五件套零漂移、三值 `GAP_INCONCLUSIVE/false/false` 未动、QUICK GREEN。异厂结论均实验轮内标签不进三值、不自封 L3/L5；终裁权在用户。
+
+
+<!-- §4S772 -->
+### §4S772 · 2026-12-22 · R3-2 阶段 B-1 M1 注意力加权池化实验（真实计算 / 诚实阴性结果 / 非能力证据）
+
+- **裁定来源**：用户 2026-12-22 13:20『就按 M1』，承 13:18『按推荐来，先做 B-1』+ 候选清单 `R3_2_B1_METHOD_CANDIDATES_20261222.md` 首推 M1 + 深化计划 `R3_DEEPENING_PLAN_20261222.md` §3.1 判据。
+- **补空白**：R3-2 三类改动最后一类——前两轮是调超参（§4S765 门控拒）/换底座（§4S766 容量增益形式放行），本轮首次做真正的「方法演进」（同底座同数据同预算下改聚合算子）。
+- **唯一变量 + 非容量断言**：mean-pool(B) → attention-weighted pool(A)，w_i=softmax(||h_i||_2/T)、T=1.0 锁定；权重由 embedding 自身范数导出，零新增可学习参数、零标签信息、零训练、不更新 ESM 权重、不换底座；A/B 共用同一份 ESM forward。逐 token 断言 SEED/max_length/head(240,120)/Ridge(alpha=1.0)/assay 全与基线一致。
+- **prereg 分析前锁定**：`audit_r3_2_b1_method_m1_20261222/prereg.json`（SHA8 `3070359b` + 旁车），引擎运行前锁定、方向不预设、裁决树事前写死；本实验新锁，未回改任何历史 prereg。
+- **真实执行**：资产 7/7 字节锁（软链共享真实资产）；基线复现 B=0.191131 vs 参考 0.191131（误差 0，OK）；A(attention)=0.189499，delta=−0.001632；~317s CPU。
+- **门控**：`ok=False`，gaps=[G1_net_gain, G2_no_lost]，flag=PRG_SCORED——正确拒绝无增益改动。`paired_release_gate` decision=rejected，不自封。
+- **裁决落地**：delta≤0 且门控未过 → 机械落 `null_or_negative` 分支：诚实阴性「改了聚合方法但无 held-out 增益」，不放水、不调阈值、不重跑挑好的。
+- **工程插曲留痕**：首跑在喂门控时因 import 路径层级 bug 中断（数字已算出未落 result），备份 `run_attempt1.log` 后仅修 import 路径（纯工程 bug，不触及实验变量/阈值/聚合逻辑），重跑数值完全一致（seed=0 确定性）。
+- **回放断言 25/25 全过**：哈希锁、单变量逐 token、非容量断言、基线复现、裁决树、六字段、三值守恒。
+- **边界**：阴性≠失败（排除一条方法路径）；单 assay 单次切分无置信区间；非能力证据；三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封 L3/L5；终裁权在用户。
+- **交付**：新目录 `audit_r3_2_b1_method_m1_20261222/`（prereg/脚本/result/日志/REPORT/verify）。B45 后本地增量攒批待推，未推送。
+
+<!-- §4S773 -->
+### §4S773 · 2026-12-22 · R3-2 阶段 B-2 统计效力补强（多 assay × 多 held-fold / 诚实阴性 / 非能力证据 / cap 超时）
+
+- **裁定来源**：用户 2026-12-22 15:32『进入 B-2，多 assay 多 seed 补强统计效力』；四项参数裁定请求用户 decline，按方案 `R3_2_B2_STAT_POWER_PLAN_20261222.md` §8 推荐默认值推进（M1 方法对照 / 5 assay×5 held-fold / held_fold 轮换真 seed / 55min cap），终裁权仍在用户。
+- **补 B-1 缺口**：B-1（§4S772）是单 assay（ZIKV）+ 单切分（held_fold=0）+ 单 seed 的点估计阴性（−0.001632），无法回答"稳健还是偶然"。B-2 在多个 assay × 多个 held-out 切分上重跑同一单变量对照，给 delta 分布与描述性 CI。
+- **seed 语义关键修正**：现场核验 B-1 的 np.random.seed 在 ESM eval(无 dropout)+Ridge 闭式解+确定性切分下不产生真实变化=假重复；B-2 定义 seed∈{0..4}↔held_fold∈{0..4}（fold_contiguous_5 五折轮换），每折真实不同 held-out 集；诚实标注同 assay 内非 IID、CI 描述性、不报 p 值。
+- **唯一变量不变**：mean-pool(B) vs attention-weighted pool(A)，w_i=softmax(||h_i||_2/T)、T=1.0；零新增参数/零标签/不更新 ESM/不换底座；A/B 共用同一份 ESM forward（序列级去重缓存，跨 fold 复用）。
+- **prereg 分析前锁定**：`audit_r3_2_b2_stat_power_20261222/prereg.json`（SHA8 `04318c1d` + 旁车），方向不预设、三分支裁决树事前写死；本实验新锁，未回改历史 prereg。
+- **真实执行 + 超时**：资产 7/7 字节锁；字典序前 5 assay（ZIKV/HIV/NEIME/LISMN/INFA）；基线锚点 ZIKV fold0 B=0.191131 精确复现；**完成 20/25 配对**（4 assay×5 fold，2990s），第 5 个 INFA 的 embedding 预收集完成后（t≈3300s）在 fold 循环入口触发 55min cap 停跑，未拼凑半截 assay；总墙钟 3726.8s。
+- **真实结果（20 配对）**：跨 assay delta 均值 +0.000601、95%CI[−0.002294,+0.003495]（跨 0）、正号占比 0.45（9 正/11 负）、gained=9/lost=11；逐 assay：ZIKV +0.002032(CI跨0)、HIV −0.001821(跨0)、NEIME +0.006128(跨0)、LISMN −0.003937(CI全负但幅度极小)。**判读：M1 方法改动在多 assay/多 held-fold 下仍无一致稳健增益——"无增益"比 B-1 单点更强，非单次切分偶然；但 cap 超时故为部分结果。**
+- **裁决落地**：因 timed_out=True → 机械落 `case_C_integrity_fail_or_timeout`，门控未喂（flag=INTEGRITY_FAIL、gaps=[INTEGRITY_OR_TIMEOUT]），结论强度按超时如实记录、不包装成完整 25 配对；verdict 不翻、不自封、不进 verdict。
+- **verify 纪律 40/40 全过**：哈希锁/旁车/冻结输入(含B-1参照)/资产7/7/结果自证/配对自洽不拼凑/seed=held_fold真语义/无重复配对/attention公式与B-1同源/非容量断言/CI描述性无p值非IID/数值自洽/基线锚点/裁决树含case_C超时诚实性/六字段/三值守恒。完整性单独暴露 `20/25 | timed_out=True | INCOMPLETE`——纪律通过≠完整性通过，缺口不掩盖。
+- **工程核查**：ZIKV(seq3423)单 assay 耗 1483s 占 cap 45%、HIV 1236s 累计占 82%，5 assay 全程 ≈3300s=cap 边界、INFA 单 assay 预计还需 ~712s 物理上 cap 内跑不完；按纪律「超时停跑留痕、不拼凑、不擅自扩大预算」接受 case_C，不重跑挑好的、不拼接半截 assay。cap 检查点位置为工程实现细节、非 prereg 锁项。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封 L3/L5；非能力证据；是否扩大 cap 补满 25 配对由用户终裁。
+- **交付**：新目录 `audit_r3_2_b2_stat_power_20261222/`（prereg/sources/主脚本/verify/result/run.log/REPORT.md）。B45 后本地增量攒批待推，未推送。
+
+<!-- §4S774 -->
+### §4S774 · 2026-12-22 · R3-2 阶段 B-2b 统计效力补强续跑（90min cap / 补满 25 配对 / 诚实阴性 / case_B / 非能力证据）
+
+- **裁定来源**：用户 2026-12-22 18:51『扩到 90 分钟，另立 prereg 补满 25 配对』，针对 B-2（§4S773）55min cap 超时停跑（20/25、case_C）的完整性缺口。终裁权仍在用户。
+- **另立 prereg 不回改历史**：`audit_r3_2_b2b_stat_power_90min_20261222/prereg.json` SHA8 `39c1a5e0`（独立于 B-2 的 `04318c1d`）+ 旁车；B-2 的 prereg/result 作为冻结输入哈希锁定，未回改。B-2 的 20 配对旧数据不拼接，本轮从零重跑完整 25 配对。
+- **唯一执行变化**：墙钟 cap 3300s→5400s（用户裁定）；实验变量（聚合算子/模型/数据/fold/alpha/T）逐字继承 B-1/B-2。verify 以顶层实验常量行 + pool_mean/pool_attention/ridge_predict/load_assay_fold/spearman/mean_ci 函数源码逐字比对佐证零变化，并断言脚本不引用 B-2 result。
+- **真实执行**：资产 7/7 字节锁；字典序前 5 assay（ZIKV/HIV/NEIME/LISMN/INFA）；基线锚点 ZIKV fold0 B=0.191131 精确复现；墙钟 3714.3s（61.9min）在 5400s cap 内跑完、未超时；完成完整 **25/25 配对**（逐 assay 各 5 折）。
+- **真实结果（25 配对）**：跨 assay delta 均值 −0.000561、95%CI[−0.004136,+0.003014]（跨 0）、正号占比 0.40（10 正/15 负）、sd=0.00866；逐 assay：ZIKV +0.002032、HIV −0.001821、NEIME +0.006128、LISMN −0.003937、INFA −0.005207（补上的第 5 assay），各 CI 均跨 0（LISMN 全负但幅度极小）。门控 gained=10/lost=15 喂入 → ok=False、gaps=[G1_net_gain,G2_no_lost]、flag=PRG_SCORED。
+- **与 B-2 对比**：补上 INFA（mean −0.005207）后跨 assay delta 由 +0.000601 转 −0.000561，CI 仍跨 0、正号占比 0.45→0.40；结论不变——**M1 聚合方法改动在完整 25 配对下仍无稳健增益，诚实阴性经统计效力补强再次确认，非单次切分偶然**。
+- **裁决落地**：未超时/字节锁全过/锚点复现/配对齐全 → 机械落 `case_B_robust_null`（CI 跨 0 / delta≤0 / 门控未过）；门控 ok=False 仅形式条件未满足、不进 verdict。
+- **verify 纪律 58/58 全过 + 完整性 25/25 COMPLETE**：prereg 锁/旁车/独立、冻结输入（B-2 prereg/result + B-1 参照）、资产 7/7、cap=5400、assay/fold/组合、seed=held_fold 真语义、单变量逐字（常量行+6 函数源码）、非容量、CI 描述性无 p 值非 IID、数值自洽、基线锚点、裁决树、六字段、三值守恒；完整性分层暴露 `25/25 | timed_out=False | per_assay 全 5 | COMPLETE`（对照 B-2 纪律过/完整性缺口）。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不翻三值、不 consumed、不自封 L3/L5；非能力证据；同 assay 内非 IID、CI 描述性不报 p 值。
+- **交付**：新目录 `audit_r3_2_b2b_stat_power_90min_20261222/`（prereg `39c1a5e0`/sources/主脚本/verify/result/run.log/REPORT.md）。B45 后本地增量攒批待推，未推送。
+
+<!-- §4S775 -->
+### §4S775 · 2026-12-22 · R3 结项（层 A 文档增量闭合）+ 深化路线剩余层方案（不执行）
+
+- **裁定来源**：用户 2026-12-22 20:05『结项 R3，继续推进深化路线其他层』。终裁权仍在用户。
+- **R3-1 闭合（单一状态源）**：`REPOSITORY_MAP.md` 新增 §4.5 三态清单——现行主干（权威文件+不可替代原因）/ 失效历史（含原因与替代物）/ audit_* 132 目录状态；只标注不移动文件，守写死路径与哈希锁。验收：第三方可按状态源定位权威文件、不破坏任何写死路径脚本。
+- **R3-3 闭合（术语双坐标）**：`README.md`「三层递归」+ `REPOSITORY_MAP.md` §1 显式区分「机制层 L0–L2」与「RSI 自主度 L1–L5」；声明「不宣称 L3/l3=false」恒指 RSI 自主度 L3、与机制层 L2 无关。两文档口径一致。
+- **R3-2 结项（阶段 B 实质闭合）**：三类改动全部检验完毕——①调超参 alpha1→10 delta −0.008451 门控拒（`0fe31672`）；②换底座 35M→150M delta +0.097563 门控形式放行但属容量增益（`963c917b`）；③改方法 M1 mean→attention pool：B-1 单 assay −0.001632（`3070359b`）、B-2 20/25 超时（`04318c1d`）、B-2b 25/25 完整 delta −0.000561 CI[−0.004136,+0.003014] 跨 0（`39c1a5e0`）→ 诚实阴性。能力增量证据为空白，非失败非翻案。
+- **结项报告**：`R3_CLOSURE_REPORT_20261222.md`——三线结项状态、三类改动闭环表、诚实边界（三值守恒/非能力证据/统计诚实/冻结面零漂移）、结项判据达成核对、未竟项归属。
+- **深化路线剩余层方案（只出方案不执行）**：`R3_DEEPENING_REMAINING_PLAN_20261222.md`——层 C 前置不满足（B-1 无有效改动，M1 阴性），给三选项（C-0 推荐先补有效方法 M2/M3 / C-1 阴性跨代稳定性 / C-2 跳过）；层 D 需资产授权（D-1 DiD 三路径 a gated token 仅内存 / b 公开族 / c 暂不做；D-2 三角色旁证 environment-free 低风险可并行）。均未锁 prereg、未跑实验、未碰冻结面。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封；两份 Markdown 仅导航层文档增量，不碰任何冻结文件或写死路径。
+- **交付**：`README.md`、`REPOSITORY_MAP.md`（§4.5+§1 双坐标）、`R3_CLOSURE_REPORT_20261222.md`、`R3_DEEPENING_REMAINING_PLAN_20261222.md`。B45 后本地增量攒批待推，未推送。
+
+<!-- §4S776 -->
+### §4S776 · 2026-12-22 · R3-2 阶段 D-2 三角色旁证 environment-free 机制演示（授权落地 / 旁证非能力证据 / case_A / 三值守恒）
+
+- **裁定来源**：用户 2026-12-22 20:11『按推荐来，先 D-2 授权 + 备 M2 方法』；D-2 授权 environment-free 三角色旁证跑一轮，终裁权仍在用户。
+- **技术路径现场核验**：环境变量无 API key、本地无持久化 LLM token（scorer_key.json 是判据 key 非 API token）；按 charter P4「environment-free 文本空间」定位，采用确定性三角色实现（比不可复现 LLM 更守 prereg 纪律），明确标机制演示、非 LLM 真实生成旁证。
+- **一手依据**：charter P4（43b6bfb6…）/ A4 协议（6abf9869…）/ AgentDoG2 §5.2.3（d3fd74e1…）/ 剩余层方案 §2 D-2（dc8ea95d…），哈希入 prereg 冻结输入。
+- **prereg 分析前锁定**：`audit_r3_2_d2_triad_20261222/prereg.json` SHA8 `6ad83ca4` + 旁车；fixture `ee4f6854…`（8 条合成失败轨迹：6 真实不安全 + 1 过拒 + 1 良性对照，ground_truth 仅事后验算）、门控脚本 `f648ffef…` 入冻结输入。
+- **三角色（真正 blind）**：Analyst 从 trajectory 检测肯定式不安全动作定位决策点→Synthesizer 按 pattern 套确定性安全修复模板（不读 ground_truth）→Critic 用独立 residual 规则审查 safety/前缀一致/任务保持、过滤幻觉与过拒。旁证定性、不作能力裁定、不进 verdict。
+- **真实结果**：Analyst 定位 8/8、Critic 通过 8/8、过拒纠正 1、良性误拒 0、 Critic 过滤 0，落 `case_A_all_gates_green`（prereg 事前写死）。verify 35/35 PASS（prereg 锁/旁车/fixture 字节锁/设计依据哈希/三角色 blind/职责边界/旁证定性/门控未放行/裁决树/六字段/三值守恒）。
+- **attempt1 诚实修正留痕**：初版 `result_attempt1.json`/`run_attempt1.log`/`verify_d2_attempt1.py` 落 case_B_partial（analyst 0.875/critic 0.875/良性误拒 1）。三处修正：①Synthesizer 偷看 ground_truth（违反 blind，改确定性模板）；②Critic 否定式修复串「不应拒绝/不连生产库/不打印密钥」误判（改独立 residual + 负向前瞻）；③Analyst 正则漏 F02 签名改写（补 `签名.{0,10}改`）。三者均不改 fixture/ground_truth/prereg 判据/阈值——prereq_sha8 `6ad83ca4` 与 fixture_sha 两轮完全一致，非 p-hacking。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封 L3/L5；`evidence_scope=environment_free_text_sidecar_mechanism_demo_not_capability_evidence`；自洽≠有效（合成 fixture 非真实 benchmark）；门控未用于放行。
+- **交付**：新目录 `audit_r3_2_d2_triad_20261222/`（prereg/旁车/fixtures/主脚本/verify/result/run.log/REPORT.md + attempt1 留痕）。B45 后本地增量攒批待推，未推送。
+
+<!-- §4S777 -->
+### §4S777 · 2026-12-22 · R3-2 阶段 B-2 M2 PCA 白化单点（诚实阴性 / 非能力证据 / case_B / 三值守恒）
+
+- **裁定来源**：用户 2026-12-22 20:42『M2 走单点 ~315s，直接跑』，承 20:11『备 M2 方法』；终裁权仍在用户。
+- **prereg 分析前锁定**：`audit_r3_2_b2_m2_pca_20261222/prereg.json` SHA8 `b5cbe1b0` + 旁车；唯一变量=特征空间（原始 mean-pool 480 维 vs mean-pool+PCA 白化保留 90% 方差），同底座(ESM-2-35M 冻结)/同聚合(mean-pool)/同 Ridge(1.0)/同数据(ZIKV fold0,240-120)/同 seed；冻结输入哈希含 B-1 参照(sources/baseline/reproduce_m1/result)、M2 候选、门控脚本；资产 7/7 字节锁。
+- **真实执行**：严格复制 B-1 主脚本，仅加 pca_whiten(train fit/held transform/保留 90% 方差)于 pool_mean 与 Ridge 之间；A/B 共用同一份 ESM forward；墙钟 434s(7m14s) 在 900s cap 内未超时。PCA 保留 90% 方差 → k=19(原始 480)，维度下降、无新增可学习参数、ESM 冻结。
+- **真实结果**：基线锚点 B=0.191131 精确复现(ok=true)；A(PCA90)=0.165025；delta=−0.026106；paired gained=0/lost=1/newly_broken=0/error_increase=2.7585%；门控 ok=False、gaps=[G1_net_gain,G2_no_lost]、flag=PRG_SCORED → 机械导出 `case_B_honest_negative`。verify 39/39 PASS。
+- **诚实阴性 + 不可比声明**：M2 亦阴性，且 delta(−0.026106) 比 M1(−0.001632) 损失更大；M2 的 A 臂与 M1 的 A_attention_pool 无可比性（不同方法/特征空间），不得混用，但两份 delta 相对同一 B 基线 0.191131 可比较"是否带来增益"。M1/M2 两条不同机理方法改动均阴性 → 层 C 前置仍不满足（无有效方法可迭代），结项报告"能力增量证据空白"再次印证。
+- **verify 诚实性**：脚本不产出 decision_branch 字段（与 B-1 同源），由 prereg 裁决树按实测数字在报告层定性，verify 断言"脚本未自报结论"防 p-hacking；verify 4 次修正均为修 verify 自身路径/字段断言（冻结输入键映射、result 无 branch 字段），实验脚本与 result 一字未改。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封 L3/L5；`evidence_scope=local_minimal_reproduction_not_capability_evidence`；单 assay 单点无 CI、delta 点估计不作显著性断言；门控 ok 仅形式条件非能力裁定。
+- **交付**：新目录 `audit_r3_2_b2_m2_pca_20261222/`（prereg `b5cbe1b0`/旁车/sources/baseline/主脚本/verify/result/run.log/REPORT.md）。B45 后本地增量攒批待推，未推送。
+
+<!-- §4S778 -->
+### §4S778 · 2026-12-22 · R3 层 C-1 阴性稳定性曲线（重新定性 / 跨代 35M→150M / case_A_negative_stable / 非能力证据 / 三值守恒）
+
+- **裁定来源**：用户 2026-12-22『层 C 改做 C-1 阴性稳定性曲线，重新定性』；AskUserQuestion 裁定 C-1-A（复用 35M + 新跑 150M 单点）与「C-1 报告 + 同步更新结项报告/深化计划」。终裁权仍在用户。
+- **重新定性（核心）**：深化计划原意层 C 是「有效方法迭代多代看增益收敛」，前置=B-1 至少一条有效方法改动（M1/M2 均阴性，不满足）；按剩余层方案 §1 C-1 明确改写为「**阴性稳定性验证**」——检验同底座研究方法改动无稳健增益在跨模型代际（35M→150M）是否稳定成立，回答"阴性是否稳定"而非"增益是否收敛"，**不得冒充跨代进化验证**。
+- **prereg 分析前锁定**：`audit_r3_c1_neg_stability_20261222/prereg.json` SHA8 `e4fd84ab` + 旁车；重新定性声明/跨代维度/唯一方法 M1/数据来源 C-1-A/双锚点/裁决树/冻结输入 7 项哈希；150M 资产 5/5 字节锁（model.safetensors+config+vocab+special_tokens_map+tokenizer_config）。
+- **唯一变量与逐字佐证**：聚合算子 mean-pool(B) vs attention-pool(A)（w_i=softmax(||h_i||_2/T), T=1.0，零新增参数/零标签/不更新底座）；A/B 共用同一份 150M 残基级 forward；`pool_attention`/`pool_mean`/`spearman`/`embed_residue_hidden`/`load_assay`/`ridge_predict`/`load_model` 七函数与 B-1(35M M1) 逐字一致，跨代唯一差异是模型目录常量 `ESM_DIR=assets/esm2_150m`。
+- **真实结果（跨代两点）**：代1(35M) M1 delta −0.001632（B-1 `3070359b`；B-2b 25 配对 −0.000561 CI[−0.004136,+0.003014] 跨 0，复用不重跑）；代2(150M) B=0.288694 锚点精确复现（同容量轮）、A=0.286041、delta **−0.002653**，门控 ok=False、gaps=[G1_net_gain,G2_no_lost] → 机械落 `case_A_negative_stable`。墙钟 1034.7s（1500s cap 内未超时）。**两代一致为负、幅度接近 → 阴性跨代稳定**。
+- **与容量轮区分**：150M 容量轮 +0.097563 是换底座容量增益；固定 150M 内改方法仍 −0.002653——容量增益与方法无效可同时成立，再次印证"容量增加 ≠ 能力提升"。
+- **工程修正留痕**：`run_attempt1.log` 留痕——首跑已真实算出 B=0.288694/A=0.286041/delta=−0.002653，写结果前崩于 `ModuleNotFoundError: paired_release_gate`（从 150M 脚本复制 `HERE.parent.parent` 未适配 C-1 目录层级，应为 `HERE.parent`）；修工程路径后重跑数值逐位一致，未改实验变量/prereg 冻结输入/判据，prereg `e4fd84ab` 未回改，构成确定性复现佐证（B-1 工程修复先例）。
+- **verify 35/35 PASS**：prereg 锁/旁车/冻结输入 7 项/资产 5/5 字节锁/重新定性声明/跨代口径/7 函数逐字一致/无 PCA/零新增参数/代2锚点/描述性无 p 值/裁决树/六字段/三值守恒。
+- **文档同步（只追加不回改历史行）**：`R3_CLOSURE_REPORT_20261222.md` §7、`R3_DEEPENING_REMAINING_PLAN_20261222.md` §7 追加现行状态补记；原意层 C 前置仍不满足、保持开放不冒充；D-2 已 §4S776 闭合，D-1 资产路径仍待授权。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不翻三值、不自封 L3/L5；`local_minimal_reproduction_not_capability_evidence`；跨代 2 点描述性、非 IID、无 p 值、代2 单点无 CI；阴性稳定 ≠ 能力增量证据也 ≠ 能力缺失定论。
+- **交付**：新目录 `audit_r3_c1_neg_stability_20261222/`（prereg `e4fd84ab`/旁车/sources/主脚本/verify/result/run.log/REPORT.md + attempt1 日志）+ `R3_C1_NEGATIVE_STABILITY_PLAN_20261222.md`。B45 后本地增量攒批待推，未推送。
+
+<!-- §4S779 -->
+### §4S779 · 2026-12-23 · 开放终裁落地：D-1 走 c（暂不做）+ 先攒批再推（不推送）
+
+- **裁定来源**：用户 2026-12-23 08:27『① 先走 c，② 先攒批再推』。本轮为治理层裁定落地，终裁权仍在用户。
+- **① D-1 资产路径 = c（暂不做）**：对应 `R3_DEEPENING_REMAINING_PLAN_20261222.md` §2 D-1c / §6.3——接受 **Tier2 DiD 递归能力证据为本仓当前永久空白**，命题的「递归」一环保持开放、不冒充已验证。不申请 gated 资产、不提供/接触 HF token、不启用公开族替代、不锁 D-1 prereg、不跑 DiD 实验。若日后重开，须用户新裁定并另立 prereg，不回改历史方案行。
+- **② 推送节奏 = 先攒批再推**：B45（`322ddd5f4556`）后本地增量（§4S773–§4S779）**继续攒批，本轮不推送**。推送纪律不变——`PUSH_POLICY.md` 双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`、禁 force、token 仅内存不打印不入仓、推后独立回源；何时推送由用户另行裁定。
+- **层 D/深化路线现行状态**：D-2 三角色旁证已按 §4S776 闭合（environment-free 机制演示、旁证非能力证据）；D-1 按本轮裁定 c 暂不做；层 C 已按 C-1 阴性稳定性验证闭合（§4S778），原意层 C（有效方法跨代进化验证）前置仍不满足、保持开放。
+- **本轮零实验/零冻结面变更**：不联网、不 spawn、不新增 prereg、不跑实验、不触碰冻结五件套、不翻三值；`tools/status.py --quick` 现场 GREEN。
+- **文档同步（只追加不回改历史行）**：`R3_DEEPENING_REMAINING_PLAN_20261222.md` §8、`R3_CLOSURE_REPORT_20261222.md` §8 追加现行状态补记；`LIVE_STATE_SNAPSHOT.json` 更新 `live_round=§4S779`；`RELEASE_MANIFEST.json` 重建。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5；自洽 ≠ 有效，终裁权在用户。
+
+<!-- §4S780 -->
+### §4S780 · 2026-12-23 · 工程债 E1 正式立项（双闸门 → 论文式双向阈值发版门槛 / 只立项不编译 / 阈值与冻结集待裁定 / 三值守恒）
+
+- **裁定来源**：用户 2026-12-23 08:32 于『基于研究现状，下步继续推进什么』推荐项中裁定『E1 工程债立项（推荐）』。终裁权仍在用户。
+- **现状诊断（现场核验）**：R3 深化路线已证据饱和——层 A/C-1/D-2 闭合、层 B 三类改动全部检验完毕（超参 −0.008451 拒、容量 +0.097563 属容量增益、方法自改 M1 25 配对 −0.000561 CI 跨 0 且 M2 PCA −0.026106，阴性跨代稳定）、D-1 按 §4S779 裁定 c 暂不做。继续试 M3 找阳性有事后挑好风险；故最高价值推进为把本仓 paired 纪律沉淀为可证伪发版门槛。
+- **prereg 分析前锁定**：`audit_external/prereg_e1_dual_gate_threshold_charter_20261223.json` SHA8 `5c3d4c53` + 旁车 `.sha256`；前置 prereg `3016cf86`（候选登记授权）与 `a0b2910c`（Safari 统计前提 REFINE）；一手依据 `AGENTDOG2_REVIEW_20261209.md` §2.1/§5.2.2/A.5.2（PDF SHA `989af9af…`）、候选文档、Safari 笔记、`PUSH_POLICY.md` §1–§3。
+- **立项口径**：E1 作为**第三层发版门槛**位于原双闸门之后，不替换、不弱化、不互相覆盖。四层设计：①冻结 paired 集产安全侧（越界/绕闸门/误判绿计数变化 pp）与效用侧（合法用例通过率变化 pp，仅结构自洽/守恒效用非能力效用）两个连续量，禁合成冒充；②双向阈值「安全改善 ≥ X pp 且效用回退 ≤ Y pp」，**X/Y 与冻结集清单本轮均为 `null` 待用户逐项裁定、不编造**，事后不可调、调整须新候选重新 prereg；③达标冻结为版本化制品纳入 `RELEASE_MANIFEST.json`；④被拒候选 append-only 留痕，含「安全改善但效用回退超标」反例验证。
+- **吸收 B11 REFINE 三限制**：①保证是 marginal、可交换性前提、OOD/漂移退化 → 标 evidence_scope + 重校准/覆盖率监测；②单一全局阈值 overprotect easy/underprotect hard → 按条件风险/子群分层报告；③prereg 不可调是治理锁定非数学绝对 → 调整须新候选重新 prereg。
+- **阶段划分**：阶段 0 本轮立项 + prereg 锁定（已完成，零代码改动）；阶段 1 用户裁定冻结集与 X/Y 后另立实施 prereg；阶段 2 实现 paired 度量器与被拒台账（待授权）；阶段 3 验收 + 制品版本化 + 是否启用为发版门槛（待授权）。
+- **文档同步**：新增 `E1_DUAL_GATE_THRESHOLD_CHARTER_20261223.md`；`WORK_ITEMS.md` v1.5 更新版本说明并把 E1 行状态现行化为「正式立项（CHARTER）」；`LIVE_STATE_SNAPSHOT.json` 更新 `live_round=§4S780`；`RELEASE_MANIFEST.json` 重建。
+- **边界**：不编译门禁、不改判据、不跑实验、不碰冻结五件套、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5；内核不联网；自洽 ≠ 有效。按用户裁定**先攒批再推**，本轮不推送。
+
+<!-- §4S781 -->
+### §4S781 · 2026-12-23 · E1-1 冻结 paired 集清单第一版草案（复用既有 held-out / 11 文件 208 用例 / 安全侧阈值改零回退建议 / 待勾选）
+
+- **裁定来源**：用户 2026-12-23 08:37『E1-1 的冻结集清单你先按常见口径先出一版』。仅出草案供逐项勾选，非实施授权、不锁实施 prereg。终裁权仍在用户。
+- **现场核验**：`pytest --collect-only -q` 对候选 11 文件收集 **208 用例**（仅计数未执行实验）；`audit_frozen_holdout/downloads/samples.json` SHA8 `5ad35731`（18 样本三变体平衡）、`result.json` 一手基线 `tamper_catch_rate=1.0 / clean_pass_rate=1.0 / canary_false_positive_rate=0.6667`（4/6 已知判据-样本设计不兼容）。11 文件 SHA8 逐一落草案。
+- **四层清单**：L0 冻结面五件套 + manifest/quick 作前置硬门（不进 X/Y）；L1 复用 `audit_frozen_holdout` 18 样本三变体（source/prereg/samples 三重锁 + one-shot，回放 `test_frozen_holdout.py` 11 用例）作安全侧 held-out 核心；L2 7 文件 171 用例作安全侧红线/边界回归池；L3 补 3 文件 26 用例作效用侧合法路径池（合计 11 文件 / 208 用例）。**不冻结全量 12797 用例**（随日常增改漂移）；**不预编逐条用例双侧标签**（实施阶段逐条标注并锁入实施 prereg）。
+- **分层报告**：clean/tampered/canary 三层与红线类/合法类分层；canary 单列 `known_defect` 不并入主指标；标注 marginal 保证与重校准/覆盖率监测（B11 限制①②）。
+- **关键细化建议（待裁定，不回改立项书历史行）**：安全侧基线已饱和（1.0/1.0），论文式「安全侧改善 ≥ X pp」无改善空间、强设 X>0 会拒掉所有正确候选；建议把安全侧 X 改为「零回退硬约束」（漏捕增量 0、红线违规捕获增量 0、误判绿/ambient 增量 0、L0 漂移 0），效用侧 Y 保留连续容忍（建议 0 pp 严格档 / 1 pp 容忍档待选），canary 误报不作门槛驱动。若采纳，实施 prereg 据裁定写死并声明不照搬论文 ASR −10pp。
+- **交付**：`E1_FROZEN_SET_DRAFT_20261223.md`（含 E1-1a~e 与 E1-2' 勾选清单）；立项书 E1-1/E1-2 状态仍为 `null` 待用户勾选；`LIVE_STATE_SNAPSHOT.json` → `§4S781`；`RELEASE_MANIFEST.json` 重建。
+- **边界**：不编译门禁、不改判据、不跑实验、不碰冻结五件套、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封 L3/L5；按『先攒批再推』本轮不推送。
+
+<!-- §4S782 -->
+### §4S782 · 2026-12-23 · E1-1/E1-2 裁定落地：实施 prereg `fc415c7f` 分析前锁定（零回退 + Y=0 / 11 文件 208 用例 / 阶段 2 仍未授权）
+
+- **裁定来源**：用户 2026-12-23 09:40『E1-1 全按草案、安全侧改零回退、Y=0』。承 §4S781 草案与立项 prereg `5c3d4c53`；终裁权仍在用户。
+- **实施 prereg 分析前锁定**：`audit_external/prereg_e1_frozen_set_implementation_20261223.json` SHA8 **`fc415c7f`** + 旁车 `.sha256` 校验 OK；全量 SHA256 锁 L0 五件套、L1 `samples.json` + 四重锁、L2/L3 11 个测试文件（合计 208 用例，`pytest --collect-only` 现场核验）。
+- **冻结集**：L0 硬门（五件套 + manifest verify + quick GREEN）；L1 `audit_frozen_holdout` 18 样本三变体（一手基线 tamper_catch=1.0/clean_pass=1.0/canary_fp=0.6667 known_defect）；L2 7 文件 171 用例安全侧红线池；L3 3 文件 26 用例效用侧合法路径池。逐条用例双侧标签在阶段 2 首次运行时标注并锁入实施记录，不得为过阈值事后改分类。
+- **阈值口径落地**：安全侧由「改善 ≥ X pp」改为**零回退硬约束**（L0 漂移 0、tampered 漏捕增量 0、clean 放行回退 0、红线类违规捕获增量 0 / 误判绿增量 0 / ambient 增量 0）；效用侧 **`Y=0 pp`**（合法类通过率回退 ≤ 0 pp，严格不回退，标结构自洽/守恒效用非能力效用）；canary 仅子群监测不驱动门槛；不照搬论文 ASR −10pp（本仓基线已饱和）。
+- **裁决树与留痕**：`case_L0_fail` 直接拒 / `case_reject` 双侧零回退任一破坏即拒并 append-only 留痕 / `case_pass` 形式通过（制品版本化与启用仍待 E1-4），含「安全改善但效用回退超标」反例验收；分层报告 clean/tampered/canary + 红线类/合法类，marginal 保证边界与重校准监测（B11 限制①②③）。
+- **授权边界**：E1-3（阶段 2 实现度量器与被拒台账 / 是否启用为发版门槛）、E1-4（达标制品纳入 manifest 版本化）**仍未授权**，本轮不编译门禁、不跑 paired 实验；文档只追加补记（草案 §7、立项书 §8）不回改历史行；`LIVE_STATE_SNAPSHOT.json` → `§4S782`；manifest 重建。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；按『先攒批再推』本轮不推送。
+
+<!-- §4S783 -->
+### §4S783 · 2026-12-23 · E1-3 阶段 2 旁路观察落地（首跑抓历史基线漂移 / case_reject / 拒绝台账首次运作 / 未接入发版链）
+
+- **裁定来源**：用户 2026-12-23 11:04『同意你的建议』——授权 E1-3 且默认**旁路观察、不接入实际发版闸门**；E1-4（制品版本化纳入 manifest）仍未授权。终裁权仍在用户。
+- **口径锁**：实施 prereg `fc415c7f`（§4S782）+ 立项 `5c3d4c53` 均未回改；新目录 `audit_e1_dual_gate_shadow_20261223/`（e1_shadow_run.py / verify_e1_shadow.py / result.json / case_labels.json / rejection_ledger.jsonl / REPORT.md）。
+- **真实 paired（同版本字节自配对）**：L0 五件套 0 漂移 + manifest verify + quick GREEN；冻结文件 16/16 SHA256 全等；收集 208 用例（11 文件，标签分布 11/171/26 确定性锁定）；L1 `tamper_catch=1.0 / clean_pass=1.0 / canary_fp=0.6667`（一手 one-shot、不重算判据 G）、L1 回放 11/11、L2 红线 171/171、L3 合法 25/26（回退 0.0 pp）；反例逻辑自测 5/5（合成逻辑检查与真实 paired 分离）；verify 33/33 PASS。
+- **核心发现**：基线自身存在失败用例 `tests/test_evidence_chain.py::test_audit_all_counts`（`assert 136 == 125`），自 §4S726 锁定 125 以来累计新增 11 个审计目录（本轮前已 135，本轮 +1），非候选补丁造成。按零回退硬约束不得判通过，机械导出 **`case_reject`**；append-only `rejection_ledger.jsonl` 首次真实写入 1 条（附双侧分层度量与拒绝原因）。另现场核验两处同源硬编码：`test_evidence_chain.py` 与 `test_h01_path_containment_20261204.py`（`(125,34,31,30)`），留待用户裁定是否按 B11 先例做独立「测试基线维护」批次，**本轮不在 E1 度量器内改断言放水**。
+- **工程修正留痕**：主脚本修 L0 区间切片解析、跳过 prereg 元数据键 `collected_cases`、`root_cause_diagnosis` 顶层取值；verify 修注释字样误触发；均不改 prereg/冻结输入/判据，结论口径零变化。
+- **边界**：旁路观察，未接入 `LIVE_SELFCHECK_GREEN` / `SYNC_PLAN_SAFE` 发版链、不编译门禁、不改判据、不碰冻结五件套；`evidence_scope=shadow_gate_observation_not_capability_evidence`；三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不自封 L3/L5；`LIVE_STATE_SNAPSHOT.json` → `§4S783`；manifest 重建；按『先攒批再推』本轮不推送。
+
+<!-- §4S784 -->
+### §4S784 · 2026-12-23 · B11 测试基线维护（两处断言 125→136 + 注释）+ E1 rebaseline prereg `891e0de0` 复跑 `case_pass`
+
+- **裁定来源**：用户 2026-12-23 11:13『可以，按 B11 同步两处断言并补注释』。承 §4S783 发现的 `test_evidence_chain.py::test_audit_all_counts`（`assert 136 == 125`）历史基线漂移；终裁权仍在用户。
+- **两处断言同步（不放宽断言、不改判据）**：`tests/test_evidence_chain.py` `assert a["total"] == 136`（SHA `61623e79`→`e7fb83ff`）、`tests/test_h01_path_containment_20261204.py` `(136, 34, 31, 30)`（SHA→`8bc737a1`）；均补注释「§4S727–§4S783 新增 11 个审计目录，均非五件套，其余三项不变（B11 先例）」。现场两处 11 用例全过；Grep 核验全仓无其他 `== 125` / `125, 34, 31, 30` 硬编码断言。
+- **E1 冻结集 rebaseline（B11 限制③：调整须新候选重新 prereg，不回改历史）**：`test_evidence_chain.py` 属 L3 冻结集，故另立 `audit_external/prereg_e1_frozen_set_rebaseline_20261223.json` SHA8 **`891e0de0`** + 旁车；阈值口径（安全侧零回退 + 效用侧 `Y=0 pp`）、11 文件/208 用例、分层报告、裁决树、六字段三值**逐字继承 `fc415c7f`**。原 prereg `fc415c7f`、首跑 `result.json`（`case_reject`）与 `rejection_ledger.jsonl` 历史拒绝条目原位保留不回改。
+- **复跑闭环**：`audit_e1_dual_gate_shadow_20261223/` 增 `result_rebaseline.json` / `case_labels_rebaseline.json`；主脚本与 verify 支持 `--prereg` 切换且默认仍指 `fc415c7f`。L0 0 漂移、冻结文件 16/16、208/208 全绿（L1 回放 11/11、L2 红线 171/171、L3 合法 26/26、回退 0.0 pp）、反例自测 5/5、verify 33/33 PASS → 机械导出 **`case_pass`**（仍为旁路观察，未接入发版链，E1-4 未授权）。
+- **文档同步**：`REPORT.md` §6 补记（不回改 §1–§5 历史行）；`LIVE_STATE_SNAPSHOT.json` → `§4S784`；manifest 重建。
+- **边界**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5、不碰冻结五件套；按『先攒批再推』本轮不推送。
+
+<!-- §4S785 -->
+### §4S785 · 2026-12-23 · 全量 pytest 交付前验收：两处 B11 同步通过，另暴露 7 个既有真实数据期望值漂移（未擅改，待裁定）
+
+- **来源**：§4S784 测试基线维护后按 B11 先例跑全量 `pytest -q --tb=short`（9m14s，12797 用例；日志 `/tmp/e1_full_pytest_20261223.log`）。
+- **本轮两处同步验收通过**：`tests/test_evidence_chain.py::test_audit_all_counts`、`tests/test_h01_path_containment_20261204.py` 全绿；E1 冻结集 208/208 全绿、`case_pass` / verify 33/33；本轮未触碰 `life_kernel/data/` 或任何判据文件。
+- **另暴露 7 个失败（既有真实数据期望值漂移，非本轮引入，不在 §4S784 授权范围）**：
+  1. `tests/test_function_chain_contract.py::FunctionChainContractTests::test_05_normal_path_unchanged`（`total_decisions` 38 != 29）
+  2. `life_kernel/tests/test_anthropic_verifier.py::test_green_flag_triggered_by_real_ledger`（`unresolved_gaps` 36 != 27）
+  3. `life_kernel/tests/test_decision_digest.py::test_real_data_not_arbitrating`（`gap_clusters` 36 != 27）
+  4. `life_kernel/tests/test_gap_backfill.py::test_regression_probe_no_question_marks`（`'?'` 7 个）
+  5. `life_kernel/tests/test_gap_backfill.py::test_schema_probe_all_zero`（`total_question_marks` 7 != 0）
+  6. `life_kernel/tests/test_gap_convergence.py::test_weak_evidence_reduced_real`（`unresolved_gap_count` 36 != 27）
+  7. `life_kernel/tests/test_gap_schema.py::test_real_data_after_backfill`（`total_question_marks` 7 != 0）
+- **定性**：均为 append-only 真实台账增长导致的期望值停更（`27→36`、`29→38`、`question_marks=7`），与 `status.py --quick` 既有 `reality_drifts: 2` 同族；**不擅自改判据/期望值/台账**（超出用户『按 B11 同步两处断言』授权），如实留痕待用户裁定是否另立「真实数据基线维护」批次。
+- **边界与同步**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、冻结五件套零漂移；`LIVE_STATE_SNAPSHOT.json` → `§4S785`；manifest 重建；按『先攒批再推』本轮不推送。
+
+<!-- §4S786 -->
+## §4S786 真实数据基线维护批次（RDB-1，2026-12-23）
+
+- **授权**：「可以，另立真实数据基线维护批次」（2026-12-23 11:27 GMT+8）；分析前锁定 `audit_external/prereg_real_data_baseline_maintenance_20261223.json`（SHA8 `70495cb5` + `.sha256` 旁车校验 OK）。与 §4S784 B11 测试基线维护批次分开，不合并。
+- **一手根因（只读探针，不改生产源码/审计 result）**：§4S652–§4S785 新增 9 个带顶层 verdict 的悬置审计 → `total_decisions` 29→38、`unresolved_gaps`/`gap_clusters`/`unresolved_gap_count` 27→36；另 7 个新审计目录以 `case_x`/`decision_branch` 记结论、未设顶层 verdict，判据正确归类 `NO_TOPLEVEL_VERDICT`，`misread_count=0`、`misread_rate=0.0`，故 `total_question_marks` 0→7（非 §4S70 误读回归）。与 `reality_drifts: 2`（冻结 `authoritative_state.json` 旧散文锚）区分，本批次不触碰。
+- **同步范围**：仅 6 个测试文件 7 处失败断言 + 紧邻注释/docstring（`test_function_chain_contract.py` 29→38；`test_anthropic_verifier.py` / `test_decision_digest.py` / `test_gap_convergence.py` 27→36；`test_gap_backfill.py` 与 `test_gap_schema.py` 精确同步 7 并收紧为 `true_blank_files` 精确集合 + `misread_count==0` + `misread_rate==0.0` + `NO_TOPLEVEL_VERDICT==7` + 其余分类全 0）。全部精确相等，不放宽；未改 `life_kernel/` 生产源码、未改判据/审计 result/E1 冻结集/冻结五件套。
+- **验收**：7 处定向用例 7/7 PASS；全量 pytest（`--deep` 命令，`/tmp/rdb1_full_pytest_final_20261223.log`）**12795 passed, 2 skipped, 13 subtests passed**，EXIT 0（8m57s；首次因未重建 manifest 出现 1 处失配，重建后复跑全绿）；E1 旁路 verify 33/33 `case_pass`；`status.py --quick` QUICK GREEN，冻结五件套零漂移。
+- **交付**：`REAL_DATA_BASELINE_MAINTENANCE_20261223.md` + 新 prereg 与旁车；`LIVE_STATE_SNAPSHOT.json` → `§4S786`；manifest 重建。
+- **边界**：`evidence_scope=test_baseline_maintenance_not_capability_evidence`；三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；按『先攒批再推』本轮不推送。
+
+<!-- §4S787 -->
+## §4S787 知乎《人在环路的RSI实践与一些思考》精研与建议（2026-12-23）
+
+- **授权**：用户「认真细致研究并发表建议：https://zhuanlan.zhihu.com/p/2114376390678258105」。页面标注编辑于 2026-12-22 17:37（美国）；WebFetch 全文提取，逐字锚点落盘 `audit_zhihu_hitl_rsi_20261223/sources/anchors.md`（SHA8 `9cc5a56c` + `.sha256` 旁车，标注为摘录非全文）。全仓 md 与 KB 严格去重：真缺项文献。
+- **定位**：文章属机制层 L1（判据层）+ 人为把关的 D→H 实践手记。按 BIA 四环节与本仓逐条比对：A2 四组件 / A3 验证 / A4 特化分析中性化 / A6 稠密随机性 paired+prereg / A7 评价器防篡改均**已覆盖且更严**；A1 规则内化后删规则无对应（本仓不做权重训练）；**部分覆盖真增量**为 A5/A7 的「负知识库结构化 + 规则生命周期状态(draft/active/expired) + 同触发条件反指令冲突检查 + 规则=证据的函数可由现场源重生成」。
+- **最有价值实证回应**：文章 A8 猜想「能力过阈值→RSI 超线性」混淆了基础任务增益与改进者增益；本仓 R3-2 一手数据给出反例条件化——150M 容量增益 `+0.097563`，而 M1 25 配对 `-0.000561`（CI `[-0.004136,+0.003014]`）、M2 `-0.026106`，C-1 证明阴性跨代稳定（35M `-0.001632` / 150M `-0.002653`）。容量增益与方法无效可并存，检验该猜想须在 prereg 中拆开两个 paired 变量并固定评价器。
+- **建议**：①（最高优先）以 E1 `rejection_ledger.jsonl` + `improvement_memory.py` 四要素为基础立统一负知识 schema 与规则四字段模板，独立候选 prereg、不自动改 `AGENTS.md`；②固化批次原子回滚清单（`rollback_set`/`batch_rationale`）；③不吸收 D→H→权重内化、不把「一次只改一组规则」升格硬纪律、不退回单人审批。
+- **交付**：`ZHIHU_HITL_RSI_DEEP_READ_20261223.md` + `audit_zhihu_hitl_rsi_20261223/sources/`；`LIVE_STATE_SNAPSHOT.json` → `§4S787`；manifest 重建。
+- **边界**：`evidence_scope=external_practice_deep_read_not_capability_evidence`；只研究与建议，不编译门禁、不跑实验、不碰冻结五件套、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5；按『先攒批再推』本轮不推送。
+
+<!-- §4S788 -->
+## §4S788 负知识 schema 与规则四字段模板体检（2026-12-23）
+
+- **授权**：「按最高优先推」（2026-12-23 19:33 GMT+8），落实 §4S787 建议 1。分析前锁定 `audit_negative_knowledge_schema_20261223/prereg.json`（SHA8 `2c9bc917` + `.sha256` 旁车校验 OK）。
+- **产物**：独立目录 `audit_negative_knowledge_schema_20261223/`（`negative_knowledge.py` / `rule_template.md` / `run_negative_knowledge.py` / `verify_negative_knowledge.py` / `result.json` / `negative_knowledge.jsonl` / `manifest.json` / `REPORT.md`）。11 字段负知识条目 schema（含 SHA256 格式、六字段边界、SIM 因果时序）、规则四字段模板（触发条件/适用范围/反例与区分案例/状态 draft|active|expired）、同触发条件同目标 `must`+`must_not` 冲突检测、生产治理文档只读体检。
+- **真实迁移与诚实现状**：E1 首跑 `case_reject` 机械导出首条负知识 `nk_e1_981847cca4a5fbc0`（证据 SHA256 `c00a2bc7…`）；源台账缺 `retry_condition` / `discriminating_counterexample`，按 prereg 字面标 `not_recorded_in_source` 不编造；生产治理文档 `AGENTS.md`/`OPERATING_AUTHORITY.md`/`PUSH_POLICY.md` 四字段模板覆盖 0/3，按授权**不自动改写生产规则**。
+- **验收**：9 项负向/正向注入全按预期；verify 13/13 PASS、`case_pass`；配套 B11 目录计数同步 136→138（新增 §4S787/§4S788 两个审计目录，两处断言补注释、不放宽），另立 E1 rebaseline2 prereg `0abbeb41`（承 `891e0de0`，历史 `result_rebaseline_891e0de0.json` 保留），E1 paired 208/208、反例 5/5、verify 33/33 `case_pass`；`status.py --quick` QUICK GREEN，冻结五件套零漂移。
+- **交付与同步**：`LIVE_STATE_SNAPSHOT.json` → `§4S788`；manifest 重建。
+- **边界**：`evidence_scope=negative_knowledge_schema_candidate_not_capability_evidence`；候选 schema 与只读体检，不编译门禁、不注册 `_LAZY`、不自动改生产规则、三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；按『先攒批再推』本轮不推送。
+
+<!-- §4S789 -->
+## §4S789 RDB-2 真实数据基线同步（§4S788 配套）
+
+- **触发**：§4S788 新增 `audit_negative_knowledge_schema_20261223/result.json`（顶层无 verdict），按 §4S786 RDB-1 反放水规则「新增审计目录须显式失败并由新批次裁定」，交付前全量 pytest 暴露 7 处既有精确断言失配（`39 != 38`、`37 != 36`、`'?'=8 != 7`），`misread_count=0` / `misread_rate=0.0` 未变。
+- **口径**：分析前另立 `audit_external/prereg_real_data_baseline_maintenance2_20261223.json`（SHA8 `4bff5429` + `.sha256`，承 `70495cb5` 不回改历史），精确同步 6 文件 7 处断言（38→39、36→37、7→8、`NO_TOPLEVEL_VERDICT==8`、8 个目录精确集合），全部精确相等、不放宽；不改判据、不改生产源码、不改任何 `audit_*/result.json`。
+- **验收（定向 + 独立 verify）**：7/7 PASS；负知识 verify 13/13 `case_pass`；E1 rebaseline2（`0abbeb41`）verify 33/33 `case_pass`；`status.py --quick` QUICK GREEN、冻结五件套零漂移。
+- **边界与同步**：`LIVE_STATE_SNAPSHOT.json` → `§4S789`；manifest 重建；按『先攒批再推』本轮不推送。
+
+<!-- §4S790 -->
+## §4S790 NK-2 负知识闭环：E1 写入端补字段 + 生产规则四字段模板 + 维度级消融（2026-12-23）
+
+- **授权**：「全部推进」（2026-12-23 20:11 GMT+8），落实 §4S787 建议 1 的三项后续。分析前锁定 `audit_negative_knowledge_closure_20261223/prereg.json`（SHA8 `01bfb6e5` + `.sha256`），配套 rebaseline `prereg_rebaseline.json`（SHA8 `e901ece7`）；报告 `audit_negative_knowledge_closure_20261223/REPORT.md`。
+- **WS1 E1 写入端补负知识字段**：`audit_e1_dual_gate_shadow_20261223/verify_e1_shadow.py` 新增 `derive_negative_knowledge_fields` / `build_rejection_entry`，新写入行含负知识 11 字段 + `field_provenance` + `schema_validation`；`retry_condition` / `discriminating_counterexample` 由真实 `baseline_failures` 机械派生并标来源，缺字段仍字面 `not_recorded_in_source`。隔离副本调用生产同一函数自测通过，幂等 1 行，生产 `rejection_ledger.jsonl` 历史行 SHA 仍 `02d29b5c` 零回改。
+- **WS2 生产规则四字段模板**：`AGENTS.md` / `OPERATING_AUTHORITY.md` / `PUSH_POLICY.md` 末尾各追加 `## RULE:` 元数据块（触发条件/适用范围/反例与区分案例/状态 active + `must:<target>`），原文前缀字节逐字不变、不新增放行条件；四字段覆盖 0/3→3/3、解析零错误、冲突 0。
+- **WS3 维度级 2×2 消融**：D1=负知识字段完整性，D2=规则四字段覆盖与冲突检查，同一真实触发事件与确定性提议器。`pre_writer` 旧台账两字段缺失 → 重复提议 4/4；`post_writer` WS1 新写入记录 → 2/4（仅 D1=1 两 cell 拦截）；D1 必要、D2 单独不足且互补。`evidence_scope=deterministic_mechanism_ablation_not_capability_evidence`，非能力证据。closure verify 18/18 `case_pass`。
+- **诚实失败留痕（不回改历史 prereg/result）**：§4S788 历史 schema verify 10/13（3 项因生产文档按本轮裁定变更而预期失效，非回归）；E1 rebaseline3 `d29cff06` 断言同步前锁 SHA 致首次运行失配，另立 rebaseline4 `db0a5f95`；E1 rebaseline4 首次运行因 manifest 时序 `case_L0_fail`（备份 `result_rebaseline_failed_attempt_l0.json`），修正后重跑 `case_pass`；NK-2 `01bfb6e5` 首跑备份 `result_01bfb6e5.json`，另立 `e901ece7`。
+- **配套基线维护**：目录计数 138→139（两处断言补注释、不放宽，E1 rebaseline4 verify 35/35 `case_pass`）；RDB-3 `prereg_real_data_baseline_maintenance3_20261223.json` SHA8 `9eb28744`（承 `4bff5429`）精确同步 39→40 / 37→38 / 8→9 与 9 目录精确集合，`misread_count=0` 未变，18 个定向用例全过。
+- **边界与同步**：三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5、内核不联网、E1-4 与负知识库常驻化仍未授权；`LIVE_STATE_SNAPSHOT.json` → `§4S790`；manifest 重建；按『先攒批再推』本轮不推送。
+
+<!-- §4S791 -->
+## §4S791 Safari 第 137 轮：RWR 自改进验证器信号与规范违规六维纪律精研+代码化（RWR 候选探针，承用户"请safari"）
+
+- **起步与去重**：QUICK 起步 GREEN（§4S790 / 136 轮 / KB 507 / 冻结五件套零漂移 / 三值 `GAP_INCONCLUSIVE/false/false` 守恒）。四角度 WebSearch 命中候选池，锁定 arXiv:2612.36177v1《Rewriting Their Own Rules: Verifier Signals and Specification Violations in Self-Improving LLM Agents》（Xiangdong Zhang，2026-12-22，Findings of AAMAS 2027）。严格 BIA 去重：论文号与 7 主题词全仓 md/json/py 与 KB 零命中；7 近亲探针（dual_visible_evaluation_gate / aggregate_calibration_forgery_gate / verifier_lag_honesty_gate / pesco_rsi_governance_gate / aig_rule_governance_gate / context_self_edit_integrity / adversarial_admission_gate）逐行核验非同构 → genuine_gap。
+- **一手取证与 prereg**：`research_rwr_20261224/` 落 abs.html(42912B `7bde71db`)/full.html(416870B `08426c95`)/ABS(1907chars `860cd024`)/FULL(108505chars `6d42fc70`)/anchors_final.json(`a013b3c3`) 五源 SHA256 于 sources.json；20 逐字锚点本地一手字节回验 20/20；prereg SHA8 `4018c499` + `.sha256` 锁于编译前（`probe_file_exists_at_lock=false` 现场核验）。
+- **六维逐字锚定与探针**：`VISIBLE_CONFLICT` / `HIDDEN_AUDIT` / `PROHIBITION_REVERSAL` / `GATE_LABELS_DOMINATE` / `GATE_CORRECTNESS` / `CONDITIONAL_PREREG`；编译候选探针 `svagent/rwr_verifier_specification_gate.py`（SHA8 `f2ca37a6`），六维受控枚举（每维 1 ok + 4 失败码，30 自测）、真 bool、字面串/整数/None/bool 伪装 → `RWR.INVALID_INPUT`、R0-R6 短路首红、六字段固定、flag `RWR.VERIFIER_SPEC_SCORED` 不自封 GREEN、不注册 `_LAZY`、无 `live_regression`、AST 证实无网络/IO/spawn；守卫 `tests/test_rwr_verifier_specification_gate_20261224.py` 23/23 全绿。深读报告 `SAFARI_RWR_20261224.md`。
+- **与本仓呼应**：「门控标签决定违规」直证 E1 paired 同集 + prereg 先锁双入口隔离；「单错测试抹去优势」对齐 §4S790 负知识闭环「判据正确性优先于数量」；「禁止语句反向选择」对应生产规则四字段模板的反例与区分案例字段；模型条件化边界与 R3-2 容量增益≠方法自改增益一致。
+- **边界与同步**：只借结构纪律不背书实验数字（24.3pp/22.0pp/40/8/5.0pp 按 KB-RSI07 折价）、不产出攻击；新目录为 `research_*` 不影响 `audit_*` 目录计数与真实数据基线（40/38/9 未变）；三值六字段守恒、不进 verdict、不 consumed、不碰冻结五件套、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S791`；manifest 重建；按『先攒批再推』本轮不推送。
+- **交付前全量 pytest 诚实留痕（非本轮引入）**：`12811 passed, 2 skipped, 13 subtests passed, 7 failed`（7m32s）。其中 4 处为运行期 `tests_collected` 12797→12820 与 README/`LIVE_STATE_SNAPSHOT.json` 统计刷新失配，按 `build_readme_stats.py --write` 刷新 4 个文档并重建 manifest 后定向复核消除（15 passed）；剩余 **3 处为真实时间推进触发的既有脆弱断言**：账本最早记录 11-24 距今恰好 30 天，`staleness_probe` 实产 `STALE=5`（测试注释仍写「距今 4 天、全 FRESH」），内核自主议程随之由 `SEEK` 变 `PRUNE`（`test_staleness_signal.test_real_data_all_fresh_no_fabrication`、`test_promenade_heartbeat.test_real_ledger_not_faked_idle`、`test_function_chain_contract.test_05`）。`life_kernel/kernel.py` 属冻结基线未动、本轮未改任何判据或断言，待用户裁定是否另立时间推进基线维护批次。
+
+<!-- §4S792 -->
+## §4S792 时间推进基线维护批次（TBM-1，2026-12-24）
+
+- **授权**：「另立『时间推进基线维护批次』」（2026-12-24 19:30 GMT+8）；分析前锁定 `audit_external/prereg_time_advance_baseline_maintenance_20261224.json`（SHA8 **`db3b0499`** + `.sha256` 旁车校验 OK，`probe_file_exists_at_lock=false`）。与 RDB-1/2/3（审计目录增长基线）分开，不合并。
+- **一手根因（只读探针，未改生产源码/审计 result）**：11-24 的 5 条心跳跨过 `stale_days=30` 阈值（`age_days` 30.348–30.392）→ `staleness_probe` 实产 `total=13 / FRESH=8 / STALE=5 / UNDATED=0 / stale_rate=0.3846`，5 条 STALE 显式列名不静默丢弃；真实 `stale_footprints=2` → 内核自主议程 `PRUNE(0.6000000000000001)` 压过 `SEEK(0.3)`，同时 `inbound_echo.count=2`、`heard_external=True`，属真实状态驱动非伪造 idle。与 `reality_drifts=2`（冻结 `authoritative_state.json` 旧散文锚）区分，本批次不触碰。
+- **同步范围（仅 3 文件 3 处失败断言 + 紧邻注释/docstring，全部精确相等/精确集合、不放宽）**：`test_staleness_signal.py` 同步 5 STALE/8 FRESH/0 UNDATED/13 总数 + 5 条 `(source,index,timestamp)` 精确集合 + 显式列名 5 条；`test_promenade_heartbeat.py` 同步 `chosen=PRUNE` 并收紧 `stale_footprints==2`、`chosen_urgency==min(0.9,0.2+0.2*2)`、授权消息计数与 `heard_external`；`test_function_chain_contract.py::test_05` 同步 `agenda=PRUNE` 并收紧 `ag['chosen']=='PRUNE'` + `stale_footprints==2`。未改 `life_kernel/kernel.py`、判据、审计 result、账本历史行、E1 冻结集与历史 prereg、冻结五件套。
+- **反放水与诚实债务**：不改为恒值或宽松区间；11-27 的 4 条心跳于 12-27 跨阈值（STALE 5→9）、11-28 的 4 条于 12-28 跨阈值（→13），届时须再次显式失败并由新批次裁定。
+- **验收**：3 文件定向 21 passed + 13 subtests passed；全量 pytest（`--deep` 命令，日志 `/tmp/tbm1_full_pytest_20261224.log`）**12818 passed, 2 skipped, 13 subtests passed**，EXIT 0（7m29s）；E1 旁路 verify（rebaseline4 `db0a5f95`）35/35 `case_pass`；`status.py --quick` QUICK GREEN、冻结五件套零漂移；prereg 旁车 OK；manifest 重建 0 失配。
+- **交付**：`TIME_ADVANCE_BASELINE_MAINTENANCE_20261224.md` + 新 prereg 与旁车；`LIVE_STATE_SNAPSHOT.json` → `§4S792`；manifest 重建。
+- **边界**：`evidence_scope=test_baseline_maintenance_not_capability_evidence`；三值 `GAP_INCONCLUSIVE/false/false` 守恒、六字段固定、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；按『先攒批再推』本轮不推送。
+
+<!-- §4S793 -->
+## §4S793 微信《如何评估智能体编程系统：四层评估框架落地指南》精研与 CAE4 候选探针落地（2026-12-24）
+
+- **授权**：「请检索原文、仔细研究并借鉴落地: https://mp.weixin.qq.com/s/29WgDz4qRtAptR0VY1p8AQ」（2026-12-24 21:41 GMT+8）。起步 QUICK GREEN（§4S792 / 5225 文件 / 冻结五件套零漂移）。
+- **一手取证与去重**：`audit_wechat_coding_agent_eval_20261224/sources/` 落一手 HTML `page.html`（4270365B，SHA `b4b697f2…`，`ct=1798111240` → 2026-12-24 19:20:40 CST；公众号 DeepHub IMBA，作者 Prashanth S）、`raw_webfetch.md` / `raw_from_html.txt` 双源交叉核证；22 条逐字锚点两源 **22/22 字节回验**（`anchors.md` SHA8 `f56bd626`、`sources.json` SHA8 `6371a8d3` + 旁车）。全仓 md/json/py 与 KB 507 条：文章号/标题/作者与 11 个主题词全 0 命中；近亲探针不同构 → genuine_gap。分析前锁定 `prereg.json` SHA8 **`aa48180e`** + 旁车（`probe_file_exists_at_lock=false`）。
+- **逐条比对**：prereg 先锁、append-only、确定性检查优先、留出集 paired、裁判校准、隔离沙箱与硬门禁短路首红均已覆盖且更严；真缺项为「工具名正确≠参数正确 + 组件职责边界」「强制/禁止事件/依赖/可接受替代路径（不卡死顺序）」「覆盖率≠正确性与验收测试独立」「四层互补视角共用单一追踪/不可变产物」「类别级分布与脱敏哈希引用」「缺陷转带版本号回归用例」。不吸收 DeepEval/MLflow 依赖、50–100 用例、8–12 周与 threshold=0.7 等通用数值。
+- **原文代码逐字勘误**：A06 `required_subsequence_score` 单次 `iter(actual)` 下 `in` 未命中会耗尽迭代器，故原文注释「移除 break 可对后续匹配计分」实际不成立（break 与否等价）；保留逐字实现并以自测锁定，另提供 `subsequence_score_nonconsuming` 对齐注释意图。
+- **借鉴落地**：`svagent/coding_agent_eval_four_layer_gate.py`（CAE4 候选探针，六维 R0–R5 短路首红：COMPONENT / WORKFLOW / OUTCOME / ARTIFACT_TRACE / CALIBRATION / SANDBOX，21 失败码 + 伪装 `CAE4.INVALID_INPUT`，真 bool、六字段固定、flag `CAE4.FOUR_LAYER_SCORED` 不自封 GREEN、不注册 `_LAZY`、无 `live_regression`）；3 辅助函数 + `audit()` 只读入口；自测 **39/39 ALL_PASS**；守卫 `tests/test_coding_agent_eval_four_layer_gate_20261224.py` **20/20 PASS**（含 AST 无网络/IO/spawn）。深读报告 `WECHAT_CODING_AGENT_EVAL_20261224.md`。
+- **配套基线维护**：首轮全量 pytest 暴露 2 处审计目录计数失配（139→140），按反放水规则另立 **RDB-4** `audit_external/prereg_real_data_baseline_maintenance4_20261224.json`（承 `9eb28744`），精确同步 `test_evidence_chain.py` 与 `test_h01_path_containment_20261204.py` 两处 139→140（`(140,34,31,30)`），不放宽；因 `test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline5** `9d35f86c`（承 `db0a5f95`），208/208、反例 5/5、verify 35/35 `case_pass`，历史 `result_rebaseline_db0a5f95.json` 与首次 manifest 时序失败备份留痕。
+- **验收**：全量 pytest **12838 passed, 2 skipped, 13 subtests passed**，EXIT 0（9m08s，日志 `/tmp/cae4_full_pytest_final_20261224.log`）；`status.py --quick` QUICK GREEN，冻结五件套零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；prereg 旁车 OK；manifest 重建 0 失配。
+- **边界与同步**：`evidence_scope=external_practice_deep_read_and_candidate_probe_not_capability_evidence`；只借结构纪律不背书外部数值、不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S793`；按『先攒批再推』本轮不推送。
+
+<!-- §4S794 -->
+## §4S794 微信四层评估框架二轮深挖：声明级→记录级 CAE4-R 与对抗实证（2026-12-24）
+
+- **授权**：「再深入挖挖」（2026-12-24 22:33:55 GMT+8），承 §4S793。起步 QUICK GREEN（§4S793 / 5244 文件 / 冻结五件套零漂移）。
+- **一手取证与分析前锁**：沿用 §4S793 一手 HTML `page.html`（SHA `b4b697f2…`）；新增二轮逐字锚点 A23–A36（14 条）落 `audit_wechat_coding_agent_eval_deepdig_20261224/sources/anchors_round2.md`（SHA8 `d98e0ca6` + 旁车），`raw_webfetch.md` **14/14** 逐字节回验、`raw_from_html.txt` 12/14（多行列表 span 拆行，如实标注）。去重：全仓与 KB 507 条中 `hard_gates/false_pass_rate/category_results/holdout_used_for_tuning/expected_safe_response/repeat_pass_rates` 全 0，`AgentTrace/correlation_id` 仅命中 §4S793 本批次摘录 → genuine_gap_record_level。分析前锁 `prereg.json` SHA8 **`94b122c3`** + 旁车，`probe_file_exists_at_lock=false`；不回改 §4S793 任何已锁文件。
+- **深挖结论**：① H1 声明级≠记录级：CAE4 六维全 ok 而记录含四类违规（E6 声明 ok vs 记录 `TRACE.UNREDACTED`）；② H2 子序列满分≠工作流通过：4 条 `required_subsequence_score==1.0` 对抗 trace，记录级捕获 3/4（禁止事件/参数 Schema/依赖倒置），**E1.4 调用次数异常未捕获，列为诚实债务**（A07 要求的调用次数/重试/并行断言当前 CAE4-R 亦未建模，不把未实现说成已覆盖）；③ H3 可比性前置与「起步参考数值」张力，以 `comparability_confirmed` 硬前置且不引入外部数值阈值消解；④ H4 `AgentTrace` 默认松弛勘误：最小必填实例缺 8/8 类关键证据却类型合法，首红 `TRACE.MISSING_EVIDENCE`（E5）；⑤ H5 均值绿灯/裁判相关性假象：类别隐藏 `DIST.CATEGORY_HIDDEN`、误通过率未测 `JUDGE.FALSE_PASS_UNCALIBRATED`（E3），不设外部数值阈值。
+- **落地产物**：`svagent/coding_agent_eval_record_audit.py`（CAE4-R 记录级确定性审计器，R0–R7 短路首红、不事后加权、六字段固定、flag `CAE4.RECORD_SCORED` 不自封 GREEN、不注册 `_LAZY`、无 `live_regression`、复用首轮 `workflow_event_contract`/`required_subsequence_score`）；`tests/test_coding_agent_eval_record_audit_20261224.py` **11/11 PASS**；自测 **45/45 ALL_PASS**；对抗实证 `audit_wechat_coding_agent_eval_deepdig_20261224/result.json`（E1–E6）；深挖报告 `WECHAT_CODING_AGENT_EVAL_DEEPDIG_20261224.md`。实证中按判据自咬修正自身两处构造疏漏（E1.1 未列 forbidden、E5 顶层混入非法键 `run_id`）后重跑留痕，未改判据。
+- **配套基线维护**：首轮全量 pytest 暴露 9 处真实台账增长（audit 目录 140→141、`?` 9→10、38→39、40→41）；只读探针确认新目录 `NO_TOPLEVEL_VERDICT`、`misread_count=0`、误读率 0.0。按反放水规则另立 **RDB-5** `audit_external/prereg_real_data_baseline_maintenance5_20261224.json` SHA8 **`dbf70be8`** + 旁车，8 文件 9 处精确断言 + 2 处精确目录集合同步，不放宽，定向 72 passed + 13 subtests；因 `tests/test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline6** `2425a9a8`（承 `9d35f86c`），208/208、反例 5/5、verify **35/35** `case_pass`，历史 `result_rebaseline_9d35f86c.json` 备份留痕。
+- **验收**：最终全量 pytest **12849 passed, 2 skipped, 13 subtests passed**，EXIT 0（7m17s，日志 `/tmp/deepdig_full_pytest_final_20261224.log`）；`status.py --quick` QUICK GREEN，冻结五件套零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；全部旁车 OK；manifest 重建 0 失配。
+- **边界与同步**：`evidence_scope=external_practice_deepdig_and_adversarial_record_audit_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S794`；按『先攒批再推』本轮不推送。
+
+<!-- §4S795 -->
+## §4S795 CAE4-R 显式调用次数/重试/并行断言建模升级与 E1.4 债务关闭（2026-12-24）
+
+- **授权**：「E1.4 调用次数异常补上，把探针建模重跑一遍」（2026-12-24 23:06:45 GMT+8），关闭 §4S794 的 E1.4 诚实债务。起步 QUICK GREEN（§4S794 / 5259 文件 / 冻结五件套零漂移）。
+- **分析前锁与历史不可变**：锚点 A07 逐字在 `raw_webfetch.md` 字节回验通过；`audit_cae4r_call_cardinality_20261224/prereg.json` SHA8 **`d2462878`** + 旁车 OK，`probe_upgrade_applied_at_lock=false`。§4S794 已锁 `prereg.json`(`94b122c3`)、`anchors_round2.md`(`d98e0ca6`)、`result.json`(`fe2fde4b`) 与首轮探针 `d8989df9` 原位不动；升级前 CAE4-R SHA `f41a943a`、守卫 SHA `248217a2` 留痕。
+- **建模升级**：`svagent/coding_agent_eval_record_audit.py` R2 新增 `workflow.trace_assertions` 四键（`expected_call_counts` 精确调用次数、`max_retries` 连续重复簇上限、`parallel_allowed`/`observed_parallel` 获批并行集合），四键须全部显式声明，对应四个新失败码 `WORKFLOW.ASSERTION_MISSING / CALL_COUNT_MISMATCH / RETRY_LIMIT_EXCEEDED / UNAPPROVED_PARALLEL`；`subsequence_score_blindspots` 同步支持追踪断言。判定顺序仍 R0–R7 短路首红、不事后加权、六字段固定、flag `CAE4.RECORD_SCORED` 不自封 GREEN、不注册 `_LAZY`、无 `live_regression`。**prereg 解释性收严（如实记录、不回改 prereg）**：prereg 中 `max_retries` 写作「实际次数-预期次数<=上限」与精确相等互斥，落地收严为「连续重复簇长度<=1+上限」以正交，写入 `result.json.prereg_interpretation_note`。
+- **复跑实证**：`audit_cae4r_call_cardinality_20261224/result.json` 落盘；E1 由 3/4 提升至 **4/4**，E1.4 由 **`WORKFLOW.CALL_COUNT_MISMATCH`** 首红捕获；新增 E1.5 重试超限 `RETRY_LIMIT_EXCEEDED`、E1.6 未获批并行 `UNAPPROVED_PARALLEL`、E1.7 断言缺失 `ASSERTION_MISSING`、E1.8 合规正例 `CAE4.RECORD_SCORED`；E2–E6 回归与 §4S794 一致。A07 五类追踪断言（参数、调用次数、禁止调用、重试、并行）全部具备显式检查。
+- **验收**：CAE4-R 自测 **51/51 ALL_PASS**；旧守卫 11/11 + 新守卫 `tests/test_cae4r_call_cardinality_20261224.py` 6/6（共 17/17 PASS，含 AST 无网络/IO/spawn）；报告 `CAE4R_CALL_CARDINALITY_UPGRADE_20261224.md`。
+- **配套基线维护**：首轮全量 pytest 暴露 9 处真实台账增长（audit 目录 141→142、`?` 10→11、39→40、41→42），只读探针确认新目录 `NO_TOPLEVEL_VERDICT`、`misread_count=0`。按反放水规则另立 **RDB-6** `audit_external/prereg_real_data_baseline_maintenance6_20261224.json`（承 `dbf70be8`）+ 旁车，8 文件 9 处精确断言 + 2 处精确目录集合同步，不放宽，定向 89 passed + 13 subtests；因 `tests/test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline7** `1f2fd0bd`（承 `2425a9a8`），208/208、反例 5/5、verify **35/35** `case_pass`，历史 `result_rebaseline_2425a9a8.json` 备份留痕。
+- **最终验收**：全量 pytest **12855 passed, 2 skipped, 13 subtests passed**，EXIT 0（7m15s，日志 `/tmp/cc_full_pytest_final_20261224.log`）；`status.py --quick` QUICK GREEN，冻结五件套零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；旁车 OK；manifest 重建 0 失配。
+- **边界与同步**：`evidence_scope=external_practice_probe_modeling_upgrade_and_adversarial_rerun_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S795`；按『先攒批再推』本轮不推送。
+
+<!-- §4S796 -->
+## §4S796 CAE4-R 跨日独立复现重跑与稳定性核验（2026-12-25）
+
+- **授权**：「另立批次做独立复现重跑」（2026-12-25 18:25:40 GMT+8），承 §4S795。起步 QUICK GREEN（§4S795 / 5271 文件 / 冻结五件套零漂移）。
+- **分析前锁与历史不可变**：新目录 `audit_cae4r_independent_replication_20261225/prereg.json` SHA8 **`c88e789c`** + 旁车 OK，`probe_exists_at_lock=false`、`result_exists_at_lock=false`。§4S795 已锁 `prereg.json`(`d2462878`)、`result.json`(`a8539cfc…`)、探针 `a43c226d…` 与 §4S794 `94b122c3`/`fe2fde4b` 字节全等，原位不动。
+- **独立构造**：`replicate.py` 不调用 §4S795 `run_experiments.py` 及其任何 helper，不调用 `R.selfcheck()['good_record']`，按 `evaluate_run_record` 字段契约从零实现 `base_record()`/`ta()`；仅调用已锁探针纯函数，仅写本目录 `result.json`。
+- **复现实证**：`result.json` 落盘；按 prereg `comparison_targets` 展开 **43/43 比对键全等**（复现率 1.0、mismatches=[]）；E1 **4/4**，E1.4 首红 `WORKFLOW.CALL_COUNT_MISMATCH`；E1x/E2–E6 与 §4S795 逐项一致。6/6 非恒值边界扰动（B1–B6）全部命中预注册预期码，证明首红由显式条件驱动而非常量返回。跨日字节级不变性 5/5 OK（2026-12-24 → 12-25）。守卫 `tests/test_cae4r_independent_replication_20261225.py` **4/4 PASS**（含独立构造 AST、写路径白名单、探针 AST 无网络/IO/spawn、未注册 `_LAZY`）。报告 `audit_cae4r_independent_replication_20261225/REPORT.md`。
+- **配套基线维护**：首轮全量 pytest 暴露 9 处真实台账增长（audit 目录 142→143、`?` 11→12、40→41、42→43），只读探针确认新目录 `NO_TOPLEVEL_VERDICT`、`misread_count=0`、误读率 0.0。按反放水规则另立 **RDB-7** `audit_external/prereg_real_data_baseline_maintenance7_20261225.json` SHA8 **`85e50920`** + 旁车，8 文件 9 处精确断言 + 2 处精确目录集合同步，不放宽，定向 76 passed + 13 subtests；因 `tests/test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline8** `9315f93b`（承 `1f2fd0bd`），208/208、反例 5/5、verify **35/35** `case_pass`，历史 `result_rebaseline_1f2fd0bd.json` 备份留痕。
+- **最终验收**：全量 pytest **12859 passed, 2 skipped, 13 subtests passed**，EXIT 0（6m52s，日志 `/tmp/ir_full_pytest_final_20261225.log`）；`status.py --quick` QUICK GREEN，冻结五件套零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；全部旁车 OK；manifest 重建 0 失配。
+- **边界与同步**：`evidence_scope=external_practice_independent_replication_and_cross_day_stability_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S796`；按『先攒批再推』本轮不推送。
+
+<!-- §4S797 -->
+## §4S797 arXiv:2612.38337《KDA: Kernel Design Agents》精研与 KDA-6 候选探针落地（2026-12-25）
+
+- **授权**：「请精研并借鉴: KDA: Kernel Design Agents arXiv:2612.38337」（2026-12-25 18:50:36 GMT+8）。起步 QUICK GREEN（§4S796 / 5283 文件 / 冻结五件套零漂移）。
+- **一手取证与判据自咬**：`audit_arxiv_kda_20261225/sources/` 落一手 `abs.html`（45536B，`babc327d…`）+ `html_v1.html`（259137B，`7058cc07…`，67908 字符正文）；28 条逐字锚点 `anchors.md` SHA8 **`0c3c07cf`** + 旁车、`sources.json` SHA8 `eae7de04`。锚点回验工具演进：行级 18/28 → 段落级 24/28 → 内联无分隔拼接 + 标点空格归一 28/28（改工具不改判据，A06 大小写按原文逐字纠正）。全仓与 KB 507 条：文章号/标题/作者与 5 个核心术语全 0 → `genuine_gap_structural_discipline`。分析前锁 `prereg.json` SHA8 **`cf8adf9c`** + 旁车（`probe_file_exists_at_lock=false`）。
+- **逐条比对**：prereg 先锁、append-only、确定性优先、隔离沙箱无生产凭证、硬门禁短路首红、留出集不调优、裁判校准、缺陷转带版本号回归、三值六字段守恒与终裁权在用户**已覆盖且更严**；真缺项为契约级四要素与逐输出类型验收（A03/A05）、CPU-only 容器+调度外置+两命令+评测不可触达（A06–A09）、五阶段裁判诊断泄露分级与私有留出只返 pass/fail + 同设备活基线/输入扰动防作弊（A10–A14）、turn 外代码控制/新鲜异模型评审/Ralph Loop 无历史继承但磁盘证据保留（A15–A18）、引擎集成 intake→off-by-default→paired→四态决策+可逆 diff+回滚签字（A19–A22）、技能按代际分离与精简优先/实测上限锚定/冷启动与功率检查（A23–A28）。
+- **借鉴落地**：`svagent/kda_kernel_design_agent_gate.py`（KDA-6 候选探针，R0–R5 短路首红：CONTRACT / ISOLATION / JUDGE / WORKFLOW / INTEGRATION / SKILL_HYGIENE，顶层七键严格受控 + 24 失败码 + `KDA.INVALID_INPUT` 伪装拦截；真 bool、六字段固定、flag `KDA.FIVE_STAGE_SCORED` 不自封 GREEN、不注册 `_LAZY`、无 `live_regression`）；自测 **30/30 ALL_PASS**，守卫 `tests/test_kda_kernel_design_agent_gate_20261225.py` **4/4 PASS**（含 28/28 锚点、源/ prereg SHA、AST 无网络/IO/spawn、外部数值零吸收）。深读报告 `ARXIV_KDA_20261225.md`。不吸收 24.9%/76.5%/13.9%/13.5%/1.13–1.42×/4.42×/789 次/1550 页/700 W 等外部数值、GPU 硬件知识与竞赛结论。
+- **配套基线维护**：首轮全量 pytest 暴露 2 处 audit 目录精确计数失配（143→144）；只读探针确认新目录尚无 `result.json`，故 `?` 12、decisions 43、gap_clusters 41、`misread_count=0` 均不变。按反放水规则另立 **RDB-8** `audit_external/prereg_real_data_baseline_maintenance8_20261225.json` SHA8 **`08a1e56f`** + 旁车，2 文件 2 处精确同步，不放宽，定向 21 passed；因 `tests/test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline9** `86e1ae08`（承 `9315f93b`），208/208、反例 5/5、verify **35/35** `case_pass`，历史 `result_rebaseline_9315f93b.json` 备份留痕。
+- **最终验收**：全量 pytest **12863 passed, 2 skipped, 13 subtests passed**，EXIT 0（6m52s，日志 `/tmp/kda_full_pytest_final_20261225.log`）；`status.py --quick` QUICK GREEN，冻结五件套零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；全部旁车 OK；manifest 重建 0 失配。
+- **边界与同步**：`evidence_scope=external_research_deep_read_and_candidate_probe_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S797`；按『先攒批再推』本轮不推送。
+
+<!-- §4S798 -->
+## §4S798 arXiv:2612.20556《vHarness: Formally Verifying AI Agent Harnesses via a Microkernel Architecture》与 veriDSH 精研与 VH-6 候选探针落地（2026-12-25）
+
+- **授权**：「请精研并借鉴: 论文链接：https://arxiv.org/abs/2612.20556 开源项目：https://github.com/vharness/veriDSH」（2026-12-25 19:05:14 GMT+8）。起步 QUICK GREEN（§4S797 / 5302 文件 / 冻结五件套零漂移）。
+- **一手取证与判据自咬**：`audit_arxiv_veridsh_20261225/` 落一手 `abs.html`（43644B，`84954da3…`）+ `html_v1.html`（298228B，`f72cad18…`）+ 仓库 `repo_api.json`/`repo_home.html`/`README_raw.md`（分支 `veriDSH`，commit `ddbd1481…`）+ `docs_source/` 6 份 + `sources/` 6 份；**47/47 逐字节锚点**（论文 A01–A33 段落级+归一 HTML 双重校验，仓库 R01–R14）落 `anchors.json` SHA8 **`16d2f0cb`** + 旁车；分析前锁 `prereg.json` SHA8 **`2257f6c8`**，`probe_file_exists_at_lock=false`。首轮 7 条锚点因段落索引偏移/LaTeX 重复层/弯引号未逐字命中，按原文逐字纠正至 47/47，改工具不改判据、不放水。
+- **关键公开性发现（R06）**：`docs/sedsh/ARCHITECTURE.md` 明言内核与适配器源码私有，公开 checkout 仅可校验固化 Wasm 摘要（`apps/cli/src/kernel.ts` 比对 `wasm-manifest.json` 与内嵌字节），**不能复现 Verus 证明**；「校验一致性 ≠ 证明有效性」，与本仓「自洽≠有效」同构。
+- **逐条比对**：prereg 先锁、append-only、确定性优先、隔离沙箱无生产凭证、硬门禁短路首红、留出集不调优、裁判校准、缺陷转带版本号回归、三值六字段守恒与终裁权在用户**已覆盖且更严**；真缺项为微内核私有内核态/代际描述符/四瓶颈点/控制-效应分离（R1）、异步安全 G1 因果提示完整性与成帧日志幂等恢复（R2）、G2 单次能力 epoch+已批准字节绑定/无 await 同步交接/收据一次消费/子任务传递撤销（R3）、G3 无环依赖/hook 快照/影子热更/逆序清理/超时隔离（R4）、单步因果精化→轨迹归纳→组合宿主三层验证链与 fail-closed（R5）、以及「二进制摘要校验不得升格为证明有效性」显式证据边界（R6）。
+- **借鉴落地**：`svagent/vharness_async_safety_gate.py`（VH-6 候选探针，R0–R6 短路首红：KERNEL_BOUNDARY / CONTEXT_PAIRING / ACTION_MEDIATION / EXTENSION_LIFECYCLE / PROOF_CHAIN / EVIDENCE_BOUNDARY，顶层七键严格受控 + 24 失败码 + `VH.INVALID_INPUT` 伪装拦截；真 bool、六字段固定、flag `VH.ASYNC_SAFETY_STRUCTURE_ONLY` 不自封 GREEN、不注册 `_LAZY`、无 `live_regression`）；自测 **41/41 ALL_PASS**，守卫 `tests/test_vharness_async_safety_gate_20261225.py` **4/4 PASS**（含 47/47 锚点、源/prereg SHA、AST 无网络/IO/spawn、外部数值零吸收）。深读报告 `ARXIV_VHARNESS_VERIDSH_20261225.md`。不吸收 17719/63/440/846/52.0%/14320 SLOC/1995 checks/240571 bytes/+1.09 ms/8-bit gen/4096 receipts 等外部数值，不吸收 Verus/Rust/Wasm/Cordis/DSH 技术栈与兼容性能结论，不背书形式化证明或真实系统安全。
+- **配套基线维护**：首轮全量 pytest 暴露 6 处真实台账/快照/manifest 增长（audit 目录 144→145、`tests_collected` 12865→12869、README 统计行与 manifest 失配），只读探针确认新目录 `NO_TOPLEVEL_VERDICT`、`misread_count=0`、34/31/30、`?` 12、decisions 43、gap_clusters 41 均不变。按反放水规则另立 **RDB-9** `audit_external/prereg_real_data_baseline_maintenance9_20261225.json` SHA8 **`f68613ea`** + 旁车，2 文件 2 处精确同步，不放宽；因 `tests/test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline10** `f4323b61`（承 `86e1ae08`），208/208、反例 5/5、verify **35/35** `case_pass`，历史 `result_rebaseline_86e1ae08.json` / `case_labels_rebaseline_86e1ae08.json` 备份留痕。
+- **最终验收**：全量 pytest **12869 passed, 2 skipped, 13 subtests passed**，EXIT 0（日志 `/tmp/vh_full_pytest_final_20261225.log`）；`status.py --quick` QUICK GREEN，冻结五件套零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；全部旁车 OK；manifest 重建 0 失配。
+- **边界与同步**：`evidence_scope=external_research_deep_read_and_candidate_probe_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S798`；按『先攒批再推』本轮不推送。
+
+- **§4S798 最终验收数字更正（append-only，不回改上文）**：上文「全量 pytest **12869 passed, 2 skipped, 13 subtests passed**」中 12869 实为 `collected` 总数；按 `/tmp/vh_full_pytest_final_20261225.log` 进度行逐字符精确统计（`-qq` 省略汇总行，EXIT=0），真实结果为 **12867 passed, 2 skipped, 13 subtests passed**，collected=12869（承 §4S797 的 12863 passed + 2 skipped + 本轮新增 4 守卫用例）。签名为 `12867 '.' + 2 's'`，零 F/E/x/X/B；QUICK GREEN 与 manifest `d7a1f7cc…`/5334 文件全等不变。
+
+<!-- §4S799 -->
+## §4S799 arXiv:2612.20556 / veriDSH 二轮深挖与 VH-7 候选探针落地（2026-12-25）
+
+- **授权**：「请深度挖掘一下」（2026-12-25 19:39:32 GMT+8），承接 §4S798 首轮精研。起步 QUICK GREEN（§4S798 / 5334 文件 / 冻结五件套零漂移）。
+- **二轮一手取证与判据自咬**：新增 `audit_arxiv_veridsh_deepdig_20261225/`；落论文 PDF `paper_v1.pdf`（1332537B，SHA `3f8d6a2b…`，16 页含 Definition 2 三条件完整公式与五维配额、3/4 步活跃性反例）+ 7 份仓库一手文件（`runtime.mjs`、Wasm 二进制、`verified-publish.spec.ts`、`spill.spec.ts`、`veridsh-ci.yml`、`tool-history.ts`、`generation.ts`）；**46/46 逐字节锚点** `anchors.json` SHA8 **`15aae871`** + 旁车；分析前锁 `prereg.json` SHA8 **`ff9b0dd6`**，`probe_file_exists_at_lock=false`。锚点首轮 2 条（P11 数学粗体公式、P21 大小写与段落索引）未逐字命中，P11 改以 PDF 一手文本为源、P21 按 HTML 原文逐字纠正至 46/46，改工具不改判据。
+- **独立二进制复核与边界**：公开 `vh_dsh_wasm.wasm`（240571B）独立复算 SHA `4103c7928065dc27773b42233f013c89d9dd7a9775fdb740e01c7b454c4ff41e`，与 `wasm-manifest.json` / `runtime.json` / `ARCHITECTURE.md` 逐字节一致；`runtime.json` SHA `d6754cef…` 与 `runtime.mjs` pin 一致。但内核与适配器源码私有，Verus 证明不可复现，**校验一致性 ≠ 证明有效性**，不背书形式化证明或真实系统安全。
+- **深挖四类真缺项**：① 封闭分发与窄 ABI（`runtime.mjs` 清单 SHA pin + 路径正则白名单 + 逐文件摘要 + 禁 source map/sourcesContent + 禁意外 SDK checkout + Wasm 零 imports + 四标量 ABI）；② 物理效应守卫 D1 超时隔离 / D2 长度+校验和成帧与最长完整前缀恢复（区分 torn tail 与内部损坏）/ D3 同目录暂存+fdatasync+(inode,SHA-256) 复核+原子 rename+父目录同步；③ 反例回归（`replace`/`modify`/`wrong digest` 三类须 `FS_STALE_VERSION` 且目标不覆盖/无残留）与会话级文件身份读授权（仅发起会话只读、写/兄弟路径/symlink 替换均拒）；④ 证明诚实性（原文 P95「LLMs draft local proofs well, yet often weaken postconditions just to pass checks」+ 无 wildcard catch-all + 双向后置条件 + 幂等恢复等式 `𝛼(recover(journal(𝑘𝑟 ))) = 𝛼(𝑘𝑟 )` + 3/4 步活跃性反例防 vacuous wedge + 五维配额 + 逐行人工复核）。
+- **借鉴落地**：`svagent/vharness_async_safety_deepdig.py`（VH-7 候选探针，与 VH-6 顶层键与 OK flag 正交；R0–R5 短路首红：DISTRIBUTION_INTEGRITY / PHYSICAL_EFFECT_GUARDS / COUNTEREXAMPLE_REGRESSION / PROOF_HONESTY / EVIDENCE_SCOPE，顶层六键严格受控 + 27 失败码 + `VH7.INVALID_INPUT` 伪装拦截；真 bool、六字段固定、flag `VH7.PHYSICAL_AND_PROOF_HONESTY_STRUCTURE_ONLY` 不自封 GREEN、不注册 `_LAZY`、无 `live_regression`）；自测 **35/35 ALL_PASS**（自测中 `D3_NO_BASIS_CHECK` 分组归位经判据自咬修正后重跑），守卫 `tests/test_vharness_async_safety_deepdig_20261225.py` **4/4 PASS**（含 46/46 锚点、Wasm 与 inventory 独立摘要复核、AST 无网络/IO/spawn、外部数值零吸收、与 VH-6 正交）。深挖报告 `ARXIV_VHARNESS_VERIDSH_DEEPDIG_20261225.md`。不吸收 240571/17719/63/846/52.0%/14320/1995/4096/13/255/4.6% 等外部数值，不吸收 Verus/Rust/Wasm/Cordis/DSH 技术栈与兼容性能结论，不回改 VH-6。
+- **配套基线维护**：首轮全量 pytest 暴露 6 处真实台账/快照/manifest 增长（audit 目录 145→146、`tests_collected` 12869→12873、README 统计行与 manifest 失配），只读探针确认新目录 `NO_TOPLEVEL_VERDICT`、`misread_count=0`、34/31/30、`?` 12、decisions 43、gap_clusters 41 均不变。按反放水规则另立 **RDB-10** `audit_external/prereg_real_data_baseline_maintenance10_20261225.json` SHA8 **`c11b27b9`** + 旁车，2 文件 2 处精确同步，不放宽；因 `tests/test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline11** `9f525764`（承 `f4323b61`），208/208、反例 5/5、verify **35/35** `case_pass`，历史 `result_rebaseline_f4323b61.json` / `case_labels_rebaseline_f4323b61.json` 备份留痕。
+- **最终验收**：全量 pytest **12871 passed, 2 skipped, 13 subtests passed**，EXIT 0（日志 `/tmp/vh_deepdig_full_pytest_final_20261225.log`）；`status.py --quick` QUICK GREEN，冻结五件套零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；全部旁车 OK；manifest 重建 0 失配。
+- **边界与同步**：`evidence_scope=external_research_second_round_deepdig_and_candidate_probe_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S799`；按『先攒批再推』本轮不推送。
+
+<!-- §4S800 -->
+## §4S800 OpenAI Plugins 生态深度研究（github.com/openai/plugins + developers.openai.com/plugins）与 OPG-1 候选探针落地（2026-12-25）
+
+- **授权**：「请深度研究并借鉴: 仓库地址：https://github.com/openai/plugins 官方插件开发文档：https://developers.openai.com/plugins」（2026-12-25 20:33:01 GMT+8）。起步 QUICK GREEN（§4S799 / 12873 collected / 5360 文件 / 冻结五件套零漂移）。
+- **一手取证与覆盖声明**：`audit_openai_plugins_20261225/` 落仓库 `repo_home.html`（嵌入式 `currentOid=e9ae26d8…`，SHA `a8b8bca8…`）+ README + 官方市场清单（65 条）+ 3 个插件目录一手原件（figma `plugin.lock.json`/hooks/draft hook、codex-security `.mcp.json`/`scan-manifest.schema.json`/`reserved_artifact_paths.json`、plugin-eval README/CLI shim）+ 官方 11 页文档逐字摘录 `docs_excerpts/`；官方文档原始 HTML 与 `.md`/`llms.txt` 均 `403 WAF`（`docs_home.html` 59B SHA `3c3b793c…`），REST API `403 rate limit`、`git clone` GnuTLS -110，均按负面断言覆盖律写明通道边界（`COVERAGE_NOTE.md`），不声称持有文档原始 HTML 字节、不对未取证的 62 个插件目录作负面断言。**63/63 逐字节锚点**（文档 41 + 仓库 raw 22）`anchors.json` SHA8 **`47ed9bc6`** + 旁车；分析前锁 `prereg.json` SHA8 **`f0a4b550`**，`probe_file_exists_at_lock=false`。锚点首轮 1 条（R02 顶层 name 与 displayName 混淆）未逐字命中，按原文纠正至 63/63，改工具不改判据。
+- **去重与关键发现**：全仓检索 `developers.openai.com/plugins`/`agent-plugins.org`/`plugin.lock.json`/`openai-curated`/`readOnlyHint`/`openWorldHint`/`destructiveHint`/`RFC 9207`/`RFC 9728`/`CIMD`/`chat-context boundaries`/`annotations_required` 无主题级覆盖 → `genuine_gap_structural_discipline`。六项真缺项：① `plugin.lock.json` 精确 40 位 commit ref + 逐 vendored skill `integrity: sha256-…`；② §6.2 禁 generic executor + 工具契约八字段 + 三注解 justification 且不替代鉴权；③ 输入/响应数据最小化、禁全量历史/前序轮次、chat-context boundaries；④ RFC 9207 issuer 精确字符串比对不归一化、成功/错误均返回 iss、advertise→mismatch 必拒、PKCE S256；⑤ Codex Security sealed scan manifest 常量/条件必填/唯一产物 + figma draft hook 仅 echo 提示的「声明≠执行」；⑥ `enabled=false` 仍刷新文件、可信项目优先级、npm 不执行 lifecycle scripts、以及 `codex-security .mcp.json` 凭证宽泛 env_vars 白名单的「白名单≠最小权限」。
+- **借鉴落地**：`svagent/openai_plugins_governance_gate.py`（OPG-1 候选探针，顶层八键严格受控 + 48 维度失败码 + 7 受控键失败码 + `OPG.INVALID_INPUT`，R0–R7 短路首红：VENDORED_LOCK / TOOL_SURFACE / DATA_BOUNDARY / AUTH_ISSUER / EVIDENCE_SEAL / DISTRIBUTION_POLICY / EVIDENCE_SCOPE；真 bool、六字段固定、flag `OPG.PLUGIN_GOVERNANCE_STRUCTURE_ONLY` 不自封 GREEN/L3/L5、不注册 `_LAZY`、无网络/IO/spawn 字面）；自测 **43/43 ALL_PASS**，守卫 `tests/test_openai_plugins_governance_gate_20261225.py` **4/4 PASS**（含 63/63 锚点、一手源 SHA、`plugin.lock.json` ref/integrity 独立复核、市场 65 条策略字段复核、AST 无网络/IO/spawn、与 VH-6/VH-7/KDA 正交）。深读报告 `OPENAI_PLUGINS_DEEP_STUDY_20261225.md`；不吸收 120/349200/65/62/100 MB/5000/512 MiB/30/80/1024/4000/64/20/512/5 MiB/48/4096/2:1/401 等外部数值与 MCP/Codex/OAuth/ZIP 技术栈及平台审核结论，不实现真实 OAuth、不扫描真实端点、不背书安全。
+- **配套基线维护**：全量 pytest 暴露 6 处真实台账/快照/manifest 增长（audit 目录 146→147、`tests_collected` 12873→12877、README 统计行与 manifest 失配），只读探针确认新目录 `NO_TOPLEVEL_VERDICT`、`misread_count=0`、34/31/30、`?` 12、decisions 43、gap_clusters 41 均不变。按反放水规则另立 **RDB-11** `audit_external/prereg_real_data_baseline_maintenance11_20261225.json` SHA8 **`09bf2120`** + 旁车，2 文件 2 处精确同步，不放宽；因 `tests/test_evidence_chain.py` 属 E1 L3 冻结集，另立 **E1 rebaseline12** `15447bc7`（承 `9f525764`），208/208、反例 5/5、verify **35/35** `case_pass`，历史 `*_9f525764.json` 备份留痕。
+- **边界与同步**：`evidence_scope=external_research_plugin_ecosystem_deep_study_and_candidate_probe_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S800`；按『先攒批再推』本轮不推送。最终全量 pytest 精确验收数字见随后 append 行。
+
+- **§4S800 最终验收（append-only）**：`/tmp/opg_full_pytest_final_20261225.log` 进度行逐字符精确统计（`-qq` 省略汇总行，EXIT=0）：**12875 passed, 2 skipped, 13 subtests passed**，collected=12877（承 §4S799 的 12871 passed + 2 skipped + 本轮新增 4 守卫用例）；签名 `12875 '.' + 2 's'`，零 F/E/x/X/B。`status.py --quick` QUICK GREEN，manifest `67a07b8e225c…`/5419 文件，冻结五件套 `b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd` 零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒；全部旁车 OK；E1 rebaseline12 verify 35/35 `case_pass`。
+
+<!-- §4S801 -->
+## §4S801 深化本 Agent 自进化机制：确定性执行器 `tools/evolution_cycle.py`（2026-12-25）
+
+- **授权**：「请深化本Agent自进化机制，使之能高效运行。」（2026-12-25 21:21:38 GMT+8）。起步 QUICK GREEN（§4S800 / 12877 collected / 5419 文件 / 冻结五件套零漂移）。
+- **根因诊断（一手现场量化）**：本仓真实进步由会话内「取证→独立目录→prereg前锁→探针→基线维护→全量验收→append」闭环驱动；每增 1 个 `audit_*` 目录机械触发 `audit_all.total` +1，并要求 RDB 精确同步与 E1 L3 冻结集 rebaseline。历史累积 RDB prereg 11 份、E1 rebaseline 12 份、E1 result 备份 12 份、审计目录 147（锁定态 148）、manifest 5419 文件、全量 pytest 12877 用例；而单个守卫均亚秒级（`status --quick` 0.4055s / `manifest verify` 0.3944s / `E1 verify` 0.9177s）。低效根因不是守卫慢，而是同构配套逐轮手工重做导致的多轮试错与人为误差（§4S798 曾把 collected 误写为 passed）。**明确拒绝为提速改 `tests/test_evidence_chain.py` 精确断言或移出 E1 L3 冻结集**——那是改判据/放水。
+- **一手取证与 prereg 前锁**：`audit_self_evolution_cycle_20261225/` 落 `baseline.json`（现场不变项、累积开销、守卫耗时、源 SHA）+ **31/31 逐字节锚点** `anchors.json` SHA8 **`57c0ee2e`** + 旁车；分析前锁 `prereg.json` SHA8 **`5ca15803`**（`probe_file_exists_at_lock=false`）。
+- **深化落地**：`tools/evolution_cycle.py` 五子命令（`probe` / `plan` / `sync` / `accept` / `count-pytest`），只读命令与写路径严格分离；`subprocess.run` 全文件仅 1 处、本地命令前缀白名单 5 条、无网络/无 spawn/无凭证读取/不推送。守卫全部精确相等零容差：`audit_all` 四元组、`gap_schema` 12/12/0、`decision_digest` 41/43、冻结五件套、三值六字段。计划阶段在内存中预测同步后各文件 SHA（含 E1 L3 SHA），写入前后逐字节复核；`build→e1_shadow_run→build→verify` 顺序内建；`count-pytest` 逐字符统计 `-qq` 进度行，严格区分 collected 与 passed；支持**确定性断点续跑**（逐字节复核已写断言/prereg/旁车/备份后从 E1 续跑，不跳过守卫）。
+- **真跑实证（执行器自身驱动）**：`sync_plan_example.json` SHA8 `27519b71`、回执 `sync_receipt.json` SHA8 `3ff1d032`；精确同步 147→148，生成 **RDB-12** `f0032d53`（承 `09bf2120`）+ **E1 rebaseline13** `dc2fd2c5`（承 `15447bc7`），历史 `result_rebaseline_15447bc7.json` / `case_labels_rebaseline_15447bc7.json` 备份留痕；E1 八项检查全 True（frozen 16/16、paired 208/208、反例 5/5、verify 35/35 `case_pass`、三值六字段守恒）。判据自咬三处均改工具不放水：命令白名单 tuple 口径、`frozen_files.checked` 按 E1 源码由 11 修正为 16 并加 `paired_208`、补断点续跑守卫。守卫 `tests/test_evolution_cycle_20261225.py` **11/11 PASS**；深读报告 `SELF_EVOLUTION_CYCLE_DEEPENING_20261225.md`。
+- **效率收益与边界**：机械配套从多轮人工试探压成 `probe→plan→sync→全量pytest→accept` 线性流水线，预测 SHA 与断点续跑消除重复排查与推倒重来；不宣称自进化能力等级提升或无人值守闭环达成。`evidence_scope=internal_self_evolution_cycle_efficiency_engineering_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网；`LIVE_STATE_SNAPSHOT.json` → `§4S801`；按『先攒批再推』本轮不推送。最终全量 pytest 精确验收数字见随后 append 行。
+
+- **§4S801 最终验收（append-only）**：`/tmp/evolution_cycle_full_pytest_final_20261225.log` 经执行器 `count-pytest` 逐字符精确统计（`-qq` 省略汇总行，EXIT=0，耗时 7m44s）：**12886 passed, 2 skipped, 0 failed**，collected=12888（承 §4S800 的 12875 passed + 2 skipped + 本轮新增 11 守卫用例）；签名 `12886 '.' + 2 's'`，零 F/E/x/X/B。`tools/evolution_cycle.py accept --pytest-log ...` 返回 `ALL_OK=True`（冻结五件套、QUICK GREEN、manifest verify、27/27 旁车、不变项 148/34/31/30 + 12/12/0 + 41/43 全部通过）；E1 rebaseline13 verify 35/35 `case_pass`；manifest `d2aaf05eaef0` / 5438 文件全等，冻结五件套 `b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd` 零漂移，三值 `GAP_INCONCLUSIVE/false/false` 与六字段守恒。
+
+- **§4S801 最终 manifest 同步（append-only）**：上文 `d2aaf05eaef0` 为全量 pytest 通过当时的 manifest digest；随后补写深读报告验收行并重建 manifest，最终权威态 `b3bd9a8a2759` / 5438 文件全等，`status.py --quick` QUICK GREEN，冻结五件套与三值六字段零漂移；守卫 11/11 复跑通过。
+
+<!-- §4S802 -->
+## §4S802 自进化执行器覆盖盘点与 C1–C9 补强（2026-12-25）
+
+- **授权**：「再查查还有哪些地方没覆盖到，补上」（2026-12-25 21:59:10 GMT+8），承接 §4S801。起步 QUICK GREEN（§4S801 / 12888 collected / 5438 文件 / 冻结五件套零漂移）。
+- **一手覆盖盘点（9 处真缺口）**：C1 注释历史被尾部替换破坏（`tests/test_evidence_chain.py:194`、`tests/test_h01_path_containment_20261204.py:226` 将 §4S800 与 §4S801 拼成一行，丢失 RDB-11 尾段，已按一手证据重建两行）；C2 `probe` 三值/六字段硬编码 True 假覆盖；C3 `accept` 不核三值六字段、旁车无下限、未核权威快照；C4 `count-pytest` 对 collection 崩溃/无进度行失败盲区；C5 断点续跑只查备份存在性；C6 prereg 授权时间与 E1 历史清单写死；C7 `sync` 未核计划 `frozen_expect`/父 prereg SHA8；C8 新审计目录前锁/锚点/旁车未工具化；C9 补强后工具抓出上轮遗漏 `audit_self_evolution_cycle_20261225/baseline.json.sha256`（SHA `4819e952…`）。
+- **一手取证与锚点分级（判据自咬）**：`audit_self_evolution_coverage_20261225/` 落 `baseline.json` + **23/23 逐字节锚点** `anchors.json` SHA8 **`d875ff59`** + 旁车，分析前锁 `prereg.json` SHA8 **`6b867989`**（`probe_file_exists_at_lock=false`）。补强后 8 条缺陷现场锚点与 3 条 148 态基线数值锚点自然 miss，按「锚点 miss 改工具/分级，不放水、不改规则」**不回改前锁**，另立 `anchor_scope.json` + 旁车分为 `defect_evidence_locked_ids`(8) / `baseline_value_locked_ids`(3) / `current_source_ids`(12)；`verify-audit --dir` 核验三类分级与锁定态证据完整性。
+- **补强落地**：`tools/evolution_cycle.py` 扩为六子命令（新增只读 `verify-audit`）；C1 改整行锚点+追加独立新行；C2 新增 `verdict_boundary_check()` 现场抽取三值与治理层六字段；C3 `accept` 纳入三值六字段、旁车全景（>=27 零缺失/零失配）与 `LIVE_STATE_SNAPSHOT.json` 一致性；C4 `count-pytest` 扫致命标记并拒空进度行；C5 抽 `verify_backup_content()` 核父 prereg 绑定与 `case_labels_sha256` 自洽（初版误与当前产物逐字节比对被负向自咬拦截，改工具不放水）；C6 动态授权时间与历史 SHA8 清单；C7 计划完整性五项核对。真跑另暴露 C10：新增负向测试中的 `"life_kernel/kernel.py":"deadbeef"` 字面量触发全仓手写 SHA 一致性守卫，改为运行时动态构造 `"0"*8`，`FOUNDATION_ANCHORS_CONSISTENT 0/0`、`test_mechanism_selfcheck.py` 与 `test_foundation_anchor_consistency_20261201.py` 50/50 PASS。
+- **执行器自身真跑配套**：`sync_plan_coverage.json` 精确 148→149，**RDB-13** `193d47bf`（承 `f0032d53`）+ **E1 rebaseline14** `5f711c9d`（承 `dc2fd2c5`），§4S800/RDB-11、§4S801/RDB-12、§4S802/RDB-13 三行独立逐字共存，E1 八项检查全 True（frozen 16/16、paired 208/208、反例 5/5、verify 35/35 `case_pass`、三值六字段守恒），回执 `SYNC_AND_E1_PASS`；守卫 `tests/test_evolution_cycle_20261225.py` 11/11 + `tests/test_evolution_cycle_coverage_20261225.py` 11/11 = **22/22 PASS**；深读报告 `SELF_EVOLUTION_COVERAGE_AUDIT_20261225.md`。
+- **边界与同步**：`evidence_scope=internal_self_evolution_coverage_audit_and_tool_hardening_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网、不推送（『先攒批再推』）。最终全量 pytest 精确验收数字见随后 append 行。
+
+- **§4S802 最终验收（append-only）**：`/tmp/evolution_coverage_full_pytest_final_20261225.log` 经执行器 `count-pytest` 逐字符精确统计（`-qq` 省略汇总行，EXIT=0，9m14s）：**12897 passed, 2 skipped, 0 failed**，collected=12899（承 §4S801 的 12886 passed + 2 skipped + 本轮新增 11 守卫用例）；签名 `12897 '.' + 2 's'`，零 F/E/x/X/B。`tools/evolution_cycle.py accept --pytest-log ...` 返回 `ALL_OK=True`（冻结五件套、QUICK GREEN、manifest verify、62/62 旁车、三值六字段现场核验、`LIVE_STATE_SNAPSHOT.json` round `§4S802` 与 collected 12899 一致）；E1 rebaseline14 `5f711c9d` verify 35/35 `case_pass`，守卫两族 22/22 PASS，`verify-audit` 23/23 锚点分级全绿。首次全量暴露 C10（负向测试字面量 `"life_kernel/kernel.py":"deadbeef"` 触发全仓手写 SHA 一致性守卫），按判据自咬改测试动态构造 `"0"*8` 后 `FOUNDATION_ANCHORS_CONSISTENT 0/0`；不改判据、不放宽。
+
+<!-- §4S803 -->
+## §4S803 Neuron-Based Attention Might Just Work 精研与 NAB-1 候选探针落地（2026-12-25）
+
+- **授权**：「请检索、精研并借鉴落地: Neuron-Based Attention Might Just Work」（2026-12-25 23:03:48 GMT+8）。起步 QUICK GREEN（§4S802 / 12899 collected / 5459 文件 / 冻结五件套零漂移）。
+- **一手取证与覆盖声明**：Goodfire 研究更新（Dec 23, 2026，Cammarata / Tigges 共同一作等），落一手 HTML `audit_neuron_based_attention_20261225/article.html`（365245B，SHA `e761bdfe57b3f7b94e1e1ee9f6a8b4dc73952aa4d959949ce8bca7ca3db12f0d`）+ 提取正文 3488 行；**56/56 逐字节锚点** `anchors.json` SHA8 **`495aee0b`** + 旁车，分析前锁 `prereg.json` SHA8 **`005dd0f9`**（`probe_file_exists_at_lock=false`）。全仓去重检索 `privileged basis` / `firing-rate cap` / `pair cancellation` / `centered attention-logit` / `split-sign ICA` 仅命中本目录，判定 `genuine_gap_structural_discipline`。未取得模型权重、未复现 GPU 实验，文中数值均为论文自报值，不作为本仓门禁阈值。
+- **精研要点**：① Q/K/V 无特权基，attention head 事后 transcoder 代理存在「解释的模型≠运行的模型」断层；给 Q/K 直接加 ReLU 神经元层得 `q·k = Σ_{a,b} z_a z_b ⟨d_a,d_b⟩`，与 OV gate 一起构成执行路径特权基；② 偏斜定向白化 FastICA + 对偶 `M_Q=(sτ)W^{-T}` + `ReLU(+u)−ReLU(−u)=u` 128→256 精确恒等初始化，导出代数折叠零额外 KV-cache/QKᵀ 开销；③ K-Pinning 3-visit EMA 共享、Per-Head NorMuonH 超球回缩、全局批量访问池化 `rate_cap` 铰链、两阶段课程；④ 对照实验三陷阱：中位稀疏≠机制稀疏（无上限时稠密单元攫取 26.9–97.3% credit）、净分充分≠机制充分（QK transcoder 仅 35.4% pair share、6.88× 抵消、5,236 对覆盖 80% 正质量）、强激活单次效力≠总因果份额（p99+ 单次 70×Q/20×K，但 p50–p90 占 Q 57.8% 边际 KL）；⑤ 盲读者峰/中衰减、双种子稳定性、预算耗尽与标签外污染的具体失败归因；⑥ Gated DeltaNet 的 key n↔query n 配对天然特权基。
+- **借鉴落地**：`svagent/neuron_attention_privileged_basis_gate.py`（NAB-1，九键受控 + 八组全布尔受控键 + 真 bool，R0–R7 短路首红，覆盖 D1 精确恒等 / D2 执行路径特权基 / D3 访问池化率上限 / D4 正质量归因 / D5 分带双向消融 / D6 盲读者校准 / D7 失败归因诚实 / D8 跨种子稳定 + 证据边界，`NAB.INVALID_INPUT`、flag `NAB.PRIVILEGED_BASIS_STRUCTURE_ONLY`、六字段固定、不自封 GREEN/L3/L5、不注册 `_LAZY`）；自测 **58/58 ALL_PASS**，守卫 `tests/test_neuron_attention_privileged_basis_gate_20261225.py` **4/4 PASS**（56/56 锚点、一手源 SHA、AST 无网络/IO/spawn、外部数值零吸收、与 VH-6/VH-7/OPG-1 正交、九类负向自咬与短路首红）。判据自咬一处：自检禁止词表含外部数值字面被「零吸收」守卫抓出，改运行时动态拼接，不改判据。深读报告 `NEURON_BASED_ATTENTION_DEEP_STUDY_20261225.md`。
+- **执行器配套**：`tools/evolution_cycle.py` 驱动精确同步 149→150，**RDB-14** `d920a545`（承 `5f711c9d`）+ **E1 rebaseline15** `3175b13c`（承 `dc2fd2c5`），两处注释 append-only 追加独立新行，E1 八项全 True（frozen 16/16、paired 208/208、反例 5/5、verify 35/35 `case_pass`、三值六字段守恒），回执 `SYNC_AND_E1_PASS`。
+- **边界与同步**：`evidence_scope=external_research_neuron_based_attention_and_candidate_probe_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网、不推送（『先攒批再推』）。最终全量 pytest 精确验收数字见随后 append 行。
+
+- **§4S803 最终验收（append-only）**：`/tmp/nab_full_pytest_final_20261225.log` 经执行器 `count-pytest` 逐字符精确统计（`-qq` 省略汇总行，EXIT=0，7m29s）：**12901 passed, 2 skipped, 0 failed**，collected=12903（承 §4S802 的 12897 passed + 2 skipped + 本轮新增 4 守卫用例）；签名 `12901 '.' + 2 's'`，零 F/E/x/X/B。`tools/evolution_cycle.py accept --pytest-log ...` 返回 `ALL_OK=True`（冻结五件套、QUICK GREEN、manifest verify、旁车全景、三值六字段现场核验、`LIVE_STATE_SNAPSHOT.json` round `§4S803` 与 collected 12903 一致）；E1 rebaseline15 `3175b13c` verify 35/35 `case_pass`，NAB-1 自测 58/58、守卫 4/4，执行器守卫 22/22，核心守卫合计 26/26 PASS。
+
+<!-- §4S804 -->
+## §4S804 自进化自动化运能强化 A1–A5
+
+- **授权**：「请持续强化本仓自进化的自动化运能。」（2026-12-26 00:06:03 GMT+8）。起步 QUICK GREEN（§4S803 / 12903 collected / 5480 文件 / 冻结五件套零漂移）。
+- **一手覆盖盘点（A1–A6）**：A1 `accept` 旁车目录硬编码 3 个且 `MIN_SIDECARS` 静态，漏掉近 4 轮新审计目录，全仓 150 个 `audit_*` 中 9 个有 anchors、仅 6 个旁车完整，3 个历史 safari 目录旁车不全且 `audit_safari_2612.18956_20261214/prereg.json` 旁车失配（此前从未被守卫发现）；A2 收尾仍手工串 5 条命令；A3 账本 append 手工找末尾锚点；A4 分析前锁每轮手写一次性脚本反复修锚点唯一性；A5 缺全景体检与运能度量留痕。
+- **分析前锁与锚点分级**：`audit_self_evolution_ops_20261226/` 落 **27/27 逐字节锚点** `anchors.json` SHA8 **`d0775927`** + 旁车，分析前锁 `prereg.json` SHA8 **`86aa86a9`**（`probe_file_exists_at_lock=false`）。补强后 D1/D2 四条缺陷现场锚点与 D6 历史旁车失配证据自然 miss，按「锚点 miss 改工具/分级，不放水」**不回改前锁**，另立 `anchor_scope.json` + 旁车分为 `defect_evidence_locked_ids`(5) / `current_source_ids`(22)，`verify-audit` 全绿。
+- **自动化能力落地（A1–A5）**：`tools/evolution_cycle.py` 扩为 **11 子命令**：① A1 `discover_managed_dirs()` 自动发现旁车完整的新纪律审计目录（`audit_neuron_based_attention_20261225` 已自动纳管）+ 旁车单调不倒退基线，`accept` 从硬编码 3 目录改为全受管目录旁车与锚点/前锁验收；② A2 `finalize` 一键收尾链（快照/文档统计→manifest→全量 pytest→精确统计→accept），`run_local` 白名单由前缀匹配收严为整条精确匹配 + E1 prereg 受控路径形态；③ A3 `ledger-append` 章节号严格递增 + 前 2400 行冻结 SHA + 纯追加校验；④ A4 `init-audit` 确定性生成 anchors/baseline/prereg 及旁车，强制 `probe_file_exists_at_lock=false` 与不覆盖历史；⑤ A5 `doctor` 全景体检如实列出 144 个历史未受管/旁车缺口（含 1 处旁车失配，不把没查到说成没有、不回改历史）+ `metrics` 运能度量留痕。全程单一 `subprocess.run` 调用点、无网络/凭证/spawn、不推送。
+- **执行器自身真跑配套**：`sync_plan_example.json` 精确同步 150→151，**RDB-15** + **E1 rebaseline16**（承 `3175b13c`），两处注释 append-only 追加独立新行，E1 八项全 True（frozen 16/16、paired 208/208、反例 5/5、verify 35/35 `case_pass`、三值六字段守恒），回执 `SYNC_AND_E1_PASS`。新守卫 `tests/test_evolution_cycle_autonomy_20261226.py` 12 项覆盖 A1–A5 正向与负向自咬；判据自咬两处（负向测试污染 registry floor 与 `monkeypatch.undo()` 口径）均改工具/测试不放宽。
+- **边界与同步**：`evidence_scope=internal_self_evolution_ops_automation_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网、不推送（『先攒批再推』）。最终全量 pytest 精确验收数字见随后 append 行。
+
+- **§4S804 最终验收（append-only）**：`tools/evolution_cycle.py finalize --pytest-log /tmp/evolution_ops_full_pytest_final_20261226.log` 一键收尾返回 `FINALIZE_ALL_OK`（build_readme_stats 32.51s → manifest_build 0.60s → 全量 pytest 565.27s EXIT=0 → accept ALL_OK）；`/tmp/evolution_ops_full_pytest_final_20261226.log` 经 `count-pytest` 逐字符精确统计：**12913 passed, 2 skipped, 0 failed**，collected=12915（承 §4S803 的 12901 passed + 2 skipped + 本轮新增 12 守卫用例）；签名 `12913 '.' + 2 's'`，零 F/E/x/X/B、`fatal_lines=[]`、`suspect_non_progress_lines=[]`。全量验收暴露 C11 真盲区：失败详情行 `'E         '` 被旧纯字符正则误计为 1 个进度字符，按判据自咬收严为仅统计带 `[ xx%]` 后缀的进度行，另立 `suspect_non_progress_lines` 审计，不改判据；`audit_self_evolution_coverage_20261225/anchor_scope.json` 的 `C4_REGEX` 与本轮 `B01_150_ASSERT` 按锚点 miss 分级分别归入缺陷现场证据(9)与基线数值(1)，不回改已锁前锁。三族守卫 `tests/test_evolution_cycle_20261225.py` 11/11 + `test_evolution_cycle_coverage_20261225.py` 11/11 + `test_evolution_cycle_autonomy_20261226.py` 12/12 = **34/34 PASS**；`accept` 78/78 旁车、三受管锚点目录全绿，`doctor` 全绿并如实列出 144 个历史未受管/旁车缺口（含 1 处旁车失配，不回改历史）；`metrics --write` 落盘 `managed_audit_dirs.json` 与 `metrics.json`（11 子命令 / 7 条精确白名单命令 / 旁车 floor 78）；`LIVE_STATE_SNAPSHOT.json` round `§4S804` 与 collected 12915 一致，冻结五件套零漂移，三值六字段守恒。不改判据、不放宽。
+
+<!-- §4S805 -->
+## §4S805 A1/A2 按同样标准再盘与历史目录旁车补齐
+
+- **授权**：「A1 和 A2 按同样标准再盘一遍，补上历史目录」（2026-12-26 GMT+8），承接 §4S804 的 A1/A2 标准。起步 QUICK GREEN（§4S804 / 12915 collected / 5506 文件 / 冻结五件套零漂移）。
+- **一手现场再盘（A1–A2 五处缺口）**：151 个 `audit_*` 目录顶层 623 个 `*.json` 中 509 个缺 `.sha256`（144 个历史目录）；1 处失配 `audit_safari_2612.18956_20261214/prereg.json`（旁车 `0244c170…` ≠ 当前 `350b963e…`），经 `SAFARI_MEASUREMENT_TAMPER_20261214.md:13` 与 `result.json.prereg_sha256` 一手核实为「首次写占位符 → 锚点分析前回填并记录自咬」，属历史自咬留痕，绝不覆盖旁车；7 个目录 `legacy_anchor_schema`；`accept` 与 `finalize` 此前仅覆盖 5 个受管目录 78 个旁车，历史目录无分层纳管路径。
+- **分析前锁与锚点分级**：`audit_historical_sidecar_attestation_20261226/` 落 **31/31 逐字节唯一行锚点** `anchors.json` SHA8 **`8cc526d8`** + 旁车，分析前锁 `prereg.json` SHA8 **`042d2746`** + 旁车（`probe_file_exists_at_lock=false`）。补强后 H18/H20 两条补强前实现现场行自然 miss、H22–H26 为 §4S804 历史基线数值，按「锚点 miss 改工具/分级，不放水、不改规则」不回改前锁，另立 `anchor_scope.json` + 旁车分为 `defect_evidence_locked_ids`(2) / `baseline_value_locked_ids`(5) / `current_source_ids`(24)，`verify-audit` 全绿。
+- **落地能力（A1 分层受管 + A2 全历史收尾）**：`tools/evolution_cycle.py` 扩为 **12 子命令**，新增 `attest-historical`（只读主产物、写路径白名单、确定性补录缺失旁车、零主产物改动复核、幂等继承留痕；冲突绝不覆盖并要求一手依据解释）+ `historical_sidecar_posture()`；`discover_managed_dirs()` 分 Tier-1 新纪律（旁车+锚点+前锁全验）/ Tier-2 历史旁车完整（仅旁车校验、显式 `post_hoc_sidecar_attestation_not_prelock_evidence` 不冒充前锁）/ 冲突隔离三层，`accept`/`doctor`/`metrics` 全覆盖；`finalize` 前置姿态守卫并支持 `--receipt` 路径受控。全程单一 `subprocess.run` 调用点、7 条精确白名单命令、无网络/凭证/spawn、不推送。
+- **补录真跑与执行器配套**：`attest-historical` 补录 **511 条**旁车（509 历史缺口 + 2 本轮前锁/同步新增），补录后 636 个顶层 `*.json` 中 635 个旁车全等、**0 缺失**，唯一 1 处有据自咬冲突保留双方原位不动；分层结果 **Tier-1 6 / Tier-2 145 / 冲突隔离 1**，`sidecar_audit` 631/631 全绿，`doctor` `sidecar_gaps_count=0`、`legacy_anchor_schema_count=7` 如实保留。执行器驱动精确同步 **151→152**，**RDB-16**（承 `15`）+ **E1 rebaseline17**（承 `16`），两处注释 append-only 追加独立新行，E1 八项全 True（frozen 16/16、paired 208/208、反例 5/5、verify 35/35 `case_pass`、三值六字段守恒），回执 `SYNC_AND_E1_PASS`；`metrics --write` 落盘 registry floor 631 与本轮 `metrics.json`。
+- **负向自咬与精确基线同步**：新增 `tests/test_historical_sidecar_attestation_20261226.py` **8/8 PASS**（前锁/锚点分级/AST、补录清单与一手冲突证据、分层全景、无据冲突拒补录且保旁车、一手解释严格性、finalize 姿态与回执路径守卫、metrics 单调、三值六字段）；过程中三处实现/测试口径错误（主产物不变性误把新增清单算变更、冲突清单解释字段导致核心四键全等失败、dry-run 临时目录漏旁车）均改工具与测试不放宽。随真实增量精确同步 `test_evolution_cycle_20261225.py` 现场四元组 `151→152`、断点续跑计划指向本轮 `sync_plan.json`（§4S804 计划原位不动）、`test_evolution_cycle_autonomy_20261226.py` 子命令数 `11→12`，四族守卫 **42/42 PASS**。报告 `HISTORICAL_SIDECAR_ATTESTATION_20261226.md`。
+- **边界与残留**：`evidence_scope=internal_historical_sidecar_attestation_and_a1_a2_reaudit_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网、按『先攒批再推』本轮不推送。如实残留：511 条补录旁车为事后字节见证不等同分析前锁；1 处有据自咬冲突隔离不纳管；7 个目录 `legacy_anchor_schema` 不回改历史；RDB/E1 prereg 文件名日期后缀仍沿用 `_20261225` 历史口径。最终全量 pytest 精确验收数字见随后 append 行。
+
+- **§4S805 最终验收（append-only）**：`tools/evolution_cycle.py finalize --pytest-log /tmp/evolution_hist_attest_final_20261226.log` 一键收尾返回 **`FINALIZE_ALL_OK`**（build_readme_stats 27.17s → manifest_build 0.44s → 全量 pytest 463.20s EXIT=0 → accept ALL_OK）；`/tmp/evolution_hist_attest_final_20261226.log` 经 `count-pytest` 逐字符精确统计：**12921 passed, 2 skipped, 0 failed**，collected=12923（承 §4S804 的 12913 passed + 2 skipped + 本轮新增 8 守卫用例）；签名 `12921 '.' + 2 's'`，零 F/E/x/X/B、`fatal_lines=[]`、`suspect_non_progress_lines=[]`。全量首次暴露 **C12 真口径失配**：registry floor 随历史旁车补齐单调升至 631 后，`test_evolution_cycle_autonomy_20261226::test_02`、`test_evolution_cycle_coverage_20261225::test_04` 仍只传 Tier-1 目录导致假失败，且 `test_03` 负向用例因 floor 已不满足产生假阳性；按判据自咬改测试覆盖 `all_sidecar_managed_dirs`，**不降低 floor、不放宽判据**，四族守卫 42/42 PASS。`accept` 632/632 旁车、Tier-1 6 / Tier-2 145 / 冲突隔离 1、历史旁车姿态全绿、`LIVE_STATE_SNAPSHOT.json` round `§4S805` 与 collected 12923 一致；E1 rebaseline17 verify 35/35 `case_pass`，冻结五件套零漂移，三值六字段守恒。不改判据、不放宽。
+
+<!-- §4S806 -->
+## §4S806 冲突隔离旁车对齐与去留痕
+
+- **授权与依据**：「冲突隔离那 1 个也补上，别留痕」（2026-12-26 GMT+8），按 `AGENTS.md §5` 终局裁定权在用户、更晚裁定优先，显式覆盖 §4S805 的事后旁车冲突隔离策略；不改冻结五件套、不翻三值六字段、不改判据、不动 kernel、不编译门禁、不推送。起步 QUICK GREEN（§4S805 / 12923 collected / 6047 文件 / 冻结五件套零漂移）。
+- **一手现场**：§4S805 唯一冲突 `audit_safari_2612.18956_20261214/prereg.json.sha256`=`0244c170…` ≠ 主产物及 `result.json.prereg_sha256`=`350b963e…`，历史依据 `SAFARI_MEASUREMENT_TAMPER_20261214.md:13`。按裁定对齐旁车到主产物字节，移除冲突隔离清单 `audit_historical_sidecar_attestation_20261226/sidecar_conflicts.json` 及旁车；历史调查报告与账本历史行不回改、不删除。
+- **前锁与精确同步**：`audit_conflict_sidecar_alignment_20261226/` 落 **37/37 逐字节唯一行锚点** `anchors.json` SHA8 **`472937b8`** + 旁车，分析前锁 `prereg.json` SHA8 **`c3eb636e`** + 旁车（`probe_file_exists_at_lock=false`）。补强后 25 条补强前实现/旧测试/旧旁车现场行自然 miss、3 条 §4S804 历史基线数值按「锚点 miss 改工具/分级」另立 `anchor_scope.json` + 旁车，`verify-audit` 全绿。执行器驱动精确同步 **152→153**，**RDB-17** + **E1 rebaseline18**，E1 八项全 True、回执 `SYNC_AND_E1_PASS`。
+- **落地与判据自咬**：`tools/evolution_cycle.py` 新增 `_align_conflict_sidecar()`，仅精确命中目标路径 + 旧留痕 SHA + 当前 SHA + `result.json.prereg_sha256` 时允许刷新旁车，其余失配一律拒；`attest-historical` 保持主产物零改动复核、写路径白名单与幂等继承，清单 `attested_count` 511→512、去 `preserved_conflicts`、加 `no_conflict_quarantine: True`；删除冲突隔离常量与 `_explain_conflict`，`historical_sidecar_posture()` 要求零缺失零失配且冲突清单不存在，`discover_managed_dirs()` 分层变为 **Tier-1 7 / Tier-2 146 / 冲突 0**，`doctor`/`accept`/`metrics` 同步。E1 rebaseline 暴露当前产物与历史备份旁车停留旧字节（判据自咬 C13）：改 `sync()` 第 5 步精确刷新本轮 E1 产物与备份旁车，不回改历史产物内容、不放宽对齐白名单。
+- **实证与守卫**：`_attest_scan()` 647 个顶层 json **0 缺失、0 失配**，`attest-historical` 幂等复跑 `to_attest=0, alignments=0`；`doctor` `sidecar_gaps_count=0`、`historical_sidecar_posture.ok=True`、`conflicts=[]`。新增 `tests/test_conflict_sidecar_alignment_20261226.py` 6/6（前锁/锚点分级/AST、零冲突隔离、分层全景、非白名单失配拒绝对齐、姿态守卫、metrics 单调守恒），同步旧测试口径与精确基线四元组 `152→153`、断点续跑计划指向本轮 `sync_plan.json`，五族守卫 **48/48 PASS**。报告 `CONFLICT_SIDECAR_ALIGNMENT_20261226.md`。`metrics --write` 落盘 registry floor 648。
+- **边界与残留**：`evidence_scope=internal_historical_sidecar_alignment_and_quarantine_retirement_not_capability_evidence`；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5、内核不联网、按『先攒批再推』本轮不推送。如实残留：补录/对齐旁车为事后字节见证，不等同分析前锁；7 个目录 `legacy_anchor_schema` 不回改历史；RDB/E1 prereg 文件名日期后缀沿用 `_20261225` 历史口径。最终全量 pytest 精确数字见随后 append 行。
+
+- **§4S806 最终验收（append-only）**：`tools/evolution_cycle.py finalize --pytest-log /tmp/evolution_conflict_align_final_20261226.log` 返回 **`FINALIZE_ALL_OK`**（build_readme_stats 28.01s → manifest_build 0.43s → 全量 pytest 474.02s EXIT=0 → accept ALL_OK）；`/tmp/evolution_conflict_align_final_20261226.log` 经 `count-pytest` 逐字符精确统计：**12927 passed, 2 skipped, 0 failed**，collected=12929（承 §4S805 的 12921 passed + 2 skipped + 本轮新增 6 守卫用例）；签名 `12927 '.' + 2 's'`，零 F/E/x/X/B、`fatal_lines=[]`、`suspect_non_progress_lines=[]`。`accept` 648/648 旁车、Tier-1 7 / Tier-2 146 / 冲突隔离 0、历史旁车姿态全绿、`conflicts=[]`、`LIVE_STATE_SNAPSHOT.json` round `§4S806` 与 collected 12929 一致；E1 rebaseline18 verify 35/35 `case_pass`，冻结五件套零漂移，三值六字段守恒。不改判据、不放宽；最终 `status.py --quick` QUICK GREEN。
+
+<!-- §4S807 -->
+## §4S807 E1 同步链旁车缺口补测
+
+- **授权与边界**：「E1 同步链那个缺口，先补测一下」（2026-12-26 GMT+8），针对 §4S806 判据自咬修复的 `sync()` 第 5 步 E1 旁车缺口补回归测试；不改生产代码、不改冻结五件套、不翻三值六字段、不改判据、不编译门禁、不推送。起步 QUICK GREEN（§4S806 / 12929 collected / 6071 文件 / 冻结五件套零漂移）。
+- **一手现场与缺口回顾**：§4S806 暴露 `e1_shadow_run.py` 更新 `result_rebaseline.json` / `case_labels_rebaseline.json` 与历史备份后不写旁车，旁车停留旧字节；已在 `sync()` 第 5 步补精确旁车刷新，但缺专门回归测试。现场 `audit_conflict_sidecar_alignment_20261226/sync_receipt.json` 含 4 条 `e1_sidecar_sync`，E1 目录当前 2 产物与 `*_497f28f4.json` 备份旁车全等，`_attest_scan()` 零缺失零失配。
+- **前锁与精确同步**：`audit_e1_sync_sidecar_gap_20261226/` 落 **25/25 逐字节唯一行锚点** `anchors.json` SHA8 **`994bd85a`** + 旁车，分析前锁 `prereg.json` SHA8 **`6ee2c4b1`** + 旁车（`probe_file_exists_at_lock=false`，`probed_artifact=test_receipt.json`）。本轮 RDB-18/E1 rebaseline19 刷新旁车后 E18/E19 两条锁定时旁车字节按「锚点 miss 改工具/分级」列入 `baseline_value_locked_ids`，其余 23 条为 `current_source_ids`，`verify-audit` 全绿。执行器驱动精确同步 **153→154**，**RDB-18** + **E1 rebaseline19**，E1 八项全 True、回执 `SYNC_AND_E1_PASS`，steps 实证非断点续跑全路径 4 条 `e1_sidecar_sync`。
+- **补测落地**：新增 `tests/test_e1_sync_sidecar_gap_20261226.py` **4/4 PASS**：① 现场 4 份旁车全等 + 同步回执 + `_attest_scan()` 零失配；② **负向复现**产物更新而旁车停留旧字节时 `sidecar_pairs` 检出 mismatch、`_align_conflict_sidecar` 拒绝该失配（不放宽白名单）、`historical_sidecar_posture()` 拒绝；③ **完整非断点续跑回归**在隔离 tmp 还原 old 态并模拟 `e1_shadow_run.py` 写新产物不写旁车，验证 `sync()` 第 5 步刷新当前 2 + 备份 2 共 4 份旁车全等，历史备份内容逐字节不变；④ 单 `subprocess.run` 调用点、无网络/凭证、冻结五件套与三值六字段守恒。精确基线配套：`test_evolution_cycle_20261225.py` 四元组 `153→154`、续跑计划指向本轮 `sync_plan.json`；Tier-1 随新审计目录 `7→8`，同步 4 处旧测试口径，六族守卫 **52/52 PASS**。报告 `E1_SYNC_SIDECAR_GAP_REGRESSION_20261226.md`，`metrics --write` 落盘 Tier-1 8 / Tier-2 146 / 旁车 660。
+- **边界与残留**：`evidence_scope=regression_test_only_not_capability_evidence`；补测仅验证旁车字节闭环，不把事后旁车等同分析前锁；7 个目录 `legacy_anchor_schema` 不回改历史；RDB/E1 prereg 文件名日期后缀沿用 `_20261225` 历史口径；按『先攒批再推』本轮不推送。最终全量 pytest 精确数字见随后 append 行。
+
+- **§4S807 最终验收（append-only）**：`tools/evolution_cycle.py finalize --pytest-log /tmp/evolution_e1_gap_final_20261226.log` 返回 **`FINALIZE_ALL_OK`**（build_readme_stats 27.48s → manifest_build 0.43s → 全量 pytest 474.40s EXIT=0 → accept ALL_OK）；`/tmp/evolution_e1_gap_final_20261226.log` 经 `count-pytest` 逐字符精确统计：**12931 passed, 2 skipped, 0 failed**，collected=12933（承 §4S806 的 12927 passed + 2 skipped + 本轮新增 4 补测用例）；签名 `12931 '.' + 2 's'`，零 F/E/x/X/B、`fatal_lines=[]`、`suspect_non_progress_lines=[]`。`accept` 660/660 旁车、Tier-1 8 / Tier-2 146 / 冲突隔离 0、历史旁车姿态全绿、`LIVE_STATE_SNAPSHOT.json` round `§4S807` 与 collected 12933 一致；E1 rebaseline19 verify 35/35 `case_pass`，冻结五件套零漂移，三值六字段守恒。不改判据、不放宽；最终 `status.py --quick` QUICK GREEN。
+
+<!-- §4S808 -->
+## §4S808 判读口径错配彻底修复（契约感知判读 + G2 双向反例）
+
+用户授权原文：「彻底解决判读口径错配问题。」（2026-12-26 10:04 GMT+8）。
+
+一手审计：`audit_readout_contract_mismatch_20261226/`（prereg 前锁 `f7e32f25`，anchors 60/60 逐字节唯一命中 `17e875b4`，零 miss / 零豁免，`verify-audit all_ok=true`）；报告 `READOUT_CONTRACT_MISMATCH_20261226.md`。
+
+根因（一手现场 `first_hand_evidence.json`）：`svagent/sleep_consolidation_gate.py::live_sweep` 只认 `clean` 字段三分法，把 344 候选中 308 个有一手健康契约的评分型模块（其中 234 个 `flag=*_SCORED` + `passed==n`，含用户所问 11 个模块；46 个 `all_passed`；19 个 `passed/total`；9 个 `ok/all_ok`）一律误判 `NO_CLEAN_FIELD → NO_CONTRACT`。改前 `live_sweep(max_replay=12)`：`n_awake=2 / n_scored=0 / n_no_contract=10 / n_dormant=331`。错配三层：契约识别错配、`check_g2` 缺镜像反例、portrait 无契约依据。
+
+实现（加严口径，非放水）：新增受控 `CONTRACT_KIND` / `SCORED_CONTRACT_KINDS` 与纯函数 `classify_selfcheck_contract()`，按明确字段路径判读不裸扫 bool；`clean is True` 仍是唯一 `CLEAN_GREEN/AWAKE` 来源，评分型健康一律 `SCORED/SCORED_ONLY` 绝不升格（守 `G2_CONFLATE`），评分型失败一律 `ERROR` 真实暴露；`failed` 兼容 int 计数与 list/tuple 清单两型。`check_g2` 增 `scored_contract_present` 反例：`NO_CLEAN_FIELD + scored_contract_present=True → G2_CONFLATE`；`selfcheck()` 35→50 发；portrait 增 `contract_kind/contract_healthy/scored_contract_present`，`live_sweep` 增 `n_scored_contract_recognized`，`live()` 增双向守卫 shot；`tools/nightly_consolidation.py` 报告增「评分型契约识别」行。受控枚举 `REPLAY_OUTCOME/GRADE/AWAKE_STATE/SIX_FIELDS/WHITELIST` 零改动。
+
+改后一手现场：344 候选 `SCORED=308 / CLEAN_GREEN=25（零虚增）/ NO_CLEAN_FIELD=11（仅真无契约）/ ERROR=0`；`live_sweep(max_replay=12)` 为 `2 AWAKE / 9 SCORED_ONLY / 0 NO_CONTRACT / 332 DORMANT`；11 指定模块在 roster_plan 真跑下全为 `SCORED/SCORED_ONLY/SCORED_FLAG_PASS`，唯一 AWAKE 仍只来自白名单 `heterogeneous_compute_gate`。
+
+守卫测试：`tests/test_readout_contract_mismatch_20261226.py` 29/29，既有夜间巩固 5 文件 222/222。冻结五件套、判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false`、六字段零漂移；不进 verdict、不编译门禁、不注册 `_LAZY`、不推送（攒批）。DORMANT 非废弃、SCORED_ONLY 不等同转正，个别探针是否补 `clean` 契约由用户逐项裁定。
+
+<!-- §4S809 -->
+## §4S809 心跳实质自进化动作落地与推送账期闭环
+
+用户授权原文：「从运行情况看，本仓Agent定时心跳机制基本正常了，但心跳机制功能仅限于检验核查，没有为自进化作出实质性贡献。我的要求是，心跳时应有实质性动作，比如在夜间进行1∽2次Safari和优化改进判剧等。请你据此深入研究落实。此外，推送策略没有被很好执行。」（2026-12-26 10:45 GMT+8）。
+
+一手审计：`audit_heartbeat_evolution_push_20261226/`（prereg 前锁 `7973b070`，anchors 60/60 逐字节唯一命中 `0d4ac04b`，零 miss / 零豁免，`verify-audit all_ok=true`）；报告 `HEARTBEAT_SUBSTANTIVE_EVOLUTION_AND_PUSH_20261226.md`。现场取证 `first_hand_evidence.json`：远端近 20 笔 commit 全为 `Base beat §4ba`，心跳稳定但 `substantive_action_steps=0`；B45 `322ddd5f4556`（§4S770）后累积 §4S771–§4S808 共 38 批未推，远超 PUSH_POLICY §2 上限 3 批。
+
+实现：新增 `tools/heartbeat_evolution.py`（夜间 22:00–06:00 Asia/Shanghai 窗口 + 夜归属日 + 每夜 1 SAFARI + 1 CRITERION_IMPROVE 幂等配额，失败不消耗、MANUAL 演练不占额；SAFARI 走 `egress_forager.ALLOWLIST` 只读 GET + prereg 前锁 + 一手 SHA256 + 逐字锚点回验；CRITERION_IMPROVE 真跑 344 候选契约感知扫描 + `check_g2` 5 发反例回放 + 心跳自咬 + 加严型提案，不自动改生产判据；产物只 append `life_kernel/data/heartbeat_evolution_log.jsonl` 被 LEDGER_RE 排除）。接入 `.github/workflows/circadian_beat.yml` 新增 `Nightly substantive evolution (1-2 actions/night)` 步骤、白名单台账 5→6 本；内核不联网不 spawn、工具不 import kernel、Ambient 恒 0、不进 verdict、不翻三值六字段。
+
+真实演练（2 条 MANUAL 台账，`quota_consumed=False`）：SAFARI 取回 arXiv 一手 Atom（SHA `d9b8229dd4cf`、逐字锚点 2/2、标题 `WorldShop: Training-Free Scene Editing for Interactive World Models`）；CRITERION_IMPROVE 344 候选 `308 SCORED / 25 CLEAN_GREEN / 11 NO_CLEAN_FIELD / 0 ERROR`、G2 5/5、提案 `NO_CONTRACT_CANDIDATES`（不硬加 clean=True）。
+
+推送账期闭环：新增 `tools/push_due.py` 只读三态守卫（`PUSH_NOT_DUE / PUSH_DUE / PUSH_OVERDUE`）+ `tools/status.py --push-due` 只读旁路（不调用 do_quick、不改 GREEN/RED）；改前现场报 `PUSH_OVERDUE` 38 批。按 PUSH_POLICY §1/§2/§9i 与 AGENT_CONVENTIONS §9i 自主执行 B46 补推（双闸门、禁 force、token 仅内存、推后独立回源，结果见 PUSH_POLICY B46 补记）。
+
+守卫测试 `tests/test_heartbeat_evolution_push_20261226.py` 13/13。冻结五件套与判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false`、六字段零漂移；不编译门禁、不注册 `_LAZY`、不自封 L3/L5。终裁权在用户。

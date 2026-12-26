@@ -1,6 +1,7 @@
 # 工作内容清单（自主运维 · 话题版图）
 
-> 版本：v1.4　生成：2026-11-22 12:20 (GMT+8)　更新：2026-12-22 00:1x (GMT+8)　§93 动态扩展 P3 安全/合规领域
+> 版本：v1.5　生成：2026-11-22 12:20 (GMT+8)　更新：2026-12-23 08:3x (GMT+8)　E1 转正式立项
+> v1.5 变更（2026-12-23，用户裁定『E1 工程债立项（推荐）』）：E1 由**候选登记**转**正式立项（CHARTER）**，立项书 `E1_DUAL_GATE_THRESHOLD_CHARTER_20261223.md`，prereg `audit_external/prereg_e1_dual_gate_threshold_charter_20261223.json`（SHA `5c3d4c53…` 分析前锁定）。立项≠实施：不编译门禁、不跑实验、不碰冻结面、不翻 verdict；阈值 X/Y 与冻结集清单留待用户逐项裁定。
 > v1.4 变更（2026-12-22，用户裁定"就按 A 来，把 R3-2 转成正式立项"）：R3-2 由**排期占位**转**正式立项（CHARTER）**，立项书 `R3_2_FORMAL_CHARTER_20261222.md`，prereg `audit_external/prereg_r3_2_formal_charter_20261222.json`（SHA `7232ff78…` 分析前锁定）。立项≠实施：不跑实验、不编译门禁、不碰冻结面、不翻 verdict；进入阶段 A/B/C 须逐项 prereg + 用户授权。
 > v1.3 变更（2026-12-09，用户裁定"双闸门阈值化列为工程债候选 + OOD paired 写进 R3-2"）：R3-2 排期动作正式纳入 AgentDoG2 的 OOD paired 验证设计（同机制 OOD 隔离 / paired 双侧 / 自改对照 / 三角色旁证），并新增 §「工程债候选池」登记"双闸门→论文式双向阈值发版门槛"。均为**排期/候选占位**，不编译门禁、不碰冻结基线、不翻 verdict；prereg `3016cf86…` 先锁。
 > v1.1 变更：用户授权"领域话题不限但守法"→新增 P3「安全/合规」（防御性诚实审读：红队 ASR≠防御增益、注入防御声明、治理自洽）。已在 §93 编译 arXiv:2611.24362 为 redteam_robustness_honesty 门禁实证。红线：只审读声明自洽，不产出可利用攻击、不承诺防御有效。
@@ -77,5 +78,5 @@
 
 | 编号 | 候选工程债 | 来源 | 本仓现状（去重） | 候选升级轮廓 | 状态 |
 |---|---|---|---|---|---|
-| E1 | **双闸门 → 论文式双向阈值发版门槛** | `AGENTDOG2_REVIEW_20261209.md` §2.1 / arXiv:2611.41434v1 §5.2.2+A.5.2 | 双闸门现为布尔（`LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`），保证结构自洽；无"冻结集 paired 度量 + 双向阈值 + 冻结版本化制品 + 拒绝留痕"层 | ① 冻结 paired 集产安全/效用两个连续量（禁合成冒充）；② 双向阈值形如"安全改善 X pp 且效用回退 ≤ Y pp"，prereg 先锁事后不可调；③ 达标冻结为版本化制品纳入 manifest；④ 被拒候选 append-only 留痕供下轮 | **候选（待授权）**，详见 `ENGINEERING_DEBT_CANDIDATE_DUAL_GATE_THRESHOLD_20261209.md` |
+| E1 | **双闸门 → 论文式双向阈值发版门槛** | `AGENTDOG2_REVIEW_20261209.md` §2.1 / arXiv:2611.41434v1 §5.2.2+A.5.2 | 双闸门现为布尔（`LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`），保证结构自洽；无"冻结集 paired 度量 + 双向阈值 + 冻结版本化制品 + 拒绝留痕"层 | ① 冻结 paired 集产安全/效用两个连续量（禁合成冒充）；② 双向阈值形如"安全改善 X pp 且效用回退 ≤ Y pp"，prereg 先锁事后不可调；③ 达标冻结为版本化制品纳入 manifest；④ 被拒候选 append-only 留痕供下轮 | **正式立项（CHARTER，2026-12-23）**，详见 `E1_DUAL_GATE_THRESHOLD_CHARTER_20261223.md`；prereg `5c3d4c53` 先锁；实施须逐项授权，阈值 X/Y 与冻结集清单暂 `null` |
 

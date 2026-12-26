@@ -53,3 +53,14 @@ python3.11 tools/status.py --deep     # 出全量 pytest 命令（耗时，仅�
 ## 5. 裁定权
 
 终局裁定权始终在用户。本文件与 `OPERATING_AUTHORITY.md`、`PUSH_POLICY.md` 并列为治理层；冲突时更晚的用户裁定优先。
+
+## 6. 治理规则元数据（四字段模板，§4S790 NK-2 追加）
+
+> 以下仅对上文已有红线做元数据化复述，不新增放行条件、不改冻结面、不改判定三值六字段；原文前缀逐字不变。模板来源：`audit_negative_knowledge_schema_20261223/rule_template.md`；分析前锁 `audit_negative_knowledge_closure_20261223/prereg.json`（SHA8 `01bfb6e5`）。
+
+## RULE: AGENTS-RED-001
+- 触发条件: 新会话或每次任务启动需确定本仓权威态与不可破红线
+- 适用范围: 本仓 AGENTS.md 治理层，现场核验优先于任何流水账散文；不跨上下文自动迁移
+- 反例与区分案例: 若 handoff 散文数字与 status.py --quick 现场抽取不符，以现场为准并回报漂移、不改历史行；把路标当真相源即为违反本规则
+- 状态: active
+- 指令: must:live_verification_over_handoff_prose
