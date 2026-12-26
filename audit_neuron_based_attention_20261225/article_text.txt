@@ -1,0 +1,3488 @@
+Research
+·
+Dec 23, 2026
+Neuron-Based
+Attention Might Just Work
+We
+give
+queries
+and
+keys
+a
+sparse
+neuron
+basis
+of
+their
+own
+,
+and
+find
+that
+most
+of
+those
+neurons
+can
+be
+read
+directly
+.
+Use arrow keys to explore words, Enter to pin a pair and Escape to reset.
+1
+Plural to plural
+keys
+looks back at
+queries
+. In other text, this pair links one plural to another.
+2
+What
+their
+refers to
+Remove one query neuron, and attention from
+their
+to
+keys
+falls from 63% to 9%.
+3
+And to
+and
+The same pair links
+or
+to
+or
+,
+and
+to
+nor
+, and Latin
+et
+to
+et
+.
+4
+Parts of a whole
+neurons
+finds
+neuron
+, just as
+molecules
+finds
+atoms
+.
+5
+After a verb like
+find
+that
+looks for the verb before it, as in
+verify that
+or
+considered that
+.
+6
+Adverb to adverb
+directly
+finds
+most
+, as
+completely
+finds
+totally
+.
+Each line runs from a
+query
+word back to a
+key
+word.
+Hover or click a word to see its neurons.
+Reset
+Authors
+Nick Cammarata
+1*
+,
+Curt Tigges
+1*
+,
+Mathilde Papillon
+1
+,
+Aidan Lim
+2
+,
+Luna
+2
+,
+Tom McGrath
+1
+*Co-first authors
+1
+Goodfire
+2
+Independent
+Contents
+A little background on attention
+What do attention neurons look like?
+How sparse are attention neurons?
+What does this cost us?
+What about linear attention?
+Conclusion
+Related work
+References
+Appendix
+We used to believe there was a fundamental tradeoff between how interpretable a neural network architecture was and how capable it was. Left to itself, it would knot its concepts into the most efficient possible structure, and it seemed like the default result wasn’t a legible one.
+We could constrain this learning process to be more interpretable, but only at a brutal cost to performance. With labs racing to build better models, we had a hard time seeing how this would work as a safety strategy. We’d end up with legible but weak models no one used.
+Or we could build a strong but illegible model and train a second one on top to give us a cleaner, but lossy approximation. But then when we found beautiful and simple mechanisms in the second model, how do we know we’re finding something real in the first? We risked understanding one model while people used another.
+In our informal essay
+Neural Networks Are Already Clean
+, we revisited some of the evidence that had led us to this picture and came away with a rather different working hypothesis. First, networks were already cleaner than we’d thought, even with ordinary training. Second, there might not be such a fundamental tradeoff between legibility and capability.
+In
+Neurons as an Interpretable Basis
+, we took a more systematic look at the first idea by closely studying individual MLP neurons. We found that most had a primary meaning we could identify, and that MLP neurons have relatively few effective modes, though we still understand considerably less about how these meanings compose when many neurons work together. Shortly afterwards, a team of Anthropic Fellows
+independently reported some related findings
+.
+In this research update we’ll explore the second idea: whether we can change the architecture to be more legible. If we introduced neurons into other parts of the model, would they learn recognizable meanings there, too?
+We started with attention, which doesn’t normally have small discrete units like MLP neurons to look at. Its QK circuit determines where to look, and its OV circuit determines what information to move. Half of this had already been covered by the Qwen team, which
+gave the OV circuit neurons
+, improving model performance in the process. We found OV neurons with recognizable meanings, too.
+This left the QK circuit, which still didn’t have any. Earlier work on
+QK transcoders
+showed interpretable sparse query and key features that learn to reconstruct a layer’s attention pattern. We wondered if something like this could go in the model directly. So we introduced query and key neurons into all 24 layers of
+Inkling-2 Mini
+, a recent open-source language model that already has OV neurons via gated attention. We rewarded only a small fraction of neurons to fire on any given token and penalized any neurons from firing too often.
+We used 256 neurons to produce each 128-dimensional query or key. Keeping the expansion small made it practical to train the new projections first layer by layer, then all 24 layers together to match Inkling’s next-token predictions, with the rest of the model frozen. We suspect that training them together helped the layers adapt to one another.
+We expected to pay a substantial price for interpretable QK attention neurons, but we’ve been pleasantly surprised. The KL divergence from the model without QK attention neurons averages about 0.05 nats per token on 32k-token context on ordinary text, and 0.09 on held-out reasoning traces. In four of eight benchmarks,
+our released model
+comes within about 2% of the original. The gap is larger on MMLU-Pro and GPQA Diamond, where we lose 4.8 and 8.6 points. On direct-answer long-text retrieval, our model matches the original on four of five tasks. The fifth is a word-counting task, where our score falls from 100% to 93.8%. We suspect that improved training, perhaps with the MLPs unfrozen, could close much of the gap. When we look at the gaps, many look like specific fixable problems, like the model thinking for too long and running out of tokens. We spent little time refining our RL setup, and we suspect better training could close much of the gap while keeping attention neurons.
+Looking at what it learns, we were surprised how similar these attention neurons were to MLP neurons. We thought we’d have to learn to think about attention in new ways. We started with attention heads, but we now think they may be too big to serve as the initial object of study. Broken down into attention neurons, they look a lot like MLP neurons, except now we can see how queries and keys connect.
+Below we look at many query-key pairs in our Inkling variant, take apart an induction head, and follow some information that OV neurons move. We look at sparsity and weak activations. We also take a brief look at linear attention, which Inkling doesn’t have, in Qwen3.5-2B. In that model we’ve found the
+Gated DeltaNet
+relatively interpretable too, with no changes to the model.
+Attention and MLPs are the two main computational mechanisms of a modern transformer. We’re still a long way from understanding how the neurons in either work together. But we’d come to feel we had a way forward with MLPs, and we’re starting to feel much the same way about attention. What excites us about our version of Inkling is that in both cases, the neurons we study are the very ones the model uses to make its predictions.
+A little background on attention
+One of the conveniences of studying MLPs is that they come neatly divided into neurons. With attention, the natural unit of study seems to be the head. Some heads, like induction heads, are remarkably interpretable. But many are difficult to understand as a whole, and even when we have a good idea of what a head does, it’s less obvious how to take it apart.
+Following
+A Mathematical Framework for Transformer Circuits
+, we can break the computation of an attention head into two largely independent circuits.
+The QK circuit determines
+where to attend
+.
+The query and key matrices project the residual stream into queries and keys at each token. Taking scaled dot products between queries and keys and applying a softmax gives us the attention pattern.
+The OV circuit determines
+what information to move
+.
+The value matrix reads information out of the residual stream at each token, and the output matrix writes it back into the residual stream at the destination, weighted by the attention pattern.
+Why individual dimensions are hard to interpret
+A natural first attempt might be to study individual dimensions of the query, key and value vectors, much as we study individual neurons in an MLP.
+The difficulty is that, in the simplest formulation of attention, there’s nothing particularly special about these dimensions. We can arbitrarily rotate the queries and keys together without changing a single attention score. Similarly, we can rotate the values and undo the rotation in the output matrix without changing the head’s output. In other words, these vectors have no privileged basis.
+In an MLP, we can’t generally get away with this. Rotating the activations before applying the elementwise nonlinearity and undoing the rotation afterwards will typically change the result. It’s this breaking of rotational symmetry that gives us individual neurons as a natural unit of study.
+Rotary positional embeddings (
+Su et al., 2021
+) partially break this symmetry in attention, privileging pairs of dimensions, though we’re still free to rotate within each pair. Inkling doesn’t use RoPE. It adds a bias for relative position instead.
+One thing we might do with this freedom is go looking for a basis in which the head is particularly easy to understand. We could look for interpretable directions in the weights of the head using singular value decomposition (
+Merullo et al., 2024
+,
+Franco et al., 2026
+), or in its activations using independent component analysis (ICA).
+We might also find that a particular computation is quite easy to understand in a small subspace.
+Lee et al. (2026)
+, for instance, found that they could shift a head’s attention from fruits to animals in a list of words by intervening on a five-dimensional subspace of its queries and keys.
+Given how useful we’d found the privileged basis in MLPs, we were curious whether we could give attention a privileged basis of its own.
+A neuron basis for attention
+On the OV side, the
+Qwen team
+had already done much of the work for us, for reasons largely unrelated to interpretability. They’d found that adding an elementwise sigmoid gate just before the output projection consistently improved model performance. In the process, they’d effectively given the OV circuit neurons. We told a few similar stories in
+Neural Networks Are Already Clean
+. Sometimes the changes that made models work better also happened to make them easier to interpret.
+On the QK side, there had been some promising work on
+QK transcoders
+. Wynroe and Sharkey (2024) showed that sparse query and key features could closely reproduce attention patterns in three layers of GPT-2 Small.
+Nuppal (2026)
+later trained a separate QK transcoder for each of its 12 layers. There were quite a few interesting and interpretable features in these dictionaries. But we were curious whether we could make a few changes that would make them easier to work with. Could we give each attention head its own neurons? Could we prevent a handful of frequently firing neurons from doing most of the work? And could we get the reconstruction good enough to leave it in the model?
+One difficulty with studying a reconstruction is that, even if we understood perfectly why a transcoder attended to a particular token, we’d still have to ask whether the original model attended to it for the same reason.
+We became interested in a somewhat different possibility. Suppose we could make the replacement model sufficiently good that we’d be happy to use it ourselves. Transcoders are often trained with far more features than the layer has dimensions, in the hope of giving every concept a feature of its own. That makes them expensive to run in every layer. We weren’t trying to pull apart every feature hypothesized to be in superposition. We just wanted to give the model a reasonable set of neurons to compute with, and 256 per head turned out to go a long way. We could then study its neurons in much the same way we studied MLP neurons, with the advantage that these are precisely the neurons the model uses to do its computation.
+So we tried giving the QK circuit neurons directly. We used a layer of ReLU neurons to produce queries and keys, penalizing neurons that fired too often. As in QK transcoders, we can think of these neurons as defining a dictionary of directions, each neuron’s activation determining how much of its direction goes into the query or key. We then took their dot products as usual.
+Together, these changes give us a privileged neuron basis on both sides of attention. We can now ask, neuron by neuron, what an attention head is looking for (Q), what it matches (K), and what it does when it finds a match (OV).
+We note that just as with MLP neurons, some proportion of the information stored in the model (particularly some types of memory, as shown in
+How many neurons does a model use to store someone’s birthday?
+) is likely to be stored in complex multi-neuron representations rather than single neurons; interpreting this is an ongoing line of research. We do not claim that all model representations are stored in single neurons or simple neuron assemblies.
+How we gave Inkling query and key neurons
+The idea is simple. We put a layer of neurons before Q and K and encourage the model to use only a few of them at a time. Much like an MLP, each projection reads from the residual stream into a layer of neurons, whose outputs are then combined into a query or key vector. The head takes their dot product as usual.
+We replace the two linear maps that produce queries and keys in each of Inkling’s 24 physical layers. Each of the 24 query heads (original
+d
+h
+e
+a
+d
+d_{\mathrm{head}}
+d
+head
+​
+of 128) gets 256 neurons, and so does each of the eight key heads, which are shared by three query heads each.
+For one head, let
+x
+x
+x
+be what the original query map reads. Its query neurons
+z
+z
+z
+and its query
+q
+q
+q
+are
+z
+=
+ReLU
+⁡
+(
+W
+x
++
+b
+)
+z = \operatorname{ReLU}(Wx + b)
+z
+=
+ReLU
+(
+W
+x
++
+b
+)
+q
+=
+g
+⊙
+∑
+a
+z
+a
+D
+a
+q = g \odot \sum_a z_a D_a
+q
+=
+g
+⊙
+a
+∑
+​
+z
+a
+​
+D
+a
+​
+Neuron
+a
+a
+a
+writes the direction
+D
+a
+D_a
+D
+a
+​
+, and
+g
+g
+g
+is a learned gain. Keys work the same way.
+Suppose two neurons contribute to a query and two to a key. The dot product of the two sums gives us four terms, one for each pair of neurons. More generally, with
+d
+a
+=
+g
+⊙
+D
+a
+d_a = g \odot D_a
+d
+a
+​
+=
+g
+⊙
+D
+a
+​
+, the match is a sum over pairs of query and key neurons.
+q
+⋅
+k
+=
+∑
+a
+,
+b
+z
+a
+z
+b
+⟨
+d
+a
+,
+d
+b
+⟩
+q \cdot k = \sum_{a,b} z_a z_b \langle d_a, d_b \rangle
+q
+⋅
+k
+=
+a
+,
+b
+∑
+​
+z
+a
+​
+z
+b
+​
+⟨
+d
+a
+​
+,
+d
+b
+​
+⟩
+Inkling also mixes each key with those of the three tokens before it, rescales both sides and adds a position bias. See
+the appendix
+for technical details.
+We start from positive and negative copies of directions found by independent component analysis. We first train each layer’s neurons on their own, then all of them together on 2.4B tokens to match the original model’s next-token predictions. Neurons that fire on more than 7% of tokens are penalized, and the rest of the model stays frozen.
+What do attention neurons look like?
+Consider the sentence
+The White Rabbit (who was already late) hurried past.
+At the closing parenthesis, one attention head gives 99% of its attention to the opening one. We can see that much from the attention pattern. How does it know to look there?
+Follow the thickest line in the figure below. A query neuron that fires on closing parentheses pairs with a key neuron that fires on opening parentheses. This pair alone accounts for 54% of the match.
+Figure 1.
+Query neurons are shown in purple, key neurons in orange and OV neurons in green. The bars show the magnitude of each activation. Hover over a neuron to see where else it fires.
+One nice thing about having neurons on both sides of a dot product is that we can read them in pairs. Sometimes it’s much easier to tell what a query neuron is looking for once we’ve seen a few of the keys it matches.
+Take the first pair below. A query neuron that fires on the word
+that
+gives us relatively little to go on. Seeing that it pairs with a key neuron that fires on
+so
+, we can recognize a familiar construction, as in
+so simple and familiar that…
+Figure 2.
+Six particularly clear examples of query and key neuron pairs. Below each set of examples, we show how much attention the indicated token receives on average, with and without the pair. The labels are our best guesses at what makes each neuron fire most strongly. They fire on other words too, generally more weakly.
+Attention with multiple meanings
+So far, we’ve looked at why one token attends to another. What information actually moves between them?
+Consider the sentence
+She befriended the bat. The bat had a broken ____.
+By the time the model reaches the blank, it assigns a 94% probability to
+wing
+and less than 1% to
+handle
+.
+We can follow some of this computation through the OV circuit. At the first
+bat
+, several OV neurons associated with animals fire strongly. When we switch off this group of neurons, we see a drop in the activation of MLP neurons associated with birds and flying at the second
+bat
+.
+Figure 3.
+OV neurons at the first
+bat
+and MLP neurons at the second, grouped by our interpretations of what makes them fire. Darker boxes indicate stronger activations. Wider lines indicate larger effects when we switch off a group of OV neurons. Gray lines with a bar indicate suppression. These effects can pass through other neurons, so a line needn’t represent a direct connection.
+What is an induction head made of?
+One particularly nice thing about having a neuron basis is that when we do find a head with an interesting specialization, we can break it open and see what it’s made of.
+Take an
+induction head
+in our modified version of Inkling. Having seen
+cyber
+(
+A
+) followed by
+security
+(
+B
+), the next time it encounters
+cyber
+, it helps the model predict
+security
+. We often write this operation as
+A B … A → B
+.
+In this head, a query neuron fires on the second
+A
+and a key neuron fires on the first. The mixing of adjacent keys we described earlier carries the match one token forward, allowing the head to attend to
+B
+.
+Does the head use the same neurons to recognize a repeated piece of a word as it does a repeated punctuation mark?
+Figure 4.
+Each dot represents one of the 256 query neurons in a single induction head. The rightmost column shows the token most favored by the head’s own output, read directly against the vocabulary.
+Within this one head, we found groups of query neurons specializing in letters, pieces of words, content words, small words and punctuation. Across all five groups, we found examples of the same familiar operation,
+A B … A → B
+.
+How sparse are attention neurons?
+One reason we’d like attention to be sparse is that we’d like to be able to sit down and work through a particular example by hand.
+On average, approximately 12 of a head’s 256 query neurons and 15 of its 256 key neurons fire at a given word. Even among these, a handful do most of the work. Just 3–4% of all query and key neurons account for 90% of what is written, much as we saw for MLP neurons (3%).
+We haven’t trained OV neurons to be sparse, and it takes 54% of them to reach the same threshold. Still, keeping only the largest half of their activations at each word barely changes Inkling’s next-word predictions (a KL divergence of 0.02). Keeping a quarter costs more (0.10) and an eighth considerably more (0.33).
+How far down can we read a neuron?
+When we study a neuron, we generally start by looking at the examples on which it fires most strongly. When we encounter that same neuron in the course of tracing a circuit, though, we don’t get to choose how strongly it fires. How well does our understanding of the neuron carry over?
+Consider the query neuron below. If you’d seen just the first few examples, you might have been quite happy to call it a
+Hmm
+neuron. A little further down we find
+Wait
+,
+Nonetheless
+and
+Well
+. By the time we get to
+Also
+and
+So
+, it’s considerably harder to say what these examples have in common.
+Figure 5.
+Follow a neuron from its strongest activations at the top to its weakest at the bottom. Pale gray indicates examples for which we couldn’t identify a common meaning. The horizontal line marks a threshold below which we can remove activations across neurons of this kind with relatively little effect on the model. We selected the 15 neurons in the upper part of the figure for their particularly clear interpretations. The bottom panel shows randomly sampled neurons.
+How much do these weaker activations matter to the model? To find out, we removed them and compared the result with removing a random set of activations of approximately the same total magnitude.
+Removing the random activations did about twice as much damage for queries and keys (0.16 and 0.15 KL respectively), and over five times as much for OV (0.44). We saw a similar effect in the weakest band of MLP activations (2.0 vs. 0.42).
+We find this rather encouraging. As our descriptions become less reliable further down the activation distribution, the activations themselves seem to matter even less than their size would suggest.
+What does this cost us?
+One of the things we were particularly interested in, building on earlier work on
+QK transcoders
+, was whether we could give attention neurons to all 24 layers of Inkling and still end up with a language model we’d be happy to use.
+We were pleasantly surprised by how close we got.
+Figure 6.
+Change in benchmark scores after introducing query and key neurons into Inkling-2 Mini, in percentage points. The vertical line in each distribution marks the measured change, and the darker region its 95% confidence interval. Intervals compare the two models question by question, except for GSM8K and MATH-500, where we combine the intervals of the two scores.
+On GSM8K, HumanEval, TriviaQA and IFEval, we come within about two percentage points of the original model. The gap is more pronounced on MMLU-Pro, where we lose 4.8 percentage points, and on GPQA Diamond, where we lose 8.6. These two benchmarks drop primarily due to excessively long reasoning—across the board for GPQA Diamond, and within law and philosophy topics for MMLU-Pro.
+We also tested long-context retrieval. Both models scored 100% on four of the five direct-answer tasks we tested at context lengths of up to 32k tokens. On the fifth, RULER’s common word extraction task, our score fell from 100% to 93.8% on average. We take a closer look at the mistakes an earlier checkpoint makes, and what we might do about them, in
+Appendix 6.1
+.
+This replacement adds relatively little overhead. Replacing Inkling’s query and key maps with 256 neurons per head roughly doubles the query and key projection weights (2.11×, adding 252M parameters across the 24 physical layers), which is under 1% of Inkling-2 Mini’s 26.0B text parameters. Because the middle 12 layers run three times per token, the extra projections add 11.5% to per-token non-embedding active parameters and linear compute (+10.4% including the output head) using standard dense matrix multiplies. Crucially, the replacement adds zero overhead to KV-cache memory or the attention dot-product itself, since each head’s neurons project back into the original 128-dimensional query and key vectors before caching and attention. In practice, across our side-by-side generation benchmarks without sparse kernels, end-to-end decoding was only ~3–7% slower than the original model.
+As of this interim research update, we have put relatively little effort into recovering Inkling’s full capabilities, using only 2.4B tokens of frozen-backbone output-KL distillation on generic public data and self-generated traces (our released 2× checkpoint uses no RL at all, and we only ran brief exploratory GRPO/OPD probes on branches)—without access to Inkling’s training data, backbone unfreezing, attention-pattern supervision, or contiguous >4k context training. The scores above come from a newer checkpoint, whose training adds attention-pattern supervision, contiguous 8k-token sequences and on-policy distillation. In both cases, we trained only the new query and key projections, keeping the rest of the model frozen. We are optimistic that further effort spent on training neuron-based attention could eliminate any remaining tradeoff between interpretability and capabilities.
+What about linear attention?
+Up to this point, we’ve focused on softmax attention. However, recent models like Qwen3.5-2B use forms of linear attention, such as
+Gated DeltaNet
+, in many of their layers instead. Do we have to figure out how to give them neurons as well?
+As it turns out, linear attention already has them.
+A Gated DeltaNet head doesn’t look back over earlier tokens. Instead, every token writes to and reads from a small memory through its keys and queries.
+All of the head’s inputs pass through elementwise nonlinearities, similar to the ones we added to softmax attention. Its output also passes through a gate, much like the one the Qwen team added, so Gated DeltaNet comes with a privileged basis in both its QK and OV circuits.
+In fact, its QK basis is simpler than Inkling’s. In Inkling, any key neuron can pair with any query neuron. In Gated DeltaNet, key neuron
+n
+n
+n
+can only ever pair with query neuron
+n
+n
+n
+. We can treat such corresponding key and query neurons as combined QK neurons, where the key side writes to memory and the query side reads from it.
+In the first box below, a single QK neuron in layer 22 fires on written time. It writes to its memory at the hour and reads it back at the minute when the model is likely to predict
+am
+. When we erase its read,
+pm
+comes out on top instead.
+Some of Qwen’s OV neurons are legible as well. In the second row and below, a handful of OV neurons in layer 21 are triggered by values that come from gendered nouns, and write their corresponding pronouns. If we move the
+she
+neuron’s value to the
+he
+,
+they
+, or
+it
+neuron, the model assigns the corresponding pronoun a much higher probability in situations where it’d otherwise write
+she
+.
+Figure 7.
+Six neurons and examples from the Gated DeltaNet layers of
+Qwen3.5-2B
+. Purple arrows point back to the main writers and green arrows point ahead to the reader.
+We find it encouraging that we can interpret a published model so deeply without any further training. As with the output gate in softmax attention, an architectural innovation originally intended to improve model capabilities has also resulted in more interpretable models.
+Conclusion
+There are two main computational mechanisms in modern transformers, MLPs and attention. MLPs have neurons baked in, but attention doesn’t usually have simple discrete units within a head that we can look at one at a time or in groups. In our version of Inkling, they both have these units now, and our early impression is that most units of both types have recognizable meanings when they fire strongly.
+We were going to publish detailed audits of attention neuron interpretability, but the more we looked at them, the more they looked like MLP neurons. Even the ones we had trouble interpreting were hard to interpret in familiar ways. This made us want to focus instead on whole-model audits where we compare MLP, QK and OV neurons. We’ve begun those audits and hope to publish them soon.
+We also have some say over what these neurons look like. In some parts of the network, for instance, we can introduce sparsity penalties with little cost to performance, reduce how much the model relies on weak activations, or rebalance activity across neurons so a few dense ones don’t account for most of the attention score. We’re excited to study these systems together and see which patterns recur across them. We feel unblocked to do these kinds of experiments now.
+Our model with QK neurons doesn’t quite match baseline yet, but our guess is the difference isn’t fundamental. We didn’t push nearly as hard on training as the original team did, and we kept the rest of the model frozen. And on the OV side, the Qwen team found that adding the gate that gave us neurons actually improved performance.
+Our guess is that attention neurons on both sides of the circuit are viable and may end up being close to a free win for interpretability in terms of capabilities, though we haven’t fully demonstrated this. So far, we consider it moderate but promising evidence that designing more interpretable architectures is a fruitful research direction.
+Related work
+Giving attention neurons
+Several groups have tried giving attention neurons before us, generally for reasons other than interpretability.
+Ahn et al. (2021)
+introduced a layer of ReLU neurons into the query, key and value projections of small vision transformers, reporting modest improvements in classification accuracy.
+Zhang (2023)
+tried a similar modification in language models, reporting improvements in both masked language modeling and machine translation.
+Others have been interested in the computational savings that sparsity might afford.
+Szatkowski et al. (2024)
+replaced all four attention projections with small MLPs and found that this hurt language modeling performance.
+Liu et al. (2025)
+modified all four projections as part of a broader architectural change.
+Xie et al. (2026)
+introduced sparsity directly into the query and key vectors to reduce the cost of attention.
+Perhaps the closest work in motivation is
+TopKLoRA (Masiak et al., 2025)
+, which introduced sparse neurons into fine-tuning adapters and found interpretable features in both query and key projections.
+Gao et al. (2026)
+trained small, weight-sparse transformers from scratch and traced circuits through individual neurons and residual stream channels.
+Our impression is that there’s been relatively little exploration of this architectural choice. Perhaps the improvements in model performance simply weren’t compelling enough to warrant much further investigation. From an interpretability perspective, the calculus looks quite different. If attention with neurons worked exactly as well as ordinary attention, we’d consider that a very exciting, and surprising, result.
+Sparse dictionary learning and transcoders
+Transcoders (Dunefsky et al., 2024)
+and
+cross-layer transcoders (Ameisen et al., 2025)
+approximate the computation of MLP layers with sparse, interpretable features.
+Wynroe and Sharkey (2024)
+applied sparse dictionary learning to attention, learning sparse representations of queries and keys whose interactions reconstruct attention patterns. More recently,
+Nuppal (2026)
+developed an interactive dashboard for exploring these interactions across all 12 layers of GPT-2 Small.
+Our approach builds on Wynroe and Sharkey’s, with two particularly important differences. We give each query and key head its own set of neurons, and we train our replacements jointly across layers to preserve the original model’s next-token predictions. Our training objective has a close precedent in
+Braun et al. (2024)
+, who trained sparse autoencoders to preserve a language model’s next-token distribution.
+He et al. (2026)
+proposed Lorsa, a sparse replacement for entire attention layers. Lorsa introduces a large number of sparsely activated heads, each with a one-dimensional OV circuit. We retain the original number of heads and their OV circuits, introducing sparsity within the query and key projections instead.
+A comparison with alternative learned dictionaries
+How much of what we’ve described so far depends on the particular way we went about making attention sparse?
+To get a sense of this, we tried several other ways of replacing the query and key projections in layer 12 of Qwen3-1.7B. We gave each method the same parameter budget (212.6% of the original query and key projections), trained each for 100 million tokens, and repeated the experiment with two independent random seeds.
+How sparse are sparse dictionaries?
+In doing this, we ran into something we hadn’t quite expected.
+Suppose we pick a query neuron at random from the set of neurons that fired at least once in our evaluation of
+MOLT
+. Chances are it fires quite rarely. The median query neuron fires on just 0.3% of tokens.
+Now suppose we pick a neuron in proportion to how much it contributes to making one token attend to another. We’ll refer to this contribution as its
+credit
+. We’d expect a neuron sampled this way to fire on 96.9% of tokens!
+In fact, it takes just 30 query neurons and 31 key neurons to account for 80% of the credit on their respective sides.
+It turns out that we can get quite far making most neurons sparse while leaving a handful of very dense neurons to do much of the work. We saw this to varying degrees across the
+five methods below
+when trained with their standard recipes.
+Table 1.
+Sparsity and credit concentration in alternative dictionaries trained without a per-neuron firing-rate cap. We report results separately for queries and keys (Q / K) and consider neurons that fire on at least 20% of tokens dense. See
+the appendix
+for full metric definitions.
+Method
+Median firing rate
+(Q / K)
+Credit-weighted firing rate
+(Q / K)
+Credit from dense neurons
+(Q / K)
+Top-10 neurons’ credit share
+(Q / K)
+Pair cancellation
+MOLT
+0.3% / 0.2%
+96.9% / 96.9%
+97.1% / 97.3%
+45.4% / 40.1%
+7.6×
+QK Transcoders (Wynroe–Sharkey)
+0.6% / 0.3%
+35.6% / 62.0%
+78.3% / 87.2%
+22.3% / 25.0%
+16.3×
+Head-Isolated TopK
+3.8% / 1.1%
+41.1% / 30.7%
+71.5% / 64.2%
+14.9% / 15.9%
+3.0×
+Raw Q/K SAEs
+5.4% / 5.2%
+25.4% / 26.5%
+66.1% / 64.1%
+19.0% / 18.1%
+13.6×
+End-to-End TopK
+1.7% / 2.7%
+22.7% / 14.8%
+48.1% / 26.9%
+12.3% / 9.8%
+4.8×
+Even in the case of QK transcoders, where the median query and key neurons both fire on fewer than 1% of tokens, dense neurons account for 78–87% of the credit.
+This made our comparison a little tricky. We’d gone to some lengths to prevent precisely this from happening in our own model. What would happen if we asked the other methods to do the same?
+We tried introducing a per-neuron firing-rate cap to each of the five baselines. This was enough to bring the fraction of credit attributable to dense neurons down to zero in all five cases. The resulting credit-weighted firing rates ranged from 2.8–4.7%, compared with 4.6–6.4% for our own 5% and 7% cap variants.
+How do the different methods compare?
+We evaluate each method along four axes:
+Fidelity
+: how closely it reproduces both the layer’s attention pattern (KL, attention pattern) and the full model’s next-token distribution (KL, next token).
+Circuit cleanliness
+: on the same 3,935 strong attention links, what fraction of the centered score is actually carried by neuron pairs (Pair share), how much opposing pairs cancel (Cancellation), and how many pairs it takes to explain 80% of the positive mass (Pairs for 80% pos.) vs. 80% of the net score (Pairs for 80% net).
+Reproducibility
+: after training two random seeds and matching neurons by held-out activation correlation, what fraction match with Pearson r > 0.7 (2-seed stability).
+Interpretability down the activation curve
+: using a blind frontier LLM reader (chance = 50%) across 80 credit-weighted neurons per method, how accurately a written feature rule predicts unseen firings at the peak (p99.9), at typical median strength (p50), and on same-word p50 pairs (the exact same standalone word firing vs. silent in different contexts, with all following text hidden).
+We report the
+first three comparisons below
+and the
+interpretability results
+in
+Section 7 of the appendix
+.
+Table 2.
+Fidelity, circuit cleanliness and reproducibility for rate-capped methods.
+Method (all rate-capped)
+KL, next token ↓
+KL, attn pattern ↓
+Pair share ↑
+Pairs for 80% pos. ↓
+Pairs for 80% net ↓
+Cancel ↓
+2-seed stab. (Q/K) ↑
+Ours (7% cap) (Inkling recipe)
+0.0062
+0.200
+100%
+322
+119
+1.60×
+21.1% / 17.1%
+Ours (5% cap)
+0.0074
+0.237
+100%
+196
+87
+1.43×
+18.6% / 17.0%
+QK Transcoders (Wynroe–Sharkey)
+0.0087
+0.197
+35.4%
+5,236
+83
+6.88×
+8.1% / 6.1%
+End-to-End TopK
+0.0092
+0.363
+93.0%
+2,008
+219
+2.93×
+1.7% / 3.2%
+Head-Isolated TopK
+0.0097
+0.279
+72.7%
+68
+29
+1.67×
+9.5% / 6.7%
+— Lower-fidelity (>3× worse KL) —
+Raw Q/K SAEs
+0.0243
+0.415
+40.5%
+2,153
+71
+5.26×
+9.2% / 9.6%
+MOLT (gates only; see
+Appendix §7
+)
+0.0248
+0.421
+40.6%
+432
+25
+3.41×
+11.7% / 12.1%
+Three takeaways from the comparison
+Better fidelity without sacrificing attention patterns—even with purely local training.
+In this single-layer comparison, our model is trained purely locally on layer 12 (matching both the layer’s attention pattern and its value-weighted attention block output, without seeing next-token logits). Our 7%-cap variant matches Wynroe–Sharkey QK transcoders (trained on local attention-pattern KL) on reproducing the layer’s attention pattern (0.200 vs. 0.197) while cutting next-token KL divergence by 28% (0.0062 vs. 0.0087). That gap is not just an artifact of the training objective: when we train the exact same TopK QK transcoder architecture (using the Wynroe-Sharkey architecture) end-to-end directly on next-token KL (QK Transcoders, end-to-end), our purely local 7%-cap model still cuts next-token KL by 33% (0.0062 vs. 0.0092) and cuts attention-pattern KL by 45% (0.200 vs. 0.363); and against Head-Isolated TopK trained on our exact same local objective, it cuts next-token KL by 36% (0.0062 vs. 0.0097) and attention-pattern KL by 28% (0.200 vs. 0.279).
+Honest, low-cancellation circuits instead of bias leakage and tug-of-war.
+On strong attention links, 100% of our centered attention score is carried by (query neuron, key neuron) pairs, with low cancellation (1.43–1.60×) and a median of 196–322 pairs to cover 80% of the positive mass. By contrast, with QK transcoders, neuron pairs account for only 35.4% of the centered score—the other two-thirds leaks into static decoder bias terms—and the remaining pair terms suffer 6.88× positive-vs.-negative cancellation, requiring a median of 5,236 pairs to cover 80% of the positive mass.
+Why count positive contributions separately? Suppose one pair adds +10 to an attention score and another subtracts -9. The first pair alone easily clears 80% of the net score of +1—which is why QK transcoders look deceptively small on net pairs (83 vs. 119)—yet stopping there misses 90% of the actual active mechanism on that edge.
+Honest tradeoff: Head-Isolated TopK achieves even fewer positive pairs per edge (68 vs. 196–322), trading off 31–56% worse next-token KL (0.0097), 27% bias leakage, and lower stability.
+Much higher reproducibility across random seeds.
+We could match 17–21% of neurons across independent training runs, compared with 6–8% for QK transcoders and 1.7–3.2% for End-to-End TopK.
+Decomposing attention in existing models
+While we’ve been interested in how we might change the architecture of attention to make it easier to interpret, there’s also been some encouraging work on the extent to which existing attention heads already admit an interpretable decomposition.
+Merullo et al. (2024)
+showed that studying the singular vectors of attention heads can reveal how they communicate with one another. Franco and Crovella (
+2024
+,
+2025
+) used this approach to trace signals between heads and isolate those that affect where a head looks.
+Franco et al. (2026)
+found evidence that these singular vectors can themselves align with interpretable features. In vision transformers,
+Doshi et al. (2026)
+used a related decomposition to separate the effects of position and content on attention.
+Kamath et al. (2025)
+decomposed attention scores into interactions between features and incorporated these into attribution graphs.
+Lee et al. (2026)
+used contrastive covariances to identify interpretable subspaces of the QK circuit and selectively redirect attention between topics.
+References
+Cammarata (2026).
+Neural Networks Are Already Clean
+.
+GuideLabs et al. (2026).
+Scaling Inherently Interpretable Language Models
+.
+Tigges et al. (2026).
+Neurons as an Interpretable Basis
+.
+Shone & Dunlap (2026).
+Returning to the neuron basis for interpretability, part 1: Answering three objections
+.
+Qiu et al. (2025).
+Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free
+.
+Wynroe & Sharkey (2024).
+Decomposing the QK circuit with Bilinear Sparse Dictionary Learning
+.
+Elhage et al. (2021).
+A Mathematical Framework for Transformer Circuits
+.
+Su et al. (2021).
+RoFormer: Enhanced Transformer with Rotary Position Embedding
+.
+Merullo et al. (2024).
+Talking Heads: Understanding Inter-Layer Communication in Transformer Language Models
+.
+Franco et al. (2026).
+Singular Vectors of Attention Heads Align with Features
+.
+Lee et al. (2026).
+Decomposing Query-Key Feature Interactions Using Contrastive Covariances
+.
+Nuppal (2026).
+Opening up Attention: A QK Transcoder Dashboard for Feature Pairs
+.
+Pearce & Batson (2026).
+How many neurons does a model use to store someone’s birthday?
+Olsson et al. (2022).
+In-context Learning and Induction Heads
+.
+Yang et al. (2025).
+Gated Delta Networks: Improving Mamba2 with Delta Rule
+.
+Ahn et al. (2021).
+Rethinking Query, Key, and Value Embedding in Vision Transformer under Tiny Model Constraints
+.
+Zhang (2023).
+Neural Attention: Enhancing QKV Calculation in Self-Attention Mechanism with Neural Networks
+.
+Szatkowski et al. (2024).
+Exploiting Activation Sparsity with Dense to Dynamic-k Mixture-of-Experts Conversion
+.
+Liu et al. (2025).
+CoLA: Compute-Efficient Pre-Training of LLMs via Low-Rank Activation
+.
+Xie et al. (2026).
+Scaling Attention via Feature Sparsity
+.
+Masiak et al. (2025).
+TopKLoRA
+.
+Gao et al. (2026).
+Weight-sparse transformers have interpretable circuits
+.
+Dunefsky et al. (2024).
+Transcoders Find Interpretable LLM Feature Circuits
+.
+Ameisen et al. (2025).
+Circuit Tracing: Revealing Computational Graphs in Language Models
+.
+Braun et al. (2024).
+Identifying Functionally Important Features with End-to-End Sparse Dictionary Learning
+.
+He et al. (2026).
+Towards Understanding the Nature of Attention with Low-Rank Sparse Decomposition
+.
+Franco & Crovella (2024).
+Sparse Attention Decomposition Applied to Circuit Tracing
+.
+Franco & Crovella (2025).
+Pinpointing Attention-Causal Communication in Language Models
+.
+Doshi et al. (2026).
+Bi-Orthogonal Factor Decomposition for Vision Transformers
+.
+Kamath et al. (2025).
+Tracing Attention Computation Through Feature Interactions
+.
+a9lim & treetown (2026).
+Neuron Lens: what each neuron and attention head in open LLMs does
+.
+Code
+.
+Appendix
+Figures 8–11
+·
+Inkling’s query and key projections
+·
+Metric definitions
+Meanings, not single words
+Figure 8.
+Six pairs that link meanings, hand-picked and stronger than average. The purple word looks back at the ochre one, and the small bars show how strongly the query and key neurons fire.
+The same word, read two ways
+Figure 9.
+Is the last
+April
+the friend or the month? We picked this sentence because it is close to a tie.
+One pair inside another
+Figure 10.
+The White Rabbit head keeps nested parentheses apart, here in a sentence we wrote. Blue bars show what the query neuron adds to each match, though no single neuron carries this.
+Linear attention
+Figure 11.
+Four pairs from the
+Gated DeltaNet
+layers of Qwen3.5-2B, not Inkling, found with
+neuron-lens
+. Arrows run from the token that reads a memory slot to its main writer. Most pairs aren’t this clear. The bars show the next word as is, and with that one query neuron set to zero.
+Inkling’s query and key projections
+We describe the architecture, initialization, training and evaluation of our 2× split-sign ICA ReLU model (checkpoint cap7_v2_native1b,
+Goodfire/Inkling-2-Mini-QK-Neurons
+).
+1. Architecture
+·
+2. Equations
+·
+3. Initialization
+·
+4. Training
+·
+5. Cost and sparsity
+·
+6. Benchmarks
+·
+7. Comparison
+1. Where the Neurons Sit Inside
+Inkling-2
+Mini
+thinkingmachines/Inkling-2-Mini
+is a
+26.0B-parameter
+(text) looped Mixture-of-Experts language model (d_model = 2,304, 128 routed experts with 8 active per token) with
+24 physical layers
+executed as
+48 logical layer calls
+. Layers L0–L5 run once (pre-loop), layers L6–L17 run three times in a 3-pass loop (logical layers 6–17, 18–29, 30–41), and layers L18–L23 run once (post-loop).
+Each attention block has
+24 query heads
+and
+8 key/value heads
+(3:1 grouped-query attention, head_dim = 128). Unlike standard RoPE transformers, Inkling-2 Mini is natively
+NoPE
+and applies four specialized operations around the Q/K dot product: (1) a 4-tap causal short convolution (sconv) on keys, (2) learned per-dimension scaling with L2 norm clipping (ScaledL2Clip) on both Q and K plus position-dependent LogScale on Q, (3) a hidden-state-conditioned relative position bias, and (4) learned per-head attention sinks in the softmax denominator. Twenty of the 24 physical layers use sliding-window local attention. Four (L5, L11, L17, L23) use full global attention.
+We replace
+only
+the two linear maps q_proj.linear and k_proj.linear in each of the 24 physical layers with a 2× sparse ReLU neuron layer (256 neurons per head: 6,144 Q neurons and 2,048 K neurons per physical layer, 196,608 physical / 393,216 logical Q+K neurons total).
+Every other parameter in the model
+—embeddings, norms, sconv, ScaledL2Clip, LogScale, RelativePositionBias, sink_proj, V, gated O, all 128 MoE experts, and the output head—remains
+strictly frozen
+.
+Figure 12.
+Dataflow inside each of Inkling-2 Mini’s 24 physical layers. Only the two purple blocks (replacing q_proj.linear and k_proj.linear) are trained. Every downstream Inkling operation (sconv, ScaledL2Clip, LogScale, RelativePositionBias, sink_proj, V, and gated O) stays frozen and unmodified.
+2. Exact Forward Equations & Bilinear Pair Decomposition
+2.1 Neuron projections (per head)
+For a single query head
+h
+∈
+{
+0
+,
+…
+,
+23
+}
+h \in \{0,\ldots,23\}
+h
+∈
+{
+0
+,
+…
+,
+23
+}
+and its paired KV head
+g
+=
+⌊
+h
+/
+3
+⌋
+∈
+{
+0
+,
+…
+,
+7
+}
+g = \lfloor h/3 \rfloor \in \{0,\ldots,7\}
+g
+=
+⌊
+h
+/3
+⌋
+∈
+{
+0
+,
+…
+,
+7
+}
+, let
+x
+t
+∈
+R
+2304
+x_t \in \mathbb{R}^{2304}
+x
+t
+​
+∈
+R
+2304
+be the RMS-normalized residual stream at token
+t
+t
+t
+. With
+M
+=
+256
+M = 256
+M
+=
+256
+neurons per head (2 × head_dim) and folded per-neuron write directions
+d
+a
+Q
+=
+g
+Q
+⊙
+D
+a
+Q
+∈
+R
+128
+d^Q_a = g^Q \odot D^Q_a \in \mathbb{R}^{128}
+d
+a
+Q
+​
+=
+g
+Q
+⊙
+D
+a
+Q
+​
+∈
+R
+128
+and
+d
+b
+K
+=
+g
+K
+⊙
+D
+b
+K
+∈
+R
+128
+d^K_b = g^K \odot D^K_b \in \mathbb{R}^{128}
+d
+b
+K
+​
+=
+g
+K
+⊙
+D
+b
+K
+​
+∈
+R
+128
+:
+z
+a
+Q
+(
+t
+)
+=
+ReLU
+⁡
+(
+⟨
+w
+a
+Q
+,
+x
+t
+⟩
++
+b
+a
+Q
+)
+,
+q
+t
+=
+∑
+a
+=
+1
+256
+z
+a
+Q
+(
+t
+)
+d
+a
+Q
+z
+b
+K
+(
+s
+)
+=
+ReLU
+⁡
+(
+⟨
+w
+b
+K
+,
+x
+s
+⟩
++
+b
+b
+K
+)
+,
+k
+s
+=
+∑
+b
+=
+1
+256
+z
+b
+K
+(
+s
+)
+d
+b
+K
+(1)
+\begin{aligned}
+z^Q_a(t) &= \operatorname{ReLU}(\langle w^Q_a,x_t\rangle + b^Q_a), & q_t &= \sum_{a=1}^{256} z^Q_a(t)\,d^Q_a \\
+z^K_b(s) &= \operatorname{ReLU}(\langle w^K_b,x_s\rangle + b^K_b), & k_s &= \sum_{b=1}^{256} z^K_b(s)\,d^K_b
+\end{aligned}\tag{1}
+z
+a
+Q
+​
+(
+t
+)
+z
+b
+K
+​
+(
+s
+)
+​
+=
+ReLU
+(⟨
+w
+a
+Q
+​
+,
+x
+t
+​
+⟩
++
+b
+a
+Q
+​
+)
+,
+=
+ReLU
+(⟨
+w
+b
+K
+​
+,
+x
+s
+​
+⟩
++
+b
+b
+K
+​
+)
+,
+​
+q
+t
+​
+k
+s
+​
+​
+=
+a
+=
+1
+∑
+256
+​
+z
+a
+Q
+​
+(
+t
+)
+d
+a
+Q
+​
+=
+b
+=
+1
+∑
+256
+​
+z
+b
+K
+​
+(
+s
+)
+d
+b
+K
+​
+​
+(
+1
+)
+There is
+no decoder bias
+and
+no dense linear skip wire
+. Each query and key vector is a sum of the active neurons’ write directions, weighted by their nonnegative ReLU activations. (On Qwen3-1.7B, this guarantees that
+100.0%
+of the centered attention score decomposes into neuron pairs with zero bias leakage.)
+2.2 Inkling’s post-linear operations & exact pair expansion
+Inkling applies three frozen operations after
+q
+t
+q_t
+q
+t
+​
+and
+k
+s
+k_s
+k
+s
+​
+:
+4-tap causal short convolution on keys (sconv, kernel_size = 4):
+each channel of the key vector at position
+s
+s
+s
+is a causal weighted sum of the current key and the
+three preceding tokens
+:
+k
+s
+c
+o
+n
+v
+=
+∑
+δ
+=
+0
+3
+c
+δ
+⊙
+k
+s
+−
+δ
+k^{\mathrm{conv}}_s = \sum_{\delta=0}^{3} c_\delta \odot k_{s-\delta}
+k
+s
+conv
+​
+=
+∑
+δ
+=
+0
+3
+​
+c
+δ
+​
+⊙
+k
+s
+−
+δ
+​
+(where
+c
+δ
+∈
+R
+128
+c_\delta \in \mathbb{R}^{128}
+c
+δ
+​
+∈
+R
+128
+are Inkling’s frozen per-channel convolution weights).
+Per-dimension scaling, L2 clipping, and log length scaling:
+both sides multiply by frozen per-dimension scales
+s
+Q
+,
+s
+K
+∈
+R
+128
+s^Q,s^K \in \mathbb{R}^{128}
+s
+Q
+,
+s
+K
+∈
+R
+128
+and clip any head vector whose L2 norm exceeds
+θ
+=
+22.6274
+\theta = 22.6274
+θ
+=
+22.6274
+via scalar factor
+λ
+(
+v
+)
+=
+min
+⁡
+(
+1
+,
+θ
+/
+(
+∥
+v
+∥
+2
++
+10
+−
+6
+)
+)
+\lambda(v) = \min(1, \theta / (\lVert v \rVert_2 + 10^{-6}))
+λ
+(
+v
+)
+=
+min
+(
+1
+,
+θ
+/
+(∥
+v
+∥
+2
+​
++
+1
+0
+−
+6
+))
+. Full-attention queries additionally multiply by
+τ
+(
+t
+)
+=
+1
++
+α
+log
+⁡
+(
+max
+⁡
+(
+(
+t
++
+1
+)
+/
+n
+f
+l
+o
+o
+r
+,
+1
+)
+)
+\tau(t) = 1 + \alpha \log(\max((t + 1) / n_{\mathrm{floor}}, 1))
+τ
+(
+t
+)
+=
+1
++
+α
+lo
+g
+(
+max
+((
+t
++
+1
+)
+/
+n
+floor
+​
+,
+1
+))
+. Thus:
+q
+~
+t
+=
+λ
+Q
+(
+t
+)
+τ
+(
+t
+)
+(
+s
+Q
+⊙
+q
+t
+)
+\tilde q_t = \lambda_Q(t)\,\tau(t)\,(s^Q \odot q_t)
+q
+~
+​
+t
+​
+=
+λ
+Q
+​
+(
+t
+)
+τ
+(
+t
+)
+(
+s
+Q
+⊙
+q
+t
+​
+)
+and
+k
+~
+s
+=
+λ
+K
+(
+s
+)
+(
+s
+K
+⊙
+k
+s
+c
+o
+n
+v
+)
+\tilde k_s = \lambda_K(s)\,(s^K \odot k^{\mathrm{conv}}_s)
+k
+~
+s
+​
+=
+λ
+K
+​
+(
+s
+)
+(
+s
+K
+⊙
+k
+s
+conv
+​
+)
+.
+Attention logits with relative position bias and sink:
+ℓ
+(
+t
+,
+s
+)
+=
+⟨
+q
+~
+t
+,
+k
+~
+s
+⟩
+/
+128
++
+b
+r
+e
+l
+(
+h
+t
+,
+t
+−
+s
+)
+\ell(t,s) = \langle \tilde q_t,\tilde k_s \rangle / \sqrt{128} + b_{\mathrm{rel}}(h_t,t-s)
+ℓ
+(
+t
+,
+s
+)
+=
+⟨
+q
+~
+​
+t
+​
+,
+k
+~
+s
+​
+⟩
+/
+128
+​
++
+b
+rel
+​
+(
+h
+t
+​
+,
+t
+−
+s
+)
+, with a learned scalar attention sink
+sink
+⁡
+(
+h
+t
+)
+\operatorname{sink}(h_t)
+sink
+(
+h
+t
+​
+)
+concatenated to the logit vector before softmax (and dropped after softmax).
+Because sconv and per-dimension scaling are linear and L2 clipping / log scaling are scalar multipliers per head, the entire content dot-product
+⟨
+q
+~
+t
+,
+k
+~
+s
+⟩
+\langle \tilde q_t,\tilde k_s \rangle
+⟨
+q
+~
+​
+t
+​
+,
+k
+~
+s
+​
+⟩
+decomposes
+exactly
+into sparse query–key neuron pairs (across the 4 convolution taps
+δ
+∈
+{
+0
+,
+1
+,
+2
+,
+3
+}
+\delta \in \{0,1,2,3\}
+δ
+∈
+{
+0
+,
+1
+,
+2
+,
+3
+}
+):
+⟨
+q
+~
+t
+,
+k
+~
+s
+⟩
+=
+λ
+Q
+(
+t
+)
+τ
+(
+t
+)
+λ
+K
+(
+s
+)
+∑
+a
+=
+1
+256
+∑
+b
+=
+1
+256
+∑
+δ
+=
+0
+3
+z
+a
+Q
+(
+t
+)
+⋅
+z
+b
+K
+(
+s
+−
+δ
+)
+⋅
+⟨
+s
+Q
+⊙
+d
+a
+Q
+,
+s
+K
+⊙
+c
+δ
+⊙
+d
+b
+K
+⟩
+(2)
+\begin{aligned}
+\langle \tilde q_t, \tilde k_s\rangle &= \lambda_Q(t)\,\tau(t)\,\lambda_K(s) \sum_{a=1}^{256}\sum_{b=1}^{256}\sum_{\delta=0}^{3} \\
+&\quad z^Q_a(t) \cdot z^K_b(s-\delta) \cdot \langle s^Q \odot d^Q_a, s^K \odot c_\delta \odot d^K_b \rangle
+\end{aligned}\tag{2}
+⟨
+q
+~
+​
+t
+​
+,
+k
+~
+s
+​
+⟩
+​
+=
+λ
+Q
+​
+(
+t
+)
+τ
+(
+t
+)
+λ
+K
+​
+(
+s
+)
+a
+=
+1
+∑
+256
+​
+b
+=
+1
+∑
+256
+​
+δ
+=
+0
+∑
+3
+​
+z
+a
+Q
+​
+(
+t
+)
+⋅
+z
+b
+K
+​
+(
+s
+−
+δ
+)
+⋅
+⟨
+s
+Q
+⊙
+d
+a
+Q
+​
+,
+s
+K
+⊙
+c
+δ
+​
+⊙
+d
+b
+K
+​
+⟩
+​
+(
+2
+)
+2.3 Zero-overhead algebraic folding at inference
+During training, key neurons use differentiable K-pinning (
+Section 4.1
+) and both sides separate unit-sphere decoders
+D
+D
+D
+from learned gains
+g
+g
+g
+. At export (freeze_k_pin()), all gains and K-pinning statistics fold algebraically into six plain bfloat16 tensors per layer:
+W
+f
+r
+o
+z
+e
+n
+K
+=
+W
+K
+σ
+K
+2
++
+ε
+,
+b
+f
+r
+o
+z
+e
+n
+K
+=
+−
+μ
+K
+σ
+K
+2
++
+ε
+−
+b
+K
+,
+d
+Q
+=
+g
+Q
+⊙
+D
+Q
+,
+d
+K
+=
+g
+K
+⊙
+D
+K
+(3)
+\begin{aligned}
+W^K_{\mathrm{frozen}} &= \frac{W^K}{\sqrt{\sigma^2_K + \varepsilon}}, & b^K_{\mathrm{frozen}} &= \frac{-\mu_K}{\sqrt{\sigma^2_K + \varepsilon}} - b^K, \\
+d^Q &= g^Q \odot D^Q, & d^K &= g^K \odot D^K
+\end{aligned}\tag{3}
+W
+frozen
+K
+​
+d
+Q
+​
+=
+σ
+K
+2
+​
++
+ε
+​
+W
+K
+​
+,
+=
+g
+Q
+⊙
+D
+Q
+,
+​
+b
+frozen
+K
+​
+d
+K
+​
+=
+σ
+K
+2
+​
++
+ε
+​
+−
+μ
+K
+​
+​
+−
+b
+K
+,
+=
+g
+K
+⊙
+D
+K
+​
+(
+3
+)
+This folded export (qk_neurons.safetensors, 956.7 MB) matches the unfrozen bank to
+0.00000000 max logit difference and 0.0000000000 KL
+on GPU.
+3.
+Exact-Identity
+2×
+Split-Sign
+ICA Initialization
+Randomly initialized sparse Q/K dictionaries suffer from dead neurons, poor feature reproducibility across seeds (1–4%), and slow convergence. Instead, we initialize directly from the native model’s attention geometry using
+skew-oriented whitened FastICA
+:
+Per-KV-head ICA on calibration activations:
+For each of the 8 KV heads in physical layer
+L
+L
+L
+(pooling activations across all 3 loop visits for L6–L17, skipping the first 16 tokens), we collect native k_proj.linear outputs
+K
+∈
+R
+N
+×
+128
+K \in \mathbb{R}^{N\times128}
+K
+∈
+R
+N
+×
+128
+and run GPU FastICA to obtain an unmixing matrix
+W
+∈
+R
+128
+×
+128
+W \in \mathbb{R}^{128\times128}
+W
+∈
+R
+128
+×
+128
+and inverse
+W
+−
+1
+W^{-1}
+W
+−
+1
+, oriented so each component has positive skew (
+s
+∈
+{
+±
+1
+}
+128
+s \in \{\pm 1\}^{128}
+s
+∈
+{
+±
+1
+}
+128
+) and unit scale
+τ
+\tau
+τ
+.
+Dual Q/K basis transformation:
+We apply the ICA unmixing transform to each KV head’s native
+W
+K
+W_K
+W
+K
+​
+and the exact inverse-transpose dual transform
+M
+Q
+=
+(
+s
+τ
+)
+W
+−
+T
+M_Q = (s\,\tau) W^{-T}
+M
+Q
+​
+=
+(
+s
+τ
+)
+W
+−
+T
+to its 3 tied query heads’ native
+W
+Q
+W_Q
+W
+Q
+​
+, with matching decoders
+D
+K
+D_K
+D
+K
+​
+and
+D
+Q
+D_Q
+D
+Q
+​
+.
+Exact-identity split-sign doubling (128 → 256):
+Every signed ICA axis
+u
+u
+u
+is split into two non-negative ReLU neurons,
+[
++
+W
+i
+c
+a
+;
+−
+W
+i
+c
+a
+]
+[+W_{\mathrm{ica}}; -W_{\mathrm{ica}}]
+[
++
+W
+ica
+​
+;
+−
+W
+ica
+​
+]
+with paired decoders
+[
++
+D
+i
+c
+a
+;
+−
+D
+i
+c
+a
+]
+[+D_{\mathrm{ica}}; -D_{\mathrm{ica}}]
+[
++
+D
+ica
+​
+;
+−
+D
+ica
+​
+]
+. With zero biases,
+ReLU
+⁡
+(
++
+u
+)
+−
+ReLU
+⁡
+(
+−
+u
+)
+=
+u
+\operatorname{ReLU}(+u) - \operatorname{ReLU}(-u) = u
+ReLU
+(
++
+u
+)
+−
+ReLU
+(
+−
+u
+)
+=
+u
+reproduces the original model’s Q and K projections identically before sparsity is introduced.
+Quantile bias & native-RMS gain calibration:
+We initialize biases
+b
+Q
+,
+b
+K
+b^Q, b^K
+b
+Q
+,
+b
+K
+at the (1 − 0.07) = 93rd percentile of calibration pre-activations so neurons start right at the target 7% firing rate, and set initial q_gain, k_gain per head (clamped to [0.8, 2.5]) to restore the exact native RMS norm entering Inkling’s scale-sensitive sconv and L2Clip.
+4. Training Recipe:
+K-Pinning
+, NorMuonH &
+Two-Stage
+Distillation
+4.1 Differentiable K-Pinning (with 3-visit EMA sharing on looped layers)
+During training, key pre-activations are standardized per neuron before the ReLU threshold:
+p
+r
+e
+K
+=
+(
+W
+K
+x
+−
+μ
+K
+)
+/
+σ
+K
+2
++
+10
+−
+5
+−
+b
+K
+\mathrm{pre}^K = (W^K x - \mu_K) / \sqrt{\sigma^2_K + 10^{-5}} - b^K
+pre
+K
+=
+(
+W
+K
+x
+−
+μ
+K
+​
+)
+/
+σ
+K
+2
+​
++
+1
+0
+−
+5
+​
+−
+b
+K
+. For non-looped layers,
+(
+μ
+K
+,
+σ
+K
+2
+)
+(\mu_K,\sigma^2_K)
+(
+μ
+K
+​
+,
+σ
+K
+2
+​
+)
+are batch statistics (skipping position 0) tracked by an EMA (momentum = 0.05). For the 12 looped layers L6–L17 in Stage 2, all three loop visits normalize using a
+single shared EMA
+(pin_mean_k, pin_var_k)—matching inference-time freeze_k_pin() exactly—while accumulating pooled 3-visit statistics into the EMA at each step. This prevents dead key collapse (achieving
+100.0% alive K neurons
+across all 24 layers).
+4.2 Per-Head NorMuonH (Hyperball Retraction) + WSD+rsqrt
+All 3D matrix parameters (wq, wk, dec_q, dec_k, shaped [H, R, C]) are optimized with
+Per-Head NorMuonH
+(momentum 0.95,
+β
+2
+=
+0.95
+\beta_2 = 0.95
+β
+2
+​
+=
+0.95
+):
+Apply 5-step Newton–Schulz matrix orthogonalization (a = 3.4445, b = −4.7750, c = 2.0315) to each head’s momentum-smoothed gradient, followed by second-moment normalization.
+Project the update onto the tangent space of each head’s fixed initial Frobenius-norm sphere, normalize by the 3-step power-iteration spectral norm
+σ
+\sigma
+σ
+(with deterministic CPU-seeded spec_v for bit-consistent DDP), take a step scaled by
+R
+/
+C
+\sqrt{R/C}
+R
+/
+C
+​
+, and retract back onto the sphere.
+Learning rate follows a
+WSD + rsqrt
+schedule: 2% linear warmup, 75% flat plateau,
+1
+/
+s
+t
+e
+p
+1/\sqrt{\mathrm{step}}
+1/
+step
+​
+decay, and a final 25%
+(
+1
+−
+u
+)
+(1 - \sqrt u)
+(
+1
+−
+u
+​
+)
+cooldown. Biases and gains (bq, bk, q_gain, k_gain) use AdamW.
+4.3 Visit-Pooled Global-Batch Firing-Rate Cap (rate_cap = 0.07)
+Without an explicit per-neuron firing-rate cap, neurons firing on at least 20% of tokens accounted for 26.9–97.3% of attention credit across our five baselines (see
+Table 1
+and
+Section 7
+). We penalize every neuron whose firing rate exceeds 0.07 via a straight-through hinge loss
+ReLU
+⁡
+(
+r
+j
+−
+0.07
+)
+2
+\operatorname{ReLU}(r_j - 0.07)^2
+ReLU
+(
+r
+j
+​
+−
+0.07
+)
+2
+computed over the global DDP batch. Crucially, for looped layers L6–L17, RateCapCollector
+averages each physical neuron’s firing rate across all three loop visits before applying the hinge
+—allowing loop-specialized neurons to fire more frequently on one pass and stay silent on the others without artificial penalty.
+4.4 Two-Stage Training Curriculum (cap7_v2_native1b)
+Table 3.
+Two-stage training curriculum for the query and key projections.
+Phase
+Scope
+Tokens
+Objective & Data Mix
+Stage 1 (Local)
+Each of 24 physical layers independently
+100M / layer
+Match each layer’s native attention output/pattern (3 visits pooled on L6–L17) + rate_cap = 0.07.
+Stage 2a (Base E2E)
+All 24 physical layers jointly (backbone frozen)
+1.0B
+End-to-end chunked softcap next-token
+K
+L
+(
+p
+n
+a
+t
+i
+v
+e
+∥
+p
+n
+e
+u
+r
+o
+n
+s
+)
+\mathrm{KL}(p_{\mathrm{native}} \parallel p_{\mathrm{neurons}})
+KL
+(
+p
+native
+​
+∥
+p
+neurons
+​
+)
++ global-batch rate cap.
+Stage 2b (LC4K)
+All 24 physical layers jointly
++400M
+4k-token sequences with randomized position offsets pos_offset ≤ 28,672 to calibrate long-range relative position biases and log scaling.
+Stage 2c (Broad Native)
+All 24 physical layers jointly (56× H100)
++1.0B
+Broad native continuation with remapped Inkling special tokens and tracebank_v2 (267k native Inkling-2 Mini reasoning traces, 464M tokens, strictly decontaminated against MMLU, MMLU-Pro, MATH-500, GSM8K, ARC).
+5. Parameter & Compute Overhead, Sparsity, and Causal Bands
++0.97%
+Total model parameter overhead
+226.5M → 478.3M Q+K (2.11×, +251.9M of 26.04B text params)
++11.5%
+Active non-emb params & linear FLOPs
++251.9M of 2.18B unique active (+503.7M of 4.36B across 48 calls; +10.4% incl. lm_head)
+0%
+KV-cache & QKᵀ attention overhead
+Neurons project back to native 128-dim vectors before caching; measured H100 decode wall-clock: ~3–7%
+~12 Q / ~15 K
+Active neurons / head / token (of 256)
+4.64% Q / 5.68% K mean rate (98.8% / 100% alive);
+2.9–3.4%
+write 90% of L1 norm mass
+Separate 48-layer Q vs. K causal credit by activation band
+To measure where causal weight actually lives across activation magnitudes, we evaluated exact 48-layer cumulative (keep ≥ τ) and disjoint single-band (drop ONLY band) ablations separately for Q (using exact 100M-token atlas-v4.1 per-neuron quantiles) and K (calibrated on 65,536 disjoint tokens) across 32,768 held-out tokens:
+Table 4.
+Query and key causal credit by activation band across 48 layer calls.
+Quantile band
+Q keep-≥τ
+KL ↓
+Q drop-band KL
+Q total share
+Q per-firing
+(vs <p50)
+K keep-≥τ
+KL ↓
+K drop-band KL
+K total share
+K per-firing
+(vs <p50)
+K
+a
+t
+t
+n
+K_{\mathrm{attn}}
+K
+attn
+​
+mass
+(
+z
+⋅
+α
+max
+⁡
+z\cdot \alpha_{\max}
+z
+⋅
+α
+m
+a
+x
+​
+)
+< p50
+(52.0% Q / 47.9% K)
+0.0240
+(keep ≥p50)
+0.0240
+4.9%
+1×
+0.0717
+(keep ≥p50)
+0.0717
+24.3%
+1×
+11.1%
+p50–p75
+(24.0% Q / 23.2% K)
+0.1758
+(keep ≥p75)
+0.1441
+29.7%
+13×
+0.1315
+(keep ≥p75)
+0.0476
+16.1%
+1.4×
+21.4%
+p75–p90
+(14.6% Q / 16.3% K)
+0.2938
+(keep ≥p90)
+0.1367
+28.1%
+20×
+0.2034
+(keep ≥p90)
+0.0744
+25.2%
+3.0×
+27.1%
+p90–p95
+(4.9% Q / 5.3% K)
+0.4526
+(keep ≥p95)
+0.0898
+18.5%
+40×
+0.2951
+(keep ≥p95)
+0.0177
+6.0%
+2.2×
+14.7%
+p95–p99
+(4.0% Q / 4.8% K)
+0.7854
+(keep ≥p99)
+0.0448
+9.2%
+24×
+0.5546
+(keep ≥p99)
+0.0258
+8.7%
+3.6×
+17.9%
+p99+
+(1.4% Q / 1.9% K)
+0.9780
+(zero all)
+0.0464
+9.5%
+70×
+0.9780
+(zero all)
+0.0578
+19.6%
+20×
+7.7%
+Causal takeaway (per-firing potency vs. total volume):
+Per firing event, strong activations are by far the most impactful:
+a single p99+ firing carries
+~70×
+the KL impact of a < p50 firing on Q (5.4× that of p50–p75) and
+~20×
+on K (15× that of p50–p75). However, because the mid-strength bands occur far more often (p50–p75 contains
+17×
+as many firing events as p99+), their
+aggregate
+KL share dominates on Q: dropping all < p50 firings (~52% of events) costs only KL = 0.024 (95.1% top-1 agreement), whereas p50–p90 accounts for
+57.8%
+of total marginal KL (29.7% in p50–p75 alone). On K, the aggregate share is more bimodal, with just 1.9% of firings in p99+ driving 19.6% of marginal KL; under attention-received weighting (
+K
+a
+t
+t
+n
+=
+z
+k
+⋅
+α
+max
+⁡
+K_{\mathrm{attn}} = z_k \cdot \alpha_{\max}
+K
+attn
+​
+=
+z
+k
+​
+⋅
+α
+m
+a
+x
+​
+), 67.4% of mass lies at ≥ p75 and 88.9% at ≥ p50.
+6.
+Inkling-2
+Mini benchmark results
+Table 5.
+Inkling-2 Mini benchmark results with and without query and key neurons. These are for a newer checkpoint than the one described in Sections 1–5.
+Category
+Benchmark
+Original
+Q/K Neurons
+Δ (pts, 95% CI)
+Fidelity (KL ↓)
+Base KL (512 / 1k / 4k)
+0
+0.0485 / 0.0360 / 0.0567
+—
+Long-Context KL (8k / 16k / 32k)
+0
+0.0680 / 0.0473 / 0.0624
+—
+HoldoutTrace KL (on-policy CoT)
+0
+0.0912
+—
+Long Context
+Passkey (4k–32k)
+100%
+100%
+0.0
+RULER MK-NIAH Direct (8k / 16k / 32k)
+100%
+100%
+0.0
+RULER MV-NIAH Direct (8k / 16k / 32k)
+100%
+100%
+0.0
+RULER VT-4hop Direct (8k / 16k / 32k)
+100%
+100%
+0.0
+RULER CWE Direct (8k / 16k / 32k)
+100% / 100% / 100%
+95.8% / 97.9% / 87.5% (93.75% avg)
+−6.25 ± 4.20
+Math & Reasoning
+GSM8K @ 16k (n=1,319)
+95.38%
+93.86%
+−1.52
+MATH-500 @ 16k (n=500)
+97.60%
+95.40%
+−2.20
+GPQA Diamond @ 16k (n=198, effort 0.5)
+78.79%
+70.20%
+−8.59 ± 6.24
+GPQA Diamond @ 16k (n=198, effort 0.9)
+71.72%
+61.62%
+−10.10 ± 7.56
+MMLU-Pro @ 16k (n=500)
+78.00%
+73.20%
+−4.80 ± 3.61
+Coding
+HumanEval (n=164)
+96.95%
+95.12%
+−1.83 ± 3.59
+HumanEval+ (n=164)
+90.85%
+89.02%
+−1.83 ± 3.59
+MBPP (n=257)
+92.61%
+89.49%
+−3.11 ± 3.22
+Instructions
+IFEval, prompt strict (n=541)
+80.96%
+78.93%
+−2.03 ± 2.63
+IFEval, instruction strict (n=834)
+85.97%
+85.13%
+−0.84
+Memory
+TriviaQA (n=500)
+61.00%
+59.00%
+−2.00 ± 2.66
+Verbatim Memorization (22 passages, TF / greedy)
+93.79% / 52.97%
+94.21% / 65.03%
++0.42 / +12.06
+6.1 What did we lose?
+This section looks at the earlier checkpoint described in Sections 1–5, so its numbers differ from those in Table 5.
+One way to get a sense of how much of the gap we might close with further training is to look at the particular problems Inkling got right and our model got wrong.
+Take HumanEval and MBPP, for instance. On 17 of the 31 such problems, there was no code to look at. Our model had spent all 4,096 tokens thinking about the problem. In one particularly striking example, it came up with a recurrence, worked through an example to convince itself that the recurrence was wrong, and proceeded to propose exactly the same recurrence again, over and over.
+We found that running out of tokens was quite a common occurrence across several of the benchmarks.
+Table 6.
+Benchmark disagreements and token limits.
+Benchmark
+Only Inkling passed
+Only our model passed
+Of the problems only Inkling passed, our model ran out of tokens
+MMLU-Pro
+56
+21
+41 (73%)
+MBPP
+20
+4
+12 (60%)
+HumanEval
+11
+2
+5 (45%)
+IFEval
+34
+18
+14 (41%)
+Reasoning.
+On MMLU-Pro, our model spent about 12% more tokens thinking than Inkling did, running into the 16k token limit on 25% of questions compared to Inkling’s 19%. Of the 500 questions we tested, Inkling got 35 more right than our model. On the 354 questions both models finished, it got just six more right (91.2% vs. 89.5%).
+Instruction following.
+On IFEval, our model ran out of tokens on 51 prompts compared to Inkling’s 40. Looking through the answers it did finish, we noticed quite a few mistakes on instructions that required counting, like writing a particular number of paragraphs or using a word a specified number of times. We also saw some difficulty with capitalization and formatting.
+Mathematics.
+On MATH-500, giving the models considerably more room to think helped both about equally. The gap was 3.2 percentage points at 4k tokens and 3.6 at 16k. Our model got between 95% and 100% of the questions right on the first four levels of difficulty, and 87% on the fifth.
+Long-context retrieval.
+We were particularly curious about what had happened on RULER’s common word extraction task, given that both models had gotten every other long-context retrieval question right.
+Here, the model is asked to find the three words that occur most frequently inside tags of the form
+[TAG:word]
+, scattered throughout a long piece of text. Of the 21 incorrect words our model returned across 48 trials, 16 were
+harbor
+,
+timber
+or
+buoys
+.
+Looking back at the text we’d scattered the tags throughout, we found that these three words occurred between 50 and 200 times each
+outside
+the tags. We suspect our model was counting some of these occurrences as well.
+Other benchmarks.
+We saw relatively little difference between the two models on GSM8K (0.4 percentage points), GPQA Diamond (0.5 points) and TriviaQA (1.2 points).
+6.2 What we’d like to try next
+There are a couple of things we’d be particularly interested in trying on the next run. For one, we’ve been asking our model to reason for up to 16k tokens at a time, having trained its attention neurons on sequences of at most 4k. The KL divergence between the two models’ next-token predictions was roughly twice as high on held-out reasoning traces (0.1043) as on ordinary text at 512 tokens (0.0536). We’d like to see what happens if we give it considerably more practice on long reasoning traces.
+We’d also be interested in asking the model to reproduce Inkling’s attention patterns during joint training, in addition to its next-token predictions. Common word extraction strikes us as the sort of task where getting a large number of very small attention weights right might matter quite a bit. The newer checkpoint in
+Table 5
+is a first attempt at both.
+7. Controlled Architecture Comparison (
+Qwen3-1
+.7B, Layer 12)
+To isolate the impact of our architecture and training recipe, we ran a controlled comparison in layer 12 of
+Qwen3-1.7B
+(212.6% native Q+K params, 100M training tokens, 2 random seeds each) comparing our 7% and 5%-cap models against
+Wynroe–Sharkey QK Transcoders
+,
+End-to-End TopK QK Transcoders
+,
+Head-Isolated TopK
+,
+Raw Q/K SAEs
+, and
+MOLT
+.
+Across the
+five unconstrained baselines
+, median firing rates ranged from 0.2% to 5.4%, while neurons firing on at least 20% of tokens accounted for between 26.9% and 97.3% of attention credit. We applied the same firing-rate cap to all methods in the comparison below. For the interpretability scores, we report blind frontier reader AUC on 80 credit-weighted units per method. Chance is 50%.
+Table 7.
+Fidelity and contributions to the attention score.
+Method (rate-capped)
+Next-token KL ↓
+Attention KL ↓
+Pair share ↑
+n80 positive pairs ↓
+n_suff net ↓
+Cancellation ↓
+Ours (7% cap) (Inkling recipe)
+0.0062
+0.200
+100%
+322
+119
+1.60×
+Ours (5% cap)
+0.0074
+0.237
+100%
+196
+87
+1.43×
+QK Transcoders (Wynroe–Sharkey)
+0.0087
+0.197
+35.4%
+5,236
+83
+6.88×
+End-to-End TopK
+0.0092
+0.363
+93.0%
+2,008
+219
+2.93×
+Head-Isolated TopK
+0.0097
+0.279
+72.7%
+68
+29
+1.67×
+Raw Q/K SAEs
+0.0243
+0.415
+40.5%
+2,153
+71
+5.26×
+MOLT (gates only; modulates multi-rank UVx)
+0.0248
+0.421
+40.6%
+432
+25
+3.41×
+Table 8.
+Reproducibility and interpretability.
+Method (rate-capped)
+Two-seed stability ↑
+p99.9 ↑
+p50 ↑
+Same-word p50 ↑
+Ours (7% cap) (Inkling recipe)
+21.1% / 17.1%
+86.2%
+65.1%
+61.1%
+Ours (5% cap)
+18.6% / 17.0%
+86.3%
+68.3%
+64.5%
+QK Transcoders (Wynroe–Sharkey)
+8.1% / 6.1%
+89.0%
+61.3%
+61.5%
+End-to-End TopK
+1.7% / 3.2%
+86.9%
+62.6%
+61.4%
+Head-Isolated TopK
+9.5% / 6.7%
+85.8%
+67.2%
+61.8%
+Raw Q/K SAEs
+9.2% / 9.6%
+91.0%
+66.8%
+64.4%
+MOLT (gates only; modulates multi-rank UVx)
+11.7% / 12.1%
+91.7%
+71.0%
+70.3%
+The last two baselines, raw Q/K SAEs and MOLT, had more than 3× the next-token KL of our 7%-cap model and roughly 60% bias leakage.
+Measuring sparsity and credit concentration
+The following definitions apply to our controlled comparison of alternative dictionaries in layer 12 of Qwen3-1.7B. We evaluate credit and cancellation on 3,935 strong attention links across 24 held-out documents of 1,024 tokens each. We include every link where an attention head in the original model assigns at least 30% of its attention weight to a non-sink key position
+s
+>
+0
+s > 0
+s
+>
+0
+, at a query position
+t
+≥
+32
+t \ge 32
+t
+≥
+32
+.
+What do we give neurons credit for?
+Suppose we add 5 to every attention score in a particular head. Since the softmax is invariant to adding a constant, this makes no difference at all to where the head attends.
+What we’re interested in, then, is how much higher the attention score for a particular key is than the average score across all available keys. We call this the
+centered attention-logit advantage
+.
+Δ
+ℓ
+(
+t
+,
+s
+)
+=
+ℓ
+(
+t
+,
+s
+)
+−
+1
+t
++
+1
+∑
+p
+=
+0
+t
+ℓ
+(
+t
+,
+p
+)
+\Delta\ell(t,s) = \ell(t,s) - \frac{1}{t+1}\sum_{p=0}^{t}\ell(t,p)
+Δ
+ℓ
+(
+t
+,
+s
+)
+=
+ℓ
+(
+t
+,
+s
+)
+−
+t
++
+1
+1
+​
+p
+=
+0
+∑
+t
+​
+ℓ
+(
+t
+,
+p
+)
+where
+ℓ
+(
+t
+,
+p
+)
+=
+⟨
+q
+(
+t
+)
+,
+k
+(
+p
+)
+⟩
+/
+128
+\ell(t,p) = \langle q(t), k(p) \rangle / \sqrt{128}
+ℓ
+(
+t
+,
+p
+)
+=
+⟨
+q
+(
+t
+)
+,
+k
+(
+p
+)⟩
+/
+128
+​
+is the pre-softmax attention score.
+Holding the RMSNorm denominators from the forward pass fixed, we can compute the exact signed contribution of each query neuron
+a
+a
+a
+and key neuron
+b
+b
+b
+to this quantity.
+C
+a
+,
+b
+=
+1
+128
+⟨
+q
+~
+a
+(
+t
+)
+,
+k
+~
+b
+(
+s
+)
+−
+1
+t
++
+1
+∑
+p
+=
+0
+t
+k
+~
+b
+(
+p
+)
+⟩
+C_{a,b} = \frac{1}{\sqrt{128}}\left\langle \tilde q_a(t),\, \tilde k_b(s) - \frac{1}{t+1}\sum_{p=0}^{t}\tilde k_b(p) \right\rangle
+C
+a
+,
+b
+​
+=
+128
+​
+1
+​
+⟨
+q
+~
+​
+a
+​
+(
+t
+)
+,
+k
+~
+b
+​
+(
+s
+)
+−
+t
++
+1
+1
+​
+p
+=
+0
+∑
+t
+​
+k
+~
+b
+​
+(
+p
+)
+⟩
+Here,
+q
+~
+a
+\tilde q_a
+q
+~
+​
+a
+​
+and
+k
+~
+b
+\tilde k_b
+k
+~
+b
+​
+are the individual neurons’ write vectors after RoPE rotation and RMSNorm scaling. We exclude terms involving static decoder biases from the neuron-pair contribution matrix
+C
+C
+C
+.
+To work out how much an individual query neuron contributes, we sum its signed contributions across all key neurons, and vice versa.
+a
+a
+Q
+=
+∑
+b
+C
+a
+,
+b
+a
+b
+K
+=
+∑
+a
+C
+a
+,
+b
+a_a^Q = \sum_b C_{a,b} \qquad a_b^K = \sum_a C_{a,b}
+a
+a
+Q
+​
+=
+b
+∑
+​
+C
+a
+,
+b
+​
+a
+b
+K
+​
+=
+a
+∑
+​
+C
+a
+,
+b
+​
+We then keep only positive contributions and normalize them separately on the query and key sides, so that each attention link contributes equally to our evaluation.
+c
+a
+Q
+=
+max
+⁡
+(
+a
+a
+Q
+,
+0
+)
+∑
+a
+′
+max
+⁡
+(
+a
+a
+′
+Q
+,
+0
+)
+c_a^Q = \frac{\max(a_a^Q, 0)}{\sum_{a'} \max(a_{a'}^Q, 0)}
+c
+a
+Q
+​
+=
+∑
+a
+′
+​
+max
+(
+a
+a
+′
+Q
+​
+,
+0
+)
+max
+(
+a
+a
+Q
+​
+,
+0
+)
+​
+c
+b
+K
+=
+max
+⁡
+(
+a
+b
+K
+,
+0
+)
+∑
+b
+′
+max
+⁡
+(
+a
+b
+′
+K
+,
+0
+)
+c_b^K = \frac{\max(a_b^K, 0)}{\sum_{b'} \max(a_{b'}^K, 0)}
+c
+b
+K
+​
+=
+∑
+b
+′
+​
+max
+(
+a
+b
+′
+K
+​
+,
+0
+)
+max
+(
+a
+b
+K
+​
+,
+0
+)
+​
+Averaging these shares across all 3,935 attention links gives us each neuron’s overall
+credit
+,
+p
+i
+p_i
+p
+i
+​
+, with
+∑
+i
+p
+i
+=
+1
+\sum_i p_i = 1
+∑
+i
+​
+p
+i
+​
+=
+1
+separately for queries and keys.
+There are two subtleties worth mentioning here.
+A key neuron can receive credit for staying silent.
+Because we center the attention score, a key neuron can contribute positively either by firing on the attended token or, less commonly, by staying silent on that token while firing on other tokens in a way that lowers their average score.
+MOLT units write multi-rank outputs.
+Whereas a rank-one neuron writes
+z
+a
+d
+a
+z_a d_a
+z
+a
+​
+d
+a
+​
+, a MOLT unit writes
+g
+a
+(
+x
+)
+U
+a
+V
+a
+x
+g_a(x) U_a V_a x
+g
+a
+​
+(
+x
+)
+U
+a
+​
+V
+a
+​
+x
+. We assign the exact contribution of this output to its corresponding gate.
+Sparsity and credit concentration
+Let
+r
+i
+r_i
+r
+i
+​
+denote neuron
+i
+i
+i
+’s firing rate across the 24 held-out documents and
+p
+i
+p_i
+p
+i
+​
+its overall credit. We compute the following metrics separately for query and key neurons.
+Median firing rate.
+The median firing rate across neurons that fire at least once during evaluation,
+median
+⁡
+{
+r
+i
+:
+r
+i
+>
+0
+}
+\operatorname{median}\{r_i : r_i > 0\}
+median
+{
+r
+i
+​
+:
+r
+i
+​
+>
+0
+}
+.
+Credit-weighted firing rate.
+The expected firing rate of a neuron sampled in proportion to its credit,
+∑
+i
+p
+i
+r
+i
+\sum_i p_i r_i
+∑
+i
+​
+p
+i
+​
+r
+i
+​
+.
+Credit from dense neurons.
+The fraction of credit attributable to neurons that fire on at least 20% of tokens,
+∑
+i
+:
+r
+i
+≥
+0.20
+p
+i
+\sum_{i\,:\,r_i \ge 0.20} p_i
+∑
+i
+:
+r
+i
+​
+≥
+0.20
+​
+p
+i
+​
+.
+Top-10 neurons’ credit share.
+The sum of the ten largest neuron credit shares
+p
+i
+p_i
+p
+i
+​
+.
+Number of neurons accounting for 80% of credit.
+The smallest number of neurons whose combined credit reaches 80% of the total.
+Pair cancellation
+Individual neuron pairs can make contributions of opposite signs to the same attention score. To measure how much these contributions cancel one another out, we compute the following ratio for each attention link.
+Cancellation
+=
+∑
+a
+,
+b
+∣
+C
+a
+,
+b
+∣
+∣
+∑
+a
+,
+b
+C
+a
+,
+b
+∣
+\text{Cancellation} = \frac{\sum_{a,b} \lvert C_{a,b} \rvert}{\left\lvert \sum_{a,b} C_{a,b} \right\rvert}
+Cancellation
+=
+​
+∑
+a
+,
+b
+​
+C
+a
+,
+b
+​
+​
+∑
+a
+,
+b
+​
+∣
+C
+a
+,
+b
+​
+∣
+​
+A value of
+1
+×
+1\times
+1
+×
+means that all contributing pairs push the attention score in the same direction. Larger values indicate greater cancellation. We report the median across all 3,935 attention links.
+More from Goodfire
+Fundamental Research
+Nov 20, 2026
+Interpreting Inkling 2 Mini
+Lee et al.
+Fundamental Research
+Nov 17, 2026
+Discovering Neuron Communities in Language Models
+Shilov et al.
+Fundamental Research
+Nov 10, 2026
+Neurons as an Interpretable Basis
+Tigges et al.
+All research

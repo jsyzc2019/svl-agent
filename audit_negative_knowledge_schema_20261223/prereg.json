@@ -1,0 +1,85 @@
+{
+  "schema": "negative_knowledge_schema_prereg_v1",
+  "id": "prereg_negative_knowledge_schema_20261223",
+  "captured_at": "2026-12-23T11:34:35Z",
+  "authorization_verbatim": "按最高优先推",
+  "authorization_at": "2026-12-23 19:33 GMT+8",
+  "predecessor": {
+    "deep_read": "ZHIHU_HITL_RSI_DEEP_READ_20261223.md 建议 1（最高优先）",
+    "article_anchors": "audit_zhihu_hitl_rsi_20261223/sources/anchors.md A5/A7",
+    "led": "§4S787"
+  },
+  "frozen_inputs_sha256": {
+    "audit_e1_dual_gate_shadow_20261223/rejection_ledger.jsonl": "02d29b5c6aee8898b7829055ccbc23762f84392828fdf4f12bd049c727d28cd4",
+    "AGENTS.md": "cf31f8f84083bb265b8996537210a433a84666681c6b868142e33855979ab326",
+    "OPERATING_AUTHORITY.md": "f1551c7f513518f092d219f5c8af31acad823618a59e0301f7dfe147a397bcb0",
+    "PUSH_POLICY.md": "0625abbc9d394a8e631c742c9be1a202573105a0a5768e6c1a8165c428ad40bb",
+    "svagent/improvement_memory.py": "98d0a52d0bb5a536c06efa0c3665088433ed3d87a2ace59bfe0402ce9b10feff",
+    "audit_zhihu_hitl_rsi_20261223/sources/anchors.md": "9cc5a56cfa4017b8775f2fe03c7898f96ecadaf6c58808e14c746c84ca5bc1a0",
+    "ZHIHU_HITL_RSI_DEEP_READ_20261223.md": "74c76e87b999e469f1db39fa43f23e32310b00dd1073f0009003ab23834c1a6f"
+  },
+  "negative_knowledge_entry_schema": {
+    "schema_version": "negative_knowledge_entry_v1",
+    "required_fields": [
+      "entry_id",
+      "candidate",
+      "trigger_condition",
+      "failure_reason",
+      "applicable_scope",
+      "retry_condition",
+      "discriminating_counterexample",
+      "evidence_sha256",
+      "source_ledger",
+      "verdict_unchanged",
+      "enters_verdict"
+    ],
+    "field_rules": {
+      "entry_id": "非空字符串，去重键",
+      "candidate": "非空字符串，被拒候选/规则描述",
+      "trigger_condition": "非空字符串，触发条件（不得以单一工具/仓库/错误码写死为唯一条件）",
+      "failure_reason": "非空字符串，失败或回退原因",
+      "applicable_scope": "非空字符串，适用边界",
+      "retry_condition": "非空字符串，什么条件下可重新尝试",
+      "discriminating_counterexample": "非空字符串，可区分两种判断的反例案例",
+      "evidence_sha256": "64 位十六进制，一手证据 SHA256",
+      "source_ledger": "非空字符串，来源台账路径",
+      "verdict_unchanged": "恒 True",
+      "enters_verdict": "恒 False"
+    },
+    "causal_guard": "可选 predicted_at / observed_at 同时存在时须 observed_at >= predicted_at（继承 SIM 因果防后知）"
+  },
+  "rule_entry_template": {
+    "schema_version": "governance_rule_template_v1",
+    "required_fields": ["trigger", "scope", "counterexample", "status"],
+    "status_enum": ["draft", "active", "expired"],
+    "conflict_rule": "同一 trigger（归一化后）与同一 target 上，directive 为 must 与 must_not 同时出现 → 判 RULE_CONFLICT，不放行",
+    "production_file_policy": "本轮只出候选模板与只读体检，不修改 AGENTS.md / OPERATING_AUTHORITY.md / PUSH_POLICY.md 正文，不注册 _LAZY，不编译门禁"
+  },
+  "real_migration": {
+    "source": "audit_e1_dual_gate_shadow_20261223/rejection_ledger.jsonl 首条 case_reject（SHA8 fc415c7f）",
+    "method": "机械字段映射，不增删改原台账；缺字段按字面标注 not_recorded_in_source，不编造",
+    "output": "negative_knowledge.jsonl（append-only，dedup_key=entry_id）"
+  },
+  "negative_injection_cases": [
+    "missing_required_field → NK_MISSING_FIELD",
+    "bad_evidence_sha256 → NK_INVALID_INPUT",
+    "verdict_unchanged=False 或 enters_verdict=True → NK_BOUNDARY_VIOLATION",
+    "observed_at < predicted_at → NK_CAUSALITY_VIOLATION",
+    "同 trigger+target 的 must 与 must_not 并存 → RULE_CONFLICT",
+    "status 不在 draft/active/expired → NK_INVALID_INPUT",
+    "缺 counterexample 的规则 → NK_MISSING_FIELD"
+  ],
+  "decision_tree": {
+    "case_pass": "冻结输入全等 + 真实迁移 1 条 + 模板解析与冲突检查正确 + 负向注入全红 + 生产治理文件零改动 + verify 全过",
+    "case_reject": "任一条件不满足或冻结输入漂移"
+  },
+  "acceptance": [
+    "prereg 旁车 sha256sum -c 通过",
+    "run 脚本产 result.json 与 negative_knowledge.jsonl，六字段恒定",
+    "verify 脚本独立复核含负向注入必红与生产规则文件零改动",
+    "status.py --quick QUICK GREEN，冻结五件套字节全等，三值六字段守恒",
+    "按『先攒批再推』本轮不推送"
+  ],
+  "evidence_scope": "negative_knowledge_schema_candidate_not_capability_evidence",
+  "boundary": "不进 verdict、不 consumed、不自封 L3/L5、不编译门禁、不自动改生产规则、内核不联网、终裁权归用户"
+}
