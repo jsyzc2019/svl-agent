@@ -44,7 +44,13 @@ def test_real_data_not_arbitrating():
     # §4S649 新增 MEI(迁移评测治理) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 24→25
     # §4S650 新增 PRTG(论文派生rubric任务治理) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 25→26
     # §4S651 新增 RFG(REVIEW_FLAG规则二分) audit/result.json(GAP_INCONCLUSIVE) → gap_clusters 26→27
-    assert r["by_section"]["gap_clusters"] == 27
+    # §4S652–§4S785 真实数据基线维护批次（prereg 70495cb5）：新增 9 个悬置审计 → 27→36
+    # §4S788 RDB-2（prereg 4bff5429）：负知识 schema 审计目录 +1 → 36→37
+    # §4S790 RDB-3（prereg 9eb28744）：负知识闭环审计目录 +1 → 37→38
+    # §4S794 RDB-5（prereg dbf70be8）：二轮深挖审计目录 +1 → 38→39
+    # §4S795 RDB-6（prereg ...maintenance6_20261224.json）：调用次数断言建模升级审计目录 +1 → 39→40
+    # §4S796 RDB-7（prereg 85e50920）：跨日独立复现重跑审计目录 +1 → 40→41
+    assert r["by_section"]["gap_clusters"] == 41
     assert r["by_section"]["weak_evidence"] == 0
     assert r["by_section"]["inbox_messages"] == 2
 

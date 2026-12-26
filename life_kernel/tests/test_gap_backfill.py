@@ -65,21 +65,52 @@ def test_original_fields_preserved():
     assert "evidence_grade" in _load("ultrabert")
 
 
+_EXPECTED_NO_TOPLEVEL_VERDICT_DIRS = frozenset({
+    "audit_negative_knowledge_closure_20261223",
+    "audit_negative_knowledge_schema_20261223",
+    "audit_e1_dual_gate_shadow_20261223",
+    "audit_r3_2_b1_method_m1_20261222",
+    "audit_r3_2_b2_m2_pca_20261222",
+    "audit_r3_2_b2_stat_power_20261222",
+    "audit_r3_2_b2b_stat_power_90min_20261222",
+    "audit_r3_2_d2_triad_20261222",
+    "audit_r3_c1_neg_stability_20261222",
+    "audit_wechat_coding_agent_eval_deepdig_20261224",
+    "audit_cae4r_call_cardinality_20261224",
+    "audit_cae4r_independent_replication_20261225",
+})
+
+
 def test_regression_probe_no_question_marks():
-    """回填后 regression_vs_gap_probe 不再有 '?' 误读。"""
+    """'?' 仅来自 12 个真无顶层 verdict 的新审计目录，误读为 0。
+    §4S652–§4S785 真实数据基线维护批次（prereg 70495cb5）：新审计以 case_x /
+    decision_branch 记结论、未设顶层 verdict，判据正确归类 NO_TOPLEVEL_VERDICT，
+    不是 §4S70 已修复的误读回归；§4S788 RDB-2（prereg 4bff5429）新增负知识 schema
+    审计目录 +1 → 8；§4S790 RDB-3（prereg 9eb28744）新增负知识闭环审计目录 +1 → 9；
+    §4S794 RDB-5（prereg dbf70be8）新增二轮深挖审计目录 +1 → 10；
+    §4S795 RDB-6（prereg ...maintenance6_20261224.json）新增调用次数断言建模升级审计目录 +1 → 11；
+    §4S796 RDB-7（prereg 85e50920）新增跨日独立复现重跑审计目录 +1 → 12；
+    精确锁定目录集合与误读率，不放宽。
+    """
     r = K.regression_vs_gap_probe()
     dist = r["unresolved_gap_verdict_dist"]
-    assert "?" not in dist
+    assert dist.get("?", 0) == 12
+    s = K.unresolved_gap_schema_probe()
+    assert set(s["true_blank_files"]) == _EXPECTED_NO_TOPLEVEL_VERDICT_DIRS
+    assert s["misread_count"] == 0 and s["misread_rate"] == 0.0
     # 真悬置仍在:6 INCONCLUSIVE + 5 PARTIAL(各种前缀) + 3回填GAP_INCONCLUSIVE
     assert r["unresolved_gap_count"] >= 11
     assert dist.get("GAP_INCONCLUSIVE", 0) >= 3
 
 
 def test_schema_probe_all_zero():
-    """诊断判据显示全部'?'已消失(不再误读)。"""
+    """诊断判据误读分类全零；12 个 '?' 为真无顶层 verdict，非误读。"""
     s = K.unresolved_gap_schema_probe()
-    assert s["total_question_marks"] == 0
-    assert sum(s["counts"].values()) == 0
+    assert s["total_question_marks"] == 12
+    assert set(s["true_blank_files"]) == _EXPECTED_NO_TOPLEVEL_VERDICT_DIRS
+    assert s["misread_count"] == 0 and s["misread_rate"] == 0.0
+    assert s["counts"]["NO_TOPLEVEL_VERDICT"] == 12
+    assert sum(v for k, v in s["counts"].items() if k != "NO_TOPLEVEL_VERDICT") == 0
 
 
 def test_authoritative_state_untouched():

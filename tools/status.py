@@ -11,6 +11,7 @@
   python3.11 tools/status.py --state    # 只打印权威态 JSON（机器可读，供脚本消费）
   python3.11 tools/status.py --deep     # 打印全量 pytest 命令（耗时，仅发版/交付前手工跑）
   python3.11 tools/status.py --consolidate  # 夜间巩固轨道只读旁路：真跑体检、不落盘、不改 do_quick 判定
+  python3.11 tools/status.py --push-due     # 推送账期只读旁路：现场抽取末批与待推批次数，不推送
   python3.11 tools/status.py --sop <环节>  # 分环节规范卡（fetch/improve/code/chain/test/accept/push 或 agent/skill/memo/error）
   python3.11 tools/status.py --stages   # 全流程七环节 + 四类规范一览
   python3.11 tools/status.py --checklist [场景]  # 作业清单巡检（采纳自跨项目通用规范，场景=plan/code/test/agent/skill/memo/error/accept/handoff/anomaly/research/adopt）
@@ -333,6 +334,8 @@ def main() -> int:
     ap.add_argument("--deep", action="store_true", help="打印全量 pytest 命令")
     ap.add_argument("--consolidate", action="store_true",
                     help="夜间巩固轨道只读旁路：真跑离线体检、打印画像，不落盘、不改 do_quick 判定")
+    ap.add_argument("--push-due", action="store_true",
+                    help="推送账期只读旁路：现场抽取末批与待推批次数，不推送、不改 do_quick 判定")
     ap.add_argument("--sop", nargs="?", const="all", metavar="环节", help="分环节规范卡（fetch/improve/code/chain/test/accept/push/agent/skill/memo/error/all）")
     ap.add_argument("--stages", action="store_true", help="全流程七环节 + 四类规范一览")
     ap.add_argument("--checklist", nargs="?", const="all", metavar="场景", help="作业清单巡检（plan/code/test/agent/skill/memo/error/accept/handoff/research/adopt/all）")
@@ -359,6 +362,19 @@ def main() -> int:
             "side_effect": sw["side_effect"], "verdict": sw["verdict"],
         }, ensure_ascii=False, indent=2))
         print("（旁路只读：不落盘、不进门禁、不翻三值；落盘请用 nightly_consolidation.py --persist）")
+        return 0
+
+    if args.push_due:
+        # 只读旁路：现场抽取 PUSH_POLICY 末批与账本章节，不联网、不推送、不调用 do_quick。
+        if str(ROOT / "tools") not in sys.path:
+            sys.path.insert(0, str(ROOT / "tools"))
+        import push_due as PD
+        out = PD.compute_push_due(
+            (ROOT / "PUSH_POLICY.md").read_text(encoding="utf-8"),
+            (ROOT / "SESSION_HANDOFF.md").read_text(encoding="utf-8"),
+        )
+        print("══ 推送账期只读旁路（PUSH_POLICY §1/§2/§9i）══")
+        print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
 
     if args.deep:

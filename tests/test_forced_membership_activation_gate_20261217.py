@@ -54,15 +54,26 @@ def test_prereg_not_future():
 
 
 def test_sources_sha_all_equal():
-    src = json.load(open(os.path.join(RESDIR, "sources.json"), encoding="utf-8"))
+    """2026-12-17 前锁不回改；已演进两源按 §4S808 另立的当前 SHA 基线精确核对。"""
+    src_path = os.path.join(RESDIR, "sources.json")
+    src = json.load(open(src_path, encoding="utf-8"))
     assert src["safari_type"] == "self_audit"
     assert set(src["source_files"]) == {
         "sleep_consolidation_gate.py", "nightly_consolidation.py",
         "dynamic_replay_roster_gate.py", "consolidation_log.jsonl",
     }
+    cur_path = os.path.join(ROOT, "audit_readout_contract_mismatch_20261226/current_source_sha.json")
+    cur = json.load(open(cur_path, encoding="utf-8"))
+    assert cur["frozen_sources_json_sha256"] == hashlib.sha256(open(src_path, "rb").read()).hexdigest()
+    assert cur["frozen_sources_json_sha256"] == "cdd7a490fbee7e090a7f8778a0ee658f557d35cff1e8a7b10151f75906c25102"
     for k, v in src["source_files"].items():
         h = hashlib.sha256(open(os.path.join(ROOT, v["path"]), "rb").read()).hexdigest()
-        assert h == v["sha256"], (k, h[:12])
+        if k in cur["evolved"]:
+            ev = cur["evolved"][k]
+            assert ev["locked_sha256"] == v["sha256"] and ev["changed"] is True
+            assert h == ev["current_sha256"] and h != v["sha256"], (k, h[:12])
+        else:
+            assert h == v["sha256"], (k, h[:12])
 
 
 def test_anchors_all_hit():

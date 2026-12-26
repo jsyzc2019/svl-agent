@@ -180,7 +180,28 @@ def test_audit_all_counts():
     #   非五件套）→ total 123→124，其余不变
     # §4S726 路径二经验图真实日志目录（audit_experience_graph_real_log，prereg/result+真实日志，
     #   非五件套）→ total 124→125，其余不变
-    assert a["total"] == 125
+    # §4S727–§4S783 新增 11 个审计目录（R3-2 实验线、跨厂商评估线、E1 旁路观察目录，
+    #   均非五件套）→ total 125→136；five_piece_complete / three_locks_intact 不变（B11 测试基线维护先例）
+    # §4S787–§4S788 新增 2 个审计目录（知乎 RSI 精研一手锚点、负知识 schema）→ total 136→138，其余不变
+    # §4S790 新增 1 个审计目录（负知识闭环）→ total 138→139，其余不变（B11 测试基线维护先例）
+    # §4S793 新增 1 个审计目录（微信四层评估框架精研与 CAE4 候选探针）→ total 139→140，其余不变（RDB-4）
+    # §4S794 新增 1 个审计目录（四层评估二轮深挖与 CAE4-R 记录级审计器）→ total 140→141，其余不变（RDB-5）
+    # §4S795 新增 1 个审计目录（CAE4-R 调用次数/重试/并行断言建模升级）→ total 141→142，其余不变（RDB-6）
+    # §4S796 新增 1 个审计目录（CAE4-R 跨日独立复现重跑）→ total 142→143，其余不变（RDB-7）
+    # §4S797 新增 1 个审计目录（arXiv:2612.38337 KDA 精研）→ total 143→144，其余不变（RDB-8）
+    # §4S798 新增 1 个审计目录（arXiv:2612.20556 vHarness/veriDSH 精研）→ total 144→145，其余不变（RDB-9）
+    # §4S799 新增 1 个审计目录（arXiv:2612.20556 vHarness/veriDSH 二轮深挖）→ total 145→146，其余不变（RDB-10）
+    # §4S800 新增 1 个审计目录（OpenAI plugins 深度研究）→ total 146→147，其余不变（RDB-11）
+    # §4S801 新增 1 个审计目录（自进化循环深化执行器与真跑实证）→ total 147→148，其余不变（RDB-12）
+    # §4S802 新增 1 个审计目录（自进化执行器覆盖盘点与 C1–C9 补强）→ total 148→149，其余不变（RDB-13）
+    # §4S803 新增 1 个审计目录（Neuron-Based Attention 精研与 NAB-1 候选探针）→ total 149→150，其余不变（RDB-14）
+    # §4S804 新增 1 个审计目录（自进化自动化运能强化 A1–A5）→ total 150→151，其余不变（RDB-15）
+    # §4S805 新增 1 个审计目录（A1/A2 按同样标准再盘并补上历史目录）→ total 151→152，其余不变（RDB-16）
+    # §4S806 新增 1 个审计目录（冲突隔离那 1 个也补上，别留痕）→ total 152→153，其余不变（RDB-17）
+    # §4S807 新增 1 个审计目录（E1 同步链旁车缺口补测）→ total 153→154，其余不变（RDB-18）
+    # §4S808 新增 1 个审计目录（判读口径错配修复后新增 Tier-1 审计目录同步）→ total 154→155，其余不变（RDB-19）
+    # §4S809 新增 1 个审计目录（心跳实质动作与推送账期闭环后新增 Tier-1 审计目录同步）→ total 155→156，其余不变（RDB-20）
+    assert a["total"] == 156
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

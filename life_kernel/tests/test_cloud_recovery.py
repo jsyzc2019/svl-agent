@@ -149,8 +149,9 @@ def test_12_inject_overclaim_and_readonly(K):
     # §4S540 F2 CI workflow 再基线 SHA→0c922fd6（cron 仍 37）
     # §4S563 根治加固：单 cron 37→多时点错峰，SHA→b4bb57a1（prereg f49b2d13）
     # §4S564 语法等价调整为 4 条独立 cron（调度语义同逗号列表，使每条合 M * * * * 内核判据），SHA→f41c0212
+    # §4S809 心跳实质动作接入（夜间 1~2 次 Safari/判据优化 + 6 本白名单台账），SHA→b36ecde3（cron 仍 4 错峰，判据不放宽）
     # 说明：SHA 随用户授权的 cron 加固按真值同步，非放宽判据；内核 kernel.py 未改。
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("f41c0212")  # §4S564 真值同步
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("b36ecde3")  # §4S809 真值同步
 
 
 # ---- 7. §4S198 判据精度：负向注入证明判别力保持（不放宽断言） ----

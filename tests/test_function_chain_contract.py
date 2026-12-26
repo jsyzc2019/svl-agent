@@ -98,9 +98,20 @@ class FunctionChainContractTests(unittest.TestCase):
         # §4S649 新增 MEI(迁移评测治理) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 26→27
         # §4S650 新增 PRTG(论文派生rubric任务治理) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 27→28
         # §4S651 新增 RFG(REVIEW_FLAG规则二分) audit/result.json(GAP_INCONCLUSIVE) → +1 → total_decisions 28→29
-        self.assertEqual(K.decision_digest()['total_decisions'], 29)
+        # §4S652–§4S785 真实数据基线维护批次（prereg 70495cb5）：新增 9 个带顶层 verdict 的
+        # 审计目录（R3 深化 / E1 / 异厂与治理审计）→ 29→38；只同步诚实台账增长，不放宽断言
+        # §4S788 RDB-2（prereg 4bff5429）：负知识 schema 审计目录 +1 → 38→39，不放宽
+        # §4S790 RDB-3（prereg 9eb28744）：负知识闭环审计目录 +1 → 39→40，不放宽
+        # §4S794 RDB-5（prereg dbf70be8）：二轮深挖审计目录 +1 → 40→41，不放宽
+        # §4S795 RDB-6（prereg 见 audit_external/prereg_real_data_baseline_maintenance6_20261224.json）：调用次数断言建模升级审计目录 +1 → 41→42，不放宽
+        # §4S796 RDB-7（prereg 85e50920）：跨日独立复现重跑审计目录 +1 → 42→43，不放宽
+        self.assertEqual(K.decision_digest()['total_decisions'], 43)
+        # §4S791 日历推进至 12-24：真实 stale_footprints=2 → PRUNE(0.6) 压过 SEEK(0.3)，
+        # TBM-1（prereg db3b0499）精确同步，不放宽；execute_agenda 与真实议程必须一致
         ag = K.autonomous_agenda()
-        self.assertEqual(K.execute_agenda(ag, log_path=L('e'), use_log_path=L('e'))['agenda'], 'SEEK')
+        self.assertEqual(ag['chosen'], 'PRUNE')
+        self.assertEqual(ag['signals']['stale_footprints'], 2)
+        self.assertEqual(K.execute_agenda(ag, log_path=L('e'), use_log_path=L('e'))['agenda'], 'PRUNE')
         self.assertFalse(K.verify_fix_effect({})['accepted'])
         self.assertEqual(len(K.propose()), 21)
         self.assertEqual(K.pareto_walk(record=False, log_path=L('p'))['mode'], 'PATH_EXISTS')

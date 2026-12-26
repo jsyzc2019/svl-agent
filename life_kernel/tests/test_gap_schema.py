@@ -21,14 +21,39 @@ def _mkAudit(root, name, payload):
 
 
 def test_real_data_after_backfill():
-    """§4S70回填后真实数据:35个'?'已全部正名,诊断判据应归零。
-    §4S70之前是35=33误读+2真空白(见 prereg_gap_schema_20261128.json),
-    回填后所有审计文件都有顶层verdict,故 total_question_marks=0。
+    """§4S70回填后真实数据:35个'?'已正名,误读分类归零。
+    §4S70之前是35=33误读+2真空白(见 prereg_gap_schema_20261128.json)。
+    §4S652–§4S785 真实数据基线维护批次（prereg 70495cb5）：新增 7 个审计目录
+    以 case_x / decision_branch 记结论、未设顶层 verdict，判据正确归类
+    NO_TOPLEVEL_VERDICT（真无顶层判定），misread_count=0；§4S788 RDB-2
+    （prereg 4bff5429）新增负知识 schema 审计目录 +1 → 8；§4S790 RDB-3
+    （prereg 9eb28744）新增负知识闭环审计目录 +1 → total_question_marks=9；
+    §4S794 RDB-5（prereg dbf70be8）新增二轮深挖审计目录 +1 → total_question_marks=10；
+    §4S795 RDB-6（prereg ...maintenance6_20261224.json）新增调用次数断言建模升级审计目录
+    +1 → total_question_marks=11 且误读分类计数全 0；§4S796 RDB-7（prereg 85e50920）
+    新增跨日独立复现重跑审计目录 +1 → total_question_marks=12 且误读分类计数全 0；
+    精确锁定目录集合，不放宽。
     负向注入测试(下方)仍用隔离目录验证各分类分支,不受真实数据演进影响。
     """
     r = K.unresolved_gap_schema_probe()
-    assert r["total_question_marks"] == 0
-    assert sum(r["counts"].values()) == 0
+    assert r["total_question_marks"] == 12
+    assert set(r["true_blank_files"]) == frozenset({
+        "audit_negative_knowledge_closure_20261223",
+        "audit_negative_knowledge_schema_20261223",
+        "audit_e1_dual_gate_shadow_20261223",
+        "audit_r3_2_b1_method_m1_20261222",
+        "audit_r3_2_b2_m2_pca_20261222",
+        "audit_r3_2_b2_stat_power_20261222",
+        "audit_r3_2_b2b_stat_power_90min_20261222",
+        "audit_r3_2_d2_triad_20261222",
+        "audit_r3_c1_neg_stability_20261222",
+        "audit_wechat_coding_agent_eval_deepdig_20261224",
+        "audit_cae4r_call_cardinality_20261224",
+        "audit_cae4r_independent_replication_20261225",
+    })
+    assert r["misread_count"] == 0 and r["misread_rate"] == 0.0
+    assert r["counts"]["NO_TOPLEVEL_VERDICT"] == 12
+    assert sum(v for k, v in r["counts"].items() if k != "NO_TOPLEVEL_VERDICT") == 0
     assert r["verdict_unchanged"] is True and r["is_gate_verdict"] is False
     assert r["consumed"] is False
 

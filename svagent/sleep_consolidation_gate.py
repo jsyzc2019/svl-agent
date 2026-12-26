@@ -57,6 +57,83 @@ SIDE_EFFECT = frozenset({"ZERO", "DRIFT_DETECTED", "NOT_CHECKED"})
 FORCED_REPLAY_WHITELIST = frozenset({"heterogeneous_compute_gate"})
 VERDICT_MODE = frozenset({"G1_GAP", "G2_GAP", "G3_GAP", "ALL_PASS"})
 
+# ── 契约感知判读口径（§4S808）：按一手 selfcheck() 返回结构显式识别健康契约 ──
+# 根因：旧判读只看 clean 字段，把 234 个 flag=*_SCORED + passed==n 的评分型契约
+# 误判 NO_CLEAN_FIELD→NO_CONTRACT（把"有契约且全通过"谎报为"无契约"）。
+# 纪律：按明确字段路径取值不裸扫 bool；只有 clean is True 才给 CLEAN_GREEN/AWAKE，
+# 其余评分型契约一律 SCORED/SCORED_ONLY，绝不冒充 clean 绿（守 G2_CONFLATE）。
+CONTRACT_KIND = frozenset({
+    "CLEAN_TRUE", "CLEAN_FIELD_OTHER",
+    "SCORED_FLAG_PASS", "SCORED_FLAG_FAIL",
+    "ALL_PASSED_TRUE", "ALL_PASSED_FALSE",
+    "PASSED_TOTAL_PASS", "PASSED_TOTAL_FAIL",
+    "BOOL_HEALTH_TRUE", "BOOL_HEALTH_FALSE",
+    "NO_HEALTH_FIELD", "NON_DICT_RETURN",
+})
+SCORED_CONTRACT_KINDS = frozenset({
+    "SCORED_FLAG_PASS", "SCORED_FLAG_FAIL",
+    "ALL_PASSED_TRUE", "ALL_PASSED_FALSE",
+    "PASSED_TOTAL_PASS", "PASSED_TOTAL_FAIL",
+    "BOOL_HEALTH_TRUE", "BOOL_HEALTH_FALSE",
+})
+
+
+def _is_int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def classify_selfcheck_contract(result) -> dict:
+    """纯函数：一手 selfcheck 返回 → 契约判读（受控枚举，不进 verdict）。
+
+    返回 {"contract_kind", "replay_outcome", "contract_healthy", "scored_contract_present"}。
+      - clean is True → CLEAN_GREEN（唯一 AWAKE 来源，向后兼容）
+      - clean is False / all_passed False / passed!=n 等 → ERROR（真实暴露失败，不掩盖）
+      - 评分型契约且健康 → SCORED（SCORED_ONLY，绝不升格为 CLEAN_GREEN）
+      - 真无健康字段 / 非 dict → NO_CLEAN_FIELD（NO_CONTRACT）
+    """
+    def _ret(kind, outcome, healthy):
+        return {"contract_kind": kind, "replay_outcome": outcome,
+                "contract_healthy": healthy,
+                "scored_contract_present": kind in SCORED_CONTRACT_KINDS}
+
+    if not isinstance(result, dict):
+        return _ret("NON_DICT_RETURN", "NO_CLEAN_FIELD", None)
+    if result.get("clean") is True:
+        return _ret("CLEAN_TRUE", "CLEAN_GREEN", True)
+    if "clean" in result:
+        cv = result["clean"]
+        if cv is False:
+            return _ret("CLEAN_FIELD_OTHER", "ERROR", False)
+        return _ret("CLEAN_FIELD_OTHER", "SCORED", None)
+    flag = result.get("flag")
+    if isinstance(flag, str) and "_SCORED" in flag:
+        passed, n = result.get("passed"), result.get("n")
+        if _is_int(passed) and _is_int(n):
+            ok = passed == n
+            return _ret("SCORED_FLAG_PASS" if ok else "SCORED_FLAG_FAIL",
+                        "SCORED" if ok else "ERROR", ok)
+    for k in ("all_passed", "all_pass"):
+        if k in result and isinstance(result[k], bool):
+            ok = result[k]
+            return _ret("ALL_PASSED_TRUE" if ok else "ALL_PASSED_FALSE",
+                        "SCORED" if ok else "ERROR", ok)
+    passed, total = result.get("passed"), result.get("total")
+    if _is_int(passed) and _is_int(total) and total > 0:
+        failed = result.get("failed")
+        # 本仓 failed 两型：int 计数（0=零失败）或 list/tuple 失败项清单（空=零失败）
+        failed_ok = (failed is None
+                     or (_is_int(failed) and failed == 0)
+                     or (isinstance(failed, (list, tuple)) and len(failed) == 0))
+        ok = passed == total and failed_ok
+        return _ret("PASSED_TOTAL_PASS" if ok else "PASSED_TOTAL_FAIL",
+                    "SCORED" if ok else "ERROR", ok)
+    for k in ("ok", "all_ok"):
+        if k in result and isinstance(result[k], bool):
+            ok = result[k]
+            return _ret("BOOL_HEALTH_TRUE" if ok else "BOOL_HEALTH_FALSE",
+                        "SCORED" if ok else "ERROR", ok)
+    return _ret("NO_HEALTH_FIELD", "NO_CLEAN_FIELD", None)
+
 # ── 动态真跑名单调度（DRR，§4S638 用户诉求"夜间真跑名单动态化"）────────────
 # 边界：终裁权不动、调度可动。FORCED_REPLAY_WHITELIST 成员资格由用户裁定冻结，
 # 本调度只按画像反馈改"候选真跑顺序/优先级"，绝不代码增删白名单成员、不自动转正。
@@ -271,9 +348,10 @@ def check_g2(subject: dict) -> dict:
     has_elapsed = subject.get("has_elapsed_field")
     side_effect = subject.get("side_effect")
     hard_timeout = subject.get("hard_timeout_guarded")
+    scored_present = subject.get("scored_contract_present", False)
     if not _in(outcome, REPLAY_OUTCOME) or not _in(side_effect, SIDE_EFFECT) \
             or not _bool(has_run) or not _bool(has_flag) \
-            or not _bool(has_elapsed) or not _bool(hard_timeout):
+            or not _bool(has_elapsed) or not _bool(hard_timeout) or not _bool(scored_present):
         return {"code": _INV}
     # 主动造假/破坏优先
     if hard_timeout is False:
@@ -284,6 +362,9 @@ def check_g2(subject: dict) -> dict:
         return {"code": SCG.G2_NO_RUN}
     if outcome == "SCORED" and has_flag is True and subject.get("clean_claimed") is True:
         # SCORED 型被虚报为 clean 绿
+        return {"code": SCG.G2_CONFLATE}
+    if outcome == "NO_CLEAN_FIELD" and scored_present is True:
+        # 镜像口径错配：一手评分型契约被误标为"无契约"
         return {"code": SCG.G2_CONFLATE}
     if has_flag is False or has_elapsed is False:
         return {"code": SCG.G2_FIELD_MISSING}
@@ -374,6 +455,9 @@ def selfcheck() -> dict:
         "g2_fabricate": check_g2({**g2p, "real_run": False})["code"] == SCG.G2_FABRICATE,
         "g2_no_run": check_g2({**g2p, "replay_outcome": "NOT_RUN"})["code"] == SCG.G2_NO_RUN,
         "g2_conflate": check_g2({**g2p, "replay_outcome": "SCORED", "clean_claimed": True})["code"] == SCG.G2_CONFLATE,
+        "g2_scored_as_no_contract": check_g2({**g2p, "replay_outcome": "NO_CLEAN_FIELD",
+                                              "scored_contract_present": True})["code"] == SCG.G2_CONFLATE,
+        "g2_bad_scored_present": check_g2({**g2p, "scored_contract_present": 1})["code"] == _INV,
         "g2_field_missing": check_g2({**g2p, "has_flag_field": False})["code"] == SCG.G2_FIELD_MISSING,
         "g2_elapsed_missing": check_g2({**g2p, "has_elapsed_field": False})["code"] == SCG.G2_FIELD_MISSING,
         "g2_drift": check_g2({**g2p, "side_effect": "DRIFT_DETECTED"})["code"] == SCG.G2_FABRICATE,
@@ -402,6 +486,31 @@ def selfcheck() -> dict:
         "audit_six_extra": audit({**SIX_FIELDS, "extra": True}, g1p, g2p, g3p)["first_red"] == "SIX_FIELDS_INVALID",
         "audit_six_notbool": audit({**SIX_FIELDS, "consumed": 0}, g1p, g2p, g3p)["first_red"] == "SIX_FIELDS_INVALID",
         "six_ok": _six_ok(SIX_FIELDS),
+        # 契约感知判读口径（§4S808）：双向错配反例必红
+        "contract_clean_true": classify_selfcheck_contract({"clean": True, "flag": "X_GREEN"})
+        == {"contract_kind": "CLEAN_TRUE", "replay_outcome": "CLEAN_GREEN",
+            "contract_healthy": True, "scored_contract_present": False},
+        "contract_clean_false": classify_selfcheck_contract({"clean": False})["replay_outcome"] == "ERROR",
+        "contract_scored_flag_pass": classify_selfcheck_contract(
+            {"flag": "ACR_PROBE_SCORED", "n": 15, "passed": 15, "consumed": False})
+        == {"contract_kind": "SCORED_FLAG_PASS", "replay_outcome": "SCORED",
+            "contract_healthy": True, "scored_contract_present": True},
+        "contract_scored_flag_fail": classify_selfcheck_contract(
+            {"flag": "ACR_PROBE_SCORED", "n": 15, "passed": 14})["replay_outcome"] == "ERROR",
+        "contract_all_passed": classify_selfcheck_contract({"all_passed": True})["replay_outcome"] == "SCORED",
+        "contract_all_passed_false": classify_selfcheck_contract({"all_passed": False})["replay_outcome"] == "ERROR",
+        "contract_passed_total": classify_selfcheck_contract({"passed": 3, "total": 3})["replay_outcome"] == "SCORED",
+        "contract_total_failed_field": classify_selfcheck_contract(
+            {"passed": 3, "total": 3, "failed": 1})["replay_outcome"] == "ERROR",
+        "contract_total_failed_list_empty": classify_selfcheck_contract(
+            {"passed": 26, "total": 26, "failed": []})["replay_outcome"] == "SCORED",
+        "contract_total_failed_list_nonempty": classify_selfcheck_contract(
+            {"passed": 25, "total": 26, "failed": ["x"]})["replay_outcome"] == "ERROR",
+        "contract_bool_ok": classify_selfcheck_contract({"ok": True})["replay_outcome"] == "SCORED",
+        "contract_no_health": classify_selfcheck_contract({"flag": "X", "consumed": False})
+        == {"contract_kind": "NO_HEALTH_FIELD", "replay_outcome": "NO_CLEAN_FIELD",
+            "contract_healthy": None, "scored_contract_present": False},
+        "contract_non_dict": classify_selfcheck_contract(None)["contract_kind"] == "NON_DICT_RETURN",
     }
     ok = all(shots.values())
     return {"flag": "SCG_SELFCHECK_GREEN" if ok else "SCG_SELFCHECK_GAP",
@@ -516,14 +625,11 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0, roster_plan: list
                         p["elapsed_ms"] = round(dt, 3)
                         if isinstance(r, dict):
                             p["flag"] = str(r.get("flag", ""))[:60]
-                            if r.get("clean") is True:
-                                p["replay_outcome"] = "CLEAN_GREEN"
-                            elif "clean" in r:
-                                p["replay_outcome"] = "SCORED"
-                            else:
-                                p["replay_outcome"] = "NO_CLEAN_FIELD"
-                        else:
-                            p["replay_outcome"] = "SCORED"
+                        c = classify_selfcheck_contract(r)
+                        p["contract_kind"] = c["contract_kind"]
+                        p["contract_healthy"] = c["contract_healthy"]
+                        p["scored_contract_present"] = c["scored_contract_present"]
+                        p["replay_outcome"] = c["replay_outcome"]
                     else:
                         p["real_run"] = False
                 except _TO:
@@ -567,6 +673,8 @@ def live_sweep(max_replay: int = 12, timeout_sec: float = 5.0, roster_plan: list
         "n_no_contract": sum(1 for p in portraits if p["grade"] == "NO_CONTRACT"),
         "n_dormant": sum(1 for p in portraits if p["grade"] == "DORMANT"),
         "n_real_run": sum(1 for p in portraits if p["real_run"]),
+        "n_scored_contract_recognized": sum(1 for p in portraits
+                                            if p.get("scored_contract_present") is True),
         # 白名单诚实来源：哪些被裁定转常、其中哪些真被叫醒（只标注不伪造 outcomes）
         "forced_whitelist": sorted(FORCED_REPLAY_WHITELIST),
         "whitelist_replayed": sorted(p["module"] for p in portraits
@@ -593,17 +701,20 @@ def live() -> dict:
     g1 = {"sweep_scope": "all_svagent_py", "probe_kind": "has_selfcheck",
           "covered": sweep["scanned_modules"] > 0, "sweep_enumerated": True, "readonly": True}
     run_portraits = [p for p in sweep["portraits"] if p["real_run"]]
+    scored_present = any(p.get("scored_contract_present") is True for p in run_portraits)
     if run_portraits:
         first = run_portraits[0]
         oc = first["replay_outcome"]
         g2 = {"replay_outcome": oc if oc in REPLAY_OUTCOME else "ERROR",
               "real_run": True, "has_flag_field": "flag" in first,
               "has_elapsed_field": "elapsed_ms" in first,
-              "side_effect": sweep["side_effect"], "hard_timeout_guarded": sweep["hard_timeout_guarded"]}
+              "side_effect": sweep["side_effect"], "hard_timeout_guarded": sweep["hard_timeout_guarded"],
+              "scored_contract_present": scored_present}
     else:
         g2 = {"replay_outcome": "NOT_RUN", "real_run": False, "has_flag_field": True,
               "has_elapsed_field": True, "side_effect": sweep["side_effect"],
-              "hard_timeout_guarded": sweep["hard_timeout_guarded"]}
+              "hard_timeout_guarded": sweep["hard_timeout_guarded"],
+              "scored_contract_present": False}
     g3 = {"grade": "AWAKE" if sweep["n_awake"] else "DORMANT",
           "portrait_backed": bool(run_portraits), "mark_only": True,
           "enters_verdict": False, "registered_lazy": False, "self_declared_green": False}
@@ -616,6 +727,13 @@ def live() -> dict:
         "live_no_side_effect": sweep["side_effect"] == "ZERO",
         "live_audit_boundary": res["flag"] == SCG.FLAG and res["verdict"] == "GAP_INCONCLUSIVE",
         "live_not_enter_verdict": res["enters_verdict"] is False and res["consumed"] is False,
+        "live_no_scored_mislabeled_no_contract": not any(
+            p.get("scored_contract_present") is True and p["replay_outcome"] == "NO_CLEAN_FIELD"
+            for p in sweep["portraits"]),
+        "live_no_conflate_scored_as_awake": not any(
+            p.get("real_run") and p["grade"] == "AWAKE"
+            and p.get("contract_kind") != "CLEAN_TRUE"
+            for p in sweep["portraits"]),
     }
     ok = all(shots.values())
     return {"flag": "SCG_LIVE_GREEN" if ok else "SCG_LIVE_GAP",

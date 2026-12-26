@@ -42,6 +42,7 @@ def render_text(sweep: dict) -> str:
     lines.append(f"  扫描 py 模块        : {sweep['all_py_modules']}")
     lines.append(f"  含判据入口模块      : {sweep['scanned_modules']}")
     lines.append(f"  硬超时真跑候选      : {sweep['n_real_run']}")
+    lines.append(f"  评分型契约识别      : {sweep.get('n_scored_contract_recognized', 0)}")
     lines.append(f"  副作用检查          : {sweep['side_effect']}")
     lines.append("  --- 稳态分级（SHY，只标记不删除）---")
     lines.append(f"    AWAKE（清醒/clean绿）: {sweep['n_awake']}")

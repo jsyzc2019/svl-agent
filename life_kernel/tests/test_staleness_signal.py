@@ -33,12 +33,31 @@ def _tmp_paths():
 # ---------------- G2: 真实数据不伪造 STALE ----------------
 
 def test_real_data_all_fresh_no_fabrication():
-    """真实台账最早11-24距今4天,30天阈值下全FRESH,不得凭空造STALE。"""
+    """真实台账 30 天阈值下 5 STALE / 8 FRESH / 0 UNDATED，既不凭空造 STALE 也不凭空造 FRESH。
+
+    历史函数名保留以稳定 nodeid。§4S791 时 11-24 的 5 条心跳恰好跨过 30 天阈值
+    （age_days 30.348–30.392），TBM-1（prereg db3b0499）按真实日历推进精确同步基线；
+    5 条 STALE 的 (source, index, timestamp) 精确集合锁死，日历再推进须新批次裁定。
+    """
     r = K.staleness_probe()
-    assert r["counts"]["STALE"] == 0
+    assert r["counts"]["STALE"] == 5
+    assert r["counts"]["FRESH"] == 8
     assert r["counts"]["UNDATED"] == 0
-    assert r["total"] == r["counts"]["FRESH"]
-    assert r["total"] > 0
+    assert r["total"] == 13
+    assert r["stale_rate"] == 0.3846
+    assert r["undated_rate"] == 0.0
+    assert r["stale_days"] == 30.0
+    stale_exact = {
+        ("heartbeat", 1, "2026-11-24T02:05:59Z"),
+        ("heartbeat", 2, "2026-11-24T02:13:12Z"),
+        ("heartbeat", 3, "2026-11-24T02:25:52Z"),
+        ("heartbeat", 4, "2026-11-24T02:57:39Z"),
+        ("heartbeat", 5, "2026-11-24T03:09:55Z"),
+    }
+    assert {(it["source"], it["index"], it["timestamp"])
+            for it in r["per_item"] if it["state"] == "STALE"} == stale_exact
+    assert len(r["named_missing_sections"]) == 5  # STALE 显式列名,不静默丢弃
+    assert all(it["age_days"] >= 30 for it in r["per_item"] if it["state"] == "STALE")
     assert r["verdict_unchanged"] is True and r["consumed"] is False
     assert r["is_gate_verdict"] is False
 

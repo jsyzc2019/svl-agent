@@ -74,9 +74,19 @@ def test_no_external_body_leak():
 
 
 def test_real_ledger_not_faked_idle():
-    """真实主账有授权消息→非纯闲→SEEK 主导，不伪造纯闲态。"""
+    """真实主账有 2 条授权入站消息且 2 个陈旧脚印→PRUNE(0.6) 真主导，不伪造纯闲态。
+
+    §4S791 时真实议程由 stale_footprints=2（urgency=0.6 > SEEK 0.3）驱动为 PRUNE；
+    TBM-1（prereg db3b0499）精确同步，并锁死真实授权消息与信号来源，防止伪造 idle 或伪造 PRUNE。
+    """
     dec = K.autonomous_agenda()
-    assert dec["chosen"] == "SEEK"
+    assert dec["chosen"] == "PRUNE"
+    assert dec["signals"]["stale_footprints"] == 2
+    assert dec["chosen_urgency"] == min(0.9, 0.2 + 0.2 * 2)  # 0.6000000000000001，真实状态驱动非恒值
+    assert dec["signals"]["inbound_echo"]["count"] == 2
+    assert dec["echo_awareness"]["heard_external"] is True
+    assert dec["readonly"] is True
+    assert dec["verdict_unchanged"] is True
 
 
 def test_authoritative_state_untouched():
