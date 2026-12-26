@@ -1,0 +1,121 @@
+{
+  "prereg_id": "prereg_r3_2_b2b_stat_power_90min_20261222",
+  "locked_utc": "2026-12-22T10:52:02Z",
+  "user_ruling": "2026-12-22 18:51 GMT+8『扩到 90 分钟，另立 prereg 补满 25 配对』。针对 B-2（04318c1d）在 55min cap 处超时停跑（20/25 配对、case_C）的续跑补强：另立独立 prereg，cap 扩到 5400s，目标补满 25 配对。终裁权仍在用户。",
+  "pre_analysis_lock": true,
+  "supersedes_note": "本 prereg 为 B-2b 新实验，不回改 B-2 的 prereg.json（04318c1d）与 result.json（e3060dab），二者作为冻结输入哈希被锁定；B-2 的 20 配对结果不被拼接进本轮，本轮从零重跑完整 25 配对。",
+  "subject": "R3-2 阶段 B-2b：统计效力补强续跑——扩 90min cap 补满 5 assay × 5 held-fold 全部 25 配对，M1 聚合方法对照的 delta 分布与描述性置信区间",
+  "rationale": "B-2 在 55min cap 处诚实停跑，完成 20/25 配对（4 assay×5 fold），第 5 个 INFA assay 的 embedding 预收集完成后撞 cap 未产出配对。用户裁定扩 cap 到 90min 另立 prereg，在完全相同的冻结条件与单变量下重跑，补满 25 配对，以消除『第 5 assay 缺失』带来的完整性缺口。仍为 CPU oracle baseline 方法对照，非能力证据。",
+  "frozen_inputs_sha256": {
+    "sources.json": "af7165f7e0bbbe503dabfac99d89d81b62ee261cd501d4aa27d1d99debed1521",
+    "B2_prereg.json": "04318c1d813a05362158b59abba8f9f12824e24b454fe7546e4240535eccb7e0",
+    "B2_result.json": "e3060dab8dee5d8f312bc26d12e6604d9afd52a4477876c2a487867f4245b9df",
+    "B1_reproduce_m1.py": "e2fffb4380d797babe6b88dc6adb31d7d70ad2ac0128e2bea37cdb07b0400401",
+    "B1_result.json": "fa3d7df8662b936eb5dc8a672c8e4b9c6a0ee16d4ea63494422d53d6dd0c221f"
+  },
+  "reinforcement_target": {
+    "subject": "B-1 M1 方法对照（mean-pool B vs attention-weighted pool A）——与 B-2 逐字一致",
+    "not_target": "150M 容量增益轮（另立 prereg）",
+    "unique_variable": "aggregation_method（与 B-1/B-2 逐字一致：B=per-residue mean pool；A=w_i=softmax(||h_i||_2/T)，序列表征=Σw_i·h_i，T=1.0）",
+    "hard_constraint": "A/B 共用同一份 ESM-2-35M 残基级 forward embedding（forward 只算一次，序列级去重缓存跨 fold 复用）",
+    "change_from_b2": "仅墙钟 cap 3300s→5400s；其余冻结条件、单变量、assay 清单、seed 语义、判据、门控喂法逐字继承 B-2"
+  },
+  "frozen_conditions": {
+    "model": "esm2_t12_35M_UR50D（与 B-1/B-2 同底座，锁 e35647818e0e…；不碰 150M）",
+    "embedding": "ESM-2 final hidden state, per-residue（保留残基级供两种聚合共享）",
+    "ridge_alpha": 1.0,
+    "attention_T": 1.0,
+    "max_length": 1024,
+    "n_train": 240,
+    "n_held": 120,
+    "selection_rule": "每 assay 按 fold_contiguous_5 切 train/held，train=非 held_fold 行、held=held_fold 行，各自 head(240/120) 确定性取头（与 B-1/B-2 逐字一致）",
+    "asset_byte_lock": "7/7 与 sources.json 全等（经软链共享真实资产，软链目标 = research_rsicompass_20261222/real_run_probe/assets）"
+  },
+  "assay_panel": {
+    "selection_rule": "字典序前 5 个 assay（确定性、杜绝事后挑选）——与 B-2 逐字一致",
+    "assays": [
+      "cv_folds_singles_substitutions/A0A140D2T1_ZIKV_Sourisseau_2019.csv",
+      "cv_folds_singles_substitutions/A0A192B1T2_9HIV1_Haddox_2018.csv",
+      "cv_folds_singles_substitutions/A0A1I9GEU1_NEIME_Kennouche_2019.csv",
+      "cv_folds_singles_substitutions/A0A247D711_LISMN_Stadelmann_2021.csv",
+      "cv_folds_singles_substitutions/A0A2Z5U3Z0_9INFA_Doud_2016.csv"
+    ],
+    "n_assays": 5
+  },
+  "seed_semantics": {
+    "definition": "seed ∈ {0,1,2,3,4} ↔ held_fold ∈ {0,1,2,3,4}（fold_contiguous_5 五折轮换）——与 B-2 逐字一致",
+    "why": "B-1 的 np.random.seed 在 ESM eval(无 dropout)+Ridge 闭式解下不产生真实变化，是假重复；held_fold 轮换产生 5 个真实不同的 held-out 样本集",
+    "independence_caveat": "同 assay 内 5 折共享训练分布，观测非 IID；CI 按描述性区间报，不作 p 值/显著性断言"
+  },
+  "combination_grid": {
+    "n_assays": 5,
+    "n_folds": 5,
+    "n_pairs": 25,
+    "per_pair": "一个 (assay, held_fold) 产一对 (sp_B, sp_A) 与 delta=sp_A−sp_B",
+    "required_pairs": 25,
+    "no_partial_accept": "必须 5 assay × 5 fold 全部 25 配对齐备；缺任一配对即判完整性失败，不拼接 B-2 旧数据"
+  },
+  "confidence_interval": {
+    "per_assay": "mean delta ± 95% CI（t 分布，n=5, df=4）",
+    "across_assay": "mean delta ± 95% CI（25 个 delta 观测，t 分布）",
+    "sign_consistency": "delta>0 的配对占比",
+    "t_critical_df4": 2.776,
+    "t_critical_df24": 2.064,
+    "descriptive_only": true,
+    "no_p_value": true
+  },
+  "gate_feed": {
+    "target": "svagent/paired_release_gate.py::audit",
+    "gained": "25 配对中 delta>0 的个数",
+    "lost": "25 配对中 delta<0 的个数",
+    "newly_broken": "出现 NaN/非有限预测或 Spearman 的配对数",
+    "error_increase_pct": "聚合口径 (mean_err_A−mean_err_B)/mean_err_B×100，err=1−Spearman；与跨 assay CI 聚合口径一致",
+    "cap_pct": 25.0,
+    "decision": "rejected（恒定，不自封放行）",
+    "prereg_locked": true,
+    "threshold_posthoc_adjustable": false,
+    "equal_budget_paired": true,
+    "claims_controller_improved": false
+  },
+  "compute_budget": {
+    "wall_cap_min": 90,
+    "wall_cap_sec": 5400,
+    "basis": "B-2 实测 20 配对（4 assay×5 fold）耗 2990s，第 5 个 INFA assay 序列短（565 token）、840 条，预估补完第 5 assay 全程约 3700-3900s；扩 90min 留充足余量覆盖 5 assay 全程与首轮冷启动",
+    "change_from_b2": "3300s → 5400s（用户裁定）；仅此执行预算变化，不改任何实验变量",
+    "on_timeout": "停跑并留痕，不擅自再扩大预算；已跑配对如实记录、不拼凑、不采用 B-2 旧数据填空"
+  },
+  "decision_tree": {
+    "case_A_consistent_positive": "聚合 delta>0 且 95%CI 下界>0 且门控 ok=True → 记为『多配对下 M1 一致正向信号（非能力证据）』，仍不进 verdict、不翻三值、不自封 L3/L5",
+    "case_B_robust_null": "CI 跨 0 或 delta≤0 或门控未过 → 诚实阴性『多 assay/多 seed 下仍无稳健增益』，不放水、不调阈值、不重跑挑好的",
+    "case_C_integrity_fail": "字节锁失配 / 非容量断言失败 / A/B 非共享 forward / 超时 / 配对不足 25 → INTEGRITY_FAIL 或 TIMEOUT，停跑如实记录",
+    "no_direction_prespecified": true,
+    "final_authority": "用户"
+  },
+  "acceptance": {
+    "primary": "真实端到端跑通：字节锁 7/7 → 5 assay×5 held-fold 各一次 ESM forward → 两种聚合共享 → 完整 25 对真实 held-out Spearman → delta 分布 + 描述性 CI → 真实数字喂门控 → 门控给 ok/gaps",
+    "completeness_must_pass": "n_pairs==25 且 timed_out==False 且逐 assay 各 5 配对齐备；否则即使纪律断言全过也不得标 COMPLETE",
+    "single_variable_verified": "verify 脚本须断言：唯一差异是聚合算子；底座/alpha/T/max_length/样本上限/5 assay 清单/5 fold/注意力公式全部与 B-1/B-2 逐字一致；脚本相对 B-2 仅 cap 与 prereg_sha8 变化；seed=held_fold 非 np.random.seed",
+    "baseline_anchor": "ZIKV held_fold=0 的 B(mean) 须复现 0.191131（容差 ±0.0005）；若偏移超容差判 INTEGRITY_FAIL"
+  },
+  "boundaries": {
+    "evidence_scope": "local_minimal_reproduction_not_capability_evidence",
+    "not_claimed": [
+      "不宣称本仓 Agent 研究能力增长",
+      "不把多配对 CI 当显著性/p 值结论（同 assay 内非 IID）",
+      "不进 verdict、不翻 GAP_INCONCLUSIVE/false/false、不 consumed、不自封等级",
+      "不采信任何 RSI-Compass 论文/文章能力数字",
+      "『多 seed』=held-fold 轮换真实独立 held-out 观测，非随机种子重启",
+      "不拼接 B-2 的 20 配对旧数据；本轮独立从零重跑"
+    ],
+    "frozen": "冻结五件套零漂移，六字段固定",
+    "final_authority": "用户"
+  },
+  "six_fields": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  }
+}

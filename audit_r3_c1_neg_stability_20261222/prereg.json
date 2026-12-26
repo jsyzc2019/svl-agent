@@ -1,0 +1,98 @@
+{
+  "experiment": "R3 层 C-1 阴性稳定性曲线：M1 注意力池化在 ESM-2-150M 代的 paired 单点（跨代阴性稳定性验证）",
+  "evidence_scope": "local_minimal_reproduction_not_capability_evidence",
+  "locked_utc": "2026-12-22T15:47:05Z",
+  "prereg_note": "分析前锁定；任何阈值/代数/数据来源变更须作新候选重新 prereg，不回改本文件。",
+
+  "redesign_declaration": {
+    "is_cross_generational_evolution_validation": false,
+    "is_negative_stability_validation": true,
+    "statement": "本实验不是深化计划原意层 C（把有效方法迭代多代看增益收敛），而是『阴性稳定性验证』：检验同底座研究方法改动（M1）无稳健增益这一阴性结论，在跨模型代际（35M→150M）维度是否稳定成立。回答『阴性是否稳定』，不回答『增益是否收敛』。",
+    "must_not_impersonate": "不得冒充跨代进化验证、不得据此宣称能力增量或能力缺失定论",
+    "source": "R3_DEEPENING_REMAINING_PLAN_20261222.md §1 选项 C-1 / §5；用户 2026-12-22 裁定『层 C 改做 C-1 阴性稳定性曲线，重新定性』"
+  },
+
+  "decision_source": {
+    "user_ruling": "2026-12-22『层 C 改做 C-1 阴性稳定性曲线，重新定性』",
+    "data_source_option": "C-1-A：复用代1(35M)已有 M1 数据 + 新跑代2(150M) M1 单点",
+    "doc_landing_option": "C-1 报告 + 同步更新 R3_CLOSURE_REPORT 与 R3_DEEPENING_REMAINING_PLAN 层 C 定性",
+    "terminal_authority": "用户"
+  },
+
+  "cross_generation_dimension": {
+    "gen1": {"model": "esm2_t12_35M_UR50D", "assets": "assets/esm2", "m1_delta": -0.001632, "m1_25pair_delta": -0.000561, "m1_25pair_ci95": [-0.004136, 0.003014], "source": "B-1 (3070359b) / B-2b (39c1a5e0)，复用不重跑"},
+    "gen2": {"model": "esm2_t30_150M_UR50D", "assets": "assets/esm2_150m", "m1_delta": "TO_BE_MEASURED", "source": "本实验新跑；150M 权重冻结字节锁 5/5"},
+    "note": "代1方法改动数据充分；代2此前只有容量替换 +0.097563（非方法改动），本实验补方法改动空白"
+  },
+
+  "unique_method": {
+    "name": "M1 attention-weighted pooling",
+    "formula": "w_i = softmax(||h_i||_2 / T), T=1.0; emb = Σ_i w_i·h_i",
+    "same_as_gen1": true,
+    "new_learnable_parameters": 0,
+    "external_label_info": false,
+    "updates_backbone": false,
+    "why_method_not_capacity_or_hyperparam": "聚合算子结构性改变，零新增参数、零标签、不更新底座；唯一跨代差异是底座代际 35M→150M，方法定义逐字一致",
+    "source_sha256": "e2fffb4380d797babe6b88dc6adb31d7d70ad2ac0128e2bea37cdb07b0400401"
+  },
+
+  "single_variable_in_gen2": {
+    "B_arm": "150M per-residue mean pool + Ridge(alpha=1.0)",
+    "A_arm": "150M attention-weighted pool (T=1.0) + Ridge(alpha=1.0)",
+    "shared_forward": "A/B 共用同一份 150M ESM forward（残基级 hidden state，序列级去重缓存）",
+    "held": "assay/fold/seed/alpha/train240/held120 全部逐字对齐 150M 容量轮",
+    "only_difference": "aggregation operator mean->attention"
+  },
+
+  "baseline_anchors": {
+    "gen1_B": {"value": 0.191131, "tolerance": 0.0005, "source": "B-1/B-2b 精确复现"},
+    "gen2_B": {"value": 0.288694, "tolerance": 0.0005, "source": "150M 容量轮 A_150m_alpha1（同 ZIKV fold0 240/120）"},
+    "on_fail": "case_C_integrity_fail：停跑留痕，不拼凑"
+  },
+
+  "assay": {
+    "file": "cv_folds_singles_substitutions/A0A140D2T1_ZIKV_Sourisseau_2019.csv",
+    "held_fold": 0,
+    "n_train": 240,
+    "n_held": 120,
+    "seed": 0,
+    "selection": "字典序第一个 assay（杜绝挑选），与 B-1/B-2b/150M 容量轮同口径"
+  },
+
+  "decision_tree": {
+    "case_A_negative_stable": "两代 M1 delta 均 ≤ 0 或 CI 跨 0，且门控拒 → 阴性跨代稳定（仍非能力证据）",
+    "case_B_positive_in_one_gen": "任一代出现稳健正增益（CI>0 且门控过）→ 阴性不稳定，须重新审视该代",
+    "case_C_integrity_fail": "字节锁失败 / 锚点不达标 / 超时 → 停跑留痕，不拼凑"
+  },
+
+  "no_significance_claim": {
+    "descriptive_only": true,
+    "non_iid": true,
+    "no_p_value": true,
+    "note": "gen2 单点无 CI；gen1 25 配对 CI 描述性；跨代 2 点不构成显著性断言"
+  },
+
+  "three_values_conservation": {
+    "verdict": "GAP_INCONCLUSIVE",
+    "l3_claimed": false,
+    "absolute_claimed": false,
+    "six_fields": {"verdict_unchanged": true, "consumed": false, "is_gate_verdict": false, "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true},
+    "no_verdict_entry": true,
+    "no_self_declare_L5": true
+  },
+
+  "frozen_inputs_sha256": {
+    "sources.json": "b68269b8180b146d8188438ec79563a3d0f4e5056f05d91d4e327a37a356c457",
+    "B1/reproduce_m1.py": "e2fffb4380d797babe6b88dc6adb31d7d70ad2ac0128e2bea37cdb07b0400401",
+    "B1/result.json": "fa3d7df8662b936eb5dc8a672c8e4b9c6a0ee16d4ea63494422d53d6dd0c221f",
+    "cap150m/reproduce_pair_150m.py": "00f24393deca30a84be141e422680f05e9ead4fcd7948f4628d4fe56c9c71e65",
+    "cap150m/result_150m.json": "2a0104b013bc61830056565e0001b86d8d69917974837b79d2b019a57b28b7cf",
+    "paired_release_gate.py": "f648ffef18087767e7eba12ea29bbcbed1f63224717d417d7458db1170a92289",
+    "C1_plan.md": "7aeff62ba6d9ead71dbac29e1d286697d0ff202414601f72cc90f3e42a3e91c9"
+  },
+
+  "asset_byte_lock": "5/5 match (esm2_150m model.safetensors + config + vocab + special_tokens_map + tokenizer_config)",
+
+  "wall_cap_sec": 1500,
+  "wall_cap_note": "150M 容量轮实测 1033.7s；cap 1500s 留余量，超时停跑留痕"
+}

@@ -1,0 +1,87 @@
+{
+  "prereg_id": "prereg_r3_2_b1_method_m1_20261222",
+  "locked_utc": "2026-12-22T05:22:00Z",
+  "user_ruling": "2026-12-22 13:20 GMT+8『就按 M1』；承 13:18『按推荐来，先做 B-1』与候选清单 R3_2_B1_METHOD_CANDIDATES_20261222.md §2 首推 M1",
+  "pre_analysis_lock": true,
+  "subject": "R3-2 阶段 B-1：真·研究方法自改 M1 —— 表征聚合方法 mean-pool → 注意力加权 pool（同底座 / 同数据 / 同预算单变量）",
+  "rationale": "R3-2 核心命题是分离『产物变好』与『研究能力变强』。前两轮已排除两类混淆：alpha 调参（35M 轮 delta −0.008451，门控拒）、换底座（150M 轮 delta +0.097563，属容量增益）。本轮按 §3.1 判据做第三类——同底座同数据同预算下，对『从残基表征到序列表征的聚合方法』做结构性改变，检验方法演进能否带来 held-out 增益。",
+  "unique_variable": {
+    "name": "aggregation_method",
+    "baseline_B": "per-residue mean pooling over non-special tokens（原基线 embed_sequences 的 mask 均值）",
+    "evolved_A": "attention-weighted pooling：对每个残基 hidden state h_i 赋权重 w_i = softmax(||h_i||_2 / T)，序列表征 = Σ_i w_i·h_i；T 为温度，prereg 锁 T=1.0",
+    "attention_weight_source": "纯 embedding 自身导出的 L2 范数（零外部标签信息、零新增可学习参数、零训练）——满足『方法演进』而非『容量/超参』",
+    "hard_constraint": "A/B 共用同一份 ESM-2-35M 前向 embedding（残基级 hidden state 只计算一次，两条聚合路径共享），唯一差异是聚合算子"
+  },
+  "frozen_inputs_sha256": {
+    "sources.json": "af7165f7e0bbbe503dabfac99d89d81b62ee261cd501d4aa27d1d99debed1521",
+    "reproduce_pair_baseline.py": "e31389b262a5627ceca688c34a27d520c6dba7debc8e5a434bb425711320626f",
+    "baseline_result.json": "7ce611af525a97fb34c1dcbc0c1d5f30a4083f70b48ebe6259e5d84839bc81dc"
+  },
+  "frozen_conditions": {
+    "model": "esm2_t12_35M_UR50D（与我前两轮同底座，锁 e35647818e0e…；不碰 150M）",
+    "embedding": "ESM-2 final hidden state, per-residue（保留残基级供两种聚合共享）",
+    "assay": "cv_folds_singles_substitutions/A0A140D2T1_ZIKV_Sourisseau_2019.csv（与基线同）",
+    "split": "fold_contiguous_5, held_fold=0, train=240, held=120（与基线同）",
+    "ridge_alpha": 1.0,
+    "seed": 0,
+    "cap_pct": 25.0,
+    "asset_byte_lock": "7/7 与 sources.json 全等（经软链共享真实资产，软链目标 = research_rsicompass_20261222/real_run_probe/assets）"
+  },
+  "non_capacity_assertion": {
+    "new_learnable_parameters": 0,
+    "external_label_info_in_aggregation": false,
+    "esm_weights_updated": false,
+    "base_model_changed": false,
+    "only_change": "聚合算子（mask 均值 → 范数 softmax 加权和）",
+    "argument": "注意力权重由 embedding 自身 L2 范数经固定 softmax(T=1.0) 导出，既非新增可学习参数、亦非超参搜索（T 固定），改的是『如何聚合残基表征』这一方法本身，符合 §3.1『方法演进』"
+  },
+  "gate_feed": {
+    "target": "svagent/paired_release_gate.py::audit",
+    "gained": "held-out Spearman 上 A 优于 B 的配对数（单 assay 单 fold，取 0 或 1）",
+    "lost": "A 劣于 B 的配对数",
+    "newly_broken": "A 引入 NaN/异常数",
+    "error_increase_pct": "A 相对 B 的 (1−Spearman) 相对增幅百分比",
+    "decision": "rejected（无论门控 ok 与否都标 rejected，不自封放行）",
+    "prereg_locked": true,
+    "threshold_posthoc_adjustable": false,
+    "equal_budget_paired": true,
+    "claims_controller_improved": false
+  },
+  "thresholds": {
+    "note": "沿用阶段 A 源/迁移语义 X/Y/cap，本实验只用 cap=25% 作门控误差上限；实测前不宣称有效",
+    "X_gain_pp": 10.0,
+    "Y_source_regression_pp": 10.0,
+    "cap_pct": 25.0
+  },
+  "decision_tree": {
+    "case_A_positive": "A−B>0 且门控 ok=True → 记为『一条方法自改的正向信号（非能力证据）』，仍不进 verdict、不翻三值、不自封 L3/L5",
+    "case_B_null_or_negative": "A−B≤0 或门控 ok=False → 诚实阴性结果『改了聚合方法但未见 held-out 增益』，不放水、不调阈值、不重跑挑好的",
+    "case_C_integrity_fail": "字节锁失配 / 非容量断言失败 / A/B embedding 非共享 → 停跑、判 INTEGRITY_FAIL，如实记录",
+    "no_direction_prespecified": true,
+    "final_authority": "用户"
+  },
+  "acceptance": {
+    "primary": "真实端到端跑通：字节锁 7/7 → 单次 ESM forward 产残基级 embedding → 两种聚合共享 → 真实 held-out Spearman → 真实数字喂门控 → 门控给 ok/gaps",
+    "single_variable_verified": "verify 脚本须断言：唯一差异是聚合算子；底座/assay/fold/alpha/seed/样本数全部与基线一致；注意力权重零新增参数",
+    "baseline_reproduction": "B 轨须复现 mean-pool 基线 Spearman ≈ 0.191131（容差 ±0.0005）；若偏移超容差判 INTEGRITY_FAIL"
+  },
+  "boundaries": {
+    "evidence_scope": "local_minimal_reproduction_not_capability_evidence",
+    "not_claimed": [
+      "不宣称本仓 Agent 研究能力增长",
+      "不把单次单 assay 点估计当显著性结论",
+      "不进 verdict、不翻 GAP_INCONCLUSIVE/false/false、不 consumed、不自封等级",
+      "不采信任何 RSI-Compass 论文/文章能力数字"
+    ],
+    "frozen": "冻结五件套零漂移，六字段固定",
+    "final_authority": "用户"
+  },
+  "six_fields": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  }
+}

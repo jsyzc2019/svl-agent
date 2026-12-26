@@ -1,0 +1,94 @@
+{
+  "schema": "r3_2_b2_m2_pca_prereg_v1",
+  "experiment": "R3-2 阶段 B-2 · M2 PCA 白化（单点 / CPU / ESM-2-35M / 同底座同数据同预算单变量）",
+  "locked_at_utc": "2026-12-22T12:43:20Z",
+  "authorization": "用户 2026-12-22 20:42『M2 走单点 ~315s，直接跑』，承 20:11『备 M2 方法』；终裁权仍在用户",
+  "nature": "local_minimal_reproduction_not_capability_evidence",
+
+  "unique_variable": {
+    "dimension": "feature_space：mean-pool 原始 480 维(B) vs mean-pool + PCA 白化降维(A)",
+    "B": "per-residue mean pool → 原始 480 维 → Ridge(alpha=1.0)",
+    "A": "per-residue mean pool → PCA 白化(train fit, 保留 90% 方差, k<480) → Ridge(alpha=1.0)",
+    "shared": "A/B 共用同一份 ESM-2-35M 残基级 hidden state（ESM forward 只算一次）；同 assay/fold/240-120/alpha/seed",
+    "not_variable": ["底座模型", "ESM 权重", "聚合算子(均 mean-pool)", "Ridge alpha", "数据切分", "seed", "墙钟预算"]
+  },
+
+  "pca_spec": {
+    "implementation": "sklearn.decomposition.PCA(n_components=0.90, svd_solver='full')",
+    "fit_on": "train embedding only（held 不参与 fit，避免标签/分布泄漏）",
+    "transform": "train 与 held 共用同一 PCA 投影矩阵",
+    "variance_ratio": 0.90,
+    "whiten": false,
+    "note": "保留 90% 方差即自然去尾部低方差主成分；k 由 train 数据决定、实测前未知；不调阈值",
+    "non_capacity": "无新增模型可学习参数；投影矩阵 train 闭式拟合、维度下降(480→k<480)；ESM 权重冻结"
+  },
+
+  "frozen_inputs_sha256": {
+    "sources.json": "af7165f7e0bbbe503dabfac99d89d81b62ee261cd501d4aa27d1d99debed1521",
+    "baseline_result.json": "7ce611af525a97fb34c1dcbc0c1d5f30a4083f70b48ebe6259e5d84839bc81dc",
+    "B1/reproduce_m1.py": "e2fffb4380d797babe6b88dc6adb31d7d70ad2ac0128e2bea37cdb07b0400401",
+    "B1/result.json": "fa3d7df8662b936eb5dc8a672c8e4b9c6a0ee16d4ea63494422d53d6dd0c221f",
+    "M2_candidate.md": "01169a962d2dbe80f2e5faee479b040972c94647066ac7dcf9a281a4137534c1",
+    "paired_release_gate.py": "f648ffef18087767e7eba12ea29bbcbed1f63224717d417d7458db1170a92289"
+  },
+
+  "fixed_conditions": {
+    "model": "esm2_t12_35M_UR50D (pinned revision, real weights)",
+    "assay_selection": "cv_folds.zip 字典序第一个 CSV（ZIKV，杜绝挑选）",
+    "held_fold": 0,
+    "n_train": 240,
+    "n_held": 120,
+    "ridge_alpha": 1.0,
+    "seed": 0,
+    "wall_cap_sec": 900,
+    "embedding": "final hidden state per-residue mean pool (exclude special by attention mask)"
+  },
+
+  "baseline_anchor": {
+    "source": "baseline_result.json spearman.B_baseline_alpha1",
+    "ref": 0.191131,
+    "tolerance": 0.0005,
+    "on_fail": "integrity_fail：不喂门控、不判结论、停跑留痕，不拼凑"
+  },
+
+  "primary_metric": {
+    "name": "held_out_spearman_delta",
+    "definition": "delta = A(PCA白化) - B(原始mean-pool), 两臂 Ridge(alpha=1.0)",
+    "note": "A/B 共用 ESM forward；delta 是特征空间改动的单变量效应"
+  },
+
+  "decision_tree": {
+    "case_A_positive_signal": "delta>0 且门控 ok → 记为『一条方法自改的正向信号（非能力证据）』，层 C 前置成立可谈跨代",
+    "case_B_honest_negative": "delta<=0 或门控未过 → 记为『M2 亦阴性』，与 M1 叠加坐实能力增量证据空白",
+    "case_C_integrity_fail": "基线未复现/超时 → integrity_fail 停跑留痕，不拼凑",
+    "invariant": "无论哪支：不翻三值、不进 verdict、不自封 L3/L5、六字段固定"
+  },
+
+  "gate": {
+    "engine": "paired_release_gate.audit",
+    "params": {"decision": "rejected", "cap_pct": 25.0, "equal_budget_paired": true,
+               "claims_controller_improved": false, "prereg_locked": true, "threshold_posthoc_adjustable": false},
+    "meaning": "ok 仅表示 paired 数字满足 G1-G6 形式条件，不进 verdict、不翻三值"
+  },
+
+  "evidence_boundaries": {
+    "evidence_scope": "local_minimal_reproduction_not_capability_evidence",
+    "single_point_no_ci": true,
+    "no_significance_claim": true,
+    "A_not_comparable_to_M1": "M2 的 A 臂是 PCA 白化结果，与 M1 的 A_attention_pool 无可比性（不同方法/特征空间），不得混用",
+    "self_consistency_not_effectiveness": true
+  },
+
+  "six_fields": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+
+  "three_values": {"verdict": "GAP_INCONCLUSIVE", "l3_claimed": false, "absolute_claimed": false},
+
+  "avoid_p_hacking": "唯一变量/PCA口径/阈值/样本/裁决树分析前锁定；保留方差 0.90 事前定、不调；基线锚点守卫；不事后挑样本、不重跑挑好的；变动作新候选另立 prereg，不回改本文件"
+}
