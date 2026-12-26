@@ -201,7 +201,9 @@ def test_audit_all_counts():
     # §4S807 新增 1 个审计目录（E1 同步链旁车缺口补测）→ total 153→154，其余不变（RDB-18）
     # §4S808 新增 1 个审计目录（判读口径错配修复后新增 Tier-1 审计目录同步）→ total 154→155，其余不变（RDB-19）
     # §4S809 新增 1 个审计目录（心跳实质动作与推送账期闭环后新增 Tier-1 审计目录同步）→ total 155→156，其余不变（RDB-20）
-    assert a["total"] == 156
+    # §4S810 新增 1 个审计目录（广泛借鉴与自进化治理闭环落地后新增 Tier-1 审计目录同步）→ total 156→157，其余不变（RDB-21）
+    # §4S811 新增 1 个审计目录（治理闭环回放finalize落地后新增Tier-1审计目录同步）→ total 157→158，其余不变（RDB-22）
+    assert a["total"] == 158
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

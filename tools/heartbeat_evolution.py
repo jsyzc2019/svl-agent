@@ -200,7 +200,8 @@ def _prereg_payload(now_iso: str, night_key: str, action_kind: str) -> bytes:
     }, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
-def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False) -> dict:
+def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False,
+                governance_path: str | None = None) -> dict:
     """真实 Safari 动作：allowlist 内只读 GET + 一手 SHA + 逐字锚点回验。"""
     prereg_raw = _prereg_payload(now_iso, night_key, SAFARI)
     prereg_sha = _sha(prereg_raw)
@@ -248,6 +249,12 @@ def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False) -> dict:
         return {"status": "FAILED", "error": "ATOM_PARSE_FAILED",
                 "url": SAFARI_URL, "source_sha256": raw_sha,
                 "prereg_sha256": prereg_sha, **_boundary()}
+    # §4S810 接线：跨夜去重候选库（纯计算，不联网、不改 borrow_stage 语义）
+    from tools import evolution_governance as G
+    gov_rows = G.read_ledger(governance_path or os.path.join(ROOT, G.LEDGER_REL))
+    sig = G.dedup_safari(gov_rows, arxiv_id=picked["id"], title=picked["title"],
+                         url=SAFARI_URL, source_sha256=raw_sha,
+                         repo_dirs=os.listdir(ROOT), now=now_iso)
     return {
         "status": "SUCCESS",
         "url": SAFARI_URL,
@@ -264,6 +271,8 @@ def safari_once(now_iso: str, night_key: str, *, dry_run: bool = False) -> dict:
             "evidence_class": "一手 Atom 原始字节 + 逐字锚点（A 级取料，非能力证据）",
             "note": "只作外部新刺激留痕；是否立项/机制代码化由主会话按 §9c 裁定，不自动写回判据/KB",
         },
+        "candidate_governance": sig,
+        "governance_events": [sig],
         **_boundary(),
     }
 
@@ -347,7 +356,8 @@ def _g2_counterexample_replay() -> dict:
             "passed": sum(1 for v in shots.values() if v)}
 
 
-def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = False) -> dict:
+def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = False,
+                           governance_path: str | None = None) -> dict:
     """真实判据优化改进动作：全仓体检 + 反例回放 + 加严型提案（不自动改生产判据）。"""
     prereg_sha = _sha(_prereg_payload(now_iso, night_key, CRITERION_IMPROVE))
     if dry_run:
@@ -397,6 +407,46 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "severity": "NONE",
             "detail": "全仓契约体检零 ERROR / 零 NO_CLEAN_FIELD，G2 反例与心跳自咬全绿；不借机放宽任何判据",
         })
+    # §4S810 接线：SIM 四要素提案生命周期 + 逐指标非退化配对守卫 + 元层慢循环
+    from tools import evolution_governance as G
+    gov_path = governance_path or os.path.join(ROOT, G.LEDGER_REL)
+    rows = G.read_ledger(gov_path)
+    judge = G.judge_reliability_gate(replay["shots"])
+    bite_ok = all(self_bite.values())
+    cur = {"counterexample_passed": int(replay["all_passed"]),
+           "self_bite_passed": int(bite_ok),
+           "error_modules": len(scan["error_modules"])}
+    snaps = [r for r in rows if r.get("event") == "PAIRWISE_SNAPSHOT"]
+    prev = snaps[-1].get("metrics") if snaps else None
+    pairwise = G.pairwise_regression(prev, cur, counterexample_shots=replay["shots"],
+                                     self_bite=self_bite, ts=now_iso)
+    events = [pairwise, {"event": "PAIRWISE_SNAPSHOT", "ts": now_iso,
+                         "night_key": night_key, "metrics": cur,
+                         "status": pairwise["status"], **G._boundary()}]
+    ctx = {"night_key": night_key, "benchmark": "heartbeat_criterion_scan",
+           "dataset": "svagent_selfcheck_contracts", "round": len(snaps)}
+    predictions = {
+        "TIGHTEN_G2_COUNTEREXAMPLE": ["下一夜 check_g2 五发反例回放全绿"],
+        "TIGHTEN_HEARTBEAT_GUARD": ["下一夜 allowlist 与配额自咬全绿"],
+        "CRITERION_CONTRACT_DEFECT": ["ERROR 模块在下一夜体检不增加", "按判据自咬定位不放宽"],
+        "NO_CONTRACT_CANDIDATES": ["下一夜 NO_CLEAN_FIELD 模块数不增加",
+                                   "维持 CLEAN_GREEN 零虚增（防 G2_CONFLATE）"],
+    }
+    for p in proposals:
+        if p["kind"] == "COUNTEREXAMPLE_REPLAY_HEALTHY":
+            continue
+        events.append(G.propose(
+            rows + events, kind=p["kind"], source="heartbeat_evolution",
+            rationale=p["detail"],
+            predicted_outcomes=p.get("failed_shots") or predictions.get(
+                p["kind"], ["下一夜冻结反例回放全绿"]),
+            eval_context=ctx, severity=p["severity"],
+            payload={"count": p.get("count"), "modules": p.get("modules", [])[:5]},
+            now=now_iso,
+        ))
+    events.extend(G.retire_stale(rows + events, judge_reliability=judge, now=now_iso))
+    events.append(G.meta_cycle(rows + events, fast_cycle_count=len(snaps) + 1,
+                               night_key=night_key, now=now_iso))
     return {
         "status": "SUCCESS",
         "prereg_sha256": prereg_sha,
@@ -405,6 +455,9 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "self_bite": self_bite,
         "improvement_proposals": proposals,
         "improvement_kind": "CRITERION_AUDIT_AND_COUNTEREXAMPLE_REPLAY",
+        "governance": {"judge_reliability": judge, "pairwise": pairwise,
+                       "active_cap": G.ACTIVE_CAP},
+        "governance_events": events,
         "auto_modified_production_criteria": False,
         **_boundary(),
     }
@@ -435,10 +488,17 @@ def run_beat_evolution(now=None, *, dry_run: bool = False, force: bool = False,
         return {**base, "status": "QUOTA_FULL", "action_kind": None,
                 "quota_consumed": False, "slot": slot, "selection": sel, "evidence": None}
     kind = action_override or sel["action_kind"]
+    from tools import evolution_governance as G
+    gov_path = os.path.join(
+        os.path.dirname(ledger_path or os.path.join(ROOT, LEDGER_REL)),
+        "evolution_governance_log.jsonl",
+    )
     if kind == SAFARI:
-        ev = safari_once(slot["utc_iso"], slot["night_key"], dry_run=dry_run)
+        ev = safari_once(slot["utc_iso"], slot["night_key"], dry_run=dry_run,
+                         governance_path=gov_path)
     elif kind == CRITERION_IMPROVE:
-        ev = criterion_improve_once(slot["utc_iso"], slot["night_key"], dry_run=dry_run)
+        ev = criterion_improve_once(slot["utc_iso"], slot["night_key"], dry_run=dry_run,
+                                    governance_path=gov_path)
     else:  # pragma: no cover - ACTION_KIND 受控枚举保护
         raise ValueError("unknown action_kind: " + str(kind))
     ok = ev.get("status") == "SUCCESS" or (dry_run and ev.get("status") == "DRY_RUN")
@@ -447,6 +507,7 @@ def run_beat_evolution(now=None, *, dry_run: bool = False, force: bool = False,
                                   and not dry_run and ev.get("status") == "SUCCESS"),
            "slot": slot, "selection": sel, "evidence": ev}
     if not dry_run and ev.get("status") in ("SUCCESS", "FAILED"):
+        G.append_events(ev.get("governance_events", []), gov_path)
         _append_record(rec, ledger_path)
     return rec
 

@@ -4071,3 +4071,45 @@ BIA 去重：全仓 454 探针 + Grep 14 类正则（前缀树/prefix_tree/tree_
 推送账期闭环：新增 `tools/push_due.py` 只读三态守卫（`PUSH_NOT_DUE / PUSH_DUE / PUSH_OVERDUE`）+ `tools/status.py --push-due` 只读旁路（不调用 do_quick、不改 GREEN/RED）；改前现场报 `PUSH_OVERDUE` 38 批。按 PUSH_POLICY §1/§2/§9i 与 AGENT_CONVENTIONS §9i 自主执行 B46 补推（双闸门、禁 force、token 仅内存、推后独立回源，结果见 PUSH_POLICY B46 补记）。
 
 守卫测试 `tests/test_heartbeat_evolution_push_20261226.py` 13/13。冻结五件套与判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false`、六字段零漂移；不编译门禁、不注册 `_LAZY`、不自封 L3/L5。终裁权在用户。
+
+> **§4S809 B46 推送结果补记（append-only，不回改历史行）**：commit `b7cb1a8847dd`（parent `575bec14818a`，10 笔增量提交父链连续至 `04ee2b0739b5`，禁 force、无 CAS 422 重试），1078 内容文件 + manifest 共 1079 文件；双闸门 `LIVE_SELFCHECK_GREEN`（§4S661b 计时外预热）+ `SYNC_PLAN_SAFE`（dry-run push=1079/ledgers=0/would_lose=0/remote_missing=0），token SHA12 `b37508a257f5` 仅内存。推后独立回源 `BLOB_MATCH 6148/6148 MISMATCH 0`、冻结四文件远端 git blob sha 与本地全等、冻结五件套零漂移、三值六字段守恒、QUICK GREEN；`tools/push_due.py` 报 `PUSH_NOT_DUE`（B46 / §4S809 / 待推 0 批），B45 后 38 批积压清零。凭证边界受阻如实记录：`.github/workflows/circadian_beat.yml`（本地 `50528179d008` / 远端 `0285c9c93776`）因当前写 PAT scope=`repo,write:packages` 缺 `workflow`，GitHub create_tree 对 workflow 路径返回 404（对照实验证实），按 PUSH_POLICY §3.3 不放宽凭证边界、未推该 1 文件；心跳实质动作本地已落盘并通过 13/13 守卫，远端接入待用户裁定授予 workflow scope 或 CI 侧应用后补推。终裁权在用户。
+
+> **§4S809 workflow 凭证边界受阻解除补记（append-only，不回改历史行）**：用户单次授权补发全功能 token（SHA12 `205e48fe414e`，scope 含 `workflow`），明确日常仍用受限 token `b37508a257f5`。按双闸门 `LIVE_SELFCHECK_GREEN`（violations 空元组，§4S661b 计时外预热）+ `SYNC_PLAN_SAFE`（精确 1 文件、台账 0 入推）补推 `.github/workflows/circadian_beat.yml`（本地 `50528179d008` / 远端旧 `0285c9c93776`），commit `fd6168409ddf`（parent `b7cb1a8847dd`，禁 force、无 CAS 422 重试；§7 稳健通道 requests stream + identity 绕开大 tree urllib `IncompleteRead`）。推后独立回源 `VERIFY_WF_MATCH True`、远端冻结四文件 git blob sha 与本地全等、冻结五件套零漂移、三值六字段守恒、`QUICK GREEN`。心跳实质动作已真实接入远端工作流；全功能 token 仅本次内存使用未打印未入仓，日常推送继续用受限 token，不即时重推本补记行与 manifest 重建。终裁权在用户。
+
+<!-- §4S810 -->
+## §4S810 广泛借鉴下的自进化闭环深度挖掘与落地
+
+用户授权原文：「请在广泛借鉴基础上，再深度挖挖本仓自进化能力提升途径和实现。」（2026-12-26 13:39 GMT+8）。
+
+一手审计：`audit_self_evolution_deepening_20261226/`（prereg 前锁 `3753a03b`，anchors 60/60 逐字节唯一命中 `87b8ae30`，零 miss / 零豁免，`verify-audit all_ok=true`）；报告 `SELF_EVOLUTION_DEEPENING_20261226.md`；守卫测试 `tests/test_evolution_governance_20261226.py` 10/10 + 既有心跳守卫 13/13。
+
+广泛借鉴（一手 arXiv Atom，allowlist 内只读 GET，20254 B / SHA `689c4fcc2185`，6/6 逐字锚点通过）：Ratchet 2605.22148（一手定理：裁判把失败误判为通过速率 ≥ (1-τ)/2 时任意样本量都不淘汰；LLM 自写技能 +0.0pp vs 人工 +16.2pp，瓶颈在生命周期管理）、MetaSkill-Evolve 2607.05297（双时间尺度快/慢循环）、RecurSciBench 2611.32508（held-out 逐任务配对差与退步归因）、RSIBench 2612.41450（递归 harness 修订不总泛化）、Darwin Gödel Machine 2505.22954（档案保留谱系与踏脚石）、AI4AI-Bench 2608.20318（区分执行层与算法层改进）。
+
+本仓根因（一手现场 `first_hand_evidence.json`）：器官齐备、闭环未通——212 条提案全 proposed 且停在 2026-11-30；`improvement_memory` / `evolution_closure` 在运行态零 import 调用（仅 knowledge_cycle 关键词表提及）；心跳无逐指标非退化配对守卫；Safari 无跨夜去重候选库；无元层慢循环。
+
+实现：新增 `tools/evolution_governance.py`（纯函数 + 单一 append-only 写盘入口），最小侵入接线 `tools/heartbeat_evolution.py`（窗口/配额/allowlist/枚举零改动）：Ratchet 裁判可靠性闸门 + SIM 四要素提案生命周期（复用 `svagent.improvement_memory.ImprovementRecord`，幂等 ID、活跃上限 12 保守拒新、超龄 7 天结果驱动淘汰、因果门禁、回归禁止 ACCEPTED）+ 逐指标非退化配对守卫 + Safari 去重候选库 + 双时间尺度元层慢循环。台账 `life_kernel/data/evolution_governance_log.jsonl` 被 LEDGER_RE 排除，不进 manifest/推送；不 import kernel、不联网于内核层、不编译门禁、不进 verdict、不自动改生产判据与配额。
+
+真实演练（MANUAL 不占配额）：两夜 CRITERION_IMPROVE 均 RELIABLE/NO_REGRESSION，第 2 夜触发 META_PROPOSAL；两次 SAFARI 同 id 由 SAFARI_SIGNAL 转 SAFARI_DUPLICATE。判据自咬：演练暴露 PAIRWISE_CHECK 缺 ts 被幂等去重吞掉 → 改工具增 ts 并在接线处传入，修复前 1 条无 ts 历史行按 append-only 不回改，夜 3 演练证实修复；单测暴露未观测命中率记 0.0 与二次观测未拦截，均改实现不放宽。
+
+冻结五件套、判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；不推送（按『先攒批再推』）。后续提升途径见报告 §6，涉及历史提案回放治理、执行器接线、E1 阈值对接与元层提案编译，均待用户逐项裁定。终裁权在用户。
+
+<!-- §4S811 -->
+## §4S811 历史提案只读回放治理 + 治理闭环推进到 finalize
+
+用户授权原文：「① 和 ② 一起做，把治理闭环推到 finalize」（2026-12-26 15:16 GMT+8）。
+
+一手审计：`audit_governance_replay_finalize_20261226/`（prereg 前锁，anchors 60/60 逐字节唯一命中 `4514c3ad`，零 miss / 零豁免，`verify-audit all_ok=true`、60 条全为 current_source_ids）；报告 `GOVERNANCE_REPLAY_FINALIZE_20261226.md`；守卫测试 `tests/test_governance_replay_finalize_20261226.py` 21/21。
+
+判据前提（一手现场 `first_hand_evidence.json`）：`CAPABILITY_STATE_SNAPSHOT_20261215.json` F6 明确记载「212 条全 status=proposed 是刻意治理设计，不是可被代码修复的 bug」，提案自身 note 亦写明「采纳需裁定，不自动写回 KB（判定权归用户）」；既有分析前锁 `research_kb_writeback_readiness_20261215/prereg.json` 的 S2 锁定提案台账 `sha256_16=96a778a2e5690698`（字节不可回改）。故①的正确形态不是「把 212 条自动判 ACCEPTED」，而是**只读回放 + 治理台账 append-only 归档事实**。
+
+① 实现（`tools/evolution_governance.py`，417 → 约 745 行，新增全在第 394 行之后、锚点区零重叠）：新增 `historical_lock_status()`（现场读取既有 prereg 的 sha256_16 声明并与当前文件实比，不硬编码期望值，读不到锁源如实报 unavailable，不把「没查到」说成「没有漂移」）、`replay_historical_proposals()`（三源比对只读回放）、`adjudicate_historical_replay()`（回放 → append-only 归档裁定，state 恒 ARCHIVED_FACT）、`governance_closeout()`（回放→归档→落台账→不变量核对）、`governance_sync_closeout()`（精确同步成功后的 SYNC_CLOSEOUT 事实事件，内容寻址判重）、`governance_invariants()`（11 项事实性不变量）；CLI 增 `--replay` / `--closeout`。实测三源：提案 212 行 `96a778a2e5690698`、消费 212 行 `1e1608ca0a1a4e64`、KB 507 项 `0938b3df748db940`；回放分类 REALIZED_IN_KB=212 / DRIFTED_MECHANISM=0 / NO_KB_ENTITY=0 / NO_CONSUMPTION_TRACE=0，id_set_equality=True。事实解读：212/212 机制**已逐字落地为 KB 实体**且消费痕迹全部 addressable=true——机制层面早已实现，缺的只是治理裁定这一环。
+
+② 实现（`tools/evolution_cycle.py`，1424 → 约 1485 行，既有 6 个审计目录活锚点行逐字未动）：新增 `governance_closeout_step()`；`finalize` 接线为**双段式**——四项既有前置守卫（frozen_five / quick / verdict_boundary / historical_sidecar_posture）之后加**只读治理前置硬守卫**（`dry_run=True`，非绿即 `CycleGuardError`），`accept` 总验收通过后再落**写盘治理收口**（非绿即 `CycleGuardError`），并在 `result["governance"]` 留可审计回执；`sync` 在 `receipt["e1"]=e1_check` 之后接治理收口（治理收口必须在 E1 验收之后）。AST 硬守卫：两模块 `urllib/requests/socket/http.client/ftplib/getenv/environ` 均 0 命中，治理模块 `subprocess.run`=0、执行器仍恰好 1 处（未新增），`Popen`/`os.system`=0；未新增任何 `run_local` 调用，既有断言 `calls == ["build_readme_stats.py", "tools/release_manifest.py"]` 保持成立。
+
+真实演练：`finalize(run_pytest=False)` → `FINALIZE_ALL_OK`，步骤 build_readme_stats(rc=0) / manifest_build(rc=0) / accept(all_ok=true) / governance_closeout(all_ok=true, events_appended=0)，governance=GOVERNANCE_CLOSEOUT_PASS、events_archived=212、historical_proposals_bytes_unchanged=true、11 项不变量全绿。治理台账 `life_kernel/data/evolution_governance_log.jsonl` 228 行（HISTORICAL_REPLAY 212 + 既有 15 + SYNC_CLOSEOUT 1），逐行六字段守恒、违例 0 行、HISTORICAL_REPLAY 的 state 集合仅 ARCHIVED_FACT、全台账 auto_accepted=True 行数 0；该台账被 LEDGER_RE 排除，不进 manifest / 推送。
+
+判据自咬两处修复（改实现、不放宽判据）：(1) 幂等缺陷——首版归档事件 `ts` 用墙钟，而 `append_events` 去重键含 ts，导致同一事实每次运行重复落账（实测台账 15→227→439 行膨胀）；改为 `ts` 取历史提案自身事实时间戳 `proposed_at`（确定性）、墙钟另存 `archived_at`，`SYNC_CLOSEOUT` 改内容寻址判重；修复后首跑 +212、二跑 appended=0、台账稳定 228 行。(2) 守卫测试污染真实运行态台账——首版 test_16 硬写默认台账，真实台账被多推 1 条 section="§4S811-TEST" 的 SYNC_CLOSEOUT（228→229）；为 `governance_sync_closeout` / `governance_closeout` / `governance_closeout_step` 增 `ledger_path` 参数使测试写临时台账隔离，并新增守卫 `test_21` 断言真实台账行数不被测试推高、不落仓内残留文件；治理台账为运行态 append-only（未被任何 prereg 字节锁、不在 manifest），按既有先例用备份恢复基线至 228 行，唯一 SYNC_CLOSEOUT 为正式 §4S811。
+
+台账增长配套（机械单调同步，未放宽任何断言）：`audit_all_exact` 157→158（RDB-22 / E1 rebaseline23）、`tier1_managed_dirs` 11→12、tier2 保持 146、`attested_count` 514→515、`CURRENT_PLAN` 指针由 §4S810 计划轮换到 §4S811 计划（断点续跑态指向本轮，dry-run 实跑 `DRY_RUN_RESUME_VERIFIED`）。
+
+冻结五件套零漂移（kernel b030e858 / constitution fe56291b / authoritative_state 5f7a2584 / result 0f3ccb13 / handoff 前 2400 行 b7a34ffd），判定三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；不编译门禁、不注册 `_LAZY`、不自封 L3/L5、不推送（待推 2 批、上限 3，`PUSH_NOT_DUE`，攒批不推；日常用受限 token）。212 条采纳/淘汰**未裁定**，归档仅记已实现事实，终裁权在用户。

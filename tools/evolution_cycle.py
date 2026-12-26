@@ -539,6 +539,50 @@ def verify_backup_content(e1_dir: Path, old_sha8: str) -> dict:
     return {"checked": [res_bak.name, lab_bak.name], "bad": bad, "ok": not bad}
 
 
+def governance_closeout_step(*, sync_receipt: dict | None = None,
+                              dry_run: bool = False,
+                              ledger_path: str | None = None) -> dict:
+    """治理闭环收口步骤（§4S811）：只读回放历史提案 → 归档裁定 → 事实性不变量硬守卫。
+
+    边界：
+      - 不联网、不 spawn 外部进程、不读凭证、不推送；
+      - 只写 append-only 治理台账 life_kernel/data/evolution_governance_log.jsonl
+        （被 LEDGER_RE 排除，不进 manifest / 推送）；
+      - 历史提案台账字节逐字不变（既有 prereg 锁定 96a778a2e5690698）；
+      - 不判 ACCEPTED、不淘汰、不自封等级、不进 verdict、不 consumed；
+      - dry_run 全程只读。
+      - ledger_path 仅供守卫测试隔离（§4S811 判据自咬修复）：默认写运行态台账，
+        传入临时路径时只写该路径，避免测试污染真实台账。
+    """
+    from tools import evolution_governance as G
+    if dry_run:
+        replay = G.replay_historical_proposals()
+        inv = G.governance_invariants(replay=replay)
+        return {"dry_run": True, "result": "DRY_RUN_NO_WRITE",
+                "replay_counts": replay["classification_counts"],
+                "invariants": inv, "all_ok": bool(inv["all_ok"]),
+                "boundary": {"no_push": True, "no_gate_compilation": True,
+                             "no_verdict_flip": True, "kernel_no_network": True}}
+    closeout = G.governance_closeout(ledger_path=ledger_path)
+    out = {"dry_run": False, "result": "GOVERNANCE_CLOSEOUT_PASS" if closeout["all_ok"]
+           else "GOVERNANCE_CLOSEOUT_FAIL",
+           "replay_counts": closeout["replay"]["classification_counts"],
+           "proposal_count": closeout["replay"]["proposal_count"],
+           "events_archived": closeout["events_archived"],
+           "events_appended": closeout["events_appended"],
+           "ledger_rows": closeout["ledger_rows"],
+           "historical_proposals_bytes_unchanged": closeout["historical_proposals_bytes_unchanged"],
+           "historical_lock": closeout["replay"]["historical_lock"],
+           "invariants": closeout["invariants"],
+           "all_ok": closeout["all_ok"],
+           "boundary": {"no_push": True, "no_gate_compilation": True,
+                        "no_verdict_flip": True, "kernel_no_network": True}}
+    if sync_receipt is not None:
+        out["sync_closeout"] = G.governance_sync_closeout(receipt=sync_receipt,
+                                                            ledger_path=ledger_path)
+    return out
+
+
 def sync(plan_path: Path, *, dry_run: bool = False) -> dict:
     """守卫下精确同步。dry_run 全程只读；非 dry_run 才写盘并执行 E1。"""
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -679,6 +723,9 @@ def sync(plan_path: Path, *, dry_run: bool = False) -> dict:
             _write_sidecar(p)
             receipt["steps"].append({"step": "e1_sidecar_sync", "file": name})
     receipt["e1"] = e1_check
+    # 6. 治理闭环收口：精确同步成功后推进治理台账（append-only，事实归档）
+    gov = governance_closeout_step(sync_receipt=receipt)
+    receipt["governance"] = gov
     receipt["result"] = "SYNC_AND_E1_PASS"
     return receipt
 
@@ -1171,6 +1218,10 @@ def finalize(pytest_log: Path | None = None, *, run_pytest: bool = True,
     posture = historical_sidecar_posture()
     if not (frozen["all_ok"] and quick["ok"] and boundary["all_ok"] and posture["ok"]):
         raise CycleGuardError("finalize 前置冻结/quick/三值六字段/历史旁车姿态守卫非绿，拒")
+    # §4S811 治理闭环前置硬守卫（只读）：历史提案回放不变量非绿即拒，绝不放宽
+    gov_pre = governance_closeout_step(dry_run=True)
+    if not gov_pre["all_ok"]:
+        raise CycleGuardError(f"finalize 治理闭环前置守卫非绿，拒: {gov_pre['invariants']['checks']}")
     steps = []
     r = run_local([sys.executable, "build_readme_stats.py", "--write"])
     if r["rc"] != 0:
@@ -1199,10 +1250,17 @@ def finalize(pytest_log: Path | None = None, *, run_pytest: bool = True,
     steps.append({"step": "accept", "all_ok": acc["all_ok"]})
     if not acc["all_ok"]:
         raise CycleGuardError(f"finalize 总验收未通过: {acc}")
+    # §4S811 治理闭环收口（写盘）：历史提案只读回放 → 归档裁定 → 不变量复核
+    gov = governance_closeout_step()
+    steps.append({"step": "governance_closeout", "all_ok": gov["all_ok"],
+                  "events_appended": gov["events_appended"]})
+    if not gov["all_ok"]:
+        raise CycleGuardError(f"finalize 治理闭环收口未通过: {gov}")
     result = {
         "schema": "evolution_cycle_finalize_v1", "steps": steps,
         "pytest_progress": progress, "accept": acc,
         "historical_sidecar_posture": posture,
+        "governance": gov,
         "result": "FINALIZE_ALL_OK",
         "boundary": {"no_push": True, "no_gate_compilation": True,
                      "no_verdict_flip": True, "kernel_no_network": True},

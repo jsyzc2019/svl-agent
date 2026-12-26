@@ -178,15 +178,23 @@ def test_10_workflow_wires_substantive_step_and_six_ledgers():
 
 # ---------- 推送账期守卫 ----------
 
-def test_11_push_due_live_arrears():
+def test_11_push_due_live_arrears_and_pushed_closure():
+    # 改前一手取证锁定 B45 后 38 批超期事实（不随后续推送漂移）
+    ev = json.loads((ROOT / "audit_heartbeat_evolution_push_20261226"
+                     / "first_hand_evidence.json").read_text(encoding="utf-8"))
+    ar = ev["push_policy_arrears"]
+    assert ar["last_push_batch"] == "B45" and ar["last_ledger_section_in_B45"] == 770
+    assert ar["pending_batch_count"] == 38 and ar["overdue"] is True
+    # 现场一致性：账期三态严格由末批覆盖章号与当前章号决定（推送后自动转 NOT_DUE）
     out = PD.compute_push_due(
         (ROOT / "PUSH_POLICY.md").read_text(encoding="utf-8"),
         (ROOT / "SESSION_HANDOFF.md").read_text(encoding="utf-8"),
     )
-    assert out["last_batch"] == "B45" and out["last_commit"] == "322ddd5f4556"
-    assert out["last_section_pushed"] == 770 and out["current_section"] == 809
-    assert out["pending_batch_count"] == 39 and out["status"] == "PUSH_OVERDUE"
-    assert out["should_push"] is True and _six_ok(out)
+    n = out["pending_batch_count"]
+    assert n == out["current_section"] - out["last_section_pushed"]
+    assert out["status"] == ("PUSH_OVERDUE" if n > out["max_batches"]
+                             else "PUSH_DUE" if n >= out["due_batches"] else "PUSH_NOT_DUE")
+    assert out["should_push"] is (n >= out["due_batches"]) and _six_ok(out)
 
 
 def test_12_push_due_state_machine_synthetic():

@@ -41,3 +41,16 @@
 - 守卫测试 `tests/test_heartbeat_evolution_push_20261226.py` **13/13 通过**（夜间窗口/夜归属日、配额幂等、失败与 MANUAL 不占额、allowlist 硬约束、Safari 离线回放 SHA/锚点/失败分支、判据现场扫描与 G2 反例、workflow 接入与内核边界、推送账期三态机、status 旁路只读）；
 - 冻结五件套、判定三值 `GAP_INCONCLUSIVE / l3=false / absolute=false`、六字段零漂移；不进 verdict、不编译门禁、不自动改生产判据；
 - 心跳实质动作是**外部 runner 能力层动作**，不宣称内核自发放电或 Ambient 非零；Safari 一手论文只作外部新刺激留痕，不作能力证据；是否把某条候选立项/转正仍由用户裁定。
+
+## 6. B46 推送结果与一处凭证边界受阻（2026-12-26 现场补记）
+
+- **已推送**：10 笔增量提交父链连续，`04ee2b0739b5` → `80b57f1ba445` → … → `575bec14818a` → **`b7cb1a8847dd`**，禁 force、无 CAS 422 重试；`1078` 内容文件 + `RELEASE_MANIFEST.json` 共 1079 文件，台账 0 入推。
+- **双闸门**：`LIVE_SELFCHECK_GREEN`（`boundary_attestation` 按 §4S661b 计时外预热 `lru_cache`，不放宽 10s 硬超时）+ `SYNC_PLAN_SAFE`（dry-run `push=1079/ledgers_in_push=0/would_lose=0/remote_missing=0`）；token SHA12 `b37508a257f5` 仅内存、未打印未入仓；单次 1079 条目 `create_tree` 触发 404 后改为分批 120 + 并发 blob 预热，复用库内 `plan_sync/execute_sync` 双闸门与 CAS 逻辑，临时脚本用后即删。
+- **独立回源**：`BLOB_MATCH 6148/6148 MISMATCH 0`；远端冻结四文件 git blob sha 与本地全等；冻结五件套零漂移、三值六字段守恒、`QUICK GREEN`；`tools/push_due.py` 报 `PUSH_NOT_DUE`（B46 / §4S809 / 待推 0 批），积压 38 批清零。
+- **受阻项（须用户裁定）**：`.github/workflows/circadian_beat.yml` 本地 SHA `50528179d008` 与远端 `0285c9c93776` 不一致。当前写 PAT scope 仅 `repo, write:packages`（缺 `workflow`），GitHub 对修改 `.github/workflows/*` 的 `create_tree` 模糊返回 404（最小对照实验证实：同一 blob 放中性路径 201、放 workflow 路径 404）。按 `PUSH_POLICY.md` §3.3「凭证边界」与 `AGENTS.md` §2，不擅自放宽凭证边界或换凭证。因此**心跳实质动作代码已在本地落盘并通过 13/13 守卫，但远端心跳工作流尚未接入**；需用户裁定授予 `workflow` scope 的写凭证，或由 CI 侧应用本工作流改动后再补推该 1 文件。
+
+## 7. workflow 凭证边界受阻解除（2026-12-26 现场补记）
+
+- 用户单次授权补发全功能 token（SHA12 `205e48fe414e`，scope 含 `workflow`），明确日常仍用受限 token `b37508a257f5`。
+- 双闸门 `LIVE_SELFCHECK_GREEN`（violations 空元组）+ `SYNC_PLAN_SAFE`（精确 1 文件、台账 0 入推）通过后，补推 `.github/workflows/circadian_beat.yml`（本地 `50528179d008` / 远端旧 `0285c9c93776`），commit **`fd6168409ddf`**，parent `b7cb1a8847dd`，禁 force、无 CAS 422 重试。
+- 推后独立回源：`VERIFY_WF_MATCH True`、`REMOTE HEAD fd6168409ddf`、远端冻结四文件 git blob sha 与本地全等、冻结五件套零漂移、三值六字段守恒、`QUICK GREEN`。§6 所记凭证边界受阻项至此解除，心跳实质动作已真实接入远端工作流。

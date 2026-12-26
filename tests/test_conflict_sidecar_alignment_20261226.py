@@ -54,7 +54,7 @@ def test_02_alignment_exact_and_no_quarantine_trace():
     assert man["no_conflict_quarantine"] is True
     assert man["no_historical_primary_artifact_mutation"] is True
     assert "preserved_conflicts" not in man and "no_conflict_sidecar_overwrite" not in man
-    assert man["attested_count"] == len(man["attested_files"]) == 513
+    assert man["attested_count"] == len(man["attested_files"]) == 515
     assert any(item["target"] == E.CONFLICT_ALIGN_TARGET for item in man["attested_files"])
     scan = E._attest_scan()
     assert scan["missing"] == [] and scan["mismatch"] == []
@@ -63,12 +63,12 @@ def test_02_alignment_exact_and_no_quarantine_trace():
     assert E.sha256_file(ROOT / E.CONFLICT_ALIGN_TARGET) == E.CONFLICT_ALIGN_CURRENT_SHA
     posture = E.historical_sidecar_posture()
     assert posture["ok"] is True and posture["conflicts"] == []
-    assert posture["conflict_quarantine"] is False and posture["attested_count"] == 513
+    assert posture["conflict_quarantine"] is False and posture["attested_count"] == 515
 
 
 def test_03_tiered_managed_and_full_panorama():
     m = E.discover_managed_dirs()
-    assert m["tiers"] == {"tier1": 10, "tier2": 146}  # §4S809 新增 1 个 Tier-1 审计目录
+    assert m["tiers"] == {"tier1": 12, "tier2": 146}  # §4S811 新增 1 个 Tier-1 审计目录
     assert "conflict_quarantine" not in m
     assert E.CONFLICT_ALIGN_TARGET.rsplit("/", 1)[0] in m["tier2_historical_dirs"]
     assert E.sidecar_audit(*m["all_sidecar_managed_dirs"])["ok"] is True
@@ -131,7 +131,7 @@ def test_05_posture_refuses_revived_conflict_manifest(monkeypatch):
 def test_06_metrics_monotonic_and_invariants():
     m = E.metrics()
     assert m["subcommands"] == 12 and m["doctor_all_ok"] is True
-    assert m["tier1_managed_dirs"] == 10 and m["tier2_historical_dirs"] == 146  # §4S809 Tier-1 单调演进
+    assert m["tier1_managed_dirs"] == 12 and m["tier2_historical_dirs"] == 146  # §4S811 Tier-1 单调演进
     assert "conflict_quarantine" not in m
     assert m["sidecar_gaps_count"] == 0 and m["sidecars_checked"] >= 647
     assert E.frozen_five_check()["all_ok"] is True

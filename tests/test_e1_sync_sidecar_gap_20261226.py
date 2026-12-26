@@ -14,8 +14,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import evolution_cycle as E  # noqa: E402
 
 AUD = ROOT / "audit_e1_sync_sidecar_gap_20261226"
-# §4S809 后完整非断点续跑回归跟随最新锁定计划（历史 AUD 证据保持不变）
-CURRENT_PLAN = ROOT / "audit_heartbeat_evolution_push_20261226/sync_plan.json"
+# §4S811 后完整非断点续跑回归跟随最新锁定计划（历史 AUD 证据保持不变）
+CURRENT_PLAN = ROOT / "audit_governance_replay_finalize_20261226/sync_plan.json"
 E1_DIR = ROOT / "audit_e1_dual_gate_shadow_20261223"
 RECEIPT = ROOT / "audit_conflict_sidecar_alignment_20261226/sync_receipt.json"
 CURRENT_NAMES = ("result_rebaseline.json", "case_labels_rebaseline.json")
