@@ -1,0 +1,125 @@
+name: veriDSH CI
+on:
+  workflow_call:
+  push:
+    branches: [veriDSH, 'integrate/veridsh-rc*']
+  pull_request:
+    branches: [veriDSH]
+  workflow_dispatch:
+    inputs:
+      desktop:
+        description: Also build unsigned veriDSH desktop installers
+        default: false
+        type: boolean
+      sign_macos:
+        description: Sign, notarize and verify the macOS installer and update on veriDSH
+        default: false
+        type: boolean
+      apple_silicon:
+        description: Build and test on macOS arm64 instead of Intel
+        default: false
+        type: boolean
+      upstream_suite:
+        description: Run the unmodified upstream assertions including documented policy differences
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: read
+env:
+  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+  DSH_TELEMETRY_DISABLED: '1'
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Produce all three native archives from a single release candidate.
+        os: >-
+          ${{ fromJSON((startsWith(github.ref, 'refs/heads/integrate/veridsh-rc') || github.ref_type == 'tag')
+            && '["ubuntu-24.04","macos-15-intel","macos-15"]'
+            || inputs.apple_silicon && '["ubuntu-24.04","macos-15"]'
+            || '["ubuntu-24.04","macos-15-intel"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - name: Check the published macOS installer on release branches
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/integrate/veridsh-rc')
+        run: |
+          dest=$(mktemp -d)
+          cd "$dest"
+          sh "$GITHUB_WORKSPACE/scripts/sedsh/install-macos.sh"
+          cp "$GITHUB_WORKSPACE/scripts/sedsh/check-session-lock.mjs" veriDSH-rc4/veriDSH/bin/
+          node veriDSH-rc4/veriDSH/bin/check-session-lock.mjs
+      - uses: pnpm/action-setup@v4
+      - run: node --test scripts/sedsh/distribution.test.mjs
+      - run: pnpm install --frozen-lockfile
+      # Upstream tools load Cordis before the build can prepare adapters.
+      - name: Load Cordis immediately after a clean install
+        run: node --import tsx/esm --input-type=module -e "await import('./vendor/cordis/src/context.ts')"
+      # The two aggregate TypeScript checks can exhaust hosted runner memory when they overlap bundling.
+      - run: pnpm run build --serial
+      - run: pnpm vh:prepare
+      - run: pnpm vh:smoke
+      # The seeded history round trips can exceed five seconds on shared macOS runners.
+      - run: >-
+          pnpm exec vitest run --maxWorkers=2 --testTimeout=30000 scripts/sedsh/spill.spec.ts
+          packages/client/ui-brand-veridsh/tests/ apps/desktop/tests/veridsh.spec.ts scripts/desktop-package-forms.spec.ts
+          apps/desktop/tests/update-provider.spec.ts apps/desktop/tests/preload-app.spec.ts
+          apps/desktop/tests/package-target-stages.spec.ts scripts/veridsh-workflows.spec.ts
+          apps/desktop/tests/verify-macos-release.spec.ts apps/desktop/tests/macos-release-staging.spec.ts
+          apps/desktop/tests/desktop-build-version-discovery.spec.ts apps/desktop/tests/project-manager.spec.ts
+          packages/session/session-persistence-jsonl/tests/v3-restart-migration.spec.ts
+          packages/session/session-persistence-jsonl/tests/migration-refusal.spec.ts
+          scripts/doc-standard.spec.ts scripts/verify-doc-ownership.spec.ts
+          packages/boot/plugin-manager/tests/manager.spec.ts
+          packages/sdk/client/tests/launch.spec.ts
+          packages/shell/tool-bash/tests/tools.spec.ts packages/client/ui-tool/tests/terminal-card.client.spec.tsx
+          packages/test-support/client-runtime/tests/assembly-test-client.client.spec.ts
+          packages/util/file-operations/tests/verified-publish.spec.ts
+          packages/core/agent-loop/tests/ packages/core/session-store/tests/
+          packages/core/tools/tests/ packages/core/scope/tests/ packages/extensions/tool-cordis/tests/cordis-lifecycle.spec.ts
+      - run: pnpm vh:pack-release
+      - name: Check the extracted native archive
+        shell: bash
+        run: |
+          dest=$(mktemp -d)
+          tar -xzf dist/veriDSH-*.tar.gz -C "$dest"
+          cd "$dest"
+          veriDSH/bin/vdsh --vh-verify
+          veriDSH/bin/vdsh --vh-status
+          # Exercise lazy loading in the extracted copy only. A Wasm-only check would pass.
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            addon="veriDSH/node_modules/@deepseek-ai/node-addon-system-darwin-$(node -p 'process.arch')/bin/system.node"
+            mv "$addon" "$dest/held.node"
+            if veriDSH/bin/vdsh --vh-verify > "$dest/check.log" 2>&1; then
+              echo 'Verification accepted a missing session lock module'
+              exit 1
+            fi
+            grep -F 'session lock check failed' "$dest/check.log"
+            grep -F 'system.node' "$dest/check.log"
+            mv "$dest/held.node" "$addon"
+            veriDSH/bin/vdsh --vh-verify
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veriDSH-${{ runner.os }}-${{ runner.arch }}
+          path: dist/veriDSH-*.tar.gz*
+          if-no-files-found: error
+      - if: inputs.upstream_suite
+        run: pnpm test
+
+  desktop:
+    if: >-
+      startsWith(github.ref, 'refs/heads/integrate/veridsh-rc') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.desktop || inputs.sign_macos || github.ref_type == 'tag'))
+    uses: ./.github/workflows/veridsh-desktop.yml
+    secrets: inherit
+    with:
+      sign_macos: ${{ inputs.sign_macos || false }}

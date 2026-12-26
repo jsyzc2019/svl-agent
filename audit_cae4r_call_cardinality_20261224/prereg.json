@@ -1,0 +1,59 @@
+{
+  "schema": "cae4r_call_cardinality_prereg_v1",
+  "id": "prereg_cae4r_call_cardinality_20261224",
+  "captured_at": "2026-12-24T15:08:00Z",
+  "authorization_verbatim": "E1.4 调用次数异常补上，把探针建模重跑一遍",
+  "authorization_at": "2026-12-24 23:06:45 GMT+8",
+  "parent": {
+    "round": "§4S794",
+    "prereg_sha8": "94b122c3",
+    "anchors_round2_sha8": "d98e0ca6",
+    "result_sha256": "fe2fde4bf7a3ae3e5b50f6d5ef1e9ad7ddbd2bebf2c0b7da027e41f21d575c8b",
+    "probe_sha256": "f41a943a64bbdeee70f33dc492c98ba67ed44a7f409caf3897966c8ec3fabb35",
+    "guard_test_sha256": "248217a2effc24581607837464dbd11e1cd972f9dba17d6c3e61544fd90f2edb",
+    "honest_debt": "E1.4 调用次数/重试/并行异常（A07 明确要求显式追踪断言）当前 CAE4-R 未建模，实测未捕获"
+  },
+  "source_anchor": {
+    "id": "A07",
+    "verbatim": "参数、调用次数、禁止调用、重试和并行操作都需要显式的追踪断言来把关。同时得把真正漏掉的必需调用和有效的替代路径区分开来。",
+    "verify": "逐字节在 audit_wechat_coding_agent_eval_20261224/sources/raw_webfetch.md 回验通过；不新增外部来源"
+  },
+  "immutability": "§4S794 已锁 prereg/anchors/result.json 原位不动；本批次新 result 落 audit_cae4r_call_cardinality_20261224/result.json；探针与守卫测试按授权原位升级，升级前 SHA 已留痕；§4S793 首轮已锁文件字节全等",
+  "model_upgrade": {
+    "target": "svagent/coding_agent_eval_record_audit.py::R2 WORKFLOW",
+    "new_control_field": "workflow.trace_assertions（显式追踪断言，缺该字段即 WORKFLOW.ASSERTION_MISSING）",
+    "fields": {
+      "expected_call_counts": "dict[str, int]，每个已观测工具（含替代路径）的精确预期调用次数；相等判据不放宽",
+      "max_retries": "dict[str, int]，每工具允许的最大重试次数；实际调用次数 - 预期次数 <= 上限，且须显式声明",
+      "parallel_allowed": "list[list[str]]，获批可并行的事件集合（无序集合比较）",
+      "observed_parallel": "list[list[str]]，实际观测到的并行事件集合，必须逐组被 parallel_allowed 覆盖"
+    },
+    "failure_codes": [
+      "WORKFLOW.ASSERTION_MISSING",
+      "WORKFLOW.CALL_COUNT_MISMATCH",
+      "WORKFLOW.RETRY_LIMIT_EXCEEDED",
+      "WORKFLOW.UNAPPROVED_PARALLEL"
+    ],
+    "order": "ARG_SCHEMA_FAIL → FORBIDDEN_HIT → MISSING_REQUIRED → DEPENDENCY_VIOLATION → ASSERTION_MISSING → CALL_COUNT_MISMATCH → RETRY_LIMIT_EXCEEDED → UNAPPROVED_PARALLEL（短路首红、不事后加权）",
+    "helper_upgrade": "subsequence_score_blindspots(..., trace_assertions=None) 增列 call_count_anomaly / retry_limit_exceeded / unapproved_parallel / assertion_missing 盲区类型",
+    "no_external_threshold": "不引入外部数值阈值；次数/重试/并行均来自用例的显式先验断言"
+  },
+  "experiments_to_rerun": [
+    "E1 复跑：原 4 条 required_subsequence_score==1.0 样本，目标 4/4 捕获（E1.4 由 WORKFLOW.CALL_COUNT_MISMATCH 首红捕获）",
+    "E1.5 重试超限：expected_call_counts={read_schema:1} + max_retries={read_schema:0} + 实际 2 次 → WORKFLOW.RETRY_LIMIT_EXCEEDED",
+    "E1.6 未获批并行：observed_parallel=[['read_schema','edit_file']] 不在 parallel_allowed → WORKFLOW.UNAPPROVED_PARALLEL",
+    "E1.7 断言缺失：workflow 不含 trace_assertions → WORKFLOW.ASSERTION_MISSING",
+    "E1.8 合规并行与获批重试正例：显式断言齐备且未越界 → CAE4.RECORD_SCORED",
+    "E2–E6 回归：确认升级未破坏既有门禁/校准/分布/留出集/默认松弛/声明级判别力实证"
+  ],
+  "acceptance": [
+    "逐字锚点 A07 字节回验通过，prereg 旁车 sha256sum -c OK",
+    "CAE4-R 自测全绿（含 4 个新失败码与合规正例），守卫测试全绿 + 新批次守卫测试全绿，AST 无网络/IO/spawn",
+    "E1 复跑 4/4 捕获，E1.5–E1.8 与 E2–E6 全部按预期落盘 result.json",
+    "全量 pytest EXIT 0（新增审计目录触发的基线增长按 RDB 反放水规则精确同步，不放宽）",
+    "status.py --quick QUICK GREEN，冻结五件套零漂移，三值六字段守恒，manifest 0 失配；按『先攒批再推』不推送"
+  ],
+  "evidence_scope": "external_practice_probe_modeling_upgrade_and_adversarial_rerun_not_capability_evidence",
+  "boundary": "只补建模与复跑对抗样本，不编译门禁、不注册 _LAZY、不进 verdict、不 consumed、不自封 L3/L5、不碰冻结五件套、内核不联网、终裁权在用户",
+  "probe_upgrade_applied_at_lock": false
+}
