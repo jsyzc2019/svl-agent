@@ -15,7 +15,7 @@ import evolution_cycle as E  # noqa: E402
 AUD = ROOT / "audit_self_evolution_cycle_20261225"
 LOCKED_PLAN = AUD / "sync_plan_example.json"
 # §4S809 后现场为 156（RDB-20 / E1-21），续跑复核指向最新锁定计划（§4S804 计划原位不动）
-CURRENT_PLAN = ROOT / "audit_meta_level_gain_real_drive_20261227" / "sync_plan.json"
+CURRENT_PLAN = ROOT / "audit_self_evolution_refactor_20261227" / "sync_plan.json"
 
 
 def _locked_plan():
@@ -44,7 +44,8 @@ def test_02_frozen_five_and_invariants_live():
     # §4S813 新增 1 个审计目录（HL + Infra + 真 RSI 消融接线）→ total 159→160，其余不变（RDB-24）
     # §4S814 新增 1 个审计目录（meta_level_gain 严格真证明消融）→ total 160→161，其余不变（RDB-25）
     # §4S815 新增 1 个审计目录（meta_level_gain 真实驱动改造）→ total 161→162，其余不变（RDB-26）
-    assert inv["audit_all_exact"] == [162, 34, 31, 30]
+    # §4S816 新增 1 个审计目录（自进化机制重构）→ total 162→163，其余不变（RDB-27）
+    assert inv["audit_all_exact"] == [163, 34, 31, 30]
     assert inv["gap_schema_exact"] == {
         "total_question_marks": 12, "NO_TOPLEVEL_VERDICT": 12,
         "misread_count": 0, "misread_rate": 0.0}

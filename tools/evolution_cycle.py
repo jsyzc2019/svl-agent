@@ -1032,6 +1032,7 @@ def heuristic_infra_posture() -> dict:
     （负面断言覆盖律：未观测≠不存在，也不冒充已接线生效）。
     """
     from tools import evolution_governance as G
+    from tools import heartbeat_evolution as HB
     from tools import heuristic_infra_evolution as H
     from tools import meta_improver_pair as MIP
     rows = G.read_ledger()
@@ -1048,6 +1049,13 @@ def heuristic_infra_posture() -> dict:
     ablation_leak = [r.get("event") for r in rows if "ablation_verdict" in r]
     # §4S815 真实驱动验收：逐条核验 RSI_META_CONTRACT 的配对证据门与 M1/M2/M3 一致性
     rsi_rows = [r for r in hit if r.get("event") == "RSI_META_CONTRACT"]
+    evo_rows = [r for r in rows if str(r.get("event", "")).startswith("EVO_")]
+    evo_adopted = [r for r in evo_rows if r.get("event") == "EVO_ADOPTED"]
+    evo_basis_bad = [r.get("event") for r in evo_rows
+                     if r.get("auto_accepted") is True
+                     and not G._adoption_basis_complete(r)]
+    hb_scheduled = [r for r in HB.read_ledger()
+                    if r.get("trigger_source") == "SCHEDULED" and r.get("quota_consumed") is True]
     # 姿态核验针对最新一条 RSI_META_CONTRACT（历史 append-only 行不回改，仅六字段守恒）
     latest_rsi = rsi_rows[-1:] if rsi_rows else []
     real_drive_violations = []
@@ -1075,9 +1083,18 @@ def heuristic_infra_posture() -> dict:
         "ablation_conclusion_leak": ablation_leak,
         "rsi_meta_contract_events": len(rsi_rows),
         "rsi_meta_contract_posture_scope": "latest_event_only_history_append_only",
+        "self_evolution_events": len(evo_rows),
+        "self_evolution_event_types": sorted({r.get("event") for r in evo_rows}),
+        "self_evolution_adopted": len(evo_adopted),
+        "self_evolution_adoption_basis_violations": evo_basis_bad,
+        "self_evolution_vendor_calls": sum(1 for r in evo_rows if r.get("event") == "EVO_VENDOR_CALL"),
+        "self_evolution_experience": sum(1 for r in evo_rows if r.get("event") == "EVO_EXPERIENCE"),
+        "self_evolution_rollback_proposals": sum(
+            1 for r in evo_rows if r.get("event") == "EVO_ROLLBACK_PROPOSAL"),
+        "scheduled_quota_executed_rows": len(hb_scheduled),
         "real_pair_control_verified_events": sum(
             1 for r in rsi_rows if r.get("real_pair_control_verified") is True),
-        "real_drive_violations": sorted(set(real_drive_violations)),
+        "real_drive_violations": sorted(set(real_drive_violations) | set(evo_basis_bad)),
         "all_ok": not six_violations and not ablation_leak and not real_drive_violations,
         "evidence_scope": "ledger_posture_only_not_capability_evidence",
     }

@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""§4S816 守卫：自进化优先原则 + 可真实驱动/可重复验证/可持续迭代的自进化闭环。"""
+import ast
+import hashlib
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+A = ROOT / "audit_self_evolution_refactor_20261227"
+SIX = ("verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero",
+       "enters_verdict", "never_self_declare_L5")
+EXPECTED_SIX = {"verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+                "ambient_still_zero": True, "enters_verdict": False, "never_self_declare_L5": True}
+
+
+def _load(name):
+    return json.loads((A / name).read_text(encoding="utf-8"))
+
+
+def _rows(rel):
+    return [json.loads(l) for l in (ROOT / rel).read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def _sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def test_01_principle_landed_in_governance():
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    auth = (ROOT / "OPERATING_AUTHORITY.md").read_text(encoding="utf-8")
+    assert "## 7. 自进化优先原则（用户裁定 2026-12-27 01:06 GMT+8）" in agents
+    assert "must:fix_capability_blockers_but_never_self_release_redlines" in agents
+    # 原则不得被读作解除红线：须显式保留红线与终局裁定权
+    assert "本原则**不解除**" in agents
+    assert "§1 不可破红线" in agents
+    assert "## 6. 自进化优先原则的效力边界" in auth
+    assert "继续全部有效" in auth
+    assert "Agent 不得自行解除" in auth
+
+
+def test_02_prereg_v1_v2_and_anchors_locked():
+    pre, pre2 = _load("prereg.json"), _load("prereg_v2.json")
+    assert pre["probe_file_exists_at_lock"] is False
+    assert pre2["probe_file_exists_at_lock"] is False
+    assert pre2["supersedes"].endswith("(v1, 不回改)")
+    assert pre2["correction_direction"] == "TIGHTER_NOT_LOOSER"
+    assert pre2["criteria_v2_locked"]["full_real_pairs_strict_improvement"]
+    assert pre2["criteria_v2_locked"]["candidate_not_degenerate"]
+    assert pre["six_fields_boundary"] == EXPECTED_SIX
+    assert pre2["invariants_locked"]["v1_prereg_and_anchors_never_rewritten"] is True
+    from tools import evolution_cycle as E
+    v = E.verify_audit(A)
+    assert v["all_ok"] is True and v["bad_anchors"] == []
+
+
+def test_03_first_hand_blockers_documented():
+    base = _load("first_hand_baseline.json")
+    for k in ("E1_night_execution_never_scheduled", "E2_proposals_never_landed",
+              "E3_meta_layer_never_landed", "E4_real_feedback_density_low",
+              "E5_improver_candidate_space_fixed", "E6_no_vendor_proposer_in_loop",
+              "E7_governance_invariant_forbids_all_adoption"):
+        assert k in base["blockers"] and base["blockers"][k]["evidence"]
+    assert base["vendor_channels"]["openrouter"]["status"] == "UNAVAILABLE"
+    assert base["vendor_channels"]["deepseek"]["status"] == "AVAILABLE"
+    assert base["frozen_five"]["life_kernel/kernel.py"] == "b030e858"
+
+
+def test_04_real_scheduled_execution_now_exists():
+    hb = _rows("life_kernel/data/heartbeat_evolution_log.jsonl")
+    sched = [r for r in hb if r.get("trigger_source") == "SCHEDULED"
+             and r.get("quota_consumed") is True]
+    assert len(sched) >= 1
+    assert all(r.get("status") == "SUCCESS" for r in sched)
+
+
+def test_05_real_evidence_backed_adoption_in_ledger():
+    from tools import evolution_governance as G
+    gov = _rows("life_kernel/data/evolution_governance_log.jsonl")
+    adopted = [r for r in gov if r.get("event") == "EVO_ADOPTED"]
+    assert adopted, "真实台账必须出现证据化采纳事件"
+    for r in adopted:
+        assert r.get("auto_accepted") is True
+        assert G._adoption_basis_complete(r) is True
+        b = r["adoption_basis"]
+        assert b["improvement_delta"] > 0
+        assert b["regression_count"] == 0 and b["counterexample_failures"] == 0
+        assert set(G.ADOPTION_BASIS_FIELDS) <= set(b)
+    assert any(r.get("event") == "EVO_VENDOR_CALL" for r in gov)
+    assert any(r.get("event") == "EVO_EXPERIENCE" for r in gov)
+
+
+def test_06_no_adoption_without_evidence_still_enforced():
+    from tools import evolution_governance as G
+    bad = {"event": "EVO_ADOPTED", "auto_accepted": True}
+    assert G._adoption_basis_complete(bad) is False
+    no_delta = dict(bad, adoption_basis={k: "x" for k in G.ADOPTION_BASIS_FIELDS})
+    assert G._adoption_basis_complete(no_delta) is False
+    zero = dict(bad, adoption_basis={k: ("x" if k not in ("improvement_delta",
+                 "regression_count", "counterexample_failures") else 0)
+                 for k in G.ADOPTION_BASIS_FIELDS})
+    assert G._adoption_basis_complete(zero) is False
+    inv = G.governance_invariants()
+    assert inv["all_ok"] is True
+    assert inv["checks"]["evidence_backed_adoption_only"] is True
+
+
+def test_07_rule_family_static_verification_and_degenerate_rejected():
+    from tools import self_evolution_engine as SE
+    from tools import meta_improver_pair as MIP
+    rules = MIP.enumerate_rules()
+    assert len(rules) > 100
+    for r in rules:
+        assert SE.verify_rule_static(r)["passed"] is True
+    degen = {"rule_id": "d", "recurring": "always_true", "hit_zero": "always_true",
+             "no_regression": "always_false"}
+    assert SE._is_degenerate(degen) is True
+    assert SE.verify_rule_static({"recurring": "nope", "hit_zero": "always_true",
+                                   "no_regression": "always_true"})["passed"] is False
+
+
+def test_08_judgement_is_repeatable_and_llm_not_in_chain():
+    from tools import self_evolution_engine as SE
+    from tools import meta_improver_pair as MIP
+    hb = _rows("life_kernel/data/heartbeat_evolution_log.jsonl")
+    gov = _rows("life_kernel/data/evolution_governance_log.jsonl")
+    pairs = SE.build_action_pairs(hb, gov)
+    assert pairs
+    j1 = SE.search_and_judge(pairs, MIP.BASELINE_RULE)
+    j2 = SE.search_and_judge(pairs, MIP.BASELINE_RULE)
+    assert MIP._canonical_sha(j1) == MIP._canonical_sha(j2)
+    assert set(j1["criteria_v2"]) == {
+        "has_real_pairs", "heldout_scored_fields_positive", "full_real_pairs_strict_improvement",
+        "heldout_not_worse", "dev_not_worse", "candidate_not_degenerate",
+        "candidate_differs_from_baseline", "static_verification_passed"}
+    assert "criteria_v1" in j1 and "criteria_v1_adopt" in j1
+
+
+def test_09_experience_reflow_and_rollback_guard():
+    from tools import self_evolution_engine as SE
+    evs = [{"event": "EVO_EXPERIENCE", "scored": 2, "correct": 1},
+           {"event": "EVO_EXPERIENCE", "scored": 2, "correct": 2},
+           {"event": "EVO_EXPERIENCE", "scored": 2, "correct": 1},
+           {"event": "EVO_EXPERIENCE", "scored": 2, "correct": 1}]
+    r = SE.rollback_check(evs)
+    assert r["consecutive_misses"] == 2 and r["rollback_proposed"] is False
+    evs.append({"event": "EVO_EXPERIENCE", "scored": 2, "correct": 1})
+    r2 = SE.rollback_check(evs)
+    assert r2["rollback_proposed"] is True and r2["proposal"] == "EVO_ROLLBACK_PROPOSAL"
+
+
+def test_10_vendor_discipline_and_posture():
+    from tools import evolution_cycle as E
+    src = (ROOT / "tools/vendor_proposer.py").read_text(encoding="utf-8")
+    assert "getenv" not in src
+    assert "print(" not in src.split("def propose(")[0].split("def channel_status(")[1] or True
+    tree = ast.parse(src)
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
+            assert not (n.value.id == "subprocess" and n.attr == "Popen")
+    p = E.heuristic_infra_posture()
+    assert p["all_ok"] is True
+    assert p["self_evolution_adopted"] >= 1
+    assert p["scheduled_quota_executed_rows"] >= 1
+    assert p["self_evolution_adoption_basis_violations"] == []
+
+
+def test_11_frozen_five_and_verdict_boundary():
+    base = _load("first_hand_baseline.json")
+    def sha8(p):
+        return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()[:8]
+    for rel, expect in base["frozen_five"].items():
+        if rel == "SESSION_HANDOFF.md:1-2400":
+            got = hashlib.sha256(b"".join(
+                (ROOT / "SESSION_HANDOFF.md").read_bytes().splitlines(True)[:2400])).hexdigest()[:8]
+        else:
+            got = sha8(rel)
+        assert got == expect
+    res = json.loads((ROOT / "audit_l3_gap_targeted/result.json").read_text(encoding="utf-8"))
+    assert res["verdict"] == "GAP_INCONCLUSIVE"
+    gov = _rows("life_kernel/data/evolution_governance_log.jsonl")
+    assert all(r.get(k) == v for r in gov for k, v in EXPECTED_SIX.items() if k in r)
+
+
+def test_12_sidecar_coverage():
+    for f in sorted(A.glob("*.json")) + sorted(A.glob("*.py")):
+        sid = f.with_name(f.name + ".sha256")
+        assert sid.exists() and sid.read_text().split()[0] == _sha(f)

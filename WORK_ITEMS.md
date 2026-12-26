@@ -21,6 +21,8 @@
 | **多智能体编排 / 异步生命周期** | 从单 Agent 到组织 | KB-AUDIT10/12（always-on、异步子 Agent 四机制） | 委派生命周期完整性、监督可行性 |
 | **上下文 / 检索工程** | Agent 执行层独立缺口 | KB-AUDIT09（retrieved text 是 data 非 instruction）、langchain_ctx | 检索污染、上下文覆盖的边界诚实性 |
 
+
+> **§4S816 自进化闭环重构增量（2026-12-27）**：`AGENTS.md` §7 自进化优先原则落地；七个真实技术性阻碍（夜间自动执行从未发生、提案与元提议从不落地、真实反馈稀疏、改进者候选空间固定、外部模型未入闭环、治理不变量禁止一切采纳）全部以真实台账证据修正；新增 `tools/self_evolution_engine.py` / `tools/vendor_proposer.py` / `tools/self_evolution_scheduler.py`，真实台账首次出现证据化采纳与经验回流。详见 `SELF_EVOLUTION_REFACTOR_20261227.md` 与 `audit_self_evolution_refactor_20261227/`。
 ## P1 · 方法论护城河（让成长可证伪、不自欺）
 
 > **独立验证域三阶段已结项（2026-12-09，用户裁定"裁项2:A=结项"）**：A 只读设计 / B 离线 pin + G3 NS3 实证 / C 三角色分离 + G3 旁路见证，全部落地。详见 `P1_INDEPENDENT_VERIFICATION_DOMAIN_CHARTER_20261209.md` 与 `P1_PHASE_C_ROLE_SEPARATION_20261209.md`。裁定：阶段 C 立即推（阶段 B 已在远端 `7cff267531eb`）；R2 接线暂缓观察，G3 保持旁路不碰 verdict；仓外 pin 已移交用户另存、仓内双份删除。本护城河话题表为长期常驻项，不因三阶段结项而移除。

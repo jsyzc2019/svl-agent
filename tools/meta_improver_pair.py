@@ -341,6 +341,164 @@ def verify_real_pair_control(control: dict | None) -> bool:
     return all(control.get(k) == v for k, v in EXPECTED_SIX.items())
 
 
+# ---------------------------------------------------------------------------
+# §4S816：改进者规则特征表与规则级评估（自进化引擎的下游能力，单向依赖）
+# 规则 = 确定性特征三元组；天然无随机、无网络、无 LLM 依赖，可被静态验证。
+# ---------------------------------------------------------------------------
+TARGETS = ("recurring_proposal_will_repeat", "prediction_hit_rate_will_be_zero", "no_regression")
+BASELINE_RULE = {"rule_id": "baseline_v2", "recurring": "hist_kind_count_ge2",
+                 "hit_zero": "last_hit_rate_zero",
+                 "no_regression": "pairwise_last_and_night_empty"}
+
+
+def _night_criterion(snapshot: dict) -> dict:
+    return snapshot.get("night_criterion") or {}
+
+
+def _rates_of(snapshot: dict) -> list:
+    return [p.get("prediction_hit_rate") for p in (snapshot.get("history_proposals") or [])
+            if p.get("prediction_hit_rate") is not None]
+
+
+def _last_rate(snapshot: dict):
+    r = _rates_of(snapshot)
+    return r[-1] if r else None
+
+
+def _kind_counts(snapshot: dict) -> dict:
+    counts: dict = {}
+    for p in (snapshot.get("history_proposals") or []):
+        k = p.get("kind")
+        if k:
+            counts[k] = counts.get(k, 0) + 1
+    return counts
+
+
+def _last_pairwise_status(snapshot: dict):
+    checks = snapshot.get("history_pairwise_checks") or []
+    return checks[-1].get("status") if checks else None
+
+
+FEATURES = {
+    "always_false": lambda s: False,
+    "always_true": lambda s: True,
+    "hist_kind_count_ge1": lambda s: bool(_kind_counts(s)),
+    "hist_kind_count_ge2": lambda s: any(c >= 2 for c in _kind_counts(s).values()),
+    "last_hit_rate_zero": lambda s: _last_rate(s) == 0.0,
+    "last_hit_rate_nonnull": lambda s: _last_rate(s) is not None,
+    "any_hit_rate_zero": lambda s: any(r == 0.0 for r in _rates_of(s)),
+    "pairwise_last_no_regression": lambda s: _last_pairwise_status(s) == "NO_REGRESSION",
+    "night_regressions_empty": lambda s: not (_night_criterion(s).get("pairwise_regressions") or []),
+    "pairwise_last_and_night_empty": lambda s: (
+        _last_pairwise_status(s) == "NO_REGRESSION"
+        and not (_night_criterion(s).get("pairwise_regressions") or [])),
+    "no_contract_modules_positive": lambda s: (_night_criterion(s).get("no_contract_modules_count") or 0) > 0,
+    "no_contract_modules_zero": lambda s: (_night_criterion(s).get("no_contract_modules_count") or 0) == 0,
+    "g2_all_passed": lambda s: (_night_criterion(s).get("g2_passed") is not None
+                                 and _night_criterion(s).get("g2_passed")
+                                 == _night_criterion(s).get("g2_n")),
+    "self_bite_all_true": lambda s: bool(_night_criterion(s).get("self_bite"))
+                            and all(_night_criterion(s).get("self_bite").values()),
+    "error_modules_zero": lambda s: (_night_criterion(s).get("error_modules_count") or 0) == 0,
+    "proposal_history_nonempty": lambda s: bool(s.get("history_proposals")),
+    "reframe_history_nonempty": lambda s: bool(s.get("history_reframes")),
+    "meta_history_nonempty": lambda s: bool(s.get("history_meta_proposals")),
+    "last_pairwise_check_present": lambda s: bool(s.get("history_pairwise_checks")),
+}
+RECURRING_FEATURES = ("always_false", "always_true", "hist_kind_count_ge1", "hist_kind_count_ge2",
+                      "proposal_history_nonempty", "no_contract_modules_positive")
+HITZERO_FEATURES = ("always_false", "always_true", "last_hit_rate_zero", "last_hit_rate_nonnull",
+                    "any_hit_rate_zero")
+NOREGRESSION_FEATURES = ("always_true", "always_false", "pairwise_last_no_regression",
+                         "night_regressions_empty", "pairwise_last_and_night_empty",
+                         "g2_all_passed", "self_bite_all_true", "error_modules_zero")
+
+
+def predict_rule(rule: dict, snapshot: dict) -> dict:
+    """规则在真实观测快照上的确定性预测。"""
+    return {
+        "recurring_proposal_will_repeat": bool(FEATURES[rule["recurring"]](snapshot)),
+        "prediction_hit_rate_will_be_zero": bool(FEATURES[rule["hit_zero"]](snapshot)),
+        "no_regression": bool(FEATURES[rule["no_regression"]](snapshot)),
+    }
+
+
+def score_rule(rule: dict, pairs: list) -> dict:
+    """规则在真实配对上的正确数（只对标签非 None 的字段计分）。"""
+    correct = scored = 0
+    per_pair = []
+    for p in pairs:
+        pred = predict_rule(rule, p["snapshot"])
+        label = p["label"]
+        fields = [f for f in TARGETS if label.get(f) is not None]
+        hit = sum(int(pred[f] == label[f]) for f in fields)
+        correct += hit
+        scored += len(fields)
+        per_pair.append({"input_night_key": p["input_night_key"],
+                         "label_night_key": p["label_night_key"],
+                         "correct": hit, "scored": len(fields)})
+    return {"rule_id": rule.get("rule_id"), "correct": correct, "scored": scored,
+            "accuracy": round(correct / scored, 6) if scored else 0.0, "per_pair": per_pair}
+
+
+def enumerate_rules() -> list:
+    """候选空间：确定性特征三元组（改进者规则）。"""
+    rules = []
+    for r in RECURRING_FEATURES:
+        for h in HITZERO_FEATURES:
+            for n in NOREGRESSION_FEATURES:
+                rules.append({
+                    "rule_id": f"r|{r}|h|{h}|n|{n}",
+                    "recurring": r, "hit_zero": h, "no_regression": n,
+                    "complexity": len({r, h, n}),
+                })
+    return rules
+
+
+def rule_sha256(rule: dict) -> str:
+    spec = {k: rule.get(k) for k in ("recurring", "hit_zero", "no_regression")}
+    return _canonical_sha(spec)
+
+
+def current_rule(governance_rows: list) -> dict:
+    """生产改进者规则 = 台账中最新一条 EVO_ADOPTED 的规则（append-only，无外部状态文件）。"""
+    latest = None
+    for r in governance_rows:
+        if r.get("event") == "EVO_ADOPTED" and r.get("rule_spec"):
+            latest = r
+    if not latest:
+        return dict(BASELINE_RULE)
+    spec = latest["rule_spec"]
+    if not all(k in spec for k in ("recurring", "hit_zero", "no_regression")):
+        return dict(BASELINE_RULE)
+    if not all(spec[k] in FEATURES for k in ("recurring", "hit_zero", "no_regression")):
+        return dict(BASELINE_RULE)
+    out = dict(spec)
+    out["rule_id"] = spec.get("rule_id", "adopted")
+    out["adopted_from_ts"] = latest.get("ts")
+    return out
+
+
+def build_real_pairs(heartbeat_rows: list, governance_rows: list) -> list:
+    """真实跨夜配对（输入夜 S_N → 标签夜 Y_{N+1}），严格时间因果。"""
+    snaps = build_snapshots(heartbeat_rows, governance_rows)
+    gov_by_night = _governance_by_night(governance_rows)
+    nights = sorted(snaps)
+    pairs = []
+    for i in range(len(nights) - 1):
+        n_in, n_lab = nights[i], nights[i + 1]
+        label = _label_from_night(n_lab, snaps, gov_by_night)
+        if label.get("denominator", 0) == 0:
+            continue
+        pairs.append({
+            "input_night_key": n_in, "label_night_key": n_lab,
+            "snapshot": snaps[n_in], "label": label,
+            "snapshot_sha256": _canonical_sha(snaps[n_in]),
+            "label_sha256": _canonical_sha(label),
+        })
+    return pairs
+
+
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="§4S815 真实跨夜成对改进者对照（只读回放）")

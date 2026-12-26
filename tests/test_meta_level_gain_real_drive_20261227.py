@@ -67,10 +67,10 @@ def test_03_step1_real_hl_event_stream_nonzero():
     assert s1["ok"] is True
     assert s1["before_rsi_meta_contract_events"] == 0
     assert s1["before_hl_events"] == 0
-    assert s1["after_rsi_meta_contract_events"] == sum(1 for x in gov if x.get("event") == "RSI_META_CONTRACT") >= 1
-    assert s1["after_hl_events"] == sum(1 for x in gov if x.get("event") in HL_EVENTS) >= 1
-    assert s1["after_heartbeat_with_heuristic_infra"] == sum(
-        1 for x in hb if "heuristic_infra" in (x.get("evidence") or {})) >= 1
+    # §4S816 起真实台账继续 append-only 增长：快照为当时读数，实时值只增不减
+    assert sum(1 for x in gov if x.get("event") == "RSI_META_CONTRACT") >= s1["after_rsi_meta_contract_events"] >= 1
+    assert sum(1 for x in gov if x.get("event") in HL_EVENTS) >= s1["after_hl_events"] >= 1
+    assert sum(1 for x in hb if "heuristic_infra" in (x.get("evidence") or {})) >= s1["after_heartbeat_with_heuristic_infra"] >= 1
 
 
 def test_04_step2_pair_fields_independently_readable():

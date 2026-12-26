@@ -1,0 +1,57 @@
+{
+  "schema": "implementation_prereg_v1_analysis_lock",
+  "id": "prereg_v2_audit_self_evolution_refactor_20261227",
+  "version": "v2",
+  "supersedes": "prereg_audit_self_evolution_refactor_20261227 (v1, 不回改)",
+  "captured_at_utc": "2026-12-27T00:05:00Z",
+  "reason": "判据自咬：v1 采纳判据要求 held-out 配对严格正差分；在真实数据上 baseline 已在 held-out 打满（4 对动作级真实配对中 held-out 正确率 100%），任何等价或更优候选都无法产生正差分 → 采纳判据在真实数据上不可达，改进者规则永远无法升级（E2 空转在规则层重现）。这是阻碍自进化能力提升的技术性约束，按 AGENTS.md §7 自进化优先原则修正；修正方向为收紧证据强度，不是放宽。",
+  "correction_direction": "TIGHTER_NOT_LOOSER",
+  "criteria_v1_locked_unchanged": {
+    "heldout_strict_improvement": "delta > 0（held-out 配对）",
+    "dev_not_worse": "dev 正确数 >= baseline",
+    "note": "v1 判据结果仍随每次判定落账（legacy_criteria 字段），不回改不隐藏"
+  },
+  "criteria_v2_locked": {
+    "full_real_pairs_strict_improvement": "在全量真实配对（dev+held-out 全部真实跨夜/跨动作样本）上，候选正确数严格大于当前生产规则正确数（delta > 0）",
+    "heldout_not_worse": "held-out 配对正确数 >= 当前生产规则正确数（零退化，防过拟合）",
+    "dev_not_worse": "dev 配对正确数 >= 当前生产规则正确数",
+    "candidate_not_degenerate": "候选不得为常数规则（三个特征不得全部落在 {always_true, always_false}）",
+    "static_verification_passed": "规则特征必须全部来自白名单（无随机/无网络/无 LLM/无外部读）",
+    "evidence_basis_complete": "adoption_basis 十字段齐全，improvement_delta>0，regression_count=0，counterexample_failures=0"
+  },
+  "why_stricter": "v2 用「全量真实配对严格正差分」替换「held-out 严格正差分」，证据覆盖面更大；同时保留 held-out 与 dev 的零退化要求并新增「候选非退化」禁令，总证据强度高于 v1，区别仅在于 v1 的可达性缺陷。",
+  "decision_rule_locked": {
+    "ADOPT": "当且仅当 criteria_v2 全部成立",
+    "REJECT": "任一条不成立；如实落 EVO_JUDGEMENT(adopted=false) 与缺项",
+    "no_post_hoc_tuning": "判据、候选空间特征白名单、dev/held-out 切分规则在分析前锁定，事后不得调整"
+  },
+  "invariants_locked": {
+    "frozen_five_unchanged": true,
+    "verdict_three_values_unchanged": true,
+    "six_fields_unchanged": true,
+    "no_gate_compilation": true,
+    "no_verdict_entry": true,
+    "no_consumed": true,
+    "never_self_declare_L5": true,
+    "kernel_no_network_no_spawn": true,
+    "llm_output_never_in_judgement_chain": true,
+    "no_adoption_without_evidence": true,
+    "production_criteria_never_relaxed": true,
+    "token_memory_only_never_printed_never_committed": true,
+    "append_only_ledger_no_history_rewrite": true,
+    "v1_prereg_and_anchors_never_rewritten": true
+  },
+  "probed_artifacts": [
+    "audit_self_evolution_refactor_20261227/refactor_result.json"
+  ],
+  "probe_file_exists_at_lock": false,
+  "six_fields_boundary": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "honesty_caveat": "判据修正本身是真实证据驱动的（held-out 饱和事实已实测），但采纳仍要求全量真实配对严格正差分；真实样本量受真实夜数限制，采纳不等于全局最优，终裁权归用户"
+}

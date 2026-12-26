@@ -43,6 +43,7 @@ import sys
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -411,7 +412,8 @@ def _g2_counterexample_replay() -> dict:
 
 def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = False,
                            governance_path: str | None = None,
-                           heartbeat_path: str | None = None) -> dict:
+                           heartbeat_path: str | None = None,
+                           vendor_channel: str | None = "deepseek") -> dict:
     """真实判据优化改进动作：全仓体检 + 反例回放 + 加严型提案（不自动改生产判据）。"""
     prereg_sha = _sha(_prereg_payload(now_iso, night_key, CRITERION_IMPROVE))
     if dry_run:
@@ -557,6 +559,94 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         history=snaps,
     )
     events.extend(hl["governance_events"])
+    # §4S816 自进化闭环：真实失败模式 → 改进者规则族搜索 → 证据化采纳 → 经验回流。
+    # 只读真实台账派生；外部模型只提供建议候选（不进判定链，失败不阻塞）。
+    from tools import meta_improver_pair as MIP
+    from tools import self_evolution_engine as SE
+    from tools import vendor_proposer as VP
+    hb_rows_now = read_ledger(hb_path)
+    gov_rows_now = G.read_ledger(gov_path)
+    pairs = SE.build_action_pairs(hb_rows_now, gov_rows_now)
+    pair_source = "action_level_real_pairs"
+    if len(pairs) < 2:
+        pairs = MIP.build_real_pairs(hb_rows_now, gov_rows_now)
+        pair_source = "night_level_real_pairs"
+    modes = SE.detect_failure_modes(gov_rows_now, hb_rows_now)
+    baseline = MIP.current_rule(gov_rows_now)
+    vendor_trace = None
+    extra_rules = []
+    if vendor_channel:
+        prompt = SE.build_vendor_prompt(modes, sorted(SE.FEATURES))
+        vres = VP.propose(prompt, channel=vendor_channel, purpose="improver_rule_suggestion")
+        vendor_trace = {k: v for k, v in vres.items() if k != "text"}
+        vendor_trace["text_head"] = (vres.get("text") or "")[:600]
+        extra_rules = SE.llm_suggested_rules(vres.get("text"))
+    judgement = SE.search_and_judge(pairs, baseline, extra_rules=extra_rules)
+    static = SE.verify_rule_static(judgement.get("best_rule") or {})
+    evo_events = []
+    if judgement.get("adopt") and static["passed"]:
+        best = judgement["best_rule"]
+        basis = SE.build_adoption_basis(
+            judgement, candidate_id=best["rule_id"],
+            candidate_sha256=MIP.rule_sha256(best),
+            source=best.get("source", "deterministic_rule_family"),
+            verification_report=static, night_key=night_key,
+            real_ledger_sha256=MIP._sha256_file(Path(gov_path)))
+        evo_events.append({
+            "event": "EVO_ADOPTED", "ts": hl_ts,
+            "rule_spec": {k: best[k] for k in ("recurring", "hit_zero", "no_regression")},
+            "rule_id": best["rule_id"], "rule_sha256": MIP.rule_sha256(best),
+            "improvement_delta": judgement["improvement_delta"],
+            "label_balance": SE.label_balance(pairs),
+            "adoption_basis": basis, "auto_accepted": True, "auto_adopt_allowed": True,
+            "signal_sha": basis["basis_sha256"], **G._boundary()})
+    else:
+        evo_events.append({
+            "event": "EVO_JUDGEMENT", "ts": hl_ts, "adopted": False,
+            "status": judgement["status"], "improvement_delta": judgement["improvement_delta"],
+            "criteria": judgement["criteria"],
+            "baseline_rule_id": baseline.get("rule_id"),
+            "best_rule_id": (judgement.get("best_rule") or {}).get("rule_id"),
+            "static_verification_passed": static["passed"],
+            "auto_accepted": False, "auto_adopt_allowed": False,
+            "signal_sha": MIP._canonical_sha(judgement), **G._boundary()})
+    if vendor_trace:
+        evo_events.append({
+            "event": "EVO_VENDOR_CALL", "ts": hl_ts, **vendor_trace,
+            "suggested_rule_count": len(extra_rules),
+            "suggested_rule_ids": [r["rule_id"] for r in extra_rules],
+            "auto_accepted": False, "signal_sha": MIP._canonical_sha(vendor_trace),
+            **G._boundary()})
+    active_rule = MIP.current_rule(gov_rows_now + evo_events)
+    exp = SE.experience_reflow(active_rule, pairs[-1] if pairs else None)
+    if exp["status"] == "OBSERVED":
+        evo_events.append({
+            "event": "EVO_EXPERIENCE", "ts": hl_ts, **exp, "auto_accepted": False,
+            "signal_sha": MIP._canonical_sha(exp), **G._boundary()})
+    rollback = SE.rollback_check(gov_rows_now + evo_events)
+    if rollback["rollback_proposed"]:
+        evo_events.append({
+            "event": "EVO_ROLLBACK_PROPOSAL", "ts": hl_ts, **rollback,
+            "active_rule_id": active_rule.get("rule_id"), "auto_accepted": False,
+            "signal_sha": MIP._canonical_sha(rollback), **G._boundary()})
+    events.extend(evo_events)
+    self_evolution = {
+        "failure_modes": modes,
+        "pair_count": judgement.get("pair_count", 0),
+        "pair_source": pair_source,
+        "baseline_rule_id": baseline.get("rule_id"),
+        "best_rule_id": (judgement.get("best_rule") or {}).get("rule_id"),
+        "improvement_delta": judgement.get("improvement_delta", 0),
+        "adopted": bool(judgement.get("adopt") and static["passed"]),
+        "status": judgement.get("status"),
+        "criteria": judgement.get("criteria"),
+        "active_rule_id": active_rule.get("rule_id"),
+        "label_balance": SE.label_balance(pairs),
+        "rollback": rollback,
+        "experience": exp,
+        "vendor": {k: vendor_trace.get(k) for k in ("channel", "status", "http", "model", "latency_sec")}
+                  if vendor_trace else None,
+    }
     return {
         "status": "SUCCESS",
         "prereg_sha256": prereg_sha,
@@ -566,6 +656,7 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "self_bite": self_bite,
         "improvement_proposals": proposals,
         "improvement_kind": "CRITERION_AUDIT_AND_COUNTEREXAMPLE_REPLAY",
+        "self_evolution": self_evolution,
         "governance": {"judge_reliability": judge, "pairwise": pairwise,
                        "active_cap": G.ACTIVE_CAP},
         "heuristic_infra": {
@@ -597,7 +688,8 @@ def _append_record(rec: dict, ledger_path: str | None = None) -> None:
 
 
 def run_beat_evolution(now=None, *, dry_run: bool = False, force: bool = False,
-                       ledger_path: str | None = None, action_override: str | None = None) -> dict:
+                       ledger_path: str | None = None, action_override: str | None = None,
+                       vendor_channel: str | None = "deepseek") -> dict:
     """心跳实质动作统一入口：窗口判定 → 幂等配额 → 执行动作 → append-only 落账。"""
     if action_override is not None and action_override not in ACTION_KIND:
         raise ValueError("action_override 必须属于受控枚举 ACTION_KIND")
@@ -632,7 +724,8 @@ def run_beat_evolution(now=None, *, dry_run: bool = False, force: bool = False,
                          governance_path=gov_path)
     elif kind == CRITERION_IMPROVE:
         ev = criterion_improve_once(slot["utc_iso"], slot["night_key"], dry_run=dry_run,
-                                    governance_path=gov_path, heartbeat_path=ledger_path)
+                                    governance_path=gov_path, heartbeat_path=ledger_path,
+                                    vendor_channel=vendor_channel)
     else:  # pragma: no cover - ACTION_KIND 受控枚举保护
         raise ValueError("unknown action_kind: " + str(kind))
     ok = ev.get("status") == "SUCCESS" or (dry_run and ev.get("status") == "DRY_RUN")
@@ -641,10 +734,23 @@ def run_beat_evolution(now=None, *, dry_run: bool = False, force: bool = False,
         "budget_json", "improver_heldout_delta", "feedback_origin",
         "meta_same_start", "meta_matched_budget", "meta_level_gain",
         "real_pair_control") if k in ev}
+    evo_top = {}
+    se = ev.get("self_evolution") or {}
+    if se:
+        evo_top = {
+            "evo_failure_modes": [m["mode"] for m in se.get("failure_modes", [])],
+            "evo_pair_count": se.get("pair_count"),
+            "evo_baseline_rule_id": se.get("baseline_rule_id"),
+            "evo_best_rule_id": se.get("best_rule_id"),
+            "evo_active_rule_id": se.get("active_rule_id"),
+            "evo_improvement_delta": se.get("improvement_delta"),
+            "evo_adopted": se.get("adopted"),
+            "evo_status": se.get("status"),
+        }
     rec = {**base, "status": ev.get("status"), "action_kind": kind,
            "quota_consumed": bool(base["trigger_source"] == "SCHEDULED" and ok
                                   and not dry_run and ev.get("status") == "SUCCESS"),
-           "slot": slot, "selection": sel, **pair_top, "evidence": ev}
+           "slot": slot, "selection": sel, **pair_top, **evo_top, "evidence": ev}
     if not dry_run and ev.get("status") in ("SUCCESS", "FAILED"):
         G.append_events(ev.get("governance_events", []), gov_path)
         _append_record(rec, ledger_path)

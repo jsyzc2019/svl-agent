@@ -239,8 +239,9 @@ def test_h01_historical_audit_statistics_unchanged():
     # §4S813 新增 1 个审计目录（HL + Agentic Infra + 真 RSI 机制消融接线落地后新增 Tier-1 审计目录）→ total 159→160，其余不变（RDB-24）
     # §4S814 新增 1 个审计目录（meta_level_gain 严格真证明消融（M1_NOT_PROVEN）新增 Tier-1 审计目录）→ total 160→161，其余不变（RDB-25）
     # §4S815 新增 1 个审计目录（meta_level_gain 改成真实驱动（真实跨夜成对改进者证据门）新增 Tier-1 审计目录）→ total 161→162，其余不变（RDB-26）
+    # §4S816 新增 1 个审计目录（自进化机制重构（真实驱动/可重复验证/可持续迭代）新增 Tier-1 审计目录）→ total 162→163，其余不变（RDB-27）
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        162, 34, 31, 30)
+        163, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

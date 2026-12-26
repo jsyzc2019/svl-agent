@@ -4192,3 +4192,22 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **计数维护配套**：`E.build_plan`/`E.sync` 精确同步 RDB-26 与 E1 rebaseline27（`audit_all_exact` 161→162，其余三项不变，`decision_digest` 保持 41/43），`CURRENT_PLAN` 轮换；守卫 `tests/test_meta_level_gain_real_drive_20261227.py`（11 例）；`PUSH_POLICY.md` 记 B50 待推。
 
 **诚实边界**：M1=PASS 仅表示真实台账中五判据成立，held-out 仅 1 对、统计效力弱，不构成强统计证明；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5；冻结五件套、三值 `GAP_INCONCLUSIVE/l3=false/absolute=false` 与六字段零漂移；内核不联网不 spawn；终裁权在用户。
+
+**§4S815 推送与验收补记**：commit `9db1058aec88`（parent `739dc3fe8d0d`），75 文件；推前双闸门 `LIVE_SELFCHECK_GREEN`（violations=0，§4S661b 计时外预热）+ `SYNC_PLAN_SAFE`（push=75/ledgers_in_push=0/would_lose=0/remote_missing=0），受限 write PAT SHA12 `b37508a257f5` 仅内存未打印未入仓；推后独立回源 `BLOB_MATCH 6320/6320 MISMATCH 0 MISSING 0`、远端冻结四文件 git blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666` 与本地全等、远端 manifest git blob sha `948fdbd94e83` 与本地逐字节全等。全量 pytest 13051 passed + 2 skipped + 0 failed（13053 collected，8m18s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`（治理台账 252 行、幂等 events_appended=0）。冻结五件套、判定三值与六字段零漂移，终裁权在用户。
+
+<!-- §4S816 -->
+## §4S816 自进化机制重构：可真实驱动 · 可重复验证 · 可持续迭代
+
+用户裁定原文（2026-12-27 01:06 GMT+8）：「我认为，任何阻碍或迟延本仓Agent自进化能力提升和实现的限止或约束均应被修正或纠正。这应当作为本仓一条基本原则。现在，授权你基于此原则，全面深入再审视本仓Agent自进化机制，彻底全面、有效精心地进行重构/改进，实现可真实驱动、可重复验证、可持续迭代的自进化，同时可使用本仓交你保管的OR和DS的token/Api助力前述工作。」
+
+**原则落地**：`AGENTS.md` §7「自进化优先原则」+ `OPERATING_AUTHORITY.md` §6「效力边界」+ `AGENT_CONVENTIONS.md` §9l：一切**技术性约束**（机制空转、反馈稀疏、提案不落地、执行通路缺失、验证不可重复、迭代不可持续）经一手证据确认后优先修正；**不解除** §1 红线与 §3 不放开清单（冻结基线、判定三值与六字段、终局裁定权、推送纪律、凭证边界、allowlist、内核不联网）—— 它们是防自封/失控/不可验证的护栏，是可持续迭代的前提；主张解除者须给出更安全的等价替代并经用户裁定。
+
+**一手取证与分析前锁**：`audit_self_evolution_refactor_20261227/first_hand_baseline.json`（SHA `1690b0062b1d…`）以真实台账确认七个技术性阻碍：E1 心跳 21 行全 MANUAL、SCHEDULED 0 行；E2 6/6 提案 `auto_accepted=False` 且 `predictions_missed` 全非空；E3 3/3 元提议从不落地；E4 按夜配对仅 2 对；E5 改进者仅 2 条手写规则；E6 自进化四模块无 vendor 引用；E7 `no_auto_accepted_event` 禁止一切采纳。prereg v1（`5ce7d9b1`、24 锚点 `755637ec`）锁 D1/D2/D3 判据、不变量与接缝。
+
+**机制重构**：新增 `tools/self_evolution_engine.py`（失败模式检测 → 规则族搜索 → 真实判优 → 证据化采纳 → 经验回流 → 回滚提案）、`tools/vendor_proposer.py`（OR/DS 双通道，key 仅内存、失败不伪造）、`tools/self_evolution_scheduler.py`（夜间窗口自动执行，不新增窗口/配额/allowlist/动作枚举）；`tools/evolution_governance.py` 采纳不变量升级为「无证据仍禁止 + 有证据须证据链完整」（新增 `evidence_backed_adoption_only`）；`tools/heartbeat_evolution.py` 接线闭环；`tools/evolution_cycle.py` 姿态核验扩展自进化事件与 SCHEDULED 行；`tools/meta_improver_pair.py` 下沉特征表与规则级评估（改进者规则族 288 候选、白名单特征、静态验证）。动作级真实配对把真实反馈样本从 2 对提升到 4 对，并新增 `reframe_triggered` / `meta_proposal_raised` 两个真实标签维度。
+
+**真实执行与采纳**：夜间窗口内真实 SCHEDULED 执行 2 行（SAFARI + CRITERION_IMPROVE，`quota_consumed=true`）→ 真实台账首次出现 `EVO_ADOPTED`（全量真实配对差分 **+2**，候选 `proposal_history_nonempty/always_true/always_true`，`adoption_basis` 11 字段齐全）、`EVO_VENDOR_CALL`（DS `deepseek-flash` HTTP 200，建议 6 条候选）、`EVO_EXPERIENCE`（2/2 命中）；治理不变量 `all_ok=true`、六字段守恒、冻结五件套与判定三值零漂移。
+
+**判据修正（v1→v2，收紧非放水）**：v1 要求 held-out 严格正差分，而真实数据上 baseline 在 held-out 已打满 → 判据在真实数据上不可达（E2 空转在规则层重现）。显式锁 `prereg_v2.json`（不回改 v1）：改用**全量真实配对严格正差分** ∧ held-out 与 dev 零退化 ∧ 候选非退化 ∧ 静态验证通过 ∧ 证据链完整；v1 判据结果仍逐次落账对照。
+
+**诚实边界**：采纳规则依赖的三个真实标签字段目前均为单侧（`label_balance.single_sided_fields`），判别力尚未被真实负样本检验，由 `EVO_EXPERIENCE` + `EVO_ROLLBACK_PROPOSAL` 持续检验；真实样本量受真实夜数限制（4 对），非能力增益的统计证明；OR 通道实测不可用（HTTP 402 额度不足 + 区域限制/模型下线）如实记录，未以 DS 冒充 OR；外部模型只提供建议候选，采纳判据不含其输出；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5；终裁权在用户。

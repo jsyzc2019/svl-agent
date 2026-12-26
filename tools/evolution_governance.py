@@ -690,6 +690,28 @@ def governance_sync_closeout(*, receipt: dict, now=None, ledger_path: str | None
             "old": old, "new": new, "appended": added, **_boundary()}
 
 
+ADOPTION_BASIS_FIELDS = (
+    "candidate_id", "candidate_sha256", "source", "verification_report_sha256",
+    "real_heldout_report_sha256", "improvement_delta", "regression_count",
+    "counterexample_failures", "night_key", "real_ledger_sha256",
+)
+
+
+def _adoption_basis_complete(row: dict) -> bool:
+    """§4S816 证据化采纳：只有带完整证据链的自动采纳才被允许（无证据仍然禁止）。"""
+    basis = row.get("adoption_basis")
+    if not isinstance(basis, dict):
+        return False
+    if not all(k in basis and basis[k] not in (None, "") for k in ADOPTION_BASIS_FIELDS):
+        return False
+    delta = basis.get("improvement_delta")
+    if not isinstance(delta, (int, float)) or isinstance(delta, bool) or delta <= 0:
+        return False
+    if basis.get("regression_count") != 0 or basis.get("counterexample_failures") != 0:
+        return False
+    return True
+
+
 def governance_invariants(*, replay: dict | None = None, rows=None) -> dict:
     """事实性不变量（供 finalize 硬守卫）：全部可现场复核，零自证。
 
@@ -706,7 +728,10 @@ def governance_invariants(*, replay: dict | None = None, rows=None) -> dict:
         and r.get("enters_verdict") is False and r.get("never_self_declare_L5") is True
         and r.get("verdict") == "GAP_INCONCLUSIVE"
         for r in rows)
-    checks["no_auto_accepted_event"] = not any(r.get("auto_accepted") is True for r in rows)
+    checks["no_auto_accepted_event"] = not any(
+        r.get("auto_accepted") is True and not _adoption_basis_complete(r) for r in rows)
+    checks["evidence_backed_adoption_only"] = all(
+        not r.get("auto_accepted") is True or _adoption_basis_complete(r) for r in rows)
     checks["no_auto_retired_event"] = not any(r.get("auto_retired") is True for r in rows)
     checks["no_accepted_state_without_observation"] = not any(
         r.get("event") == "PROPOSAL" and r.get("state") == "ACCEPTED" for r in rows)
