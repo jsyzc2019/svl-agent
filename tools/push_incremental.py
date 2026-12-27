@@ -115,7 +115,9 @@ def main(argv=None) -> int:
     ap.add_argument("--rebaseline", action="store_true",
                     help="仅重建本地基线快照（不联网、不推送）")
     ap.add_argument("--all", action="store_true",
-                    help="推送全部本地文件（忽略基线差异），用于基线缺失时重建")
+                    help="强制全量推（忽略基线差异）；远端已存在的 blob 自动跳过（§4S826）")
+    ap.add_argument("--no-blob-skip", action="store_true",
+                    help="禁用「跳过远端已存在 blob」优化（用于对照实测；会重传全部文件）")
     args = ap.parse_args(argv)
 
     t_start = time.time()
@@ -183,6 +185,34 @@ def main(argv=None) -> int:
 
     head = api.head()
     _log("[stage] head %s" % head["sha"][:12])
+
+    # §4S826：--all 时先比对远端已有 blob（分层 tree，零内容上传），
+    # 只上传远端缺失/内容不同的文件 —— 全量推从 ~17 分钟降到 ~2 分钟。
+    if args.all and not args.no_blob_skip:
+        t_bl = time.time()
+        remote_map = S.fetch_remote_blob_map(api, incremental)
+        skip, need = [], []
+        for it in man["files"]:
+            p = it["path"]
+            if p not in incremental:
+                continue
+            loc = _sha256_file(ROOT / p)
+            rsha = remote_map.get(p)
+            if rsha is None:
+                need.append(p)
+                continue
+            # git blob sha 与 sha256 不同口径 → 用 git blob sha 比对
+            try:
+                gbs = S.git_blob_sha((ROOT / p).read_bytes())
+            except Exception:
+                need.append(p)
+                continue
+            (skip if gbs == rsha else need).append(p)
+        incremental = need
+        if "RELEASE_MANIFEST.json" not in incremental:
+            incremental.append("RELEASE_MANIFEST.json")
+        _log("[stage] blob-skip: remote_hit=%d need_upload=%d (%.1fs)"
+             % (len(skip), len(incremental), time.time() - t_bl))
 
     from svagent import boundary_attestation as BA
     BA.live_regression()

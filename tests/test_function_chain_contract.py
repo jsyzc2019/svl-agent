@@ -108,9 +108,12 @@ class FunctionChainContractTests(unittest.TestCase):
         self.assertEqual(K.decision_digest()['total_decisions'], 43)
         # §4S791 日历推进至 12-24：真实 stale_footprints=2 → PRUNE(0.6) 压过 SEEK(0.3)，
         # TBM-1（prereg db3b0499）精确同步，不放宽；execute_agenda 与真实议程必须一致
+        # §4S824 日历再推进至 12-27：11-24 与 11-27 两批心跳足迹跨 30 天阈值 →
+        # 真实 stale_footprints 2→10、PRUNE urgency 0.6→0.9（上限）。判据/阈值/公式均未改，
+        # 按 prereg_staleness_calendar_advance_20261227.json 精确同步真实读数，不放宽断言强度。
         ag = K.autonomous_agenda()
         self.assertEqual(ag['chosen'], 'PRUNE')
-        self.assertEqual(ag['signals']['stale_footprints'], 2)
+        self.assertEqual(ag['signals']['stale_footprints'], 10)
         self.assertEqual(K.execute_agenda(ag, log_path=L('e'), use_log_path=L('e'))['agenda'], 'PRUNE')
         self.assertFalse(K.verify_fix_effect({})['accepted'])
         self.assertEqual(len(K.propose()), 21)

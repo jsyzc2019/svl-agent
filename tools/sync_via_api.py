@@ -223,6 +223,88 @@ def fetch_remote_ledgers_by_dir(api: GitHubAPI, workers: int = 8,
     return out
 
 
+def fetch_remote_blob_map(api: GitHubAPI, paths: list[str], workers: int = 6) -> dict:
+    """分层取得远端文件 blob sha 映射（**按需下钻**，不拉全树）。
+
+    §4S826：`--all` 强制全量推时，若不先比对远端已有 blob，就会对 6392 个文件
+    逐个做 `POST /git/blobs`（实测 5.55 blobs/s → 6392 个需约 19 分钟，且重复传 284.7MB）。
+
+    GitHub 的 git 对象是**内容寻址**的：blob sha = sha1("blob <len>\0<content>"）。
+    故本地算出 git blob sha 后，若与远端 tree 条目里的 sha 相同，即证明该 blob
+    **已存在于远端**，无需重传（`create_blob` 会返回同一 sha，等价）。
+
+    本函数按**目录分层**下钻：顶层 tree 一次（非递归）→ 只对含目标文件的子目录
+    再查（非递归）→ 直到叶子。全程不触发 `recursive=1`（实测 59–149.3s）。
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    wanted = list(paths)
+    by_dir: dict[str, list[str]] = {}
+    for p in wanted:
+        by_dir.setdefault(os.path.dirname(p), []).append(p)
+
+    found: dict[str, str] = {}
+
+    def _tree_for(dir_sha: str) -> dict:
+        return api._req("GET", "/repos/%s/git/trees/%s" % (api.repo, dir_sha))
+
+    # 顶层：一次非递归 tree
+    try:
+        root = _tree_for(api.head()["commit"]["tree"]["sha"])
+    except Exception:
+        return found
+    top = {it["path"]: it for it in root.get("tree", []) if "path" in it}
+
+    # 顶层直接命中的文件
+    subdirs: dict[str, list[str]] = {}
+    for d, files in by_dir.items():
+        if d == "":
+            for f in files:
+                e = top.get(f)
+                if e and e.get("type") == "blob":
+                    found[f] = e["sha"]
+            continue
+        # 该目录下可能有多个文件（嵌套更深）→ 交给递归下钻
+        subdirs.setdefault(d, []).extend(files)
+
+    def _descend(dir_path: str, dir_sha: str, files: list[str]) -> None:
+        """在 dir_sha 下查找 files（files 均为 dir_path 的直接子文件或更深）。"""
+        try:
+            data = _tree_for(dir_sha)
+        except Exception:
+            return
+        entries = {it["path"]: it for it in data.get("tree", []) if "path" in it}
+        for f in files:
+            rel = f[len(dir_path) + 1:] if dir_path else f
+            if "/" in rel:
+                continue  # 更深层，由对应子目录处理
+            e = entries.get(rel)
+            if e and e.get("type") == "blob":
+                found[f] = e["sha"]
+        # 需要再下钻的子目录
+        deeper: dict[str, list[str]] = {}
+        for f in files:
+            rel = f[len(dir_path) + 1:] if dir_path else f
+            if "/" not in rel:
+                continue
+            sub = rel.split("/", 1)[0]
+            deeper.setdefault(sub, []).append(f)
+        for sub, fs in deeper.items():
+            e = entries.get(sub)
+            if e and e.get("type") == "tree":
+                _descend((dir_path + "/" + sub) if dir_path else sub, e["sha"], fs)
+
+    # 并发下钻各顶层子目录
+    tops = {}
+    for d, files in subdirs.items():
+        first = d.split("/", 1)[0]
+        tops.setdefault(first, []).extend(files)
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, max(1, len(tops))))) as ex:
+        list(ex.map(lambda kv: _descend(kv[0], top[kv[0]]["sha"], kv[1]) if kv[0] in top else None,
+                    list(tops.items())))
+    return found
+
+
 def build_entries(files: list[str], root: str) -> list[tuple[str, bytes]]:
     """读待推文件为 (相对路径, raw bytes)；缺文件/越界/符号链接直接拒绝。
 

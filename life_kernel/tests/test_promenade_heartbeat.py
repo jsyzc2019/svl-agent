@@ -81,8 +81,11 @@ def test_real_ledger_not_faked_idle():
     """
     dec = K.autonomous_agenda()
     assert dec["chosen"] == "PRUNE"
-    assert dec["signals"]["stale_footprints"] == 2
-    assert dec["chosen_urgency"] == min(0.9, 0.2 + 0.2 * 2)  # 0.6000000000000001，真实状态驱动非恒值
+    # §4S824 日历推进至 12-27：真实 stale_footprints 2→10（11-24 与 11-27 两批跨 30 天阈值），
+    # urgency = min(0.9, 0.2 + 0.2*10) = 0.9（达上限）。阈值/公式/判据未改；
+    # 按 prereg_staleness_calendar_advance_20261227.json 精确同步真实读数。
+    assert dec["signals"]["stale_footprints"] == 10
+    assert dec["chosen_urgency"] == min(0.9, 0.2 + 0.2 * 10)  # 0.9，真实状态驱动非恒值
     assert dec["signals"]["inbound_echo"]["count"] == 2
     assert dec["echo_awareness"]["heard_external"] is True
     assert dec["readonly"] is True
