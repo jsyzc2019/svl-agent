@@ -582,6 +582,7 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         vendor_trace["text_head"] = (vres.get("text") or "")[:600]
         extra_rules = SE.llm_suggested_rules(vres.get("text"))
     judgement = SE.search_and_judge(pairs, baseline, extra_rules=extra_rules)
+    rejudge_check = SE.rejudge_due(pairs, gov_rows_now, night_key=night_key)
     static = SE.verify_rule_static(judgement.get("best_rule") or {})
     active_rule = MIP.current_rule(gov_rows_now)
     prod_perf = SE.production_rule_performance(active_rule, pairs)
@@ -608,9 +609,11 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "signal_sha": basis["basis_sha256"], **G._boundary()})
     else:
         evo_events.append({
-            "event": "EVO_JUDGEMENT", "ts": hl_ts, "adopted": False,
+            "event": "EVO_JUDGEMENT", "ts": hl_ts, "night_key": night_key, "adopted": False,
             "status": judgement["status"], "improvement_delta": judgement["improvement_delta"],
             "criteria": judgement["criteria"],
+            "rejudge": rejudge_check["due"], "rejudge_reason": rejudge_check["reason"],
+            "rejudge_check": rejudge_check,
             "baseline_rule_id": baseline.get("rule_id"),
             "best_rule_id": (judgement.get("best_rule") or {}).get("rule_id"),
             "static_verification_passed": static["passed"],
@@ -621,7 +624,8 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "production_regression_check": prod_check,
             "label_balance": SE.label_balance(pairs),
             "auto_accepted": False, "auto_adopt_allowed": False,
-            "signal_sha": MIP._canonical_sha(judgement), **G._boundary()})
+            "signal_sha": MIP._canonical_sha({"judgement": judgement,
+                                              "rejudge": rejudge_check}), **G._boundary()})
     if vendor_trace:
         evo_events.append({
             "event": "EVO_VENDOR_CALL", "ts": hl_ts, **vendor_trace,
@@ -668,6 +672,7 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "rollback": rollback,
         "production_rule_performance": prod_perf,
         "production_regression_check": prod_check,
+        "rejudge_check": rejudge_check,
         "experience": exp,
         "vendor": {k: vendor_trace.get(k) for k in ("channel", "status", "http", "model", "latency_sec")}
                   if vendor_trace else None,

@@ -11,11 +11,11 @@
 | 指标 | 数值 | 来源（现场实测） |
 |---|---|---|
 | 推导进度 | §1–§115 | `commentary.md` 最高节 |
-| 交接账本 | §4S817 | `SESSION_HANDOFF.md` 最高节标记 |
+| 交接账本 | §4S818 | `SESSION_HANDOFF.md` 最高节标记 |
 | 知识库条目 | 507 | `knowledge_base_store.json` |
 | 会拦门禁 check_* | 1616 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 13067 | `pytest --collect-only` 现场实测 |
+| 现场测试项 | 13069 | `pytest --collect-only` 现场实测 |
 | 测试文件 | 528 | `tests/` + `life_kernel/tests/` |
 | 可执行模块 | 486 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |

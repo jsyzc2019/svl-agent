@@ -213,6 +213,57 @@ def production_regression_check(perf: dict, ledger_rows: list) -> dict:
     }
 
 
+REJUDGE_MIN_PAIRS = 24
+REJUDGE_MIN_FALSE_FIELDS = 30
+REJUDGE_MIN_NIGHTS = 3
+
+
+def rejudge_due(pairs: list, governance_rows: list, *, night_key: str | None = None) -> dict:
+    """保留裁定后的「积累到期需再判」判定（三项须同时满足；只判到期，不改判据）。"""
+    false_fields = 0
+    for p in pairs:
+        for f in TARGETS:
+            if p["label"].get(f) is False:
+                false_fields += 1
+    judgements = [r for r in governance_rows if r.get("event") == "EVO_JUDGEMENT"]
+    last_night = judgements[-1].get("night_key") if judgements else None
+    nights_since = None
+    if last_night and night_key:
+        try:
+            import datetime as _dt
+            nights_since = (_dt.date.fromisoformat(night_key)
+                            - _dt.date.fromisoformat(last_night)).days
+        except ValueError:
+            nights_since = None
+    cond = {
+        "min_real_pairs": REJUDGE_MIN_PAIRS,
+        "min_false_fields": REJUDGE_MIN_FALSE_FIELDS,
+        "min_nights_since_last_judgement": REJUDGE_MIN_NIGHTS,
+    }
+    actual = {
+        "real_pairs": len(pairs),
+        "false_fields": false_fields,
+        "nights_since_last_judgement": nights_since,
+    }
+    met = {
+        "real_pairs": len(pairs) >= REJUDGE_MIN_PAIRS,
+        "false_fields": false_fields >= REJUDGE_MIN_FALSE_FIELDS,
+        "nights_since_last_judgement": (nights_since is not None
+                                        and nights_since >= REJUDGE_MIN_NIGHTS),
+    }
+    due = all(met.values())
+    missing = [k for k, v in met.items() if not v]
+    return {
+        "due": due, "conditions": cond, "actual": actual, "met": met,
+        "missing_conditions": missing,
+        "reason": ("REJUDGE_DUE_ALL_CONDITIONS_MET" if due
+                   else "REJUDGE_NOT_DUE:" + ",".join(missing)),
+        "last_judgement_night_key": last_night,
+        "auto_rollback": False,
+        "no_automatic_rollback": True,
+    }
+
+
 def detect_failure_modes(governance_rows: list, heartbeat_rows: list) -> list:
     """确定性失败模式检测（每条附真实证据引用）。"""
     modes = []

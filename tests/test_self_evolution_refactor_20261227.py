@@ -234,3 +234,42 @@ def test_14_overfitting_candidate_is_rejected_not_forced():
 def G_ok(row):
     from tools import evolution_governance as G
     return G._adoption_basis_complete(row) is True
+
+
+def test_15_retain_decision_recorded_and_no_auto_rollback():
+    """§4S818：用户裁定「保留积累再判」须落 append-only 事实，且 Agent 不得自动回滚。"""
+    gov = _rows("life_kernel/data/evolution_governance_log.jsonl")
+    dec = [r for r in gov if r.get("event") == "EVO_RULE_RETAIN_DECISION"]
+    assert dec, "保留裁定必须落治理台账"
+    d = dec[-1]
+    pre4 = _load("prereg_v4.json")
+    for k in pre4["retain_decision_event_locked"]["required_fields"]:
+        assert k in d, "保留裁定事件缺字段: " + k
+    assert d["ruling"] == "RETAIN_AND_REJUDGE_LATER"
+    assert d["ruling_verbatim"] == "保留积累再判"
+    assert d["auto_rollback"] is False and d["auto_adopt_allowed"] is False
+    assert d["no_automatic_rollback"] is True
+    assert isinstance(d["production_rule_full_scored"], int) and d["production_rule_full_scored"] > 0
+    # 裁定后不得出现自动回滚事件
+    assert not [r for r in gov if r.get("event") == "EVO_RULE_ROLLBACK"]
+
+
+def test_16_rejudge_due_conditions_gate():
+    """到期再判的三项条件须同时满足；未满足时如实列出缺项。"""
+    from tools import self_evolution_engine as SE
+    gov = _rows("life_kernel/data/evolution_governance_log.jsonl")
+    hb = _rows("life_kernel/data/heartbeat_evolution_log.jsonl")
+    pairs = SE.build_action_pairs(hb, gov)
+    now = SE.rejudge_due(pairs, gov, night_key="2026-12-27")
+    assert now["due"] is False
+    assert set(now["missing_conditions"]) <= {"real_pairs", "false_fields",
+                                              "nights_since_last_judgement"}
+    assert now["auto_rollback"] is False and now["no_automatic_rollback"] is True
+    # 构造满足三项的夹具（仅用于验证到期逻辑，不写入台账）
+    fake_pairs = [{"label": {"recurring_proposal_will_repeat": False,
+                             "prediction_hit_rate_will_be_zero": False},
+                   "snapshot": {}} for _ in range(SE.REJUDGE_MIN_PAIRS)]
+    fake_gov = [{"event": "EVO_JUDGEMENT", "night_key": "2026-12-20"}]
+    due = SE.rejudge_due(fake_pairs, fake_gov, night_key="2026-12-27")
+    assert due["due"] is True and due["reason"] == "REJUDGE_DUE_ALL_CONDITIONS_MET"
+    assert due["missing_conditions"] == []

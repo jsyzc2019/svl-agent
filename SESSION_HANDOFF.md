@@ -4228,3 +4228,20 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **顺带发现的真问题**：§4S816 的采纳是在单侧标签下达成的；扩样到含 False 的真实样本后，该生产规则真实表现仅 **25/38（65.8%）** —— 单侧标签下的采纳判别力未被真实负样本检验。本轮已把该表现落为基线（`production_rule_full_correct/scored`），后续退化即落 `EVO_ROLLBACK_PROPOSAL`；**不自动回滚**，是否回滚由用户裁定。结论：判据在真实负样本下正确拒绝了虚高采纳 —— 判据正确工作不是失败，强行采纳才是失败。
 
 **诚实边界**：False 样本来自真实历史事件窗口，非构造、非回填、未改写历史行；`no_regression` 的真实 False 仍缺（台账无回归事件）；按夜配对语义与 §4S815/§4S816 已锁证据链未动（标签语义修正只作用于动作级配对）；报告 `REAL_SAMPLE_FALSE_FILL_20261227.md`、证据 `audit_self_evolution_refactor_20261227/real_sample_run_result.json`、守卫 `tests/test_self_evolution_refactor_20261227.py`（14 例）；终裁权在用户。
+
+**§4S817 推送与验收补记**：commit `4acda6aeb382`（parent `d11e14a3ca27`），19 文件；推前双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`（push=19/ledgers_in_push=0/would_lose=0/remote_missing=0），受限 write PAT 仅内存未打印未入仓；推后独立回源 `BLOB_MATCH 6360/6360 MISMATCH 0 MISSING 0`、远端 manifest 与本地逐字节全等、冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666`。全量 pytest 13065 passed + 2 skipped + 0 failed（13067 collected，8m24s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`（治理台账 268 行、幂等 events_appended=0），accept 全绿、自进化姿态全绿（EVO 事件四类齐备）。冻结五件套、判定三值与六字段零漂移，终裁权在用户。
+
+<!-- §4S818 -->
+## §4S818 用户裁定「保留积累再判」落地：裁定落账 + 到期再判机制
+
+用户裁定原文（2026-12-27 08:08 GMT+8）：「保留积累再判」。对象：§4S816 采纳的生产改进者规则（`proposal_history_nonempty / always_true / always_true`）。
+
+**分析前锁**：`audit_self_evolution_refactor_20261227/prereg_v4.json`（不回改 v1/v2/v3）：锁定裁定事件字段、复判触发条件与「复判不通过也不自动回滚」的硬约束。
+
+**裁定落账（append-only）**：真实治理台账新增 `EVO_RULE_RETAIN_DECISION` 1 条，含裁定原文「保留积累再判」、规则标识、当前真实表现基线、再判条件与触发状态、`auto_rollback=false`、`no_automatic_rollback=true`；`OPERATING_AUTHORITY.md` §7 追加裁定，`AGENT_CONVENTIONS.md` §9m 追加纪律。
+
+**到期再判机制**：`self_evolution_engine.rejudge_due` + 心跳接线 → 每次判定落 `EVO_JUDGEMENT.rejudge / .rejudge_reason / .rejudge_check`。触发条件三项须同时满足：真实配对数 ≥ 24 ∧ 真实 False 字段数 ≥ 30 ∧ 距上次判定 ≥ 3 夜；当前实测 19 对 / 25 False / 夜数 0 → **未到期**，缺项如实落账。到期自动执行一次完整判定（沿用 prereg v2 `criteria_v2`，不为凑采纳改判据）；复判不通过亦不得自动回滚，回滚仍属用户裁定。
+
+**真实复跑（MANUAL，窗口外，不占配额，已如实标注）**：19 对 / 38 字段，候选全量 +5 但 held-out 退化 → 仍不采纳；生产规则真实表现随样本增长由 25/38 更新为 **27/40（67.5%）**，逐次落账（保留不等于认可，不粉饰）。治理不变量与姿态 `all_ok=true`、六字段守恒、冻结五件套与判定三值零漂移。
+
+**报告**：`RETAIN_REJUDGE_DECISION_20261227.md`；证据 `audit_self_evolution_refactor_20261227/retain_decision_result.json`；守卫 `tests/test_self_evolution_refactor_20261227.py`（16 例）。终裁权在用户。
