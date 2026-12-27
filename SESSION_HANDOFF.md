@@ -4245,3 +4245,10 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **真实复跑（MANUAL，窗口外，不占配额，已如实标注）**：19 对 / 38 字段，候选全量 +5 但 held-out 退化 → 仍不采纳；生产规则真实表现随样本增长由 25/38 更新为 **27/40（67.5%）**，逐次落账（保留不等于认可，不粉饰）。治理不变量与姿态 `all_ok=true`、六字段守恒、冻结五件套与判定三值零漂移。
 
 **报告**：`RETAIN_REJUDGE_DECISION_20261227.md`；证据 `audit_self_evolution_refactor_20261227/retain_decision_result.json`；守卫 `tests/test_self_evolution_refactor_20261227.py`（16 例）。终裁权在用户。
+
+**§4S818 推送与验收补记**：commit `8daad3372071`（parent `6079a2882348`），22 文件；推前双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`（push=22/ledgers_in_push=0/would_lose=0/remote_missing=0），受限 write PAT 仅内存未打印未入仓；推后独立回源 `BLOB_MATCH 6369/6369 MISMATCH 0 MISSING 0`、远端 manifest 与本地逐字节全等、冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666`。全量 pytest 13067 passed + 2 skipped + 0 failed（13069 collected，8m27s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`（治理台账 270 行、幂等 events_appended=0），accept 与自进化姿态全绿。冻结五件套、判定三值与六字段零漂移，终裁权在用户。
+
+<!-- §4S819 -->
+## §4S819 自进化调度定时器安装器 `tools/install_heartbeat_timer.sh`
+
+背景：§4S818 实测沙箱内守护进程会随会话/沙箱回收终止，真实夜数累积需在真实机器上挂"只负责唤醒"的定时器。新增 `tools/install_heartbeat_timer.sh`（crontab 为主 + systemd 等价片段）：`--dry-run` 只读预演、`--install` 幂等安装（唯一 marker、安装前先清除旧条目、`mktemp` 备份、先打印 diff）、`--status`（条目 + 程序侧 `--plan` 只读状态 + 日志尾部）、`--uninstall`、`--print-systemd`；解释器绝对路径定位并校验版本与 `import tools.heartbeat_evolution` 可用；日志默认写仓外状态目录（仓内须 `.log` 以免进发布清单）；脚本不触碰窗口/配额/allowlist/动作枚举、不内嵌心跳逻辑、不含 `rm -rf`/`eval` 等危险操作。守卫 `tests/test_install_heartbeat_timer_20261227.py`（7 例）。本仓沙箱无 crontab，安装动作需在真实机器上先 `--dry-run` 再 `--install`；报告 `HEARTBEAT_TIMER_INSTALLER_20261227.md`。
