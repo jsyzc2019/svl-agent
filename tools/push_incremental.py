@@ -114,6 +114,8 @@ def main(argv=None) -> int:
     ap.add_argument("--token-file", default=TOKEN_FILE)
     ap.add_argument("--rebaseline", action="store_true",
                     help="仅重建本地基线快照（不联网、不推送）")
+    ap.add_argument("--all", action="store_true",
+                    help="推送全部本地文件（忽略基线差异），用于基线缺失时重建")
     args = ap.parse_args(argv)
 
     t_start = time.time()
@@ -154,6 +156,9 @@ def main(argv=None) -> int:
     for it in man["files"]:
         p = it["path"]
         if S.LEDGER_RE.match(p):
+            continue
+        if args.all:
+            incremental.append(p)
             continue
         cur = _sha256_file(ROOT / p)
         if base_map.get(p) == cur:

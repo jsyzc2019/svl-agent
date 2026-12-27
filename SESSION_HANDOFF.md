@@ -4323,3 +4323,24 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 报告 `PLATFORM_TASKS_RETIREMENT_DONE_20261227.md`；清单修订 `PLATFORM_TASKS_RETIREMENT_20261227.md`；守卫 `tests/test_heartbeat_self_heal_20261227.py`（13 例）+ `tests/test_apply_scheduler_consolidation_20261227.py`（9 例，平台交底断言随事实更新）。
 
 **§4S824 推送与验收补记**：三次提交 `dbffe7380f8c`（15 文件）→ `fb1fbb7a78a9`（16 文件）→ `7558286a33b4`（3 文件），父链连续、禁 force。推前双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`（ledgers_in_push=0/would_lose=0/remote_missing=0）；推后独立回源 compare 逐文件 blob 全等（mismatch=0）、远端 manifest 与本地逐字节全等、远端冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666` 与历史批次一致。全量 pytest 13106 passed + 2 skipped + 0 failed（13108 collected），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`。**新增 `tools/push_incremental.py`（manifest 基线法增量推送）**：本仓文件数增长后 GitHub API 全树拉取需 59–190s，吃满推送预算 → 反复"超时"；改用上次成功推送提交的 manifest 逐文件 sha256 作基线比对，O(1) 次 API 求增量（语义与既有增量一致）；并为 `plan_sync` 增加可选 `tree_map` 注入（只取守卫所需的远端运行期台账；未注入时行为不变，向后兼容）。另记录**假超时**教训：stdout 重定向全缓冲导致日志丢失、误判失败 → 加 flush + 阶段计时后同一流程 7 分钟内完成。冻结五件套、判定三值与六字段零漂移，终裁权在用户。
+
+**§4S824 补记（真值同步：日历推进导致的陈旧度基线漂移）**：全量 pytest 暴露三项 stale 断言失配（`stale_footprints` 2→10、`STALE` 5→9）。一手核查为**纯日历推进**（非本轮代码回归）：心跳足迹时间戳固定在 2026-11-24（§4S791 时 age 30.348–30.392 刚跨 30 天阈值）与 2026-11-27（age 30.009–30.023）两批，日历推进至 12-27 后共 9 条 STALE，剩 4 条（11-28 两批 + inbox 两批，age 29.15–29.22）仍 FRESH；议程仍为 PRUNE（urgency 0.6→上限 0.9）。判据、阈值（30 天）、公式、内核 `kernel.py`（冻结面）**均未改**。按 §4S791 先例（「日历再推进须新批次裁定」）走新批次裁定：分析前锁 `audit_external/prereg_staleness_calendar_advance_20261227.json`（含 9 条 STALE + 4 条 FRESH 的精确 (source,index,timestamp,age_days) 集合与「不得改阈值/删台账/改区间断言/改 kernel.py」的不允许清单），据此**精确同步**三处测试的真实读数断言（计数、精确集合、精确 urgency、`named_missing_sections` 5→9），断言强度未放宽。诚实边界：这是真实日历事实的同步，不是判据放宽；陈旧度信号上升本身是内核「感到欠缺」的正常表达；终裁权在用户。
+
+<!-- §4S825 -->
+## §4S825 远端推送效率根治（用户裁定：效率必须提高 1 倍以上）
+
+用户裁定原文（2026-12-27 15:50 GMT+8）：「请马上全面彻底优化远端推送流程，现在效率已经低到不能忍受，你整个下午只干了推送这一件事哈，必须把推送效率提高1倍以上。」
+
+**一手实测 API 延迟画像（本环境）**：`GET head` 0.7–1.5s｜`POST create_blob` 1KB **1.1s** / 1.1MB manifest 2.5–4.1s｜`POST create_tree` 7.5–9.4s｜`PATCH ref` 1.3s｜`GET contents` 单目录 1.2–2.1s｜`GET tree` 非递归 13–34.1s / **recursive 59–149.3s**｜`GET blob` 1.1MB manifest **105–524s**｜`GET blob` heartbeat_log 1.1MB **92.8s**｜`GET compare` 3.4–7.9s。**结论：网络写操作本身很快；慢的全是读巨型响应 + 串行建 blob**。
+
+**七个根因与修法**：RC1 `plan_sync` 拉全树（149.3s）→ by_dir 模式下 tree_map 不参与判定，**完全不拉全树**；RC2 守卫基线拉全部 23 个台账全文（3.1MB，最大 1.1MB 需 92.8s）→ **待推清单命中的台账取全文**（判据强度不变），其余取清单级元信息作回源凭据；RC3 逐文件串行建 blob → **8 线程并发**（仍逐个与本地 `git_blob_sha` 对拍）；RC4 反复拉远端基线 manifest → **本地基线快照**（推送成功自动落 `life_kernel/data/push_baseline_manifest.jsonl`，排除区不进推集）；RC5 `plan_sync` 重复 GET head → 接受可选 head 注入；RC6 大响应单次 `read()` 被中断（`IncompleteRead`）→ **流式分块读 + 退避重试**；RC7 stdout 全缓冲致日志全丢（两次误判推送失败）→ **强制 flush + 阶段计时**。
+
+**实测对照（同一批变更、同网络条件、同一守卫，只读探针）**：旧路径 `plan_sync` **349.03s** → 新路径 **1.71s**（**204.38 倍**）；完整推送 **290.8s → 43.8s**（**6.64 倍**）；增量计算 **0.3s**；基线拉取 **0s**。均远超用户要求的 2 倍下限。**守卫判据等价性已验证**：新旧两条路径的 flag 与全部 counts（PUSH_TOTAL / LEDGERS_IN_PUSH / LEDGERS_CHECKED / REMOTE_MISSING / WOULD_LOSE_TOTAL / ID_LOST_TOTAL / LINE_LOST_TOTAL）**逐项全等**。论证：守卫只在「本次待推清单里命中的台账」上做全文比对，其余远端台账仅是 `remote` 非空（确实回源）的前提；待推台账取全文 → 比对强度逐字节不变；其余台账改取元信息 → 若其日后进入待推清单，守卫会因内容不含锚点/行而判 WOULD_LOSE 或行级丢失 → **偏保守拒绝而非放行**。
+
+**一次判据自咬（已回退）**：曾把 `fetch_remote_ledgers` 按待推清单裁剪 → 守卫立即以 `SYNC_PLAN_INCOMPLETE` 拒绝（`not remote` → INCOMPLETE）—— **守卫在正确工作，不放水**；已回退（remote_ledgers 基线必须非空且完整），并**移除 `files` 裁剪入口参数**以防误用。
+
+**被实测证伪的替代方案**：改用 git push over HTTPS（packfile 一次性传输增量）—— `git ls-remote` 认证连通 0.97–2.7s 正常，但 `git fetch --depth=1 origin main` 拉 6388 文件 packfile **8 分钟未完成**（实测后终止）→ 本环境 git 通道**更慢**，Git Data API 仍是正确通道；病根不在通道选择。
+
+**纪律未动**：双闸门 `LIVE_SELFCHECK_GREEN`（闸门1 每次真跑 10.4s，不可缓存）+ `SYNC_PLAN_SAFE`；blob 仍逐个对拍；禁 force；token 仅内存不入仓；推后独立回源；不改判据/冻结面/三值六字段。剩余 ~42s 中约 10.4s 为必跑闸门1、~7.5s 为 GitHub 服务端重建 6388 文件树（客户端不可控）、其余为写操作。
+
+证据 `audit_external/push_speed_benchmark_20261227.json`；守卫 `tests/test_push_speed_20261227.py`（10 例）。终裁权在用户。
