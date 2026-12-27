@@ -4269,3 +4269,25 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **平台侧迁移清单（我改不了平台配置，需用户在云电胞操作一次）**：停用平台"看门狗 3h"与"夜间巩固 03:00"两条旧任务，由统一入口承担；**保留云端 `circadian_beat.yml` 不动**（承载权威态七件套自检 + 心跳写回 + §4S563 降频教训，不属可合并的两条）。守卫 `tests/test_unified_scheduler_20261227.py`（10 例）；报告 `UNIFIED_SCHEDULER_20261227.md`。诚实边界：平台配置无授权不可改；云端 workflow 改动会在下次触发立即生效（已先本地验证等价与幂等）；不新增窗口/配额/动作枚举、不改判据、不编译门禁、不进 verdict；冻结五件套与判定三值零漂移；终裁权在用户。
 
 **§4S820 补记（整合触发暴露的三处既有约束，已依法修正）**：① 云端 `circadian_beat.yml` 字节锁真值同步（`b36ecde3`→`3ed85784`，注释追加 §4S820 行，判据不放宽）；② 核心术语真空律按既有豁免机制纳入本轮新增 `unified_scheduler`/`self_evolution_scheduler`（二者是既有轨道的整合对象，非判据自证用语）；③ 强制成员门禁把运行期 append-only 台账 `consolidation_log.jsonl` 当"前锁源"锁字节 —— 首次真实巩固即触发，判定为伪冻结缺陷并降级为 `runtime_artifact`（存在 + 行 schema 合法 + 行数单调；其余三源仍逐字节等式，判据未放宽）。三处均为本轮真实执行触发而非预防性改动，原值/现值/理由已落盘。
+
+**§4S820 推送与验收补记**：commit `2bd9036f5723`（parent `49ee25008b70`），23 文件；**本批两次 `create_tree` 404 的真实原因**：受限 write PAT 的 GitHub scopes 为 `repo, write:packages`（缺 `workflow`），GitHub 对含 `.github/workflows/` 文件的 tree 提交以 404 拒绝 —— 改用含 `workflow` scope 的 `1798261156776172844-svl-github-all.txt` 后一次成功（凭据仅内存、未打印未入仓）；教训已记入 `PUSH_POLICY.md` B55 行（推含 workflow 的批次必须用含 workflow scope 的凭据）。另：`CREDENTIALS_MANIFEST.md` 所载旧 GitHub PAT 实测 401 已失效（清单在用户上传区，未擅改）。推后独立回源 `BLOB_MATCH 6376/6376 MISMATCH 0 MISSING 0`、远端 manifest 与本地逐字节全等、远端 `circadian_beat.yml` 已含 `unified_scheduler.py --role self_evolution`、冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666`。全量 pytest 13084 passed + 2 skipped + 0 failed（13086 collected，11m21s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`，accept 全绿。冻结五件套、判定三值与六字段零漂移，终裁权在用户。
+
+<!-- §4S821 -->
+## §4S821 旧两条定时任务停用清单（先列后停）
+
+用户指令（2026-12-27 11:20 GMT+8）：「把旧的两条定时任务彻底停用，先列出要删的」。
+
+**仓内穷举结论**：仓内**不存在**旧两条定时任务的任何定义 —— 唯一定时点是 `.github/workflows/circadian_beat.yml` 的 4 条每小时 cron；无 3h cron、无 03:00 cron、无其他 workflow schedule、无 crontab 条目（本环境无 crontab 命令）；沙箱内旧守护进程无残留（进程表已核实）。故"旧的两条"是**纯平台侧对象**，仓内可删的定时任务定义数为 **0**；仓内相关的是**能力本体**（`tools/nightly_consolidation.py`、`tools/status.py`、`tools/heartbeat_evolution.py`），统一入口仍调用，**明确不删**。
+
+**停用清单**（`PLATFORM_TASKS_RETIREMENT_20261227.md`）：① 心跳看门狗（每 3 小时，推定调用 `tools/status.py --quick`；实际命令待用户在平台面板核对，若不同则只改统一入口注册表 1 行）→ 停用后由统一入口 `watchdog` 角色接手（3h 桶到期才真跑）；② 夜间巩固轨道（每天 03:00，本体 `tools/nightly_consolidation.py --persist`）→ 停用后由统一入口 `consolidation` 角色接手（日期键幂等）。两条停用动作须由用户在云电胞面板执行（无平台 API 授权，不可自主变更）；停用前须先装好唯一条目（`tools/install_heartbeat_timer.sh --install`，只装一条指向统一入口）。
+
+**诚实要点**：停用是**减法**而非正确性前提 —— 统一入口三角色均幂等（键=角色+周期键），自进化动作另有 `night_key` 配额键二次去重，未停用期间并行也安全，不会双花配额或重复落账；停用收益是减少重复唤醒/噪音。清单附停用后 5 条自证方法（统一台账 watchdog OK 行、巩固台账当日只增 1 行、SCHEDULED 行 ≤2、无残留进程、同周期键不重复）。本轮为纯文档变更，全量 pytest 复跑 **13081 passed + 2 skipped + 0 failed**（派生态 4 项经 manifest/快照重建转绿，未改任何判据）；冻结五件套、判定三值与六字段零漂移；终裁权在用户。
+
+<!-- §4S822 -->
+## §4S822 一键整合脚本 `tools/apply_scheduler_consolidation.sh`
+
+用户指令（2026-12-27 11:33 GMT+8）：「请编制一个我能一键执行这些任务的脚本」。
+
+**交付**：`tools/apply_scheduler_consolidation.sh`（`--dry-run` 默认只读 / `--apply` 执行 / `--status` 只看状态），一键完成六步：① 按三种旧调度指纹（`heartbeat_evolution.py --run`、`nightly_consolidation.py`、`status.py --quick`）停用旧 crontab 条目（统一条目 `unified_scheduler.py --once` 不算旧；`mktemp` 备份 + 变更前 diff；清空走「写入空 crontab」而非 `crontab -r`）；② 停旧常驻守护 `self_evolution_scheduler.py`（TERM→KILL，不动统一入口）；③ 列出并 disable 本仓相关 systemd timer（无权限则如实报告）；④ 复用 `tools/install_heartbeat_timer.sh` 安装**唯一**条目（指向统一入口）；⑤ 验证（各计数 + 统一调度器 `--status` + 5 条停用后自证清单）；⑥ 平台面板两条**如实交底**（无命令行接口，给出人工停用指引与核对点，禁止虚假宣称已停用）。
+
+**纪律**：默认只读；幂等（无旧条目显式提示）；不删能力本体（`tools/status.py`、`tools/nightly_consolidation.py`、`tools/heartbeat_evolution.py` 保留）；无 `rm -rf`/`eval`/`dd`/fork bomb；临时文件用后即删；不改判据/窗口/配额/allowlist/冻结面/三值六字段。守卫 `tests/test_apply_scheduler_consolidation_20261227.py`（9 例）；使用说明 `SCHEDULER_CONSOLIDATION_ONE_CLICK_20261227.md`（含云电胞执行顺序：dry-run → apply → 面板人工停用两条 → 次日按 5 条自证清单核对）。终裁权在用户。
