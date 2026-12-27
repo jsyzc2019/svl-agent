@@ -222,9 +222,9 @@ info "  5) 统一台账同一 (role, period_key) 不出现两条 status=OK"
 # ⑥ 平台面板类任务交底（不假装已停用）
 hr
 info "【需你在云电胞面板人工停用 —— 脚本无法代劳】"
-info "  A) 心跳看门狗（每 3 小时）"
-info "     面板停用后由统一入口 watchdog 角色接手（3h 桶到期才真跑）"
-info "     请核对其命令：若不是 'python3.11 tools/status.py --quick'，把原命令告诉我，我只改注册表那 1 行"
+info "  A) 心跳看门狗（每 3 小时 · §4S110 档3 自愈版）"
+info "     面板停用后由统一入口 self_heal 角色接手（1h 检测、停滞 >3h 才 dispatch 自愈）"
+info "     该能力已内化并真实跑通（dispatch 204 → run success → 云端 HEAD 前进），停用不再造成能力真空"
 info "  B) 夜间巩固轨道（每天 03:00）"
 info "     面板停用后由统一入口 consolidation 角色接手（日期键幂等）"
 info "     其能力本体 tools/nightly_consolidation.py 一律保留（统一入口仍调用）"

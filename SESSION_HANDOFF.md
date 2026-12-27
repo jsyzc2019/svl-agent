@@ -4291,3 +4291,18 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **交付**：`tools/apply_scheduler_consolidation.sh`（`--dry-run` 默认只读 / `--apply` 执行 / `--status` 只看状态），一键完成六步：① 按三种旧调度指纹（`heartbeat_evolution.py --run`、`nightly_consolidation.py`、`status.py --quick`）停用旧 crontab 条目（统一条目 `unified_scheduler.py --once` 不算旧；`mktemp` 备份 + 变更前 diff；清空走「写入空 crontab」而非 `crontab -r`）；② 停旧常驻守护 `self_evolution_scheduler.py`（TERM→KILL，不动统一入口）；③ 列出并 disable 本仓相关 systemd timer（无权限则如实报告）；④ 复用 `tools/install_heartbeat_timer.sh` 安装**唯一**条目（指向统一入口）；⑤ 验证（各计数 + 统一调度器 `--status` + 5 条停用后自证清单）；⑥ 平台面板两条**如实交底**（无命令行接口，给出人工停用指引与核对点，禁止虚假宣称已停用）。
 
 **纪律**：默认只读；幂等（无旧条目显式提示）；不删能力本体（`tools/status.py`、`tools/nightly_consolidation.py`、`tools/heartbeat_evolution.py` 保留）；无 `rm -rf`/`eval`/`dd`/fork bomb；临时文件用后即删；不改判据/窗口/配额/allowlist/冻结面/三值六字段。守卫 `tests/test_apply_scheduler_consolidation_20261227.py`（9 例）；使用说明 `SCHEDULER_CONSOLIDATION_ONE_CLICK_20261227.md`（含云电胞执行顺序：dry-run → apply → 面板人工停用两条 → 次日按 5 条自证清单核对）。终裁权在用户。
+
+**§4S822 推送与验收补记**：commit `b8ef8abf7ccc`（parent `2bd9036f5723`），12 文件（B56+B57 合计 2 批达攒批下限，自主触发）；推前双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`（push=12/ledgers_in_push=0/would_lose=0/remote_missing=0），凭据用含 `workflow` scope 的 `1798261156776172844-svl-github-all.txt`（仅内存未打印未入仓）；推后独立回源 `BLOB_MATCH 6380/6380 MISMATCH 0 MISSING 0`、远端 manifest 与本地逐字节全等、一键脚本已在远端。全量 pytest 0 failed（8m14s），QUICK GREEN，冻结五件套/判定三值/六字段零漂移，终裁权在用户。
+
+<!-- §4S823 -->
+## §4S823 心跳链自愈：看门狗真实职责内化 + 两次真实自愈跑通
+
+用户提供了「心跳看门狗 · §4S110 档3（自愈版）」提示词原文 → 证实我此前"看门狗 = 只读巡检 `status.py --quick`"的**推定有误**，据此重做整合。**现场一手证据**：`life_kernel/data/base_beat_log.jsonl` 末条 `at=2026-11-30T16:08:58Z` → 云端心跳链**已停滞 635.8h ≈ 26.5 天**；平台看门狗本应每 3h 自愈但链未前进 → 其自愈要么未执行要么执行失败（与「都在正常运行」的表述不一致，如实记录）；停摆期**七件套本地 7/7 与基线全等**（冻结面未漂移）。
+
+**能力内化**：新增 `tools/heartbeat_self_heal.py`（环境探针 4 项只报可达性不回显；token 多路径探测仅内存、不落盘不留指纹；停滞 >3h → dispatch `circadian_beat.yml`(429714564) → 轮询 ≤120s → 验证 HEAD 前进/远端七件套/底拍 nonce → 闭环台账 `life_kernel/data/heartbeat_self_heal_log.jsonl`；失败如实标阶段、重试 ≤3；不改权威态/不翻 verdict/不自封 L3/L5/不创建或修改其它定时任务/不删仓库内容；Ambient 恒 0、verdict 恒 GAP_INCONCLUSIVE）。统一调度器注册表扩为 4 角色（`watchdog` 3h / **`self_heal` 1h 检测、>3h 才动作** / `self_evolution` 夜窗 / `consolidation` 03:00）。
+
+**两次真实自愈跑通**：dispatch HTTP **204** → run `52053523645` / `52053909588` 均 completed/**success** → 云端 HEAD `b8ef8abf7ccc → 39eff96def99 → 524086c6278f`；闭环台账已落行。远端七件套 5/7：两处差异系云端 run 追加了四个台账（`base_beat_log/circadian_log/heartbeat_log/recovery_selfcheck_log`）导致的运行期自然增长，非冻结面漂移；大文件不可取内容者标 `unverified` 不计不一致。
+
+**停用清单最终版**：心跳看门狗（能力已由 `self_heal` 接手并跑通，可停用）、夜间巩固轨道（由 `consolidation` 接手，可停用）；停用后唯一一条定时任务 = `tools/unified_scheduler.py --once`；能力本体一律不删。**已知局限**：本地工作区未 pull → 本地底拍仍显示 635.8h 停滞、`base_beat_nonce_matches=false` → 下次可能重复 dispatch（幂等无害），修正需同步本地台账或改判远端末条（待做），如实记录未掩盖。
+
+报告 `HEARTBEAT_SELF_HEAL_20261227.md`；清单修订 `PLATFORM_TASKS_RETIREMENT_20261227.md`；守卫 `tests/test_heartbeat_self_heal_20261227.py`（8 例）+ `tests/test_unified_scheduler_20261227.py`（10 例，四角色）。终裁权在用户。

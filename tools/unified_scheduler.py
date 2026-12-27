@@ -46,6 +46,12 @@ ROLES = {
         "side_effect": "readonly",
         "purpose": "健康巡检与漂移探测（只读，不写盘）",
     },
+    "self_heal": {
+        "period": "1h",
+        "command": [sys.executable, "tools/heartbeat_self_heal.py"],
+        "side_effect": "dispatch_cloud_heartbeat_when_stalled",
+        "purpose": "心跳链停滞 >3h 时受控 dispatch 云端 workflow 唤醒并验证留痕（看门狗真实职责内化）",
+    },
     "self_evolution": {
         "period": "night",
         "command": [sys.executable, "tools/heartbeat_evolution.py", "--run"],
@@ -59,7 +65,7 @@ ROLES = {
         "purpose": "离线判据体检画像 + append 台账 + 缺口诚实补记（不改判据、不进判定）",
     },
 }
-ROLE_ORDER = ("watchdog", "self_evolution", "consolidation")
+ROLE_ORDER = ("watchdog", "self_heal", "self_evolution", "consolidation")
 EXPECTED_SIX = {"verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
                 "ambient_still_zero": True, "enters_verdict": False, "never_self_declare_L5": True}
 
@@ -89,6 +95,8 @@ def in_night_window(bj: datetime.datetime) -> bool:
 def period_key(role: str, bj: datetime.datetime) -> str:
     if role == "watchdog":
         return f"{bj.date().isoformat()}T{bj.hour // WATCHDOG_BUCKET_HOURS}"
+    if role == "self_heal":
+        return f"{bj.date().isoformat()}T{bj.hour}"
     if role == "self_evolution":
         return night_key(bj)
     if role == "consolidation":
@@ -100,6 +108,8 @@ def due(role: str, bj: datetime.datetime) -> tuple:
     """到期判定：返回 (是否到期, 原因)。不修改任何全局状态。"""
     if role == "watchdog":
         return True, "3H_BUCKET"
+    if role == "self_heal":
+        return True, "1H_BUCKET"
     if role == "self_evolution":
         if not in_night_window(bj):
             return False, "OUTSIDE_NIGHT_WINDOW"

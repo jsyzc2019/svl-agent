@@ -17,8 +17,9 @@ def _bj(text):
 
 def test_01_single_registry_three_roles():
     from tools import unified_scheduler as US
-    assert set(US.ROLES) == {"watchdog", "self_evolution", "consolidation"}
-    assert US.ROLE_ORDER == ("watchdog", "self_evolution", "consolidation")
+    # §4S823 新增 self_heal（看门狗自愈职责内化）→ 角色数 3→4
+    assert set(US.ROLES) == {"watchdog", "self_heal", "self_evolution", "consolidation"}
+    assert US.ROLE_ORDER == ("watchdog", "self_heal", "self_evolution", "consolidation")
     assert US.ROLES["watchdog"]["command"][1:] == ["tools/status.py", "--quick"]
     assert US.ROLES["self_evolution"]["command"][1:] == ["tools/heartbeat_evolution.py", "--run"]
     assert US.ROLES["consolidation"]["command"][1:] == ["tools/nightly_consolidation.py", "--persist"]
