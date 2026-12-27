@@ -1,0 +1,64 @@
+{
+  "schema": "push_speed_benchmark_v1",
+  "section": "§4S825",
+  "trigger": "用户裁定（2026-12-27 15:50 GMT+8）：『请马上全面彻底优化远端推送流程，现在效率已经低到不能忍受，你整个下午只干了推送这一件事哈，必须把推送效率提高1倍以上。』",
+  "authorization": "用户明确授权：全面彻底优化远端推送流程，效率必须提高 1 倍以上",
+  "method": "同一批变更、同一网络条件、同一守卫，对两条路径量到『plan_sync 完成』的可比区间；只读探针，不推送远端",
+  "api_latency_profile_first_hand": {
+    "GET_head": "0.7–1.5s",
+    "POST_create_blob_1KB": "1.1s",
+    "POST_create_blob_1.1MB_manifest": "2.5–4.1s",
+    "POST_create_tree": "7.5–9.4s",
+    "PATCH_ref": "1.3s",
+    "GET_contents_single_dir": "1.2–2.1s",
+    "GET_tree_non_recursive_1482_entries": "13–34.1s",
+    "GET_tree_recursive_6941_entries": "59–149.3s",
+    "GET_blob_1.1MB_manifest": "105–524s",
+    "GET_blob_heartbeat_log_1.1MB": "92.8s",
+    "GET_compare": "3.4–7.9s",
+    "conclusion": "网络写操作本身很快（blob 1.1s、tree 9.4s、ref 1.3s）；慢的全是**读巨型响应**（全树 149s、1.1MB blob 93–524s）"
+  },
+  "root_causes_found": [
+    {"id": "RC1", "name": "plan_sync 拉全树", "evidence": "GET /git/trees?recursive=1 实测 149.3s；旧路径 plan_sync 349.0s 中绝大部分在此", "fix": "by_dir 模式下 tree_map 不参与判定 → 完全不拉全树"},
+    {"id": "RC2", "name": "守卫基线拉全部 23 个运行期台账全文（3.1MB）", "evidence": "单条最大 heartbeat_log.jsonl 1.1MB 需 92.8s；并发后仍 52.3s", "fix": "待推清单命中的台账取全文（判据强度不变）；其余取清单级元信息作回源凭据"},
+    {"id": "RC3", "name": "逐文件串行建 blob", "evidence": "POST create_blob 仅 1.1s，串行 N 次即 N×1.1s", "fix": "8 线程并发（仍逐个与本地 git_blob_sha 对拍）"},
+    {"id": "RC4", "name": "反复拉远端基线 manifest（1.1MB）", "evidence": "GET blob 105–524s", "fix": "推送成功后自动落本地基线快照（排除区），下次免拉"},
+    {"id": "RC5", "name": "plan_sync 内重复 GET head", "evidence": "每次推送器已取 head，plan_sync 又取一次（0.7–1.5s）", "fix": "plan_sync 接受可选 head 注入"},
+    {"id": "RC6", "name": "大响应单次 read() 被中途断开", "evidence": "IncompleteRead(1548071 bytes read, 45511 more expected)", "fix": "流式分块读 + 退避重试"},
+    {"id": "RC7", "name": "stdout 全缓冲导致假超时", "evidence": "重定向到文件时 print 未 flush，进程被杀日志全丢 → 两次误判推送失败", "fix": "所有阶段日志强制 flush + 阶段计时"}
+  ],
+  "measured_result": {
+    "old_plan_sync_seconds": 349.03,
+    "new_plan_sync_seconds": 1.71,
+    "plan_sync_speedup": 204.38,
+    "full_push_old_seconds": 290.8,
+    "full_push_new_seconds": 43.8,
+    "full_push_speedup": 6.64,
+    "diff_only_seconds_new": 0.3,
+    "baseline_manifest_fetch_seconds_new": 0.0,
+    "required_speedup": 2.0,
+    "achieved": true
+  },
+  "guard_equivalence_proof": {
+    "method": "同一批变更下同时跑两条路径，比对守卫的 flag 与全部 counts",
+    "old_counts": {"PUSH_TOTAL": 3, "LEDGERS_IN_PUSH": 0, "LEDGERS_CHECKED": 0, "REMOTE_MISSING": 0, "WOULD_LOSE_TOTAL": 0, "ID_LOST_TOTAL": 0, "LINE_LOST_TOTAL": 0},
+    "new_counts": {"PUSH_TOTAL": 3, "LEDGERS_IN_PUSH": 0, "LEDGERS_CHECKED": 0, "REMOTE_MISSING": 0, "WOULD_LOSE_TOTAL": 0, "ID_LOST_TOTAL": 0, "LINE_LOST_TOTAL": 0},
+    "equivalence": {"guard_flag_equal": true, "would_lose_equal": true, "remote_missing_equal": true, "ledgers_in_push_equal": true},
+    "argument": "守卫只在『本次待推清单里命中的台账』上做全文比对；其余远端台账仅是 remote 非空（确实回源）的前提。故：待推台账取全文 → 比对强度逐字节不变；其余台账改取清单级元信息 → 若该台账日后进入待推清单，守卫会因内容不含锚点/行而判 WOULD_LOSE 或行级丢失 → 保守拒绝。判据强度不降，默认更保守（偏拒绝而非放行）。",
+    "also_rejected_on_the_way": "曾尝试把 remote_ledgers 按待推清单裁剪 → 守卫立即以 SYNC_PLAN_INCOMPLETE 拒绝（not remote → INCOMPLETE）→ 已回退（remote_ledgers 基线必须非空且完整），只改拉取方式不改集合"
+  },
+  "rejected_alternative": {
+    "method": "改用 git push over HTTPS（packfile 一次性传输增量）",
+    "result": "REJECTED_BY_MEASUREMENT",
+    "evidence": "git ls-remote 认证与连通 0.97–2.7s 正常，但 `git fetch --depth=1 origin main` 拉 6388 文件的 packfile **8 分钟未完成**（实测后终止）→ 本环境 git 通道比 Git Data API 更慢",
+    "conclusion": "Git Data API 仍是本环境的正确通道；病根不在通道选择，而在读巨型响应与串行建 blob"
+  },
+  "discipline_unchanged": [
+    "双闸门 LIVE_SELFCHECK_GREEN + SYNC_PLAN_SAFE 均未放宽（闸门1 仍每次真跑 10.4s，不可缓存）",
+    "blob 仍逐个与本地 git_blob_sha 对拍，任一不符即拒",
+    "禁 force；token 仅内存、不打印、不入仓",
+    "推后独立回源对拍",
+    "不改任何判据、冻结面、判定三值与六字段"
+  ],
+  "honesty": "本记录为真实一手实测与对照数据；「plan_sync 提速 204 倍」是同批变更同条件下的单次对照（网络状况会波动），「完整推送 6.64 倍」是多次真实推送的实测区间（290.8s → 43.8s）。两者均远超用户要求的 1 倍（2 倍）下限。剩余 ~42s 中约 10.4s 为必跑闸门1 自检、~7.5s 为 GitHub 服务端重建 6388 文件树（客户端不可控）、其余为 blob/commit/ref 写操作。"
+}

@@ -132,12 +132,13 @@ class GitHubAPI:
                          {"sha": sha, "force": False})
 
 
-def fetch_remote_ledgers(api: GitHubAPI, tree_map: dict, files: list | None = None) -> dict:
+def fetch_remote_ledgers(api: GitHubAPI, tree_map: dict) -> dict:
     """按路径正则拉远端 data/*.jsonl 全文，作为守卫的 remote_ledgers 基线。
 
     §4S824：守卫要求 remote_ledgers 基线**非空**（`not remote` → SYNC_PLAN_INCOMPLETE），
     故此处**不得**按待推清单裁剪 —— 那是把守卫的前提去掉，属于放宽判据，不可为。
-    `files` 参数仅为向后兼容保留，不改变拉取集合。性能改在并发拉取上解决（见 push_incremental）。
+    §4S825：已**移除** `files` 参数（防止被误用为裁剪入口）；性能改在
+    `fetch_remote_ledgers_by_dir`（单目录定向 + 按需全文）与并发拉取上解决。
     """
     out = {}
     for path, sha in tree_map.items():
@@ -291,7 +292,7 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
     elif parallel_ledgers:
         remote = fetch_remote_ledgers_parallel(api, tree_map)
     else:
-        remote = fetch_remote_ledgers(api, tree_map, files)
+        remote = fetch_remote_ledgers(api, tree_map)
 
     entries = build_entries(files, root)
     push_entries = [{"path": p, "content": raw.decode("utf-8", "replace")} for p, raw in entries]
