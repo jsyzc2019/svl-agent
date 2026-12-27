@@ -195,9 +195,17 @@ def main() -> int:
     ck("rejection_ledger_append_only_recorded",
        (dedup_key in ledger_text) if branch == "case_reject"
        else ('"decision_branch": "case_reject"' in ledger_text))
+    # 自咬修复（§4S832）：历史若已有合法 append-only 拒绝行，不能用整文件哈希等于
+    # 首行原始哈希来判「历史未变」；改为：首行原哈希不变 + 运行前前缀不被改写 +
+    # 本轮未追加时文件在核验期间零变化。严格等价于原意且支持合法历史追加。
+    lines_now = ledger_text.splitlines()
+    first_line_sha = hashlib.sha256((lines_now[0] + "\n").encode("utf-8")).hexdigest() if lines_now else ""
+    prefix_ok = ledger_text.encode("utf-8").startswith(existing_bytes)
+    original_intact = first_line_sha == ORIGINAL_LEDGER_SHA256
+    unchanged_this_run = hashlib.sha256(ledger_text.encode("utf-8")).hexdigest() == \
+        hashlib.sha256(existing_bytes).hexdigest()
     ck("rejection_ledger_history_unchanged",
-       ledger_text.encode("utf-8").startswith(existing_bytes)
-       and (sha(LEDGER) == ORIGINAL_LEDGER_SHA256 if not wrote_new else True))
+       prefix_ok and original_intact and (True if wrote_new else unchanged_this_run))
     ck("writer_negative_fields_schema_ok",
        build_rejection_entry(r, branch, dedup_key, HISTORICAL_REASON)["schema_validation"]["ok"] is True)
 

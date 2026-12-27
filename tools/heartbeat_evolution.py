@@ -743,6 +743,19 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "reference_violation_codes": deep_refs["violation_codes"],
         "auto_accepted": False, "auto_adopt_allowed": False,
         "signal_sha": deep_posture["signal_sha"], **G._boundary()})
+    # §4S832 大任务承接 12 条建议：只读姿态（12 组能力，不自动采纳、不改判据、不耗配额）
+    from tools import agent_handover_gates as AH
+    ah_posture = AH.posture(gov_rows_now, hb_rows_now)
+    evo_events.append({
+        "event": "AGENT_HANDOVER_POSTURE", "ts": hl_ts,
+        "raw_rows": ah_posture["raw_rows"],
+        "governance_rows": ah_posture["governance_rows"],
+        "heartbeat_rows": ah_posture["heartbeat_rows"],
+        "mechanisms_implemented": ah_posture["mechanisms_implemented"],
+        "observed_mechanisms": ah_posture["observed_mechanisms"],
+        "signals": ah_posture["signals"],
+        "auto_accepted": False, "auto_adopt_allowed": False,
+        "signal_sha": ah_posture["signal_sha"], **G._boundary()})
     active_rule = MIP.current_rule(gov_rows_now + evo_events)
     exp = SE.experience_reflow(active_rule, pairs[-1] if pairs else None)
     if exp["status"] == "OBSERVED":
@@ -801,6 +814,13 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "tool_call_collapse": deep_posture["tool_call_collapse"],
             "reference_validation": {"ok": deep_refs["ok"], "violations": len(deep_refs["violations"]),
                                      "violation_codes": deep_refs["violation_codes"]},
+            "auto_adopt_allowed": False},
+        "agent_handover": {
+            "status": ah_posture["status"],
+            "raw_rows": ah_posture["raw_rows"],
+            "mechanisms_implemented": ah_posture["mechanisms_implemented"],
+            "observed_mechanisms": ah_posture["observed_mechanisms"],
+            "signals": ah_posture["signals"],
             "auto_adopt_allowed": False},
     }
     return {

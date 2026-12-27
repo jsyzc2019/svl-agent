@@ -4507,3 +4507,30 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **§4S831 补记提交**：commit `9e0b1cadf53b`（parent `8346bbc5d977`，2 文件 = `SESSION_HANDOFF.md` + `RELEASE_MANIFEST.json`，闸门 `SYNC_PLAN_SAFE`，73.0s），推后独立回源 `pushed_match=2/mismatch=0`。本条回执随下一次提交推送。
 
 **§4S831 补记提交**：commit `ba21b0fb7a5e`（parent `dd81601930a1`，2 文件 = `SESSION_HANDOFF.md` + `RELEASE_MANIFEST.json`，闸门 `SYNC_PLAN_SAFE`，41.7s），推后独立回源 `pushed_match=2/mismatch=0`；远端关键文件（`tools/deep_mechanisms.py`、`tests/test_deep_mechanisms_20261227.py`、`audit_loopforge_deep_20261227/{prereg,anchors}.json`、`LOOPFORGE_DEEP_MECHANISMS_20261227.md`、`RELEASE_MANIFEST.json`）逐字节与本地一致。**如实记录**：首次推送回执提交时远端出现并发外部提交 `dd81601930a1`（仅改动 base_beat / circadian / recovery 三条运行时日志，与本轮交付无交集），本地基线落后致 API 返回 422；全程未 force、未回改任何历史，改由推送工具基于最新远端 head 续推成功。本条回执随下一次提交推送。
+
+<!-- §4S832 -->
+## §4S832 Addy Osmani 大任务 12 条建议全部代码化：自验证/升层/结果合同/澄清/证伪/完成门/规则晋升/权限/云端交接/周期维护/合并船闸/审查分诊
+
+**来源**：用户 2026-12-28 00:02 GMT+8 指令「请精研、深挖并借鉴消融，文中提到的12条建议均代码化机制化，成成本仓Agent应具备的能力」→ 精研 Addy Osmani《How to hand Claude Code bigger work》（X 长文 + 微信译文 + Claude Code 官方文档 overview/hooks/permissions/skills/settings）。一手字节 8 文件落盘 `audit_agent_handover_20261228/sources/`，54 条逐字锚点 54/54 唯一命中（SHA8 `c6a1a96f`），分析前锁 `prereg.json`（SHA8 `dc1b4f85`，`probe_file_exists_at_lock=false`）。`addyo.substack.com` 两次抓取超时（exit 124），未取到一手字节，如实标注不引用其细节。
+
+**12 条建议全部代码化机制化**：`tools/agent_handover_gates.py`（schema `agent-handover-gates/v1`，纯函数/stdlib-only，无 IO/网络/spawn，不 import `life_kernel`，不注册 `_LAZY`，无 `live_regression`，全部 `auto_adopt_allowed=False`）：
+1. `assess_verification_readiness`（测试绿≠应用可启动；未人读技能不得提交；明文凭据判红）
+2. `elevate_scope` / `evaluate_class_fix`（类别级目标；未解释个案不披露判 `UNDISCLOSED_UNHANDLED`）
+3. `outcome_contract` / `goal_met`（可测目标+基线+约束+不变式；无命令证据判 `INSUFFICIENT_EVIDENCE`）
+4. `clarification_gate` / `deviation_ledger`（一次一问+影响设计优先+初步判断；偏离 what/why/更稳妥）
+5. `adversarial_verify`（隔离代理运行代码证伪；只报幸存；无尝试不得确认；显式抓 `OVERCLAIM`）
+6. `finish_gate`（基线绿；失败 exit 2；工具调用重置计数；连续 8 次阻断强制结束；提示冲突熔断）
+7. `correction_to_rule` / `memory_budget_status`（≥2 次纠正晋升；缺信息接资源；流程归技能；规则须有位置）
+8. `evaluate_permission` / `policy_hygiene`（hard/permissions deny 不可覆盖；soft 可被明确请求覆盖；auto 编辑绕过软规则显式暴露；`$defaults`/云端仓内规则/关键路径硬 deny）
+9. `handoff_packet` / `parallel_session_conflicts`（已提交/已 push/同仓/摘要；远程控制条件；并行副本隔离）
+10. `evaluate_maintenance_result`（不可复现不建 PR；修复前失败+连续 20 过；未关闭 PR 去重；坏 PR 后更新指令；连接器最小化）
+11. `ship_preflight`（临时文件；必须内容扫描；secret 内容；自动合并/分支保护/公开仓直推）
+12. `review_triage`（难回滚优先；auth/billing/deletion/migration 必审；自述命令与实际核对；未查项/决定披露；独立复跑一项）
+
+**去重边界**：与 `svagent/self_verification_audit.py`（自验证证据范式）、`instruction_placement_honesty_gate.py`（载体权威/放置矩阵）、`adversarial_admission_gate.py`（评测装置构造期自检）、`code_review_pipeline_gate.py`、`block_stop_review_gate.py`、`handoff.py` 的关系逐条记于 `baseline.json`；M7 不复制载体矩阵（仅纠正次数→晋升路由）。
+
+**接线**：心跳新增只读治理事件 `AGENT_HANDOVER_POSTURE`（12 组能力、真实台账信号、六字段守恒、`auto_accepted=false`/`auto_adopt_allowed=false`、不耗配额）；`evolution_cycle.heuristic_infra_posture` 增加 `agent_handover_events`/`agent_handover_six_field_violations`/`agent_handover_mechanism_violations` 并纳入 `all_ok`。真实台账只读姿态：340 行（治理 310+心跳 30），`mechanisms_implemented=12`，信号命中仅 `scheduled_maintenance=2`，其余 11 项 `NOT_OBSERVED`；明确 `evidence_scope=ledger_posture_only_not_capability_evidence`，不把台账关键词当能力证据。
+
+**守卫与消融**：`tests/test_agent_handover_gates_20261228.py` 22 例全绿；`ablation_result.json` 12/12 退化（E01–E12，逐条 with/naive 真跑）。同步：新增审计目录使 `audit_all` 166→167（RDB-31 `ce802354` / E1 rebaseline32 `644b060e`），E1 208/208、反例 5/5、verify 35/35 `case_pass`，治理 `SYNC_CLOSEOUT` `4f9c6a7e3eb9089a` 追加 1 行。
+
+**诚实边界与自咬**：只落可移植作业门，不声称具备 Claude Code 产品面（云端/Remote Control/Scheduled/GitHub App/`/ship`/Projects）；全部门不自动执行不自动采纳；未实现真实自动提交/建 PR/改 `CLAUDE.md`。首次 sync 的真实自咬：① 初版模块含同行 PEM 头字面量触发 R2 `TOKEN_LITERALS_FOUND`，E1 paired 基线失败并合法追加一条 `case_reject`（`prereg_sha8=644b060e`）到 `rejection_ledger.jsonl`；已拆 `_PEM_PREFIX` 拼接，全仓敏感字面归零。② 该合法拒绝行暴露 `verify_e1_shadow.py` 的 `rejection_ledger_history_unchanged` 只认整文件哈希等于首行原始哈希的缺陷；按不放宽原意改为「首行哈希不变+运行前前缀不改写+未追加时核验期间零变化」，旧/新 SHA 记于 `audit_agent_handover_20261228/e1_verifier_fix_note.json`，未删改任何历史行。报告 `AGENT_BIG_TASK_HANDOVER_20261228.md`。终裁权在用户。

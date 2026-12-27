@@ -1068,6 +1068,15 @@ def heuristic_infra_posture() -> dict:
                     or r.get("auto_accepted") is True
                     or r.get("auto_adopt_allowed") is True]
     deep_ref_bad = [r.get("signal_sha") for r in deep_rows if r.get("reference_validation_ok") is not True]
+    # §4S832 大任务承接 12 条建议姿态事件：六字段守恒 + 禁止自动采纳 + 12 组机制齐全
+    agent_rows = [r for r in rows if r.get("event") == "AGENT_HANDOVER_POSTURE"]
+    agent_six_bad = [r.get("signal_sha") for r in agent_rows
+                     if r.get("verdict") != "GAP_INCONCLUSIVE"
+                     or any(r.get(k) != v for k, v in expected.items())
+                     or r.get("auto_accepted") is True
+                     or r.get("auto_adopt_allowed") is True]
+    agent_mech_bad = [r.get("signal_sha") for r in agent_rows
+                      if r.get("mechanisms_implemented") != 12]
     # §4S815 真实驱动验收：逐条核验 RSI_META_CONTRACT 的配对证据门与 M1/M2/M3 一致性
     rsi_rows = [r for r in hit if r.get("event") == "RSI_META_CONTRACT"]
     evo_rows = [r for r in rows if str(r.get("event", "")).startswith("EVO_")]
@@ -1123,9 +1132,13 @@ def heuristic_infra_posture() -> dict:
         "deep_mechanism_events": len(deep_rows),
         "deep_mechanism_six_field_violations": len(deep_six_bad),
         "deep_mechanism_reference_violations": len(deep_ref_bad),
+        "agent_handover_events": len(agent_rows),
+        "agent_handover_six_field_violations": len(agent_six_bad),
+        "agent_handover_mechanism_violations": len(agent_mech_bad),
         "all_ok": (not six_violations and not ablation_leak and not real_drive_violations
                    and not loop_six_bad and not rsi_loop_six_bad
-                   and not deep_six_bad and not deep_ref_bad),
+                   and not deep_six_bad and not deep_ref_bad
+                   and not agent_six_bad and not agent_mech_bad),
         "evidence_scope": "ledger_posture_only_not_capability_evidence",
     }
 

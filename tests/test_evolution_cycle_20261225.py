@@ -15,8 +15,8 @@ import evolution_cycle as E  # noqa: E402
 AUD = ROOT / "audit_self_evolution_cycle_20261225"
 LOCKED_PLAN = AUD / "sync_plan_example.json"
 # §4S809 后现场为 156（RDB-20 / E1-21），续跑复核指向最新锁定计划（§4S804 计划原位不动）
-# §4S831 续跑复核轮换至本轮计划（§4S831 sync 165→166 后 predicted 态，dry-run 实跑 DRY_RUN_RESUME_VERIFIED）
-CURRENT_PLAN = ROOT / "audit_loopforge_deep_20261227" / "sync_plan.json"
+# §4S832 续跑复核轮换至本轮计划（§4S832 sync 166→167 后 predicted 态，dry-run 实跑 DRY_RUN_RESUME_VERIFIED）
+CURRENT_PLAN = ROOT / "audit_agent_handover_20261228" / "sync_plan.json"
 
 
 def _locked_plan():
@@ -49,7 +49,8 @@ def test_02_frozen_five_and_invariants_live():
     # §4S827 新增 1 个审计目录（Harness Loop 借鉴落地）→ total 163→164，其余不变（RDB-28）
     # §4S830 新增 1 个审计目录（LoopForge RSI 借鉴落地）→ total 164→165，其余不变（RDB-29）
     # §4S831 新增 1 个审计目录（LoopForge 深挖第二层）→ total 165→166，其余不变（RDB-30）
-    assert inv["audit_all_exact"] == [166, 34, 31, 30]
+    # §4S832 新增 1 个审计目录（Addy Osmani 大任务 12 条建议代码化）→ total 166→167，其余不变（RDB-31）
+    assert inv["audit_all_exact"] == [167, 34, 31, 30]
     assert inv["gap_schema_exact"] == {
         "total_question_marks": 12, "NO_TOPLEVEL_VERDICT": 12,
         "misread_count": 0, "misread_rate": 0.0}
