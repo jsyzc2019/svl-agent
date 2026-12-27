@@ -647,6 +647,23 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "top_co_cause_ids": [c["co_cause_id"] for c in loop_posture["top_co_causes"]],
         "auto_accepted": False, "auto_adopt_allowed": False,
         "signal_sha": MIP._canonical_sha(loop_posture), **G._boundary()})
+    # §4S830 LoopForge RSI 工作台：偏好序/休眠退避/灰度/回放闸门的只读姿态（不自动采纳、不改判据）
+    from tools import rsi_evolution_loop as RL
+    rsi_loop_posture = RL.posture(gov_rows_now, hb_rows_now)
+    evo_events.append({
+        "event": "RSI_LOOP_POSTURE", "ts": hl_ts,
+        "raw_rows": rsi_loop_posture["raw_rows"],
+        "governance_rows": rsi_loop_posture["governance_rows"],
+        "heartbeat_rows": rsi_loop_posture["heartbeat_rows"],
+        "consecutive_no_gain": rsi_loop_posture["consecutive_no_gain"],
+        "sleep_stage": rsi_loop_posture["sleep_stage"],
+        "sleep_backoff_days": rsi_loop_posture["sleep_backoff_days"],
+        "sleep_posture": rsi_loop_posture["sleep_posture"],
+        "stage_hint": rsi_loop_posture["stage_hint"],
+        "stage_hint_source": rsi_loop_posture["stage_hint_source"],
+        "canary_trials_observed": rsi_loop_posture["canary_trials_observed"],
+        "auto_accepted": False, "auto_adopt_allowed": False,
+        "signal_sha": rsi_loop_posture["signal_sha"], **G._boundary()})
     active_rule = MIP.current_rule(gov_rows_now + evo_events)
     exp = SE.experience_reflow(active_rule, pairs[-1] if pairs else None)
     if exp["status"] == "OBSERVED":
@@ -693,6 +710,10 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "harness_loop": {k: loop_posture[k] for k in (
             "status", "raw_rows", "abnormal_nodes", "collapsed_duplicates",
             "co_cause_count", "special_case_count", "diagnostic_scope")},
+        "rsi_loop": {k: rsi_loop_posture[k] for k in (
+            "status", "raw_rows", "governance_rows", "heartbeat_rows", "consecutive_no_gain",
+            "sleep_stage", "sleep_backoff_days", "sleep_posture", "stage_hint",
+            "stage_hint_source", "canary_trials_observed", "auto_adopt_allowed")},
     }
     return {
         "status": "SUCCESS",

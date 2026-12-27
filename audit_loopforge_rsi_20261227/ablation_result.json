@@ -1,0 +1,185 @@
+{
+  "schema": "rsi-evolution-loop-ablation/v1",
+  "rows": [
+    {
+      "id": "E1",
+      "mechanism": "P1>P2 优先级与瓶颈选择",
+      "without": "按次要指标/无顺位选瓶颈",
+      "with_mechanism": "planner",
+      "naive_without": "coder",
+      "degrades": true
+    },
+    {
+      "id": "E2",
+      "mechanism": "文本 StaticCheck",
+      "without": "缩水且丢占位符的候选被放行",
+      "with_mechanism": {
+        "ok": false,
+        "code": "SHRUNK"
+      },
+      "naive_without": {
+        "ok": true,
+        "code": "ACCEPTED_BY_DEFAULT"
+      },
+      "degrades": true
+    },
+    {
+      "id": "E3",
+      "mechanism": "无收益指数休眠退避",
+      "without": "无收益后仍立刻重试",
+      "with_mechanism": {
+        "sleep_stage": 1,
+        "sleeping": true,
+        "trigger": false,
+        "reason": "SLEEPING"
+      },
+      "naive_without": {
+        "trigger": true,
+        "reason": "BATCH_READY"
+      },
+      "degrades": true
+    },
+    {
+      "id": "E4",
+      "mechanism": "灰度 Beta 护栏 + P1 目标闸门",
+      "without": "样本够就放行 / 未达 P1 仍通过",
+      "with_mechanism": {
+        "worse_candidate": {
+          "status": "FAILED",
+          "reason": "EARLY_STOP_WORSE",
+          "prob_worse": 0.9989
+        },
+        "goal_missed": {
+          "status": "FAILED",
+          "reason": "GOAL_MISSED"
+        }
+      },
+      "naive_without": {
+        "status": "PASSED",
+        "note": "仅按样本数足够即放行"
+      },
+      "degrades": true
+    },
+    {
+      "id": "E5",
+      "mechanism": "回放双闸门（断言/回归/P1 目标）",
+      "without": "固定>回归即放行 / 忽略 P1 目标",
+      "with_mechanism": {
+        "too_many_regress": {
+          "passed": false,
+          "reason": "TOO_MANY_REGRESS"
+        },
+        "goal_missed": {
+          "passed": false,
+          "reason": "GOAL_MISSED"
+        }
+      },
+      "naive_without": {
+        "naive_fixed_gt_regressed": true
+      },
+      "degrades": true
+    },
+    {
+      "id": "E6",
+      "mechanism": "回放隔离准入 fail-closed",
+      "without": "仓库/脚本/凭据/共享资产/非隔离门禁被放行",
+      "with_mechanism": {
+        "allowed": false,
+        "reason_codes": [
+          "REPO_BOUND",
+          "ASSET_SCOPE_FORBIDDEN",
+          "NODE_TYPE_UNSUPPORTED",
+          "CREDENTIAL_ENV",
+          "AGENT_HOOKS",
+          "COMMAND_GATE_NOT_ISOLATED"
+        ]
+      },
+      "naive_without": {
+        "allowed": true
+      },
+      "degrades": true
+    },
+    {
+      "id": "E7",
+      "mechanism": "不可变版本 + 追加式回滚",
+      "without": "回滚覆盖当前版本导致旧正文丢失",
+      "with_mechanism": {
+        "length": 3,
+        "head_source": "rollback",
+        "rollback_of": 1,
+        "v2_preserved": true,
+        "verify_ok": true
+      },
+      "naive_without": {
+        "length": 2,
+        "v2_preserved": false
+      },
+      "degrades": true
+    },
+    {
+      "id": "E8",
+      "mechanism": "失败防抖（保留待积累样本）",
+      "without": "失败清零待优化运行",
+      "with_mechanism": {
+        "pending_runs": 9,
+        "preserved": true
+      },
+      "naive_without": {
+        "pending_runs": 0,
+        "preserved": false
+      },
+      "degrades": true
+    },
+    {
+      "id": "E9",
+      "mechanism": "Token 预算预检",
+      "without": "超月预算仍触发优化",
+      "with_mechanism": {
+        "allowed": false,
+        "paused": true,
+        "reasons": [
+          "MONTHLY_EXCEEDED"
+        ]
+      },
+      "naive_without": {
+        "allowed": true
+      },
+      "degrades": true
+    }
+  ],
+  "row_count": 9,
+  "all_degrades": true,
+  "degrades_count": 9,
+  "real_ledger_probe": {
+    "raw_rows": 312,
+    "governance_rows": 284,
+    "heartbeat_rows": 28,
+    "proposal_rows": 10,
+    "evo_outcome_rows": 4,
+    "consecutive_no_gain": 3,
+    "sleep_stage": 1,
+    "sleep_backoff_days": 1,
+    "sleep_posture": "SLEEPING_SIMULATED",
+    "stage_hint": "MONITOR",
+    "stage_hint_source": "no_rsi_loop_stage_events_in_governance_ledger",
+    "auto_adopt_allowed": false,
+    "real_ledger_readonly": true
+  },
+  "score_order_check": {
+    "schema": "rsi-evolution-loop/v1/score-order-check",
+    "claimed": "failed < reworked < clean",
+    "values": {
+      "failed_max": 18,
+      "reworked_min": 28,
+      "reworked_max": 69,
+      "clean_min": 65,
+      "clean_floor": 65,
+      "clean_max": 100
+    },
+    "failed_below_reworked": true,
+    "reworked_below_clean": false,
+    "holds_universally": false,
+    "note": "失败上界 18 确实低于返工下界 28；但返工上界 69 高于一次成功下界 65，存在 [65,69] 重叠：一次成功但 token/工具/耗时极大的运行可能低于高分的返工运行。文档宣称的严格序仅在典型区间成立，不能作为全局不变量。"
+  },
+  "sha8": "888e4baa"
+}

@@ -4448,3 +4448,27 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **§4S829 推送与验收补记**：commit `3a3d9429e658`（parent `ab48ce18c2dc`，28 文件，增量 28 / 本地 6470 文件，闸门 `SYNC_PLAN_SAFE`，74.3s）→ 本条补记由紧随提交推送。推后独立回源 `pushed_match=28/mismatch=0`。全量 pytest **13205 passed + 2 skipped + 0 failed（13207 collected）**（599.2s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`（回放 212 条全 `REALIZED_IN_KB`、治理台账 284 行未增），accept 全绿：`audit_all_exact [164,34,31,30]`、gap_schema 12/12、decision_digest 41/43、sidecars 检查缺 0 错 0、tier1 18 / tier2 146、managed audit 16 目录全绿、`LIVE_STATE_SNAPSHOT.json` round `§4S829` / collected 13207。冻结五件套、判定三值与六字段零漂移，终裁权在用户。报告 `SAFARI_THREE_LEVEL_ERROR_LIVE_20261227.md`；探针 `svagent/three_level_failure_attribution_gate.py`（SHA8 `fc13114f`，候选，不注册 `_LAZY`）；守卫 `tests/test_three_level_failure_attribution_gate_20261227.py`（27 例全绿）；`2612.38007` 候选池状态：已精研 → 进池 → 已代码化。
 
 **§4S829 补记提交**：commit `ee2558e394e1`（parent `3a3d9429e658`，2 文件 = `SESSION_HANDOFF.md` + `RELEASE_MANIFEST.json`，闸门 `SYNC_PLAN_SAFE`，57.4s），推后独立回源 `pushed_match=2/mismatch=0`。本条回执随下一次提交推送。
+
+<!-- §4S830 -->
+## §4S830 LoopForge RSI 工作台机制借鉴落地（P1 偏好/静态护栏/休眠退避/灰度/回放准入/不可变版本）
+
+**来源**：用户 2026-12-27 22:43 GMT+8 指令「请精研并借鉴落地: github.com/Tencent/LoopForge」。固定 commit `e66fbac189bbf11379da13cd62c5954df6e6687c`（7171 stars，Go 自托管编程 Agent 交付工作台）。聚焦其 **RSI 工作台**（`docs/rsi-workbench.md` + `internal/evolution/{sop_metrics,improver,trial,replay}.go` + `internal/engine/evolution_replay.go`）。
+
+**一手取证与锁定**：15 个源文件（9 文档 + 6 源码）原始字节落盘 `audit_loopforge_rsi_20261227/sources/` + `.sha256` 旁车 + `sources.json`；GitHub contents API raw 读取（raw.githubusercontent.com 直连 124s 超时，如实记录改道）；**45 条逐字锚点 45/45 命中且各唯一**（anchors SHA8 `64d6ee51`）；`prereg.json` SHA8 `5e768d4d` 锁于编译前（`probe_file_exists_at_lock=false`）；18 个词形全仓 0 命中、KB 8 词形 0 命中（KB 的 canary 为 frozen-holdout 语义，已区分）；`baseline.json` 记 G1–G10 缺口。
+
+**落地（`tools/rsi_evolution_loop.py`，schema `rsi-evolution-loop/v1`，stdlib-only 纯函数，不 import life_kernel、无 IO/网络/spawn、不注册 _LAZY、无 live_regression）**：
+1. 有序偏好 P1>P2 与冲突引导 + 瓶颈角色选择（`normalize_preferences` / `preference_guidance` / `pick_bottleneck`）；
+2. 文本 StaticCheck 五类拦截：空/未改/超 60000B/缩水>2/3/丢 `{{占位符}}`（`static_check`）；
+3. 无收益指数休眠：连续 3 次无收益 → 1→3→7→14 天封顶，收益/唤醒清零（`apply_outcome` / `next_sleep_days` / `is_sleeping` / `wake_policy`）；
+4. 灰度：FNV-1a 确定性分桶、50% 默认、早停(3/组, p≥0.95)、失败阈值 p≥0.8、Beta 后验更差概率闭式、P1 效率闸门（tokens/duration 降 5%、tools 5% 或绝对 0.8）（`canary_bucket` / `canary_arm` / `clamp_canary` / `prob_worse` / `judge_canary` / `evaluate_canary_goal`）；
+5. 回放双闸门（断言失败拦；无回归时 P1 目标须达 8%/10%/绝对 1.0/8%；有修复须 fixed≥1 且 regressed≤1 且 fixed>regressed）（`replay_summary`）；
+6. 回放隔离准入 fail-closed：仓库/脚本/凭据/hooks/MR/共享或平台资产/非隔离命令门禁一律拒（`replay_admission`）；
+7. 不可变资产版本 + 追加式回滚（`rollback_asset` 追加 source=rollback，不覆盖不删除）（`append_asset_version` / `verify_immutable_history`）；
+8. 失败防抖保留待积累样本 + 10 分钟冷却重试 + 日/月 Token 预算预检（`settle_proposal` / `optimize_trigger` / `budget_precheck`）；
+9. 启发式 0-100 评分（忠实源码公式）与阶段判定 monitor/optimize/gray（`heuristic_score` / `determine_stage`）。
+
+**接线（真实链路）**：`heartbeat_evolution.criterion_improve_once` 追加只读治理事件 `RSI_LOOP_POSTURE`（六字段守恒、auto_accepted=false、auto_adopt_allowed=false、不耗配额），返回体新增 `self_evolution["rsi_loop"]`；`evolution_cycle.heuristic_infra_posture` 增加 `rsi_loop_events` / `rsi_loop_six_field_violations` 并纳入 `all_ok`。真实 MANUAL 实跑 SUCCESS：治理台账 284→298 行，新增真实事件 RSI_LOOP_POSTURE（raw_rows 312 / consecutive_no_gain 3 / sleep_stage 1 / sleep_backoff_days 1 / sleep_posture SLEEPING_SIMULATED / stage_hint MONITOR / canary_trials_observed 0）。
+
+**守卫与消融**：`tests/test_rsi_evolution_loop_20261227.py` 25 例全绿；`ablation_runner.py` 9/9 退化（`ablation_result.json` SHA8 `888e4baa`）：E1 优先顺位选错瓶颈、E2 缩水缺占位符放行、E3 无收益重试、E4 更差候选不早停/P1 未达仍过、E5 有回归/P1 未达仍过、E6 危险回放配置放行、E7 回滚覆盖丢历史、E8 失败清零待积累、E9 超月预算仍触发。
+
+**诚实边界与自咬**：① 上游文档宣称「失败<返工<一次成功」；按源码公式实测 failed_max=18<reworked_min=28 但 reworked_max=69>clean_min=65（[65,69] 重叠），`upstream_score_order_check()` 如实返回 `holds_universally=false`，本仓忠实源码公式不宣称全局不变量；② 文档 Reworked 区间 28–69 与源码注释 step 效率 0–10 的表述差异已按代码实现；③ 只借机制纪律不背书数字，不接自动采纳链（无策略自动改写通路）；④ 未覆盖：外部编辑拆分趋势、发布后 Watch 观察期；⑤ 锚点初选 2 条因源码真实文本与初稿不符改选真唯一子串，判据未放宽。报告：`LOOPFORGE_RSI_BORROW_20261227.md`。终裁权在用户。

@@ -1,0 +1,196 @@
+{
+  "schema": "first_hand_baseline_v1",
+  "captured_at_utc": "2026-12-27T14:52:00Z",
+  "probe_exists_at_lock": false,
+  "guard_test_exists_at_lock": false,
+  "scan": {
+    "loopforge": 0,
+    "rsi_evolution_loop": 0,
+    "preference_guidance": 0,
+    "normalize_preferences": 0,
+    "pick_bottleneck": 0,
+    "canary_bucket": 0,
+    "prob_worse": 0,
+    "judge_canary": 0,
+    "static_check": 0,
+    "sleep_backoff": 0,
+    "sleep_stage": 0,
+    "append_asset_version": 0,
+    "rollback_asset": 0,
+    "replay_admission": 0,
+    "optimize_trigger": 0,
+    "budget_precheck": 0,
+    "determine_stage": 0,
+    "heuristic_score": 0
+  },
+  "scan_nonzero": {},
+  "ledger_snapshot": {
+    "governance_rows": 284,
+    "heartbeat_rows": 28
+  },
+  "existing_structure": {
+    "self_evolution_engine_functions": [
+      "_boundary",
+      "_sha",
+      "_action_features",
+      "build_action_pairs",
+      "label_balance",
+      "rollback_check",
+      "production_rule_performance",
+      "production_regression_check",
+      "rejudge_due",
+      "detect_failure_modes",
+      "_is_degenerate",
+      "search_and_judge",
+      "verify_rule_static",
+      "build_adoption_basis",
+      "experience_reflow",
+      "_extract_feature_combos",
+      "llm_suggested_rules",
+      "build_vendor_prompt"
+    ],
+    "evolution_governance_functions": [
+      "_boundary",
+      "_now_iso",
+      "_parse_iso",
+      "_canonical_sha",
+      "proposal_id",
+      "judge_reliability_gate",
+      "_sim_record",
+      "propose",
+      "observe",
+      "retire_stale",
+      "pairwise_regression",
+      "dedup_safari",
+      "meta_cycle",
+      "read_ledger",
+      "append_events",
+      "_read_jsonl_rows",
+      "_sha256_of",
+      "historical_lock_status",
+      "replay_historical_proposals",
+      "adjudicate_historical_replay",
+      "governance_closeout",
+      "governance_sync_closeout",
+      "_adoption_basis_complete",
+      "governance_invariants",
+      "main"
+    ],
+    "governance_state_line": 40,
+    "governance_state_has_canary": false,
+    "verify_rule_static_line": 385,
+    "rollback_check_line": 167,
+    "heartbeat_harness_event_line": 640,
+    "heartbeat_lines": 847
+  },
+  "gaps": [
+    {
+      "id": "G1",
+      "name": "有序优化优先级 P1>P2 与冲突裁决引导",
+      "evidence": "本仓无 preference/priority 分级函数；self_evolution_engine 无 preference 引导",
+      "nearest": {
+        "file": "tools/evolution_governance.py",
+        "line": 40,
+        "note": "STATE 仅有 PROPOSED/ACCEPTED/REJECTED/RETIRED/SUPERSEDED，无偏好序"
+      }
+    },
+    {
+      "id": "G2",
+      "name": "灰度（canary）确定性分流 + Beta 后验护栏 + P1 目标闸门",
+      "evidence": "grep canary/gray 在 tools/ 零命中（仅历史归档 json 与 EGE 文档出现词形）",
+      "nearest": {
+        "file": "tools/self_evolution_engine.py",
+        "line": 167,
+        "note": "仅有回滚提案，无流量分流试验"
+      }
+    },
+    {
+      "id": "G3",
+      "name": "无收益指数休眠退避状态机（1→3→7→14 天）",
+      "evidence": "grep sleeping/backoff 在 tools/ 零命中；rollback_check 仅连续 miss 触发提案",
+      "nearest": {
+        "file": "tools/self_evolution_engine.py",
+        "line": 167,
+        "note": "rollback_check 连续 3 次 miss 只提案不自动休眠"
+      }
+    },
+    {
+      "id": "G4",
+      "name": "文本级静态护栏 StaticCheck（空/未改/超长/缩水/占位符缺失）",
+      "evidence": "grep static_check 零命中；verify_rule_static 仅校验特征白名单，不校验候选正文",
+      "nearest": {
+        "file": "tools/self_evolution_engine.py",
+        "line": 385,
+        "note": "verify_rule_static 校验 recurring/hit_zero/no_regression ∈ FEATURES"
+      }
+    },
+    {
+      "id": "G5",
+      "name": "回放隔离准入校验（fail-closed：仓库/脚本/凭据/hook/MR/命令门禁/native）",
+      "evidence": "grep replay_admission 零命中；本仓无历史回放入口准入判定",
+      "nearest": {
+        "file": "tools/evolution_governance.py",
+        "line": null,
+        "note": "governance 只做台账回放校验，不做工作流隔离准入"
+      }
+    },
+    {
+      "id": "G6",
+      "name": "不可变资产版本历史 + 追加式回滚（不覆盖不删除）",
+      "evidence": "grep asset_version/append_asset_version/rollback_asset 零命中",
+      "nearest": {
+        "file": "tools/evolution_governance.py",
+        "line": null,
+        "note": "proposal_id 内容寻址但不保存资产版本时间线"
+      }
+    },
+    {
+      "id": "G7",
+      "name": "失败防抖：待积累样本不清零 + 冷却重试 + 预算预检",
+      "evidence": "grep optimize_trigger/budget_precheck 零命中；heartbeat 的 budget_json 是预测预算字段而非 Token 预算",
+      "nearest": {
+        "file": "tools/heartbeat_evolution.py",
+        "line": 522,
+        "note": "budget_json 属于配对快照字段，无日/月 Token 预算闸门"
+      }
+    },
+    {
+      "id": "G8",
+      "name": "启发式评分 fallback（失败<返工<一次成功 的 0-100 分）",
+      "evidence": "grep heuristic_score 零命中；本仓只有规则配对分值",
+      "nearest": {
+        "file": "tools/self_evolution_engine.py",
+        "line": null,
+        "note": "score_rule 计 correct/scored，不是 0-100 轨迹分"
+      }
+    },
+    {
+      "id": "G9",
+      "name": "提案阶段判定（monitor/optimize/gray）",
+      "evidence": "grep determine_stage 零命中；STATE 无 CANARY 态",
+      "nearest": {
+        "file": "tools/evolution_governance.py",
+        "line": 40,
+        "note": "STATE 五态无 CANARY/GRAY"
+      }
+    },
+    {
+      "id": "G10",
+      "name": "真实链路姿态事件与守卫面（RSI_LOOP_POSTURE）",
+      "evidence": "grep rsi_evolution_loop 零命中；心跳事件止于 HARNESS_LOOP_ATTRIBUTION",
+      "nearest": {
+        "file": "tools/heartbeat_evolution.py",
+        "line": 640,
+        "note": "§4S827 接线点为 HARNESS_LOOP_ATTRIBUTION"
+      }
+    }
+  ],
+  "frozen_five": {
+    "life_kernel/kernel.py": "b030e858",
+    "life_kernel/constitution.json": "fe56291b",
+    "authoritative_state.json": "5f7a2584",
+    "audit_l3_gap_targeted/result.json": "0f3ccb13",
+    "SESSION_HANDOFF.md#head2400": "b7a34ffd"
+  },
+  "note": "负面断言只声称『在本脚本扫描的词形/文件范围内零命中』（负面断言覆盖律），不声称全宇宙不存在。"
+}
