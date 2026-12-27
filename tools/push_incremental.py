@@ -143,7 +143,8 @@ def main(argv=None) -> int:
 
     # ── 增量集：本地基线快照（免拉远端 manifest）────────────────────────
     base_manifest, _snap_base = load_baseline_snapshot()
-    meta = {"source": "local_snapshot"}
+    meta = {"source": "local_snapshot",
+            "baseline_digest": (base_manifest or {}).get("canonical_digest")}
     if base_manifest is None:
         base_manifest, meta = fetch_baseline_manifest(api, baseline)
     base_map = {it["path"]: it.get("sha256") for it in base_manifest.get("files", [])}

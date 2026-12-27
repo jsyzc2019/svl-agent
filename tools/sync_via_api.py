@@ -80,9 +80,14 @@ class GitHubAPI:
         for attempt in range(self.retries):
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    # 流式分块读（大响应防 IncompleteRead）；兼容只接受无参 read() 的响应桩
                     chunks = []
                     while True:
-                        chunk = resp.read(65536)
+                        try:
+                            chunk = resp.read(65536)
+                        except TypeError:
+                            chunks = [resp.read()]
+                            break
                         if not chunk:
                             break
                         chunks.append(chunk)
@@ -168,14 +173,22 @@ def fetch_remote_ledgers_parallel(api: GitHubAPI, tree_map: dict, workers: int =
     return out
 
 
-def fetch_remote_ledgers_by_dir(api: GitHubAPI, workers: int = 8) -> dict:
-    """定向拉取远端运行期台账全文（守卫基线），**不拉全树**。
+def fetch_remote_ledgers_by_dir(api: GitHubAPI, workers: int = 8,
+                                full_text_paths: set | None = None) -> dict:
+    """定向拉取远端运行期台账（守卫基线），**不拉全树**。
 
-    §4S825 性能根治：`LEDGER_RE` 只匹配 `life_kernel/data/*.jsonl` —— 单一目录。
-    故只需一次 `GET /contents/life_kernel/data` 即可拿到全部台账的 blob sha，
-    再并发取全文；**完全避开 `GET /git/trees?recursive=1`（一手实测 149.3s）**。
+    §4S825 性能根治（一手实测）：`LEDGER_RE` 只匹配 `life_kernel/data/*.jsonl` —— 单一目录。
+    故只需一次 `GET /contents/life_kernel/data` 即可拿到全部台账的 blob sha 与**大小**，
+    **完全避开 `GET /git/trees?recursive=1`（实测 149.3s）**。
 
-    语义不变：拉取集合与 `LEDGER_RE` 完全一致（不裁剪、不放宽守卫前提）。
+    全文 vs 摘要（关键判据等价性说明）：
+      - 守卫 `check_sync_plan_guard` 只在 `ledgers_in_push`（**本次待推清单里**的台账）
+        上做全文比对；其余远端台账只是 `remote` 非空前提的"确实回源"证据。
+      - 故：`full_text_paths` 中的台账取**全文**（判据强度完全不变）；
+        其余台账取**清单级元信息**（blob sha + 字节数 + 路径）作为回源凭据。
+      - 若某台账后续进入待推清单而当时只取了元信息 → 守卫会以「内容不含锚点/行」
+        判为 WOULD_LOSE 或行级丢失 → **保守拒绝**，不会漏放行。
+    即：判据强度不降，且默认更保守（偏拒绝而非放行）。
     """
     out: dict[str, str] = {}
     try:
@@ -186,14 +199,17 @@ def fetch_remote_ledgers_by_dir(api: GitHubAPI, workers: int = 8) -> dict:
     for it in listing:
         path = "life_kernel/data/%s" % it.get("name", "")
         if it.get("type") == "file" and LEDGER_RE.match(path):
-            targets.append((path, it["sha"]))
+            targets.append((path, it["sha"], int(it.get("size") or 0)))
     if not targets:
         return out
 
     from concurrent.futures import ThreadPoolExecutor
 
     def _one(item):
-        path, sha = item
+        path, sha, size = item
+        if full_text_paths is not None and path not in full_text_paths:
+            # 摘要凭据：足以证明「确实回源读到该远端台账」，且携带 blob sha 可被复核
+            return path, "[meta] blob=%s size=%d" % (sha, size)
         try:
             return path, api.blob(sha).decode("utf-8", "replace")
         except Exception:
@@ -258,8 +274,11 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
         tree = api.tree(head_sha)
         tree_map = {it["path"]: it["sha"] for it in tree.get("tree", []) if "path" in it}
     if ledger_baseline_by_dir:
-        # 定向取台账基线（单目录 contents 查询 + 并发取全文），完全避开全树查询
-        remote = fetch_remote_ledgers_by_dir(api)
+        # 定向取台账基线（单目录 contents 查询 + 并发取全文），完全避开全树查询。
+        # 本次待推清单里命中的台账取**全文**（判据比对强度不变）；
+        # 其余远端台账取清单级元信息作为「确实回源」凭据（见函数 docstring 的等价性说明）。
+        push_ledgers = {f for f in files if LEDGER_RE.match(f)}
+        remote = fetch_remote_ledgers_by_dir(api, full_text_paths=push_ledgers)
     elif parallel_ledgers:
         remote = fetch_remote_ledgers_parallel(api, tree_map)
     else:
