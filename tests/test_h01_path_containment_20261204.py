@@ -242,8 +242,9 @@ def test_h01_historical_audit_statistics_unchanged():
     # §4S816 新增 1 个审计目录（自进化机制重构（真实驱动/可重复验证/可持续迭代）新增 Tier-1 审计目录）→ total 162→163，其余不变（RDB-27）
     # §4S827 新增 1 个审计目录（Harness Loop 归因与受控修改借鉴落地）→ total 163→164，其余不变（RDB-28）
     # §4S830 新增 1 个审计目录（LoopForge RSI 工作台机制借鉴落地）→ total 164→165，其余不变（RDB-29）
+    # §4S831 新增 1 个审计目录（LoopForge 深挖第二层机制借鉴落地）→ total 165→166，其余不变（RDB-30）
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        165, 34, 31, 30)
+        166, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

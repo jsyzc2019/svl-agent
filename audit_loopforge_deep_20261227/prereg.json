@@ -1,0 +1,153 @@
+{
+  "schema": "implementation_prereg_v1_auto_init",
+  "id": "audit_loopforge_deep_20261227",
+  "section": "§4S831",
+  "captured_at_utc": "2026-12-27T15:50:00Z",
+  "authorization_verbatim": "请再深度挖挖，不能仅看标签，里面有许多好想法、机制和方法。",
+  "authorization_at": "2026-12-27 23:35:02 GMT+8",
+  "source_one_handed": {
+    "repo": "Tencent/LoopForge",
+    "commit": "e66fbac189bbf11379da13cd62c5954df6e6687c",
+    "sources_dir": "audit_loopforge_deep_20261227/sources",
+    "sources_files": 29,
+    "sources_json_sha8": "dff2b9f9",
+    "anchors_count": 46,
+    "anchors_sha8": "4c1c72cc",
+    "note": "第二层深挖：internal/engine 条件路由与指纹、internal/evolution 断言/分诊/评分/轨迹、internal/knowledge 凭据与证据、internal/httpapi 只读代理、local/ 本地运行时、docs 验收与发布规范、scripts 鉴权探针"
+  },
+  "dedup": {
+    "first_hand_scan_terms": 15,
+    "first_hand_baseline": "audit_loopforge_deep_20261227/baseline.json",
+    "scan_nonzero": {
+      "drift_guard": 32,
+      "note": "均为 anti_drift_guardrail 词形（尺度漂移护栏声明），语义不同构"
+    },
+    "near_neighbors": [
+      {
+        "file": "svagent/backtest_integrity.py",
+        "relation": "回测样本污染隔离；本轮 M1 是判据本身可满足性回测，不同构"
+      },
+      {
+        "file": "svagent/evaluation_rigor_probe.py",
+        "relation": "评估集复用/噪声带纪律；与 M4 部分重叠（都涉及证据不足），M4 提供按基线推算样本量的量化"
+      },
+      {
+        "file": "svagent/judge_invariance_probe.py",
+        "relation": "换序不变性诊断已存在 → 本轮放弃『换序双评采纳门禁』，避免同构轮子（记为不落地）"
+      },
+      {
+        "file": "svagent/trustworthy_verdict_probe.py",
+        "relation": "可信判决率体检，不覆盖本轮 M1/M3/M4"
+      },
+      {
+        "file": "svagent/construct_validity_probe.py",
+        "relation": "构念效度，不覆盖本轮 M5"
+      }
+    ],
+    "not_landed_because_duplicate": [
+      {
+        "mechanism": "换序双评一致性门禁（LoopForge semantic_judge）",
+        "reason": "本仓 judge_invariance_probe 已有换序不变性诊断，落地会构成同构轮子；仅在报告记录方法论"
+      }
+    ],
+    "verdict": "genuine_gap_confirmed_with_one_duplicate_withheld"
+  },
+  "hypotheses": [
+    {
+      "id": "H1",
+      "claim": "判据回测可在真实样本上区分『可满足/不可满足/无区分度』，0/N 判据须被显式诊断并可暂停自动优化"
+    },
+    {
+      "id": "H2",
+      "claim": "可执行内容指纹（排除展示字段与时间戳）+ 漂移守卫能在复用/重跑前 fail-closed 地拒绝配置已变更的情形"
+    },
+    {
+      "id": "H3",
+      "claim": "声明—引用一致性校验能在保存期拒绝：引用未声明、默认边带条件、比较值非标量、指针格式错、跨作用域歧义、边 ID 重复"
+    },
+    {
+      "id": "H4",
+      "claim": "按 Beta 基线与后验均值可算出『还差多少次运行才能判定』，并给出置信区间与影响面"
+    },
+    {
+      "id": "H5",
+      "claim": "工具调用按 tool+target 签名归一化后可折叠重复调用并聚合失败，为轨迹诊断提供更细粒度证据"
+    }
+  ],
+  "probe_design": {
+    "module": "tools/deep_mechanisms.py",
+    "guard_test": "tests/test_deep_mechanisms_20261227.py",
+    "schema": "deep-mechanisms/v1",
+    "pure_stdlib_imports": [
+      "__future__",
+      "hashlib",
+      "json",
+      "math",
+      "datetime"
+    ],
+    "mechanisms": [
+      "criterion_backtest / diagnose_unsatisfiable / suggest_conservative_criteria",
+      "content_fingerprint / replay_drift_guard",
+      "validate_references（声明—引用一致性）",
+      "triage_baseline / posterior_summary / runs_to_decide（Beta 后验与样本量）",
+      "collapse_tool_calls（签名归一化 + 重复折叠 + 失败聚合）",
+      "capability_degradation_notice（显式降级声明）"
+    ],
+    "wiring": "tools/heartbeat_evolution.py criterion_improve_once 追加只读治理事件 DEEP_MECHANISM_POSTURE（含对本仓真实守卫判据的回测结果与按真实基线推算的样本量），六字段守恒、auto_adopt_allowed=False、不耗配额",
+    "posture_surface": "tools/evolution_cycle.py heuristic_infra_posture 增加 deep_mechanism_events / deep_mechanism_six_field_violations"
+  },
+  "ablation_experiments": [
+    {
+      "id": "E1",
+      "name": "criterion_backtest",
+      "expect": "去掉判据回测 → 恒假/无区分度判据不被诊断，继续消耗自动优化"
+    },
+    {
+      "id": "E2",
+      "name": "content_fingerprint_drift_guard",
+      "expect": "去掉指纹守卫 → 配置已变更仍被允许复用/重跑"
+    },
+    {
+      "id": "E3",
+      "name": "reference_declaration_validator",
+      "expect": "去掉声明校验 → 未声明引用/非标量比较/带条件默认边被放行"
+    },
+    {
+      "id": "E4",
+      "name": "runs_to_decide",
+      "expect": "去掉样本量推算 → 证据不足时无法给出还差多少次"
+    },
+    {
+      "id": "E5",
+      "name": "tool_call_collapse",
+      "expect": "去掉折叠 → 同一签名的重复调用被当成多次独立事件，失败次数被稀释"
+    }
+  ],
+  "acceptance": {
+    "guard_tests_all_pass": true,
+    "all_ablations_degrade": true,
+    "anchors_unique_exact": 46,
+    "probe_file_exists_at_lock": false,
+    "real_ledger_posture_readonly": true,
+    "no_auto_adopt": true,
+    "frozen_five_zero_drift": true,
+    "verdict_three_values_unchanged": true
+  },
+  "evidence_scope": "structural_mechanism_borrow_not_upstream_benchmark",
+  "boundary": [
+    "只借机制与纪律，不背书 LoopForge 效果数字；不引入 Go/DB/前端依赖",
+    "不接自动采纳链；不改判据、不改三值六字段、不消费配额",
+    "内核不联网不 spawn；模块纯函数无 IO",
+    "『换序双评』因本仓已有同构诊断而不落地（诚实弃权）"
+  ],
+  "six_fields_boundary": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  },
+  "probe_file_exists_at_lock": false,
+  "anchors_sha8": "4c1c72cc"
+}

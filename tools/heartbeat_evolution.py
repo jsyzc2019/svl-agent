@@ -410,6 +410,62 @@ def _g2_counterexample_replay() -> dict:
             "passed": sum(1 for v in shots.values() if v)}
 
 
+def _deep_reference_graph(root: str | None = None):
+    """构造受管审计目录的『声明—引用』图（IO 在工具层，判定在纯函数模块）。
+
+    声明集合 = 目录顶层 json + sources/ 下文件；引用集合 = prereg.json 里出现的仓内路径。
+    """
+    from tools import deep_mechanisms as DM
+    base = Path(root or ROOT)
+    graph = {"nodes": [], "edges": []}
+    for d in sorted(base.glob("audit_*")):
+        prereg = d / "prereg.json"
+        if not prereg.is_file():
+            continue
+        try:
+            doc = json.loads(prereg.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        declared = sorted(x.name for x in list(d.glob("*.json")) + list(d.glob("*.py")))
+        sdir = d / "sources"
+        if sdir.is_dir():
+            declared += sorted("sources/" + x.name for x in sdir.iterdir() if x.is_file())
+        note_text = ""
+        for jf in d.glob("*.json"):
+            try:
+                jdoc = json.loads(jf.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if isinstance(jdoc, dict) and isinstance(jdoc.get("artifact_naming_note"), str):
+                note_text += " " + jdoc["artifact_naming_note"]
+        aliases = {}
+        if note_text:
+            for cand in ("result.json", "anchors.json", "baseline.json", "sources.json"):
+                if cand not in declared and cand in note_text:
+                    actual = [x for x in declared if x.endswith(".json") and x in note_text]
+                    if actual:
+                        aliases[cand] = actual[0]
+        graph["nodes"].append({"id": d.name, "type": "audit", "artifact_outputs": declared,
+                               "explained_aliases": aliases})
+        expected_artifacts = ("result.json", "anchors.json", "prereg.json", "baseline.json",
+                              "sources.json", "ablation_result.json", "sync_plan.json",
+                              "sync_receipt.json")
+        for i, ref in enumerate(DM.extract_reference_paths(doc)):
+            rel = ref
+            if rel.startswith(d.name + "/"):
+                rel = rel[len(d.name) + 1:]
+            elif rel.startswith("sources/"):
+                pass  # 本目录 sources/ 下的引用：必须真实存在
+            elif "/" in rel:
+                continue  # 指向仓内其他位置（svagent/ tools/ tests/ 等），不属于本节点的声明范围
+            elif rel not in expected_artifacts:
+                continue  # 仅对本目录『应有产物族』做声明—引用一致性检查
+            graph["edges"].append({"id": "%s:%d" % (d.name, i), "source": d.name, "target": rel,
+                                   "condition": {"type": "artifact", "artifact": rel,
+                                                 "pointer": "", "equals": True}})
+    return graph
+
+
 def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = False,
                            governance_path: str | None = None,
                            heartbeat_path: str | None = None,
@@ -664,6 +720,29 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "canary_trials_observed": rsi_loop_posture["canary_trials_observed"],
         "auto_accepted": False, "auto_adopt_allowed": False,
         "signal_sha": rsi_loop_posture["signal_sha"], **G._boundary()})
+    # §4S831 深挖机制：判据回测 / 分诊样本量 / 声明—引用一致性（只读姿态，不自动采纳）
+    from tools import deep_mechanisms as DM
+    deep_posture = DM.posture(gov_rows_now, hb_rows_now)
+    deep_refs = DM.validate_references(_deep_reference_graph())
+    evo_events.append({
+        "event": "DEEP_MECHANISM_POSTURE", "ts": hl_ts,
+        "raw_rows": deep_posture["raw_rows"],
+        "governance_rows": deep_posture["governance_rows"],
+        "heartbeat_rows": deep_posture["heartbeat_rows"],
+        "criterion_backtest_samples": deep_posture["criterion_backtest"]["sample_count"],
+        "criterion_backtest_verdicts": [c["verdict"] for c in deep_posture["criterion_backtest"]["criteria"]],
+        "criterion_backtest_diagnostics": len(deep_posture["criterion_backtest"]["diagnostics"]),
+        "triage_samples": deep_posture["triage"]["samples"],
+        "triage_prob_worse": deep_posture["triage"]["posterior"]["prob_worse"]
+        if deep_posture["triage"]["posterior"] else None,
+        "runs_to_decide": deep_posture["triage"]["runs_to_decide"],
+        "tool_collapse_status": deep_posture["tool_call_collapse"]["status"],
+        "tool_collapse_calls": deep_posture["tool_call_collapse"]["total_calls"],
+        "reference_validation_ok": deep_refs["ok"],
+        "reference_violations": len(deep_refs["violations"]),
+        "reference_violation_codes": deep_refs["violation_codes"],
+        "auto_accepted": False, "auto_adopt_allowed": False,
+        "signal_sha": deep_posture["signal_sha"], **G._boundary()})
     active_rule = MIP.current_rule(gov_rows_now + evo_events)
     exp = SE.experience_reflow(active_rule, pairs[-1] if pairs else None)
     if exp["status"] == "OBSERVED":
@@ -714,6 +793,15 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "status", "raw_rows", "governance_rows", "heartbeat_rows", "consecutive_no_gain",
             "sleep_stage", "sleep_backoff_days", "sleep_posture", "stage_hint",
             "stage_hint_source", "canary_trials_observed", "auto_adopt_allowed")},
+        "deep_mechanism": {
+            "status": deep_posture["status"],
+            "raw_rows": deep_posture["raw_rows"],
+            "criterion_backtest": deep_posture["criterion_backtest"],
+            "triage": deep_posture["triage"],
+            "tool_call_collapse": deep_posture["tool_call_collapse"],
+            "reference_validation": {"ok": deep_refs["ok"], "violations": len(deep_refs["violations"]),
+                                     "violation_codes": deep_refs["violation_codes"]},
+            "auto_adopt_allowed": False},
     }
     return {
         "status": "SUCCESS",

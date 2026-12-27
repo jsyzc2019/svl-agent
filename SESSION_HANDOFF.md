@@ -4476,3 +4476,28 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **§4S830 推送与验收补记**：commit `1e26742ee38d`（parent `bc61b5c29fa1`，94 文件，增量 94 / 本地 6545 文件，闸门 `SYNC_PLAN_SAFE`，361.4s）→ 本条补记由紧随提交推送。推后独立回源 `pushed_match=94/mismatch=0`。全量 pytest **13230 passed + 2 skipped + 0 failed（13232 collected）**（620.8s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`（回放 212 条全 `REALIZED_IN_KB`、治理台账 299 行未增），accept 全绿：`audit_all_exact [165,34,31,30]`、gap_schema 12/12、decision_digest 41/43、sidecars 检查 794 缺 0 错 0、tier1 19 / tier2 146、managed audit 19 目录全绿、`LIVE_STATE_SNAPSHOT.json` round `§4S830` / collected 13232。冻结五件套（`b030e858/fe56291b/5f7a2584/0f3ccb13/b7a34ffd`）、判定三值与六字段零漂移，终裁权在用户。报告 `LOOPFORGE_RSI_BORROW_20261227.md`；模块 `tools/rsi_evolution_loop.py`；守卫 `tests/test_rsi_evolution_loop_20261227.py`（25 例全绿）；消融 9/9；同步 164→165（RDB-29 / E1 rebaseline）。
 
 **§4S830 补记提交**：commit `cd0f48c0fe6b`（parent `1e26742ee38d`，2 文件 = `SESSION_HANDOFF.md` + `RELEASE_MANIFEST.json`，闸门 `SYNC_PLAN_SAFE`，258.2s），推后独立回源 `pushed_match=2/mismatch=0`。本条回执随下一次提交推送。
+
+<!-- §4S831 -->
+## §4S831 LoopForge 深挖第二层：判据回测/内容指纹漂移守卫/声明—引用一致性/Beta 样本量/轨迹折叠/显式降级
+
+**来源**：用户 2026-12-27 23:35 GMT+8 指令「请再深度挖挖，不能仅看标签，里面有许多好想法、机制和方法。」→ 在 §4S830（RSI 工作台）基础上做**整仓第二层深挖**：全仓 4,331 文件/125MB，按机制密度重选 29 份一手源文件（条件路由、结果断言、分诊与样本量、凭据与知识证据、只读代理、轨迹折叠、运行前检查、local/ 本地运行时 skills、验收记录范式、CLI 鉴权隔离实验）。
+
+**一手取证与锁定**：29 份原始字节落盘 `audit_loopforge_deep_20261227/sources/` + 旁车 + `sources.json`；**46 条逐字锚点 46/46 唯一命中**（anchors SHA8 `4c1c72cc`）；`prereg.json` SHA8 `96f781e4` 锁于编译前（`probe_file_exists_at_lock=false`）；15 个词形扫描仅 `drift_guard` 32 次命中且均为 `anti_drift_guardrail`（尺度漂移护栏，语义不同构，已如实记录）；近亲探针 5 个逐行核验；`baseline.json` 记 G1–G8 缺口。
+
+**挖出的机制（源码为准）**：① 可执行内容指纹（剔除展示字段/版本/时间戳，"版本变了≠内容变了"）；② 漂移守卫 fail-closed（指纹不符或缺指纹 ⇒ 拒绝复用/重跑，要求新建运行）；③ 声明—引用一致性保存期校验（未声明引用/默认边带条件/边 ID 重复/标签重复/非标量比较/指针非法/仓库级作用域歧义 → 9 类拒绝）；④ 无匹配且无默认 ⇒ 失败，未选中分支 skipped 且产物不入下游；⑤ Layer 2 六类结果断言 + golden 样本作用域；⑥ **断言回测 + 0/N 不可满足诊断 ⇒ 暂停后台自动优化**（本仓痛点：守卫期望数写成 31 实跑 30）；⑦ 保守建议（只从干净运行交集反推）；⑧ 经验贝叶斯分诊 + **"按当前速率再跑约 N 次可判定"**；⑨ 二元清单 + 换序双评 + 不一致即丢弃；⑩ 工具调用签名归一化与重复折叠（无参工具不计入重复）；⑪ 凭据 AAD 绑定归属 + 输出脱敏 + 接口只回布尔标记；⑫ 能力缺失显式警告（不静默降级）；⑬ 运行前检查 preflight；⑭ 验收记录反夸大范式（"不要把原始全量跑描述为零失败" + "Not fully live-tested" 清单）；⑮ 假凭据 + 隔离环境协议级实验。
+
+**落地（`tools/deep_mechanisms.py`，schema `deep-mechanisms/v1`，stdlib-only 纯函数，无 IO/网络/spawn，不 import life_kernel、不注册 _LAZY、无 live_regression）**：
+- `criterion_backtest`（USABLE/UNSATISFIABLE/TAUTOLOGY/UNTESTED）+ `diagnose_unsatisfiable`（0/N ⇒ PAUSE_AUTOMATION_UNTIL_FIXED；恒真 ⇒ 降级为不变量）+ `suggest_conservative_criteria`（交集式建议）；
+- `content_fingerprint`（剔除展示字段与时间戳）+ `replay_drift_guard`（MATCH/DRIFT/MISSING，缺指纹亦拒）；
+- `validate_references`（11 类违规码 + 已解释别名）+ `extract_reference_paths`/`looks_like_path`（只认路径样式 token，散文不误判）；
+- `triage_baseline`/`beta_cdf`/`beta_quantile`/`posterior_summary`/`runs_to_decide`/`triage_verdict`；
+- `normalize_tool_signature`/`collapse_tool_calls`（重复次数、失败聚合、重调用）；
+- `capability_degradation_notice`（缺失能力必须显式声明）。
+
+**接线（真实链路）**：`heartbeat_evolution.criterion_improve_once` 追加只读治理事件 `DEEP_MECHANISM_POSTURE`（六字段守恒、auto_accepted=false、auto_adopt_allowed=false、不耗配额）；`evolution_cycle.heuristic_infra_posture` 增加 `deep_mechanism_events`/`deep_mechanism_six_field_violations`/`deep_mechanism_reference_violations` 并纳入 all_ok。真实 MANUAL 实跑 SUCCESS，治理台账 299→308 行。
+
+**真实台账读数（如实）**：① 判据回测在 8 条历史 SYNC_CLOSEOUT 样本上把本仓"每轮恰好 +1"与"计数单调"两条判据判为 **TAUTOLOGY**（恒成立 ⇒ 只能当不变量，不能承担判据职责）；② 分诊：真实 EVO 结局 n=5/问题 4 ⇒ p0=0.8、后验 rate=0.8、prob_worse=0.55 ⇒ `runs_to_decide=0`、判定 NOISE（样本太少且基线与观测同源，机制不硬凑数字）；③ 声明—引用一致性：143 个受管审计目录 / 40 条引用边 ⇒ 命中 **1 条真实历史悬空引用**（`audit_meta_level_gain_ablation_20261226/prereg.json` 引用 `result.json`，实际产物为 `ablation_result.json`，该目录 `artifact_naming_note` 已记录）→ 登记为**已解释别名**（非缺陷，但此前无机器检查能发现）；④ 工具轨迹折叠 `NOT_OBSERVED`（本仓台账无工具级遥测，如实标注）。
+
+**守卫与消融**：`tests/test_deep_mechanisms_20261227.py` 25 例全绿；消融 5/5 退化（E1 不可满足判据被当有效判据、E2 配置已变更仍被复用、E3 未声明引用运行期才暴露、E4 给不出还差多少次、E5 同签名重复调用被稀释）。
+
+**诚实边界与不落地**：① **因去重放弃落地**「换序双评采纳门禁」——本仓 `judge_invariance_probe` 已有换序不变性诊断，重复造轮子违反纪律（prereg `not_landed_because_duplicate` 留痕）；② 与 `backtest_integrity`（样本污染）互补、与 `evaluation_rigor_probe`（评估集复用）部分重叠但本轮提供按基线推算样本量的量化；③ 上游常量（先验强度 10、修复阈值 0.9、重调用 8000B/3000ms）按"可解释可复现"选用，不声称其在本仓成立；④ 不接自动采纳链，判据不可满足只建议暂停；⑤ 未落地：断言 DSL 完整六类、密文绑定、preflight 报告、验收记录结构化检查、假凭据实验载体。报告 `LOOPFORGE_DEEP_MECHANISMS_20261227.md`。终裁权在用户。
