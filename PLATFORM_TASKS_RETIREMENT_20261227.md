@@ -88,3 +88,24 @@ tools/install_heartbeat_timer.sh --install      # 只装这一条 → 统一入�
 
 **停用后唯一一条定时任务**：`tools/unified_scheduler.py --once`（cron 每 10 分钟 / 或平台任务），内部按角色到期执行。
 **能力本体一律不删**：`tools/nightly_consolidation.py`、`tools/status.py`、`tools/heartbeat_evolution.py`、`tools/heartbeat_self_heal.py` 全部保留并被统一入口调用。
+
+---
+
+## §4S824 执行结果（用户 2026-12-27 12:14 授权「授权你替我执行」）
+
+**平台侧两条已由 Agent 代为停用**（授权后执行，状态 = PAUSED，**保留可回滚**，非删除）：
+
+| # | 任务 | ID | 原频率 | 处置 | 接手方 |
+|---|---|---|---|---|---|
+| 1 | 心跳看门狗（§4S110 档3 自愈版） | `16661215` | 每 3 小时 | **PAUSED** | 统一入口 `self_heal` 角色（1h 检测、停滞 >3h 才 dispatch 自愈） |
+| 2 | 夜间巩固轨道·每日只读体检 | `17563869` | 每天 03:00 | **PAUSED** | 统一入口 `consolidation` 角色（日期键幂等） |
+
+**新建唯一 ACTIVE 平台任务**：`21912795`「Life Kernel 统一调度（自愈+巡检+夜间自进化+每日巩固）」，cron `0 0 * * * *`（每小时整点），命令 `python3.11 tools/unified_scheduler.py --once`。四角色按各自到期键幂等触发；一小时级唤醒足以覆盖 3h 巡检桶 / 1h 自愈桶 / 夜间窗口 / 03:00 巩固。
+
+**执行顺序（防能力真空）**：① 先把接手方（`tools/heartbeat_self_heal.py` + 4 角色 `tools/unified_scheduler.py`）推上远端并核验就位（commit `dbffe7380f8c`）→ ② 新建统一调度任务 → ③ 真实跑一次统一入口确认四角色全通 → ④ 才把两条旧任务置 PAUSED。全程无空窗。
+
+**平台侧最终状态**：`ACTIVE` 1 条（统一调度）+ `PAUSED` 2 条（旧任务，保留可回滚）。
+
+**本机侧**：`tools/apply_scheduler_consolidation.sh --apply` 已执行 —— 旧 crontab 条目 0 条、旧守护进程 0 个、systemd timer 0 个（本机确无可停用项）；统一入口已就位；脚本交底块已同步为"已由 Agent 代为停用"的事实（不再显示过时的"待你人工停用"）。
+
+**§4S824 顺带修掉的一个真缺陷**：自愈的停滞判定原读**本地** `base_beat_log`，而云端写回未同步到本地时本地读数假报停滞 636h → 会**重复 dispatch**（§4S823 已列为待做）。已改为**远端 main 末条为权威、本地仅降级**（`read_remote_stall` + `resolve_stall`，远端不可达时如实标 `fallback_reason`），并把远端大文件读取改为流式 + 退避重试（实测 367KB 单次 read 会 `IncompleteRead`）。实测：修正前假报 636.1h → 修正后读到远端真实 0.3h → 判定 `NOOP_STALL_WITHIN_THRESHOLD`，**不再重复 dispatch**。远端底拍已含首次自愈的 nonce `HEARTBEAT-WATCHDOG-20261227T040009Z`（`2026-12-27T04:00:35Z`），证明首次自愈写回成功。

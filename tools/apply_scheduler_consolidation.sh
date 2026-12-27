@@ -219,22 +219,23 @@ info "  3) 当夜 heartbeat_evolution_log.jsonl 中 SCHEDULED 且 quota_consumed
 info "  4) pgrep -af self_evolution_scheduler.py 无输出"
 info "  5) 统一台账同一 (role, period_key) 不出现两条 status=OK"
 
-# ⑥ 平台面板类任务交底（不假装已停用）
+# ⑥ 平台侧定时任务状态（§4S824 已由 Agent 代为停用并装统一入口；如实核对，不假装）
 hr
-info "【需你在云电胞面板人工停用 —— 脚本无法代劳】"
-info "  A) 心跳看门狗（每 3 小时 · §4S110 档3 自愈版）"
-info "     面板停用后由统一入口 self_heal 角色接手（1h 检测、停滞 >3h 才 dispatch 自愈）"
-info "     该能力已内化并真实跑通（dispatch 204 → run success → 云端 HEAD 前进），停用不再造成能力真空"
-info "  B) 夜间巩固轨道（每天 03:00）"
-info "     面板停用后由统一入口 consolidation 角色接手（日期键幂等）"
+info "【平台侧定时任务（§4S824 已由 Agent 授权代为执行）】"
+info "  A) 心跳看门狗（每 3 小时 · §4S110 档3 自愈版）→ 已停用（PAUSED，保留可回滚）"
+info "     能力由统一入口 self_heal 角色接手（1h 检测、停滞 >3h 才 dispatch 自愈）"
+info "     已内化并真实跑通（dispatch 204 → run success → 云端 HEAD 前进），停用不造成能力真空"
+info "  B) 夜间巩固轨道（每天 03:00）→ 已停用（PAUSED，保留可回滚）"
+info "     能力由统一入口 consolidation 角色接手（日期键幂等）"
 info "     其能力本体 tools/nightly_consolidation.py 一律保留（统一入口仍调用）"
+info "  C) 唯一 ACTIVE 平台任务 = 「Life Kernel 统一调度」→ tools/unified_scheduler.py --once（每小时整点）"
 hr
 
 if [ "$MODE" = "dry-run" ]; then
   info "结论：dry-run 结束，未做任何变更（要真正执行请加 --apply）"
   exit 0
 fi
-info "结论：已执行 —— 旧 crontab 条目移除 $removed_cron 条、旧守护进程停用 $stopped_proc 个、systemd timer 禁用 $disabled_units 个；统一入口已就位；平台面板两条仍待你人工停用（见上）。"
+info "结论：已执行 —— 旧 crontab 条目移除 $removed_cron 条、旧守护进程停用 $stopped_proc 个、systemd timer 禁用 $disabled_units 个；统一入口已就位；平台侧两条旧任务已于 §4S824 由 Agent 代为停用（PAUSED，可回滚），平台仅留一条 ACTIVE 统一调度任务。"
 if [ "$removed_cron" -eq 0 ] && [ "$stopped_proc" -eq 0 ] && [ "$disabled_units" -eq 0 ]; then
   info "（本机侧无可停用项：旧调度若在平台面板，见上「人工停用」）"
 fi

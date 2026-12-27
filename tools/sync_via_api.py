@@ -159,8 +159,14 @@ def build_entries(files: list[str], root: str) -> list[tuple[str, bytes]]:
 
 
 def plan_sync(api: GitHubAPI, files: list[str], root: str,
-              require_selfcheck: bool = False) -> dict:
-    """只读预检 + 双闸门；返回执行计划或抛 SyncRefused。绝不写远端。"""
+              require_selfcheck: bool = False,
+              tree_map: dict | None = None) -> dict:
+    """只读预检 + 双闸门；返回执行计划或抛 SyncRefused。绝不写远端。
+
+    §4S824 性能修正（向后兼容，语义不变）：`tree_map` 可由调用方预先提供
+    （本仓 6386 文件时 `GET /git/trees/{sha}?recursive=1` 实测需 59–190s，吃满推送预算）。
+    未提供时保持原行为（自行拉全树）。
+    """
     if root not in sys.path:
         sys.path.insert(0, root)
 
@@ -168,8 +174,9 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
     head_sha = head["sha"]
     base_tree = head["commit"]["tree"]["sha"]
 
-    tree = api.tree(head_sha)
-    tree_map = {it["path"]: it["sha"] for it in tree.get("tree", []) if "path" in it}
+    if tree_map is None:
+        tree = api.tree(head_sha)
+        tree_map = {it["path"]: it["sha"] for it in tree.get("tree", []) if "path" in it}
     remote = fetch_remote_ledgers(api, tree_map)
 
     entries = build_entries(files, root)

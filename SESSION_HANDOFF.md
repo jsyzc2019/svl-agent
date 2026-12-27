@@ -4306,3 +4306,18 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **停用清单最终版**：心跳看门狗（能力已由 `self_heal` 接手并跑通，可停用）、夜间巩固轨道（由 `consolidation` 接手，可停用）；停用后唯一一条定时任务 = `tools/unified_scheduler.py --once`；能力本体一律不删。**已知局限**：本地工作区未 pull → 本地底拍仍显示 635.8h 停滞、`base_beat_nonce_matches=false` → 下次可能重复 dispatch（幂等无害），修正需同步本地台账或改判远端末条（待做），如实记录未掩盖。
 
 报告 `HEARTBEAT_SELF_HEAL_20261227.md`；清单修订 `PLATFORM_TASKS_RETIREMENT_20261227.md`；守卫 `tests/test_heartbeat_self_heal_20261227.py`（8 例）+ `tests/test_unified_scheduler_20261227.py`（10 例，四角色）。终裁权在用户。
+
+<!-- §4S824 -->
+## §4S824 平台侧旧两条定时任务停用（用户授权代为执行）+ 重复 dispatch 真缺陷修正
+
+用户指令（2026-12-27 12:14 GMT+8）：「授权你替我执行」（对象 = §4S821 清单中的两条平台定时任务）。
+
+**先核再动**：平台侧任务由本 Agent 调度系统管理，`automation_list` 实测确认两条均为 ACTIVE 且**此前"无平台 API 授权"的判断有误**（有 API，只是此前未查）——如实更正。另发现远端 `main` 有一个本地没有的 workflow `circadian_relay.yml`（4S301 云端自持链，workflow_dispatch-only、不在 manifest）——如实记录，不擅自删除。
+
+**停用执行（顺序防真空）**：① 接手方先上远端（commit `dbffe7380f8c`，parent `524086c6278f`，核验远端 `unified_scheduler.py` 含 `self_heal`、`heartbeat_self_heal.py` 含 `resolve_stall`）→ ② 新建唯一 ACTIVE 平台任务 `21912795`「Life Kernel 统一调度」，cron `0 0 * * * *`（每小时整点），命令 `tools/unified_scheduler.py --once` → ③ 真实跑一次统一入口确认四角色全通（watchdog `OK/QUICK GREEN`、self_heal `OK/NOOP_STALL_WITHIN_THRESHOLD`、consolidation `OK/idempotent_hit=True`、self_evolution `SKIPPED/OUTSIDE_NIGHT_WINDOW`）→ ④ 才把两条旧任务置 **PAUSED**（保留可回滚，非删除）：看门狗 `16661215`（每 3h）与夜间巩固 `17563869`（每天 03:00），名称追加接手说明。平台侧最终 = **ACTIVE 1 条 + PAUSED 2 条**。本机侧 `apply_scheduler_consolidation.sh --apply` 已执行（本地无旧 crontab/进程/systemd 项，0 可停），脚本交底块同步为"已代为停用"事实。
+
+**§4S824 顺带修掉的真缺陷（重复 dispatch 根因）**：自愈停滞判定原读**本地** `base_beat_log`，云端写回未同步 → 假报停滞 **636.1h** → 会重复 dispatch（§4S823 已列待做）。新增 `read_remote_stall()` + `resolve_stall()`：**远端 main 末条为权威、本地仅降级**（远端不可达时如实标 `fallback_reason`，不静默）；远端大文件读取改**流式 + 退避重试**（实测 367KB 单次 read 会 `IncompleteRead`）。实测：修正前假报 636.1h → 修正后读到远端真实 **0.3h**、nonce `HEARTBEAT-WATCHDOG-20261227T040009Z`（`2026-12-27T04:00:35Z`）→ 判定 `NOOP_STALL_WITHIN_THRESHOLD`，**不再重复 dispatch**。远端底拍已含首次自愈 nonce，证明首次自愈写回成功。
+
+**诚实边界**：停用为 PAUSED 而非删除（回滚零成本；彻底删除需你另行指示）；首次真实平台触发为 2026-12-27 13:00（北京时间）整点，届时按自证清单核对（统一台账出现 `role=self_heal, status=OK` 即证明旧看门狗职责已被真实接管）；GitHub API 在本环境很慢（tree 59s / blob 112s / push 需 >4min），已记入执行经验；不编译门禁、不进 verdict、不 consumed、不自封 L3/L5；冻结五件套与判定三值零漂移；终裁权在用户。
+
+报告 `PLATFORM_TASKS_RETIREMENT_DONE_20261227.md`；清单修订 `PLATFORM_TASKS_RETIREMENT_20261227.md`；守卫 `tests/test_heartbeat_self_heal_20261227.py`（13 例）+ `tests/test_apply_scheduler_consolidation_20261227.py`（9 例，平台交底断言随事实更新）。

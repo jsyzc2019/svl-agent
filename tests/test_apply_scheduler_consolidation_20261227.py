@@ -67,13 +67,19 @@ def test_05_old_patterns_cover_three_legacy_triggers():
 
 
 def test_06_platform_tasks_reported_honestly_not_claimed_done():
+    """§4S824 起：平台两条旧任务已由 Agent 授权代为停用（PAUSED，可回滚）。
+
+    纪律不变的是「不得虚假宣称」：脚本只陈述已发生的事实（已停用 + 唯一 ACTIVE 统一调度），
+    不得出现「已删除平台任务」这类超出实际的断言（实际是 PAUSED 而非删除）。
+    """
     r = _run(["--dry-run"])
     out = r.stdout
-    assert "需你在云电胞面板人工停用" in out
     assert "心跳看门狗" in out and "夜间巩固轨道" in out
-    # 不得出现「平台任务已停用」这类虚假断言
-    for fake in ("平台任务已停用", "已停用平台", "面板任务已删除"):
-        assert fake not in out, "不得虚假宣称已停用平台任务: " + fake
+    assert "已停用" in out and "PAUSED" in out
+    assert "统一调度" in out
+    # 不得出现超出实际的断言（实际为 PAUSED 而非删除）
+    for fake in ("平台任务已删除", "面板任务已删除", "永久删除"):
+        assert fake not in out, "不得虚假宣称已删除平台任务: " + fake
 
 
 def test_07_selfcheck_list_present():
