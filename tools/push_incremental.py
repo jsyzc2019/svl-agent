@@ -186,7 +186,7 @@ def main(argv=None) -> int:
     # 双闸门：守卫的 remote_ledgers 基线走**单目录定向查询 + 并发取全文**
     # （集合与 LEDGER_RE 完全一致，只改方式；绝不裁剪 → 不去掉守卫前提）
     plan = S.plan_sync(api, incremental, ROOT, require_selfcheck=True,
-                       ledger_baseline_by_dir=True)
+                       ledger_baseline_by_dir=True, head=head)
     _log("[stage] plan_sync ok (gates passed)")
 
     commit = S.execute_sync(api, plan, args.message, workers=8)

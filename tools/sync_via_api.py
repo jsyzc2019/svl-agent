@@ -256,7 +256,8 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
               require_selfcheck: bool = False,
               tree_map: dict | None = None,
               parallel_ledgers: bool = False,
-              ledger_baseline_by_dir: bool = False) -> dict:
+              ledger_baseline_by_dir: bool = False,
+              head: dict | None = None) -> dict:
     """只读预检 + 双闸门；返回执行计划或抛 SyncRefused。绝不写远端。
 
     §4S824 性能修正（向后兼容，语义不变）：`tree_map` 可由调用方预先提供
@@ -266,7 +267,9 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
     if root not in sys.path:
         sys.path.insert(0, root)
 
-    head = api.head()
+    # §4S825：调用方若已取过 head 可直接传入（省一次往返；本仓实测 GET head ≈ 0.7–1.5s）
+    if head is None:
+        head = api.head()
     head_sha = head["sha"]
     base_tree = head["commit"]["tree"]["sha"]
 
