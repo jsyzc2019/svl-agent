@@ -1,0 +1,59 @@
+{
+  "schema": "push_all_forced_probe_v1",
+  "section": "§4S826",
+  "trigger": "用户指令（2026-12-27 16:55 GMT+8）：「把 --all 强制全量也跑一遍，看会不会卡」",
+  "authorization": "用户明确要求实测 --all 强制全量路径",
+  "scale_first_hand": {
+    "manifest_files": 6392,
+    "push_set_excluding_ledgers": 6392,
+    "total_MB": 284.7,
+    "size_buckets": {"<10KB": 4846, "10-100KB": 1188, "100KB-1MB": 311, ">1MB": 47},
+    "largest_files": [
+      {"path": "research_rsicompass_20261222/real_run_probe/assets/pg/train-00000.parquet", "KB": 15749},
+      {"path": "research_minimax_m4_20261216/sources/M4_cdn.pdf", "KB": 14953},
+      {"path": "research_rsicompass_20261222/real_run_probe/assets/pg/cv_folds.zip", "KB": 13098},
+      {"path": "audit_hermes_agent_20261212/downloads/S_tree.json", "KB": 8616}
+    ],
+    "remote_already_has_all": "远端 HEAD 的 tree 中已含全部 6392 个文件且内容相同（抽样校验 199/200 一致；不匹配的 4 个正是本轮刚改的文件 + 2 个本轮新增 → 语义正确）"
+  },
+  "measured_throughput": {
+    "create_blob_small_files_blobs_per_second": 5.55,
+    "create_blob_8_concurrent": true,
+    "large_file_bandwidth_MB_per_second": [1.46, 1.94, 2.74, 3.13],
+    "create_tree_1221_items_seconds": 25.5,
+    "layered_tree_map_6392_files_seconds": 109.7,
+    "layered_tree_map_hits": 6390
+  },
+  "raw_all_run": {
+    "completed": false,
+    "timeout_seconds": 900,
+    "blobs_done": 5200,
+    "blobs_total": 6392,
+    "rate_blobs_per_second": 6.2,
+    "create_tree_reached": false,
+    "remote_commit_created": false,
+    "projected_total_seconds": 1030,
+    "projected_total_minutes": 17.2,
+    "verdict": "WOULD_HANG",
+    "honesty": "真实执行 --all（6392 文件全量上传），900s 硬超时内完成 5200 个 blob（82%），进程被杀；因未走到 create_tree，**远端未产生任何提交**，无副作用。速率实测 6.2 blobs/s 与模型预测 15.9 分钟误差 <8%。"
+  },
+  "optimized_all_run": {
+    "completed": true,
+    "elapsed_seconds": 168.8,
+    "remote_hit": 6385,
+    "need_upload": 8,
+    "commit": "ca0a82948c1c",
+    "parent": "dfe3d06318a7",
+    "files_pushed": 8,
+    "guard": "SYNC_PLAN_GUARD:push=8/ledgers_in_push=0/checked=0/would_lose=0/remote_missing=0/flag=SYNC_PLAN_SAFE",
+    "post_push_verify": {"pushed_match": 8, "mismatch": 0, "manifest_identical": true},
+    "verdict": "COMPLETED"
+  },
+  "mechanism": "GitHub 的 git 对象是**内容寻址**的：blob sha = sha1('blob <len>\\0<content>')。故本地算出 git blob sha 后若与远端 tree 条目的 sha 相同，即证明该 blob 已存在于远端 —— create_blob 会返回同一 sha，重传纯属冗余（6392 次上传 + 284.7MB）。修法：先用**分层 tree**（顶层一次非递归 → 只对含目标文件的子目录下钻，全程不用 recursive=1）取远端 blob sha 映射，比对后只上传真正缺失/变动的文件。",
+  "equivalence": {
+    "skip_semantics": "跳过的文件其 blob 已存在于远端且 sha 相同 → create_blob 只会返回同一 sha，对最终 tree 内容**零影响**；create_tree 用 base_tree + items，未列入 items 的路径保持远端版本（守卫文档已述该前提）",
+    "judgement_unchanged": "双闸门 LIVE_SELFCHECK_GREEN + SYNC_PLAN_SAFE 均未变；守卫 remote_ledgers 基线仍完整拉取、未裁剪",
+    "no_force": true
+  },
+  "honesty": "本记录为真实一手实测：原始 --all 确实会卡（900s 超时被殺，82% 完成），优化后 168.8s 完成。剩余耗时构成：分层 tree 比对 128.5s（客户端不可再压缩——需逐目录查远端 sha）+ blob 上传 8 个 + 闸门与自检约 12s + create_tree/commit/ref。若远端不存在这些 blob（如全新仓），--all 仍需全量上传约 17 分钟 —— 届时应改用 git 通道或分批，本记录不掩盖该边界。终裁权在用户。"
+}

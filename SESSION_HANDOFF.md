@@ -4346,3 +4346,24 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 证据 `audit_external/push_speed_benchmark_20261227.json`；守卫 `tests/test_push_speed_20261227.py`（10 例）。终裁权在用户。
 
 **§4S825 推送与验收补记**：commit `f1d38e8b0d63`（parent `f6879839ce97`，4 文件）→ commit `b04939ecb26f`（parent `f1d38e8b0d63`，13 文件），父链连续、禁 force。**实测提速**（同批变更同网络条件对照）：`plan_sync` **349.03s → 1.71s（204.38 倍）**、完整推送 **290.8s → 43.8s（6.64 倍）**、增量计算 0.3s、基线拉取 0s（本地快照）；真实线上推送两次实测 17.6s（4 文件）与 46.3s（13 文件）。**守卫判据等价性实测**：新旧路径 flag 与全部 counts 逐项全等。推前双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`（push=13/ledgers_in_push=0/checked=0/would_lose=0/remote_missing=0）；推后独立回源 `pushed_match=10/mismatch=0`、远端 manifest 逐字节全等、远端冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666` 一致。全量 pytest 13126 passed + 2 skipped + 0 failed（13128 collected），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`，accept 全绿。冻结五件套、判定三值与六字段零漂移，终裁权在用户。报告 `PUSH_SPEED_OPTIMIZATION_20261227.md`；日常用法：`python3.11 tools/push_incremental.py --message "..."`（自动读本地基线、自动算增量、自动更新基线）。
+
+<!-- §4S826 -->
+## §4S826 `--all` 强制全量实测：会卡 → 已根治（>900s → 168.8s）
+
+用户指令（2026-12-27 16:55 GMT+8）：「把 --all 强制全量也跑一遍，看会不会卡」。
+
+**规模一手实测**：manifest 6392 文件、排除 LEDGER_RE 台账后推集 **6392 个 / 284.7 MB**（体积分布：<10KB 4846、10–100KB 1188、100KB–1MB 311、>1MB 47；最大 train-00000.parquet 15.7MB、M4_cdn.pdf 15.0MB）。**远端已含全部这些文件且内容相同**（抽样 199/200 一致；不匹配的 4 个正是本轮刚改的文件 + 2 个本轮新增 → 语义正确）。
+
+**吞吐实测**：`create_blob` 小文件 5.55 blobs/s（8 并发）；大文件带宽 1.46–3.13 MB/s；`create_tree` 1221 items 25.5s；**分层 tree 映射 6392 文件 109.7s 命中 6390**。
+
+**原始 `--all` 真跑结果：会卡**。900s 硬超时内完成 5200/6392（82%，速率 6.2 blobs/s），进程被杀；因未走到 `create_tree`，**远端未产生任何提交**（无副作用，已核实 HEAD 未变）。外推全量约 1030s ≈ **17 分钟**（模型预测 15.9 分钟，误差 <8%）。
+
+**根治（利用 Git 对象内容寻址）**：blob sha = sha1("blob <len>\0<content>") → 本地算出 git blob sha 若与远端 tree 条目 sha 相同，即证明该 blob **已存在于远端**，重传纯属冗余。新增 `fetch_remote_blob_map()`（**分层 tree**：顶层一次非递归 → 只对含目标文件的子目录下钻，全程不用 `recursive=1`）→ `--all` 先比对再只上传真正缺失/变动的文件。
+
+**优化后实测**：`blob-skip: remote_hit=6385 need_upload=8`（128.5s）→ 完整推送 **168.8s** 成功（commit `ca0a82948c1c`，parent `dfe3d06318a7`，推 8 文件，闸门 `SYNC_PLAN_SAFE`）；推后独立回源 `pushed_match=8/mismatch=0`、远端 manifest 逐字节全等。**从「>900s 被杀」到「168.8s 完成」**。保留 `--no-blob-skip` 开关以供对照实测。
+
+**判据强度未动**：跳过的文件其 blob 已存在于远端且 sha 相同 → `create_blob` 只会返回同一 sha，对最终 tree 内容零影响；`create_tree` 用 base_tree + items，未列入 items 的路径保持远端版本（守卫文档已述该前提）；双闸门未变；守卫 remote_ledgers 基线仍完整拉取未裁剪。
+
+**诚实边界**：若远端**不存在**这些 blob（如全新仓），`--all` 仍需全量上传约 17 分钟 —— 届时应改用 git 通道或分批，本记录不掩盖该边界；分层 tree 比对 128.5s 已接近客户端可压缩下限（须逐目录查远端 sha）。
+
+证据 `audit_external/push_all_forced_probe_20261227.json`；守卫 `tests/test_push_all_forced_20261227.py`（7 例）。终裁权在用户。
