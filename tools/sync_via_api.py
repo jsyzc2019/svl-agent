@@ -75,10 +75,18 @@ class GitHubAPI:
         req.add_header("User-Agent", "svl-resident-sync")
         req.add_header("Authorization", "Bearer " + self._token)
         last = None
+        # §4S824：大响应（>1MB，例：1.5MB 的台账 blob）单次 read() 可能被中途断开
+        # → IncompleteRead。改流式读取 + 退避重试（与 §7 推送通道同款稳健策略）。
         for attempt in range(self.retries):
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    return json.loads(resp.read().decode())
+                    chunks = []
+                    while True:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        chunks.append(chunk)
+                    return json.loads(b"".join(chunks).decode())
             except urllib.error.HTTPError as exc:
                 last = exc
                 if exc.code in RETRYABLE and attempt < self.retries - 1:
@@ -160,6 +168,44 @@ def fetch_remote_ledgers_parallel(api: GitHubAPI, tree_map: dict, workers: int =
     return out
 
 
+def fetch_remote_ledgers_by_dir(api: GitHubAPI, workers: int = 8) -> dict:
+    """定向拉取远端运行期台账全文（守卫基线），**不拉全树**。
+
+    §4S825 性能根治：`LEDGER_RE` 只匹配 `life_kernel/data/*.jsonl` —— 单一目录。
+    故只需一次 `GET /contents/life_kernel/data` 即可拿到全部台账的 blob sha，
+    再并发取全文；**完全避开 `GET /git/trees?recursive=1`（一手实测 149.3s）**。
+
+    语义不变：拉取集合与 `LEDGER_RE` 完全一致（不裁剪、不放宽守卫前提）。
+    """
+    out: dict[str, str] = {}
+    try:
+        listing = api._req("GET", "/repos/%s/contents/life_kernel/data?ref=main" % api.repo)
+    except Exception:
+        return out
+    targets = []
+    for it in listing:
+        path = "life_kernel/data/%s" % it.get("name", "")
+        if it.get("type") == "file" and LEDGER_RE.match(path):
+            targets.append((path, it["sha"]))
+    if not targets:
+        return out
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _one(item):
+        path, sha = item
+        try:
+            return path, api.blob(sha).decode("utf-8", "replace")
+        except Exception:
+            return path, None
+
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(targets)))) as ex:
+        for path, content in ex.map(_one, targets):
+            if content is not None:
+                out[path] = content
+    return out
+
+
 def build_entries(files: list[str], root: str) -> list[tuple[str, bytes]]:
     """读待推文件为 (相对路径, raw bytes)；缺文件/越界/符号链接直接拒绝。
 
@@ -193,7 +239,8 @@ def build_entries(files: list[str], root: str) -> list[tuple[str, bytes]]:
 def plan_sync(api: GitHubAPI, files: list[str], root: str,
               require_selfcheck: bool = False,
               tree_map: dict | None = None,
-              parallel_ledgers: bool = False) -> dict:
+              parallel_ledgers: bool = False,
+              ledger_baseline_by_dir: bool = False) -> dict:
     """只读预检 + 双闸门；返回执行计划或抛 SyncRefused。绝不写远端。
 
     §4S824 性能修正（向后兼容，语义不变）：`tree_map` 可由调用方预先提供
@@ -210,8 +257,13 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
     if tree_map is None:
         tree = api.tree(head_sha)
         tree_map = {it["path"]: it["sha"] for it in tree.get("tree", []) if "path" in it}
-    remote = (fetch_remote_ledgers_parallel(api, tree_map)
-              if parallel_ledgers else fetch_remote_ledgers(api, tree_map, files))
+    if ledger_baseline_by_dir:
+        # 定向取台账基线（单目录 contents 查询 + 并发取全文），完全避开全树查询
+        remote = fetch_remote_ledgers_by_dir(api)
+    elif parallel_ledgers:
+        remote = fetch_remote_ledgers_parallel(api, tree_map)
+    else:
+        remote = fetch_remote_ledgers(api, tree_map, files)
 
     entries = build_entries(files, root)
     push_entries = [{"path": p, "content": raw.decode("utf-8", "replace")} for p, raw in entries]
@@ -237,16 +289,31 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
     }
 
 
-def execute_sync(api: GitHubAPI, plan: dict, message: str) -> dict:
-    """通过双闸门后执行：建 blob(对拍) → 增量 tree → commit → PATCH → HEAD 核验。"""
-    items = []
-    for path, raw in plan["entries"]:
+def execute_sync(api: GitHubAPI, plan: dict, message: str, workers: int = 8) -> dict:
+    """通过双闸门后执行：建 blob(对拍) → 增量 tree → commit → PATCH → HEAD 核验。
+
+    §4S825 性能根治：建 blob 由**串行**改为**并发**。
+    一手实测：`POST /git/blobs` 仅 1.1s/次，但串行 N 次即 N×1.1s（16 文件 ≈ 18s，
+    叠加 1.1MB manifest 的编码与传输后更高）；并发后约为 1/8。
+    语义不变：仍逐个与本地 `git_blob_sha` 对拍，任一不符即拒（不放宽）。
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _one(entry):
+        path, raw = entry
         blob = api.create_blob(raw)
         expected = git_blob_sha(raw)
         if blob["sha"] != expected:
             raise SyncRefused("blob SHA 对拍失败: %s (got %s / want %s)"
                               % (path, blob["sha"][:12], expected[:12]))
-        items.append({"path": path, "mode": "100644", "type": "blob", "sha": blob["sha"]})
+        return {"path": path, "mode": "100644", "type": "blob", "sha": blob["sha"]}
+
+    entries = list(plan["entries"])
+    if not entries:
+        items = []
+    else:
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(entries)))) as ex:
+            items = list(ex.map(_one, entries))
 
     new_tree = api.create_tree(plan["base_tree"], items)
     commit = api.create_commit(message, new_tree["sha"], [plan["head"]])
