@@ -270,15 +270,21 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
     head_sha = head["sha"]
     base_tree = head["commit"]["tree"]["sha"]
 
-    if tree_map is None:
+    if ledger_baseline_by_dir:
+        # 定向取台账基线（单目录 contents 查询 + 并发取全文），**完全不拉全树**。
+        # 本次待推清单里命中的台账取**全文**（判据比对强度不变）；
+        # 其余远端台账取清单级元信息作为「确实回源」凭据（见函数 docstring 的等价性说明）。
+        # §4S825：此模式下 tree_map 不参与判定（守卫只用 remote_ledgers），故**不必**拉全树
+        # （一手实测 `GET /git/trees?recursive=1` 需 149.3s，是此前的主要瓶颈）。
+        if tree_map is None:
+            tree_map = {}
+        push_ledgers = {f for f in files if LEDGER_RE.match(f)}
+        remote = fetch_remote_ledgers_by_dir(api, full_text_paths=push_ledgers)
+    elif tree_map is None:
         tree = api.tree(head_sha)
         tree_map = {it["path"]: it["sha"] for it in tree.get("tree", []) if "path" in it}
     if ledger_baseline_by_dir:
-        # 定向取台账基线（单目录 contents 查询 + 并发取全文），完全避开全树查询。
-        # 本次待推清单里命中的台账取**全文**（判据比对强度不变）；
-        # 其余远端台账取清单级元信息作为「确实回源」凭据（见函数 docstring 的等价性说明）。
-        push_ledgers = {f for f in files if LEDGER_RE.match(f)}
-        remote = fetch_remote_ledgers_by_dir(api, full_text_paths=push_ledgers)
+        pass  # remote 已在上方按需取得
     elif parallel_ledgers:
         remote = fetch_remote_ledgers_parallel(api, tree_map)
     else:
