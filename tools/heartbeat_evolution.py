@@ -572,6 +572,9 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         pairs = MIP.build_real_pairs(hb_rows_now, gov_rows_now)
         pair_source = "night_level_real_pairs"
     modes = SE.detect_failure_modes(gov_rows_now, hb_rows_now)
+    # §4S827 Harness Loop：轨迹前置处理 → 分类约束 → 共因归并（只读派生，不写盘、不改判据）
+    from tools import harness_loop_attribution as HLA
+    loop_posture = HLA.harness_loop_posture(gov_rows_now, hb_rows_now, modes=modes)
     baseline = MIP.current_rule(gov_rows_now)
     vendor_trace = None
     extra_rules = []
@@ -633,6 +636,17 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "suggested_rule_ids": [r["rule_id"] for r in extra_rules],
             "auto_accepted": False, "signal_sha": MIP._canonical_sha(vendor_trace),
             **G._boundary()})
+    evo_events.append({
+        "event": "HARNESS_LOOP_ATTRIBUTION", "ts": hl_ts,
+        "raw_rows": loop_posture["raw_rows"],
+        "abnormal_nodes": loop_posture["abnormal_nodes"],
+        "collapsed_duplicates": loop_posture["collapsed_duplicates"],
+        "co_cause_count": loop_posture["co_cause_count"],
+        "special_case_count": loop_posture["special_case_count"],
+        "diagnostic_scope": loop_posture["diagnostic_scope"],
+        "top_co_cause_ids": [c["co_cause_id"] for c in loop_posture["top_co_causes"]],
+        "auto_accepted": False, "auto_adopt_allowed": False,
+        "signal_sha": MIP._canonical_sha(loop_posture), **G._boundary()})
     active_rule = MIP.current_rule(gov_rows_now + evo_events)
     exp = SE.experience_reflow(active_rule, pairs[-1] if pairs else None)
     if exp["status"] == "OBSERVED":
@@ -676,6 +690,9 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "experience": exp,
         "vendor": {k: vendor_trace.get(k) for k in ("channel", "status", "http", "model", "latency_sec")}
                   if vendor_trace else None,
+        "harness_loop": {k: loop_posture[k] for k in (
+            "status", "raw_rows", "abnormal_nodes", "collapsed_duplicates",
+            "co_cause_count", "special_case_count", "diagnostic_scope")},
     }
     return {
         "status": "SUCCESS",

@@ -1047,6 +1047,12 @@ def heuristic_infra_posture() -> dict:
                       if r.get("verdict") != "GAP_INCONCLUSIVE"
                       or any(r.get(k) != v for k, v in expected.items())]
     ablation_leak = [r.get("event") for r in rows if "ablation_verdict" in r]
+    # §4S827 Harness Loop 归因事件：只核六字段守恒与「不得自动采纳」，无事件如实 0（负面断言覆盖律）
+    loop_rows = [r for r in rows if r.get("event") == "HARNESS_LOOP_ATTRIBUTION"]
+    loop_six_bad = [r.get("signal_sha") for r in loop_rows
+                    if r.get("verdict") != "GAP_INCONCLUSIVE"
+                    or any(r.get(k) != v for k, v in expected.items())
+                    or r.get("auto_accepted") is True]
     # §4S815 真实驱动验收：逐条核验 RSI_META_CONTRACT 的配对证据门与 M1/M2/M3 一致性
     rsi_rows = [r for r in hit if r.get("event") == "RSI_META_CONTRACT"]
     evo_rows = [r for r in rows if str(r.get("event", "")).startswith("EVO_")]
@@ -1095,7 +1101,10 @@ def heuristic_infra_posture() -> dict:
         "real_pair_control_verified_events": sum(
             1 for r in rsi_rows if r.get("real_pair_control_verified") is True),
         "real_drive_violations": sorted(set(real_drive_violations) | set(evo_basis_bad)),
-        "all_ok": not six_violations and not ablation_leak and not real_drive_violations,
+        "harness_loop_attribution_events": len(loop_rows),
+        "harness_loop_six_field_violations": len(loop_six_bad),
+        "all_ok": (not six_violations and not ablation_leak and not real_drive_violations
+                   and not loop_six_bad),
         "evidence_scope": "ledger_posture_only_not_capability_evidence",
     }
 

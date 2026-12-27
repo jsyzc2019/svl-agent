@@ -4367,3 +4367,28 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 **诚实边界**：若远端**不存在**这些 blob（如全新仓），`--all` 仍需全量上传约 17 分钟 —— 届时应改用 git 通道或分批，本记录不掩盖该边界；分层 tree 比对 128.5s 已接近客户端可压缩下限（须逐目录查远端 sha）。
 
 证据 `audit_external/push_all_forced_probe_20261227.json`；守卫 `tests/test_push_all_forced_20261227.py`（7 例）。终裁权在用户。
+
+**§4S826 推送与验收补记**：commit `ca0a82948c1c`（parent `dfe3d06318a7`，8 文件 = 优化版 `--all` 真跑：blob-skip `remote_hit=6385 need_upload=8`，168.8s，闸门 `SYNC_PLAN_SAFE`）→ commit `841e21921a12`（parent `ca0a82948c1c`，12 文件）。**原始 `--all` 实测确认会卡**：900s 硬超时内完成 5200/6392（82%，6.2 blobs/s）后被杀，因未到 `create_tree` 故远端无提交、无副作用（HEAD 已核实未变）；外推全量约 17 分钟。根治 = Git 对象内容寻址 + 新增 `fetch_remote_blob_map()` 分层 tree 比对（109.7s 命中 6390/6392，全程不用 `recursive=1`）→ `--all` 降到 168.8s。推后独立回源 `pushed_match=12/mismatch=0`、远端 manifest 逐字节全等、远端冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666` 一致。全量 pytest 13133 passed + 2 skipped + 0 failed（13135 collected），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`，accept 全绿。冻结五件套、判定三值与六字段零漂移，终裁权在用户。报告 `PUSH_ALL_FORCED_PROBE_20261227.md`；日常用法 `python3.11 tools/push_incremental.py --all --message "..."`（自动跳过远端已有 blob）。
+
+<!-- §4S827 -->
+## §4S827 深度研究并借鉴落地快手电商导购 Harness Loop 实践
+
+用户指令（2026-12-27 20:27:15 GMT+8）：「请深度研究并借鉴落地: https://mp.weixin.qq.com/s/zHdzsg8N_ROd9DlsDjI4UA」。
+
+**来源**：InfoQ 整理《复杂业务 Agent 的持续进化：快手电商导购的 Harness Loop 实践》（包磊，QCon 2026 上海，2026-12-25 17:33）。WebFetch 正文提取落 `audit_harness_loop_kuaishou_20261227/sources/article_webfetch.txt`（SHA-256 `5a271db7…`）；`curl` 直连返回 302 反爬「未知错误」页 2252 字节，另存 `sources/curl_raw_error_page.html` 如实记录。分析前锁 `prereg.json`（初版 `3d552c90` → 补 `verify_audit` 要求的顶层 `anchors_sha8` 同值字段后 `8edae5cd`，判据未改）；40 条逐字锚点 **40/40 唯一命中**（`anchors.json` SHA8 `c717e777`）；基线 `baseline.json`（`f8839f70`）。
+
+**原文可借鉴主线**：A23–A25 归因三步（分类约束 ≤2 模块 → 定向取证 → 共因归并）、A21 修复倾向（总往 Prompt 加约束/调上限）、A26 分层修复（Prompt/Skill/Tool 校验/Harness 机制）、A27–A29 受控修改（独立沙箱 + 文本类可自改、Context/Memory 策略须人工审查）、A30–A35 验证三件事（**独立 Bad Case 集不得回喂分析集** + 全量回归 + 稳定性指标，真实反例：Skill 修过头→上下文变大 RT 变长→GMV 跌）、A13 轨迹前置处理（异常节点+初步归因+共性先消费）、A39/A40 共因泛化 vs 特例。
+
+**一手缺口（baseline 现场定位，7 项）**：`detect_failure_modes` 扁平 mode 列表无模块收敛（G1）；`共因/co_cause/共因归并` 全仓 0（G2）；`修复倾向/repair_tendency` 0（G3）；无按影响范围的修改权限分层（G4）；`self_evolution_engine.py:328` 每轮对同一 pairs 重新二等分、无分析/验证集隔离（G5）；无异常节点前置处理层（G6）；无「独立集改善+全量回归+稳定性指标」结构化三检（G7）。`harness_loop` 词形旧命中 5 处属旧报告/探针，非本轮机制；KB 507 条六机制词形 0。
+
+**落地（`tools/harness_loop_attribution.py`，纯函数 stdlib-only 无网络/IO/spawn/LLM）**：`classify_failure`（38 信号→10 本仓模块，≤2 候选，无信号 `NEEDS_EVIDENCE` 不猜）、`evidence_plan`、`preprocess_trajectory`（治理/心跳异常节点提取+初步归因+按 `(source,mechanism,trigger,ts)` 折叠）、`co_cause_merge`（按 `(module,mechanism,trigger)` 聚合，`distinct_cases≥2` 才共因、单例 `eligible_for_general_fix=false`）、`repair_tendency_guard`（倾向层无同层证据→拒；层错配→拒）、`modification_tier`（冻结面 `FORBIDDEN_AUTO`；策略/受保护路径 `HUMAN_REVIEW_REQUIRED`；仅文本路径+`TEXT_ONLY`→`AUTO_SANDBOX`；其余 fail-closed 人工）、`independent_set_ok` + `verification_check`（三检，时延+成本缺任一即未验证）、`generalization_check`、`harness_loop_posture`。**不吸收**原文业务数字；多云沙箱/A-B/Memory 图谱/SubAgent 分治无载体不硬造。
+
+**接线（真实链路）**：`tools/heartbeat_evolution.py::criterion_improve_once` 在 `detect_failure_modes` 后只读派生 posture，治理事件追加 `HARNESS_LOOP_ATTRIBUTION`（含 `raw_rows/abnormal_nodes/collapsed_duplicates/co_cause_count/special_case_count/diagnostic_scope/top_co_cause_ids/auto_accepted=false` + 六字段），`self_evolution` 增 `harness_loop` 子块；`tools/evolution_cycle.py::heuristic_infra_posture` 增只读核验项（违例计入 `all_ok`，无事件如实 0）。真实心跳 MANUAL 实跑（`force=True, action_override=CRITERION_IMPROVE, vendor_channel=None`，不占配额）：`SUCCESS`，治理台账 276→283 行、新增 1 条 `HARNESS_LOOP_ATTRIBUTION`（ts `2026-12-27T00:00:00Z`，`raw_rows=302/abnormal_nodes=10/collapsed_duplicates=2/co_cause_count=1/special_case_count=2`，六字段守恒），心跳台账 26→27 行。**真实台账观察**：302 行→10 异常节点→1 共因 + 2 单例；共因=`ledger/PROPOSAL_UNACCEPTED/NO_CONTRACT_CANDIDATES`（8 独立案例/9 实例）——仅为归因输出供用户裁定（该批历史提案长期 PROPOSED 属既有治理事实），不自动改任何东西。
+
+**消融（`ablation_result.json`，唯一变量=机制在/不在）**：E1 分类约束 / E2 共因归并 / E3 修复倾向护栏 / E4 受控修改分层 / E5 独立验证集 / E6 轨迹前置处理 **6/6 `degrades`**（`all_degrades=true`），为结构判别力实证非能力证据。
+
+**判据自咬（如实）**：`_boundary()` 初版缺 `verdict`→补 `GAP_INCONCLUSIVE`；局部判决键与六字段 `verdict` 冲突→改 `guard_verdict`/`generalization_verdict`；`modification_tier` 初版对 `tools/*.py` 的 `TEXT_ONLY` 放行→收严为仅文本路径才 `AUTO_SANDBOX`；`verify_audit` 要求 prereg 顶层 `anchors_sha8`→补同值字段。均未放宽判据。
+
+**留白（诚实）**：`repair_tendency_guard`/`modification_tier` 是确定性判据，尚未在自动采纳链做硬阻断（当前自动采纳仅限 `EVO_ADOPTED` 且无策略类自动修改接口，故无绕过面也无强制调用点）；无线上 A/B，稳定性指标由调用方提供、缺则判未验证；确定性查表替代 LLM 归因——失语义理解、得可重复，属取舍非优势。
+
+报告 `HARNESS_LOOP_KUAISHOU_BORROW_20261227.md`；守卫 `tests/test_harness_loop_attribution_20261227.py`（18 例）；相关守卫回归 98+ 全绿（含自进化/治理/统一调度/心跳推送/HL 族）。全量 pytest 验收与推送结果见下方补记。
