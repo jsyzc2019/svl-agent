@@ -111,7 +111,7 @@ def main(argv=None) -> int:
     ap.add_argument("--token-file", default=TOKEN_FILE)
     args = ap.parse_args(argv)
 
-    baseline_file = ROOT / "life_kernel/data/.push_baseline"
+    baseline_file = ROOT / "life_kernel/data/push_baseline.jsonl"
     baseline = args.baseline
     if not baseline and baseline_file.is_file():
         baseline = baseline_file.read_text(encoding="utf-8").strip()
@@ -128,7 +128,7 @@ def main(argv=None) -> int:
     _log("[stage] head ok " + head_sha[:12])
 
     # 基线 manifest 本地缓存：取一次（实测 120s）后复用，后续增量只需 1 次 API
-    cache = ROOT / "life_kernel/data/.push_baseline_manifest.json"
+    cache = ROOT / "life_kernel/data/push_baseline_manifest.jsonl"
     meta = {}
     if cache.is_file():
         try:
