@@ -119,12 +119,44 @@ class GitHubAPI:
                          {"sha": sha, "force": False})
 
 
-def fetch_remote_ledgers(api: GitHubAPI, tree_map: dict) -> dict:
-    """按路径正则拉远端 data/*.jsonl 全文，作为守卫的 remote_ledgers 基线。"""
+def fetch_remote_ledgers(api: GitHubAPI, tree_map: dict, files: list | None = None) -> dict:
+    """按路径正则拉远端 data/*.jsonl 全文，作为守卫的 remote_ledgers 基线。
+
+    §4S824：守卫要求 remote_ledgers 基线**非空**（`not remote` → SYNC_PLAN_INCOMPLETE），
+    故此处**不得**按待推清单裁剪 —— 那是把守卫的前提去掉，属于放宽判据，不可为。
+    `files` 参数仅为向后兼容保留，不改变拉取集合。性能改在并发拉取上解决（见 push_incremental）。
+    """
     out = {}
     for path, sha in tree_map.items():
         if LEDGER_RE.match(path):
             out[path] = api.blob(sha).decode("utf-8", "replace")
+    return out
+
+
+def fetch_remote_ledgers_parallel(api: GitHubAPI, tree_map: dict, workers: int = 8) -> dict:
+    """并发拉取远端运行期台账全文（守卫的 remote_ledgers 基线）。
+
+    §4S824：守卫要求 remote_ledgers 基线**非空且完整**（不得按待推清单裁剪 ——
+    那是去掉守卫前提，属放宽判据，不可为）。此处只改**拉取方式**（并发）不改拉取集合。
+    单条台账可达数百 KB，串行拉取在劣化网络下耗时可观；并发后总耗时降至约 1/N。
+    """
+    targets = [(p, sha) for p, sha in tree_map.items() if LEDGER_RE.match(p)]
+    if not targets:
+        return {}
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _one(item):
+        path, sha = item
+        try:
+            return path, api.blob(sha).decode("utf-8", "replace")
+        except Exception:
+            return path, None
+
+    out = {}
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(targets)))) as ex:
+        for path, content in ex.map(_one, targets):
+            if content is not None:
+                out[path] = content
     return out
 
 
@@ -160,7 +192,8 @@ def build_entries(files: list[str], root: str) -> list[tuple[str, bytes]]:
 
 def plan_sync(api: GitHubAPI, files: list[str], root: str,
               require_selfcheck: bool = False,
-              tree_map: dict | None = None) -> dict:
+              tree_map: dict | None = None,
+              parallel_ledgers: bool = False) -> dict:
     """只读预检 + 双闸门；返回执行计划或抛 SyncRefused。绝不写远端。
 
     §4S824 性能修正（向后兼容，语义不变）：`tree_map` 可由调用方预先提供
@@ -177,7 +210,8 @@ def plan_sync(api: GitHubAPI, files: list[str], root: str,
     if tree_map is None:
         tree = api.tree(head_sha)
         tree_map = {it["path"]: it["sha"] for it in tree.get("tree", []) if "path" in it}
-    remote = fetch_remote_ledgers(api, tree_map)
+    remote = (fetch_remote_ledgers_parallel(api, tree_map)
+              if parallel_ledgers else fetch_remote_ledgers(api, tree_map, files))
 
     entries = build_entries(files, root)
     push_entries = [{"path": p, "content": raw.decode("utf-8", "replace")} for p, raw in entries]

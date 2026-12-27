@@ -133,7 +133,9 @@ def main(argv=None) -> int:
     if cache.is_file():
         try:
             cached = json.loads(cache.read_text(encoding="utf-8"))
-            if cached.get("baseline") == baseline:
+            # baseline 比较用短 sha 前缀（缓存里存的是短 sha，命令行可能给完整 sha）
+            cb = str(cached.get("baseline") or "")
+            if cb and baseline.startswith(cb) or cb.startswith(baseline):
                 base_manifest = cached["manifest"]
                 meta = {"baseline_manifest_bytes": cached.get("bytes"),
                         "baseline_digest": base_manifest.get("canonical_digest"),
