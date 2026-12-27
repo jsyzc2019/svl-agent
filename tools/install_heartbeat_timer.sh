@@ -120,7 +120,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=$REPO
-ExecStart=$( [ -n "$PYTHON_BIN" ] && printf '%s' "$PYTHON_BIN" || printf 'python3' ) $REPO/tools/heartbeat_evolution.py --run
+ExecStart=$( [ -n "$PYTHON_BIN" ] && printf '%s' "$PYTHON_BIN" || printf 'python3' ) $REPO/tools/unified_scheduler.py --once
 StandardOutput=append:$LOG_FILE
 StandardError=append:$LOG_FILE
 
@@ -158,8 +158,8 @@ if [ "$MODE" = "status" ]; then
     info "本机无 crontab 命令（容器/minimal 镜像）；可用 --print-systemd 查看等价方案。"
   fi
   info ""
-  info "程序侧只读状态（--plan 不写盘）："
-  ( cd "$REPO" && "$PY_STATUS" tools/heartbeat_evolution.py --plan 2>/dev/null || true )
+  info "程序侧只读状态（统一调度器 --status，不写盘）："
+  ( cd "$REPO" && "$PY_STATUS" tools/unified_scheduler.py --status 2>/dev/null || true )
   if [ -f "$LOG_FILE" ]; then
     info ""
     info "最近日志（$LOG_FILE 末尾 20 行）："
@@ -176,7 +176,7 @@ resolve_python
 python_ok || die "解释器版本过低（需 Python ≥ 3.9）：$PYTHON_BIN"
 repo_import_ok || die "在该解释器下无法 import 本仓 tools（请检查 --repo 与 --python）：$PYTHON_BIN"
 
-entry="*/$INTERVAL_MIN * * * * cd $(escape_cron "$REPO") && $(escape_cron "$PYTHON_BIN") tools/heartbeat_evolution.py --run >> $(escape_cron "$LOG_FILE") 2>&1 $MARKER"
+entry="*/$INTERVAL_MIN * * * * cd $(escape_cron "$REPO") && $(escape_cron "$PYTHON_BIN") tools/unified_scheduler.py --once >> $(escape_cron "$LOG_FILE") 2>&1 $MARKER"
 
 if ! have_crontab; then
   info "本机无 crontab 命令（容器 / minimal 镜像）。"
@@ -227,9 +227,12 @@ printf '%s\n' "$new" | crontab -
 info "已安装。条目："
 info "  $entry"
 info ""
-info "生效逻辑（由程序自身判定，脚本不改）：夜间窗口 22:00-06:00 Asia/Shanghai；每夜配额 2（SAFARI + CRITERION_IMPROVE）；"
-info "窗口外或配额用尽时 cron 唤醒会被程序判为 no-op，不产生台账写入。"
+info "生效逻辑（由统一调度器与各角色程序自身判定，脚本不改）："
+info "  · watchdog         每 3 小时：tools/status.py --quick（只读巡检，不写盘）"
+info "  · self_evolution  夜间 22:00-06:00：tools/heartbeat_evolution.py --run（窗口/配额由该程序自身判定，每夜 2 次）"
+info "  · consolidation   每天 03:00：tools/nightly_consolidation.py --persist（离线体检 + append 台账）"
+info "  幂等键 = (角色, 周期键)；同一周期只执行一次，重复唤醒不重复消耗配额或重复落账。"
 info ""
 info "安装后自检（只读）："
-( cd "$REPO" && "$PYTHON_BIN" tools/heartbeat_evolution.py --plan 2>/dev/null || true )
+( cd "$REPO" && "$PYTHON_BIN" tools/unified_scheduler.py --status 2>/dev/null || true )
 info "查看状态： tools/install_heartbeat_timer.sh --status"

@@ -165,7 +165,9 @@ def test_09_counterexample_replay_generic_not_hardcoded():
 def test_10_workflow_wires_substantive_step_and_six_ledgers():
     wf = (ROOT / ".github/workflows/circadian_beat.yml").read_text(encoding="utf-8")
     assert "Nightly substantive evolution (1-2 actions/night)" in wf
-    assert "python3.11 tools/heartbeat_evolution.py --run" in wf
+    # §4S820 统一调度：云端夜间实质步骤改走统一入口（幂等键=(角色,周期键)，窗口/配额仍由
+    # heartbeat_evolution.py 自身判定，本仓不改任何一项）
+    assert "python3.11 tools/unified_scheduler.py --role self_evolution" in wf
     assert wf.count("heartbeat_evolution_log.jsonl") >= 3  # step注释 + commit + salvage
     assert "from life_kernel.kernel" not in (ROOT / "tools/heartbeat_evolution.py").read_text(encoding="utf-8")
     assert "import kernel" not in (ROOT / "tools/heartbeat_evolution.py").read_text(encoding="utf-8")

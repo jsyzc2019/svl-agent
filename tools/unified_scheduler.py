@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""§4S820 统一调度器：把「心跳看门狗 / 夜间自进化 / 夜间巩固」收敛为**一条**定时任务。
+
+为什么要有它（本轮现场勘察结论）：
+  - 平台上已有两条与本仓密切关联的定时任务：心跳看门狗（每 3 小时）、夜间巩固轨道（每天 03:00）；
+  - 云端 GitHub Actions `circadian_beat.yml` 每小时 4 次，并已在夜间窗口跑 `tools/heartbeat_evolution.py --run`；
+  - §4S816–§4S818 又新增了一个"自进化调度守护"，三者职责相近、触发点重叠，属于典型的"定时任务泛滥"。
+
+统一后的结构（一个入口、一份注册表、一条幂等台账）：
+  角色          周期                默认命令                                  副作用
+  watchdog      每 3 小时           tools/status.py --quick                    只读巡检，不写盘
+  self_evolution 夜间 22:00-06:00   tools/heartbeat_evolution.py --run        真实动作（窗口/配额由该程序自身判定）
+  consolidation 每天 03:00          tools/nightly_consolidation.py --persist  离线体检 + append 台账 + 缺口补跑
+
+纪律：
+  - 只做编排，不改任何角色的语义：窗口、配额、allowlist、动作枚举、判据、冻结面、三值六字段一律不动；
+  - 幂等键 = (role, period_key)；同一周期只执行一次，重复唤醒不会重复消耗配额或重复落账；
+  - 串行执行、互斥：一次调用内按 watchdog → self_evolution → consolidation 顺序依次跑，不并发；
+  - 统一状态台账 `life_kernel/data/unified_scheduler_log.jsonl`（与 LEDGER_RE 同源排除，不进 manifest/推送）；
+  - 失败如实记录（rc 与 stderr 摘要），不伪装成功、不静默吞错。
+"""
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+SCHEMA = "unified-scheduler/v1"
+NIGHT_TZ = datetime.timezone(datetime.timedelta(hours=8))
+STATE_REL = "life_kernel/data/unified_scheduler_log.jsonl"
+CONSOLIDATION_HOUR = 3          # 夜间巩固轨道：每天 03:00（Asia/Shanghai）
+WATCHDOG_BUCKET_HOURS = 3       # 心跳看门狗：每 3 小时一次
+
+ROLES = {
+    "watchdog": {
+        "period": "3h",
+        "command": [sys.executable, "tools/status.py", "--quick"],
+        "side_effect": "readonly",
+        "purpose": "健康巡检与漂移探测（只读，不写盘）",
+    },
+    "self_evolution": {
+        "period": "night",
+        "command": [sys.executable, "tools/heartbeat_evolution.py", "--run"],
+        "side_effect": "night_window_quota_action",
+        "purpose": "夜间窗口内按幂等配额执行真实动作（窗口/配额由该程序自身判定）",
+    },
+    "consolidation": {
+        "period": "daily",
+        "command": [sys.executable, "tools/nightly_consolidation.py", "--persist"],
+        "side_effect": "append_ledger_only",
+        "purpose": "离线判据体检画像 + append 台账 + 缺口诚实补记（不改判据、不进判定）",
+    },
+}
+ROLE_ORDER = ("watchdog", "self_evolution", "consolidation")
+EXPECTED_SIX = {"verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
+                "ambient_still_zero": True, "enters_verdict": False, "never_self_declare_L5": True}
+
+
+def _boundary() -> dict:
+    return dict(EXPECTED_SIX)
+
+
+def now_bj(now=None) -> datetime.datetime:
+    if now is None:
+        return datetime.datetime.now(NIGHT_TZ)
+    if isinstance(now, datetime.datetime):
+        return now.astimezone(NIGHT_TZ)
+    return datetime.datetime.fromisoformat(str(now).replace("Z", "+00:00")).astimezone(NIGHT_TZ)
+
+
+def night_key(bj: datetime.datetime) -> str:
+    """夜归属日：22:00-23:59 归属次日，00:00-05:59 归属当日（与 heartbeat_evolution 一致）。"""
+    day = bj.date() + datetime.timedelta(days=1) if bj.hour >= 22 else bj.date()
+    return day.isoformat()
+
+
+def in_night_window(bj: datetime.datetime) -> bool:
+    return bj.hour >= 22 or bj.hour < 6
+
+
+def period_key(role: str, bj: datetime.datetime) -> str:
+    if role == "watchdog":
+        return f"{bj.date().isoformat()}T{bj.hour // WATCHDOG_BUCKET_HOURS}"
+    if role == "self_evolution":
+        return night_key(bj)
+    if role == "consolidation":
+        return bj.date().isoformat()
+    raise ValueError("未知角色: " + str(role))
+
+
+def due(role: str, bj: datetime.datetime) -> tuple:
+    """到期判定：返回 (是否到期, 原因)。不修改任何全局状态。"""
+    if role == "watchdog":
+        return True, "3H_BUCKET"
+    if role == "self_evolution":
+        if not in_night_window(bj):
+            return False, "OUTSIDE_NIGHT_WINDOW"
+        return True, "IN_NIGHT_WINDOW"
+    if role == "consolidation":
+        if bj.hour < CONSOLIDATION_HOUR:
+            return False, "BEFORE_0300"
+        return True, "AFTER_0300"
+    raise ValueError("未知角色: " + str(role))
+
+
+def state_path() -> Path:
+    return ROOT / STATE_REL
+
+
+def read_state() -> list:
+    p = state_path()
+    if not p.is_file():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def executed_keys(rows: list) -> set:
+    return {(r.get("role"), r.get("period_key")) for r in rows if r.get("status") == "OK"}
+
+
+def append_state(rec: dict) -> None:
+    p = state_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def run_role(role: str, *, dry_run: bool = False, now=None,
+             command=None, timeout: int = 900) -> dict:
+    """执行单个角色：串行、子进程、不并发。"""
+    spec = ROLES[role]
+    cmd = list(command or spec["command"])
+    bj = now_bj(now)
+    pk = period_key(role, bj)
+    is_due, reason = due(role, bj)
+    out = {
+        "schema": SCHEMA, "role": role, "period_key": pk, "period": spec["period"],
+        "due": is_due, "due_reason": reason, "command": cmd[1:],
+        "status": "SKIPPED", "rc": None, "detail": None, "dry_run": dry_run,
+        "checked_at_bj": bj.isoformat(),
+    }
+    if not is_due:
+        out["detail"] = reason
+        return out
+    if dry_run:
+        out["status"] = "DRY_RUN"
+        return out
+    try:
+        proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
+                              timeout=timeout)
+        out["rc"] = proc.returncode
+        out["status"] = "OK" if proc.returncode == 0 else "FAILED"
+        tail = (proc.stdout or "").strip().splitlines()
+        out["detail"] = (tail[-1][:200] if tail else (proc.stderr or "").strip()[-200:] or None)
+    except subprocess.TimeoutExpired:
+        out["status"] = "TIMEOUT"
+        out["detail"] = f"timeout after {timeout}s"
+    except Exception as e:  # 调度器自身异常必须显式可见
+        out["status"] = "ERROR"
+        out["detail"] = type(e).__name__ + ":" + str(e)[:160]
+    rec = {"ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "role": role, "period_key": pk, "status": out["status"], "rc": out["rc"],
+           "detail": out["detail"], "due_reason": reason, **_boundary()}
+    append_state(rec)
+    return out
+
+
+def run_once(*, roles=None, dry_run: bool = False, now=None, force: bool = False) -> dict:
+    """一次调用：按角色顺序串行执行到期且未执行的职责（幂等 + 互斥）。"""
+    bj = now_bj(now)
+    state = read_state()
+    done = executed_keys(state)
+    results = []
+    for role in (roles or ROLE_ORDER):
+        spec = ROLES[role]
+        pk = period_key(role, bj)
+        if not force and (role, pk) in done:
+            results.append({"schema": SCHEMA, "role": role, "period_key": pk,
+                            "status": "ALREADY_DONE", "due": True, "rc": None, "detail": None})
+            continue
+        results.append(run_role(role, dry_run=dry_run, now=bj))
+    return {
+        "schema": SCHEMA, "checked_at_bj": bj.isoformat(),
+        "night_key": night_key(bj), "in_night_window": in_night_window(bj),
+        "roles": {r["role"]: r for r in results},
+        "executed": [r["role"] for r in results if r["status"] in ("OK", "FAILED", "TIMEOUT", "ERROR")],
+        "skipped": [r["role"] for r in results if r["status"] in ("SKIPPED", "ALREADY_DONE")],
+        "state_ledger": STATE_REL,
+    }
+
+
+def status_view(now=None) -> dict:
+    bj = now_bj(now)
+    rows = read_state()
+    done = executed_keys(rows)
+    return {
+        "schema": SCHEMA, "checked_at_bj": bj.isoformat(),
+        "in_night_window": in_night_window(bj), "night_key": night_key(bj),
+        "roles": {role: {"period": spec["period"], "command": spec["command"][1:],
+                         "side_effect": spec["side_effect"], "purpose": spec["purpose"],
+                         "period_key_now": period_key(role, bj),
+                         "due": due(role, bj)[0], "due_reason": due(role, bj)[1],
+                         "already_done": (role, period_key(role, bj)) in done}
+                 for role, spec in ROLES.items()},
+        "state_ledger": STATE_REL, "state_rows": len(rows),
+        "last_runs": [{"role": r.get("role"), "period_key": r.get("period_key"),
+                       "status": r.get("status"), "ts": r.get("ts")}
+                      for r in rows[-6:]],
+    }
+
+
+def daemon(interval_sec: int, *, max_cycles: int = 0, roles=None) -> list:
+    history = []
+    cycles = 0
+    while True:
+        try:
+            out = run_once(roles=roles)
+        except Exception as e:
+            out = {"schema": SCHEMA, "status": "ERROR",
+                   "error": type(e).__name__ + ":" + str(e)[:160], "roles": {}}
+        history.append(out)
+        cycles += 1
+        if max_cycles and cycles >= max_cycles:
+            return history
+        time.sleep(interval_sec)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="统一调度器：看门狗 / 夜间自进化 / 夜间巩固（一条任务）")
+    ap.add_argument("--once", action="store_true", help="跑一次到期职责（幂等）")
+    ap.add_argument("--daemon", action="store_true", help="守护模式：按间隔反复检查到期职责")
+    ap.add_argument("--interval", type=int, default=600, help="守护检查间隔秒（默认 600）")
+    ap.add_argument("--max-cycles", type=int, default=0, help="守护最大循环数（0=不限）")
+    ap.add_argument("--status", action="store_true", help="只读状态视图")
+    ap.add_argument("--dry-run", action="store_true", help="只读：打印将执行的职责，不真跑")
+    ap.add_argument("--role", action="append", default=None, choices=sorted(ROLES),
+                    help="只跑指定职责（可重复；平台迁移期用）")
+    ap.add_argument("--force", action="store_true", help="忽略本周期幂等键强制执行（会消耗配额）")
+    args = ap.parse_args(argv)
+    if args.status:
+        print(json.dumps(status_view(), ensure_ascii=False, indent=2))
+        return 0
+    if args.daemon:
+        hist = daemon(args.interval, max_cycles=args.max_cycles, roles=args.role)
+        print(json.dumps({"cycles": len(hist), "last": hist[-1] if hist else None},
+                         ensure_ascii=False, indent=2))
+        return 0
+    out = run_once(roles=args.role, dry_run=args.dry_run, force=args.force)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    bad = [r for r in out["roles"].values() if r.get("status") in ("FAILED", "TIMEOUT", "ERROR")]
+    return 2 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

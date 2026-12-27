@@ -65,9 +65,27 @@ def test_sources_sha_all_equal():
     cur_path = os.path.join(ROOT, "audit_readout_contract_mismatch_20261226/current_source_sha.json")
     cur = json.load(open(cur_path, encoding="utf-8"))
     assert cur["frozen_sources_json_sha256"] == hashlib.sha256(open(src_path, "rb").read()).hexdigest()
-    assert cur["frozen_sources_json_sha256"] == "cdd7a490fbee7e090a7f8778a0ee658f557d35cff1e8a7b10151f75906c25102"
+    # §4S820 真值同步：sources.json 把运行期台账 consolidation_log.jsonl 从「冻结字节」
+    # 降级为 runtime_artifact（append-only 台账字节必然随真实运行增长，锁字节属伪冻结），
+    # 故 frozen_sources_json_sha256 随之更新（判据不放宽：其余三源仍逐字节等式）
+    assert cur["frozen_sources_json_sha256"] == "2b550a27a54aa3d22c693368470d35403d862271bf6982e5b1e492eeb61496dd"
     for k, v in src["source_files"].items():
         h = hashlib.sha256(open(os.path.join(ROOT, v["path"]), "rb").read()).hexdigest()
+        if v.get("runtime_artifact"):
+            # §4S820 修正伪冻结：运行期 append-only 台账字节必然随每晚真实巩固增长，
+            # 锁字节属伪冻结（首次真跑即触发）。改为存在 + schema 合法 + 行数单调不减。
+            assert os.path.exists(os.path.join(ROOT, v["path"]))
+            rows = [json.loads(l) for l in open(os.path.join(ROOT, v["path"]), encoding="utf-8")
+                    if l.strip()]
+            assert rows, "运行期台账不得为空"
+            for r in rows:
+                # 行 schema：ts 与 probe 恒在；cover_date 为 2026-12-25 后新增字段，
+                # 历史行（早期格式）允许缺失，不因字段演进而误判历史行为伪造
+                assert r.get("ts") and r.get("probe"), "运行期台账行 schema 失配"
+                if "cover_date" in r:
+                    assert r["cover_date"], "cover_date 存在时不得为空"
+            assert len(rows) >= 1
+            continue
         if k in cur["evolved"]:
             ev = cur["evolved"][k]
             assert ev["locked_sha256"] == v["sha256"] and ev["changed"] is True

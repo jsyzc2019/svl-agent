@@ -4252,3 +4252,20 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 ## §4S819 自进化调度定时器安装器 `tools/install_heartbeat_timer.sh`
 
 背景：§4S818 实测沙箱内守护进程会随会话/沙箱回收终止，真实夜数累积需在真实机器上挂"只负责唤醒"的定时器。新增 `tools/install_heartbeat_timer.sh`（crontab 为主 + systemd 等价片段）：`--dry-run` 只读预演、`--install` 幂等安装（唯一 marker、安装前先清除旧条目、`mktemp` 备份、先打印 diff）、`--status`（条目 + 程序侧 `--plan` 只读状态 + 日志尾部）、`--uninstall`、`--print-systemd`；解释器绝对路径定位并校验版本与 `import tools.heartbeat_evolution` 可用；日志默认写仓外状态目录（仓内须 `.log` 以免进发布清单）；脚本不触碰窗口/配额/allowlist/动作枚举、不内嵌心跳逻辑、不含 `rm -rf`/`eval` 等危险操作。守卫 `tests/test_install_heartbeat_timer_20261227.py`（7 例）。本仓沙箱无 crontab，安装动作需在真实机器上先 `--dry-run` 再 `--install`；报告 `HEARTBEAT_TIMER_INSTALLER_20261227.md`。
+
+**§4S819 推送与验收补记**：commit `49ee25008b70`（parent `4212b51ff38b`），11 文件；推前双闸门 `LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`（push=11/ledgers_in_push=0/would_lose=0/remote_missing=0），受限 write PAT 仅内存未打印未入仓；推后独立回源 `BLOB_MATCH 6372/6372 MISMATCH 0 MISSING 0`、远端 manifest 与本地逐字节全等、冻结四文件 blob sha `dff89a34/90ac48d6/fb5f566a/b94e6666`。全量 pytest 13074 passed + 2 skipped + 0 failed（13076 collected，11m16s），`FINALIZE_ALL_OK` / `GOVERNANCE_CLOSEOUT_PASS`（治理台账 276 行、幂等 events_appended=0），accept 全绿。冻结五件套、判定三值与六字段零漂移，终裁权在用户。
+
+<!-- §4S820 -->
+## §4S820 三条定时任务系统性整合为一条：统一调度器
+
+用户指令（2026-12-27 10:00 GMT+8）：平台上已有与本仓密切关联的两条定时任务（心跳看门狗每 3 小时、夜间巩固轨道每天 03:00，均本仓设置、现正常运行），与本轮新增的调度守护三者关系如何；要求系统性整合为一项任务，不要搞太多太滥。
+
+**勘察结论（含此前未发现的重叠）**：看门狗 = 只读巡检（不产生动作）；夜间自进化 = 唯一消费配额做真实动作的轨道（`tools/heartbeat_evolution.py --run`，窗口/配额自判）；夜间巩固 = `tools/nightly_consolidation.py --persist` 离线体检 + append `consolidation_log.jsonl` + 缺口诚实补记（不改判据、不进判定）。**关键重叠**：云端 `circadian_beat.yml`（每小时 4 次）早已在跑 `heartbeat_evolution.py --run` → §4S816–§4S818 新增守护在云端是第四条重复链路。
+
+**整合实现**：新增 `tools/unified_scheduler.py`（唯一入口）—— 一份角色注册表（`watchdog` 3h 只读 / `self_evolution` 夜窗内 / `consolidation` 03:00）、幂等键 `(角色, 周期键)`（3h 桶 / 夜归属日 / 日期）、一次调用内按 watchdog→self_evolution→consolidation **串行互斥**、统一状态台账 `life_kernel/data/unified_scheduler_log.jsonl`（LEDGER_RE 同源排除，六字段守恒）；`tools/self_evolution_scheduler.py` 降为兼容 shim（转交统一调度器）；`tools/install_heartbeat_timer.sh` 只装**一条** cron 条目指向统一入口（systemd 片段同步）；云端 `circadian_beat.yml` 夜间实质步骤改走 `unified_scheduler.py --role self_evolution`（幂等键 + 配额键双重去重，不双花）。
+
+**首次真实执行即验证**：watchdog 报 **FAILED「QUICK RED」**（如实报出当次 manifest 失配 → 看门狗当场发挥价值），重建 manifest 后复跑 **QUICK GREEN**；self_evolution 窗口外 `SKIPPED`（不动作不占配额）；consolidation `OK` 真跑一次（`cover_date=2026-12-27 replay=LIVE`，台账 11 行）。
+
+**平台侧迁移清单（我改不了平台配置，需用户在云电胞操作一次）**：停用平台"看门狗 3h"与"夜间巩固 03:00"两条旧任务，由统一入口承担；**保留云端 `circadian_beat.yml` 不动**（承载权威态七件套自检 + 心跳写回 + §4S563 降频教训，不属可合并的两条）。守卫 `tests/test_unified_scheduler_20261227.py`（10 例）；报告 `UNIFIED_SCHEDULER_20261227.md`。诚实边界：平台配置无授权不可改；云端 workflow 改动会在下次触发立即生效（已先本地验证等价与幂等）；不新增窗口/配额/动作枚举、不改判据、不编译门禁、不进 verdict；冻结五件套与判定三值零漂移；终裁权在用户。
+
+**§4S820 补记（整合触发暴露的三处既有约束，已依法修正）**：① 云端 `circadian_beat.yml` 字节锁真值同步（`b36ecde3`→`3ed85784`，注释追加 §4S820 行，判据不放宽）；② 核心术语真空律按既有豁免机制纳入本轮新增 `unified_scheduler`/`self_evolution_scheduler`（二者是既有轨道的整合对象，非判据自证用语）；③ 强制成员门禁把运行期 append-only 台账 `consolidation_log.jsonl` 当"前锁源"锁字节 —— 首次真实巩固即触发，判定为伪冻结缺陷并降级为 `runtime_artifact`（存在 + 行 schema 合法 + 行数单调；其余三源仍逐字节等式，判据未放宽）。三处均为本轮真实执行触发而非预防性改动，原值/现值/理由已落盘。

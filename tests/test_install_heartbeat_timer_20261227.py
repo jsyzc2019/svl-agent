@@ -69,7 +69,7 @@ def test_06_status_view_is_readonly_and_reports_state():
     r = subprocess.run(["bash", str(SH), "--status"], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0
     assert "程序侧只读状态" in r.stdout
-    assert "--plan" in _src()
+    assert "unified_scheduler.py --status" in _src()
 
 
 def test_07_bash_only_and_no_bypass_implementation():
@@ -80,4 +80,4 @@ def test_07_bash_only_and_no_bypass_implementation():
     for forbidden in ("run_cycle(", "criterion_improve_once(", "rsi_meta_contract(",
                       "meta_level_gain", "night_slot("):
         assert forbidden not in src, "安装脚本不得内嵌绕过仓库纪律的逻辑: " + forbidden
-    assert "--run" in src and "--plan" in src
+    assert "unified_scheduler.py" in src and "--status" in src

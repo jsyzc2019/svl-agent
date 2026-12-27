@@ -1,48 +1,57 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""§4S816 自进化调度器：让夜间窗口真正自动跑起来（不新增窗口/配额/allowlist/动作枚举）。
+"""§4S820 兼容入口：自进化调度守护已并入统一调度器（tools/unified_scheduler.py）。
 
-解决的真实空转（E1）：历史心跳台账 21 行全部为 MANUAL 演练，
-trigger_source=SCHEDULED 且 quota_consumed=true 的真实执行记录为 0，
-即夜间自进化轨道从未真正自动运行过。
+历史沿革：
+  - §4S816 新增本脚本（每 15 分钟醒一次的守护，职责 = 夜间窗口内按配额跑真实动作）；
+  - §4S820 现场勘察发现：平台已有「心跳看门狗（每 3 小时）」与「夜间巩固轨道（每天 03:00）」两条定时任务，
+    云端 circadian_beat.yml 也已在夜间窗口跑同一动作 —— 三者职责重叠，属于定时任务泛滥；
+  - 故统一为**一个**入口 `tools/unified_scheduler.py`（一份角色注册表、一条幂等台账、串行互斥），
+    本脚本保留为薄兼容层：既有引用与调用方式继续可用，实际执行转交统一调度器。
 
-纪律：只调用既有 heartbeat_evolution.run_beat_evolution（窗口/配额/allowlist 语义不变）；
-不写自己的台账；每次执行结果由既有 append-only 入口落账；失败如实记录。
+本脚本不做任何调度决策；唯一例外是 `--ledger`（隔离台账，仅测试用），
+它直接走 heartbeat_evolution 的隔离路径，不经统一调度器，以避免在生产语义里引入路径魔法。
 """
 import argparse
-import datetime
 import json
 import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from tools import heartbeat_evolution as HB  # noqa: E402
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools import unified_scheduler as US  # noqa: E402
 
 
 def run_once(now=None, *, ledger_path: str | None = None, force: bool = False) -> dict:
-    """单次检查：处于夜间窗口且有配额时执行一次真实动作。"""
-    slot = HB.night_slot(now)
-    out = {
-        "schema": "self-evolution-scheduler/v1",
-        "checked_at": slot["utc_iso"], "night_key": slot["night_key"],
-        "in_night": slot["in_night"], "action_kind": None,
-        "status": "NOT_EXECUTED", "quota_consumed": False,
-    }
-    if not slot["in_night"] and not force:
-        out["status"] = "SKIP_NOT_NIGHT"
-        return out
-    rec = HB.run_beat_evolution(now, ledger_path=ledger_path, force=force)
-    out["status"] = rec.get("status")
-    out["action_kind"] = rec.get("action_kind")
-    out["quota_consumed"] = bool(rec.get("quota_consumed"))
-    out["trigger_source"] = rec.get("trigger_source")
-    ev = rec.get("evidence") or {}
-    out["rsi_meta"] = ((ev.get("heuristic_infra") or {}).get("rsi_meta"))
-    out["evo_adopted"] = bool((ev.get("self_evolution") or {}).get("adopted"))
-    out["evo_delta"] = (ev.get("self_evolution") or {}).get("improvement_delta")
-    return out
+    if ledger_path:
+        from tools import heartbeat_evolution as HB
+        slot = HB.night_slot(now)
+        if not slot["in_night"] and not force:
+            return {"schema": "self-evolution-scheduler/v1", "checked_at": slot["utc_iso"],
+                    "night_key": slot["night_key"], "in_night": False, "action_kind": None,
+                    "status": "SKIP_NOT_NIGHT", "quota_consumed": False,
+                    "note": "隔离台账路径（--ledger）：绕过统一调度器，仅测试用"}
+        rec = HB.run_beat_evolution(now, ledger_path=ledger_path, force=force)
+        ev = rec.get("evidence") or {}
+        return {"schema": "self-evolution-scheduler/v1", "checked_at": slot["utc_iso"],
+                "night_key": slot["night_key"], "in_night": True,
+                "action_kind": rec.get("action_kind"), "status": rec.get("status"),
+                "trigger_source": rec.get("trigger_source"),
+                "quota_consumed": bool(rec.get("quota_consumed")),
+                "rsi_meta": ((ev.get("heuristic_infra") or {}).get("rsi_meta")),
+                "evo_adopted": bool((ev.get("self_evolution") or {}).get("adopted")),
+                "evo_delta": (ev.get("self_evolution") or {}).get("improvement_delta"),
+                "note": "隔离台账路径（--ledger）"}
+    out = US.run_once(roles=["self_evolution"], force=force, now=now)
+    r = out["roles"]["self_evolution"]
+    return {"schema": "self-evolution-scheduler/v1",
+            "checked_at": out["checked_at_bj"], "night_key": out["night_key"],
+            "in_night": out["in_night_window"], "action_kind": r.get("period_key"),
+            "status": r.get("status"), "quota_consumed": False,
+            "note": "已并入统一调度器（tools/unified_scheduler.py）",
+            "unified": r}
 
 
 def daemon(interval_sec: int, *, ledger_path: str | None = None, max_cycles: int = 0) -> list:
@@ -63,10 +72,10 @@ def daemon(interval_sec: int, *, ledger_path: str | None = None, max_cycles: int
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="自进化调度器（夜间窗口自动执行）")
-    ap.add_argument("--once", action="store_true", help="只检查一次并按窗口/配额执行")
-    ap.add_argument("--daemon", action="store_true", help="守护模式：按间隔持续检查")
-    ap.add_argument("--interval", type=int, default=300, help="守护模式检查间隔秒")
+    ap = argparse.ArgumentParser(description="（兼容层）自进化调度守护 → 已并入 tools/unified_scheduler.py")
+    ap.add_argument("--once", action="store_true", help="跑一次（转交统一调度器 self_evolution 角色）")
+    ap.add_argument("--daemon", action="store_true", help="守护模式（转交统一调度器）")
+    ap.add_argument("--interval", type=int, default=600, help="守护模式检查间隔秒")
     ap.add_argument("--max-cycles", type=int, default=0, help="守护模式最大循环数（0=不限）")
     ap.add_argument("--force", action="store_true", help="忽略窗口（MANUAL，不占配额）")
     ap.add_argument("--ledger", default=None, help="可选隔离台账路径（仅测试用）")
