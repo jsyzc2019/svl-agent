@@ -48,9 +48,9 @@ ROLES = {
     },
     "self_heal": {
         "period": "1h",
-        "command": [sys.executable, "tools/heartbeat_self_heal.py"],
+        "command": [sys.executable, "tools/heartbeat_self_heal.py", "--authorized-dispatch"],
         "side_effect": "dispatch_cloud_heartbeat_when_stalled",
-        "purpose": "心跳链停滞 >3h 时受控 dispatch 云端 workflow 唤醒并验证留痕（看门狗真实职责内化）",
+        "purpose": "心跳链停滞 >3h 时受控 dispatch 云端 workflow 唤醒并验证留痕；§4S835/§4S837 用户授权具 workflow scope 的 PAT 专用于 dispatch（仅指纹白名单+远端真相优先，直接 CLI 调用仍默认拒绝）",
     },
     "self_evolution": {
         "period": "night",
@@ -234,6 +234,10 @@ def status_view(now=None) -> dict:
                          "already_done": (role, period_key(role, bj)) in done}
                  for role, spec in ROLES.items()},
         "state_ledger": STATE_REL, "state_rows": len(rows),
+        # §4S835-rootfix：显式暴露「到期未执行」与最后执行时间，不把调度空转藏在各角色布尔值里
+        "overdue_not_executed": [role for role in ROLES
+                                 if due(role, bj)[0] and (role, period_key(role, bj)) not in done],
+        "last_state_ts": rows[-1].get("ts") if rows else None,
         "last_runs": [{"role": r.get("role"), "period_key": r.get("period_key"),
                        "status": r.get("status"), "ts": r.get("ts")}
                       for r in rows[-6:]],

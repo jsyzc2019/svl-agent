@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""§4S835 守卫：两份 GitHub PAT 仅本地内存校验（不进大模型/不入仓/不联网/不拼接）。"""
+"""§4S835/§4S837 守卫：已登记 GitHub PAT 仅本地内存校验（不进大模型/不入仓/不联网/不拼接）。"""
 from __future__ import annotations
 
 import ast
@@ -34,8 +34,9 @@ def test_01_live_uploads_metadata_only():
     r = C.check()
     assert r["schema"] == C.SCHEMA and _six_ok(r)
     assert r["auto_adopt_allowed"] is False and r["auto_accepted"] is False
-    assert len(r["checked"]) == 2
-    assert {c["role"] for c in r["checked"]} == {"full_scope", "write_scope"}
+    assert len(r["checked"]) == 3
+    assert {c["role"] for c in r["checked"]} == {"full_scope", "write_scope", "workflow_scope"}
+    assert any(c["sha12"] == "7df3b449f117" for c in r["checked"])
     assert r["all_registered_ok"] is True
     assert all(c["present"] and c["sha12_match"] and c["shape_ok"]
                and c["bytes_match"] and c["mode_ok"] and c["outside_workspace"]

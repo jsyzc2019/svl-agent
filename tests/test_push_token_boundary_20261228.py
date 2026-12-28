@@ -47,3 +47,24 @@ def test_03_fingerprint_guard_before_read_and_no_plaintext():
     assert "1796123214251217447" not in src and "1798261156776172844" not in src
     for bad in ("print(token", "print(tok)", "write(token", 'token="ghp'):
         assert bad not in src
+
+
+def test_04_workflow_scope_token_only_for_workflow_path_push():
+    """§4S837：workflow 路径增量需 workflow scope，默认写 PAT 仍不可越权改 workflow。"""
+    assert P.WORKFLOW_TOKEN_FILE == "/root/uploads/1798458002651373901-svl-github-flow.txt"
+    assert P.WORKFLOW_TOKEN_SHA12 == "7df3b449f117"
+    assert P.WORKFLOW_PATH_PREFIX == ".github/workflows/"
+    raw = Path(P.WORKFLOW_TOKEN_FILE).read_bytes()
+    assert hashlib.sha256(raw).hexdigest()[:12] == P.WORKFLOW_TOKEN_SHA12
+    del raw
+    # 默认守卫仍拒绝 workflow token；仅显式 allow_workflow=True 才接受
+    try:
+        P._assert_authorized_token(P.WORKFLOW_TOKEN_FILE)
+        assert False, "workflow token must not be accepted by default push guard"
+    except S.SyncRefused:
+        pass
+    P._assert_authorized_token(P.WORKFLOW_TOKEN_FILE, allow_workflow=True)
+    src = (ROOT / "tools/push_incremental.py").read_text(encoding="utf-8")
+    assert "any(p.startswith(WORKFLOW_PATH_PREFIX) for p in incremental)" in src
+    assert "api = S.GitHubAPI(tok, REPO)  # 必须重建 api" in src
+    assert src.index("_assert_authorized_token(args.token_file)") < src.index("S.read_token(args.token_file)")

@@ -20,7 +20,6 @@ import datetime
 import hashlib
 import json
 import os
-import subprocess
 import sys
 import time
 import urllib.error
@@ -35,6 +34,24 @@ SCHEMA = "heartbeat-self-heal/v1"
 REPO = "jsyzc2019/svl-agent"
 WORKFLOW_ID = "429714564"          # circadian_beat.yml 的 workflow id（PUSH_POLICY §Dispatch 已登记）
 STALL_THRESHOLD_HOURS = 3.0
+
+# §4S835-rootfix（用户 2026-12-28 凭据边界裁定收敛）：
+# 旧实现枚举 /root/uploads/*github*.txt + env + gh + git credential，任一候选均发往 api.github.com；
+# 其中包含「仅本地内存校验不出域」的全权限 PAT 与「不猜不试」的未登记候选，构成越权漏洞。
+# 现默认零网络、零凭据读取；仅在显式授权且指纹匹配已登记小权限 write PAT 时允许只读回源；
+# 自动 dispatch 云端 workflow 默认关闭，须用户另行裁定。
+AUTHORIZED_TOKEN_FILE = "/root/uploads/1797239083756135096-svl-pat-write.txt"
+AUTHORIZED_TOKEN_SHA12 = "b37508a257f5"
+# §4S837 用户新授权具 workflow scope 的 PAT（凭据 5）专用于云端 dispatch：
+# 职责分离——写 PAT 仅用于 Git Data API 增量推送，dispatch 只用 workflow PAT，
+# 两者均按 SHA12 指纹硬校验、仅内存 header、不打印不入仓；全权限/未登记凭据一律不碰。
+AUTHORIZED_DISPATCH_TOKEN_FILE = "/root/uploads/1798458002651373901-svl-github-flow.txt"
+AUTHORIZED_DISPATCH_TOKEN_SHA12 = "7df3b449f117"
+# 用户 2026-12-28 裁定：授权小权限 PAT 用于云端 workflow dispatch。
+# 实测回执：audit_self_evolution_rootfix_20261228/dispatch_auth_receipt.json
+# （HTTP 204，run 52280726103 success，远端 base_beat_log nonce 匹配）
+USER_AUTHORIZED_DISPATCH = True
+AUTHORIZATION_RECEIPT = "audit_self_evolution_rootfix_20261228/dispatch_auth_receipt.json"
 NONCE_PREFIX = "HEARTBEAT-WATCHDOG-"
 MAX_RETRIES = 3
 POLL_TIMEOUT_SEC = 120
@@ -67,30 +84,18 @@ def _sha8(data: bytes) -> str:
 def probe_environment() -> dict:
     """四项环境探针：只报可达/不可达与计数，绝不回显凭证内容。"""
     up = Path("/root/uploads")
-    gh_files = sorted(p for p in (up.glob("*github*.txt") if up.is_dir() else []))
+    # §4S835-rootfix：探针只报目录可达与总文件数，不枚举/不筛选凭据文件、不回显文件名
+    up_files = sum(1 for _ in up.iterdir()) if up.is_dir() else 0
     envs = [k for k in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_PAT") if os.environ.get(k)]
+    # §4S835-rootfix：凭据边界默认拒绝，不调用 gh auth status（避免隐式凭据探测）
     gh_ok = False
-    if any(p.name == "gh" for p in (Path("/usr/bin").glob("gh"))) or _which("gh"):
-        try:
-            gh_ok = subprocess.run(["gh", "auth", "status"], capture_output=True,
-                                   text=True, timeout=25).returncode == 0
-        except Exception:
-            gh_ok = False
     repo_ok = (ROOT / "authoritative_state.json").is_file() and (ROOT / "life_kernel").is_dir()
     return {
-        "uploads_github_txt": {"reachable": bool(gh_files), "count": len(gh_files)},
+        "uploads_github_txt": {"reachable": bool(up_files), "count": up_files},
         "env_github_token": {"reachable": bool(envs), "count": len(envs)},
         "gh_auth_status": {"reachable": bool(gh_ok)},
         "workspace_repo_files": {"reachable": bool(repo_ok)},
     }
-
-
-def _which(cmd: str):
-    for d in os.environ.get("PATH", "").split(os.pathsep):
-        p = Path(d) / cmd
-        if p.is_file() and os.access(p, os.X_OK):
-            return str(p)
-    return None
 
 
 # ---------------------------------------------------------------- 1. 回源核对
@@ -221,44 +226,42 @@ def resolve_stall(token) -> dict:
     }
 
 
-def find_token() -> tuple:
-    """多路径探测 token：返回 (token|None, 来源类别)。token 只在内存，绝不落盘/回显。"""
-    up = Path("/root/uploads")
-    if up.is_dir():
-        for p in sorted(up.glob("*github*.txt")):
-            try:
-                v = p.read_text(encoding="utf-8").strip()
-            except OSError:
-                continue
-            if v:
-                return v, "uploads_github_txt"
-    for k in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_PAT"):
-        v = os.environ.get(k)
-        if v:
-            return v.strip(), "env_" + k.lower()
-    gh = _which("gh")
-    if gh:
-        try:
-            v = subprocess.run([gh, "auth", "token"], capture_output=True, text=True,
-                               timeout=25).stdout.strip()
-            if v:
-                return v, "gh_auth_token"
-        except Exception:
-            pass
-    git = _which("git")
-    if git:
-        try:
-            proc = subprocess.run(
-                [git, "credential", "fill"], input="protocol=https\nhost=github.com\n",
-                capture_output=True, text=True, timeout=25)
-            for line in proc.stdout.splitlines():
-                if line.startswith("password="):
-                    v = line.split("=", 1)[1].strip()
-                    if v:
-                        return v, "git_credential_fill"
-        except Exception:
-            pass
-    return None, "none"
+def _read_pinned_token(path: str, sha12: str) -> str | None:
+    """仅读指定路径并按 SHA12 指纹校验；指纹不符或缺失一律返回 None，明文不落盘不回显。"""
+    p = Path(path)
+    if not p.is_file():
+        return None
+    raw = p.read_bytes()
+    ok = hashlib.sha256(raw).hexdigest()[:12] == sha12
+    tok = raw.decode("ascii", errors="ignore").strip() if ok else None
+    del raw
+    return tok or None
+
+
+def _authorized_token() -> str | None:
+    """仅读已登记小权限 write PAT 并按 SHA12 校验；指纹不符或缺失一律返回 None。"""
+    return _read_pinned_token(AUTHORIZED_TOKEN_FILE, AUTHORIZED_TOKEN_SHA12)
+
+
+def _authorized_dispatch_token() -> str | None:
+    """§4S837：仅读已登记 workflow PAT 并按 SHA12 校验；不回退到其它凭据。"""
+    return _read_pinned_token(AUTHORIZED_DISPATCH_TOKEN_FILE, AUTHORIZED_DISPATCH_TOKEN_SHA12)
+
+
+def find_token(*, allow_authorized_probe: bool = False) -> tuple:
+    """凭据边界默认拒绝：无显式授权不读任何凭据；授权后仅返回已登记小权限 PAT。"""
+    if not allow_authorized_probe:
+        return None, "credential_boundary_default_denied"
+    tok = _authorized_token()
+    return (tok, "registered_write_scope") if tok else (None, "authorized_token_unavailable")
+
+
+def find_dispatch_token(*, allow_dispatch: bool = False) -> tuple:
+    """§4S837：dispatch 专用最小权限凭据；默认拒绝，仅指纹匹配的 workflow PAT 可用。"""
+    if not allow_dispatch:
+        return None, "credential_boundary_default_denied"
+    tok = _authorized_dispatch_token()
+    return (tok, "registered_workflow_scope") if tok else (None, "authorized_dispatch_token_unavailable")
 
 
 # ---------------------------------------------------------------- dispatch / 轮询 / 验证
@@ -374,25 +377,34 @@ def append_closure_log(rec: dict) -> str:
 
 
 # ---------------------------------------------------------------- 主流程
-def self_heal_once(*, now=None, dry_run: bool = False, allow_dispatch: bool = True) -> dict:
-    """一次自愈闭环：探针 → 回源 → 停滞判定 → 受控处置 → 验证 → 留痕。"""
+def self_heal_once(*, now=None, dry_run: bool = False, allow_dispatch: bool = False,
+                   allow_remote_probe: bool = False) -> dict:
+    """一次自愈闭环：探针 → 回源（仅授权）→ 停滞判定 → 受控处置 → 验证 → 留痕。
+
+    §4S835-rootfix：默认零凭据读取、零远端请求、零自动 dispatch；
+    远端只读回源与 workflow dispatch 均须用户显式授权，凭据仅限已登记小权限 PAT。
+    """
     started = _now_utc()
     env = probe_environment()
     local7 = check_seven_piece_local()
-    # §4S824：token 先探测（只读回源核验，不落盘），停滞判定以远端底拍为准
-    cands = find_token_candidates()
+    # §4S824：仅在显式授权下做只读回源核验；默认零候选、零网络
+    cands = find_token_candidates(allow_authorized_probe=allow_remote_probe)
     probe_token = None
-    for cand, _src in cands:
-        hb = remote_head(cand)
-        if hb.get("ok"):
-            probe_token = cand
-            break
+    if allow_remote_probe:
+        for cand, _src in cands:
+            hb = remote_head(cand)
+            if hb.get("ok"):
+                probe_token = cand
+                break
     stall = resolve_stall(probe_token)
     out = {
         "schema": SCHEMA, "started_at": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "environment_probe": env, "seven_piece_local": local7, "stall": stall,
         "action": "NONE", "stage": "probe", "nonce": None, "dispatch": None,
         "verification": None, "alert": None, "retries": 0, "dry_run": dry_run,
+        "allow_remote_probe": bool(allow_remote_probe),
+        "allow_dispatch": bool(allow_dispatch),
+        "credential_boundary": "default_deny_registered_write_scope_only",
         "auto_rollback": False, "creates_or_modifies_timers": False,
         "deletes_repo_content": False, "verdict": "GAP_INCONCLUSIVE", **_boundary(),
     }
@@ -400,14 +412,28 @@ def self_heal_once(*, now=None, dry_run: bool = False, allow_dispatch: bool = Tr
         out["action"] = "NOOP_STALL_WITHIN_THRESHOLD"
         out["stage"] = "stall_check"
         return out
+    if not allow_dispatch:
+        out["action"] = "ALERT_ONLY"
+        out["stage"] = "dispatch_not_authorized"
+        out["alert"] = {
+            "reason": "超阈值但自动 dispatch 未获用户授权（凭据边界默认拒绝，不枚举多路径 token）",
+            "dispatch_instruction": (
+                "POST /repos/%s/actions/workflows/%s/dispatches  ref=main  "
+                "inputs.nonce=%s<UTC时间戳>" % (REPO, WORKFLOW_ID, NONCE_PREFIX)),
+            "request": "请主会话裁定",
+        }
+        return out
     out["action"] = "SELF_HEAL_ATTEMPT"
     out["stage"] = "token_probe"
-    out["token_candidate_count"] = len(cands)
-    if not cands:
+    # §4S837 dispatch 只用 workflow scope PAT（职责分离，不回退到写 PAT/全权限）
+    dispatch_tok, dispatch_src = find_dispatch_token(allow_dispatch=True)
+    out["token_candidate_count"] = 1 if dispatch_tok else 0
+    out["credential_scope"] = dispatch_src
+    if not dispatch_tok:
         out["stage"] = "token_unavailable"
         out["action"] = "ALERT_ONLY"
         out["alert"] = {
-            "reason": "token 不可达故未自动处置",
+            "reason": "已登记 workflow scope dispatch token 不可达（指纹校验失败或缺失）故未自动处置",
             "dispatch_instruction": (
                 "POST /repos/%s/actions/workflows/%s/dispatches  ref=main  "
                 "inputs.nonce=%s<UTC时间戳>" % (REPO, WORKFLOW_ID, NONCE_PREFIX)),
@@ -427,20 +453,15 @@ def self_heal_once(*, now=None, dry_run: bool = False, allow_dispatch: bool = Tr
     while attempts < MAX_RETRIES and token is None:
         attempts += 1
         out["retries"] = attempts
-        for cand, src in cands:
-            hb = remote_head(cand)
-            if not hb.get("ok"):
-                continue
-            token, source = cand, src
-            head_before = hb
-            break
+        hb = remote_head(dispatch_tok)
+        if hb.get("ok"):
+            token, source, head_before = dispatch_tok, dispatch_src, hb
     out["token_source"] = source
     if token is None:
         out["stage"] = "token_unusable"
         out["action"] = "ALERT_ONLY"
         out["alert"] = {
-            "reason": "候选 token 均不可用（探测到 %d 个候选但全部无法通过只读回源核验）故未自动处置"
-                      % len(cands),
+            "reason": "workflow scope token 未通过只读回源核验故未自动处置",
             "dispatch_instruction": (
                 "POST /repos/%s/actions/workflows/%s/dispatches  ref=main  inputs.nonce=%s"
                 % (REPO, WORKFLOW_ID, nonce)),
@@ -460,14 +481,20 @@ def self_heal_once(*, now=None, dry_run: bool = False, allow_dispatch: bool = Tr
         if run.get("ok") and run.get("conclusion") == "success":
             head_after = remote_head(token)
             seven_remote = verify_remote_seven(token)
-            stall_after = read_stall()
+            # §4S837 判据自咬：云端 runner 写回远端 main，本地工作区未必 pull；
+            # nonce 核验须以远端 main 末条为权威，本地读数仅作降级并如实标注来源。
+            stall_remote = read_remote_stall(token)
+            stall_local = read_stall()
+            stall_after = stall_remote if stall_remote.get("status") == "OK" else stall_local
             out["verification"] = {
                 "head_advanced": bool(head_after.get("ok") and head_before.get("ok")
                                       and head_after.get("sha") != head_before.get("sha")),
                 "head_before": head_before.get("short"), "head_after": head_after.get("short"),
                 "run_id": run.get("run_id"), "run_conclusion": run.get("conclusion"),
                 "seven_piece_remote": seven_remote,
+                "base_beat_verification_source": stall_after.get("source", "local_workspace"),
                 "base_beat_nonce_matches": stall_after.get("nonce") == nonce,
+                "base_beat_nonce_matches_local": stall_local.get("nonce") == nonce,
                 "base_beat_last_at": stall_after.get("last_at"),
                 "verdict_unchanged": True, "ambient_still_zero": True,
             }
@@ -487,45 +514,14 @@ def self_heal_once(*, now=None, dry_run: bool = False, allow_dispatch: bool = Tr
 
 
 
-def find_token_candidates() -> list:
-    """收集全部候选 token（来源, 值）。值只在内存，调用后即弃；不写任何记录。"""
-    cands = []
-    up = Path("/root/uploads")
-    if up.is_dir():
-        for p in sorted(up.glob("*github*.txt")):
-            try:
-                v = p.read_text(encoding="utf-8").strip()
-            except OSError:
-                continue
-            if v:
-                cands.append((v, "uploads_github_txt"))
-    for k in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_PAT"):
-        v = os.environ.get(k)
-        if v and v.strip():
-            cands.append((v.strip(), "env_" + k.lower()))
-    gh = _which("gh")
-    if gh:
-        try:
-            v = subprocess.run([gh, "auth", "token"], capture_output=True, text=True,
-                               timeout=25).stdout.strip()
-            if v:
-                cands.append((v, "gh_auth_token"))
-        except Exception:
-            pass
-    git = _which("git")
-    if git:
-        try:
-            proc = subprocess.run([git, "credential", "fill"],
-                                  input="protocol=https\nhost=github.com\n",
-                                  capture_output=True, text=True, timeout=25)
-            for line in proc.stdout.splitlines():
-                if line.startswith("password="):
-                    v = line.split("=", 1)[1].strip()
-                    if v:
-                        cands.append((v, "git_credential_fill"))
-        except Exception:
-            pass
-    return cands
+def find_token_candidates(*, allow_authorized_probe: bool = False) -> list:
+    """§4S835-rootfix：默认零候选；仅显式授权时返回指纹匹配的已登记小权限 PAT。
+
+    禁止多路径枚举（上传区通配 / 环境变量 / gh auth / git credential fill），
+    避免全权限 PAT 或「不猜不试」的未登记候选被自动发往远端。
+    """
+    tok, _src = find_token(allow_authorized_probe=allow_authorized_probe)
+    return [(tok, "registered_write_scope")] if tok else []
 
 
 def main(argv=None) -> int:
@@ -533,8 +529,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="心跳链自愈执行器（统一调度器 self_heal 角色）")
     ap.add_argument("--dry-run", action="store_true", help="只探针与回源，不 dispatch")
     ap.add_argument("--json", action="store_true", help="机器可读 JSON")
+    ap.add_argument("--authorized-dispatch", action="store_true",
+                    help="用户 2026-12-28 已授权小权限 PAT 用于云端 workflow dispatch；"
+                         "仅经本开关启用，直接调用 self_heal_once() 仍默认拒绝")
     args = ap.parse_args(argv)
-    out = self_heal_once(dry_run=args.dry_run)
+    authorized = bool(args.authorized_dispatch and USER_AUTHORIZED_DISPATCH)
+    out = self_heal_once(dry_run=args.dry_run,
+                         allow_dispatch=authorized, allow_remote_probe=authorized)
     if not out.get("closure_ledger") and not args.dry_run:
         out["closure_ledger"] = append_closure_log(out)
     if args.json:

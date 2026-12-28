@@ -426,7 +426,11 @@ def _deep_reference_graph(root: str | None = None):
             doc = json.loads(prereg.read_text(encoding="utf-8"))
         except Exception:
             continue
-        declared = sorted(x.name for x in list(d.glob("*.json")) + list(d.glob("*.py")))
+        # §4S836：一手源可为 PDF/HTML/MD/TXT 等非 JSON 产物；声明集合须覆盖真实落盘一手字节，
+        # 避免「工具未扫描该扩展名」被误判为 UNDECLARED_REFERENCE（不放宽引用校验判据）。
+        _decl_ext = {".json", ".py", ".html", ".htm", ".md", ".pdf", ".pdftxt", ".txt"}
+        declared = sorted(x.name for x in d.iterdir()
+                          if x.is_file() and x.suffix.lower() in _decl_ext)
         sdir = d / "sources"
         if sdir.is_dir():
             declared += sorted("sources/" + x.name for x in sdir.iterdir() if x.is_file())
@@ -795,6 +799,22 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "current_scored": prod_check.get("current_scored"),
             "auto_adopt_allowed": False, "auto_accepted": False,
             "signal_sha": MIP._canonical_sha(prod_check), **G._boundary()})
+    # §4S836 RSI Roadmap 四机制：只读姿态，不自动采纳、不进判定链、不耗配额
+    from svagent import rsi_roadmap_gates as RRG
+    rsi_roadmap_posture = RRG.posture(gov_rows_now, hb_rows_now)
+    evo_events.append({
+        "event": "RSI_ROADMAP_POSTURE", "ts": hl_ts,
+        "raw_rows": rsi_roadmap_posture["raw_rows"],
+        "governance_rows": rsi_roadmap_posture["governance_rows"],
+        "heartbeat_rows": rsi_roadmap_posture["heartbeat_rows"],
+        "axes_seen": rsi_roadmap_posture["axes_seen"],
+        "improver_layer_evidenced": rsi_roadmap_posture["improver_layer_evidenced"],
+        "independent_anchor_pass": rsi_roadmap_posture["independent_anchor_pass"],
+        "experience_promotions": rsi_roadmap_posture["experience_promotions"],
+        "mechanisms_implemented": rsi_roadmap_posture["mechanisms_implemented"],
+        "live_input": rsi_roadmap_posture["live_input"],
+        "auto_accepted": False, "auto_adopt_allowed": False,
+        "signal_sha": rsi_roadmap_posture["signal_sha"], **G._boundary()})
     events.extend(evo_events)
     self_evolution = {
         "failure_modes": modes,

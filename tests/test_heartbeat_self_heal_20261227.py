@@ -84,7 +84,9 @@ def test_07_seven_piece_local_check_is_readonly_and_exact():
 def test_08_unified_scheduler_has_self_heal_role():
     from tools import unified_scheduler as US
     assert "self_heal" in US.ROLES
-    assert US.ROLES["self_heal"]["command"][1:] == ["tools/heartbeat_self_heal.py"]
+    # §4S836 用户授权小权限 PAT 用于云端 workflow dispatch，调度器显式带授权开关
+    assert US.ROLES["self_heal"]["command"][1:] == [
+        "tools/heartbeat_self_heal.py", "--authorized-dispatch"]
     assert US.ROLES["self_heal"]["period"] == "1h"
     assert "self_heal" in US.ROLE_ORDER
     # 自愈角色的执行不得越过 3h 停滞阈值（阈值在执行器内硬判）

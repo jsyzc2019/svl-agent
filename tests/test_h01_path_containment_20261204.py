@@ -245,8 +245,11 @@ def test_h01_historical_audit_statistics_unchanged():
     # §4S831 新增 1 个审计目录（LoopForge 深挖第二层机制借鉴落地）→ total 165→166，其余不变（RDB-30）
     # §4S832 新增 1 个审计目录（Addy Osmani 大任务 12 条建议代码化）→ total 166→167，其余不变（RDB-31）
     # §4S834 新增 1 个审计目录（P0 真实派生 + P1 12 项能力结构化事件采集器与接线）→ total 167→168，其余不变（RDB-32）
+    # §4S835-rootfix 新增 1 个审计目录（自进化运行自检问题根治）→ total 168→169，其余不变（RDB-33）
+    # §4S836 新增 1 个审计目录（arXiv 2611.37168 + Awesome-RSI 机制化）→ total 169→170，其余不变（RDB-34）
+    # §4S837 新增 1 个审计目录（每周制约普查与Workflow凭据分用）→ total 170→171，其余不变（RDB-35）
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        168, 34, 31, 30)
+        171, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

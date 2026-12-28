@@ -33,25 +33,25 @@ def _tmp_paths():
 # ---------------- G2: 真实数据不伪造 STALE ----------------
 
 def test_real_data_all_fresh_no_fabrication():
-    """真实台账 30 天阈值下 9 STALE / 4 FRESH / 0 UNDATED，既不凭空造 STALE 也不凭空造 FRESH。
+    """真实台账 30 天阈值下 13 STALE / 0 FRESH / 0 UNDATED，既不凭空造 STALE 也不凭空造 FRESH。
 
     历史函数名保留以稳定 nodeid。§4S791 时 11-24 的 5 条心跳恰好跨过 30 天阈值
     （age_days 30.348–30.392），TBM-1（prereg db3b0499）按真实日历推进精确同步基线。
-    §4S824 日历再推进至 12-27：11-24（age 33.18–33.22）与 11-27（age 30.009–30.023）两批
-    共 9 条 STALE，剩 4 条（11-28 两批 + inbox 两批，age 29.15–29.22）仍 FRESH；
-    按 prereg_staleness_calendar_advance_20261227.json 精确同步真实读数
-    （阈值 30 天、判定公式、精确集合锁死均未放宽）。
+    §4S824 日历推进至 12-27：9 STALE / 4 FRESH；§4S835-rootfix 日历再推进至 12-28：
+    11-28 两批心跳与 inbox 两批（age 30.268–30.331）亦跨阈值 → 13 条全 STALE；
+    按 audit_self_evolution_rootfix_20261228/prereg_staleness_calendar_advance_20261228.json
+    精确同步真实读数（阈值 30 天、判定公式、精确集合锁死均未放宽）。
     """
     r = K.staleness_probe()
-    assert r["counts"]["STALE"] == 9
-    assert r["counts"]["FRESH"] == 4
+    assert r["counts"]["STALE"] == 13
+    assert r["counts"]["FRESH"] == 0
     assert r["counts"]["UNDATED"] == 0
     assert r["total"] == 13
-    assert r["stale_rate"] == 0.6923
+    assert r["stale_rate"] == 1.0
     assert r["undated_rate"] == 0.0
     assert r["stale_days"] == 30.0
-    # §4S824 日历推进至 12-27：11-27 批（index 6–9，age 30.009–30.023）亦跨阈值 →
-    # STALE 精确集合 5 → 9 条；11-24 批 age 33.18–33.22 维持 STALE。阈值 30 天未改。
+    # §4S835-rootfix 日历推进至 12-28：11-28 批（index 10–11 + inbox 1–2）亦跨阈值 →
+    # STALE 精确集合 9 → 13 条；阈值 30 天未改。
     stale_exact = {
         ("heartbeat", 1, "2026-11-24T02:05:59Z"),
         ("heartbeat", 2, "2026-11-24T02:13:12Z"),
@@ -62,10 +62,14 @@ def test_real_data_all_fresh_no_fabrication():
         ("heartbeat", 7, "2026-11-27T07:05:33Z"),
         ("heartbeat", 8, "2026-11-27T07:15:03Z"),
         ("heartbeat", 9, "2026-11-27T07:15:10Z"),
+        ("heartbeat", 10, "2026-11-28T02:17:03Z"),
+        ("heartbeat", 11, "2026-11-28T03:40:41Z"),
+        ("inbox", 1, "2026-11-28T03:24:52Z"),
+        ("inbox", 2, "2026-11-28T03:46:51Z"),
     }
     assert {(it["source"], it["index"], it["timestamp"])
             for it in r["per_item"] if it["state"] == "STALE"} == stale_exact
-    assert len(r["named_missing_sections"]) == 9  # STALE 显式列名,不静默丢弃
+    assert len(r["named_missing_sections"]) == 13  # STALE 显式列名,不静默丢弃
     assert all(it["age_days"] >= 30 for it in r["per_item"] if it["state"] == "STALE")
     assert r["verdict_unchanged"] is True and r["consumed"] is False
     assert r["is_gate_verdict"] is False

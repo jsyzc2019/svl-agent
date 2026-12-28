@@ -1,0 +1,68 @@
+{
+  "schema": "self-evolution-rootfix-prereg/v1",
+  "section": "§4S835-rootfix",
+  "created_at": "2026-12-28T17:58:00+08:00",
+  "trigger": "用户 2026-12-28 17:57 裁定「请根治自检发现的问题」",
+  "pre_analysis_locked_sha256_16": {
+    "tools/heartbeat_self_heal.py": "c0e97035ab5008d1",
+    "tools/unified_scheduler.py": "82a03e67fcfc7ad8",
+    "tools/heartbeat_evolution.py": "a6cb0c9e20c16345",
+    "tools/agent_handover_board.py": "33c82a7189e80f57",
+    "tools/status.py": "4cbed79933a3bdc9",
+    "tools/push_incremental.py": "5a2cc4b30d5f6968",
+    "life_kernel/data/base_beat_log.jsonl": "5215b9a71eb35638",
+    "life_kernel/data/heartbeat_evolution_log.jsonl": "18bea382b91ef5b9",
+    "life_kernel/data/heartbeat_self_heal_log.jsonl": "baa035c1c234870c",
+    "life_kernel/data/unified_scheduler_log.jsonl": "a2311e66a4babffa",
+    "life_kernel/data/agent_handover_events.jsonl": "fec69cd133ea0cfa",
+    "RELEASE_MANIFEST.json": "13653c2794a5280d",
+    "LIVE_STATE_SNAPSHOT.json": "374fe990ea890199"
+  },
+  "root_causes": [
+    {
+      "id": "RC-1",
+      "title": "凭据越权漏洞（硬制约，优先根治）",
+      "evidence": "tools/heartbeat_self_heal.py find_token_candidates/find_token 枚举 /root/uploads/*github*.txt + env + gh + git credential，任一候选均可用于 remote_head/dispatch_workflow；unified_scheduler.py self_heal 角色每小时调用。与 2026-12-28 用户裁定（全权限 d8c6f7b78594 永不出域、未登记 205e48fe414e 不猜不试、仅 b37508a257f5 经 push_incremental.py 内存 header）冲突。",
+      "fix": "默认零网络零凭据读取；仅显式授权且 SHA12 匹配已登记小权限 PAT 时才允许只读回源；禁止多路径枚举与 dispatch 自动触发。",
+      "verdict": "本仓可确定性根治"
+    },
+    {
+      "id": "RC-2",
+      "title": "到期未执行不可见（可观测性缺口）",
+      "evidence": "unified_scheduler --status 显示 watchdog/self_heal/consolidation due=true 但 already_done=false，台账末次 12-27 04:53Z；本沙箱无 crontab/常驻进程（仅限本沙箱覆盖，不覆盖平台侧 workflow）。",
+      "fix": "status_view 新增 overdue_not_executed 与 last_state_ts 显式字段；不建定时任务、不伪造执行。",
+      "verdict": "本仓可根治可见性；平台侧常驻触发需用户裁定"
+    },
+    {
+      "id": "RC-3",
+      "title": "看板 7 项 NO_LIVE_INPUT（真实输入缺失，非判据 bug）",
+      "evidence": "M2/M3/M4/M5/M8 无结构化作业源；M9 并行门无真实并行云会话；M10 缺 M10_MAINTENANCE_RESULT 维护合同结果。M9 交接包门已由真实推送回执派生 READY。",
+      "fix": "严禁伪造结构化事件或放宽门判据；仅保留真实源接入，如实说明不可根治部分。",
+      "verdict": "不得靠修改规则根治；保持 fail-closed"
+    },
+    {
+      "id": "RC-4",
+      "title": "全量回归滞后（验证新鲜度缺口）",
+      "evidence": "最近全量 pytest 证据 §4S834 为 13298 passed + 2 skipped（13300），现场 collect-only 为 13310，新增 10 例未全量回归。",
+      "fix": "跑全量 pytest 并落回执，更新机器快照与 manifest。",
+      "verdict": "本仓可确定性根治"
+    }
+  ],
+  "non_negotiable": {
+    "frozen_five": ["b030e858", "fe56291b", "5f7a2584", "0f3ccb13", "b7a34ffd"],
+    "verdict": "GAP_INCONCLUSIVE",
+    "l3_claimed": false,
+    "absolute_claimed": false,
+    "six_fields": ["verdict_unchanged", "consumed", "is_gate_verdict", "ambient_still_zero", "enters_verdict", "never_self_declare_L5"],
+    "no_new_git": true,
+    "no_token_plaintext": true,
+    "no_dispatch_without_user_authorization": true,
+    "no_fabricated_handover_events": true
+  },
+  "success_criteria": [
+    "RC-1: 默认调用 find_token_candidates() 返回空列表；源码无 env/gh/git credential 多路径枚举；self_heal_once 默认不联网不 dispatch",
+    "RC-2: status_view 输出 overdue_not_executed 与 last_state_ts，且既有 10 例调度器守卫不回归",
+    "RC-3: 看板仍为 PASS=5/GAP=0/NO_LIVE_INPUT=7，auto_adopt_allowed=False，无伪造事件",
+    "RC-4: 全量 pytest 0 failed，tests_collected 与快照一致，status --quick QUICK GREEN"
+  ]
+}

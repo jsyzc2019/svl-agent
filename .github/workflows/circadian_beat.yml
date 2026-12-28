@@ -133,7 +133,9 @@ jobs:
           # 保证 git pull --rebase 工作区干净（避免 cannot pull with rebase 卡死→心跳链停滞）。
           # 内核/判定/冻结六件套一律不动。
           # 只暂存存在的台账：git add 对不存在的路径会整体失败，故逐文件存在性判断逐个 add。
-          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl heartbeat_evolution_log.jsonl; do
+          # §4S837 统一调度器幂等台账加入白名单：云端 --role self_evolution 的真实执行状态
+          # 此前被 stash 丢弃，导致本地/远端都看不到云端调度执行（status --quick 假报到期未执行）。
+          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl heartbeat_evolution_log.jsonl unified_scheduler_log.jsonl; do
             if [ -f "life_kernel/data/$f" ]; then
               git add -- "life_kernel/data/$f"
             fi
@@ -142,7 +144,7 @@ jobs:
             echo "No ledger changes to commit."
           else
             git commit -m "Base beat §4ba run ${GITHUB_RUN_ID}: external woken_by + real takeover execution receipt"
-            # §4S540 F2 / §4S809: commit 已锁定 6 本白名单台账（含 heartbeat_log / heartbeat_evolution_log）；此时工作区若有
+            # §4S540 F2 / §4S809 / §4S837: commit 已锁定 7 本白名单台账（含 heartbeat_log / heartbeat_evolution_log / unified_scheduler_log）；此时工作区若有
             # unstaged 改动，必是内核运行时写入的旁路台账(agenda_log 等)，不属本次持久化内容。
             # heartbeat_log 已在白名单内被提交，不再被 stash 丢弃（F2 自伤循环解除）。
             # stash 掉其余旁路使工作区干净，rebase 才能进行；rebase/push 后丢弃该 stash。
@@ -164,7 +166,9 @@ jobs:
             git stash drop >/dev/null 2>&1 || true
             if [ "$ok" -ne 1 ]; then
               echo "PUSH_FAILED_AFTER_RETRIES: salvaging ledgers to job log"
-              for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl heartbeat_evolution_log.jsonl; do
+              # §4S837 统一调度器幂等台账加入白名单：云端 --role self_evolution 的真实执行状态
+          # 此前被 stash 丢弃，导致本地/远端都看不到云端调度执行（status --quick 假报到期未执行）。
+          for f in base_beat_log.jsonl circadian_log.jsonl takeover_exec_log.jsonl recovery_selfcheck_log.jsonl heartbeat_log.jsonl heartbeat_evolution_log.jsonl unified_scheduler_log.jsonl; do
                 if [ -f "life_kernel/data/$f" ]; then
                   echo "LEDGER_SALVAGE_$f=$(base64 -w0 "life_kernel/data/$f")"
                 fi

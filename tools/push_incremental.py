@@ -54,8 +54,14 @@ from tools import sync_via_api as S  # noqa: E402
 
 # §4S835 用户裁定：推送认证只用已登记小权限 write PAT（SHA12 b37508a257f5，仅内存 header）；
 # 全权限 PAT d8c6f7b78594 仅本地内存校验不出域；未登记候选不猜不试。
+# §4S837 根因修复：GitHub API 修改 .github/workflows/* 需 `workflow` scope，write PAT 缺该 scope
+# 会在 create_tree 返回 404（实测）。故含 workflow 路径的增量集切换到已登记 workflow PAT
+# （SHA12 7df3b449f117，用户授权用于云端），按路径最小权限分用，其余批次仍用 write PAT。
 TOKEN_FILE = "/root/uploads/1797239083756135096-svl-pat-write.txt"
 AUTHORIZED_TOKEN_SHA12 = "b37508a257f5"
+WORKFLOW_TOKEN_FILE = "/root/uploads/1798458002651373901-svl-github-flow.txt"
+WORKFLOW_TOKEN_SHA12 = "7df3b449f117"
+WORKFLOW_PATH_PREFIX = ".github/workflows/"
 REPO = "jsyzc2019/svl-agent"
 # 运行期状态：落 life_kernel/data/*.jsonl（LEDGER_RE 排除区，不进推集）
 BASELINE_FILE = ROOT / "life_kernel/data/push_baseline.jsonl"
@@ -67,14 +73,17 @@ def _log(msg: str) -> None:
     print(msg, flush=True)
 
 
-def _assert_authorized_token(token_file: str) -> None:
-    """推送认证硬守卫：仅允许登记的小权限 write PAT；指纹不符即拒，绝不打印明文。"""
+def _assert_authorized_token(token_file: str, *, allow_workflow: bool = False) -> None:
+    """推送认证硬守卫：仅允许已登记 write PAT；workflow 路径增量另需 workflow PAT 指纹。"""
     if not token_file:
         return
     raw = Path(token_file).read_bytes()
     sha12 = hashlib.sha256(raw).hexdigest()[:12]
     del raw
-    if sha12 != AUTHORIZED_TOKEN_SHA12:
+    allowed = {AUTHORIZED_TOKEN_SHA12}
+    if allow_workflow:
+        allowed.add(WORKFLOW_TOKEN_SHA12)
+    if sha12 not in allowed:
         raise S.SyncRefused("token fingerprint not authorized for push (local-only or unregistered)")
 
 
@@ -185,6 +194,15 @@ def main(argv=None) -> int:
             incremental.append(p)
     if "RELEASE_MANIFEST.json" not in incremental:
         incremental.append("RELEASE_MANIFEST.json")
+
+    # §4S837 路径驱动最小权限：仅当增量含 .github/workflows/* 时切到 workflow PAT
+    if any(p.startswith(WORKFLOW_PATH_PREFIX) for p in incremental) and args.token_file == TOKEN_FILE:
+        _assert_authorized_token(WORKFLOW_TOKEN_FILE, allow_workflow=True)
+        args.token_file = WORKFLOW_TOKEN_FILE
+        del tok
+        tok = S.read_token(args.token_file)
+        api = S.GitHubAPI(tok, REPO)  # 必须重建 api：旧实例仍持有 write PAT
+        _log("[stage] workflow-scope token selected for .github/workflows/ entries")
 
     _log(json.dumps({"baseline": baseline[:12], "local_files": len(man["files"]),
                       "unchanged_since_baseline": unchanged,

@@ -162,6 +162,9 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
                         for r in board["rows"]))
     all_ok = frozen_ok and verdict["verdict_ok"] and auth_ok and manifest["ok"] and board_ok
 
+    # §4S835-rootfix：把「调度到期未执行」纳入开局一屏只读可见性，不并入 all_ok、不伪造执行
+    from tools import unified_scheduler as US
+    sched = US.status_view()
     detail = {
         "frozen": frozen, "frozen_ok": frozen_ok,
         "verdict": verdict, "authority": authority, "authority_ok": auth_ok,
@@ -170,6 +173,8 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
                            "gap": board["summary"]["gap"],
                            "no_live_input": board["summary"]["no_live_input"],
                            "ok": board_ok, "sha": board["board_sha"]},
+        "scheduler_overdue": {"roles": sched["overdue_not_executed"],
+                              "last_state_ts": sched["last_state_ts"]},
         "all_ok": all_ok,
     }
     if verbose:
@@ -187,6 +192,10 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
         print("── 大任务承接 12 项看板 ──")
         print(f"  [{'OK' if hb['ok'] else 'FAIL'}] rows=12 PASS={hb['pass']} GAP={hb['gap']} "
               f"NO_LIVE_INPUT={hb['no_live_input']} sha={str(hb['sha'])[:12]}")
+        so = detail["scheduler_overdue"]
+        print("── 调度到期未执行（只读可见，不并入 QUICK）──")
+        print(f"  roles={','.join(so['roles']) if so['roles'] else 'none'} "
+              f"last_state_ts={so['last_state_ts']}")
         print(f"\nQUICK {'GREEN' if all_ok else 'RED'}")
     return all_ok, detail
 

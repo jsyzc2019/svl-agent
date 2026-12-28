@@ -154,7 +154,8 @@ def test_12_inject_overclaim_and_readonly(K):
     # 说明：SHA 随用户授权的 cron 加固按真值同步，非放宽判据；内核 kernel.py 未改。
     # §4S820 统一调度接入：云端夜间实质步骤改走 tools/unified_scheduler.py --role self_evolution
     # （幂等键=(角色,周期键) + 配额键双重去重，不双花；判据不放宽），SHA→3ed85784（cron 仍 4 错峰）
-    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("3ed85784")
+    # §4S837 提交与 salvage 白名单 6→7 本补 unified_scheduler_log.jsonl，SHA→e6d34ba0（cron 与判据不变）
+    assert _sha(os.path.join(ROOT, ".github", "workflows", "circadian_beat.yml")).startswith("e6d34ba0")
 
 
 # ---- 7. §4S198 判据精度：负向注入证明判别力保持（不放宽断言） ----
