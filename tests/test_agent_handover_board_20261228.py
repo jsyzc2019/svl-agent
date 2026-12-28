@@ -87,20 +87,21 @@ def test_02_table_row_to_gate_mapping_complete():
 
 def test_03_tests_green_feeds_m1_m6():
     # §4S834 P0 收紧：M1 需真实 runtime_ok，M6 需真实 baseline_green（不接受硬编码常量）
+    # 显式 events=[] 隔离真实事件台账：本例专测参数注入路径，避免既有 M1/M6 事件覆盖合成输入
     p = {r["tip"]: r for r in B.build_board(
-        tests_green=True, runtime_ok=True, baseline_green=True, block_count=0)["rows"]}
+        tests_green=True, runtime_ok=True, baseline_green=True, block_count=0, events=[])["rows"]}
     assert p[1]["outcome"] == "PASS" and p[6]["outcome"] == "PASS"
     assert p[6]["status"] == "ALLOW_FINISH"
     f = {r["tip"]: r for r in B.build_board(
-        tests_green=False, runtime_ok=True, baseline_green=True, block_count=0)["rows"]}
+        tests_green=False, runtime_ok=True, baseline_green=True, block_count=0, events=[])["rows"]}
     assert f[1]["outcome"] == "GAP" and f[6]["outcome"] == "GAP"
     assert f[6]["status"] == "BLOCK"
     # 仅有 tests_green 而无 runtime_ok/baseline_green：M1 报 TESTS_ONLY_APP_UNVERIFIED（不把常量当事实）
-    only = {r["tip"]: r for r in B.build_board(tests_green=True)["rows"]}
+    only = {r["tip"]: r for r in B.build_board(tests_green=True, events=[])["rows"]}
     assert only[1]["outcome"] == "GAP" and only[1]["status"] == "TESTS_ONLY_APP_UNVERIFIED"
     assert only[6]["outcome"] == "NO_LIVE_INPUT"
     # 无 pytest 输入时如实 NO_LIVE_INPUT，不伪造 PASS/GAP
-    n = {r["tip"]: r for r in B.build_board(tests_green=None)["rows"]}
+    n = {r["tip"]: r for r in B.build_board(tests_green=None, events=[])["rows"]}
     assert n[1]["outcome"] == "NO_LIVE_INPUT" and n[6]["outcome"] == "NO_LIVE_INPUT"
     assert n[1]["missing_input"] and n[6]["missing_input"]
 
@@ -205,3 +206,117 @@ def test_11_quick_runs_handover_board():
     hb = detail["handover_board"]
     assert hb["rows"] == 12 and hb["ok"] is True and hb["sha"]
     assert hb["pass"] + hb["gap"] + hb["no_live_input"] == 12
+
+
+def _m9_events(packet=None, sessions=None):
+    from tools import agent_handover_collector as C
+    out = []
+    if packet is not None:
+        out.append(C.make_event("M9_HANDOFF_PACKET", packet,
+                                ts="2026-12-28T00:00:00Z", dedup_key="t:m9:packet"))
+    if sessions is not None:
+        out.append(C.make_event("M9_PARALLEL_SESSIONS", {"sessions": sessions},
+                                ts="2026-12-28T00:00:00Z", dedup_key="t:m9:parallel"))
+    return out
+
+
+def test_12_m9_parallel_session_gate_wired_fail_closed():
+    from tools import agent_handover_collector as C
+    ready = {"summary": "cloud handoff", "branch": "main", "committed": True,
+             "pushed": True, "same_repo": True}
+    blocked = dict(ready, pushed=False)
+    ok_sessions = [{"id": "a", "repo_copy_id": "copy-a", "branch": "main"},
+                   {"id": "b", "repo_copy_id": "copy-b", "branch": "main"}]
+    bad_sessions = [{"id": "a", "repo_copy_id": "same", "branch": "main"},
+                    {"id": "b", "repo_copy_id": "same", "branch": "main"}]
+
+    def row9(**kw):
+        b = B.build_board(events=_m9_events(**kw))
+        r = [x for x in b["rows"] if x["tip"] == 9][0]
+        assert _six_ok(r) and r["auto_adopt_allowed"] is False
+        return r
+
+    # 双门各有真实事件且均通过 → PASS
+    both = row9(packet=ready, sessions=ok_sessions)
+    assert both["outcome"] == "PASS" and both["status"] == "READY"
+    assert "event=M9_HANDOFF_PACKET" in both["evidence"]
+    assert "event=M9_PARALLEL_SESSIONS" in both["evidence"]
+    assert "parallel_sessions=2" in both["evidence"] and "parallel_conflicts=none" in both["evidence"]
+
+    # 并行副本冲突 → GAP，即使交接包 READY（不放水）
+    conflict = row9(packet=ready, sessions=bad_sessions)
+    assert conflict["outcome"] == "GAP" and "SHARED_REPO_COPY" in " ".join(conflict["evidence"])
+
+    # 交接包 BLOCKED → GAP，即使并行无冲突
+    unpushed = row9(packet=blocked, sessions=ok_sessions)
+    assert unpushed["outcome"] == "GAP" and "UNPUSHED_BRANCH" in " ".join(unpushed["evidence"])
+
+    # 只接一门 → NO_LIVE_INPUT，另一门缺失如实写明
+    only_packet = row9(packet=ready)
+    assert only_packet["outcome"] == "NO_LIVE_INPUT"
+    assert "M9_PARALLEL_SESSIONS" in only_packet["missing_input"]
+    only_par = row9(sessions=ok_sessions)
+    assert only_par["outcome"] == "NO_LIVE_INPUT"
+    assert "M9_HANDOFF_PACKET" in only_par["missing_input"]
+
+    # 空 sessions 不冒充零冲突证据；硬冲突即使缺交接包也判 GAP
+    empty = row9(packet=ready, sessions=[])
+    assert empty["outcome"] == "NO_LIVE_INPUT" and "空列表" in empty["missing_input"]
+    assert row9(sessions=bad_sessions)["outcome"] == "GAP"
+
+    # 现场口径不变：无事件 + 无 .git → NO_LIVE_INPUT，但明确报告并行门未接输入
+    live = [x for x in B.build_board()["rows"] if x["tip"] == 9][0]
+    assert live["outcome"] == "NO_LIVE_INPUT"
+    assert "parallel_session_event=absent" in live["evidence"]
+    assert "M9_PARALLEL_SESSIONS" in live["missing_input"]
+
+
+def test_13_m9_handoff_packet_auto_emit_fail_closed(tmp_path):
+    from tools import agent_handover_collector as C
+    from tools import agent_handover_gates as G
+    from tools import release_manifest as RM
+
+    (tmp_path / "f.txt").write_text("hello\n", encoding="utf-8")
+    man = RM.build(tmp_path)
+    (tmp_path / "RELEASE_MANIFEST.json").write_text(json.dumps(man, ensure_ascii=False), encoding="utf-8")
+    ev_path = tmp_path / "life_kernel/data/agent_handover_events.jsonl"
+    ev_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def emit(**kw):
+        args = dict(commit="a" * 40, parent="b" * 40, files=["f.txt"],
+                    message="test handoff", section="§4S835", events_path=ev_path)
+        args.update(kw)
+        return B.emit_handoff_packet_event(tmp_path, **args)
+
+    try:
+        emit(commit="")
+        assert False, "empty commit must be refused"
+    except ValueError:
+        pass
+
+    res = emit()
+    assert res["status"] == "APPENDED" and res["event"] == "M9_HANDOFF_PACKET"
+    assert emit()["status"] == "DUPLICATE"
+    ev = C.read_events(ev_path)
+    assert ev["invalid_lines"] == [] and len(ev["events"]) == 1
+    e = ev["events"][0]
+    assert _six_ok(e) and e["auto_adopt_allowed"] is False and e["auto_accepted"] is False
+    assert e["payload"]["committed"] is True and e["payload"]["pushed"] is True
+    assert e["payload"]["uncommitted_files"] == []
+    assert G.handoff_packet(e["payload"])["status"] == "READY"
+
+    # 脏树 + 新 commit：如实 BLOCKED，不放水
+    (tmp_path / "f.txt").write_text("dirty\n", encoding="utf-8")
+    assert emit(commit="c" * 40, parent="a" * 40, message="dirty")["status"] == "APPENDED"
+    last = C.read_events(ev_path)["events"][-1]["payload"]
+    assert last["committed"] is False and last["uncommitted_files"] == ["f.txt"]
+    hp = G.handoff_packet(last)
+    assert hp["status"] == "BLOCKED" and "UNCOMMITTED_CHANGES" in hp["blockers"]
+    assert "DIRTY_WORKTREE" in hp["blockers"]
+
+    # 接线守卫：M9 派生必须在 PUSHED 回执之后、return 0 之前
+    src = (ROOT / "tools/push_incremental.py").read_text(encoding="utf-8")
+    assert "emit_handoff_packet_event" in src
+    assert src.index('"status": "PUSHED"') < src.index("emit_handoff_packet_event(") < src.rindex("return 0")
+    # plan["head"] 是 sha 字符串（非 dict）；真推路径不得取 ["sha"]
+    assert "parent=plan[\"head\"]" in src and 'parent=plan["head"]["sha"]' not in src

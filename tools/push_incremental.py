@@ -52,7 +52,10 @@ if str(ROOT) not in sys.path:
 
 from tools import sync_via_api as S  # noqa: E402
 
-TOKEN_FILE = "/root/uploads/1798261156776172844-svl-github-all.txt"
+# §4S835 用户裁定：推送认证只用已登记小权限 write PAT（SHA12 b37508a257f5，仅内存 header）；
+# 全权限 PAT d8c6f7b78594 仅本地内存校验不出域；未登记候选不猜不试。
+TOKEN_FILE = "/root/uploads/1797239083756135096-svl-pat-write.txt"
+AUTHORIZED_TOKEN_SHA12 = "b37508a257f5"
 REPO = "jsyzc2019/svl-agent"
 # 运行期状态：落 life_kernel/data/*.jsonl（LEDGER_RE 排除区，不进推集）
 BASELINE_FILE = ROOT / "life_kernel/data/push_baseline.jsonl"
@@ -62,6 +65,17 @@ SNAPSHOT_FILE = ROOT / "life_kernel/data/push_baseline_manifest.jsonl"
 def _log(msg: str) -> None:
     """阶段日志（强制 flush —— 重定向到文件时 stdout 全缓冲，进程被杀会丢日志）。"""
     print(msg, flush=True)
+
+
+def _assert_authorized_token(token_file: str) -> None:
+    """推送认证硬守卫：仅允许登记的小权限 write PAT；指纹不符即拒，绝不打印明文。"""
+    if not token_file:
+        return
+    raw = Path(token_file).read_bytes()
+    sha12 = hashlib.sha256(raw).hexdigest()[:12]
+    del raw
+    if sha12 != AUTHORIZED_TOKEN_SHA12:
+        raise S.SyncRefused("token fingerprint not authorized for push (local-only or unregistered)")
 
 
 def _sha256_file(p: Path) -> str:
@@ -142,6 +156,8 @@ def main(argv=None) -> int:
                         ensure_ascii=False))
         return 2
 
+    # 先按指纹守卫再内存读取：全权限/未登记凭据一律拒用于推送
+    _assert_authorized_token(args.token_file)
     tok = S.read_token(args.token_file)
     api = S.GitHubAPI(tok, REPO)
 
@@ -252,6 +268,16 @@ def main(argv=None) -> int:
 
     # 推送成功后更新本地基线快照（下次免拉远端 manifest）
     save_baseline_snapshot(man, commit["sha"])
+
+    # §4S835：由真实推送回执 + manifest 全等派生 M9 交接包就绪度事件；
+    # 无 commit 或工作树不洁时 refuse/判 BLOCKED，不伪造 READY（dry-run 不调用）
+    try:
+        AHB.emit_handoff_packet_event(ROOT, commit=commit["sha"], parent=plan["head"],
+                                      files=incremental, message=args.message,
+                                      section="§4S835", repo=REPO)
+    except ValueError as exc:
+        _log(json.dumps({"status": "M9_EVENT_REFUSED", "reason": str(exc)},
+                        ensure_ascii=False))
     return 0
 
 

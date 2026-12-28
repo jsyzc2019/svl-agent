@@ -41,7 +41,7 @@
 | 8 | `M8_POLICY_HYGIENE` / `M8_PERMISSION_DECISION` 或 `tools/agent_handover_policy.json` | `policy_hygiene` / `evaluate_permission` |
 | 10 | `M10_MAINTENANCE_RESULT`（`M10_SCHEDULED_RUN` 仅 evidence） | `evaluate_maintenance_result` |
 | 12 | `M12_REVIEW_TRIAGE` | `review_triage` |
-| 9 | 不接 | 本仓无 `.git`、无云端会话，永久如实 `NO_LIVE_INPUT` |
+| 9 | `M9_HANDOFF_PACKET`（`push_incremental.py` 真推成功后自动派生） | 交接包就绪度由 `execute_sync` 回执 + `release_manifest.verify` 派生；`M9_PARALLEL_SESSIONS` 无真实并行会话时不发空 sessions，双门未齐仍 `NO_LIVE_INPUT` |
 
 ## 四、验收与消融
 
@@ -56,3 +56,8 @@
 - 事件只证明「门被按结构化输入评估过」，不等于具备 Claude Code 产品面能力；`isolated_agent` 无隔离子代理时必须为 `False`，门判 `UNVERIFIED`。
 - 本仓不自动提交、不自动建 PR、不自动改 `CLAUDE.md`、不自动晋升规则；`status.py --checklist` 的人工勾选不作为自动证据。
 - 尚未发生的作业过程事件（M2/M3/M4/M5/M7 纠正/M8/M10 维护闭环）继续保持 `NO_LIVE_INPUT`；后续由真实作业通过 collector 逐条写入，不靠看板补造。
+- M9 交接包就绪度由 `push_incremental.py` 真推成功后经 `emit_handoff_packet_event` 落事件，仅表达「迁云端前的就绪状态」，不宣称已迁云端；无 commit 回执拒写、manifest 不洁如实判 `BLOCKED`。并行会话无真实源时不发空 `sessions`，M9 行在双门未齐时仍 `NO_LIVE_INPUT`。
+
+## 六、自咬修复留痕（全量 pytest 真实暴露）
+
+首次全量 pytest 暴露 `tools/heartbeat_evolution.py::criterion_improve_once` 在 `governance_path` 为裸文件名时，把 `M7_MEMORY_BUDGET` 事件写到 `/workspace` 根目录，污染 manifest（`added: ['agent_handover_events.jsonl']`），并连带 3 项既有守卫红。已按不放宽原则修复：清理误写文件；`collector.append_event` 增加 `_assert_safe_path` 硬守卫（只允许 `life_kernel/data` 与 `/tmp` 测试目录）；心跳回退路径改为 `Path(ROOT)/"life_kernel"/"data"`（同时修 `ROOT` 为 str 导致的 `TypeError`）；补守卫 `test_10_refuse_write_outside_ledger_dir`。修复后全量 pytest **13298 passed + 2 skipped + 0 failed（13300 collected）**，`FINALIZE_ALL_OK`，真实看板 `PASS=5 / GAP=0 / NO_LIVE_INPUT=7 / events=4 / integrity=True`。

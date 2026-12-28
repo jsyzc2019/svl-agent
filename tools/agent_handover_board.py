@@ -529,27 +529,65 @@ def _eval_m8(root, by_name):
 
 
 def _eval_m9(root, by_name):
+    """云端交接包 + 并行会话隔离：两个门须各自有真实事件才可能 PASS。"""
     has_git = (root / ".git").exists()
     ev = _last_payload(by_name, "M9_HANDOFF_PACKET")
+    par_ev = _last_payload(by_name, "M9_PARALLEL_SESSIONS")
+    evidence, missing = [], []
+
     if ev is not None:
         hp = G.handoff_packet(ev)
-        return _row(9, "云端交接包 + 并行会话隔离", "handoff_packet / parallel_session_conflicts",
-                    "PASS" if hp.get("status") == "READY" else "GAP", hp,
-                    ["event=M9_HANDOFF_PACKET", "blockers=%s" % ",".join(hp.get("blockers", []))],
-                    ["tools/agent_handover_collector.py"], "")
-    hp = G.handoff_packet({
-        "summary": "§4S834 board automation wiring",
-        "branch": "" if not has_git else "unknown",
-        "committed": False if not has_git else None,
-        "pushed": False if not has_git else None,
-        "same_repo": True,
-    })
-    m9_outcome = "PASS" if hp.get("status") == "READY" else ("GAP" if has_git else "NO_LIVE_INPUT")
+        hp_failed = hp.get("status") != "READY"
+        evidence.extend(["event=M9_HANDOFF_PACKET",
+                         "blockers=%s" % ",".join(hp.get("blockers", []))])
+    else:
+        # 占位仅用于如实呈现 git 现场缺口，绝不作为 PASS 依据
+        hp = G.handoff_packet({
+            "summary": "§4S834 board automation wiring",
+            "branch": "" if not has_git else "unknown",
+            "committed": False if not has_git else None,
+            "pushed": False if not has_git else None,
+            "same_repo": True,
+        })
+        hp_failed = False
+        evidence.extend(["workspace_has_git=%s" % has_git,
+                         "blockers=%s" % ",".join(hp.get("blockers", []))])
+        missing.append("M9_HANDOFF_PACKET 事件（交接包现场）")
+
+    if par_ev is not None:
+        sessions = par_ev.get("sessions") or []
+        par = G.parallel_session_conflicts(sessions)
+        par_has_evidence = par.get("session_count", 0) > 0
+        conflicts = par.get("conflicts") or []
+        evidence.extend(["event=M9_PARALLEL_SESSIONS",
+                         "parallel_sessions=%d" % par.get("session_count", 0),
+                         "parallel_conflicts=%s" % (",".join(
+                             "%s:%s" % (c.get("session", ""), c.get("reason", ""))
+                             for c in conflicts) or "none")])
+        if not par_has_evidence:
+            missing.append("M9_PARALLEL_SESSIONS 事件需含非空 sessions（不把空列表当作零冲突证据）")
+    else:
+        par_has_evidence = False
+        evidence.append("parallel_session_event=absent")
+        missing.append("M9_PARALLEL_SESSIONS 事件（并行会话 repo_copy_id/branch）")
+
+    par_failed = par_has_evidence and par.get("ok") is not True
+    if hp_failed or par_failed:
+        outcome = "GAP"
+    elif ev is not None and par_has_evidence:
+        outcome = "PASS"
+    elif has_git and ev is None:
+        outcome = "GAP"
+    else:
+        outcome = "NO_LIVE_INPUT"
+    if not has_git and outcome != "PASS":
+        missing.append("git_metadata（本仓为无 .git 快照，云端交接不可用）")
+
+    status = "READY" if outcome == "PASS" else ("BLOCKED" if outcome == "GAP" else "NO_LIVE_INPUT")
     return _row(9, "云端交接包 + 并行会话隔离", "handoff_packet / parallel_session_conflicts",
-                m9_outcome, hp,
-                ["workspace_has_git=%s" % has_git, "blockers=%s" % ",".join(hp.get("blockers", []))],
-                ["tools/heartbeat_evolution.py"],
-                "" if has_git else "git_metadata（本仓为无 .git 快照，云端交接不可用）")
+                outcome, {"status": status}, evidence,
+                ["tools/agent_handover_collector.py"],
+                "" if outcome in ("PASS", "GAP") else "；".join(missing))
 
 
 def _eval_m10(root, by_name):
@@ -686,6 +724,45 @@ def emit_push_event(root: Path | None = None, *, files: list[str], pf: dict,
     payload["event_scope"] = "push_incremental_real_run"
     return C.emit("M11_SHIP_PREFLIGHT", payload, path=C.default_events_path(root),
                   ts=_ts(), dedup_key=f"{section}:M11:{_canonical_sha(files)[:12]}")
+
+
+def emit_handoff_packet_event(root: Path | None = None, *, commit: str,
+                              parent: str, files: list[str], message: str,
+                              section: str, repo: str = "jsyzc2019/svl-agent",
+                              branch: str = "main", events_path: Path | None = None) -> dict:
+    """真实增量推送成功后派生 M9 交接包就绪度事件（不宣称已迁云端）。
+
+    字段完全来自 execute_sync 回执与 release_manifest.verify，缺 commit 拒写；
+    工作树与 manifest 不全等时如实填 committed=False/uncommitted_files，
+    使 handoff_packet 门判 BLOCKED，绝不伪造 READY。
+    """
+    from tools import agent_handover_collector as C
+    from tools import release_manifest as RM
+    root = Path(root) if root else ROOT
+    commit = str(commit or "").strip()
+    if not commit:
+        raise ValueError("M9_HANDOFF_PACKET requires a real commit sha from execute_sync")
+    ind = RM.verify(root, root / "RELEASE_MANIFEST.json")
+    clean = ind["ok"] is True
+    dirty = ([] if clean else sorted(
+        set((ind.get("changed") or []) + (ind.get("added") or []) + (ind.get("missing") or []))))
+    payload = {
+        "summary": "%s: %s (commit %s, %d files)" % (section, message, commit[:12], len(files or [])),
+        "branch": branch,
+        "committed": clean,
+        "pushed": True,
+        "uncommitted_files": dirty,
+        "same_repo": True,
+        "evidence": {
+            "commit": commit, "parent": parent, "files": len(files or []),
+            "manifest_digest": ind.get("expected_digest", ""),
+            "worktree_clean": clean, "repo": repo, "branch": branch,
+            "source": "push_incremental_execute_sync",
+        },
+    }
+    return C.emit("M9_HANDOFF_PACKET", payload,
+                  path=Path(events_path) if events_path else C.default_events_path(root),
+                  ts=_ts(), dedup_key=f"{section}:M9_HANDOFF_PACKET:{commit[:12]}")
 
 
 def emit_scheduler_event(events_path: Path, *, role: str, period_key: str,
