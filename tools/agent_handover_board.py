@@ -580,7 +580,7 @@ def _eval_m9(root, by_name):
         outcome = "GAP"
     else:
         outcome = "NO_LIVE_INPUT"
-    if not has_git and outcome != "PASS":
+    if not has_git and outcome != "PASS" and ev is None:
         missing.append("git_metadata（本仓为无 .git 快照，云端交接不可用）")
 
     status = "READY" if outcome == "PASS" else ("BLOCKED" if outcome == "GAP" else "NO_LIVE_INPUT")
