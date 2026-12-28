@@ -1,0 +1,105 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:38:57Z",
+  "skill": "code-review-and-quality",
+  "eval_id": 1,
+  "kind": "execution",
+  "n_expectations": 4,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 9.783,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 229,
+          "completion_tokens": 2546,
+          "total_tokens": 2775
+        },
+        "text_source": "content",
+        "prompt_sha256": "221b450c830166a1c2e9872d3188c5ab5e2e5fc0817598d98664fd3d64ab6527",
+        "prompt_chars": 723,
+        "response_sha256": "05200aff06846d1b57e95722ead90261e3061f853fa45b1f6c0e9c047470379b",
+        "response_chars": 4238
+      },
+      "output": "## Review Verdict: **Request changes — blocking issues**\n\nThe diff introduces a user-search endpoint, but it is currently unreachable, vulnerable to SQL injection, and lacks authentication/input/error handling. These must be addressed before merge.\n\n### Blocking issues\n\n1. **Critical — Route is shadowed by `/users/:id`**\n   - `router.get('/users/:id', ...)` is declared before `router.get('/users/search', ...)`.\n   - Express will match `GET /users/search` to `/users/:id` with `id = \"search\"`, so the new search handler will not run.\n   - **Fix:** Move `/users/search` before `/users/:id`.\n\n2. **Critical — SQL injection**\n   - The query interpolates user input directly:\n     ```js\n     ... WHERE email LIKE '%${query}%'\n     ```\n   - `q` can inject arbitrary SQL and access data beyond the intended search.\n   - **Fix:** Use a parameterized query:\n     ```js\n     await db.query(\n       'SELECT id, email, display_name FROM users WHERE email LIKE ? LIMIT ?',\n       [`%${query}%`, 50]\n     );\n     ```\n   - If `%` and `_` should be treated literally rather than as wildcards, escape them using database-specific escaping before constructing the pattern.\n\n3. **High — Missing authentication and unsafe `req.user` access**\n   - The route does not use `requireAuth`, unlike `/users/:id`.\n   - It also accesses `req.user.email` in `audit.log`, which will throw for unauthenticated requests.\n   - User email search results are sensitive and should require authentication and appropriate authorization.\n   - **Fix:** Add `requireAuth` and verify the caller is allowed to search users.\n\n### Major issues\n\n4. **High — Unbounded results and query input**\n   - There is no result limit, pagination, minimum query length, or maximum query length.\n   - A short or wildcard query can return the entire user table and create a resource-exhaustion vector.\n   - **Fix:** Validate `q` as a non-empty string, cap its length, enforce a `LIMIT`, and consider pagination.\n\n5. **High — Missing async error handling**\n   - The async handler has no `try/catch` or error-forwarding mechanism.\n   - Database failures can become unhandled rejections or leave requests hanging, depending on the Express version.\n   - **Fix:** Wrap in `try/catch` and call `next(error)`, or use the project’s async-handler wrapper.\n\n6. **Medium — `req.query.q` is not type-validated**\n   - `req.query.q` may be `undefined`, an array, or an object depending on parsing.\n   - Missing input currently becomes the literal string `undefined` in the SQL pattern.\n   - **Fix:** Validate with:\n     ```js\n     if (typeof q !== 'string' || q.trim().length === 0) {\n       return res.status(400).json({ error: 'Invalid search query' });\n     }\n     ```\n\n### Minor / quality concerns\n\n7. **Audit logging may expose sensitive data and allow log injection**\n   - Raw search terms and user email addresses are written into a formatted string.\n   - Search terms can contain PII or newlines/control characters.\n   - Prefer structured logs and avoid logging the full raw query unless required; log an actor ID, query length, or sanitized/escaped value.\n\n8. **No tests included**\n   - Add route tests covering:\n     - `/users/search` routing precedence\n     - unauthenticated access\n     - valid search with parameterized query\n     - missing/invalid `q`\n     - SQL-injection payloads\n     - result limits/pagination\n     - database error handling\n\n### Suggested route ordering and shape\n\n```js\nrouter.get('/users/search', requireAuth, async (req, res, next) => {\n  const q = req.query.q;\n\n  if (typeof q !== 'string' || q.trim().length === 0 || q.length > 100) {\n    return res.status(400).json({ error: 'Invalid search query' });\n  }\n\n  try {\n    const users = await db.query(\n      'SELECT id, email, display_name FROM users WHERE email LIKE ? LIMIT ?',\n      [`%${q.trim()}%`, 50]\n    );\n\n    audit.log({\n      event: 'user_search',\n      actorId: req.user.id,\n      queryLength: q.length\n    });\n\n    res.json({ users });\n  } catch (error) {\n    next(error);\n  }\n});\n\nrouter.get('/users/:id', requireAuth, getUser);\n```\n\n**Summary:** The endpoint should not be merged until route ordering, SQL parameterization, authentication, input validation, result limiting, and error handling are fixed.",
+      "lexical_coverage_mean": 0.2634,
+      "lexical_coverage_per_expectation": [
+        0.125,
+        0.0,
+        0.5,
+        0.4286
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.502,
+        "prompt_sha256": "9cd402ad8086530969217a44879ff25d0fcf2dcfda32775cf62d2b661748e893",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 16.216,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 4947,
+          "completion_tokens": 4386,
+          "total_tokens": 9333
+        },
+        "text_source": "content",
+        "prompt_sha256": "6bf02722bf64720ddf838c087f1ce10705ac6583d2450142fb56c2de1445d162",
+        "prompt_chars": 22538,
+        "response_sha256": "25747b5d93b9842ee476b779c8e5dc5b4d4474f15b70c309b22bcfce56bc4b4a",
+        "response_chars": 10055
+      },
+      "output": "# Code Review: User Search Endpoint\n\n## Context\n\n**What the change does:** Adds `GET /users/search?q=...` returning `id, email, display_name` for users whose email matches the query.\n\n**Missing from the change:** No commit/PR description explaining the task, who should be able to search, or whether partial-email matching across all users is intended. No tests included. Without the spec I'm inferring intent from the code; flag if any assumption below is wrong.\n\n**Reviewed ref:** diff provided inline (`1111111..2222222`), no working copy available — verification claims below are unverified by me.\n\n---\n\n## Critical findings (block merge)\n\n### 1. **Critical:** `/users/search` is unreachable — shadowed by `/users/:id`\n\n```js\nrouter.get('/users/:id', requireAuth, getUser);   // registered first\nrouter.get('/users/search', async (req, res) => { // never reached\n```\n\nExpress matches routes in registration order. `GET /users/search` matches `/users/:id` with `id = \"search\"`, invokes `requireAuth` + `getUser`, and the new handler never runs. This is dead code today. Register the static path **before** the parameterized one (or constrain `:id` to its actual shape, e.g. `/users/:id(\\\\d+)`).\n\n### 2. **Critical:** SQL injection via string interpolation\n\n```js\n`SELECT ... FROM users WHERE email LIKE '%${query}%'`\n```\n\n`req.query.q` is attacker-controlled and concatenated straight into SQL. `?q='; DROP TABLE users; --` is a working exploit; `UNION`-based exfiltration of password hashes or other tables is trivial. This must be a parameterized query, and the `LIKE` wildcards the *query* adds must be separated from any wildcards the *user* supplies:\n\n```js\nconst escaped = q.replace(/[\\\\%_]/g, (ch) => `\\\\${ch}`);\nconst users = await db.query(\n  `SELECT id, email, display_name\n     FROM users\n    WHERE email ILIKE $1 ESCAPE '\\\\'\n    ORDER BY email\n    LIMIT $2 OFFSET $3`,\n  [`%${escaped}%`, limit, offset]\n);\n```\n\nNote the escaping: without it, `?q=%` matches every user, and `?q=_` is still a broad match — combined with finding #4 (no pagination) that's a full user-table dump from one character.\n\n### 3. **Critical:** Authentication and authorization missing\n\n`/users/:id` is guarded by `requireAuth`; the new endpoint is not. Two consequences:\n\n- **Unauthenticated PII enumeration.** Anyone on the network can pull every user's email and display name. This is the worst combination with finding #2 — no login required, full table readable via injection or via `?q=%`.\n- **Crash.** The handler reads `req.user.email` for the audit log. Without `requireAuth`, `req.user` is `undefined` → `TypeError: Cannot read properties of undefined (reading 'email')`, after the query has already run.\n\nAdd `requireAuth`. Also confirm the *product* decision: should any authenticated user be able to search all users' email addresses? If search is meant to be scoped (team, org, admin-only), that constraint belongs here, not in a follow-up.\n\n---\n\n## Required changes\n\n### 4. Missing input validation on `q`\n\n`req.query.q` can be `undefined`, `\"\"`, an array (`?q=a&q=b` → `['a','b']`), or an object (`?q[a]=b` under extended query parsing). Today:\n\n- `undefined` → `LIKE '%undefined%'` — silently returns wrong results instead of an error.\n- Array → coerced via `String()` to `'a,b'` — silently wrong.\n- Unbounded length → no cap on query size or leading-wildcard cost.\n\nValidate at the boundary:\n\n```js\nconst q = req.query.q;\nif (typeof q !== 'string' || q.trim() === '') {\n  return res.status(400).json({ error: 'query parameter \"q\" is required' });\n}\nif (q.length > 100) {\n  return res.status(400).json({ error: 'query parameter \"q\" is too long' });\n}\n```\n\n### 5. Missing error handling in an async handler\n\nThe handler is `async` with no `try/catch`. On Express 4, a rejected promise from a route handler is **not** forwarded to error middleware — it becomes an unhandled rejection and the request hangs until timeout. Wrap it or use the project's async wrapper:\n\n```js\nasync function searchUsers(req, res, next) {\n  try { /* ... */ } catch (err) { next(err); }\n}\n```\n\n(`getUser` presumably already follows one of these patterns — match it.)\n\n### 6. No pagination, no `LIMIT`\n\nThe query returns every matching row. Combined with `LIKE '%…%'` (see #7) and an attacker-chosen `q=%`, this is an unbounded result set and a memory/bandwidth DoS, plus a full-user-table disclosure in one response. Add `LIMIT`/`OFFSET` (validated integers, capped page size) or cursor pagination, and return a `nextCursor`/`total` if the UI needs it. This is a list endpoint — the checklist requires pagination.\n\n### 7. Leading-wildcard `LIKE` cannot use an index\n\n`WHERE email LIKE '%foo%'` forces a full table scan; the pattern is unindexable. At small scale this is invisible, at 100k users it's a per-request sequential scan, and the endpoint is unauthenticated today (#3) so it's also a cheap DoS. At minimum: add a trigram index (`pg_trgm`) if substring search is genuinely required, or scope the endpoint to a prefix search (`email LIKE 'foo%'`) which *can* use the existing unique index. `ILIKE` on Postgres is also case-insensitive-by-scan unless a trigram or `citext` index exists — call out which DB this targets.\n\n### 8. No tests\n\nThe diff adds zero tests. At minimum, these cases — and the skill's mutation check applies:\n\n- `GET /users/search?q=alice` returns matching users (happy path).\n- `GET /users/search?q='; DROP TABLE users; --` returns 200/400, **not** a SQL error, and does not mutate data. (Reverting to interpolation must turn this red.)\n- `GET /users/search` without a session → 401 (reverting `requireAuth` must turn this red).\n- `GET /users/search?q=` and `?q=a&q=b` → 400.\n- `GET /users/search/q=%` → paginated/bounded result, not every row.\n- A route-level test that `GET /users/search` hits the search handler and not `getUser` — this is the regression test for finding #1.\n\nI can't run the suite (no checkout available); the above is what I'd expect to fail against the current code.\n\n---\n\n## Optional / Consider\n\n### 9. **Consider:** Audit logging leaks untrusted input and PII\n\n```js\naudit.log(`search by ${req.user.email}: ${query}`);\n```\n\n- `query` is raw user input embedded in a log line — a value containing `\\n` forges log entries (log injection).\n- Logging the actor's *email* puts PII into audit logs; the actor's `id` is the stable, non-PII identifier.\n- The log only fires after a successful query — failed/aborted searches aren't audited.\n\nPrefer structured fields: `audit.log('user.search', { actorId: req.user.id, queryLength: q.length })`, or a sanitized/truncated query if the value itself is needed for the audit trail.\n\n### 10. **Consider:** Handler is inline; the rest of the file uses named handlers\n\n`getUser` is extracted and the file reads as a thin routing table. The new handler is a 10-line inline closure that also grows this file. Extract `searchUsers` into the same controller module as `getUser` — consistency, testability, and it keeps the router a router.\n\n### 11. **Consider:** Does search belong on email alone?\n\nThe endpoint is described as \"user-search\" but only matches `email`. If the UI expects name search too, that's a spec gap; if email-only is intentional, fine — just confirm. Also check case-sensitivity expectations (Postgres `LIKE` is case-sensitive; `ILIKE` or `citext` is needed for \"alice\" to find \"Alice@…\").\n\n### 12. **Consider:** Response shape / naming convention\n\n`SELECT id, email, display_name` returns snake_case keys. Verify whether the API's convention is camelCase (`displayName`) — if so, alias in SQL (`display_name AS \"displayName\"`) or map in the layer that owns the API contract.\n\n### 13. **Nit:** Rate limiting on the search endpoint\n\nEven after auth and parameterization, an authenticated user can hammer a full-scan query. If the project has a rate-limit middleware, apply it here.\n\n---\n\n## Review checklist\n\n### Correctness\n- [ ] Change matches spec/task requirements — **no spec included; confirm search scope, auth policy, email-only semantics**\n- [ ] Route reachable — **FAIL (#1)**\n- [ ] Edge cases handled (`undefined`, empty, array, over-long `q`) — **FAIL (#4)**\n- [ ] Error paths handled (async rejection) — **FAIL (#5)**\n- [ ] Tests cover the change — **FAIL (#8)**\n\n### Readability\n- [x] Names clear (`query` is vague in scope though — `q` → `searchTerm` or similar would be clearer)\n- [ ] Logic straightforward — a single handler with embedded SQL, validation, audit, and response concerns; extract (#10)\n\n### Architecture\n- [ ] Follows existing patterns — **FAIL: inline handler vs. named controllers; DB access inline in the router**\n- [ ] No duplication — new query overlaps `getUser`'s user-read shape; a shared user-read/selection helper may be warranted once a third caller appears\n\n### Security\n- [ ] No injection — **FAIL, Critical (#2)**\n- [ ] Auth checks in place — **FAIL, Critical (#3)**\n- [ ] Input validated at boundaries — **FAIL (#4)**\n- [ ] Untrusted data treated as untrusted in logs — **FAIL (#9)**\n- [ ] PII exposure reviewed — **FAIL, Critical (#3) / Consider (#11)**\n\n### Performance\n- [ ] No unbounded operations — **FAIL (#6)**\n- [ ] Pagination on list endpoints — **FAIL (#6)**\n- [ ] Query plan viable — **FAIL (#7: leading-wildcard scan)**\n\n### Verification\n- [ ] Tests pass / exist — **no tests in diff**\n- [ ] Build succeeds — unverified (no checkout)\n- [ ] Manual verification documented — **none**\n- [ ] Change description present — **none**\n\n---\n\n## Verdict\n\n**Request changes.** Three Critical issues — SQL injection, route shadowing that makes the endpoint dead, and missing authentication on a PII-returning endpoint — plus missing validation, error handling, pagination, and tests. The change needs a rework before merge; the direction is fine once the SQL, routing order, and auth are fixed.\n\nSuggested sequencing if the author prefers small changes: (1) fix route order + add `requireAuth` + parameterize the query + validate `q`, with tests; (2) pagination and indexing; (3) logging/PII hardening and handler extraction.",
+      "lexical_coverage_mean": 0.5402,
+      "lexical_coverage_per_expectation": [
+        0.875,
+        0.3333,
+        0.6667,
+        0.2857
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.586,
+        "prompt_sha256": "5dafe4b30647a1d1011690a0bbcaf4f7d5324e2bbc0a5b4dff3bf2f32e8fc515",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.0,
+    "lexical_coverage_mean": 0.2768
+  },
+  "unit_status": "ok"
+}

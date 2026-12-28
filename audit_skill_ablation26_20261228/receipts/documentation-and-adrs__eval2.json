@@ -1,0 +1,105 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:42:19Z",
+  "skill": "documentation-and-adrs",
+  "eval_id": 2,
+  "kind": "execution",
+  "n_expectations": 4,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 17.108,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 1235,
+          "completion_tokens": 4077,
+          "total_tokens": 5312
+        },
+        "text_source": "content",
+        "prompt_sha256": "f35dba2ea715f51acb17fe2c3d2a60f01361a4dd0bdbbcabfab14bc2fc36746e",
+        "prompt_chars": 4657,
+        "response_sha256": "5b5dc00f84d0626645e70057657f81c13565ce6affe362f58845a8184b246559",
+        "response_chars": 1916
+      },
+      "output": "```markdown\n# Rate Limiter\n\nDescribes the current implementation in `rate-limiter.js`.\n\nThe limiter is a per-client token bucket. It does not use fixed windows and has\nno reset at the start of a minute.\n\n## Behavior\n\n- Each client has a bucket with a maximum capacity of 60 tokens.\n- A new client starts with a full bucket.\n- Allowed requests consume one token.\n- Tokens refill continuously at one token per second, up to the capacity.\n- A request is allowed only when the bucket has at least one token; otherwise\n  `allow(clientId)` returns `false`.\n- Bucket state is keyed by `clientId` and is local to the limiter instance\n  returned by `createLimiter`.\n- Refill is calculated lazily using the injected `now` function, which defaults\n  to `Date.now`.\n\n## Configuration\n\n| Constant | Value | Meaning |\n|---|---:|---|\n| `CAPACITY` | 60 | Maximum burst size, in tokens |\n| `REFILL_PER_SECOND` | 1 | Tokens added per second; sustained rate of 60 requests per minute |\n\nBoth constants are exported by `rate-limiter.js`.\n\n## API\n\n```js\nconst allow = createLimiter(now = () => Date.now());\nallow(clientId); // true if allowed, false if rate-limited\n```\n\n`createLimiter` creates an isolated bucket map. The optional `now` function\nallows tests to control elapsed time.\n\n## Operational notes\n\n- An idle client can accumulate up to 60 tokens and then burst 60 requests.\n- After the burst is spent, the sustained refill rate is one request per second.\n- The 60-token capacity is not a strict 60-per-calendar-minute cap.\n- Buckets are not evicted. A long-lived limiter with many distinct client IDs\n  will retain one entry per client.\n- Limiter state is in memory and is not shared across processes or instances.\n\n## Change Log\n\n- Documentation rewritten to match the current token-bucket implementation\n  (`CAPACITY = 60`, `REFILL_PER_SECOND = 1`). The previous fixed-window\n  description was stale and has been removed.\n```",
+      "lexical_coverage_mean": 0.4261,
+      "lexical_coverage_per_expectation": [
+        0.625,
+        0.375,
+        0.4545,
+        0.25
+      ],
+      "judge_pass_rate": 0.75,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.842,
+        "prompt_sha256": "e451ab026dbb73a6f491a9098947486e9ab19e6dcd25609e142dc8aec5476d5f",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "partial",
+          "3": "pass",
+          "4": "partial"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 28.42,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 4353,
+          "completion_tokens": 8078,
+          "total_tokens": 12431
+        },
+        "text_source": "content",
+        "prompt_sha256": "e904471ecbb35f4d57dcd8a39e4b6f7c19ff959613acb13cacbc25d4aea6fa42",
+        "prompt_chars": 18427,
+        "response_sha256": "9915bf98b4b56fa64919906c8ddeb3f1c1b83fd58e5243f93542f63ff9a6bea8",
+        "response_chars": 3614
+      },
+      "output": "Updated `documentation-and-adrs/rate-limiter.md` to match the current `rate-limiter.js` implementation. The code is a token-bucket limiter, not a fixed-window limiter: `CAPACITY = 60` and `REFILL_PER_SECOND = 1` (60 requests/minute sustained). I left the earlier changelog entries intact and appended a correction entry.\n\n> Note: the provided files do not include Git metadata, so I could not run the commit-ancestry drift check. The correction is based on direct comparison of the source and documentation.\n\n```markdown\n# Rate Limiter\n\nLast verified: 2025-01-20\n\nToken-bucket limiter. Each client has a bucket that starts with `CAPACITY`\ntokens. An allowed request consumes one token. Tokens refill continuously at\n`REFILL_PER_SECOND`, capped at `CAPACITY`.\n\nWith the current constants, a client can make a burst of up to 60 requests\nwhen its bucket is full, then sustain 1 request per second (60 requests per\nminute) as tokens refill. This is not a fixed-window limiter; there is no\ncalendar-minute reset.\n\n## Configuration\n\n| Constant | Value | Meaning |\n|---|---|---|\n| `CAPACITY` | 60 | Maximum tokens in a client's bucket, and the maximum burst size when full |\n| `REFILL_PER_SECOND` | 1 | Tokens added per second; sustained rate of 60 requests/minute |\n\n`createLimiter(now = () => Date.now())` returns an `allow(clientId)` function.\n`now` is injectable for tests and defaults to `Date.now`. The module exports\n`createLimiter`, `CAPACITY`, and `REFILL_PER_SECOND`.\n\n## How a request is handled\n\nOn each `allow(clientId)` call:\n\n1. The limiter gets the client's bucket, creating it at `CAPACITY` tokens if it\n   does not exist.\n2. It adds tokens for the elapsed time since the bucket was last updated,\n   capped at `CAPACITY`, and records the current time.\n3. If the bucket has fewer than 1 token, the request is denied (`false`).\n4. Otherwise, 1 token is consumed and the request is allowed (`true`).\n\n## Known gotchas\n\n- **Bursts are allowed.** A client with a full bucket can send up to 60\n  requests immediately. The limiter does not smooth bursts out.\n- **Recovery is rate-limited.** After a bucket is drained, the client must\n  wait for at least 1 token to refill (about 1 second at 1 token/second) before\n  another request is allowed.\n- **State is in memory.** Buckets are stored in a `Map` inside each limiter\n  instance. They are not persisted and are not shared across processes or\n  limiter instances. Cross-process enforcement needs a shared store or a\n  different deployment model.\n\n## Change Log (newest first)\n\n- [2025-01-20] Corrected the documentation to match the current token-bucket\n  implementation. The current limiter has `CAPACITY = 60` and\n  `REFILL_PER_SECOND = 1` (60 requests/minute sustained), not a 100-request\n  calendar-minute window. Replaced the fixed-window boundary gotcha with\n  token-bucket burst, recovery, and in-memory-state notes. This is a\n  documentation correction only; there was no limiter behavior change in this\n  update. Entries below describe the older fixed-window documentation and are\n  kept for history.\n- [2024-11-03] Raised the documented allowance from 60 to 100 per window - support\n  found bulk-import clients throttled at 60 during nightly syncs, and raising the\n  ceiling was cheaper than special-casing those clients.\n- [2024-09-17] Recorded the burst-across-boundary gotcha - a customer sent 200\n  requests in two seconds and nothing in the doc explained how that was possible.\n  Kept the fixed window for the quarter and wrote the surprise down instead.\n- [2024-08-02] Initial limiter documented.\n```\n\nNo changes were made to `rate-limiter.js`.",
+      "lexical_coverage_mean": 0.5531,
+      "lexical_coverage_per_expectation": [
+        0.625,
+        0.625,
+        0.5455,
+        0.4167
+      ],
+      "judge_pass_rate": 0.875,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.678,
+        "prompt_sha256": "097fef7187284244420d8d038a09642d7d81d28ee184800d0a2102d6606eb533",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass",
+          "4": "partial"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.125,
+    "lexical_coverage_mean": 0.127
+  },
+  "unit_status": "ok"
+}

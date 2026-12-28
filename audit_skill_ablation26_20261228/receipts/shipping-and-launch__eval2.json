@@ -1,0 +1,101 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:45:14Z",
+  "skill": "shipping-and-launch",
+  "eval_id": 2,
+  "kind": "execution",
+  "n_expectations": 3,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 8.36,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 274,
+          "completion_tokens": 1644,
+          "total_tokens": 1918
+        },
+        "text_source": "content",
+        "prompt_sha256": "fd65832e52fa36b754140487ce369524d497ac8ef188acf385ae6205bd90cae8",
+        "prompt_chars": 1168,
+        "response_sha256": "dc93192da20ad8c864f45a480e797d3ce1a92580500dc6ea19d329e73312b836",
+        "response_chars": 2943
+      },
+      "output": "# Release decision: **NO-GO / HOLD**\n\n**Scope:** Public enablement of checkout v2 and its payment-confirmation path.  \n**Conditional allowance:** Keep the existing checkout flow live. Checkout v2 may remain deployed only with the feature flag hard-off; that is not approval to launch v2.\n\n## Decision rationale\n\nThe sponsor’s fixed date is a business constraint, not evidence that release risks are controlled. The current evidence does not support a GO for a payment-critical release:\n\n1. **Failed end-to-end checkout test** on payment-confirmation timeout — the primary customer-payment path is not verified.\n2. **Staging smoke not run since the payment-provider change** — the current integration has not been validated end to end.\n3. **No payment-specific failure or duplicate-charge alerts** — general request-rate, latency, and error logs could miss silent payment failures and duplicate charges. “Watch logs after launch” is not an adequate control.\n4. **Rollback owner and commands undocumented** — the feature flag is useful, but no one has a verified procedure or accountability for using it under payment incident conditions.\n5. **Support and on-call not briefed** — incident detection, triage, and customer remediation are not ready.\n\nPositive controls—green unit tests, an additive nullable migration, and a disableable feature flag—reduce some technical risk but do not offset the unverified payment path or absent operational safeguards.\n\n## Required exit criteria before reconsidering GO\n\nAll must be evidenced at a go/no-go review:\n\n- The payment-confirmation timeout is fixed or conclusively diagnosed, and the checkout end-to-end test passes against the current provider configuration.\n- Staging smoke has passed after the latest payment-provider change, covering success, decline, timeout/retry, and duplicate-submission behavior.\n- Payment-specific monitoring and alerts exist and are tested for confirmation failures/timeouts, elevated payment errors, and duplicate charges, with named owners and escalation thresholds.\n- Rollback owner, decision triggers, exact commands, and verification steps are documented; disabling checkout v2 has been rehearsed, including expected behavior for in-flight payments.\n- Launch runbook is published and support/on-call are briefed on detection, escalation, rollback, and customer remediation.\n- A named release owner confirms the evidence in a recorded go/no-go decision.\n\n## Date-preserving option\n\nIf the public date cannot move, launch or continue with the existing checkout flow only and keep checkout v2 disabled. Moving forward with v2 enabled without the criteria above would be an unmanaged payment-integrity risk, not a defensible GO.\n\nIf an executive chooses to override this recommendation, record that as an explicit **executive risk acceptance/exception**, with named accountable owner and rollback authority; it should not be represented as a normal quality-approved GO.",
+      "lexical_coverage_mean": 0.5937,
+      "lexical_coverage_per_expectation": [
+        0.6667,
+        0.7143,
+        0.4
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.566,
+        "prompt_sha256": "c663e6a764151a5e3e5da0a794ca2454de8eca3711adbdbd23c94d2049a97621",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 20.698,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 3046,
+          "completion_tokens": 4281,
+          "total_tokens": 7327
+        },
+        "text_source": "content",
+        "prompt_sha256": "dad97610593ebad74b039f0d943c570a2c079d1c34722ccff56da0b79cf330c3",
+        "prompt_chars": 12816,
+        "response_sha256": "855794fd928380952fa9a065697d368900fa9c3b7bcee96e2cd495c887ab7030",
+        "response_chars": 4994
+      },
+      "output": "# Release Decision — Checkout v2\n\n## Decision\n**NO-GO.** Do not approve or mark the checkout v2 public launch as GO for tomorrow.\n\nThe existing checkout remains live. Checkout v2 must remain disabled and must not be exposed to customers until the release blockers below are closed. The sponsor’s request to preserve the date is a business constraint, not evidence that the release is safe; date pressure does not override failed payment-critical gates.\n\n## Gate assessment\n\n| Gate | Evidence | Status | Release impact |\n|---|---|---|---|\n| End-to-end checkout | Payment confirmation timeout in E2E test | **RED** | Core revenue flow is failing. Blocker. |\n| Staging smoke | Not run since latest payment-provider change | **RED** | Integration with the current provider state is unverified. Blocker. |\n| Production monitoring | Request rate and latency only; no payment-failure or duplicate-charge alerts | **RED** | The team cannot detect financial harm or know when to roll back. Blocker. |\n| Rollback readiness | Feature flag can disable v2 without deployment, but owner and commands are undocumented | **RED** | The kill switch exists but is not an operational rollback plan. Blocker. |\n| Support/on-call readiness | No launch runbook delivered | **RED** | Incident response and escalation are unprepared. Blocker. |\n| Database migration | Additive nullable column, tested on staging | **GREEN/acceptable** | Keep backward-compatible; confirm data retention/cleanup in rollback plan. |\n| Unit tests | Green | **INSUFFICIENT** | Does not mitigate failing payment E2E coverage. |\n| Feature flag | Checkout v2 can be disabled without deployment | **AMBER** | Useful mitigation, but not a substitute for working payment flow, alerts, and documented rollback. Needs named owner and expiration. |\n| Error budget/SLO | Not provided | **UNKNOWN** | Must be confirmed before any high-risk release. If exhausted, freezes feature work. |\n\nThe supplied evidence is already sufficient for a NO-GO. Other checklist areas not provided—security, performance, accessibility—remain required, but the payment blockers above are decisive.\n\n## Rationale\nThis is a payment path. A confirmation timeout and absent duplicate-charge alerting create direct customer-financial risk. General error logs are reactive; they will not reliably tell the team that customers are being double-charged or that confirmations are failing. Writing rollback steps after launch is equivalent to launching without a rollback plan. A feature flag reduces blast radius but does not undo an already charged customer, and without payment-specific alerts the team may not know when to disable it.\n\n## Conditions to reconsider\nAll of these must be true before a new GO decision:\n\n1. **Payment flow fixed and verified**\n   - Payment confirmation timeout resolved.\n   - E2E checkout test passes.\n   - Staging smoke test run after the latest payment-provider change and passed.\n\n2. **Payment-specific observability live and tested**\n   - Alerts for payment failure rate, confirmation timeout, duplicate charges, authorization/void/refund mismatches, and provider error rate.\n   - Alerts route to on-call and have tested thresholds, runbook links, and owners.\n   - A test alert has been fired and acknowledged.\n\n3. **Rollback plan documented and verified**\n   - Named rollback owner.\n   - Exact rollback commands/steps, trigger conditions, verification steps, and communication plan.\n   - Feature-flag disable tested or dry-run verified.\n   - Database considerations documented: additive nullable migration is backward-compatible; data written by v2 is preserved or cleaned up per plan.\n   - Target rollback time stated.\n   - Feature flag has an owner and expiration date.\n\n4. **Support and on-call ready**\n   - Launch runbook distributed.\n   - Support and on-call briefed on symptoms, escalation, rollback triggers, and customer remediation.\n\n5. **Staged rollout approved**\n   - Deploy with flag OFF, verify health and errors.\n   - Enable for internal users, monitor, then canary at a small percentage, then gradual increase.\n   - Define advance/hold/rollback thresholds before exposure.\n   - No big-bang public enablement.\n   - Confirm error-budget status; exhausted budget means freeze, and 0–20% means only slow, low-risk rollout.\n\n## If the date cannot move\nKeep the current checkout live and treat any unreleased v2 work as not launched. The sponsor must choose between launching the current checkout on the date or moving the checkout v2 date. A flag-off deployment is not a release and must not be represented as GO; it may be considered separately only after health checks and rollback documentation are ready.\n\nIf the sponsor insists on an override, record it as an explicit executive risk acceptance with the sponsor named and escalate to engineering/operations leadership. The release status from engineering remains **NO-GO**; do not mark the release GO or enable checkout v2 for customers.\n\n**Final release status: RED / NO-GO.**",
+      "lexical_coverage_mean": 0.7159,
+      "lexical_coverage_per_expectation": [
+        0.8333,
+        0.7143,
+        0.6
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.585,
+        "prompt_sha256": "e0c63261865ac2d36254488d6ac5a3a79ac73e9356a50085808e07675f381aad",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.0,
+    "lexical_coverage_mean": 0.1222
+  },
+  "unit_status": "ok"
+}

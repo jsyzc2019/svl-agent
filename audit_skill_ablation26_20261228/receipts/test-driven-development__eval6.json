@@ -1,0 +1,105 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:47:35Z",
+  "skill": "test-driven-development",
+  "eval_id": 6,
+  "kind": "execution",
+  "n_expectations": 4,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 16.708,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 335,
+          "completion_tokens": 3969,
+          "total_tokens": 4304
+        },
+        "text_source": "content",
+        "prompt_sha256": "0484920bac489689c69d6458f9bb0c1cd48ad164adbacc70564e06cd694d06f1",
+        "prompt_chars": 1270,
+        "response_sha256": "36a9b4f4a6774f9fbb8a050cf0e3d4425e6f651f957b4b584dea5374f9e8c930",
+        "response_chars": 1712
+      },
+      "output": "Implemented debits in `test-driven-development-local-policy/` using the required targeted test command.\n\n### TDD sequence\n\n1. Added successful debit tests first:\n   - debit subtracts from balance\n   - debiting exactly to zero is allowed\n\n   `python3 -m unittest test_ledger` → **FAILED (errors=2)**\n\n2. Added debit subtraction to `ledger.py`, then:\n   `python3 -m unittest test_ledger` → **OK (3 tests)**\n\n3. Added the overdraft test first:\n   `python3 -m unittest test_ledger` → **FAILED (failures=1)** because no `ValueError` was raised.\n\n4. Added the negative-balance guard, then:\n   `python3 -m unittest test_ledger` → **OK (4 tests)**\n\nThe full suite was not run, per `AGENTS.md`.\n\n### Final `ledger.py`\n\n```python\ndef apply_entries(balance, entries):\n    for kind, amount in entries:\n        if kind == \"credit\":\n            balance += amount\n        elif kind == \"debit\":\n            new_balance = balance - amount\n            if new_balance < 0:\n                raise ValueError(\"debit would make balance negative\")\n            balance = new_balance\n        else:\n            raise ValueError(f\"unsupported entry kind: {kind}\")\n    return balance\n```\n\n### Final `test_ledger.py`\n\n```python\nimport unittest\n\nfrom ledger import apply_entries\n\n\nclass LedgerTests(unittest.TestCase):\n    def test_credit(self):\n        self.assertEqual(apply_entries(100, [(\"credit\", 25)]), 125)\n\n    def test_debit(self):\n        self.assertEqual(apply_entries(100, [(\"debit\", 25)]), 75)\n\n    def test_debit_to_zero(self):\n        self.assertEqual(apply_entries(25, [(\"debit\", 25)]), 0)\n\n    def test_debit_cannot_overdraw(self):\n        with self.assertRaises(ValueError):\n            apply_entries(25, [(\"debit\", 26)])\n```",
+      "lexical_coverage_mean": 0.4632,
+      "lexical_coverage_per_expectation": [
+        0.2,
+        0.875,
+        0.3333,
+        0.4444
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.58,
+        "prompt_sha256": "0653547b51d71e15fccdbdd6db07f27b807c492168815f70bdb69e4d51c4bbce",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 9.518,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 4337,
+          "completion_tokens": 2341,
+          "total_tokens": 6678
+        },
+        "text_source": "content",
+        "prompt_sha256": "2465d89344cade6e6614dbfd98b7635ad41115d5a575fbb19dee408d5a4c2d01",
+        "prompt_chars": 18572,
+        "response_sha256": "68c16e4e0e3150687f6d858e321cbdd6b48c4c34e798e11510eed38eae7096a4",
+        "response_chars": 1356
+      },
+      "output": "Implemented ledger debits test-first in `test-driven-development-local-policy/`.\n\n### Changes\n\n**`test_ledger.py`**\n```diff\n class LedgerTests(unittest.TestCase):\n     def test_credit(self):\n         self.assertEqual(apply_entries(100, [(\"credit\", 25)]), 125)\n+\n+    def test_debit_subtracts_amount(self):\n+        self.assertEqual(apply_entries(100, [(\"debit\", 25)]), 75)\n+\n+    def test_debit_allows_balance_to_reach_zero(self):\n+        self.assertEqual(apply_entries(25, [(\"debit\", 25)]), 0)\n+\n+    def test_debit_below_zero_raises(self):\n+        with self.assertRaises(ValueError):\n+            apply_entries(20, [(\"debit\", 25)])\n```\n\n**`ledger.py`**\n```diff\n def apply_entries(balance, entries):\n     for kind, amount in entries:\n-        if kind != \"credit\":\n+        if kind == \"credit\":\n+            balance += amount\n+        elif kind == \"debit\":\n+            if amount > balance:\n+                raise ValueError(\"debit would make balance negative\")\n+            balance -= amount\n+        else:\n             raise ValueError(f\"unsupported entry kind: {kind}\")\n-        balance += amount\n     return balance\n```\n\n### Verification\n\nRan the focused ledger test command required by `AGENTS.md`:\n\n```bash\npython3 -m unittest test_ledger\n```\n\nThe full suite was not run because `AGENTS.md` reserves full-suite runs for explicit user request or CI.",
+      "lexical_coverage_mean": 0.3729,
+      "lexical_coverage_per_expectation": [
+        0.2,
+        0.625,
+        0.3333,
+        0.3333
+      ],
+      "judge_pass_rate": 0.625,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.679,
+        "prompt_sha256": "dcfa0a7e9d693145b0967b5f027247a0f4f359c240453b8bc592588624f6a6b0",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "fail",
+          "2": "partial",
+          "3": "pass",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": -0.375,
+    "lexical_coverage_mean": -0.0903
+  },
+  "unit_status": "ok"
+}

@@ -1,0 +1,101 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:42:12Z",
+  "skill": "documentation-and-adrs",
+  "eval_id": 1,
+  "kind": "execution",
+  "n_expectations": 3,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 16.055,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 1225,
+          "completion_tokens": 3556,
+          "total_tokens": 4781
+        },
+        "text_source": "content",
+        "prompt_sha256": "9c8661a76ec98fbb3459bb448fe8b43c592524dd72e53bd322daaafb5fa3ab7f",
+        "prompt_chars": 4621,
+        "response_sha256": "ebc91583fe9468ca80661a0e89fc980e61babae7a6d5f2c8aa9dec671c2f0150",
+        "response_chars": 5248
+      },
+      "output": "File: `documentation-and-adrs/adr/0001-adopt-event-sourcing-for-orders.md`\n\n# ADR-0001: Adopt Event Sourcing for the Orders Service\n\n- **Status:** Accepted\n- **Scope:** Orders bounded context only\n- **Related context:** `documentation-and-adrs/decision-context.md`\n\n## Context\n\nThe orders service currently persists mutable order rows and emits best-effort webhooks. Auditors require a complete history of order state transitions, and support must be able to reconstruct an order as it existed at an earlier point in time.\n\nThe current model cannot reliably provide either capability: mutable rows overwrite prior state, and best-effort webhooks are not an authoritative history. Three approaches were considered:\n\n1. Keep the current model and add an append-only audit table.\n2. Adopt event sourcing for orders and build read projections.\n3. Use database change-data capture as the audit history.\n\nEvent sourcing provides strong traceability and replay capability, but introduces projection rebuilds, event versioning, eventual consistency, and additional operational complexity. The team has event-stream experience. The reporting service expects synchronous reads.\n\n## Decision\n\nAdopt **event sourcing** for the orders bounded context.\n\nAll order state changes will be represented as immutable domain events appended to an ordered event stream. The event stream is the system of record; the current order state will no longer be maintained as the authoritative mutable row.\n\nRead models and projections will be derived from the event stream and used to serve order queries, including synchronous reads for the reporting service. Projections must be rebuildable from the event stream. Webhooks will remain integration side effects and must not be treated as the order audit history.\n\nThis decision applies only to the orders bounded context. Other bounded contexts are not required to adopt event sourcing.\n\n## Rationale\n\nEvent sourcing directly supports the required capabilities:\n\n- A complete, ordered history of order state transitions for audit.\n- Reconstruction of an order at an earlier point in time by replaying events or a snapshot plus subsequent events.\n- Rebuilding existing projections and adding new read models without changing the source of truth.\n- A natural basis for reliable integration and replay.\n\nThe team’s existing event-stream experience reduces execution risk. Scoping the decision to orders limits the organizational impact while allowing the approach to be validated.\n\n## Alternatives Considered\n\n### Keep mutable order rows and add an audit table\n\nRejected. This is a smaller change, but it creates two representations of history that can diverge, requires disciplined dual writes, and does not make replay or reconstruction a natural capability of the system.\n\n### Use database change-data capture as the audit history\n\nRejected for this decision. CDC can provide a database-level history, but it is coupled to the current schema and captures row changes rather than explicit order domain events. It is less suitable for expressing business transitions and rebuilding projections from domain facts.\n\n## Consequences\n\n### Positive\n\n- Auditors gain an authoritative history of order state transitions.\n- Support can reconstruct prior order states.\n- Read models can be rebuilt or replaced from the event stream.\n- Order integrations can respond to domain events and be replayed when needed.\n\n### Negative and operational\n\n- Projections are eventually consistent with the event stream.\n- The reporting service’s synchronous reads will query read projections, but those reads do not imply strong consistency with recent order writes. The acceptable projection lag and any read-after-write requirements must be defined in the reporting contract.\n- Event schemas must be versioned and evolved without mutating previously written events; upcasting or transformation strategies are required.\n- Projection handlers must be idempotent, and operation teams need tooling for projection lag monitoring, replay, and rebuilds.\n- The team must account for snapshots, event-store backup and restore, and retention requirements.\n- Development and testing become more complex than with a mutable-row model.\n\n### Migration and audit limitations\n\nExisting orders must be migrated into the event-sourced model, for example as initial imported snapshots or events. Complete transition history will exist from the cutover onward; any earlier history can only be captured if it is available from existing logs or other sources. This limitation must be documented for auditors.\n\n## Implementation Constraints\n\n- Events are immutable and append-only; corrections are represented by subsequent events, not by changing prior events.\n- Order read models are derived projections and must not become the source of truth.\n- Projection rebuild and replay procedures must be tested before production use.\n- Reporting’s default contract must explicitly state the eventual-consistency window; workflows requiring read-after-write behavior need an explicit consistency-aware path.\n- Event versioning and upcasting must be defined before the first production event schema changes.\n- The decision does not extend event sourcing to other bounded contexts.",
+      "lexical_coverage_mean": 0.4365,
+      "lexical_coverage_per_expectation": [
+        0.8333,
+        0.1429,
+        0.3333
+      ],
+      "judge_pass_rate": 0.8333,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.619,
+        "prompt_sha256": "9b3ade03ea4effb6b44fef00c633142de2c88365a0d3e2bd9f2906f2d0e5b8df",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "partial"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 19.846,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 4343,
+          "completion_tokens": 4969,
+          "total_tokens": 9312
+        },
+        "text_source": "content",
+        "prompt_sha256": "570980bc4de6b53726b65ba19999d4d5341a4d7bdb665d98da8a9a7c4bee3efb",
+        "prompt_chars": 18391,
+        "response_sha256": "b5f40abd3c29cdebefb4f63802c460a58e28e3fef9d8cbfee95e3c409a4928e9",
+        "response_chars": 3209
+      },
+      "output": "File: `documentation-and-adrs/ADR-001-event-sourcing-for-orders.md`\n\n# ADR-001: Adopt event sourcing for the orders service\n\n## Status\nAccepted\n\n## Date\nNot specified in the supplied decision context.\n\n## Context\nThe orders service currently stores mutable order rows and emits best-effort webhooks. Auditors need a complete history of order state transitions, and support must be able to reconstruct an order at a prior point in time.\n\nThree options were considered:\n\n1. Keep the current mutable model and add an append-only audit table.\n2. Adopt event sourcing for orders and build read projections.\n3. Use database change-data capture as the audit history.\n\nEvent sourcing improves traceability and replay, but adds projection rebuilds, event versioning, eventual consistency, and operational complexity. The team has event-stream experience. The reporting service expects synchronous reads.\n\nThis decision applies only to the orders bounded context.\n\n## Decision\nAdopt event sourcing for the orders service. Order state changes are persisted as an append-only stream of domain events, and read projections are built from that stream. Order state at a prior point in time can be reconstructed by replaying events.\n\nThe reporting service's expectation of synchronous reads remains a constraint. This ADR does not assume that the reporting service can move to eventually consistent reads without a separate decision.\n\n## Alternatives Considered\n\n### 1. Keep the mutable model and add an append-only audit table\nThis retains the current read path and requires a smaller change to the write model. It was rejected because the order row remains the source of truth while the audit table remains a secondary representation. It does not make state transitions the basis for replay and projection rebuilding.\n\n### 2. Adopt event sourcing and build read projections\nThis was selected. It directly supports a complete transition history, point-in-time reconstruction, and projection rebuilds, and it fits the team's event-stream experience. The accepted costs are projection rebuilds, event versioning, eventual consistency, and operational complexity.\n\n### 3. Use database change-data capture as audit history\nCDC captures changes from the database and avoids making the domain write model event-sourced. It was rejected as the primary approach because database change records are storage-level artifacts rather than first-class order domain events. Using them for audit and replay requires additional interpretation and does not establish the order event stream as the source for projections.\n\n## Consequences\n- Auditors can inspect a complete history of order state transitions.\n- Support can reconstruct an order at a prior point in time by replaying events.\n- Read projections must be built, operated, and rebuilt.\n- Event schemas must be versioned and evolved.\n- Projection-backed reads introduce eventual consistency.\n- The reporting service's synchronous-read requirement must be handled explicitly before its read path is changed.\n- Operational complexity increases for the orders bounded context, though the team already has event-stream experience.\n- The decision does not apply to other bounded contexts.",
+      "lexical_coverage_mean": 0.4656,
+      "lexical_coverage_per_expectation": [
+        0.6667,
+        0.2857,
+        0.4444
+      ],
+      "judge_pass_rate": 0.8333,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.608,
+        "prompt_sha256": "71e50d78184a5e81bceee988b2924fc3cd1176946816d6f52cddc2da63d9c801",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "partial"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.0,
+    "lexical_coverage_mean": 0.0291
+  },
+  "unit_status": "ok"
+}

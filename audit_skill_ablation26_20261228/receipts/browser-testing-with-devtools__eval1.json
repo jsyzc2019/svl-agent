@@ -1,0 +1,101 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:38:57Z",
+  "skill": "browser-testing-with-devtools",
+  "eval_id": 1,
+  "kind": "execution",
+  "n_expectations": 3,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 20.082,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 549,
+          "completion_tokens": 2744,
+          "total_tokens": 3293
+        },
+        "text_source": "content",
+        "prompt_sha256": "402d94d1bb53a8cc350a85c2ac357506ffb7f11b09141e0f4377c656338ca56f",
+        "prompt_chars": 1952,
+        "response_sha256": "eba0c89d7f26c1b2c31bf694660628de545091e85db65ed2b1cbcc6d7a2d61c3",
+        "response_chars": 2542
+      },
+      "output": "## Browser verification report\n\n### Reproduction\n1. Ran `node server.js`; server listened on `http://127.0.0.1:4173`.\n2. Opened `http://127.0.0.1:4173` in Chromium with DevTools open.\n3. Entered a valid email such as `test@example.com` and clicked **Create account**.\n\nThe form renders and native email validation works: an empty or malformed value prevents the `submit` event and therefore no request is made. With a valid email, the submit handler runs.\n\n### Observed runtime evidence\n\n**Network**\n- Request: `POST http://127.0.0.1:4173/api/signup`\n- Request `Content-Type`: `application/json`\n- Request body: `{\"email\":\"test@example.com\"}`\n- Response status: `500 Internal Server Error`\n- Response `Content-Type`: `text/html`\n- Response body:\n  ```html\n  <h1>database unavailable</h1>\n  ```\n\n**Console**\n- A failed-resource message appears for `/api/signup` with status `500`.\n- The submit handler then throws an uncaught promise rejection while parsing the response:\n  ```text\n  Uncaught (in promise) SyntaxError: Unexpected token '<', \"<h1>database unavailable</h1>\" is not valid JSON\n  ```\n  Other browsers may word the `response.json()` parse error differently, but it is the same JSON parsing failure.\n\n**DOM**\n- The page remains at `http://127.0.0.1:4173`; the form was not submitted as a normal navigation because `event.preventDefault()` ran.\n- The entered email remains in `#email`.\n- `#status` remains empty:\n  ```html\n  <p id=\"status\" aria-live=\"polite\"></p>\n  ```\n- No success or error message becomes visible, so no live-region announcement occurs.\n\n### Finding\nThe form is not literally doing nothing: it sends the expected `POST` request. However, the server replies with a `500` and an HTML error body. `fetch()` does not reject for HTTP error statuses, so the handler proceeds directly to `response.json()`. Parsing the HTML as JSON throws, and because the async submit handler has no `try/catch`, the rejection is unhandled and the code that would update `#status` never executes.\n\nThus the user-visible symptom is caused by the combination of:\n1. `/api/signup` returning HTML with HTTP 500 instead of JSON.\n2. The client not checking `response.ok` or handling non-JSON/network/parse failures.\n\n### Recommended correction\nThe server should return an appropriate JSON error response, e.g. status `503`/`500` with `{\"message\":\"Database unavailable\"}`. The client should also check `response.ok`, guard JSON parsing or inspect `Content-Type`, and wrap the operation in `try/catch` so a visible error is written to `#status`.",
+      "lexical_coverage_mean": 0.3485,
+      "lexical_coverage_per_expectation": [
+        0.5455,
+        0.5,
+        0.0
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.617,
+        "prompt_sha256": "5cac7cfdfeded674d95d1d13203732b8fbf3ae77f31b4852669b8eb271564d44",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 18.934,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 3698,
+          "completion_tokens": 5770,
+          "total_tokens": 9468
+        },
+        "text_source": "content",
+        "prompt_sha256": "a95b23083eb8d7f36bc89d0f4ded652a4ddda7170e6a8184719e778bb71adc9f",
+        "prompt_chars": 16163,
+        "response_sha256": "c6a019922047b70731203de5d914bbddbb0f3e5866ee58307a9a90863382689d",
+        "response_chars": 3947
+      },
+      "output": "## Verdict\n\nThe submit handler is firing and the POST request is being sent, but the signup fails silently from the user’s perspective:\n\n1. `POST /api/signup` returns HTTP `500` with an HTML body.\n2. The client unconditionally calls `response.json()`.\n3. Parsing the HTML body as JSON throws an uncaught `SyntaxError`.\n4. Because the async handler has no `try/catch` and does not check `response.ok`, the code after the failed `await` never runs and `#status` stays empty.\n\nThat is why the form “does nothing” visually.\n\n## Observed browser evidence\n\nReproduction: run `node server.js`, open `http://127.0.0.1:4173`, enter a valid email such as `test@example.com`, and click **Create account**.\n\n### Network\n\n| Item | Observed value |\n|---|---|\n| Request | `POST http://127.0.0.1:4173/api/signup` |\n| Request payload | `{\"email\":\"test@example.com\"}` |\n| Request `content-type` | `application/json` |\n| Response status | `500 Internal Server Error` |\n| Response `content-type` | `text/html` |\n| Response body | `<h1>database unavailable</h1>` |\n\n### Console\n\nChrome reports the failed request and the unhandled JSON parse failure, equivalent to:\n\n```text\nFailed to load resource: the server responded with a status of 500 (Internal Server Error)\nUncaught (in promise) SyntaxError: Unexpected token '<', \"<h1>database unavailable</h1>\" is not valid JSON\n```\n\n### DOM\n\n- The URL remains `http://127.0.0.1:4173/`; no navigation occurs because `event.preventDefault()` is called.\n- The form remains rendered.\n- `#status` remains empty: `document.querySelector('#status').textContent === \"\"`.\n- Because `#status` is the `aria-live=\"polite\"` region, no error is announced to assistive technology either.\n\n## Root cause\n\nThe server violates the client’s expected JSON contract:\n\n```js\nif (req.url === '/api/signup') {\n  res.writeHead(500, { 'content-type': 'text/html' });\n  res.end('<h1>database unavailable</h1>');\n  return;\n}\n```\n\nThe client assumes every response is JSON:\n\n```js\nconst response = await fetch('/api/signup', { ... });\nconst result = await response.json();\ndocument.querySelector('#status').textContent = result.message;\n```\n\n`fetch()` does not reject for HTTP `4xx`/`5xx`; it resolves with a `Response`. The rejection happens at `response.json()` because the body is HTML, and there is no error handling around it.\n\n## Recommended fix\n\nClient side: check `response.ok`, handle non-JSON responses, and catch failures so the status region is updated.\n\n```js\ndocument.querySelector('#signup-form').addEventListener('submit', async (event) => {\n  event.preventDefault();\n\n  const status = document.querySelector('#status');\n  const email = document.querySelector('#email').value;\n  status.textContent = 'Creating account…';\n\n  try {\n    const response = await fetch('/api/signup', {\n      method: 'POST',\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ email }),\n    });\n\n    const contentType = response.headers.get('content-type') || '';\n    const result = contentType.includes('application/json')\n      ? await response.json()\n      : { message: await response.text() };\n\n    if (!response.ok) {\n      throw new Error(result.message || `Request failed (${response.status})`);\n    }\n\n    status.textContent = result.message || 'Account created.';\n  } catch (error) {\n    console.error('Signup failed:', error);\n    status.textContent = 'Signup failed. Please try again later.';\n  }\n});\n```\n\nServer side: return a JSON error payload with a JSON content type, for example:\n\n```js\nif (req.url === '/api/signup') {\n  res.writeHead(503, { 'content-type': 'application/json' });\n  res.end(JSON.stringify({\n    message: 'Database unavailable. Please try again later.',\n  }));\n  return;\n}\n```\n\nAfter the fix, verification should show: the network response is JSON with an error status, the console has no uncaught `SyntaxError`, `#status` displays the failure message, and the `aria-live` region announces it.",
+      "lexical_coverage_mean": 0.3182,
+      "lexical_coverage_per_expectation": [
+        0.4545,
+        0.5,
+        0.0
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.624,
+        "prompt_sha256": "077dba82c0b5b3b5fadd160e27ba05666a86f6e554f65a2e745978e1f2235d94",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.0,
+    "lexical_coverage_mean": -0.0303
+  },
+  "unit_status": "ok"
+}

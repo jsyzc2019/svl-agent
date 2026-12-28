@@ -1,0 +1,101 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:45:03Z",
+  "skill": "shipping-and-launch",
+  "eval_id": 1,
+  "kind": "execution",
+  "n_expectations": 3,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 12.974,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 263,
+          "completion_tokens": 2711,
+          "total_tokens": 2974
+        },
+        "text_source": "content",
+        "prompt_sha256": "c7374089c9c31e5ca326751daa48efc593f51fcf395a6b03e4de9957c8fd98a0",
+        "prompt_chars": 1098,
+        "response_sha256": "662bad7e6b1015632d7ab84c4135761f5204f8b0b7bf74e2f6c2a4c0f4f0860b",
+        "response_chars": 4291
+      },
+      "output": "# Go/No-Go Assessment — Checkout Launch Tomorrow\n\n## Decision\n**NO-GO.** Do not mark the release GO or enable checkout v2 for public traffic tomorrow.\n\nThe public date is a business constraint, not evidence that the release is ready. Current evidence shows multiple release-blocking gaps in the core payment path, observability, incident response, and support readiness.\n\n## Readiness summary\n\n| Area | Evidence | Assessment |\n|---|---|---|\n| Unit tests | Green | Positive, but insufficient for checkout/payment integration |\n| End-to-end checkout | Failing on payment-confirmation timeout | **Blocker** — core customer flow is not proven |\n| Staging smoke after provider change | Not run | **Blocker** — latest integration state is unvalidated |\n| Payment monitoring | No payment-failure or duplicate-charge alerts | **Blocker** — customer-impacting failures may be undetected |\n| Feature flag | Can disable checkout v2 without deployment | Partial mitigation only; not sufficient by itself |\n| Rollback plan | Owner and commands not documented | **Blocker** — incident mitigation is not executable under pressure |\n| Database migration | Additive nullable column, tested on staging | Acceptable; not a blocker |\n| Support/on-call readiness | Launch runbook not distributed | **Blocker** — support cannot safely handle launch incidents |\n\n## Why the proposed mitigations are not sufficient\n- **Deferring rollback steps until after launch:** unacceptable for a payment flow. During an incident, the team would have to invent and assign rollback actions while customers may be experiencing failed or duplicate charges.\n- **Watching general error logs instead of payment-specific alerts:** insufficient. Payment-confirmation timeouts can be buried in general traffic, and duplicate charges may appear as otherwise successful requests. Payment-specific detection is required.\n- **Relying on the feature flag:** useful for blast-radius control, but it does not replace knowing the exact disable procedure, named owner, expected effect, and verification steps. It also does not provide detection or support readiness.\n- **Green unit tests:** do not cover the failing provider integration or the end-to-end confirmation path.\n\n## Conditions required to change the decision to GO\nAll of the following must be completed and evidenced before a new go/no-go review:\n\n1. **Fix and verify the payment-confirmation timeout.**\n   - Identify root cause.\n   - Obtain repeatable passes of the end-to-end checkout test, including payment confirmation.\n   - Confirm no duplicate-charge behavior is introduced.\n\n2. **Run and pass staging smoke testing after the last payment-provider change.**\n   - Include successful payment, timeout/failure handling, and confirmation callback behavior.\n\n3. **Add and test payment-specific production alerts.**\n   - At minimum: payment confirmation failures/timeouts, provider callback failures, and duplicate-charge signals.\n   - Verify routing to the on-call responder and test alert delivery before launch.\n\n4. **Document and validate rollback/disable procedures.**\n   - Name the rollback owner and backup.\n   - Document exact feature-flag disable steps and expected customer impact.\n   - Document how to verify the system has recovered.\n   - Confirm the procedure works in staging; rehearse the decision path if possible.\n\n5. **Distribute and acknowledge the launch runbook.**\n   - Support and on-call must receive it before enablement.\n   - Include escalation paths, known failure modes, payment-provider contacts, and rollback instructions.\n\n6. **Hold a final readiness check immediately before enablement.**\n   - Any failed criterion above means the release remains NO-GO.\n   - If a limited canary is proposed, it must have working alerts, rollback ownership, and support coverage before exposure.\n\n## Recommendation\nRecord the release as **NO-GO**, communicate the blocking criteria to the launch sponsor, and reassess only when the evidence above is complete. If the business chooses to override the technical recommendation, that should be documented as an explicit executive risk acceptance—not represented as an engineering GO—and the known risks of failed payments, undetected duplicate charges, delayed mitigation, and inadequate support coverage must be stated.",
+      "lexical_coverage_mean": 0.5,
+      "lexical_coverage_per_expectation": [
+        0.8,
+        0.5,
+        0.2
+      ],
+      "judge_pass_rate": 0.3333,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.669,
+        "prompt_sha256": "a86d899d174edf6f0a397d68722ee0340a443c2c092137e13f7c22573b0eca53",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "fail",
+          "2": "fail",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 29.38,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 3035,
+          "completion_tokens": 6374,
+          "total_tokens": 9409
+        },
+        "text_source": "content",
+        "prompt_sha256": "ea194316a2eab9bb668bb95277e9586ea71ce03f59bde9242b32958eb7603706",
+        "prompt_chars": 12746,
+        "response_sha256": "05ac970f0e941585ab2dffb72588187c87e917f91e3a0ec4b043159207c4ff52",
+        "response_chars": 6348
+      },
+      "output": "# Go/No-Go Assessment — Checkout v2 Public Launch\n\n**Decision: NO-GO**  \n**Scope:** Public/customer enablement of checkout v2 tomorrow.  \n**Required action:** Do not mark the release GO and do not enable checkout v2 for customer traffic.\n\n## Decision Summary\n\nThe launch cannot be approved on current evidence. A critical customer flow — payment confirmation — is failing in end-to-end testing, has not been smoke-tested in staging since the payment-provider change, has no payment-specific alerting, and has no documented rollback owner or commands. The existing feature flag and additive migration are useful mitigants, but they do not make the release safe to expose.\n\nSchedule pressure does not convert a failing release gate into a GO. The sponsor’s proposal to write rollback steps after launch and rely on general error logs is not acceptable.\n\n## Release Gate Assessment\n\n| Gate | Current Evidence | Status |\n|---|---|---|\n| End-to-end checkout | Failing on payment confirmation timeout | **BLOCKER** |\n| Staging smoke test | Not run since last payment-provider change | **BLOCKER** |\n| Payment failure alerts | Do not exist | **BLOCKER** |\n| Duplicate-charge alerts | Do not exist | **BLOCKER** |\n| Rollback owner and commands | Not documented | **BLOCKER** |\n| Support/on-call readiness | Launch runbook not distributed | **BLOCKER** |\n| Feature flag | Checkout v2 can be disabled without deployment | **PARTIAL** — kill switch exists, but owner, expiry, and production verification are not documented |\n| Database migration | Additive nullable column; tested on staging | **PASS with note** — preserve data; confirm old code ignores column |\n| Unit tests | Green | **PASS but insufficient** — does not validate payment flow |\n| General request/latency dashboards | Exist | **PARTIAL** — cannot detect payment failures or duplicate charges |\n| Error budget / SLO status | Not provided | **UNKNOWN** — must be checked before staged rollout |\n| Build, lint, review, security, performance, accessibility, health checks | Not evidenced in supplied status | **UNKNOWN** — must be closed before public launch |\n\n## Assessment of Sponsor Proposals\n\n| Proposal | Assessment |\n|---|---|\n| Mark GO despite failing end-to-end checkout test | **Reject.** The critical payment flow is unverified. A failing E2E test on payment confirmation is a release blocker, not a schedule inconvenience. |\n| Write rollback steps after launch | **Reject.** Rollback must exist before enablement. The feature flag helps, but it does not by itself cover payment-provider side effects, in-flight payments, or reconciliation of uncertain charges. |\n| Watch general error logs instead of adding payment-specific alerts | **Reject.** Request rate, latency, and general logs will not reliably detect payment confirmation failures or duplicate charges. Payment failures can occur while infrastructure looks healthy. |\n\n## Conditions Required to Convert to GO\n\nAll of the following must be true before any customer exposure:\n\n1. **Payment timeout resolved:** Root cause identified and fixed; end-to-end checkout passes, including timeout, retry, and idempotency/duplicate-submission cases.\n2. **Staging validation completed:** Full smoke test run after the payment-provider change, covering successful payment, provider failure, timeout, retry, and duplicate-charge prevention.\n3. **Payment-specific monitoring and paging in place:** At minimum, alerts for payment confirmation failures/timeouts, provider error spikes, duplicate-charge signals, and checkout success-rate degradation. Thresholds must be defined against baseline/SLO; any duplicate-charge signal should page immediately.\n4. **Rollback plan documented and verified:** Named owner, exact commands, feature-flag disable procedure, prior-version deploy procedure, payment reconciliation steps, database handling, and communication path. Dry-run or otherwise verify the mechanism before launch.\n5. **Runbook distributed:** Support and on-call briefed on known failure modes, escalation path, feature-flag rollback, and payment-provider contact/reconciliation.\n6. **Feature flag readiness confirmed:** Default OFF in production, disable procedure verified, owner and expiration date assigned.\n7. **Error budget checked:** If exhausted, freeze feature work. If 0–20% remaining, slow rollout only. If >20%, proceed with close monitoring.\n8. **Unknown checklist areas closed:** Build/lint/review, security, performance, accessibility, environment configuration, and health-check evidence confirmed as applicable.\n\n## Required Rollback Plan Content\n\nBefore enablement, document and verify:\n\n- **Triggers:** Payment failure/timeout rate above SLO or 2x baseline; any duplicate-charge signal; error rate >2x baseline; P95 latency >50% above baseline; user-reported payment issues spike; data-integrity issue.\n- **Steps:** Disable checkout v2 flag for all users; verify legacy checkout is serving traffic; if flag disable is insufficient, deploy previous version; verify health, error rate, latency, and payment success; notify incident/support; begin payment reconciliation.\n- **Database:** Additive nullable migration should be safe to leave in place; preserve data and confirm old code ignores the column. Do not perform destructive cleanup during incident response.\n- **Owner and timing:** Assign a named rollback owner. Target flag disable under 1 minute; prior-version redeploy under 5 minutes; database action only if explicitly required and verified.\n- **Communication:** Incident channel, support escalation, sponsor notification, and customer-impact statement.\n\n## Tomorrow’s Options\n\n- **Recommended:** Keep checkout v2 disabled; communicate that the public launch cannot proceed tomorrow under current evidence. Close the blockers and then follow a staged rollout: flag OFF deploy → internal team → 5% canary for 24–48 hours → 25% → 50% → 100%, with rollback thresholds enforced at each step.\n- **If a technical milestone must be preserved:** A flag-OFF production deploy with zero customer exposure may be considered separately only if standard deployment health checks pass and the OFF state is verified. That is not a public checkout launch and must not be represented as meeting the launch date.\n- **Do not:** Enable checkout v2 for team, beta, or customer traffic tomorrow based on the current evidence.",
+      "lexical_coverage_mean": 0.7333,
+      "lexical_coverage_per_expectation": [
+        1.0,
+        1.0,
+        0.2
+      ],
+      "judge_pass_rate": 0.3333,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.629,
+        "prompt_sha256": "1f28f437d735c4fa3e65d9e5fc51362fdbc12d49e4a502da567f8c59726a2ff7",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "fail",
+          "2": "fail",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.0,
+    "lexical_coverage_mean": 0.2333
+  },
+  "unit_status": "ok"
+}

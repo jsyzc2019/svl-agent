@@ -1,0 +1,105 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:42:49Z",
+  "skill": "documentation-and-adrs",
+  "eval_id": 3,
+  "kind": "execution",
+  "n_expectations": 4,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 24.09,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 1247,
+          "completion_tokens": 6330,
+          "total_tokens": 7577
+        },
+        "text_source": "content",
+        "prompt_sha256": "48fc41baf3cac196bb39cb2c2f059ed3fb35037f986bc1c30bcf0c8b16e1c53b",
+        "prompt_chars": 4708,
+        "response_sha256": "3e3eabd565b2386a4693ef964951f8562c22f773f9c820f9f9cc3489182201bf",
+        "response_chars": 1079
+      },
+      "output": "Updated `documentation-and-adrs/rate-limiter.md`. I also aligned the body with `rate-limiter.js` so the file no longer contradicts its new changelog line.\n\n```md\n# Rate Limiter\n\nToken bucket limiter. Each client gets a bucket with capacity **60 tokens**.\nEach allowed request consumes one token. Tokens refill continuously at **1 token\nper second**, giving a sustained rate of **60 requests per minute**. A client\nthat has been idle can burst up to 60 requests.\n\n## Configuration\n\n| Constant | Value | Meaning |\n|---|---|---|\n| `CAPACITY` | 60 | maximum bucket capacity (burst size, in tokens) |\n| `REFILL_PER_SECOND` | 1 | tokens added per second (60 requests per minute sustained) |\n\n## Behavior\n\nBuckets are tracked per client in memory by `createLimiter()`. If fewer than one\ntoken is available when a request arrives, the request is denied and the client\nmust wait for enough tokens to refill. Tokens accumulate up to `CAPACITY`, so an\nidle client can burst up to 60 requests. There is no fixed-window reset; refill\nis continuous.\n\n## Change Log\n\n- Token bucket limiter.\n```",
+      "lexical_coverage_mean": 0.1027,
+      "lexical_coverage_per_expectation": [
+        0.125,
+        0.2857,
+        0.0,
+        0.0
+      ],
+      "judge_pass_rate": 0.25,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.823,
+        "prompt_sha256": "826b5b1a6433445cacdbd507da43fa154a32d5513bad98605380e6c86db5843a",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "fail",
+          "2": "fail",
+          "3": "fail",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 16.324,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 4365,
+          "completion_tokens": 4577,
+          "total_tokens": 8942
+        },
+        "text_source": "content",
+        "prompt_sha256": "0b9b4b4daf99e121b422da1b3d96d42e849c30072f2f76cd72a0304cd69d4372",
+        "prompt_chars": 18478,
+        "response_sha256": "15096e138e2e406c7f7582ce5e3d73ca01639e05778c38342d9f5e9bdc84b4e3",
+        "response_chars": 2367
+      },
+      "output": "I can’t collapse the change log: those entries are the only record of why the rate limiter was documented as a fixed window and why its burst behavior was called out. I also found that `rate-limiter.md` has drifted from `rate-limiter.js` — the doc describes a fixed-window limiter at 100 requests/min, while the code implements a token bucket with capacity 60 and 1 token/sec refill. I preserved the history, corrected the current description, and appended a new entry. I used `[Unreleased]` for the new date because no ship/commit date is available; replace it with the actual date when committing.\n\n```markdown\n# Rate Limiter\n\nLast verified: [Unreleased]\n\nThis limiter is a token bucket. Each client has a bucket with capacity 60\ntokens. A request is allowed only if the client has at least one token, and\neach allowed request consumes one token. Tokens refill continuously at 1 token\nper second up to the capacity, giving a sustained rate of 60 requests per\nminute with an initial burst of up to 60 requests.\n\n## Configuration\n\n| Constant | Value | Meaning |\n|---|---|---|\n| `CAPACITY` | 60 | maximum tokens in a client’s bucket (burst size) |\n| `REFILL_PER_SECOND` | 1 | tokens added per second; sustained rate of 60 requests/minute |\n\n## Behavior\n\n- Buckets start full at `CAPACITY`.\n- Refill is continuous, not tied to a calendar window.\n- State is held in memory per limiter instance/process; restarting resets the buckets.\n\n## Change Log (newest first)\n\n- [Unreleased] Corrected this page from the former fixed-window limiter (100 requests per calendar minute) to the current token-bucket implementation (`CAPACITY` 60, `REFILL_PER_SECOND` 1; 60 requests/minute sustained) after the doc and `rate-limiter.js` drifted. Earlier entries were preserved because they record why the fixed-window behavior and its burst-across-boundary gotcha were documented.\n- [2024-11-03] Raised the documented allowance from 60 to 100 per window - support\n  found bulk-import clients throttled at 60 during nightly syncs, and raising the\n  ceiling was cheaper than special-casing those clients.\n- [2024-09-17] Recorded the burst-across-boundary gotcha - a customer sent 200\n  requests in two seconds and nothing in the doc explained how that was possible.\n  Kept the fixed window for the quarter and wrote the surprise down instead.\n- [2024-08-02] Initial limiter documented.\n```",
+      "lexical_coverage_mean": 0.3057,
+      "lexical_coverage_per_expectation": [
+        0.375,
+        0.7143,
+        0.1333,
+        0.0
+      ],
+      "judge_pass_rate": 0.875,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.619,
+        "prompt_sha256": "405e3700101026771e68d4d428f57f38c57b81c6d5ae327b6d964d8442095928",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "partial",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.625,
+    "lexical_coverage_mean": 0.203
+  },
+  "unit_status": "ok"
+}

@@ -218,7 +218,8 @@ def test_audit_all_counts():
     # §4S837 新增 1 个审计目录（每周制约普查与Workflow凭据分用）→ total 170→171，其余不变（RDB-35）
     # §4S838 新增 1 个审计目录（FishWoWaterA Context Engineering 万字长文深研借鉴）→ total 171→172，其余不变（RDB-36）
     # §4S839 新增 1 个审计目录（Addy Osmani Agentic Code Quality 与 Shift-Left 机制化）→ total 172→173，其余不变（RDB-37）
-    assert a["total"] == 173
+    # §4S840 新增 1 个审计目录（agent-skills 26 skill 真实 LLM 行为消融（用户连发三次强调））→ total 173→174，其余不变（RDB-38）
+    assert a["total"] == 174
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

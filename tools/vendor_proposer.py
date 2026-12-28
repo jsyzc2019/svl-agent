@@ -73,6 +73,23 @@ def channel_status(channel: str = "deepseek", *, timeout: float = 30.0) -> dict:
                 "latency_sec": round(time.time() - t0, 3)}
 
 
+def _extract_message_text(choice: dict) -> tuple | str:
+    """从 choice 提取可读文本：content 优先，缺失时回退推理字段。
+
+    DeepSeek 真实响应的推理字段名为 reasoning_content（§4S840 实测），部分厂商用
+    reasoning；两者都兼容。返回 (text, source)；source in {"content","reasoning","none"}。
+    """
+    msg = choice.get("message") or {}
+    content = msg.get("content")
+    if isinstance(content, str) and content.strip():
+        return content, "content"
+    for field in ("reasoning_content", "reasoning"):
+        val = msg.get(field)
+        if isinstance(val, str) and val.strip():
+            return val, "reasoning"
+    return None, "none"
+
+
 def propose(prompt: str, *, channel: str = "deepseek", model: str | None = None,
             purpose: str = "", timeout: float = 60.0, max_tokens: int = 700) -> dict:
     """向外部模型请求建议；返回结构化结果，失败不伪造。"""
@@ -108,9 +125,14 @@ def propose(prompt: str, *, channel: str = "deepseek", model: str | None = None,
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             d = json.loads(r.read().decode())
-            content = ((d.get("choices") or [{}])[0].get("message") or {}).get("content")
-            if content is None:
-                content = (d.get("choices") or [{}])[0].get("reasoning")
+            choice = (d.get("choices") or [{}])[0]
+            out["finish_reason"] = choice.get("finish_reason")
+            out["usage"] = {k: d.get("usage", {}).get(k) for k in
+                            ("prompt_tokens", "completion_tokens", "total_tokens")
+                            if isinstance(d.get("usage"), dict)}
+            content, text_source = _extract_message_text(choice)
+            out["text_source"] = text_source
+            if text_source != "content":
                 out["code_source"] = "reasoning_fallback"
             out["http"] = r.status
             out["text"] = content if isinstance(content, str) else None

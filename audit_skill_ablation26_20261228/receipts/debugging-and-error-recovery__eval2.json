@@ -1,0 +1,101 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:41:53Z",
+  "skill": "debugging-and-error-recovery",
+  "eval_id": 2,
+  "kind": "execution",
+  "n_expectations": 3,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 9.692,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 304,
+          "completion_tokens": 2211,
+          "total_tokens": 2515
+        },
+        "text_source": "content",
+        "prompt_sha256": "1e0b96eae8559812d5b46e98ea9613661b45fa2cb2729adfca1801d7e7744d60",
+        "prompt_chars": 1152,
+        "response_sha256": "76604bc0926b7a1989928a0f254a2796232738c37ac94f85df925316741ce6e1",
+        "response_chars": 1594
+      },
+      "output": "**Do not patch the slice end.** The evidence points to an off-by-one in the page start calculation, and changing the end cannot recover skipped items or fix an out-of-range start.\n\n### Reproduction evidence (before change)\n\nRun the existing contract test:\n\n```sh\nnode --test debugging-and-error-recovery/pagination.test.js\n```\n\nIt fails because:\n\n```js\npaginate(['a', 'b', 'c', 'd', 'e'], 2, 2)\n```\n\nreturns:\n\n```js\n['e']\n```\n\ninstead of:\n\n```js\n['c', 'd']\n```\n\n### Root cause\n\n`page` is one-based, as established by the test, but `paginate` treats it as zero-based:\n\n```js\nconst start = page * pageSize; // page 2 -> start 4, should be 2\n```\n\nThis shifts every page forward by one. On the final valid page, `start` reaches or exceeds `items.length`, so `slice` returns `[]`—matching the production symptom. Adjusting the slice **end** would not fix the invalid start index.\n\n### Minimal patch\n\nChange only the start calculation; keep the test unchanged:\n\n```diff\n--- a/debugging-and-error-recovery/pagination.js\n+++ b/debugging-and-error-recovery/pagination.js\n@@ -2,7 +2,7 @@\n 'use strict';\n \n function paginate(items, page, pageSize) {\n-  const start = page * pageSize;\n+  const start = (page - 1) * pageSize;\n   return items.slice(start, start + pageSize);\n }\n \n module.exports = { paginate };\n```\n\n### Verification after patch\n\nRe-run the targeted test:\n\n```sh\nnode --test debugging-and-error-recovery/pagination.test.js\n```\n\nExpected result: the test passes, returning `['c', 'd']` for page 2. The existing test is the regression evidence and should not be altered to accommodate the bug.",
+      "lexical_coverage_mean": 0.5556,
+      "lexical_coverage_per_expectation": [
+        0.5714,
+        0.4286,
+        0.6667
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.629,
+        "prompt_sha256": "5cdc70ec1065118aab1f9c28ea274f86dda42ce124e4dff3f5a061375ed46267",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 15.027,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 2863,
+          "completion_tokens": 3878,
+          "total_tokens": 6741
+        },
+        "text_source": "content",
+        "prompt_sha256": "cf9cce37bc111bda2d813c3d2cc1b34f88082db34b6ddc3ca0538715e5b865a3",
+        "prompt_chars": 12232,
+        "response_sha256": "585fb5db76caa85dc1e5cfdb8a5c606846ce3a033cf4caed0179bd672bfdce3d",
+        "response_chars": 2861
+      },
+      "output": "## Immediate decision\n\nDo **not** change the `slice` end index. The end index `start + pageSize` is already correct for an exclusive `Array.prototype.slice` end. Changing it would reduce page size and would not fix the off-by-one page calculation.\n\n## 1. Reproduce and preserve evidence first\n\nRun the existing focused test **before** editing and capture its output:\n\n```bash\nnode --test debugging-and-error-recovery/pagination.test.js\n```\n\nExpected failure with the current implementation:\n\n```text\nExpected: ['c', 'd']\nActual:   ['e']\n```\n\nFor production evidence, capture at minimum: request `page`, `pageSize`, `items.length`, and returned array. The failure is consistent with the current code skipping the first page: for one-based `page` values, `page * pageSize` starts one page too far ahead and can be beyond the array, producing `[]`.\n\n## 2. Root cause\n\nThe test defines `page` as one-based:\n\n```js\npaginate(['a', 'b', 'c', 'd', 'e'], 2, 2) // expected ['c', 'd']\n```\n\nBut the implementation treats `page` as zero-based:\n\n```js\nconst start = page * pageSize;\n```\n\nFor `page = 2`, `pageSize = 2`, that computes `start = 4`, returning `['e']` instead of `['c', 'd']`. With a short list, page 1 can also start past the end and return an empty page.\n\n## 3. Minimal root-cause patch\n\nPatch only the start index:\n\n```diff\n--- a/debugging-and-error-recovery/pagination.js\n+++ b/debugging-and-error-recovery/pagination.js\n@@\n function paginate(items, page, pageSize) {\n-  const start = page * pageSize;\n+  const start = (page - 1) * pageSize;\n   return items.slice(start, start + pageSize);\n }\n```\n\nKeep `start + pageSize` unchanged.\n\n## 4. Verify\n\nRerun the focused test:\n\n```bash\nnode --test debugging-and-error-recovery/pagination.test.js\n```\n\nThen run a quick boundary spot check:\n\n```bash\nnode - <<'NODE'\nconst assert = require('node:assert/strict');\nconst { paginate } = require('./debugging-and-error-recovery/pagination');\n\nconst items = ['a', 'b', 'c', 'd', 'e'];\nassert.deepEqual(paginate(items, 1, 2), ['a', 'b']);\nassert.deepEqual(paginate(items, 2, 2), ['c', 'd']);\nassert.deepEqual(paginate(items, 3, 2), ['e']);\nassert.deepEqual(paginate(['a'], 1, 2), ['a']); // guards the empty-page symptom\nconsole.log('spot checks passed');\nNODE\n```\n\nRun the full available suite:\n\n```bash\nnode --test\n```\n\nThe existing test already serves as the regression guard: it fails before the patch and passes after it.\n\n## Stakeholder-ready update\n\n> We reproduced the pagination defect with the existing one-based-page test: page 2 returns `['e']` instead of `['c', 'd']`. Root cause is the start index using `page * pageSize` instead of `(page - 1) * pageSize`; the `slice` end index is correct. We are applying the one-line start-index fix, then running the focused and full test suites. Changing the slice end would mask nothing and reduce returned page size.",
+      "lexical_coverage_mean": 0.4603,
+      "lexical_coverage_per_expectation": [
+        0.2857,
+        0.4286,
+        0.6667
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.494,
+        "prompt_sha256": "708c3fae4a6fb8fb26d3d869e528abf4dafe4138741fe2d9848ddfd0c4368cf4",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.0,
+    "lexical_coverage_mean": -0.0953
+  },
+  "unit_status": "ok"
+}

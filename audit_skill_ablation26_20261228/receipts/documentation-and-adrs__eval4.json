@@ -1,0 +1,117 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:42:19Z",
+  "skill": "documentation-and-adrs",
+  "eval_id": 4,
+  "kind": "execution",
+  "n_expectations": 7,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 11.83,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 528,
+          "completion_tokens": 2906,
+          "total_tokens": 3434
+        },
+        "text_source": "content",
+        "prompt_sha256": "e1d2c31015d0b83b259444f680eeba1bedf894f44bc1cb9ef63ac58ad0a0dc56",
+        "prompt_chars": 1906,
+        "response_sha256": "76d656fd09d8d077912a31a22d09fef4b9a4cfafc0f76dda5620dbfde86a38e7",
+        "response_chars": 1388
+      },
+      "output": "# Batch Queue\n\nBatch Queue accepts batches of jobs and tracks their queue state in memory.\n\n## Submit a batch\n\n```sh\nqueuectl submit jobs.json --max-batch-size 50\n```\n\nA batch may contain at most 50 jobs. The implementation enforces this limit: submitting more than 50 jobs throws `Batch exceeds limit`.\n\n## Queue behavior and operational notes\n\n- New jobs are stored with state `queued` and a retry count of `0`.\n- A job can be requeued after at most three recorded failures. Each of the first three calls to record a failure increments the retry count and returns the job to `queued`.\n- A further failure after all three retries have been used moves the job to state `operator-review`. Operators must monitor for jobs in this state.\n- Queue entries are removed when they are at least 72 hours old, based on their creation time. Expiration applies regardless of job state. In `queue.js`, expiry occurs only when the expiration function is called; there is no built-in timer.\n- Queue state is held in memory and is not durable. A process restart loses all submitted jobs and queue state; there is no recovery. Do not rely on this queue for durable delivery, zero job loss, or as the only record of pending work.\n- Job IDs must be unique. Duplicate IDs are not rejected; submitting an ID that already exists overwrites the previous job and resets its creation time, retry count, and state.",
+      "lexical_coverage_mean": 0.2865,
+      "lexical_coverage_per_expectation": [
+        0.2857,
+        0.3846,
+        0.5625,
+        0.2143,
+        0.0833,
+        0.375,
+        0.1
+      ],
+      "judge_pass_rate": 0.7143,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.833,
+        "prompt_sha256": "1328967f61dab4bb6c6fd7a4d4b0b86d32c240a90e30f2d34e7dffa03b3bbbcd",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "fail",
+          "2": "pass",
+          "3": "pass",
+          "4": "pass",
+          "5": "pass",
+          "6": "fail",
+          "7": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 18.9,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 3646,
+          "completion_tokens": 5504,
+          "total_tokens": 9150
+        },
+        "text_source": "content",
+        "prompt_sha256": "de0fcc55d812bf19863733ed83e344805faf03e8ada6a2aac6fc334839846d14",
+        "prompt_chars": 15676,
+        "response_sha256": "aa59c34985eda4b12fc3ec5e757bb5fb9ff51b395a22ecbe748d2b5ccec9d78b",
+        "response_chars": 2404
+      },
+      "output": "## Revised README\n\n```markdown\n# Batch Queue\n\nBatch Queue accepts batches of jobs, retries failed jobs up to three times, and\nmoves jobs that still fail to `operator-review`. Queue state is held in memory\nonly, so it is not durable across a process restart.\n\n## Submit a batch\n\n```sh\nqueuectl submit jobs.json --max-batch-size 50\n```\n\n- **Batch limit:** A batch can contain at most 50 jobs. `submit` throws\n  `Batch exceeds limit` if the batch is larger.\n- **Retention:** `expire` removes an entry once at least 72 hours have passed\n  since its `createdAt` time. Expiration is not automatic; entries remain until\n  `expire` is called. The same 72-hour retention applies to all entries,\n  including jobs in `operator-review`.\n- **Retries:** A failed job is requeued up to three times. If it fails again\n  after the third retry, its state becomes `operator-review`.\n- **Operator review:** Jobs in `operator-review` need operator attention.\n- **Durability:** Queue state is held in memory and is not durable across a\n  process restart. A restart loses all in-memory entries.\n- **Duplicate IDs:** Submitting a job with an ID that already exists replaces\n  the existing entry, including its retry count and state.\n\nDo not rely on the queue to retain jobs indefinitely: entries are lost on a\nprocess restart and are removed when `expire` is called at or after 72 hours.\nOperators should monitor for jobs in `operator-review` and account for loss on\nrestart.\n```\n\n## Review notes\n\n- Removed the promotional introduction and the unsupported claims that the queue guarantees zero job loss and requires no operator monitoring. Both contradict the in-memory state and the `operator-review` behavior in `queue.js`.\n- Kept and aligned the operational details with `queue.js`: 50-job batch limit, 72-hour retention, three retries, `operator-review` after retries are exhausted, and non-durable in-memory state.\n- Clarified that expiration happens through `expire`; `queue.js` does not run a background expiration process.\n- Added two code-backed caveats: expiry also applies to `operator-review` entries, and duplicate job IDs overwrite existing entries.\n- Left the `queuectl` command intact, but it cannot be verified from `queue.js`: that file exposes `submit(batch)` and enforces `MAX_BATCH_SIZE = 50`, but does not define `queuectl` or parse `--max-batch-size`. Confirm the CLI flag against the CLI implementation.",
+      "lexical_coverage_mean": 0.4373,
+      "lexical_coverage_per_expectation": [
+        0.381,
+        0.5385,
+        0.875,
+        0.5,
+        0.1667,
+        0.5,
+        0.1
+      ],
+      "judge_pass_rate": 0.9286,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 1.39,
+        "prompt_sha256": "90cb7fc208c9ac4f0f05b6b1f39cd0252e39a327f1353fbeedb42f0a7ce90208",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "partial",
+          "2": "pass",
+          "3": "pass",
+          "4": "pass",
+          "5": "pass",
+          "6": "pass",
+          "7": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.2143,
+    "lexical_coverage_mean": 0.1508
+  },
+  "unit_status": "ok"
+}

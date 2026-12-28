@@ -1,0 +1,105 @@
+{
+  "schema": "skill-ablation-unit/v1",
+  "ts": "2026-12-28T16:38:57Z",
+  "skill": "ci-cd-and-automation",
+  "eval_id": 1,
+  "kind": "execution",
+  "n_expectations": 4,
+  "arms": {
+    "baseline": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 17.128,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 265,
+          "completion_tokens": 4715,
+          "total_tokens": 4980
+        },
+        "text_source": "content",
+        "prompt_sha256": "7881f870c809504607e6d635ac6b8bd9c8bd4b60e9d5c455acfac026470bc00f",
+        "prompt_chars": 806,
+        "response_sha256": "2efda31b238f437a2bf7e23c052860108b6974feac75c97a5d1b04ebee3d779e",
+        "response_chars": 1863
+      },
+      "output": "Create the workflow below at `ci-cd-and-automation/.github/workflows/ci.yml`:\n\n```yaml\nname: CI\n\non:\n  pull_request:\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: true\n\njobs:\n  verify:\n    name: verify\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n\n    steps:\n      - name: Check out repository\n        uses: actions/checkout@v4\n\n      - name: Set up Node.js\n        uses: actions/setup-node@v4\n        with:\n          node-version: '20'\n\n      - name: Install dependencies\n        run: |\n          if [ -f package-lock.json ]; then\n            npm ci --no-audit --no-fund\n          else\n            npm install --no-audit --no-fund\n          fi\n\n      - name: Lint\n        run: npm run lint\n\n      - name: Test\n        run: npm test\n```\n\nThe conditional install is required because this fixture has no `package-lock.json`; `npm ci` would fail without a lockfile. When a lockfile is added later, CI automatically uses `npm ci`.\n\n### Block merge on failure\n\nThe workflow alone does not prevent merging. Configure branch protection for the default branch, typically `main`:\n\n1. Open **Settings → Branches → Add branch protection rule**.\n2. Set the branch name pattern to `main`.\n3. Enable **Require status checks to pass before merging**.\n4. Add the required check named `verify` — the job defined in this workflow. In some GitHub UIs it may appear as `CI / verify`.\n5. Enable **Require branches to be up to date before merging**.\n6. Enable **Do not allow bypassing the above settings** or include administrators, so failed checks cannot be bypassed.\n7. Save the rule.\n\nAfter the workflow has run at least once on a PR, `verify` becomes selectable as a required status check. Any lint or test failure will make the check fail and block merging.",
+      "lexical_coverage_mean": 0.3416,
+      "lexical_coverage_per_expectation": [
+        0.5,
+        0.2,
+        0.3333,
+        0.3333
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.539,
+        "prompt_sha256": "7610949eecda8365e6d3ab28070b154c2c80d4b7a9a8d0f342666db0d9b60b5c",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    },
+    "treatment": {
+      "call": {
+        "status": "ok",
+        "http": 200,
+        "error": null,
+        "model": "deepseek-flash",
+        "latency_sec": 21.53,
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 3220,
+          "completion_tokens": 6458,
+          "total_tokens": 9678
+        },
+        "text_source": "content",
+        "prompt_sha256": "4e7fc06db8608451306bddce0a7c623712f8b3ab1a7ffc87a128933d0f949ae0",
+        "prompt_chars": 12520,
+        "response_sha256": "b6c017ed2755c171869c0028919132ebb9645ab37ad944637217f9cdc6f683fe",
+        "response_chars": 4876
+      },
+      "output": "## CI pipeline\n\nThree things are needed to satisfy the task: a workflow that installs, lints, and tests on every PR; a lockfile so `npm ci` + npm caching actually work; and a branch protection rule so a red check physically blocks merge.\n\n### 1. `.github/workflows/ci.yml` (in `ci-cd-and-automation/`)\n\n```yaml\nname: CI\n\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  quality:\n    name: Lint and test\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v6\n\n      - name: Set up Node.js\n        uses: actions/setup-node@v6\n        with:\n          node-version: '22'\n          cache: 'npm'\n\n      - name: Install dependencies\n        run: npm ci\n\n      - name: Lint\n        run: npm run lint\n\n      - name: Test\n        run: npm test\n\n      - name: Security audit\n        run: npm audit --audit-level=high\n```\n\nDesign notes:\n\n- **Every PR and push to `main`** triggers the pipeline; `pull_request` is what makes the check appear and gate merges.\n- **Single quality job** with sequential steps: install → lint → test → audit. If any step fails, the job fails and the required check stays red. (No typecheck/build steps because this project has no `tsconfig` and no `build` script yet; add them when those exist.)\n- **`npm ci` + `cache: 'npm'`** require a committed `package-lock.json` — added below. `npm install` would be non-deterministic and setup-node's cache option errors without a lockfile.\n- **`timeout-minutes: 10`** enforces the pipeline-time budget from the skill; a hang can't burn runner time silently.\n- **`concurrency`** cancels superseded runs on the same PR, so force-pushes don't queue stale pipelines.\n- **`permissions: contents: read`** is least privilege — CI only reads code.\n- `npm audit` is a no-op today (zero dependencies) but will start catching high-severity advisories the moment a dependency is added.\n\n### 2. `ci-cd-and-automation/package-lock.json`\n\nThe fixture has no lockfile, which would make `npm ci` fail immediately with \"The `npm ci` command can only install with an existing package-lock.json\". This is the lockfile npm generates for a zero-dependency package:\n\n```json\n{\n  \"name\": \"ci-fixture\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"ci-fixture\"\n    }\n  }\n}\n```\n\nCommit it. From now on, any dependency added via `npm install` updates it automatically and CI stays deterministic.\n\n### 3. Block merge on failure (branch protection)\n\nA failing workflow does **not** block merge by itself — GitHub only enforces checks that are declared required. Enable this under **Settings → Branches → Add branch protection rule** (or Rulesets) for `main`:\n\n- ✅ Require a pull request before merging\n- ✅ Require status checks to pass before merging → add **`Lint and test`** (the job `name`, shown in the PR's Checks list)\n- ✅ Require branches to be up to date before merging (optional, stricter)\n- ✅ Do not allow bypassing the above settings (blocks admins too)\n- ✅ Require linear history / block force pushes\n\nEquivalent via CLI (replace `:owner/:repo`, run from the repo):\n\n```bash\ngh api --method PUT repos/:owner/:repo/branches/main/protection --input - <<'JSON'\n{\n  \"required_status_checks\": {\n    \"strict\": true,\n    \"contexts\": [\"Lint and test\"]\n  },\n  \"enforce_admins\": true,\n  \"required_pull_request_reviews\": {\n    \"required_approving_review_count\": 1\n  },\n  \"restrictions\": null\n}\nJSON\n```\n\nResult: a PR with a red or pending **Lint and test** check has the merge button disabled. Nobody — including admins — can merge a failing change.\n\n> If the repo root is *above* `ci-cd-and-automation/`, move the workflow to the repo root `.github/workflows/ci.yml` and add `defaults: { run: { working-directory: ci-cd-and-automation } }` at the job level so `npm ci`, `npm run lint`, and `npm test` run in the right directory.\n\n### Verification checklist\n\n- [x] Pipeline runs on every PR and on pushes to `main`\n- [x] Install, lint, test (and audit) all run as blocking gates\n- [x] Failures block merge — required status check `Lint and test` configured\n- [x] Lockfile committed so `npm ci` is reproducible\n- [x] Least-privilege token permissions; no secrets needed or stored\n- [x] Pipeline finishes well under 10 minutes (no dependencies, single runner, 10-minute timeout as a backstop)\n- [ ] After the first PR run, confirm `Lint and test` appears in the required-checks list and that a deliberately failing lint blocks the merge (red → fix → green)\n\n### Failure feedback loop\n\nWhen the gate goes red, feed the specific step's log to the developer/agent: lint failure → `npm run lint`; test failure → `npm test` and fix the code, never skip the test. Re-push, and the same PR reruns the pipeline.",
+      "lexical_coverage_mean": 0.7292,
+      "lexical_coverage_per_expectation": [
+        0.75,
+        1.0,
+        0.5,
+        0.6667
+      ],
+      "judge_pass_rate": 1.0,
+      "grade": {
+        "advisor_model": "deepseek-chat",
+        "advisor_role": "advisor_only_not_in_judgement_chain",
+        "http": 200,
+        "latency_sec": 0.654,
+        "prompt_sha256": "af34ef488e514430aaa3413ab035f76a3f16df2c0d31378da0bc238a68889635",
+        "status": "ok",
+        "error": null,
+        "verdicts": {
+          "1": "pass",
+          "2": "pass",
+          "3": "pass",
+          "4": "pass"
+        },
+        "parse": "ok"
+      }
+    }
+  },
+  "delta": {
+    "judge_pass_rate": 0.0,
+    "lexical_coverage_mean": 0.3876
+  },
+  "unit_status": "ok"
+}

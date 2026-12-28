@@ -1,0 +1,81 @@
+{
+  "schema": "skill-ablation26-prereg/v1",
+  "section": "§4S840",
+  "locked_at": "2026-12-28T16:27:52Z",
+  "authorization": "用户 2026-12-29 00:18 GMT+8（连发三次强调）：消融那 26 个 skill，做真实 LLM 行为实验",
+  "recon_disclosure": "只读勘察于锁前完成：agent-skills 全量 193 份 skills/+evals/ 一手文件已下载（contents API，逐文件落盘）；26 个 eval case 文件含 45 条 eval（40 execution / 5 dialogue），expectations[] 为上游官方 rubric；DeepSeek 通道实测 AVAILABLE（deepseek-flash，HTTP 200，0.368s），OpenRouter 402 无额度如实弃用；本锁约束实验设计、评分口径、代码实现与验收判据",
+  "primary_sources": {
+    "repo": "https://github.com/addyosmani/agent-skills (main, 26 skills, 26 eval cases, 45 evals, expectations 为上游官方行为 rubric)",
+    "skills_evals_schema": "evals/cases/*.json: skill_name/trigger/evals[id,kind,prompt,files[],expectations[]]",
+    "llm_channels": {
+      "executor": "deepseek (api.deepseek.com, deepseek-flash, key 凭据 2 仅内存)",
+      "grader": "deepseek-chat（同厂商异版本，诚实披露非独立厂商）"
+    },
+    "fetch_channel": "GitHub contents API（用户显式链接下载通道；不改心跳 allowlist）"
+  },
+  "design": {
+    "kind": "真实大模型行为消融实验（非回放、非模拟）：两臂同任务对照",
+    "arms": {
+      "baseline": "eval.prompt + fixture 全文（标注为项目文件）+ 'produce your work product'，不含任何 skill 文本",
+      "treatment": "baseline 全部内容 + 完整 SKILL.md 全文 + 'follow the skill guidance where applicable'"
+    },
+    "fixed_vars": {
+      "model": "deepseek-flash",
+      "temperature": 0.0,
+      "max_tokens": 2000,
+      "单样本无重试改判": "失败如实记 failed，不重跑择优"
+    },
+    "coverage": "全部 45 条 eval × 2 臂 = 90 次执行调用；grader 对每条输出逐 expectation 评级 = 45 次 grader 调用",
+    "grading": {
+      "primary_deterministic": "词面覆盖：expectation 小写化分词（≥4 字母词元）在输出中的命中率，纯函数可复算",
+      "advisor_judge": "deepseek-chat 按 expectations[] 逐条 pass/partial/fail；仅 advisor、不进判定链、输出 JSON 解析失败如实记 grader_failed",
+      "no_tool_execution_honest_limit": "单轮 chat completion，无工具执行/无容器/无多轮 agent 循环，与上游 Tier-3 全 agent 运行不同，结论仅适用本设定"
+    },
+    "metrics": [
+      "per_eval_arm_judge_pass_rate（pass=1, partial=0.5, fail=0）",
+      "per_eval_arm_lexical_coverage",
+      "per_skill_delta = treatment − baseline（两指标各一）",
+      "aggregate: mean pass rate 两臂、treatment 胜/平/负 skill 计数、failed 单元计数"
+    ]
+  },
+  "acceptance": {
+    "frozen_five_unchanged": [
+      "b030e858",
+      "fe56291b",
+      "5f7a2584",
+      "0f3ccb13",
+      "b7a34ffd"
+    ],
+    "verdict_triplet": [
+      "GAP_INCONCLUSIVE",
+      false,
+      false
+    ],
+    "six_fields_constant": true,
+    "no_plaintext_key_in_repo": true,
+    "all_calls_real": "90 执行 + 45 评分调用全部真实发出并留回执（prompt_sha256/usage/latency/http）",
+    "no_cherry_picking": "全部 45 条 eval 无挑选；失败单元如实计数不补跑择优",
+    "judge_advisor_only": true,
+    "full_pytest_zero_failed": true,
+    "quick_green": true
+  },
+  "boundary": [
+    "不改冻结基线",
+    "不翻 verdict/不自封等级",
+    "不放宽推送纪律",
+    "不进 verdict",
+    "不自动采纳",
+    "不改 allowlist",
+    "凭据仅内存不打印不入仓"
+  ],
+  "amendments": [
+    {
+      "at": "2026-12-28T16:34:36Z",
+      "field": "design.fixed_vars.max_tokens / design.grading",
+      "from_to": "2000 → EXECUTOR 16384 / GRADER 2048；judge 输入窗口 12000→16000 字符",
+      "reason": "deepseek-flash 为推理型：reasoning_content 先耗 completion 预算，2000/4000 下 content 为空（finish=length）；16384 下两臂仍同在 16384 截断（finish=length），截断对各臂一致施加，对照公平",
+      "honest_disclosure": "成品取自模型完整思考流（text_source=reasoning）；judge 只读前 16000 字符；两臂同规则",
+      "scope": "仅参数与披露口径，不改两臂设计/评分函数/验收判据"
+    }
+  ]
+}
