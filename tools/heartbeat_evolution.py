@@ -745,7 +745,11 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "signal_sha": deep_posture["signal_sha"], **G._boundary()})
     # §4S832 大任务承接 12 条建议：只读姿态（12 组能力，不自动采纳、不改判据、不耗配额）
     from tools import agent_handover_gates as AH
+    from tools import agent_handover_board as AHB
     ah_posture = AH.posture(gov_rows_now, hb_rows_now)
+    # §4S833 按表自动巡检：每次心跳把 12 行看板真跑一遍（有输入才判，无输入如实 NO_LIVE_INPUT）
+    ah_board = AHB.build_board()
+    ah_board_c = AHB.compact(ah_board)
     evo_events.append({
         "event": "AGENT_HANDOVER_POSTURE", "ts": hl_ts,
         "raw_rows": ah_posture["raw_rows"],
@@ -754,6 +758,13 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
         "mechanisms_implemented": ah_posture["mechanisms_implemented"],
         "observed_mechanisms": ah_posture["observed_mechanisms"],
         "signals": ah_posture["signals"],
+        "board_rows": ah_board_c["rows"],
+        "board_pass": ah_board_c["pass"],
+        "board_gap": ah_board_c["gap"],
+        "board_no_live_input": ah_board_c["no_live_input"],
+        "board_outcomes": ah_board_c["outcomes"],
+        "board_sha": ah_board_c["board_sha"],
+        "board_auto_adopt_allowed": False,
         "auto_accepted": False, "auto_adopt_allowed": False,
         "signal_sha": ah_posture["signal_sha"], **G._boundary()})
     active_rule = MIP.current_rule(gov_rows_now + evo_events)
@@ -821,6 +832,7 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
             "mechanisms_implemented": ah_posture["mechanisms_implemented"],
             "observed_mechanisms": ah_posture["observed_mechanisms"],
             "signals": ah_posture["signals"],
+            "board": ah_board_c,
             "auto_adopt_allowed": False},
     }
     return {

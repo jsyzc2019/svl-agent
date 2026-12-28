@@ -1077,6 +1077,13 @@ def heuristic_infra_posture() -> dict:
                      or r.get("auto_adopt_allowed") is True]
     agent_mech_bad = [r.get("signal_sha") for r in agent_rows
                       if r.get("mechanisms_implemented") != 12]
+    # §4S833 按表自动看板：心跳事件必须带 12 行看板摘要，且看板自身不得自动采纳
+    agent_board_bad = [r.get("signal_sha") for r in agent_rows
+                       if r.get("board_rows") != 12
+                       or r.get("board_auto_adopt_allowed") is not False
+                       or len(r.get("board_outcomes") or []) != 12
+                       or (r.get("board_pass", 0) + r.get("board_gap", 0)
+                           + r.get("board_no_live_input", 0)) != 12]
     # §4S815 真实驱动验收：逐条核验 RSI_META_CONTRACT 的配对证据门与 M1/M2/M3 一致性
     rsi_rows = [r for r in hit if r.get("event") == "RSI_META_CONTRACT"]
     evo_rows = [r for r in rows if str(r.get("event", "")).startswith("EVO_")]
@@ -1135,10 +1142,11 @@ def heuristic_infra_posture() -> dict:
         "agent_handover_events": len(agent_rows),
         "agent_handover_six_field_violations": len(agent_six_bad),
         "agent_handover_mechanism_violations": len(agent_mech_bad),
+        "agent_handover_board_violations": len(agent_board_bad),
         "all_ok": (not six_violations and not ablation_leak and not real_drive_violations
                    and not loop_six_bad and not rsi_loop_six_bad
                    and not deep_six_bad and not deep_ref_bad
-                   and not agent_six_bad and not agent_mech_bad),
+                   and not agent_six_bad and not agent_mech_bad and not agent_board_bad),
         "evidence_scope": "ledger_posture_only_not_capability_evidence",
     }
 
@@ -1166,6 +1174,16 @@ def accept(pytest_log: Path | None = None) -> dict:
     snap_ok = snap.get("live_round") == ledger_round
     progress = count_pytest_progress(pytest_log) if pytest_log else None
     collected_ok = progress is None or snap.get("tests_collected") == progress["collected"]
+    # §4S833 按表自动巡检：有真实 pytest 结果时喂给 M1/M6，否则对应条目如实 NO_LIVE_INPUT
+    from tools import agent_handover_board as AHB
+    handover_board = AHB.build_board(ROOT, tests_green=(progress["ok"] if progress else None))
+    hb_summary = AHB.compact(handover_board)
+    hb_ok = (hb_summary["rows"] == 12 and hb_summary["auto_adopt_allowed"] is False
+             and all(r.get("verdict") == "GAP_INCONCLUSIVE"
+                     and r.get("auto_adopt_allowed") is False
+                     and r.get("verdict_unchanged") is True
+                     and r.get("enters_verdict") is False
+                     for r in handover_board["rows"]))
     out = {
         "schema": "evolution_cycle_accept_v1",
         "frozen_all_ok": frozen["all_ok"], "quick_green": quick["ok"],
@@ -1183,13 +1201,15 @@ def accept(pytest_log: Path | None = None) -> dict:
             "tests_collected": snap.get("tests_collected"),
             "round_ok": snap_ok, "collected_ok": collected_ok},
         "pytest_progress": progress,
+        "handover_board": hb_summary,
+        "handover_board_ok": hb_ok,
     }
     out["all_ok"] = (out["frozen_all_ok"] and out["quick_green"]
                      and out["manifest_verify_ok"] and sidecars["ok"]
                      and posture["ok"]
         and all(audit_checks.values())
         and hi_posture["all_ok"]
-        and boundary["all_ok"] and snap_ok and collected_ok
+        and boundary["all_ok"] and snap_ok and collected_ok and hb_ok
                      and (progress is None or progress["ok"]))
     return out
 

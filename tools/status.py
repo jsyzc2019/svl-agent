@@ -15,6 +15,7 @@
   python3.11 tools/status.py --sop <环节>  # 分环节规范卡（fetch/improve/code/chain/test/accept/push 或 agent/skill/memo/error）
   python3.11 tools/status.py --stages   # 全流程七环节 + 四类规范一览
   python3.11 tools/status.py --checklist [场景]  # 作业清单巡检（采纳自跨项目通用规范，场景=plan/code/test/agent/skill/memo/error/accept/handoff/anomaly/research/adopt）
+  python3.11 tools/status.py --handover-board   # 大任务承接 12 项能力只读看板（有输入才判，无输入如实 NO_LIVE_INPUT）
 
 只读、不联网、不写任何文件、不碰冻结面、不改判定三值。退出码：全绿 0，任一项漂移/失败 1。
 """
@@ -149,12 +150,25 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
     # fragile 债务：authority verdict=CONSISTENT_WITH_FRAGILE 视为通过（reality_ok=false 是已知 round/tests 正则断，
     # 已由 LIVE_STATE_SNAPSHOT 机器化补偿；此处不把已知债务误报为失败，也不放水掩盖真漂移）
     auth_ok = authority["verdict"] in ("CONSISTENT", "CONSISTENT_WITH_FRAGILE") and authority["drifts"] == 0
-    all_ok = frozen_ok and verdict["verdict_ok"] and auth_ok and manifest["ok"]
+    # §4S833 大任务承接 12 项看板：每次 quick 真跑一遍，只核看板自身不变式（不把 NO_LIVE_INPUT 当失败）
+    from tools import agent_handover_board as AHB
+    board = AHB.build_board()
+    board_ok = (board["summary"]["rows"] == 12
+                and board["summary"]["auto_adopt_allowed"] is False
+                and all(r.get("verdict") == "GAP_INCONCLUSIVE"
+                        and r.get("auto_adopt_allowed") is False
+                        for r in board["rows"]))
+    all_ok = frozen_ok and verdict["verdict_ok"] and auth_ok and manifest["ok"] and board_ok
 
     detail = {
         "frozen": frozen, "frozen_ok": frozen_ok,
         "verdict": verdict, "authority": authority, "authority_ok": auth_ok,
-        "manifest": manifest, "all_ok": all_ok,
+        "manifest": manifest,
+        "handover_board": {"rows": board["summary"]["rows"], "pass": board["summary"]["pass"],
+                           "gap": board["summary"]["gap"],
+                           "no_live_input": board["summary"]["no_live_input"],
+                           "ok": board_ok, "sha": board["board_sha"]},
+        "all_ok": all_ok,
     }
     if verbose:
         print("── 冻结面字节（8 位前缀）──")
@@ -167,6 +181,10 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
         print(f"  [{'OK' if auth_ok else 'FAIL'}] {authority}")
         print("── 发布 manifest ──")
         print(f"  [{'OK' if manifest['ok'] else 'FAIL'}] {manifest['detail']}")
+        hb = detail["handover_board"]
+        print("── 大任务承接 12 项看板 ──")
+        print(f"  [{'OK' if hb['ok'] else 'FAIL'}] rows=12 PASS={hb['pass']} GAP={hb['gap']} "
+              f"NO_LIVE_INPUT={hb['no_live_input']} sha={str(hb['sha'])[:12]}")
         print(f"\nQUICK {'GREEN' if all_ok else 'RED'}")
     return all_ok, detail
 
@@ -339,7 +357,17 @@ def main() -> int:
     ap.add_argument("--sop", nargs="?", const="all", metavar="环节", help="分环节规范卡（fetch/improve/code/chain/test/accept/push/agent/skill/memo/error/all）")
     ap.add_argument("--stages", action="store_true", help="全流程七环节 + 四类规范一览")
     ap.add_argument("--checklist", nargs="?", const="all", metavar="场景", help="作业清单巡检（plan/code/test/agent/skill/memo/error/accept/handoff/research/adopt/all）")
+    ap.add_argument("--handover-board", action="store_true",
+                    help="大任务承接 12 项能力只读看板（按能力对照表，自动跑可跑的门）")
     args = ap.parse_args()
+
+    if args.handover_board:
+        from tools import agent_handover_board as AHB
+        b = AHB.build_board()
+        print(AHB.render_table(b))
+        ok = (b["summary"]["rows"] == 12 and b["summary"]["auto_adopt_allowed"] is False
+              and all(r.get("verdict") == "GAP_INCONCLUSIVE" for r in b["rows"]))
+        return 0 if ok else 1
 
     if args.sop is not None:
         return _sop(args.sop)

@@ -177,6 +177,23 @@ def main(argv=None) -> int:
                       "diff_seconds": round(time.time() - t_start, 1)},
                      ensure_ascii=False))
 
+    # §4S833 按表自动巡检：推送前合并船闸 M11（真实增量集 + 内容扫描 + 临时文件）
+    # 缺内容扫描/临时文件/疑似凭据内容一律 fail-closed 拒推（dry-run 同样如实拦截）
+    from tools import agent_handover_board as AHB
+    pf = AHB.preflight_files(ROOT, incremental)
+    _log(json.dumps({"preflight": {"ok": pf["ok"], "status": pf["status"],
+                                   "violations": pf["violations"],
+                                   "files": pf["files"], "scanned": pf["scanned"],
+                                   "secret_findings": len(pf["secret_findings"]),
+                                   "temp_files": len(pf["temp_files"])}},
+                    ensure_ascii=False))
+    if not pf["ok"]:
+        _log(json.dumps({"status": "PREFLIGHT_BLOCKED",
+                         "violations": pf["violations"],
+                         "secret_paths": [x.get("path") for x in pf["secret_findings"]][:10],
+                         "temp_files": pf["temp_files"][:10]}, ensure_ascii=False))
+        return 3
+
     if args.dry_run:
         for p in incremental:
             _log("  + " + p)

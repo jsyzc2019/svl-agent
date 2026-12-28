@@ -49,3 +49,13 @@
    - 随后合法的 append-only 拒绝行暴露 `verify_e1_shadow.py` 的 `rejection_ledger_history_unchanged` 只接受"整文件哈希等于首行原始哈希"的缺陷；按"不放宽"原则改为：首行哈希不变 + 运行前前缀不被改写 + 本轮未追加时核验期间零变化，保留原意且支持合法历史追加。旧/新 SHA 与拒绝台账 SHA 记于 `e1_verifier_fix_note.json`；未删除/回改任何历史行。
 4. **计数同步**：新增审计目录使 `audit_all` 166→167，按既有精确同步流程 `sync_plan.json` 执行（RDB-31 `ce802354` / E1 rebaseline32 `644b060e`），E1 208/208、反例 5/5、verify 35/35 `case_pass`，治理 `SYNC_CLOSEOUT` `4f9c6a7e3eb9089a` 追加 1 行。
 5. 终裁权在用户。
+
+## 6. §4S833 自动化接线（按表调度）
+
+- `tools/agent_handover_board.py`：12 行只读看板。有真实输入才给 `PASS/GAP`，缺输入如实 `NO_LIVE_INPUT` + `missing_input`，不伪造；每行带六字段与 `auto_adopt_allowed=False`。
+- `tools/status.py --quick` / `--handover-board`：quick 每次真跑看板并只核看板不变式；单列命令可读打印 12 行。
+- `tools/heartbeat_evolution.py`：`AGENT_HANDOVER_POSTURE` 事件附 `board_rows/board_pass/board_gap/board_no_live_input/board_outcomes/board_sha/board_auto_adopt_allowed`；`self_evolution.agent_handover.board` 同摘要。
+- `tools/evolution_cycle.py::accept`：把真实 pytest 结果喂 M1/M6（`tests_green`），输出 `handover_board` + `handover_board_ok` 并纳入 `all_ok`；`heuristic_infra_posture` 新增 `agent_handover_board_violations`。
+- `tools/push_incremental.py`：推送前对真实增量集跑 M11 `ship_preflight`（内容级凭据扫描 + 临时文件），违规 `PREFLIGHT_BLOCKED`、退出码 3，先闸后推（在 plan_sync/execute_sync 之前）。
+- 当前真实读数（无 pytest 输入）：`rows=12, PASS=1, GAP=0, NO_LIVE_INPUT=11`（M11 真实 PASS；其余 11 条缺对应事件输入，如实标注）；带 pytest 输入时 M1/M6 可评估。
+- 守卫 `tests/test_agent_handover_board_20261228.py`（11 例）：schema/映射/六字段、M1/M6 喂参、内容扫描与临时文件、只读、心跳接线、accept/posture、status CLI、push 先闸后推、quick 接线。
