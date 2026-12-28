@@ -212,7 +212,8 @@ def test_audit_all_counts():
     # §4S830 新增 1 个审计目录（LoopForge RSI 工作台机制借鉴落地）→ total 164→165，其余不变（RDB-29）
     # §4S831 新增 1 个审计目录（LoopForge 深挖第二层机制借鉴落地）→ total 165→166，其余不变（RDB-30）
     # §4S832 新增 1 个审计目录（Addy Osmani 大任务 12 条建议代码化）→ total 166→167，其余不变（RDB-31）
-    assert a["total"] == 167
+    # §4S834 新增 1 个审计目录（P0 真实派生 + P1 12 项能力结构化事件采集器与接线）→ total 167→168，其余不变（RDB-32）
+    assert a["total"] == 168
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

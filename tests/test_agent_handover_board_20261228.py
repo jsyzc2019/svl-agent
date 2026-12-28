@@ -86,12 +86,19 @@ def test_02_table_row_to_gate_mapping_complete():
 
 
 def test_03_tests_green_feeds_m1_m6():
-    p = {r["tip"]: r for r in B.build_board(tests_green=True)["rows"]}
+    # §4S834 P0 收紧：M1 需真实 runtime_ok，M6 需真实 baseline_green（不接受硬编码常量）
+    p = {r["tip"]: r for r in B.build_board(
+        tests_green=True, runtime_ok=True, baseline_green=True, block_count=0)["rows"]}
     assert p[1]["outcome"] == "PASS" and p[6]["outcome"] == "PASS"
     assert p[6]["status"] == "ALLOW_FINISH"
-    f = {r["tip"]: r for r in B.build_board(tests_green=False)["rows"]}
+    f = {r["tip"]: r for r in B.build_board(
+        tests_green=False, runtime_ok=True, baseline_green=True, block_count=0)["rows"]}
     assert f[1]["outcome"] == "GAP" and f[6]["outcome"] == "GAP"
     assert f[6]["status"] == "BLOCK"
+    # 仅有 tests_green 而无 runtime_ok/baseline_green：M1 报 TESTS_ONLY_APP_UNVERIFIED（不把常量当事实）
+    only = {r["tip"]: r for r in B.build_board(tests_green=True)["rows"]}
+    assert only[1]["outcome"] == "GAP" and only[1]["status"] == "TESTS_ONLY_APP_UNVERIFIED"
+    assert only[6]["outcome"] == "NO_LIVE_INPUT"
     # 无 pytest 输入时如实 NO_LIVE_INPUT，不伪造 PASS/GAP
     n = {r["tip"]: r for r in B.build_board(tests_green=None)["rows"]}
     assert n[1]["outcome"] == "NO_LIVE_INPUT" and n[6]["outcome"] == "NO_LIVE_INPUT"

@@ -152,7 +152,9 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
     auth_ok = authority["verdict"] in ("CONSISTENT", "CONSISTENT_WITH_FRAGILE") and authority["drifts"] == 0
     # §4S833 大任务承接 12 项看板：每次 quick 真跑一遍，只核看板自身不变式（不把 NO_LIVE_INPUT 当失败）
     from tools import agent_handover_board as AHB
-    board = AHB.build_board()
+    # P0：把 quick 已实测的冻结面与 manifest 结果作为真实 runtime_ok 喂给 M1，不硬编码
+    board = AHB.build_board(runtime_ok=(frozen_ok and manifest["ok"]),
+                            verify_ok=manifest["ok"])
     board_ok = (board["summary"]["rows"] == 12
                 and board["summary"]["auto_adopt_allowed"] is False
                 and all(r.get("verdict") == "GAP_INCONCLUSIVE"
@@ -363,7 +365,9 @@ def main() -> int:
 
     if args.handover_board:
         from tools import agent_handover_board as AHB
-        b = AHB.build_board()
+        _ok, _detail = do_quick(verbose=False)
+        b = AHB.build_board(runtime_ok=_detail["frozen_ok"] and _detail["manifest"]["ok"],
+                            verify_ok=_detail["manifest"]["ok"])
         print(AHB.render_table(b))
         ok = (b["summary"]["rows"] == 12 and b["summary"]["auto_adopt_allowed"] is False
               and all(r.get("verdict") == "GAP_INCONCLUSIVE" for r in b["rows"]))

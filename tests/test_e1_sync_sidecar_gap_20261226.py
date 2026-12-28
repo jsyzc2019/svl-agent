@@ -16,7 +16,7 @@ import evolution_cycle as E  # noqa: E402
 AUD = ROOT / "audit_e1_sync_sidecar_gap_20261226"
 # §4S811 后完整非断点续跑回归跟随最新锁定计划（历史 AUD 证据保持不变）
 # §4S831 轮换至本轮计划（LoopForge 深挖第二层 165→166 的 predicted 态）
-CURRENT_PLAN = ROOT / "audit_agent_handover_20261228/sync_plan.json"
+CURRENT_PLAN = ROOT / "audit_handover_input_20261228/sync_plan.json"
 E1_DIR = ROOT / "audit_e1_dual_gate_shadow_20261223"
 RECEIPT = ROOT / "audit_conflict_sidecar_alignment_20261226/sync_receipt.json"
 CURRENT_NAMES = ("result_rebaseline.json", "case_labels_rebaseline.json")

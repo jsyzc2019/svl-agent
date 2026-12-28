@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""§4S833 大任务承接 12 项能力的自动化看板（只读）。
+"""§4S833/§4S834 大任务承接 12 项能力的自动化看板（只读）与事件采集接线。
 
 把 `tools/agent_handover_gates.py` 的 12 组门按《AGENT_HANDOVER_CAPABILITY_TABLE_20261228.html》
 接到本仓自动化脚本上：
@@ -10,7 +10,11 @@
   - `tools/evolution_cycle.py::heuristic_infra_posture` 校验事件里的看板不变式；
   - `tools/push_incremental.py` 推送前真跑 M11 `ship_preflight`（增量集 + 内容扫描 + 临时文件），
     违规即 fail-closed 拒推；
-  - `tools/status.py --handover-board` 人类可读打印 12 行看板。
+  - `tools/status.py --handover-board` 人类可读打印 12 行看板；
+  - §4S834 P0/P1：消除 M1/M6 硬编码常量，M7 预算读 AGENTS.md 真实行数，
+    M10 从统一调度台账派生连续 OK 证据，M12 由 finalize 从真实增量集与实跑命令派生；
+    其余作业过程事件由 `tools/agent_handover_collector.py` 唯一写入口落
+    `life_kernel/data/agent_handover_events.jsonl`，本模块**只读**该台账。
 
 诚实口径：
   - 只读，不写盘、不联网、不 spawn、不 import life_kernel；
@@ -24,6 +28,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +51,9 @@ _SECRET_RES = (
 )
 _LEDGER_RE = re.compile(r"^life_kernel/data/[^/]+\.jsonl$")
 _MAX_SCAN_BYTES = 2_000_000
+_CRITICAL_PATH_RX = re.compile(
+    r"(^|/)(life_kernel/kernel\.py|life_kernel/constitution\.json|authoritative_state\.json|"
+    r"AGENTS\.md|OPERATING_AUTHORITY\.md|PUSH_POLICY\.md|audit_l3_gap_targeted/result\.json)$")
 
 
 def _canonical_sha(obj) -> str:
@@ -65,6 +73,21 @@ def _load_json(p: Path):
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def _read_jsonl(p: Path) -> list[dict]:
+    if not p.is_file():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if line.strip():
+            try:
+                obj = json.loads(line)
+                if isinstance(obj, dict):
+                    out.append(obj)
+            except ValueError:
+                continue
+    return out
 
 
 def _manifest_files(root: Path) -> list[str]:
@@ -149,6 +172,70 @@ def preflight_files(root: Path | None = None, files: list[str] | None = None) ->
     }
 
 
+def memory_budget_lines(root: Path) -> int:
+    """P0 真实采集：AGENTS.md 当前行数（记忆预算门 M7 的输入）。"""
+    return len(_read_text(Path(root) / "AGENTS.md").splitlines())
+
+
+def scheduler_consecutive_ok(root: Path) -> dict:
+    """P0 真实采集：统一调度台账按 role 的连续 OK 计数（只作维护证据，不判 PASS）。"""
+    rows = _read_jsonl(Path(root) / "life_kernel/data/unified_scheduler_log.jsonl")
+    by_role: dict[str, list[dict]] = {}
+    for r in rows:
+        role = str(r.get("role") or "")
+        if role:
+            by_role.setdefault(role, []).append(r)
+    out = {}
+    for role, seq in by_role.items():
+        n = 0
+        for r in reversed(seq):
+            if r.get("status") == "OK" and r.get("rc") == 0:
+                n += 1
+            else:
+                break
+        out[role] = {"consecutive_ok": n, "total": len(seq),
+                     "last_status": seq[-1].get("status")}
+    return {"by_role": out, "total_rows": len(rows)}
+
+
+def consecutive_block_count(root: Path) -> int:
+    """P0 真实采集：统一调度台账末尾连续 FAILED/TIMEOUT/ERROR 次数（M6 block_count）。"""
+    rows = _read_jsonl(Path(root) / "life_kernel/data/unified_scheduler_log.jsonl")
+    n = 0
+    for r in reversed(rows):
+        if r.get("status") in ("FAILED", "TIMEOUT", "ERROR"):
+            n += 1
+        else:
+            break
+    return n
+
+
+def classify_incremental_changes(root: Path, files: list[str]) -> list[dict]:
+    """P0 真实派生：把增量集按路径/行数分类为 M12 的 changes 输入。"""
+    out = []
+    for rel in files:
+        p = root / rel
+        low = rel.lower()
+        if any(k in low for k in ("auth", "permission", "credential", "token", "secret", "policy")):
+            kind = "auth"
+        elif any(k in low for k in ("billing", "payment")):
+            kind = "billing"
+        elif any(k in low for k in ("delete", "remove", "purge")):
+            kind = "deletion"
+        elif "migrat" in low:
+            kind = "migration"
+        else:
+            kind = "other"
+        n_lines = len(_read_text(p).splitlines()) if p.is_file() else 0
+        out.append({
+            "path": rel, "kind": kind,
+            "lines_added": n_lines, "lines_deleted": 0,
+            "line_count_method": "full_file_line_count_not_diff",
+            "reversible": not bool(_CRITICAL_PATH_RX.search(rel)),
+        })
+    return out
+
+
 def _row(tip: int, name: str, gate: str, outcome: str, result: dict | None,
          evidence: list[str], trigger: list[str], missing_input: str = "") -> dict:
     result = result if isinstance(result, dict) else {}
@@ -171,9 +258,38 @@ def _row(tip: int, name: str, gate: str, outcome: str, result: dict | None,
     return row
 
 
-def build_board(root: Path | None = None, *, tests_green: bool | None = None) -> dict:
+def _load_events(root: Path, events, events_path) -> dict:
+    from tools import agent_handover_collector as C
+    if isinstance(events, dict) and "events" in events:
+        return events
+    if isinstance(events, list):
+        return {"available": True, "path": "", "events": events, "invalid_lines": [],
+                "raw_lines": len(events)}
+    return C.read_events(Path(events_path) if events_path else C.default_events_path(root))
+
+
+def _events_by_name(ev_data: dict) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
+    for ev in ev_data.get("events") or []:
+        if isinstance(ev, dict) and ev.get("event"):
+            out.setdefault(str(ev["event"]), []).append(ev)
+    return out
+
+
+def _last_payload(by_name: dict, name: str) -> dict | None:
+    seq = by_name.get(name) or []
+    return (seq[-1].get("payload") if seq else None)
+
+
+def build_board(root: Path | None = None, *, tests_green: bool | None = None,
+                runtime_ok: bool | None = None, verify_ok: bool | None = None,
+                baseline_green: bool | None = None, block_count: int | None = None,
+                events=None, events_path: Path | None = None) -> dict:
     """按表跑 12 行巡检看板；有真实输入才判 PASS/GAP，否则 NO_LIVE_INPUT。"""
     root = Path(root) if root else Path(__file__).resolve().parents[1]
+    ev_data = _load_events(root, events, events_path)
+    integrity_ok = not ev_data.get("invalid_lines")
+    by_name = _events_by_name(ev_data)
     agents = _read_text(root / "AGENTS.md")
     startup_ok = ("tools/status.py" in agents) and ("--quick" in agents)
     has_status_py = (root / "tools/status.py").is_file()
@@ -183,130 +299,24 @@ def build_board(root: Path | None = None, *, tests_green: bool | None = None) ->
         pf = preflight_files(root, inc["files"])
 
     rows = []
+    rows.append(_eval_m1(root, startup_ok, has_status_py, tests_green, runtime_ok, verify_ok, by_name))
+    rows.append(_eval_m2(by_name))
+    rows.append(_eval_m3(by_name))
+    rows.append(_eval_m4(by_name))
+    rows.append(_eval_m5(by_name))
+    rows.append(_eval_m6(tests_green, baseline_green, block_count, root, by_name))
+    rows.append(_eval_m7(root, by_name))
+    rows.append(_eval_m8(root, by_name))
+    rows.append(_eval_m9(root, by_name))
+    rows.append(_eval_m10(root, by_name))
+    rows.append(_eval_m11(inc, pf, by_name))
+    rows.append(_eval_m12(by_name))
 
-    # ── 1. 自验证运行手册就绪门 ─────────────────────────────────────────
-    if tests_green is None:
-        rows.append(_row(
-            1, "自验证运行手册就绪门", "assess_verification_readiness", "NO_LIVE_INPUT", None,
-            ["AGENTS.md startup_documented=%s" % startup_ok,
-             "tools/status.py present=%s" % has_status_py],
-            ["tools/evolution_cycle.py:accept"],
-            "pytest_result（accept 传入真实结果时评估）"))
-    else:
-        spec = {
-            "startup_documented": startup_ok,
-            "startup_command": "python3.11 tools/status.py --quick" if startup_ok else "",
-            "tests_green": tests_green is True,
-            "runtime_checks": [{"kind": "launch", "ok": True}] if has_status_py else [],
-            # 技能仓库级不适用：本仓不是 Claude Code 技能库，只评可自动化验证的启动/运行/测试三件
-            "skill_written": True, "skill_reviewed_by_human": True, "skill_text": "",
-        }
-        r = G.assess_verification_readiness(spec)
-        core_gaps = [g for g in r.get("gaps", [])
-                     if g not in ("SKILL_NOT_WRITTEN", "SKILL_NOT_HUMAN_REVIEWED",
-                                  "SECRET_LITERAL_IN_SKILL")]
-        outcome = "PASS" if not core_gaps else "GAP"
-        rows.append(_row(
-            1, "自验证运行手册就绪门", "assess_verification_readiness", outcome, r,
-            ["tests_green=%s" % tests_green, "startup_ok=%s" % startup_ok,
-             "gaps=%s" % ",".join(r.get("gaps", []))],
-            ["tools/evolution_cycle.py:accept"],
-            ""))
-
-    # ── 2–5 / 7–8 / 10 / 12：尚无自动采集器输入，如实标 NO_LIVE_INPUT ───
-    rows.append(_row(
-        2, "目标升层 + 类别级修复验收",
-        "elevate_scope / evaluate_class_fix", "NO_LIVE_INPUT", None,
-        ["no incident-class dataset in repo"],
-        ["tools/evolution_cycle.py:accept"],
-        "class_incident_dataset（批次缺陷台账）"))
-    rows.append(_row(
-        3, "结果合同 + 达标判定", "outcome_contract / goal_met", "NO_LIVE_INPUT", None,
-        ["WORK_ITEMS.md 为散文，无可测合同结构"],
-        ["tools/evolution_cycle.py:accept"],
-        "outcome_contract_record（带基线与实跑证据的达标记录）"))
-    rows.append(_row(
-        4, "开工前澄清门 + 偏离台账", "clarification_gate / deviation_ledger", "NO_LIVE_INPUT", None,
-        ["no question/deviation ledger in repo"],
-        ["tools/evolution_cycle.py:accept"],
-        "clarification_questions / deviation_entries"))
-    rows.append(_row(
-        5, "隔离证伪复核门", "adversarial_verify", "NO_LIVE_INPUT", None,
-        ["no refutation records in repo"],
-        ["tools/evolution_cycle.py:accept"],
-        "findings + refutation_records"))
-    if tests_green is None:
-        rows.append(_row(
-            6, "Stop hook 完成门", "finish_gate", "NO_LIVE_INPUT", None,
-            ["pytest result not supplied"],
-            ["tools/evolution_cycle.py:accept"],
-            "pytest_result（accept 传入真实结果时评估）"))
-    else:
-        checks = [{"name": "pytest", "kind": "test", "ok": tests_green is True}]
-        r = G.finish_gate({"baseline_green": True, "block_count": 0}, checks)
-        outcome = "PASS" if r.get("action") == "ALLOW_FINISH" else "GAP"
-        rows.append(_row(
-            6, "Stop hook 完成门", "finish_gate", outcome, r,
-            ["tests_green=%s" % tests_green],
-            ["tools/evolution_cycle.py:accept"],
-            ""))
-    rows.append(_row(
-        7, "纠正→规则晋升 + 记忆预算", "correction_to_rule / memory_budget_status",
-        "NO_LIVE_INPUT", None,
-        ["no correction records in repo"],
-        ["tools/evolution_cycle.py:accept"],
-        "correction_records + memory_line_count"))
-    rows.append(_row(
-        8, "权限求值 + 策略体检", "evaluate_permission / policy_hygiene", "NO_LIVE_INPUT", None,
-        [".claude/settings.json absent"],
-        ["tools/evolution_cycle.py:accept"],
-        "permission_policy（hard_deny / soft_deny / $defaults）"))
-
-    # ── 9. 云端交接：本仓快照无 .git → 真实状态下 BLOCKED ────────────────
-    has_git = (root / ".git").exists()
-    hp = G.handoff_packet({
-        "summary": "§4S833 board automation wiring",
-        "branch": "" if not has_git else "unknown",
-        "committed": False if not has_git else None,
-        "pushed": False if not has_git else None,
-        "same_repo": True,
-    })
-    m9_outcome = "PASS" if hp.get("status") == "READY" else ("GAP" if has_git else "NO_LIVE_INPUT")
-    rows.append(_row(
-        9, "云端交接包 + 并行会话隔离", "handoff_packet / parallel_session_conflicts",
-        m9_outcome, hp,
-        ["workspace_has_git=%s" % has_git, "blockers=%s" % ",".join(hp.get("blockers", []))],
-        ["tools/heartbeat_evolution.py"],
-        "" if has_git else "git_metadata（本仓为无 .git 快照，云端交接不可用）"))
-
-    # ── 10. 周期维护合同：无可验收的维护结果输入 ────────────────────────
-    rows.append(_row(
-        10, "周期维护任务合同", "evaluate_maintenance_result", "NO_LIVE_INPUT", None,
-        ["no scheduled maintenance result record"],
-        ["tools/evolution_cycle.py:accept"],
-        "maintenance_task + result（复现/修复前失败/连续通过次数）"))
-
-    # ── 11. 合并前船闸：真实增量集 + 内容扫描 + 临时文件 ────────────────
-    if pf is None:
-        rows.append(_row(
-            11, "合并前船闸", "ship_preflight", "NO_LIVE_INPUT", None,
-            ["push baseline snapshot unavailable"],
-            ["tools/push_incremental.py"],
-            "push_baseline_manifest.jsonl"))
-    else:
-        rows.append(_row(
-            11, "合并前船闸", "ship_preflight", "PASS" if pf["ok"] else "GAP", pf,
-            ["incremental_files=%d" % pf["files"], "content_scanned=%d" % pf["scanned"],
-             "secret_findings=%d" % len(pf["secret_findings"]),
-             "temp_files=%d" % len(pf["temp_files"])],
-            ["tools/push_incremental.py", "tools/status.py --handover-board"],
-            ""))
-
-    rows.append(_row(
-        12, "审查分诊 + 自述核验", "review_triage", "NO_LIVE_INPUT", None,
-        ["no change-risk / self-report input"],
-        ["tools/evolution_cycle.py:accept"],
-        "changes_risk_classification + self_report（实跑命令/未查项/独立复跑）"))
+    if not integrity_ok:
+        for r in rows:
+            if r["outcome"] == "PASS":
+                r["outcome"] = "GAP"
+                r["evidence"].append("event_ledger_integrity_broken")
 
     outcomes = {"PASS": 0, "GAP": 0, "NO_LIVE_INPUT": 0}
     for r in rows:
@@ -326,6 +336,9 @@ def build_board(root: Path | None = None, *, tests_green: bool | None = None) ->
         "summary": summary,
         "tests_green_supplied": tests_green is not None,
         "incremental_files": len(inc.get("files") or []),
+        "event_integrity_ok": integrity_ok,
+        "event_count": len(ev_data.get("events") or []),
+        "event_invalid_lines": len(ev_data.get("invalid_lines") or []),
         "auto_adopt_allowed": False,
         "auto_accepted": False,
         "verdict": "GAP_INCONCLUSIVE",
@@ -333,6 +346,365 @@ def build_board(root: Path | None = None, *, tests_green: bool | None = None) ->
     body.update(G.EXPECTED_SIX)
     body["board_sha"] = _canonical_sha({"rows": rows, "summary": summary})
     return body
+
+
+def _eval_m1(root, startup_ok, has_status_py, tests_green, runtime_ok, verify_ok, by_name):
+    ev = _last_payload(by_name, "M1_VERIFICATION_READINESS")
+    if ev is not None:
+        r = G.assess_verification_readiness(ev)
+        core_gaps = [g for g in r.get("gaps", [])
+                     if g not in ("SKILL_NOT_WRITTEN", "SKILL_NOT_HUMAN_REVIEWED", "SECRET_LITERAL_IN_SKILL")]
+        outcome = "PASS" if not core_gaps else "GAP"
+        return _row(1, "自验证运行手册就绪门", "assess_verification_readiness", outcome, r,
+                    ["event=M1_VERIFICATION_READINESS", "tests_green=%s" % ev.get("tests_green"),
+                     "runtime_checks=%d" % r.get("runtime_check_count", 0),
+                     "gaps=%s" % ",".join(r.get("gaps", []))],
+                    ["tools/evolution_cycle.py:finalize", "tools/agent_handover_collector.py"], "")
+    if tests_green is None:
+        return _row(1, "自验证运行手册就绪门", "assess_verification_readiness", "NO_LIVE_INPUT", None,
+                    ["AGENTS.md startup_documented=%s" % startup_ok,
+                     "tools/status.py present=%s" % has_status_py],
+                    ["tools/evolution_cycle.py:accept"],
+                    "pytest_result + runtime_ok（不接受常量替代实跑）")
+    # P0：runtime_checks 只来自真实传入的 runtime_ok，不再硬编码 True
+    checks = ([{"kind": "assert", "ok": runtime_ok is True}] if runtime_ok is not None else [])
+    spec = {
+        "startup_documented": startup_ok,
+        "startup_command": "python3.11 tools/status.py --quick" if startup_ok else "",
+        "tests_green": tests_green is True,
+        "runtime_checks": checks,
+        "skill_written": True, "skill_reviewed_by_human": True, "skill_text": "",
+    }
+    r = G.assess_verification_readiness(spec)
+    core_gaps = [g for g in r.get("gaps", [])
+                 if g not in ("SKILL_NOT_WRITTEN", "SKILL_NOT_HUMAN_REVIEWED", "SECRET_LITERAL_IN_SKILL")]
+    outcome = "PASS" if not core_gaps else "GAP"
+    return _row(1, "自验证运行手册就绪门", "assess_verification_readiness", outcome, r,
+                ["tests_green=%s" % tests_green, "runtime_ok=%s" % runtime_ok,
+                 "startup_ok=%s" % startup_ok, "gaps=%s" % ",".join(r.get("gaps", []))],
+                ["tools/evolution_cycle.py:accept"],
+                "" if runtime_ok is not None else "runtime_ok（真实启动/运行态检查，不可硬编码）")
+
+
+def _eval_m2(by_name):
+    ev = _last_payload(by_name, "M2_CLASS_FIX")
+    if ev is None:
+        return _row(2, "目标升层 + 类别级修复验收", "elevate_scope / evaluate_class_fix",
+                    "NO_LIVE_INPUT", None, ["no structured class-incident dataset in repo"],
+                    ["tools/agent_handover_collector.py"],
+                    "M2_CLASS_FIX 事件（批次缺陷台账）")
+    cf = G.evaluate_class_fix(ev.get("result") or {})
+    sc = G.elevate_scope(ev.get("request") or {}, ev.get("access"))
+    outcome = "PASS" if (cf["status"] == "CLASS_VERIFIED" and not sc["upgrade_needed"]) else "GAP"
+    return _row(2, "目标升层 + 类别级修复验收", "elevate_scope / evaluate_class_fix", outcome, cf,
+                ["event=M2_CLASS_FIX", "scope=%s" % sc["level"],
+                 "missing_access=%s" % ",".join(sc.get("missing_access", [])),
+                 "violations=%s" % ",".join(cf.get("violations", []))],
+                ["tools/agent_handover_collector.py"], "")
+
+
+def _eval_m3(by_name):
+    contract_ev = _last_payload(by_name, "M3_OUTCOME_CONTRACT")
+    meas_ev = _last_payload(by_name, "M3_GOAL_MEASUREMENT")
+    if contract_ev is None and meas_ev is None:
+        return _row(3, "结果合同 + 达标判定", "outcome_contract / goal_met", "NO_LIVE_INPUT", None,
+                    ["WORK_ITEMS.md 为散文，无可测合同结构"],
+                    ["tools/agent_handover_collector.py"],
+                    "M3_OUTCOME_CONTRACT + M3_GOAL_MEASUREMENT 事件")
+    c = G.outcome_contract(contract_ev or {})
+    m = G.goal_met(meas_ev.get("contract") or contract_ev or {},
+                   meas_ev.get("measurement") or {}) if meas_ev else None
+    # 合同成立但无实跑度量不得判 PASS（目标必须靠 measurement 证成）
+    outcome = "PASS" if (c["ok"] and m is not None and m["achieved"]) else "GAP"
+    return _row(3, "结果合同 + 达标判定", "outcome_contract / goal_met", outcome,
+                m or c,
+                ["contract_event=%s" % (contract_ev is not None),
+                 "measurement_event=%s" % (meas_ev is not None),
+                 "contract_violations=%s" % ",".join(c.get("violations", [])),
+                 "goal_reasons=%s" % ",".join((m or {}).get("reasons", []))],
+                ["tools/agent_handover_collector.py"],
+                "" if meas_ev is not None else "M3_GOAL_MEASUREMENT 事件（实跑度量）")
+
+
+def _eval_m4(by_name):
+    q = _last_payload(by_name, "M4_CLARIFICATION")
+    d = _last_payload(by_name, "M4_DEVIATION")
+    if q is None and d is None:
+        return _row(4, "开工前澄清门 + 偏离台账", "clarification_gate / deviation_ledger",
+                    "NO_LIVE_INPUT", None, ["no structured question/deviation ledger in repo"],
+                    ["tools/agent_handover_collector.py"],
+                    "M4_CLARIFICATION / M4_DEVIATION 事件")
+    cg = G.clarification_gate(q.get("questions") or []) if q else None
+    dl = G.deviation_ledger(d.get("entries") or [], int(d.get("observed_deviations") or 0)) if d else None
+    ok = (cg is None or cg["can_plan"]) and (dl is None or dl["ok"])
+    outcome = "PASS" if ok else "GAP"
+    return _row(4, "开工前澄清门 + 偏离台账", "clarification_gate / deviation_ledger", outcome,
+                dl or cg,
+                ["clarification_event=%s" % (q is not None), "deviation_event=%s" % (d is not None),
+                 "clarification_status=%s" % ((cg or {}).get("status") or "NO_INPUT"),
+                 "violations=%s" % ",".join((cg or {}).get("violations", []) + (dl or {}).get("violations", []))],
+                ["tools/agent_handover_collector.py"], "")
+
+
+def _eval_m5(by_name):
+    ev = _last_payload(by_name, "M5_REFUTATION")
+    if ev is None:
+        return _row(5, "隔离证伪复核门", "adversarial_verify", "NO_LIVE_INPUT", None,
+                    ["no structured refutation records in repo"],
+                    ["tools/agent_handover_collector.py"],
+                    "M5_REFUTATION 事件（isolated_agent 须如实）")
+    r = G.adversarial_verify(ev.get("findings") or [], ev.get("refutations"), ev.get("claimed_confirmed"))
+    outcome = "PASS" if (r["ok"] and not r["unverified"]) else "GAP"
+    return _row(5, "隔离证伪复核门", "adversarial_verify", outcome, r,
+                ["event=M5_REFUTATION", "total=%d" % r["total"],
+                 "confirmed=%d" % len(r["confirmed"]), "refuted=%d" % len(r["refuted"]),
+                 "unverified=%d" % len(r["unverified"]),
+                 "violations=%s" % ",".join(r.get("violations", []))],
+                ["tools/agent_handover_collector.py"], "")
+
+
+def _eval_m6(tests_green, baseline_green, block_count, root, by_name):
+    ev = _last_payload(by_name, "M6_FINISH_GATE")
+    if ev is not None:
+        r = G.finish_gate(ev.get("state") or {}, ev.get("checks") or [])
+        outcome = "PASS" if r.get("action") == "ALLOW_FINISH" else "GAP"
+        return _row(6, "Stop hook 完成门", "finish_gate", outcome, r,
+                    ["event=M6_FINISH_GATE", "action=%s" % r.get("action"),
+                     "reason=%s" % r.get("reason"), "warnings=%s" % ",".join(r.get("warnings", []))],
+                    ["tools/evolution_cycle.py:finalize", "tools/agent_handover_collector.py"], "")
+    if tests_green is None or baseline_green is None:
+        return _row(6, "Stop hook 完成门", "finish_gate", "NO_LIVE_INPUT", None,
+                    ["pytest/baseline result not supplied"],
+                    ["tools/evolution_cycle.py:accept"],
+                    "pytest_result + baseline_green + block_count（不接受常量替代）")
+    checks = [{"name": "pytest", "kind": "test", "ok": tests_green is True}]
+    r = G.finish_gate({"baseline_green": baseline_green is True,
+                       "block_count": int(block_count if block_count is not None
+                                          else consecutive_block_count(root))}, checks)
+    outcome = "PASS" if r.get("action") == "ALLOW_FINISH" else "GAP"
+    return _row(6, "Stop hook 完成门", "finish_gate", outcome, r,
+                ["tests_green=%s" % tests_green, "baseline_green=%s" % baseline_green,
+                 "action=%s" % r.get("action")],
+                ["tools/evolution_cycle.py:accept"], "")
+
+
+def _eval_m7(root, by_name):
+    lines = memory_budget_lines(root)
+    budget = G.memory_budget_status(lines, 0)
+    corr = None
+    corr_ev = _last_payload(by_name, "M7_CORRECTION")
+    if corr_ev is not None:
+        corr = G.correction_to_rule(corr_ev.get("corrections") or [])
+    outcome = "PASS" if (budget["within_budget"] and (corr is None or corr["ok"])) else "GAP"
+    ev_evidence = "event=M7_CORRECTION" if corr_ev is not None else \
+        "correction_events=0 (no structured source; not evidence of zero corrections)"
+    return _row(7, "纠正→规则晋升 + 记忆预算", "correction_to_rule / memory_budget_status",
+                outcome, corr or budget,
+                ["AGENTS.md lines=%d/%d" % (lines, budget["limit"]), ev_evidence,
+                 "violations=%s" % ",".join((corr or {}).get("violations", []))],
+                ["tools/heartbeat_evolution.py", "tools/agent_handover_collector.py"],
+                "" if corr_ev is not None else "M7_CORRECTION 事件（纠正记录）")
+
+
+def _eval_m8(root, by_name):
+    ev = _last_payload(by_name, "M8_POLICY_HYGIENE")
+    policy = _load_json(root / "tools/agent_handover_policy.json")
+    if ev is None and policy is None:
+        return _row(8, "权限求值 + 策略体检", "evaluate_permission / policy_hygiene",
+                    "NO_LIVE_INPUT", None,
+                    [".claude/settings.json absent; tools/agent_handover_policy.json absent"],
+                    ["tools/agent_handover_collector.py"],
+                    "M8_POLICY_HYGIENE 事件或 tools/agent_handover_policy.json")
+    pol = policy or ev
+    hy = G.policy_hygiene(pol)
+    perm_ev = _last_payload(by_name, "M8_PERMISSION_DECISION")
+    perm = G.evaluate_permission(perm_ev.get("request") or {}, pol) if perm_ev else None
+    outcome = "PASS" if (hy["ok"] and (perm is None or perm["ineffective_rule"] is not True)) else "GAP"
+    return _row(8, "权限求值 + 策略体检", "evaluate_permission / policy_hygiene", outcome,
+                perm or hy,
+                ["policy_source=%s" % ("file" if policy else "event"),
+                 "hygiene_violations=%s" % ",".join(hy.get("violations", [])),
+                 "permission_decision=%s" % ((perm or {}).get("reason") or "NO_PROBE")],
+                ["tools/agent_handover_collector.py"], "")
+
+
+def _eval_m9(root, by_name):
+    has_git = (root / ".git").exists()
+    ev = _last_payload(by_name, "M9_HANDOFF_PACKET")
+    if ev is not None:
+        hp = G.handoff_packet(ev)
+        return _row(9, "云端交接包 + 并行会话隔离", "handoff_packet / parallel_session_conflicts",
+                    "PASS" if hp.get("status") == "READY" else "GAP", hp,
+                    ["event=M9_HANDOFF_PACKET", "blockers=%s" % ",".join(hp.get("blockers", []))],
+                    ["tools/agent_handover_collector.py"], "")
+    hp = G.handoff_packet({
+        "summary": "§4S834 board automation wiring",
+        "branch": "" if not has_git else "unknown",
+        "committed": False if not has_git else None,
+        "pushed": False if not has_git else None,
+        "same_repo": True,
+    })
+    m9_outcome = "PASS" if hp.get("status") == "READY" else ("GAP" if has_git else "NO_LIVE_INPUT")
+    return _row(9, "云端交接包 + 并行会话隔离", "handoff_packet / parallel_session_conflicts",
+                m9_outcome, hp,
+                ["workspace_has_git=%s" % has_git, "blockers=%s" % ",".join(hp.get("blockers", []))],
+                ["tools/heartbeat_evolution.py"],
+                "" if has_git else "git_metadata（本仓为无 .git 快照，云端交接不可用）")
+
+
+def _eval_m10(root, by_name):
+    sched = scheduler_consecutive_ok(root)
+    ev = _last_payload(by_name, "M10_MAINTENANCE_RESULT")
+    sched_ev = (by_name.get("M10_SCHEDULED_RUN") or [])
+    if ev is None:
+        return _row(10, "周期维护任务合同", "evaluate_maintenance_result", "NO_LIVE_INPUT", None,
+                    ["no structured maintenance result event",
+                     "scheduler_consecutive_ok=%s" % json.dumps(sched["by_role"], ensure_ascii=False),
+                     "scheduled_run_events=%d (evidence_only)" % len(sched_ev)],
+                    ["tools/unified_scheduler.py", "tools/agent_handover_collector.py"],
+                    "M10_MAINTENANCE_RESULT 事件（复现/修复前失败/连续通过次数）")
+    r = G.evaluate_maintenance_result(ev.get("task") or {}, ev.get("result") or {})
+    outcome = "PASS" if (r["ok"] and r["action"] in ("CREATE_DRAFT_PR", "SKIP_OPEN_PR_EXISTS")) else "GAP"
+    return _row(10, "周期维护任务合同", "evaluate_maintenance_result", outcome, r,
+                ["event=M10_MAINTENANCE_RESULT", "action=%s" % r.get("action"),
+                 "passes=%s/%s" % (r.get("consecutive_passes"), r.get("required")),
+                 "violations=%s" % ",".join(r.get("violations", []))],
+                ["tools/agent_handover_collector.py"], "")
+
+
+def _eval_m11(inc, pf, by_name):
+    ev = _last_payload(by_name, "M11_SHIP_PREFLIGHT")
+    if pf is None:
+        if ev is None:
+            return _row(11, "合并前船闸", "ship_preflight", "NO_LIVE_INPUT", None,
+                        ["push baseline snapshot unavailable"],
+                        ["tools/push_incremental.py"], "push_baseline_manifest.jsonl")
+        pf = ev
+    if ev is not None:
+        # 事件与本轮实测并存时以更严格的实测为准（不放水）
+        if pf is not None and not pf.get("ok"):
+            pass
+        else:
+            pf = ev
+    return _row(11, "合并前船闸", "ship_preflight", "PASS" if pf.get("ok") else "GAP", pf,
+                ["incremental_files=%d" % pf.get("files", 0),
+                 "content_scanned=%d" % pf.get("scanned", 0),
+                 "secret_findings=%d" % len(pf.get("secret_findings") or []),
+                 "temp_files=%d" % len(pf.get("temp_files") or [])],
+                ["tools/push_incremental.py", "tools/status.py --handover-board"],
+                "")
+
+
+def _eval_m12(by_name):
+    ev = _last_payload(by_name, "M12_REVIEW_TRIAGE")
+    if ev is None:
+        return _row(12, "审查分诊 + 自述核验", "review_triage", "NO_LIVE_INPUT", None,
+                    ["no structured change-risk / self-report event"],
+                    ["tools/evolution_cycle.py:finalize", "tools/agent_handover_collector.py"],
+                    "M12_REVIEW_TRIAGE 事件（changes_risk_classification + self_report）")
+    r = G.review_triage(ev.get("changes") or [], ev.get("self_report") or {})
+    outcome = "PASS" if r.get("status") == "REVIEW_READY" else "GAP"
+    return _row(12, "审查分诊 + 自述核验", "review_triage", outcome, r,
+                ["event=M12_REVIEW_TRIAGE", "ordered=%d" % len(r.get("ordered_paths", [])),
+                 "must_review=%d" % len(r.get("must_review", [])),
+                 "independent_rerun_ok=%s" % r.get("independent_rerun_ok"),
+                 "violations=%s" % ",".join(r.get("violations", []))],
+                ["tools/evolution_cycle.py:finalize", "tools/agent_handover_collector.py"], "")
+
+
+def _ts() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def emit_finalize_events(root: Path | None = None, *, progress: dict | None = None,
+                         quick_ok: bool, verify_ok: bool | None = None, section: str) -> dict:
+    """P0/P1：finalize 用真实执行结果派生并提交 M1/M6/M7/M12 事件（不自动采纳）。"""
+    from tools import agent_handover_collector as C
+    root = Path(root) if root else ROOT
+    path = C.default_events_path(root)
+    progress = progress or {}
+    sig = str(progress.get("signature") or "no_pytest")
+    startup_ok = ("tools/status.py" in _read_text(root / "AGENTS.md")) and ("--quick" in _read_text(root / "AGENTS.md"))
+    # 独立复跑：用与 quick 不同口径的 manifest 全量文件 SHA 对拍（纯只读）
+    from tools import release_manifest as RM
+    ind = RM.verify(root, root / "RELEASE_MANIFEST.json")
+    vok = verify_ok if verify_ok is not None else ind["ok"]
+    inc = incremental_files(root)
+    changes = classify_incremental_changes(root, inc.get("files") or [])
+    ordered = sorted(changes, key=G._risk_score, reverse=True)
+    cmds = ["python3.11 tools/status.py --quick",
+            "python3.11 tools/release_manifest.py verify",
+            "python3.11 -m pytest -qq"]
+    self_report = {
+        "reported_checks": [
+            {"name": "status_quick", "command": cmds[0], "ran": quick_ok is True},
+            {"name": "manifest_verify", "command": cmds[1], "ran": ind["ok"] is True},
+            {"name": "pytest", "command": cmds[2], "ran": progress.get("ok") is True},
+        ],
+        "actual_commands": cmds,
+        "unchecked": ["runtime_app_launch", "human_code_review"],
+        "decisions": ["auto_adopt_allowed=False", "verdict_unchanged=True"],
+        "hardest_to_undo": str(ordered[0]["path"]) if ordered else "",
+        "independent_rerun": {"check": "manifest_verify", "ran": ind["ok"] is True},
+    }
+    specs = [
+        ("M1_VERIFICATION_READINESS", {
+            "startup_documented": startup_ok,
+            "startup_command": "python3.11 tools/status.py --quick" if startup_ok else "",
+            "tests_green": progress.get("ok") is True,
+            "runtime_checks": [{"kind": "assert", "ok": (quick_ok is True and vok is True)}],
+            "skill_written": True, "skill_reviewed_by_human": True, "skill_text": "",
+        }),
+        ("M6_FINISH_GATE", {
+            "state": {"baseline_green": (quick_ok is True and vok is True),
+                      "block_count": consecutive_block_count(root)},
+            "checks": [
+                {"name": "status_quick", "kind": "assert", "ok": quick_ok is True},
+                {"name": "manifest_verify", "kind": "assert", "ok": vok is True},
+                {"name": "pytest", "kind": "test", "ok": progress.get("ok") is True},
+            ],
+        }),
+        ("M7_MEMORY_BUDGET", {"current_lines": memory_budget_lines(root), "procedural_lines": 0}),
+        ("M12_REVIEW_TRIAGE", {"changes": changes, "self_report": self_report}),
+    ]
+    results = []
+    for name, payload in specs:
+        res = C.emit(name, payload, path=path, ts=_ts(),
+                     dedup_key=f"{section}:{name}:{sig}:{ind['expected_digest'][:12]}")
+        results.append(res)
+    return {"schema": "agent-handover-emit/v1", "section": section,
+            "events_path": str(path), "independent_rerun_ok": ind["ok"],
+            "results": results, "auto_adopt_allowed": False}
+
+
+def emit_push_event(root: Path | None = None, *, files: list[str], pf: dict,
+                    section: str) -> dict:
+    """P1：真实推送前把 M11 船闸结果落事件台账（dry-run 不调用）。"""
+    from tools import agent_handover_collector as C
+    root = Path(root) if root else ROOT
+    payload = dict(pf)
+    payload["event_scope"] = "push_incremental_real_run"
+    return C.emit("M11_SHIP_PREFLIGHT", payload, path=C.default_events_path(root),
+                  ts=_ts(), dedup_key=f"{section}:M11:{_canonical_sha(files)[:12]}")
+
+
+def emit_scheduler_event(events_path: Path, *, role: str, period_key: str,
+                         status: str, rc, ts: str) -> dict:
+    """P1：统一调度器真实执行后落 M10_SCHEDULED_RUN 证据事件（只作 evidence）。"""
+    from tools import agent_handover_collector as C
+    return C.emit("M10_SCHEDULED_RUN", {"role": role, "period_key": period_key,
+                                        "status": status, "rc": rc},
+                  path=events_path, ts=ts,
+                  dedup_key=f"M10_SCHEDULED_RUN:{role}:{period_key}:{status}")
+
+
+def emit_heartbeat_budget_event(events_path: Path, *, ts: str) -> dict:
+    """P1：心跳真实读取 AGENTS.md 行数并落 M7_MEMORY_BUDGET 事件。"""
+    from tools import agent_handover_collector as C
+    lines = memory_budget_lines(ROOT)
+    return C.emit("M7_MEMORY_BUDGET", {"current_lines": lines, "procedural_lines": 0},
+                  path=events_path, ts=ts,
+                  dedup_key=f"M7_MEMORY_BUDGET:{lines}:{G.memory_budget_status(lines)['limit']}")
 
 
 def compact(board: dict) -> dict:
@@ -345,6 +717,8 @@ def compact(board: dict) -> dict:
         "gap": s.get("gap", 0),
         "no_live_input": s.get("no_live_input", 0),
         "evaluated": s.get("evaluated", 0),
+        "event_integrity_ok": b.get("event_integrity_ok", True),
+        "event_count": b.get("event_count", 0),
         "outcomes": [{"tip": r.get("tip"), "outcome": r.get("outcome")}
                      for r in (b.get("rows") or [])],
         "board_sha": b.get("board_sha"),
@@ -364,8 +738,9 @@ def render_table(board: dict) -> str:
             r.get("tip"), str(r.get("name"))[:40], str(r.get("gate"))[:29],
             r.get("outcome"), ev))
     s = board.get("summary") or {}
-    lines.append("  ── 合计 rows=%s PASS=%s GAP=%s NO_LIVE_INPUT=%s auto_adopt_allowed=%s sha=%s" % (
+    lines.append("  ── 合计 rows=%s PASS=%s GAP=%s NO_LIVE_INPUT=%s events=%s integrity=%s auto_adopt_allowed=%s sha=%s" % (
         s.get("rows"), s.get("pass"), s.get("gap"), s.get("no_live_input"),
+        board.get("event_count", 0), board.get("event_integrity_ok", True),
         s.get("auto_adopt_allowed"), str(board.get("board_sha") or "")[:12]))
     return "\n".join(lines)
 

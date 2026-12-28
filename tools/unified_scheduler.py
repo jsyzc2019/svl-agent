@@ -188,6 +188,11 @@ def run_role(role: str, *, dry_run: bool = False, now=None,
            "role": role, "period_key": pk, "status": out["status"], "rc": out["rc"],
            "detail": out["detail"], "due_reason": reason, **_boundary()}
     append_state(rec)
+    # §4S834 P1：真实调度执行后落 M10_SCHEDULED_RUN 证据事件（仅 evidence，不判维护 PASS）
+    from tools import agent_handover_board as AHB
+    AHB.emit_scheduler_event(state_path().parent / "agent_handover_events.jsonl",
+                             role=role, period_key=pk, status=out["status"],
+                             rc=out["rc"], ts=rec["ts"])
     return out
 
 

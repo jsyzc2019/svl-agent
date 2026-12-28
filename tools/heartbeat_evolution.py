@@ -748,6 +748,11 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
     from tools import agent_handover_board as AHB
     ah_posture = AH.posture(gov_rows_now, hb_rows_now)
     # §4S833 按表自动巡检：每次心跳把 12 行看板真跑一遍（有输入才判，无输入如实 NO_LIVE_INPUT）
+    # §4S834 P1：心跳真实读取记忆预算并落事件（路径随 governance_path 派生，隔离测试）
+    _gov_p = Path(str(governance_path))
+    _events_dir = _gov_p.parent if str(_gov_p.parent) not in ("", ".") else Path(ROOT) / "life_kernel" / "data"
+    AHB.emit_heartbeat_budget_event(
+        _events_dir / "agent_handover_events.jsonl", ts=hl_ts)
     ah_board = AHB.build_board()
     ah_board_c = AHB.compact(ah_board)
     evo_events.append({

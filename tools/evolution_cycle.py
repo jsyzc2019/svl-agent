@@ -1176,7 +1176,13 @@ def accept(pytest_log: Path | None = None) -> dict:
     collected_ok = progress is None or snap.get("tests_collected") == progress["collected"]
     # §4S833 按表自动巡检：有真实 pytest 结果时喂给 M1/M6，否则对应条目如实 NO_LIVE_INPUT
     from tools import agent_handover_board as AHB
-    handover_board = AHB.build_board(ROOT, tests_green=(progress["ok"] if progress else None))
+    verify_ok = mv.get("rc") == 0
+    quick_ok = quick.get("ok") is True
+    handover_board = AHB.build_board(
+        ROOT, tests_green=(progress["ok"] if progress else None),
+        runtime_ok=(quick_ok and verify_ok), verify_ok=verify_ok,
+        baseline_green=(quick_ok and verify_ok),
+        block_count=AHB.consecutive_block_count(ROOT))
     hb_summary = AHB.compact(handover_board)
     hb_ok = (hb_summary["rows"] == 12 and hb_summary["auto_adopt_allowed"] is False
              and all(r.get("verdict") == "GAP_INCONCLUSIVE"
@@ -1387,6 +1393,17 @@ def finalize(pytest_log: Path | None = None, *, run_pytest: bool = True,
             raise CycleGuardError(f"全量 pytest 日志精确统计失败: {e}") from e
         if not progress["ok"]:
             raise CycleGuardError(f"全量 pytest 含失败/致命行: {progress['fatal_lines'][:3]}")
+    # §4S834 P1：finalize 用真实执行结果派生并提交 M1/M6/M7/M12 事件（不自动采纳）
+    from tools import agent_handover_board as AHB
+    _sec_no = max(int(x) for x in re.findall(r"<!-- §4S(\d+)",
+                                             (ROOT / "SESSION_HANDOFF.md").read_text(encoding="utf-8")))
+    # 仅在有真实 pytest 结果时提交结构化事件；run_pytest=False 无结果则不伪造
+    if progress is not None:
+        emit_res = AHB.emit_finalize_events(
+            ROOT, progress=progress, quick_ok=quick["ok"], verify_ok=None,
+            section="§4S%d" % _sec_no)
+        steps.append({"step": "handover_emit", "events": len(emit_res["results"]),
+                      "independent_rerun_ok": emit_res["independent_rerun_ok"]})
     acc = accept(pytest_log)
     steps.append({"step": "accept", "all_ok": acc["all_ok"]})
     if not acc["all_ok"]:

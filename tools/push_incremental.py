@@ -194,6 +194,8 @@ def main(argv=None) -> int:
                          "temp_files": pf["temp_files"][:10]}, ensure_ascii=False))
         return 3
 
+    if not args.dry_run:
+        AHB.emit_push_event(ROOT, files=incremental, pf=pf, section="§4S834")
     if args.dry_run:
         for p in incremental:
             _log("  + " + p)
