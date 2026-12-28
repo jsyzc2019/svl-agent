@@ -248,8 +248,9 @@ def test_h01_historical_audit_statistics_unchanged():
     # §4S835-rootfix 新增 1 个审计目录（自进化运行自检问题根治）→ total 168→169，其余不变（RDB-33）
     # §4S836 新增 1 个审计目录（arXiv 2611.37168 + Awesome-RSI 机制化）→ total 169→170，其余不变（RDB-34）
     # §4S837 新增 1 个审计目录（每周制约普查与Workflow凭据分用）→ total 170→171，其余不变（RDB-35）
+    # §4S838 新增 1 个审计目录（FishWoWaterA Context Engineering 万字长文深研借鉴）→ total 171→172，其余不变（RDB-36）
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        171, 34, 31, 30)
+        172, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

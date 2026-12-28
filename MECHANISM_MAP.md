@@ -26,15 +26,15 @@
 | 知识库条目 | 507 | `knowledge_base_store.json` |
 | 会拦门禁 check_* | 1618 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 13332 | `pytest --collect-only` 现场实测 |
-| 测试文件 | 548 | `tests/` + `life_kernel/tests/` |
-| 可执行模块 | 489 | `svagent/*.py`（不含 `__init__.py`） |
+| 现场测试项 | 13339 | `pytest --collect-only` 现场实测 |
+| 测试文件 | 549 | `tests/` + `life_kernel/tests/` |
+| 可执行模块 | 490 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
 | 自检用例 / no_contract | 100 / 6 | `run_mechanism_selfcheck()` |
 | 盲区 defined/registered/covered | 98 / 98 / 98 | `detect_registration_blindspot()` |
 | 边界违规 | 0 | `run_mechanism_selfcheck()` |
 | 预注册完整性 | 144/144，drift 0 | `check_prereg_integrity()` |
-| 证据目录 | 171（五件套齐全 34） | `audit_*/` 实测 |
+| 证据目录 | 172（五件套齐全 34） | `audit_*/` 实测 |
 | 注册入口动词分层 | adjudicate_7 / audit_5 / check_36 / detect_2 / guard_1 / other226 / verify_2 | `svagent._LAZY` key 前缀 |
 
 > 诚实边界：模拟线（autopoiesis/self_evolving/telos/axiology/mechanism/estimation）
