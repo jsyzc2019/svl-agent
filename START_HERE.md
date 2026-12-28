@@ -22,7 +22,7 @@
 | 知识库条目 | 507 | `knowledge_base_store.json` |
 | 会拦门禁 check_* | 1618 | `svagent/*.py` AST 扫描 |
 | 测试项 | 1773 | 历史 soundness 锚点 20261201（非现场值，勿改；现场值见下行） |
-| 现场测试项 | 13331 | `pytest --collect-only` 现场实测 |
+| 现场测试项 | 13332 | `pytest --collect-only` 现场实测 |
 | 测试文件 | 548 | `tests/` + `life_kernel/tests/` |
 | 可执行模块 | 489 | `svagent/*.py`（不含 `__init__.py`） |
 | 注册入口 / 模块 | 279 / 108 | `svagent._LAZY` |
