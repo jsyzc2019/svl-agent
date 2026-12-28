@@ -217,7 +217,8 @@ def test_audit_all_counts():
     # §4S836 新增 1 个审计目录（arXiv 2611.37168 + Awesome-RSI 机制化）→ total 169→170，其余不变（RDB-34）
     # §4S837 新增 1 个审计目录（每周制约普查与Workflow凭据分用）→ total 170→171，其余不变（RDB-35）
     # §4S838 新增 1 个审计目录（FishWoWaterA Context Engineering 万字长文深研借鉴）→ total 171→172，其余不变（RDB-36）
-    assert a["total"] == 172
+    # §4S839 新增 1 个审计目录（Addy Osmani Agentic Code Quality 与 Shift-Left 机制化）→ total 172→173，其余不变（RDB-37）
+    assert a["total"] == 173
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

@@ -1,0 +1,81 @@
+{
+  "schema": "shift-left-prereg/v1",
+  "section": "§4S839",
+  "locked_at": "2026-12-28T15:36:49Z",
+  "authorization": "用户 2026-12-28 23:32 GMT+8：请深研并消融下列一组资料，尤其是要把项目0内容纳入本仓工作流程中（0. Fix this and shift left...；1. Addy Osmani 原推文；2. Agentic Code Quality 博客；3. addyosmani/agent-skills 仓库）",
+  "recon_disclosure": "只读勘察与一手下载已完成于本锁之前：tweet_fxtwitter.json(5577B/74933d1e…)、tweet_text.txt(4e6a4fb5…)、blog HTML(191788B/81430ca6…)、blog_text.txt(10358B/b4908122…)、agent-skills 仓库 14 份关键文件(README/AGENTS/CLAUDE/constraint-driven-development SKILL+floor-guard+quality-gate/quality-gate-test/code-review/debugging/tdd/definition-of-done/using-agent-skills/context-engineering)、51 条逐字唯一锚点(33fb7225…)、仓内既有 IPH/correction_to_rule/agent_handover 等近亲核验；本锁约束机制设计、消融口径、代码实现与验收判据",
+  "primary_sources": {
+    "item_0": "用户原话 prompt 模板：Fix this and shift left. What could have caught this before I did? Add that, and show me that it fails without your fix.",
+    "tweet": "https://x.com/addyosmani/status/2137071457217786299 (author=addyosmani, created=2026-12-27T06:21:54Z, likes=2863, retweets=207, views=281977, quote=poteto 2134680206749352047)",
+    "blog": "https://addyosmani.com/blog/agentic-code-quality/ (2026-08-08, 100% human written per Pangram 4, originally on Substack)",
+    "repo": "https://github.com/addyosmani/agent-skills (default_branch=main, stars=127133 at fetch, 455 tree entries, 26 skills, scripts/validate-* + run-evals + quality-gate-test, hooks/, agents/, evals/)",
+    "cross_check": [
+      "agent-skills skills/constraint-driven-development/SKILL.md",
+      "skills/constraint-driven-development/references/floor-guard.md",
+      "skills/constraint-driven-development/scripts/quality-gate.mjs",
+      "scripts/quality-gate-test.js",
+      "skills/debugging-and-error-recovery/SKILL.md",
+      "skills/test-driven-development/SKILL.md",
+      "references/definition-of-done.md",
+      "skills/code-review-and-quality/SKILL.md"
+    ],
+    "fetch_channel": "fxtwitter + addyosmani.com + GitHub raw（用户显式链接下载通道；不改心跳 allowlist、不进判定链）"
+  },
+  "core_thesis": "A line in CLAUDE.md is a request. A failing build is a check. 缺陷修复不止修行为，还要把检查左移到最早可自动捕获处，并证明该检查在未修复版本上失败（红）在修复版本上通过（绿）；被检查覆盖的指令行应从 CLAUDE.md/AGENTS.md 删除。",
+  "dedup_policy": "严格去重：既有 IPH(instruction_placement_honesty_gate) 判指令载体/放置/稀释，不判缺陷捕获阶段与红绿见证；correction_to_rule 只做重复纠正→规则/技能晋升计数，不要求可执行检查与失败见证；agent_handover finish_gate/adversarial_verify 判任务完成证据，不判 shift-left。本轮只补『缺陷→最早检查→红绿见证→指令瘦身』闭环。",
+  "new_mechanisms": [
+    "M1 check_ladder_and_select_earliest：静态类型 < lint/架构规则 < 单元回归守卫 < 属性测试 < CI 门 < 人工评审；给出可左移的最早检查并区分已有/需新增",
+    "M2 red_green_witness_gate：只接受 without_fix=failed 且 with_fix=passed；passed-without-fix、error、缺失一律拒绝（A check is only a check when you have seen it fail）",
+    "M3 record_validator：缺陷记录必须有 defect/caught_at/check_kind/check_ref/earliest_possible_kind 且不得停在 review；不早于最早可用层级即拒",
+    "M4 prompt_contract：输出用户项目 0 原话模板与四步动作（找最早检查→加检查→红绿见证→删被覆盖指令）",
+    "M5 instruction_prune：请求型指令行若已被检查覆盖则 DELETE，仅保留检查表达不了的上下文与主观判断",
+    "M6 witness_runner：在临时目录用 with_fix 源与 revert_patch 生成的 without_fix 源分别跑同一 pytest 节点，断言红=exit 1、绿=exit 0；runner 自身不联网不写仓"
+  ],
+  "ablation_protocol": {
+    "kind": "确定性回放对照（非大模型实测，不宣称线上真实收益）",
+    "materials": "本仓 2026-12-24..28 已记录的真实捕获缺陷（anchor 解析、引用图扩展名、manifest 路径污染、推送 scope 404、白名单滞后、测试夹具污染、README 计数竞态、凭据测试误扫注释、sync 指针/旁车缺口、外部抓取超时），每条带守卫引用并要求实测存在",
+    "arms": [
+      "without_shift_left（记录中的实际捕获阶段）",
+      "with_shift_left（按最早可自动检查层重算捕获阶段）"
+    ],
+    "metrics": [
+      "mean_catch_stage_index",
+      "caught_at_or_before_ci_rate",
+      "human_review_escapes",
+      "guard_present_rate"
+    ],
+    "gate_adversarial": "对 8 条畸形/伪造 witness 记录比较 legacy(仅看 with_fix) 与 gate(要求红绿双证) 的接受数",
+    "no_fabrication": "不伪造缺陷、不把回放当真实线上效果、不进 verdict、不自动采纳"
+  },
+  "acceptance": {
+    "frozen_five_unchanged": [
+      "b030e858",
+      "fe56291b",
+      "5f7a2584",
+      "0f3ccb13",
+      "b7a34ffd"
+    ],
+    "verdict_triplet": [
+      "GAP_INCONCLUSIVE",
+      false,
+      false
+    ],
+    "six_fields_constant": true,
+    "no_plaintext_token_in_repo": true,
+    "stdlib_only_pure_functions": true,
+    "anchors_all_count_1": true,
+    "witness_red_green_proven": true,
+    "agents_md_line_budget_under_200": true,
+    "full_pytest_zero_failed": true,
+    "quick_green": true
+  },
+  "boundary": [
+    "不改冻结基线",
+    "不翻 verdict/不自封等级",
+    "不放宽推送纪律",
+    "不进 verdict",
+    "不自动采纳",
+    "不改 allowlist",
+    "不引入第三方依赖"
+  ]
+}

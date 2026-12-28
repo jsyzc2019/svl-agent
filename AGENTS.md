@@ -81,3 +81,19 @@ python3.11 tools/status.py --deep     # 出全量 pytest 命令（耗时，仅�
 - 反例与区分案例: 把"防止自封/失控/不可验证"的护栏（冻结面、三值六字段、双闸门、凭证边界、内核不联网）误判为"阻碍能力提升的限置"并自行解除，即违反本规则；反之，为"稳妥"保留已被一手证据证明为空转的技术约束，同样违反本规则
 - 状态: active
 - 指令: must:fix_capability_blockers_but_never_self_release_redlines
+
+## 8. Shift-Left 缺陷修复纪律（用户裁定 2026-12-28 23:32 GMT+8）
+
+> 用户原话（项目 0）：「Fix this and shift left. What could have caught this before I did? Add that, and show me that it fails without your fix.」
+
+1. 捕获缺陷并修好根因后，必须再问「什么检查能在我之前捕获它」，按阶梯把检查左移到最早可自动执行层：`type_check` > `lint_rule` > `unit_guard` > `property_test` > `ci_gate`（`review` 不算检查）。
+2. 新检查必须给出**红→绿见证**：未修复版本上真实失败（断言失败，不是导入错误）、修复版本上通过；只见到「修复后通过」不算检查。工具：`python3.11 tools/shift_left.py validate --record <json>`、`python3.11 tools/shift_left.py witness --spec <json>`。
+3. `AGENTS.md`/`CLAUDE.md` 里的一句话只是请求，失败的检查才是约束；被检查覆盖的请求行应删除，只保留检查表达不了的上下文与主观判断。
+4. 每条缺陷修复 append-only 落 `life_kernel/data/shift_left_log.jsonl`（六字段恒定、不自动采纳、不进判定链）；操作细则见 `SHIFT_LEFT_PLAYBOOK_20261228.md`。
+
+## RULE: AGENTS-RED-002
+- 触发条件: 任一缺陷在评审/测试/运行中被捕获并修复
+- 适用范围: 本仓能力层与自动化脚本缺陷修复；不跨上下文自动迁移
+- 反例与区分案例: 仅说「已修复」而无能捕获它的可执行检查与红→绿见证，即违反本规则；把「再写一句 AGENTS.md 提醒」当作检查，或将检查停在人工评审层，同样违反本规则；把红线护栏当缺陷放宽则越界
+- 状态: active
+- 指令: must:shift_left_with_red_green_witness

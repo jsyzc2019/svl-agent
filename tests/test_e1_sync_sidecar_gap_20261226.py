@@ -17,7 +17,7 @@ AUD = ROOT / "audit_e1_sync_sidecar_gap_20261226"
 # §4S811 后完整非断点续跑回归跟随最新锁定计划（历史 AUD 证据保持不变）
 # §4S831 轮换至本轮计划（LoopForge 深挖第二层 165→166 的 predicted 态）
 # §4S836 轮换至本轮计划（arXiv 2611.37168 + Awesome-RSI 机制化 169→170 的 predicted 态，历史计划原位不动）
-CURRENT_PLAN = ROOT / "audit_context_compaction_20261228/sync_plan.json"
+CURRENT_PLAN = ROOT / "audit_shift_left_20261228/sync_plan.json"
 E1_DIR = ROOT / "audit_e1_dual_gate_shadow_20261223"
 RECEIPT = ROOT / "audit_conflict_sidecar_alignment_20261226/sync_receipt.json"
 CURRENT_NAMES = ("result_rebaseline.json", "case_labels_rebaseline.json")

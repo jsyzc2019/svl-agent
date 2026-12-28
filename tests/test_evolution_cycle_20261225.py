@@ -17,7 +17,7 @@ LOCKED_PLAN = AUD / "sync_plan_example.json"
 # §4S809 后现场为 156（RDB-20 / E1-21），续跑复核指向最新锁定计划（§4S804 计划原位不动）
 # §4S832 续跑复核轮换至本轮计划（§4S832 sync 166→167 后 predicted 态，dry-run 实跑 DRY_RUN_RESUME_VERIFIED）
 # §4S835-rootfix 续跑复核轮换至本轮计划（168→169 精确同步 + E1 收口后 predicted 态，历史计划原位不动）
-CURRENT_PLAN = ROOT / "audit_context_compaction_20261228" / "sync_plan.json"
+CURRENT_PLAN = ROOT / "audit_shift_left_20261228" / "sync_plan.json"
 
 
 def _locked_plan():
@@ -54,7 +54,8 @@ def test_02_frozen_five_and_invariants_live():
     # §4S835-rootfix 新增 1 个审计目录（自进化运行自检问题根治）→ total 168→169，其余不变（RDB-33）
     # §4S836 新增 1 个审计目录（arXiv 2611.37168 + Awesome-RSI 机制化）→ total 169→170，其余不变（RDB-34）
     # §4S838 新增 1 个审计目录（FishWoWaterA Context Engineering 万字长文深研借鉴）→ total 171→172，其余不变（RDB-36）
-    assert inv["audit_all_exact"] == [172, 34, 31, 30]
+    # §4S839 新增 1 个审计目录（Addy Osmani Agentic Code Quality 与 Shift-Left 机制化）→ total 172→173，其余不变（RDB-37）
+    assert inv["audit_all_exact"] == [173, 34, 31, 30]
     assert inv["gap_schema_exact"] == {
         "total_question_marks": 12, "NO_TOPLEVEL_VERDICT": 12,
         "misread_count": 0, "misread_rate": 0.0}

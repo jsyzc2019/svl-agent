@@ -74,6 +74,31 @@ def _constraint(cid, category, title, evidence, root_cause, fix_status, authorit
     }
 
 
+def _shift_left_summary() -> dict:
+    """只读统计 shift-left 记录（缺失文件如实 0，不伪造）。"""
+    rel = "life_kernel/data/shift_left_log.jsonl"
+    p = ROOT / rel
+    if not p.is_file():
+        return {"ledger": rel, "present": False, "records": 0,
+                "accepted": 0, "rejected": 0}
+    rows = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            rows.append({"status": "UNPARSEABLE"})
+    return {
+        "ledger": rel,
+        "present": True,
+        "records": len(rows),
+        "accepted": sum(1 for r in rows if r.get("status") == "ACCEPTED"),
+        "rejected": sum(1 for r in rows if r.get("status") == "REJECTED"),
+        "unparseable": sum(1 for r in rows if r.get("status") == "UNPARSEABLE"),
+    }
+
+
 def collect(*, week: str | None = None, cloud: bool = False) -> dict:
     """只读采集当周制约清单；不修改任何状态。"""
     from tools import status as ST
@@ -89,6 +114,7 @@ def collect(*, week: str | None = None, cloud: bool = False) -> dict:
     cred = LCC.check()
     posture = _read_json("audit_rsi_roadmap_20261228/posture_receipt.json")
     consol = _last_jsonl("life_kernel/data/consolidation_log.jsonl")
+    shift_left = _shift_left_summary()
     cloud_state = None
     if cloud:
         from tools import cloud_posture as CP
@@ -207,6 +233,7 @@ def collect(*, week: str | None = None, cloud: bool = False) -> dict:
             "scanned_modules": consol.get("scanned_modules") if consol else None,
             "n_real_run": consol.get("n_real_run") if consol else None,
         },
+        "shift_left": shift_left,
         "categories": CATEGORIES,
         "constraints": constraints,
         "coverage": {
@@ -217,6 +244,7 @@ def collect(*, week: str | None = None, cloud: bool = False) -> dict:
                 "tools/local_credential_check.py::check",
                 "audit_rsi_roadmap_20261228/posture_receipt.json",
                 "life_kernel/data/consolidation_log.jsonl 末行",
+                "life_kernel/data/shift_left_log.jsonl（缺陷→最早检查→红绿见证记录）",
                 "tools/cloud_posture.py (仅 --cloud 且授权时)",
             ],
             "not_covered": [
