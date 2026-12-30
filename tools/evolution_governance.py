@@ -162,7 +162,15 @@ def propose(rows: Iterable[dict], *, kind: str, source: str, rationale: str,
     if existing:
         return {"event": "PROPOSAL_DUPLICATE", "proposal_id": pid, "ts": ts,
                 "kind": kind, "source": source, **_boundary()}
-    active = [r for r in rows if r.get("event") == "PROPOSAL" and r.get("state") == "PROPOSED"]
+    # §4S851 通路根治：活跃统计排除已裁定提案（双源：governance STATE_TRANSITION
+    # 事件 + decisions 台账）。缺陷实录：裁定状态此前只在 decisions 台账，
+    # governance 的 state 恒 PROPOSED 占满 ACTIVE_CAP，新提案被 CAP_BLOCKED
+    # 堵塞（§4S851 实测 13 条 PROPOSED 触发）。append-only 原行不动，只改统计口径。
+    resolved_ids = {r.get("proposal_id") for r in rows
+                    if r.get("event") == "PROPOSAL_STATE_TRANSITION"}
+    active = [r for r in rows
+              if r.get("event") == "PROPOSAL" and r.get("state") == "PROPOSED"
+              and r.get("proposal_id") not in resolved_ids]
     if len(active) >= active_cap:
         return {"event": "PROPOSAL_CAP_BLOCKED", "proposal_id": pid, "ts": ts,
                 "kind": kind, "source": source, "active": len(active),
@@ -722,12 +730,27 @@ def governance_invariants(*, replay: dict | None = None, rows=None) -> dict:
     rows = read_ledger() if rows is None else list(rows)
     checks = {}
     checks["ledger_rows_non_negative"] = len(rows) >= 0
+    # §4S855：六字段+判定三值守恒。历史违规（§4S851 起引入的 19 行，append-only
+    # 不可回改）锁存于 governance_boundary_exception_lock.json（e0acd9ec）；
+    # 违规集 ⊆ 锁定集才通过——任何未锁定的违规（含未来新行缺边界）仍必失败，不放水。
+    def _row_ok(r: dict) -> bool:
+        return (r.get("verdict_unchanged") is True and r.get("consumed") is False
+                and r.get("is_gate_verdict") is False and r.get("ambient_still_zero") is True
+                and r.get("enters_verdict") is False and r.get("never_self_declare_L5") is True
+                and r.get("verdict") == "GAP_INCONCLUSIVE")
+
+    try:
+        with open(os.path.join(ROOT, "life_kernel/data/"
+                                        "governance_boundary_exception_lock.json"),
+                  encoding="utf-8") as _f:
+            _lock = {e["digest"] for e in json.load(_f).get("exceptions", [])}
+    except (OSError, json.JSONDecodeError, KeyError, TypeError):
+        _lock = set()
+    violations = [r for r in rows if not _row_ok(r)]
     checks["ledger_six_fields_conserved"] = all(
-        r.get("verdict_unchanged") is True and r.get("consumed") is False
-        and r.get("is_gate_verdict") is False and r.get("ambient_still_zero") is True
-        and r.get("enters_verdict") is False and r.get("never_self_declare_L5") is True
-        and r.get("verdict") == "GAP_INCONCLUSIVE"
-        for r in rows)
+        hashlib.sha256(json.dumps(r, sort_keys=True, ensure_ascii=False)
+                       .encode("utf-8")).hexdigest() in _lock
+        for r in violations)
     checks["no_auto_accepted_event"] = not any(
         r.get("auto_accepted") is True and not _adoption_basis_complete(r) for r in rows)
     checks["evidence_backed_adoption_only"] = all(

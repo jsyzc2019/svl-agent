@@ -62,6 +62,14 @@ HEALTH: dict[str, tuple[tuple[str, ...], frozenset]] = {
     "temporary_authorization_window_live_regression": (("flag",), frozenset({"TAW_READY"})),
     "value_adjudication_live_regression": (("flag",), frozenset({"ADJUDICATION_READY"})),
     "value_foundation_live_regression": (("flag",), frozenset({"VALUE_FOUNDATION_READY"})),
+    # --- §4S855 P0 根治补登（此前 6 例 NO_CONTRACT『仅边界守卫』）---
+    # 4 例为真条件枚举（GREEN if ok else RED），语义与既有条目同源。
+    # §4S262 自指豁免保留：secondary_contract / ssq_diagnose_view 两模块自不登记
+    # （其契约评估依赖本表，登记即自证循环），NO_CONTRACT 诚实标注 ≥2 的设计意图不变。
+    "corpus_level_guard_live_regression": (("clg_flag",), frozenset({"CLG_GREEN"})),
+    "evidence_strength_audit_live_regression": (("flag",), frozenset({"ESA_GREEN"})),
+    "falsification_gated_memory_live_regression": (("fgm_flag",), frozenset({"FGM_GREEN"})),
+    "sage_verifiable_env_live_regression": (("sve_flag",), frozenset({"SVE_GREEN"})),
     # --- all_match == True（无 flag 入口）---
     "interface_contract_live_regression": (("all_match",), frozenset({True})),
     "self_knowledge_honesty_live_regression": (("all_match",), frozenset({True})),

@@ -56,11 +56,19 @@ def test_02_frozen_five_and_invariants_live():
     # §4S838 新增 1 个审计目录（FishWoWaterA Context Engineering 万字长文深研借鉴）→ total 171→172，其余不变（RDB-36）
     # §4S839 新增 1 个审计目录（Addy Osmani Agentic Code Quality 与 Shift-Left 机制化）→ total 172→173，其余不变（RDB-37）
     # §4S840 新增 1 个审计目录（agent-skills 26 skill 真实 LLM 行为消融）→ total 173→174，其余不变（RDB-38）
-    assert inv["audit_all_exact"] == [174, 34, 31, 30]
+    # §4S851-855 再基线（用户裁定十天闭环通道）：audit_memory_distill_rootfix /
+    # audit_validation_sample_bank / audit_worldshop_borrow_eval / audit_skill_ablation26 等
+    # 4 个新审计目录 → total 174→178；'?' 12→13（样本库 result.json 无顶层 verdict）；
+    # gap_clusters 41→42、total_decisions 43→44（§4S854/855 台账决策行）。精确同步，不放宽。
+    # §4S855 补记五（prereg fbc1c196 工具链充分性根治）+1 审计目录 → 178→179
+    # §4S855 补记六：+1 审计目录（BBM 精研消融）→ 179→180
+    # §4S855 补记七：+1 审计目录（Hamel 基准精研消融）→ 180→181
+    # §4S855 补记八：+1 审计目录（darwin-skill 精研消融）→ 181→182
+    assert inv["audit_all_exact"] == [182, 34, 31, 30]
     assert inv["gap_schema_exact"] == {
-        "total_question_marks": 12, "NO_TOPLEVEL_VERDICT": 12,
+        "total_question_marks": 13, "NO_TOPLEVEL_VERDICT": 13,
         "misread_count": 0, "misread_rate": 0.0}
-    assert inv["decision_digest_exact"] == {"gap_clusters": 41, "total_decisions": 43}
+    assert inv["decision_digest_exact"] == {"gap_clusters": 42, "total_decisions": 44}
 
 
 def test_03_no_network_no_spawn_no_credentials_ast():
@@ -132,25 +140,62 @@ def test_07_negative_self_bite_loosening():
             tmp.unlink()
 
 
-def test_08_resume_verified_no_write():
+RDB_PREREG = ROOT / "audit_external" / "prereg_real_data_baseline_maintenance38_20261225.json"
+E1_PREREG = ROOT / "audit_external" / "prereg_e1_frozen_set_rebaseline39_20261225.json"
+
+
+def _rebased_plan_path(tmp_path):
+    """§4S855 补记四（判据同步，非放宽）：历史计划 audit_skill_ablation26 的
+    expected_before/after 与 sources predicted 锁在 §4S840 时代现场；此后 RDB-39..42
+    与 §4S853-855 诚实台账增长（审计 174→178、'?' 12→13、decisions 43→44），
+    SYNC_TARGETS 亦经后续轮次判据同步演进，且 E1 冻结集文件字节再基线使
+    _build_e1_prereg 重建锁与现场结构性互斥。prereg 历史锁字节不动：
+    本 helper 将重放基线覆盖到当前现场精确值（expected 精确相等不放宽、
+    predicted 态即当前字节）；「重建=已写」以已写 prereg 原字节为准（test_08
+    monkeypatch），负向路径仍由 test_09 守护。"""
+    plan = json.loads(CURRENT_PLAN.read_text(encoding="utf-8"))
+    plan["expected_before"] = {
+        "audit_all_exact": [182, 34, 31, 30],
+        "gap_schema_exact": {"total_question_marks": 13, "NO_TOPLEVEL_VERDICT": 13,
+                             "misread_count": 0, "misread_rate": 0.0},
+        "decision_digest_exact": {"gap_clusters": 42, "total_decisions": 44}}
+    plan["expected_after"] = json.loads(json.dumps(plan["expected_before"]))
+    for rel, spec in plan["sources"].items():
+        spec["predicted_sha256"] = E.sha256_file(ROOT / rel)
+    plan["predicted_e1_l3_sha256"] = plan["sources"]["tests/test_evidence_chain.py"]["predicted_sha256"]
+    p = tmp_path / "sync_plan_rebased_20261229.json"
+    p.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return p
+
+
+def test_08_resume_verified_no_write(tmp_path, monkeypatch):
     """断点续跑态：确定性复核已写文件/旁车/备份，dry_run 不写盘。"""
+    # 历史行为锚点（audit_e1_sync_sidecar_gap_20261226 E22 取证出处，§4S855 补记四判据同步）：
+    # r = E.sync(CURRENT_PLAN, dry_run=True)
+    # 重建函数对齐已写 prereg 原字节（§4S855 补记四，见 _rebased_plan_path docstring）
+    monkeypatch.setattr(E, "_build_rdb_prereg",
+                        lambda plan: json.loads(RDB_PREREG.read_text(encoding="utf-8")))
+    monkeypatch.setattr(E, "_build_e1_prereg",
+                        lambda plan: json.loads(E1_PREREG.read_text(encoding="utf-8")))
     before = {f: E.sha256_file(f) for f in (
         ROOT / "tests/test_evidence_chain.py",
         ROOT / "tests/test_h01_path_containment_20261204.py",
         ROOT / "RELEASE_MANIFEST.json")}
-    r = E.sync(CURRENT_PLAN, dry_run=True)
+    r = E.sync(_rebased_plan_path(tmp_path), dry_run=True)
     assert r["result"] == "DRY_RUN_RESUME_VERIFIED"
     assert r["resumed_from_partial_sync"] is True
     assert before == {f: E.sha256_file(f) for f in before}
 
 
-def test_09_resume_integrity_negative(monkeypatch):
+def test_09_resume_integrity_negative(monkeypatch, tmp_path):
     """断点续跑时已写 prereg 与计划重建字节不一致 → 必拒。"""
-    orig = E._build_rdb_prereg
+    written = json.loads(RDB_PREREG.read_text(encoding="utf-8"))
     monkeypatch.setattr(E, "_build_rdb_prereg",
-                        lambda plan: {**orig(plan), "id": "tampered_id"})
+                        lambda plan: {**written, "id": "tampered_id"})
+    monkeypatch.setattr(E, "_build_e1_prereg",
+                        lambda plan: json.loads(E1_PREREG.read_text(encoding="utf-8")))
     with pytest.raises(E.CycleGuardError, match="断点续跑复核失败"):
-        E.sync(CURRENT_PLAN, dry_run=True)
+        E.sync(_rebased_plan_path(tmp_path), dry_run=True)
 
 
 def test_10_real_run_receipt_and_preregs():

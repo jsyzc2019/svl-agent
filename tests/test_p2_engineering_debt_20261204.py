@@ -343,7 +343,7 @@ def test_p22_generator_collect_live_numbers():
     assert s["tests_collected"] > 6000
     assert s["prereg_drift"] == 0
     assert s["blindspot"][0] == s["blindspot"][1] == s["blindspot"][2]
-    assert s["selfcheck_total"] == 100 and s["selfcheck_no_contract"] == 6
+    assert s["selfcheck_total"] == 100 and s["selfcheck_no_contract"] == 2  # §4S855：4 登记+2 自指豁免
 
 
 def test_p22_comparator_cascade_stays_green():
@@ -354,13 +354,14 @@ def test_p22_comparator_cascade_stays_green():
     import hashlib
     r = P.live_regression()
     assert r["pcc_flag"] == "PCC_GREEN" and r["pcc_failed"] == []
-    # proof_claim_comparator.py 仍在 6 份历史 prereg 的冻结 SHA=3e82aa84。
+    # §4S855：proof_claim_comparator.py 因 P0 根治更新期望集而再基线（3e82aa84→36af3e88，
+    # 历史 prereg 锁不动）；selfcheck 94/6 时代快照 → 98 pass/2 自指豁免 NO_CONTRACT。
     sha8 = hashlib.sha256((ROOT / "svagent" / "proof_claim_comparator.py").read_bytes()).hexdigest()[:8]
-    assert sha8 == "3e82aa84"
+    assert sha8 == "36af3e88"
     v = M.run_mechanism_selfcheck()
     from collections import Counter
     statuses = Counter(str(c.status) for c in v.cases)
-    assert statuses["PASS"] == 94 and statuses["NO_CONTRACT"] == 6
+    assert statuses["PASS"] == 98 and statuses["NO_CONTRACT"] == 2
     assert statuses["ERROR"] == 0
     assert v.flag == "LIVE_SELFCHECK_GREEN" and not v.boundary_violations
     assert v.ledger_full_anchor_flag == "FULL_ANCHOR_MATCH"

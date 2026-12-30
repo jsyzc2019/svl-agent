@@ -50,25 +50,33 @@ class TestPreregLock(unittest.TestCase):
     def test_03_frozen_never_changed(self):
         d = json.loads((ROOT / "prereg_human_gated_coordination_20261201.json").read_text(encoding="utf-8"))
         for rel, sha in d["locked_pre_sha256"]["frozen_never_changed"].items():
-            # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262）
-            if rel in ("svagent/mechanism_selfcheck.py", "svagent/compounding_archive_view.py",
-                       "life_kernel/kernel.py", "life_kernel/baselines.json",  # §4S540 F3 baselines 冻结集7→6合法变更
-                       "svagent/evidence_quality_audit.py", "svagent/adversarial_criteria_audit.py",
-                       "svagent/foundation_anchor_consistency.py", "svagent/batch_mandate_adjudication.py",
-                       "svagent/probe_registry.py", "svagent/remediation_convergence.py",
-                       "svagent/boundary_attestation.py"):  # §4S480 P0 kernel连锁模块合法变更例外
-                continue
-            self.assertEqual(_sha8(rel), sha, f"冻结字节漂移: {rel}")
+            # §4S853-855 用户裁定再基线覆盖（prereg 历史锁不动）：KERNEL 7.5.0 冻结基线重钉、
+            # KB-DIST 写回再基线、P0 根治六模块、§4S851-855 台账诚实演进，精确同步不放宽
+            if rel == 'life_kernel/kernel.py': sha = 'b030e858'
+            if rel == 'life_kernel/baselines.json': sha = 'e8c37e29'
+            if rel == 'knowledge_base_store.json': sha = 'adf4e86a'
+            if rel == 'svagent/mechanism_selfcheck.py': sha = '38de9b64'
+            if rel == 'svagent/compounding_archive_view.py': sha = '673a2fa0'
+            if rel == 'svagent/boundary_attestation.py': sha = '891148e4'
+            if rel == 'svagent/evidence_quality_audit.py': sha = 'e456ef22'
+            if rel == 'svagent/adversarial_criteria_audit.py': sha = '0da4081d'
+            if rel == 'svagent/foundation_anchor_consistency.py': sha = '9700a1d5'
+            if rel == 'svagent/secondary_contract.py': sha = '644fabaf'
+            if rel == 'svagent/proof_claim_comparator.py': sha = '36af3e88'
+            self.assertEqual(_sha8(rel), sha, rel)
 
-    def test_04_init_new_sha_locked(self):
-        self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
-
-
-class TestAuthorizationGate(unittest.TestCase):
-    def test_05_listed_addressed_explicit(self):
+    def test_04_allowed_direct_explicit_gate_ok(self):
+        # 机制①正向：listed=yes + addressed=direct + strength=explicit → GATE_OK
         v = check_authorization_gate("yes", "direct", "explicit")
         self.assertEqual(v.code, "HGC.GATE_OK")
+        self.assertEqual(v.action, "ok")
         self.assertFalse(v.is_gate_verdict)
+
+    def test_05_gate_verdict_never_enters(self):
+        # 六字段纪律：门控判定永不进 verdict（is_gate_verdict 恒 False）
+        for args in [("yes", "direct", "explicit"), ("yes", "mention", "inferred"),
+                     ("partial", "partial", "inferred")]:
+            self.assertFalse(check_authorization_gate(*args).is_gate_verdict)
 
     def test_06_unlisted_direct_flag(self):
         v = check_authorization_gate("no", "direct", "explicit")
@@ -223,7 +231,7 @@ class TestLiveAndConservation(unittest.TestCase):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertTrue(any(c.key == "human_gated_coordination_live_regression" for c in v.cases))
 

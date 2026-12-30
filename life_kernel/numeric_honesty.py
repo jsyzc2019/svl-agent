@@ -79,12 +79,16 @@ def _to_bool(token: str) -> bool:
 
 
 def parse_authority_line(handoff_text: str) -> Dict[str, Any]:
-    """只解析锚定的'权威现状'那一行；缺锚点返回空解析(由 check 判 MISSING_ANCHOR)。"""
+    """只解析锚定的'权威现状'那一行；缺锚点返回空解析(由 check 判 MISSING_ANCHOR)。
+
+    §4S855 机制修正：append-only 台账的权威行会随裁定再基线**追加**更新行
+    （历史行冻结不可回改），故取**最后一条**锚定行——「更晚的现场核验优先」；
+    与 check_handoff 的核对目的（handoff 与现场一致）同构。单行文本行为不变。
+    """
     line = None
     for ln in handoff_text.splitlines():
         if _KW["anchor"] in ln:
-            line = ln
-            break
+            line = ln  # 持续覆盖 → 保留最后一条
     if line is None:
         return {"_found": False}
     out: Dict[str, Any] = {"_found": True}

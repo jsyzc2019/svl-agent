@@ -53,6 +53,33 @@ SIX_FIELDS_EXPECT = {
 }
 
 
+def _recent_scheduler_truth(max_age_hours: float = 48.0) -> dict | None:
+    """§4S843：读最近一条 M10_SCHEDULED_RUN 核对事件（只读本地台账，不联网）。
+
+    新鲜（<48h）才视为云端链证据；否则返回 None（如实显示缺口）。
+    """
+    from datetime import datetime, timezone
+    try:
+        from tools import agent_handover_collector as AHC
+        evs = AHC.read_events().get("events") or []
+    except Exception:
+        return None
+    sched = [e for e in evs if e.get("event") == "M10_SCHEDULED_RUN"]
+    if not sched:
+        return None
+    latest = max(sched, key=lambda e: str(e.get("ts") or ""))
+    try:
+        ts = datetime.strptime(latest["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        age_h = (datetime.now(timezone.utc) - ts).total_seconds() / 3600.0
+    except Exception:
+        return None
+    if age_h > max_age_hours:
+        return None
+    p = latest.get("payload") or {}
+    return {"at": latest["ts"], "alive": p.get("cloud_beat_alive"),
+            "stall": p.get("remote_beat_stall_hours"), "age_hours": round(age_h, 2)}
+
+
 def _sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -193,9 +220,15 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
         print(f"  [{'OK' if hb['ok'] else 'FAIL'}] rows=12 PASS={hb['pass']} GAP={hb['gap']} "
               f"NO_LIVE_INPUT={hb['no_live_input']} sha={str(hb['sha'])[:12]}")
         so = detail["scheduler_overdue"]
-        print("── 调度到期未执行（只读可见，不并入 QUICK）──")
-        print(f"  roles={','.join(so['roles']) if so['roles'] else 'none'} "
-              f"last_state_ts={so['last_state_ts']}")
+        print("── 调度口径（§4S843 修正：本地台账停更=沙箱休眠架构性，云端真相看最近核对事件）──")
+        alive = _recent_scheduler_truth()
+        if alive:
+            print(f"  调度链 ALIVE：最近核对 {alive['at']}，cloud_beat_alive={alive.get('alive')}，"
+                  f"stall={alive.get('stall')}h（远端权威）")
+        else:
+            print(f"  本地 roles={','.join(so['roles']) if so['roles'] else 'none'} "
+                  f"last_state_ts={so['last_state_ts']}；"
+                  f"无 48h 内 M10_SCHEDULED_RUN 核对事件（可运行 tools/scheduler_truth.py --once）")
         print(f"\nQUICK {'GREEN' if all_ok else 'RED'}")
     return all_ok, detail
 

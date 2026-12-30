@@ -28,7 +28,7 @@ MAX_BATCHES = 3       # §2：最长不超过 3 批必须推一次
 BATCH_RE = re.compile(r"\*\*B(\d+)\s+推送结果补记")
 COMMIT_RE = re.compile(r"commit `([0-9a-f]{12})`")
 SECTION_RE = re.compile(r"§4S(\d+)")
-MARKER_RE = re.compile(r"<!-- §4S(\d+) -->")
+MARKER_RE = re.compile(r"<!--\s*§4S(\d+)")  # §4S855：容忍同轮多标记后缀（补记/权威行更新）
 
 
 def _boundary() -> dict:
@@ -84,7 +84,8 @@ def parse_push_policy(text: str) -> dict:
 
 
 def parse_ledger_sections(text: str) -> list[int]:
-    return [int(x) for x in MARKER_RE.findall(text)]
+    # §4S855：同一轮次的多个标记（补记/权威行更新）只算一章——去重后返回
+    return sorted({int(x) for x in MARKER_RE.findall(text)})
 
 
 def compute_push_due(policy_text: str, handoff_text: str, *,

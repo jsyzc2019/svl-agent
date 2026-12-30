@@ -251,8 +251,11 @@ def test_h01_historical_audit_statistics_unchanged():
     # §4S838 新增 1 个审计目录（FishWoWaterA Context Engineering 万字长文深研借鉴）→ total 171→172，其余不变（RDB-36）
     # §4S839 新增 1 个审计目录（Addy Osmani Agentic Code Quality 与 Shift-Left 机制化）→ total 172→173，其余不变（RDB-37）
     # §4S840 新增 1 个审计目录（agent-skills 26 skill 真实 LLM 行为消融（用户连发三次强调））→ total 173→174，其余不变（RDB-38）
+    # §4S847-855 新增 4 个审计目录 → total 178（RDB-39..42）；
+        # §4S855 补记五（工具链充分性根治）+1 → 179
+    # §4S855 补记八（darwin-skill 精研消融，prereg 22c71ae4）+1 → 181→182
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        174, 34, 31, 30)
+        182, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

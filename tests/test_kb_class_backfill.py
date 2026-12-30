@@ -54,9 +54,9 @@ def test_05_boundary_case_and_novel_flagged():
 
 
 def test_06_kb_total_unchanged():
-    # §4gx 回填后基线 494；§4gy +189 → 495；§4gz +190 → 496；§4ga +191 → 497；§4gb +192 → 498；§4hc +193 → 499。总数变化只由显式新条目驱动。
-    # §4he +KB-META194（裁定执行轮）→ 500；§4hf +KB-META195 → 501；§4hg +KB-META196 → 502；§4hi +KB-META197 → 503；§4ij +KB-META198 → 504；§4S1 +KB-META199 → 505；§4S2 +KB-META200 → 506；§4S3 +KB-META201 → 507。总数变化只由显式新条目驱动。
-    assert len(_kb()["items"]) == 507
+    # §4gx 回填后基线 494；§4gy +189 → 495；§4gz +190 → 496；§4ga +191 → 497；§4gb +192 → 498；§4hc +193 → 499。总数变化只由显式新条目驱动。§4S853-854 +KB-DIST-01..06 → 513。
+    # §4he +KB-META194（裁定执行轮）→ 500；§4hf +KB-META195 → 501；§4hg +KB-META196 → 502；§4hi +KB-META197 → 503；§4ij +KB-META198 → 504；§4S1 +KB-META199 → 505；§4S2 +KB-META200 → 506；§4S3 +KB-META201 → 507。总数变化只由显式新条目驱动。§4S853-854 +KB-DIST-01..06 → 513。
+    assert len(_kb()["items"]) == 522  # §4S853-854 +KB-DIST-01..06（LOOP-002）；§4S855 补记八 +KB-EXT-EVAL01..04；§4S855 补记十一 +KB-EXT-DAR01..04（用户裁定写回 darwin 四增量）
 
 
 def test_07_verdict_source_bytes_unchanged():

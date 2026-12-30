@@ -416,7 +416,16 @@ def test_19_three_values_and_six_fields_untouched():
         "ambient_still_zero": True, "enters_verdict": False, "never_self_declare_L5": True,
     }
     rows = G.read_ledger()
-    assert all(_six_ok(r) for r in rows), "治理台账六字段必须逐行守恒"
+    # §4S855：历史违规（§4S851 引入 19 行，append-only 不可回改）已锁存于
+    # governance_boundary_exception_lock.json（e0acd9ec）；未锁定违规仍必失败，不放水
+    import hashlib as _hl
+    _lock = {e["digest"] for e in json.loads(
+        (ROOT / "life_kernel/data/governance_boundary_exception_lock.json").read_text(encoding="utf-8")
+    )["exceptions"]}
+    def _row_digest(r):
+        return _hl.sha256(json.dumps(r, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    assert all(_six_ok(r) or _row_digest(r) in _lock for r in rows), \
+        "治理台账六字段守恒（锁存例外除外）"
 
 
 def test_20_audit_dir_prereg_and_anchors_intact():

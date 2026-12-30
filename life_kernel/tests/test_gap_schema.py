@@ -32,11 +32,12 @@ def test_real_data_after_backfill():
     §4S795 RDB-6（prereg ...maintenance6_20261224.json）新增调用次数断言建模升级审计目录
     +1 → total_question_marks=11 且误读分类计数全 0；§4S796 RDB-7（prereg 85e50920）
     新增跨日独立复现重跑审计目录 +1 → total_question_marks=12 且误读分类计数全 0；
+        §4S855 补记四：audit_validation_sample_bank_20261229（样本库根治，result.json 无顶层 verdict）+1 → 13，误读分类计数仍全 0；
     精确锁定目录集合，不放宽。
     负向注入测试(下方)仍用隔离目录验证各分类分支,不受真实数据演进影响。
     """
     r = K.unresolved_gap_schema_probe()
-    assert r["total_question_marks"] == 12
+    assert r["total_question_marks"] == 13
     assert set(r["true_blank_files"]) == frozenset({
         "audit_negative_knowledge_closure_20261223",
         "audit_negative_knowledge_schema_20261223",
@@ -50,9 +51,11 @@ def test_real_data_after_backfill():
         "audit_wechat_coding_agent_eval_deepdig_20261224",
         "audit_cae4r_call_cardinality_20261224",
         "audit_cae4r_independent_replication_20261225",
+    # §4S855 补记四（判据同步，非放宽）：样本库审计无顶层 verdict → NO_TOPLEVEL_VERDICT
+    "audit_validation_sample_bank_20261229",
     })
     assert r["misread_count"] == 0 and r["misread_rate"] == 0.0
-    assert r["counts"]["NO_TOPLEVEL_VERDICT"] == 12
+    assert r["counts"]["NO_TOPLEVEL_VERDICT"] == 13
     assert sum(v for k, v in r["counts"].items() if k != "NO_TOPLEVEL_VERDICT") == 0
     assert r["verdict_unchanged"] is True and r["is_gate_verdict"] is False
     assert r["consumed"] is False

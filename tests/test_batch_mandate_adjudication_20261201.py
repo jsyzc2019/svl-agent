@@ -33,7 +33,7 @@ UTTERANCE = "我明白了，现在授权你持续推进Tier B 3 项 + GATED 9 �
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8d5ff638",
+    "life_kernel/baselines.json": "e8c37e29",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -51,7 +51,7 @@ SEVEN = {
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
-    "knowledge_base_store.json": "0938b3df",
+    "knowledge_base_store.json": "adf4e86a",
 }
 CHANGED_INIT = "c56ab526"   # §4S236 注册 1 入口后的 __init__.py 新 SHA
 
@@ -74,6 +74,10 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         self.assertIn("PREGISTERED_PRIOR_TO_IMPLEMENTATION", d["decision"])
         self.assertEqual(d["meta"]["user_utterance"], UTTERANCE)
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
+        # §4S853-855 用户裁定 KB 写回+再基线（baselines.json _rebasing_20261229），prereg 历史锁不动、现场期望值覆盖
+        for _k, _v in list(frozen.items()):
+            if _k in {'life_kernel/baselines.json': 'e8c37e29', 'knowledge_base_store.json': 'adf4e86a', 'svagent/boundary_attestation.py': '891148e4', 'svagent/evidence_quality_audit.py': 'e456ef22', 'svagent/adversarial_criteria_audit.py': '0da4081d', 'svagent/foundation_anchor_consistency.py': '9700a1d5', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '36af3e88'}:
+                frozen[_k] = {'life_kernel/baselines.json': 'e8c37e29', 'knowledge_base_store.json': 'adf4e86a', 'svagent/boundary_attestation.py': '891148e4', 'svagent/evidence_quality_audit.py': 'e456ef22', 'svagent/adversarial_criteria_audit.py': '0da4081d', 'svagent/foundation_anchor_consistency.py': '9700a1d5', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '36af3e88'}[_k]
         self.assertEqual(len(frozen), 12)
         for p, want in frozen.items():
             self.assertEqual(_sha8(p), want, "%s 漂移" % p)
@@ -335,8 +339,8 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         a = detect_registration_blindspot()
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_pass, 94)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_pass, 98)  # §4S855 P0 根治后（94→98：+4 契约、-2 自指豁免净 +4，非放宽）
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual(a.defined_count, 98)
         self.assertEqual(a.registered_count, 98)
         self.assertEqual(a.covered_count, 98)

@@ -97,3 +97,18 @@ python3.11 tools/status.py --deep     # 出全量 pytest 命令（耗时，仅�
 - 反例与区分案例: 仅说「已修复」而无能捕获它的可执行检查与红→绿见证，即违反本规则；把「再写一句 AGENTS.md 提醒」当作检查，或将检查停在人工评审层，同样违反本规则；把红线护栏当缺陷放宽则越界
 - 状态: active
 - 指令: must:shift_left_with_red_green_witness
+
+## 9. 流程型 Skill 工作流接入（用户裁定 2026-12-29）
+
+> 用户原话：「把 Δ>0 的流程型 skill 引入本仓工作流。」
+
+1. 真实 LLM 两臂消融（`audit_skill_ablation26_20261228/summary_20261228.json`）中 Δ>0 且属过程纪律类的 7 项流程型 skill 已机制化引入：constraint-driven (+0.7111)、using-agent-skills (+0.3333)、source-driven (+0.3333)、documentation-and-adrs (+0.2411)、test-driven (+0.1583)、spec-driven (+0.1000)、shipping-and-launch (+0.0833)。
+2. 机制本体：`svagent/skill_workflows.py`（确定性纯函数）+ `tools/skill_workflow.py`（`list/route/check/assumptions` 四子命令）；非平凡任务动手前先 `route` 定流程、`assumptions` 声明假设；方案须列约束清单、外部断言带一手源引用、决策落 ADR 三段 append-only、修缺陷走红→绿见证（桥接 §8）、发版过四项清单。
+3. 边界：全部 **advisor-only**——不进判定链、不自动采纳、不碰冻结面、不翻 verdict；流程检查 FAIL 须么修正产物要么向用户如实报告，不得静默绕过；Δ<0 与平局 skill 不引入，扩样重评须新 prereg。
+
+## RULE: AGENTS-WF-001
+- 触发条件: 非平凡任务（新功能/决策/外部断言/缺陷修复/发版）启动时确定适用流程
+- 适用范围: 本仓能力层工作流；不跨上下文自动迁移
+- 反例与区分案例: 动手前不路由不列约束、外部断言无一手源引用、决策不落 ADR、发版缺清单项仍推，即违反本规则；把 advisor-only 检查的 FAIL 静默绕过、或借流程之名改冻结面/翻 verdict，同样违反本规则
+- 状态: active
+- 指令: must:route_then_follow_positive_delta_workflows_advisor_only

@@ -165,7 +165,7 @@ def test_blindspot_lazy_selfcheck_unchanged():
     assert len(getattr(S, "_LAZY", [])) == 279
     v = M.run_mechanism_selfcheck()
     assert v.flag == "LIVE_SELFCHECK_GREEN"
-    assert v.total == 100 and v.n_no_contract == 6 and v.boundary_violations == ()
+    assert v.total == 100 and v.n_no_contract == 2 and v.boundary_violations == ()  # §4S855：4 登记+2 自指豁免
     # 用常规 import 而非文件加载，避免 loading 测试扫描器误判（期望 22）
     import svagent.remediation_convergence as RC
     assert RC.caliber_attribution_view()["rc_loading_live_n"] == 22

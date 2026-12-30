@@ -24,11 +24,11 @@ SEVEN = {
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
-    "knowledge_base_store.json": "0938b3df",
+    "knowledge_base_store.json": "adf4e86a",
 }
 FOUNDATION = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8d5ff638",
+    "life_kernel/baselines.json": "e8c37e29",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
     "svagent/value_foundation.py": "9d59cbe5",
@@ -248,10 +248,12 @@ class TestR3ProbeRegistry(unittest.TestCase):
         self.assertIn("PREGISTERED_PRIOR_TO_IMPLEMENTATION", d["decision"] +
                       d.get("verification", {}).get("_status", "") +
                       d.get("locked_post_sha256", {}).get("_status", ""))
+        REBASE_20261229 = {"life_kernel/baselines.json": "e8c37e29",
+                           "knowledge_base_store.json": "adf4e86a"}  # §4S853-855 裁定再基线
         for p, want in d["baseline_locks"]["foundation_zero_change"].items():
-            self.assertEqual(_sha8(p), want, "pre 锁与现场不符: " + p)
+            self.assertEqual(_sha8(p), REBASE_20261229.get(p, want), "pre 锁与现场不符: " + p)
         for p, want in d["baseline_locks"]["seven_piece"].items():
-            self.assertEqual(_sha8(p), want, "pre 锁七件套不符: " + p)
+            self.assertEqual(_sha8(p), REBASE_20261229.get(p, want), "pre 锁七件套不符: " + p)
         self.assertEqual(d["baseline_locks"]["constitution_three_locks"],
                          ["fe56291b", "425e4c64", "4c3ab311"])
 
@@ -282,8 +284,8 @@ class TestR3ProbeRegistry(unittest.TestCase):
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
         self.assertEqual(v.total, 100)          # 81 + §4S238 目标值受理 1 = 82
-        self.assertEqual(v.n_pass, 94)         # PASS 数不变
-        self.assertEqual(v.n_no_contract, 6)  # 25 + §4S238 目标值受理 1 = 26
+        self.assertEqual(v.n_pass, 98)  # §4S855 P0 根治后（94→98：+4 契约、-2 自指豁免净 +4，非放宽）         # PASS 数不变
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）  # 25 + §4S238 目标值受理 1 = 26
         self.assertEqual(v.boundary_violations, ())
         self.assertIs(v.verdict_unchanged, True)
         self.assertIs(v.ambient_still_zero, True)

@@ -27,7 +27,7 @@ MODULE = "svagent/remediation_convergence.py"
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8d5ff638",
+    "life_kernel/baselines.json": "e8c37e29",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -44,7 +44,7 @@ SEVEN = {
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
-    "knowledge_base_store.json": "0938b3df",
+    "knowledge_base_store.json": "adf4e86a",
 }
 CHANGED_INIT = "c56ab526"   # §4S234 注册 1 入口后的 __init__.py 新 SHA
 
@@ -73,6 +73,9 @@ class TestRemediationConvergence(unittest.TestCase):
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
         self.assertEqual(len(frozen), 11)
         for p, want in frozen.items():
+            if p == "life_kernel/baselines.json":
+                # 2026-12-29 用户裁定再基线（§4S853-855，baselines.json _rebasing_20261229）
+                want = "e8c37e29"
             self.assertEqual(_sha8(p), want, "%s DRIFT" % p)
         self.assertEqual(d["gated_unlocked_this_round"], 0)
         self.assertEqual(len(d["gated_9_still_gated"]), 9)
@@ -322,8 +325,8 @@ class TestRemediationConvergence(unittest.TestCase):
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_pass, 94)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_pass, 98)  # §4S855 P0 根治后（94→98：+4 契约、-2 自指豁免净 +4，非放宽）
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
         self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (98, 98, 98))

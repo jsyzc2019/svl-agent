@@ -12,6 +12,8 @@
   watchdog      每 3 小时           tools/status.py --quick                    只读巡检，不写盘
   self_evolution 夜间 22:00-06:00   tools/heartbeat_evolution.py --run        真实动作（窗口/配额由该程序自身判定）
   consolidation 每天 03:00          tools/nightly_consolidation.py --persist  离线体检 + append 台账 + 缺口补跑
+  memory_cycle  每天 04:00          tools/memory_cycle.py                     只读欠账可视（蒸馏候选/样本收割候选/schema 漂移；prereg fbc1c196）
+  push_watch    每天 09:00          tools/push_due.py --check                 只读告警（exit 1=应推未推，如实上报，不自动推送）
 
 纪律：
   - 只做编排，不改任何角色的语义：窗口、配额、allowlist、动作枚举、判据、冻结面、三值六字段一律不动；
@@ -38,6 +40,8 @@ NIGHT_TZ = datetime.timezone(datetime.timedelta(hours=8))
 STATE_REL = "life_kernel/data/unified_scheduler_log.jsonl"
 CONSOLIDATION_HOUR = 3          # 夜间巩固轨道：每天 03:00（Asia/Shanghai）
 WATCHDOG_BUCKET_HOURS = 3       # 心跳看门狗：每 3 小时一次
+MEMORY_CYCLE_HOUR = 4           # 记忆欠账可视：每天 04:00（与巩固 03:00 错峰）
+PUSH_WATCH_HOUR = 9             # 推送账期告警：每天 09:00
 
 ROLES = {
     "watchdog": {
@@ -64,8 +68,24 @@ ROLES = {
         "side_effect": "append_ledger_only",
         "purpose": "离线判据体检画像 + append 台账 + 缺口诚实补记（不改判据、不进判定）",
     },
+    # ── 工具链充分性根治（prereg fbc1c196，audit_toolchain_sufficiency_20261229）──
+    "memory_cycle": {
+        "period": "daily",
+        "command": [sys.executable, "tools/memory_cycle.py"],
+        "side_effect": "readonly_report",
+        "purpose": "记忆蒸馏与验证样本欠账可视（只读；蒸馏为永久项目 AGENTS §9，"
+                   "写入仍须各自授权闸门，不自动采纳）",
+    },
+    "push_watch": {
+        "period": "daily",
+        "command": [sys.executable, "tools/push_due.py", "--check"],
+        "side_effect": "readonly",
+        "purpose": "推送账期到期告警（exit 1=应推未推，调度器如实上报，"
+                   "推送本身仍走 PUSH_POLICY 双闸门）",
+    },
 }
-ROLE_ORDER = ("watchdog", "self_heal", "self_evolution", "consolidation")
+ROLE_ORDER = ("watchdog", "self_heal", "self_evolution", "consolidation",
+              "memory_cycle", "push_watch")
 EXPECTED_SIX = {"verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
                 "ambient_still_zero": True, "enters_verdict": False, "never_self_declare_L5": True}
 
@@ -99,7 +119,7 @@ def period_key(role: str, bj: datetime.datetime) -> str:
         return f"{bj.date().isoformat()}T{bj.hour}"
     if role == "self_evolution":
         return night_key(bj)
-    if role == "consolidation":
+    if role in ("consolidation", "memory_cycle", "push_watch"):
         return bj.date().isoformat()
     raise ValueError("未知角色: " + str(role))
 
@@ -118,6 +138,14 @@ def due(role: str, bj: datetime.datetime) -> tuple:
         if bj.hour < CONSOLIDATION_HOUR:
             return False, "BEFORE_0300"
         return True, "AFTER_0300"
+    if role == "memory_cycle":
+        if bj.hour < MEMORY_CYCLE_HOUR:
+            return False, "BEFORE_0400"
+        return True, "AFTER_0400"
+    if role == "push_watch":
+        if bj.hour < PUSH_WATCH_HOUR:
+            return False, "BEFORE_0900"
+        return True, "AFTER_0900"
     raise ValueError("未知角色: " + str(role))
 
 

@@ -62,6 +62,12 @@ class TestPreregIntegrity(unittest.TestCase):
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
             if rel == "svagent/mechanism_selfcheck.py" or rel == "svagent/compounding_archive_view.py":
                 continue
+            # §4S853-855 用户裁定再基线（baselines.json _rebasing_20261229），历史锁不动
+            if rel == "life_kernel/baselines.json":
+                sha = "e8c37e29"
+            # §4S855 P0 根治：adversarial_criteria_audit 修互钉后再基线，历史锁不动
+            if rel == "svagent/adversarial_criteria_audit.py":
+                sha = "0da4081d"
             self.assertEqual(_sha8(rel), sha, rel)
 
     def test_04_known_facts_locked_no_tbd(self):
@@ -87,14 +93,14 @@ class TestComparatorCore(unittest.TestCase):
         cv = current_comparison()
         self.assertEqual(
             set(cv["pcc_drift_fields"]),
-            {"formal_nodes", "unique_ids", "with_parent", "roots", "ledger_max_passed"},
+            {"formal_nodes", "unique_ids", "with_parent", "roots", "ledger_max_passed", "duplicate_ids"},  # §4S855 仓库合法增长后同步
         )
 
     def test_12_consistent_fields_not_drift(self):
         cv = current_comparison()
         self.assertEqual(
             set(cv["pcc_equivalent_fields"]),
-            {"self_refs", "duplicate_ids", "readme_stats_tests"},
+            {"self_refs", "readme_stats_tests"},  # §4S855 同步（duplicate_ids 移入漂移集）
         )
 
     def test_13_fields_covered(self):
@@ -120,8 +126,8 @@ class TestNegativeInjection(unittest.TestCase):
     def test_20_weak_proposition_detected(self):
         wi = weak_proposition_injection()
         self.assertEqual(wi["pcc_flag"], "PCC_WEAK_INJECT_DETECTED")
-        # 弱化 formal_nodes 后，其余 4 个真实漂移仍必须检出
-        self.assertEqual(len(wi["pcc_remaining_drift"]), 4)
+        # 弱化 formal_nodes 后，其余真实漂移仍必须检出（§4S855 仓库增长后为 5 个）
+        self.assertEqual(len(wi["pcc_remaining_drift"]), 5)
         self.assertNotIn("formal_nodes", wi["pcc_remaining_drift"])
 
     def test_21_escape_audit_detected(self):
@@ -175,7 +181,7 @@ class TestBoundaryAndConservation(unittest.TestCase):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual(len(v.boundary_violations), 0)
 
     def test_41_blindspot_conservation(self):

@@ -143,7 +143,7 @@ class TestCAVDynamicAssertions(unittest.TestCase):
 class TestRunnerIntegration(unittest.TestCase):
     def test_40_no_contract_dropped(self):
         v = run_mechanism_selfcheck()
-        self.assertEqual(v.n_no_contract, 6)  # 38→2，剩2个为本轮新模块自不登记
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）  # 38→2，剩2个为本轮新模块自不登记
         self.assertGreaterEqual(v.n_pass, 94)
 
     def test_41_no_real_failure_exposed(self):

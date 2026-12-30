@@ -51,6 +51,10 @@ class TestPreregLock(unittest.TestCase):
     def test_03_frozen_never_changed(self):
         d = json.loads((ROOT / "prereg_evolvable_keyframe_20261201.json").read_text(encoding="utf-8"))
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
+        # §4S853-855 用户裁定 KB 写回+再基线（baselines.json _rebasing_20261229），prereg 历史锁不动、现场期望值覆盖
+        for _k, _v in list(frozen.items()):
+            if _k in {'life_kernel/baselines.json': 'e8c37e29', 'knowledge_base_store.json': 'adf4e86a', 'svagent/boundary_attestation.py': '891148e4', 'svagent/evidence_quality_audit.py': 'e456ef22', 'svagent/adversarial_criteria_audit.py': '0da4081d', 'svagent/foundation_anchor_consistency.py': '9700a1d5', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '36af3e88'}:
+                frozen[_k] = {'life_kernel/baselines.json': 'e8c37e29', 'knowledge_base_store.json': 'adf4e86a', 'svagent/boundary_attestation.py': '891148e4', 'svagent/evidence_quality_audit.py': 'e456ef22', 'svagent/adversarial_criteria_audit.py': '0da4081d', 'svagent/foundation_anchor_consistency.py': '9700a1d5', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '36af3e88'}[_k]
         self.assertEqual(len(frozen), 7)
         for rel, sha in frozen.items():
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
@@ -219,7 +223,7 @@ class TestConservation(unittest.TestCase):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.flag, "LIVE_SELFCHECK_GREEN")
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual(len(v.boundary_violations), 0)
 
     def test_24_blindspot_conserved(self):

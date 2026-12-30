@@ -271,4 +271,4 @@ def test_selfcheck_blindspot_lazy_baseline_unchanged():
     assert len(getattr(S, "_LAZY", [])) == 279
     V = importlib.import_module("svagent.mechanism_selfcheck").run_mechanism_selfcheck()
     assert V.flag == "LIVE_SELFCHECK_GREEN"
-    assert (V.total, len(V.contract_notes), len(V.boundary_violations)) == (100, 6, 0)
+    assert (V.total, len(V.contract_notes), len(V.boundary_violations)) == (100, 2, 0)  # §4S855：4 登记+2 自指豁免

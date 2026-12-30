@@ -67,6 +67,9 @@ _SENSITIVE_RE = (
     ("github_pat_", _re.compile(r"^github_pat_[A-Za-z0-9_]{40,}$")),  # fine-grained PAT
     ("sk-", _re.compile(r"^sk-[A-Za-z0-9]{32,}$")),           # OpenAI/Anthropic 风格 key
 )
+# 性能预检（§4S855 P0 根治）：fullmatch 命中 ⇒ token 以字面前缀开头 ⇒ 行内必含该字面。
+# 行内无任何前缀则整行跳过 split+fullmatch；检出语义逐字节不变（必要条件过滤）。
+_SENSITIVE_PREFIXES = tuple(name for name, _ in _SENSITIVE_RE)
 _SCAN_EXT = (".py", ".json", ".html", ".md", ".txt", ".yaml", ".yml", ".env", ".toml", ".cfg", ".ini")
 
 
@@ -83,6 +86,8 @@ def _scan_sensitive(data: bytes):
     for line in text.splitlines():
         if "-----BEGIN" in line and "PRIVATE KEY" in line:
             hits.append({"kind": "PRIVATE_KEY", "token_head": "-----BEGIN…PRIVATE KEY"})
+        if not any(p in line for p in _SENSITIVE_PREFIXES):
+            continue  # 必要条件预检：无前缀行不可能命中任何 fullmatch（语义等价）
         for tok in _re.split(r"[\s|\"'`()\[\]{},:;<>]+", line):
             for name, rx in _SENSITIVE_RE:
                 if rx.fullmatch(tok):
@@ -437,7 +442,7 @@ def live_regression() -> dict:
 
     # 地基 16 文件零漂移（冻结单一源只读对拍）
     frozen = {
-        "life_kernel/kernel.py": "b030e858", "life_kernel/baselines.json": "8d5ff638",
+        "life_kernel/kernel.py": "b030e858", "life_kernel/baselines.json": "e8c37e29",
         "life_kernel/constitution.sha256": "2ad148c7", "svagent/remodel_plan.py": "5b5f1e40",
         "svagent/audit_restructure.py": "80f634d9", "svagent/value_foundation.py": "9d59cbe5",
         "svagent/value_adjudication.py": "d577d47d", "svagent/clause_review_board.py": "3332a34b",

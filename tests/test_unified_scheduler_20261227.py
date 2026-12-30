@@ -18,11 +18,18 @@ def _bj(text):
 def test_01_single_registry_three_roles():
     from tools import unified_scheduler as US
     # §4S823 新增 self_heal（看门狗自愈职责内化）→ 角色数 3→4
-    assert set(US.ROLES) == {"watchdog", "self_heal", "self_evolution", "consolidation"}
-    assert US.ROLE_ORDER == ("watchdog", "self_heal", "self_evolution", "consolidation")
+    # §4S855 补记五（prereg fbc1c196 工具链充分性根治，判据同步非放宽）：
+    # 新增 memory_cycle（记忆蒸馏/样本库欠账可视，永久项目 §9 零调度驱动根治）
+    # 与 push_watch（推送账期告警），角色数 4→6；原有四角色判据逐字保留。
+    assert set(US.ROLES) == {"watchdog", "self_heal", "self_evolution",
+                             "consolidation", "memory_cycle", "push_watch"}
+    assert US.ROLE_ORDER == ("watchdog", "self_heal", "self_evolution",
+                             "consolidation", "memory_cycle", "push_watch")
     assert US.ROLES["watchdog"]["command"][1:] == ["tools/status.py", "--quick"]
     assert US.ROLES["self_evolution"]["command"][1:] == ["tools/heartbeat_evolution.py", "--run"]
     assert US.ROLES["consolidation"]["command"][1:] == ["tools/nightly_consolidation.py", "--persist"]
+    assert US.ROLES["memory_cycle"]["side_effect"] == "readonly_report"
+    assert US.ROLES["push_watch"]["side_effect"] == "readonly"
     assert US.ROLES["watchdog"]["side_effect"] == "readonly"
 
 

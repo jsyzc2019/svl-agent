@@ -44,7 +44,8 @@ def test_green_flag_triggered_by_real_ledger():
     # §4S794 RDB-5（prereg dbf70be8）：二轮深挖审计目录 +1 → 38→39
     # §4S795 RDB-6（prereg ...maintenance6_20261224.json）：调用次数断言建模升级审计目录 +1 → 39→40
     # §4S796 RDB-7（prereg 85e50920）：跨日独立复现重跑审计目录 +1 → 40→41
-    assert r["unresolved_gaps"] == 41
+    # §4S855 补记四（判据同步，非放宽）：样本库审计目录悬置 +1 → 41→42
+    assert r["unresolved_gaps"] == 42
     # §4S74 补tagbook锚点后弱证据 5→0(3个真实机制方向获特异锚点);补判8/缺口14如实保留,flag仍未刷绿
     assert r["weak_evidence"] == 0
     assert r["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"

@@ -44,7 +44,9 @@ KNOWN_CONST_SHA_PREFIX = "fe56291b"
 # 依据：safari_log.jsonl 是 append-only 账本，行数只增不减是本仓硬约束；快照冻结的
 # 136（§4S3 落档真值）与现场 139（三轮 Safari 试水 append）之差属预期增长，非口径失配。
 # 真正的判定口径（verdict/kb/l3/absolute/constitution/round/tests）仍严格相等比对。
-_MONOTONIC_COUNT_FIELDS = {"safari_rounds"}
+_MONOTONIC_COUNT_FIELDS = {"safari_rounds", "kb_count"}
+# kb_count 2026-12-29 用户裁定再基线（§4S853-854）：KB 经 memory_distiller 授权写回可增长；
+# 只增不判漂移（与 safari_rounds 同不变量），回退/减项仍判真漂移，判据不放宽。
 
 
 def _sha256_bytes(b):

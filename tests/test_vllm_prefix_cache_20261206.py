@@ -231,7 +231,7 @@ def test_blindspot_unchanged():
 def test_selfcheck_baseline_unchanged():
     import svagent.mechanism_selfcheck as M
     v = M.run_mechanism_selfcheck()
-    assert (v.total, v.n_no_contract, len(v.boundary_violations)) == (100, 6, 0)
+    assert (v.total, v.n_no_contract, len(v.boundary_violations)) == (100, 2, 0)  # §4S855：4 登记+2 自指豁免
 
 
 def test_frozen_anchors_present():

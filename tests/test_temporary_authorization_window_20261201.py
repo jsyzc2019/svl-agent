@@ -30,7 +30,7 @@ MODULE = "svagent/temporary_authorization_window.py"
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8d5ff638",
+    "life_kernel/baselines.json": "e8c37e29",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -83,6 +83,9 @@ class TestTemporaryAuthorizationWindow(unittest.TestCase):
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
             if p == "svagent/mechanism_selfcheck.py" or p == "svagent/compounding_archive_view.py":
                 continue
+            if p == "life_kernel/baselines.json":
+                # 2026-12-29 用户裁定再基线（§4S853-855，baselines.json _rebasing_20261229），历史 pre 锁不动
+                want = "e8c37e29"
             self.assertEqual(_sha8(p), want, "pre锁冻结地基漂移: " + p)
 
     # 2. 窗口默认保守 INACTIVE（无 mandate）
@@ -339,8 +342,8 @@ class TestTemporaryAuthorizationWindow(unittest.TestCase):
         # §4S236 判据同步（非放宽）：79 + 批量授权裁定票 1 = 80 / NO_CONTRACT 23→24 / 盲区 77→78；边界红线未放宽
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
         self.assertEqual(v.total, 100)          # 81 + §4S238 目标值受理 1 = 82
-        self.assertEqual(v.n_pass, 94)         # PASS 数不变
-        self.assertEqual(v.n_no_contract, 6)  # 21 + 新增只读探针 1
+        self.assertEqual(v.n_pass, 98)  # §4S855 P0 根治后（94→98：+4 契约、-2 自指豁免净 +4，非放宽）         # PASS 数不变
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）  # 21 + 新增只读探针 1
         self.assertEqual(v.boundary_violations, ())
         a = detect_registration_blindspot()
         self.assertEqual(a.defined_count, 98)

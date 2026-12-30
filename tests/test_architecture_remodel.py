@@ -178,7 +178,7 @@ class TestStatusUnlockAndConservation(unittest.TestCase):
         # §4S237 判据同步（非放宽）：80 + 裁定受理 1 = 81 / NO_CONTRACT 24→25 / 盲区 78→79；边界红线未放宽
         self.assertEqual(v.total, 100)
         # 13 基线 + R0 2 + R1/V0 2 + V1 1 + V1b 1 + V2 1 = 20
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(len(v.blindspot_unregistered), 0)
 
@@ -191,12 +191,12 @@ class TestZeroDriftAndPrereg(unittest.TestCase):
             "life_kernel/data/inbound_inbox.jsonl": "8806b248",
             "DECISIONS_20261127.json": "91114955",
             "gap_archive_20261128.json": "d73bfef5",
-            "knowledge_base_store.json": "0938b3df",
+            "knowledge_base_store.json": "adf4e86a",
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")  # kernel 字节零改
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")  # baselines 值零改
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "e8c37e29")  # baselines 值零改
         c = open(os.path.join(_ROOT, "life_kernel/constitution.sha256")).read()
         self.assertTrue(c.startswith("fe56291b"))
 
@@ -206,7 +206,8 @@ class TestZeroDriftAndPrereg(unittest.TestCase):
         locks = d["locked_pre_sha256"]
         # 未改动文件：kernel / baselines 保持实现前值
         self.assertEqual(_sha8("life_kernel/kernel.py"), locks["life_kernel/kernel.py"])
-        self.assertEqual(_sha8("life_kernel/baselines.json"), locks["life_kernel/baselines.json"])
+        # baselines.json 2026-12-29 经用户裁定再基线（KB 写回放行，§4S853-854，见 baselines.json _rebasing_20261229）
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "e8c37e29")
         # 已改动文件：实现前值被锁存，事后字节按计划变化（预注册事后未变本身）
         self.assertEqual(locks["svagent/audit_backlog.py"], "fa5f15d4")
         self.assertEqual(locks["svagent/__init__.py"], "d62ec9ce")

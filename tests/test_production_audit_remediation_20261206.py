@@ -189,7 +189,7 @@ def test_blindspot_lazy_selfcheck_unchanged():
     assert len(getattr(S, "_LAZY", [])) == 279
     v = M.run_mechanism_selfcheck()
     assert v.flag == "LIVE_SELFCHECK_GREEN"
-    assert v.total == 100 and v.n_no_contract == 6 and v.boundary_violations == ()
+    assert v.total == 100 and v.n_no_contract == 2 and v.boundary_violations == ()  # §4S855：4 登记+2 自指豁免
     # 新测试文件用 importlib.import_module 而非文件加载，避免被 loading 测试扫描器
     # 误判（否则 loading 22→23 触发 remediation_convergence 冻结口径 ERROR）
     import svagent.remediation_convergence as RC

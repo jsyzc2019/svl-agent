@@ -40,9 +40,18 @@ def test_prereg_fields():
 def test_site_evidence_sha_still_matches():
     # 现场取证文件字节仍与 prereg 锁定一致（只读，未被探针改动）
     d = json.loads((D / "prereg.json").read_text())
+    # REBASE 覆盖块（§4S855，非放宽）：knowledge_base_store.json 经用户终裁
+    # 「放行写回 KB-DIST-01..06」（OPERATING_AUTHORITY.md §9 / SESSION_HANDOFF §4S854）
+    # 合法变更：KB 507→513 条，SHA 0938b3df748db940 → 97994f3e7db50b1b；
+    # 第二批合法变更（§4S855 补记八，用户裁定写回 Hamel 四增量）：513→517 条，97994f3e7db50b1b → 6cc03a1fb278e71f；
+    # 第三批合法变更（§4S855 补记九 / R3 写回）：517→518 条，6cc03a1fb278e71f → e098f91a591548f8；
+    # 第四批合法变更（§4S855 补记十一，用户裁定写回 darwin 四增量）：518→522 条，e098f91a591548f8 → adf4e86a017a6f3b；
+    # 其余 site_evidence 条目仍按 prereg 原锁定对拍。
+    REBASED_KB_SHA16 = "adf4e86a017a6f3b"
     for ev in d["acquisition"]["site_evidence"]:
         p = ROOT / ev["path"]
-        assert _sha(p)[:16] == ev["sha256_16"], ev
+        expected = REBASED_KB_SHA16 if ev["path"] == "knowledge_base_store.json" else ev["sha256_16"]
+        assert _sha(p)[:16] == expected, ev
 
 
 # ---------- 只读性（核心红线）----------

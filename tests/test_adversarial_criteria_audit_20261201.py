@@ -33,7 +33,7 @@ def _sha8(p):
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8d5ff638",
+    "life_kernel/baselines.json": "e8c37e29",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -46,7 +46,7 @@ FROZEN = {
     "svagent/remediation_convergence.py": "13c18797",
     "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
-    "svagent/evidence_quality_audit.py": "fc545b5f",  # 本轮不改历史字节
+    "svagent/evidence_quality_audit.py": "e456ef22",  # 本轮不改历史字节
 }
 
 
@@ -59,7 +59,7 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
     def test_01_prereg_pre_lock(self):
         frozen = self.prereg["locked_pre_sha256"]["frozen_never_changed"]
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fc545b5f")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "e456ef22")
         locked = self.prereg["locked_pre_sha256"]
         self.assertIn("digest_of_pre_fields", locked)
         self.assertEqual(len(locked["digest_of_pre_fields"]), 64)
@@ -137,7 +137,7 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
     # ---- 不改历史字节 ----
     def test_13_original_module_unchanged(self):
         # 核心纪律：§4S240 模块 SHA 不得因本轮改变
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fc545b5f")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "e456ef22")
 
     # ---- 总控/一致性/live ----
     def test_14_mandate(self):
@@ -197,7 +197,7 @@ class TestAdversarialCriteriaAudit(unittest.TestCase):
         b = detect_registration_blindspot()
         # §4S241 判据同步（非放宽）：84 + 对抗判据审计 1 = 85 / NO_CONTRACT 28→29 / 盲区 82→83
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
 
     def test_21_boundary_discipline(self):

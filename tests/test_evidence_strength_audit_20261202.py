@@ -174,7 +174,7 @@ class FourPieceAndBoundary(unittest.TestCase):
     def test_selfcheck_conservation(self):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual(
             (v.blindspot_defined_count, v.blindspot_registered_count, v.blindspot_covered_count),
             (98, 98, 98))

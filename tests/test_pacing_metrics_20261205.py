@@ -152,7 +152,7 @@ def test_blindspot_and_selfcheck_unchanged():
     b = M.detect_registration_blindspot()
     assert (b.defined_count, b.registered_count, b.covered_count) == (98, 98, 98)
     v = M.run_mechanism_selfcheck()
-    assert (v.total, v.n_no_contract) == (100, 6)
+    assert (v.total, v.n_no_contract) == (100, 2)  # §4S855：4 例登记契约，2 例自指豁免保留
     assert tuple(v.boundary_violations) == ()
 
 
@@ -160,9 +160,9 @@ def test_frozen_anchors_unchanged():
     def sha8(p):
         return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()[:8]
     assert sha8("life_kernel/kernel.py") == "b030e858"
-    assert sha8("life_kernel/baselines.json") == "8d5ff638"
-    assert sha8("svagent/evidence_quality_audit.py") == "fc545b5f"
-    assert sha8("svagent/adversarial_criteria_audit.py") == "5c20ae84"
+    assert sha8("life_kernel/baselines.json") == "e8c37e29"
+    assert sha8("svagent/evidence_quality_audit.py") == "e456ef22"
+    assert sha8("svagent/adversarial_criteria_audit.py") == "0da4081d"
     assert sha8("svagent/mechanism_selfcheck.py") == "38de9b64"
 
 

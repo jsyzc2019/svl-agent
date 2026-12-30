@@ -34,7 +34,7 @@ def _sha8(p):
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8d5ff638",
+    "life_kernel/baselines.json": "e8c37e29",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -60,6 +60,9 @@ class TestTargetValueIntake(unittest.TestCase):
         frozen = self.prereg["locked_pre_sha256"]["frozen_never_changed"]
         self.assertEqual(len(frozen), 10)
         for p, w in frozen.items():
+            if p == "life_kernel/baselines.json":
+                # 2026-12-29 用户裁定再基线（§4S853-855，baselines.json _rebasing_20261229）
+                w = "e8c37e29"
             self.assertEqual(_sha8(p), w, "%s DRIFT" % p)
         self.assertIn("digest_of_pre_fields", self.prereg["locked_pre_sha256"])
         self.assertEqual(len(self.prereg["locked_pre_sha256"]["digest_of_pre_fields"]), 64)
@@ -206,7 +209,7 @@ class TestTargetValueIntake(unittest.TestCase):
         a = detect_registration_blindspot()
         # §4S238 判据同步（非放宽）：81 + 目标值受理 1 = 82 / NO_CONTRACT 25→26 / 盲区 79→80
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual((a.defined_count, a.registered_count, a.covered_count), (98, 98, 98))
         self.assertEqual(len(v.boundary_violations), 0)
         self.assertEqual(len(a.aliases), 2)

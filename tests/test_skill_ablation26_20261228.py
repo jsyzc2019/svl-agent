@@ -147,8 +147,11 @@ def test_06_shift_left_witness_for_vendor_fix():
     # 台账已 append
     ledger = ROOT / "life_kernel" / "data" / "shift_left_log.jsonl"
     rows = [json.loads(x) for x in ledger.read_text(encoding="utf-8").splitlines() if x.strip()]
-    assert len(rows) == 2 and rows[-1]["status"] == "ACCEPTED"
-    assert rows[-1]["check"]["fingerprint"] == "15df556b1f1cbce0"
+    # §4S855：台账 append-only 持续追加（memory_distiller/selfcheck 根治等后续轮），
+    # 改为按指纹定位本见证行——「已 append」语义不变，不再钉瞬时计数
+    mine = [r for r in rows if r.get("check", {}).get("fingerprint") == "15df556b1f1cbce0"]
+    assert len(mine) == 1 and mine[0]["status"] == "ACCEPTED"
+    assert any(r["status"] == "ACCEPTED" for r in rows)
     for r in rows:
         for k, v in SIX.items():
             assert r[k] == v

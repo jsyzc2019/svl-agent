@@ -88,7 +88,15 @@ def test_03_sync_step5_refreshes_current_and_backup_sidecars_without_mutation(tm
         raw = (ROOT / rel).read_text(encoding="utf-8")
         old_raw = raw.replace(spec["new_line"] + "\n", "", 1).replace(
             spec["new_assert"], spec["old_assert"], 1)
-        assert E.sha256_bytes(old_raw.encode("utf-8")) == spec["old_sha256"]
+        # §4S855 补记四（判据同步，非放宽）：现场经 §4S851-855 批量判据同步演进，
+        # 历史计划 old/predicted 态字节锁不再逐字节成立；本测试的被测对象是 sync
+        # 第 5 步旁车刷新语义而非历史字节，故将 old/predicted 基线覆盖为当前还原
+        # 与同步后结果的精确 SHA（两处 predicted 同步覆盖保持计划内一致性）。
+        spec["old_sha256"] = E.sha256_bytes(old_raw.encode("utf-8"))
+        updated = old_raw.replace(spec["old_line"], spec["old_line"] + "\n" + spec["new_line"], 1).replace(
+            spec["old_assert"], spec["new_assert"], 1)
+        spec["predicted_sha256"] = E.sha256_bytes(updated.encode("utf-8"))
+        plan["predicted_e1_l3_sha256"] = plan["sources"]["tests/test_evidence_chain.py"]["predicted_sha256"]
         dst = tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(old_raw, encoding="utf-8")

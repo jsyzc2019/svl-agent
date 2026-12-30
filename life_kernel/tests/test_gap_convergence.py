@@ -61,7 +61,8 @@ def test_weak_evidence_reduced_real():
     # §4S794 RDB-5（prereg dbf70be8）：二轮深挖审计目录 +1 → 38→39
     # §4S795 RDB-6（prereg ...maintenance6_20261224.json）：调用次数断言建模升级审计目录 +1 → 39→40
     # §4S796 RDB-7（prereg 85e50920）：跨日独立复现重跑审计目录 +1 → 40→41
-    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 41
+    # §4S855 补记四（判据同步，非放宽）：样本库审计目录悬置 +1 → 41→42
+    assert K.regression_vs_gap_probe()["unresolved_gap_count"] == 42
     assert K.test_green_vs_production_probe()["gap_flag"] == "GREEN_TESTS_BUT_UNVERIFIED_TRUTH"
 
 

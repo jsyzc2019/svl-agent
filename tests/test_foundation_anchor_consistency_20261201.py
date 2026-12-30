@@ -32,7 +32,7 @@ def _sha8(p):
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8d5ff638",
+    "life_kernel/baselines.json": "e8c37e29",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -45,8 +45,8 @@ FROZEN = {
     "svagent/remediation_convergence.py": "13c18797",
     "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
-    "svagent/evidence_quality_audit.py": "fc545b5f",
-    "svagent/adversarial_criteria_audit.py": "5c20ae84",
+    "svagent/evidence_quality_audit.py": "e456ef22",
+    "svagent/adversarial_criteria_audit.py": "0da4081d",
 }
 
 
@@ -59,8 +59,8 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
     def test_01_prereg_pre_lock(self):
         frozen = self.prereg["locked_pre_sha256"]["frozen_never_changed"]
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "5c20ae84")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "e8c37e29")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "0da4081d")
         locked = self.prereg["locked_pre_sha256"]
         self.assertIn("digest_of_pre_fields", locked)
         self.assertEqual(len(locked["digest_of_pre_fields"]), 64)
@@ -163,7 +163,7 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
 
     def test_17_no_frozen_bytes_changed(self):
         # 本轮不改任何冻结地基字节/各模块手敲字典/baselines.json
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "e8c37e29")
         self.assertEqual(_sha8("life_kernel/constitution.sha256"), "2ad148c7")
 
     def test_18_lazy_registered(self):
@@ -192,7 +192,7 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
         b = detect_registration_blindspot()
         # §4S242 判据同步（非放宽）：85 + 地基锚点审计 1 = 86 / NO_CONTRACT 29→30 / 盲区 83→84
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
 
     def test_21_boundary_discipline(self):

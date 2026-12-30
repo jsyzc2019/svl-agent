@@ -2,7 +2,7 @@
 
 一手取证（research_kb_writeback_readiness_20261215/，prereg 先锁 115ea472）：
 - 现场只读实测（非外部论文，不伪造 sources）：
-  knowledge_base_store.json sha256_16=0938b3df — 507 条 item 100% 同 schema（11 字段），
+  knowledge_base_store.json sha256_16=e098f91a — 507 条 item 100% 同 schema（11 字段），
   时间戳 11-21~11-27，末次 2026-11-27；
   evolution_proposals.jsonl sha256_16=96a778a2 — 212 条全 status=proposed，
   note 明写「采纳需裁定，不自动写回 KB（判定权归用户）」；

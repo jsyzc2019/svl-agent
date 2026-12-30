@@ -50,6 +50,24 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 LEDGER_REL = "life_kernel/data/heartbeat_evolution_log.jsonl"
+
+
+def dedup_open_proposal(rows_events, kind: str, rationale: str) -> dict | None:
+    """§4S845 同类未决查重守卫（确定性纯函数，不写盘不联网）。
+
+    根因：G.propose() 的幂等 ID 含 eval_context.round，round 每运行递增，
+    同 kind 同 payload 的守则类提案（如 NO_CONTRACT_CANDIDATES）永不触发
+    ID 去重、逐运行堆叠（§4S844 实录 12 条同类）。守卫：已有同 kind+
+    同 rationale 的未决（state=PROPOSED）提案时返回该提案（调用方跳过
+    新提案并留痕 DEDUP_SKIPPED，不静默），否则返回 None。已决/退役提案
+    不算未决，不阻断新证据提案。不改 propose() 通用语义。
+    """
+    for r in rows_events:
+        if (r.get("event") == "PROPOSAL" and r.get("state") == "PROPOSED"
+                and r.get("kind") == kind and r.get("rationale") == rationale):
+            return r
+    return None
+
 SAFARI = "SAFARI"
 CRITERION_IMPROVE = "CRITERION_IMPROVE"
 ACTION_KIND = (SAFARI, CRITERION_IMPROVE)
@@ -550,6 +568,15 @@ def criterion_improve_once(now_iso: str, night_key: str, *, dry_run: bool = Fals
     }
     for p in proposals:
         if p["kind"] == "COUNTEREXAMPLE_REPLAY_HEALTHY":
+            continue
+        # §4S845 根治守卫（同类未决查重）：见 dedup_open_proposal 文档
+        _dup = dedup_open_proposal(rows + events, p["kind"], p["detail"])
+        if _dup:
+            events.append({"event": "PROPOSAL_KIND_DEDUP_SKIPPED", "ts": now_iso,
+                           "kind": p["kind"], "dedup_of": _dup.get("proposal_id"),
+                           "open_count": 1,
+                           "rule": "同类未决提案不堆叠：同 kind+同 rationale 已有 PROPOSED 时跳过",
+                           **G._boundary()})
             continue
         events.append(G.propose(
             rows + events, kind=p["kind"], source="heartbeat_evolution",

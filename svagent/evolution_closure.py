@@ -6,7 +6,7 @@
 闭环待通。本模块补上这条接线。
 
 诚实边界（prereg_evolution_closure_20261130.json SHA 35b09875 实现前锁死）：
-  - KB 是权威态七件套之一（基线 0938b3df）。闭环只读 KB，绝不写回；
+  - KB 是权威态七件套之一（基线 adf4e86a）。闭环只读 KB，绝不写回；
     经验以 status=proposed 提案落独立台账，采纳需另行裁定（判定权归用户）。
   - 注入≠采纳，采纳≠有效（KB-R07 自洽≠有效）；本模块只证消费链在真实运行中落盘，
     不宣称体系已自我进化。
@@ -26,7 +26,7 @@ from typing import Any
 from .knowledge_base import KnowledgeBase
 from . import growth_bridge
 
-KB_BASELINE_PREFIX = "0938b3df"
+KB_BASELINE_PREFIX = "adf4e86a"  # 2026-12-29 用户裁定再基线（§4S853-854 原 0938b3df；§4S855 补记八 +KB-EXT-EVAL01..04）
 
 
 def _now() -> str:

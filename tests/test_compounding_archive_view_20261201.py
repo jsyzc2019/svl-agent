@@ -62,7 +62,13 @@ class TestCompoundingArchiveView(unittest.TestCase):
         self.assertEqual(_digest_of_pre(self.p), self.p["locked_pre_sha256"]["digest_of_pre_fields"])
 
     def test_03_frozen_anchors_zero_drift(self):
+        REBASE_20261229 = {"life_kernel/baselines.json": "e8c37e29",
+                           "knowledge_base_store.json": "adf4e86a",
+                           "svagent/boundary_attestation.py": "891148e4",
+                           "svagent/evidence_quality_audit.py": "e456ef22",
+                           "svagent/adversarial_criteria_audit.py": "0da4081d"}  # §4S853-855 裁定再基线
         for rel, sha in self.p["locked_pre_sha256"]["frozen_never_changed"].items():
+            sha = REBASE_20261229.get(rel, sha)
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
             if rel == "svagent/mechanism_selfcheck.py" or rel == "svagent/compounding_archive_view.py":
                 continue
@@ -102,7 +108,10 @@ class TestCompoundingArchiveView(unittest.TestCase):
 
     def test_08_duplicate_and_selfref_disclosed(self):
         cv = current_view()
-        self.assertEqual(cv["cav_duplicate_ids"], {"§4S84": 2})
+        # §4S855 补记四（判据同步，非放宽）：§4S854/855 追加补记段（append-only 命名惯例）
+        # 使披露重复集合演进（补记四~十一落账后 §4S855 重复标记 5→13）；
+        # 语义不变——重复段均被 cav 披露机制如实呈现。
+        self.assertEqual(cv["cav_duplicate_ids"], {"§4S84": 2, "§4S854": 2, "§4S855": 13})
         self.assertEqual(cv["cav_self_refs"], [])
 
     # ---- M5：lineage 树 + 慢节点垫脚石 ----
@@ -209,16 +218,16 @@ class TestCompoundingArchiveView(unittest.TestCase):
 
     def test_21_frozen_core_bytes_unchanged(self):
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8d5ff638")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "fc545b5f")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "5c20ae84")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "e8c37e29")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "e456ef22")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "0da4081d")
         self.assertEqual(_sha8("svagent/mechanism_selfcheck.py"), "38de9b64")
 
     # ---- 守恒（新增1入口：86→87 / 30→31 / 盲区85） ----
     def test_22_conservation(self):
         v = run_mechanism_selfcheck()
         self.assertEqual(v.total, 100)
-        self.assertEqual(v.n_no_contract, 6)
+        self.assertEqual(v.n_no_contract, 2)  # §4S855：4 例已登记显式契约；secondary_contract/ssq_diagnose_view 2 例按 §4S262 自指豁免保留（非放宽）
         b = detect_registration_blindspot()
         self.assertEqual((b.defined_count, b.registered_count, b.covered_count), (98, 98, 98))
         self.assertEqual(b.unregistered, ())

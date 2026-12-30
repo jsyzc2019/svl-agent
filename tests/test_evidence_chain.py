@@ -219,7 +219,15 @@ def test_audit_all_counts():
     # §4S838 新增 1 个审计目录（FishWoWaterA Context Engineering 万字长文深研借鉴）→ total 171→172，其余不变（RDB-36）
     # §4S839 新增 1 个审计目录（Addy Osmani Agentic Code Quality 与 Shift-Left 机制化）→ total 172→173，其余不变（RDB-37）
     # §4S840 新增 1 个审计目录（agent-skills 26 skill 真实 LLM 行为消融（用户连发三次强调））→ total 173→174，其余不变（RDB-38）
-    assert a["total"] == 174
+    # §4S847 新增 1 个审计目录（SAFARI 自验证链自主验证）→ total 174→175，其余不变（RDB-39）
+    # §4S852 新增 1 个审计目录（WorldShop 借鉴评估，十天授权 LOOP-001）→ total 175→176，其余不变（RDB-40）
+    # §4S853 新增 1 个审计目录（记忆蒸馏根因根治，LOOP-002）→ total 176→177，其余不变（RDB-41）
+    # §4S855 新增 1 个审计目录（统一验证样本库，LOOP-003）→ total 177→178，其余不变（RDB-42）
+    # §4S855 补记五（prereg fbc1c196 工具链充分性根治）新增 1 个审计目录 → total 178→179
+    # §4S855 补记六（BBM 精研消融，prereg 779ce6b5）新增 1 个审计目录 → total 179→180
+    # §4S855 补记七（Hamel 基准精研消融，prereg 8f05b6c1）新增 1 个审计目录 → total 180→181
+    # §4S855 补记八（darwin-skill 精研消融，prereg 22c71ae4）新增 1 个审计目录 → total 181→182
+    assert a["total"] == 182
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

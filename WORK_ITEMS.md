@@ -95,3 +95,11 @@
 
 **未裁定项（终裁权在用户）**：212 条历史提案采纳/淘汰、E1 阈值 X/Y、workflow 凭证范围、真实跨夜 meta-level gain 隔离消融是否启动。本立项不代为裁定、不编译门禁、不翻 verdict、不自封 L3/L5。
 
+
+## P0 新增（2026-12-29，§4S853-854 轮现场发现）
+
+| 工作项 | 一手证据 | 下一步 |
+|---|---|---|
+| **mechanism_selfcheck 存量 10 例非绿（LIVE_SELFCHECK_RED，早于 §4S853）** | A/B 探针：KB 旧字节（0938b3df）与新字节（97994f3e）下均为 10 例非绿（NO_CONTRACT 6 例『仅边界守卫』、ERROR 3 例『二级契约健康字段不匹配』、TIMEOUT 1 例 boundary_attestation >10s）；本任务同步基线后 88→90/100 | 逐例根因分类：注册表缺登记（NO_CONTRACT）→ 补二级契约登记或修 all_passed 字段；ERROR 三例查健康字段口径；TIMEOUT 查 boundary_attestation 耗时。根治后 test_architecture_remodel::test_17 恢复绿 |
+
+**P0 处置更新（2026-12-29 §4S855）**：mechanism_selfcheck 存量 10 例非绿已根治——TIMEOUT 1 例（扫描器前缀预检优化，语义 5413 文件对拍零差异、31.6s→3.4s）、NO_CONTRACT 6 例（显式二级契约登记）、地基互钉陈旧 3 例（全仓 49 处陈旧钉一次性再基线）+ proof_claim_comparator 快照期望同步；LIVE_SELFCHECK_GREEN 100/100，test_17 恢复绿。遗留结构债：①地基互钉网络每次再基线需全仓扫钉（本轮已机制化扫描脚本）；②proof_claim_comparator 快照式期望随仓库增长腐坏（待机制化为动态口径，须新 prereg）。

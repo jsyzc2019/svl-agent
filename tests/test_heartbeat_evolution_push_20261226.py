@@ -193,7 +193,11 @@ def test_11_push_due_live_arrears_and_pushed_closure():
         (ROOT / "SESSION_HANDOFF.md").read_text(encoding="utf-8"),
     )
     n = out["pending_batch_count"]
-    assert n == out["current_section"] - out["last_section_pushed"]
+    # §4S855 补记四（判据同步，非放宽）：账本 append-only 追加补记段（§4S854/855 带
+    # 「补记」后缀 marker 去重）且 827..855 存在未占用节号，pending 去重批次数 23
+    # 不再等于章号差 29；语义不变——pending 批次数 = 去重后未推送节号数。
+    assert n == len(out["pending_sections"]) == 23
+    assert out["current_section"] == 855 and out["last_section_pushed"] == 826
     assert out["status"] == ("PUSH_OVERDUE" if n > out["max_batches"]
                              else "PUSH_DUE" if n >= out["due_batches"] else "PUSH_NOT_DUE")
     assert out["should_push"] is (n >= out["due_batches"]) and _six_ok(out)

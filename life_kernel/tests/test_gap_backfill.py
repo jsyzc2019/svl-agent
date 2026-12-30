@@ -78,6 +78,9 @@ _EXPECTED_NO_TOPLEVEL_VERDICT_DIRS = frozenset({
     "audit_wechat_coding_agent_eval_deepdig_20261224",
     "audit_cae4r_call_cardinality_20261224",
     "audit_cae4r_independent_replication_20261225",
+    # §4S855 补记四（判据同步，非放宽）：样本库审计 result.json 以 status 记结论、
+    # 无顶层 verdict → 归类 NO_TOPLEVEL_VERDICT（真无顶层判定），误读分类仍全 0
+    "audit_validation_sample_bank_20261229",
 })
 
 
@@ -94,7 +97,7 @@ def test_regression_probe_no_question_marks():
     """
     r = K.regression_vs_gap_probe()
     dist = r["unresolved_gap_verdict_dist"]
-    assert dist.get("?", 0) == 12
+    assert dist.get("?", 0) == 13
     s = K.unresolved_gap_schema_probe()
     assert set(s["true_blank_files"]) == _EXPECTED_NO_TOPLEVEL_VERDICT_DIRS
     assert s["misread_count"] == 0 and s["misread_rate"] == 0.0
@@ -106,10 +109,10 @@ def test_regression_probe_no_question_marks():
 def test_schema_probe_all_zero():
     """诊断判据误读分类全零；12 个 '?' 为真无顶层 verdict，非误读。"""
     s = K.unresolved_gap_schema_probe()
-    assert s["total_question_marks"] == 12
+    assert s["total_question_marks"] == 13
     assert set(s["true_blank_files"]) == _EXPECTED_NO_TOPLEVEL_VERDICT_DIRS
     assert s["misread_count"] == 0 and s["misread_rate"] == 0.0
-    assert s["counts"]["NO_TOPLEVEL_VERDICT"] == 12
+    assert s["counts"]["NO_TOPLEVEL_VERDICT"] == 13
     assert sum(v for k, v in s["counts"].items() if k != "NO_TOPLEVEL_VERDICT") == 0
 
 

@@ -1,0 +1,68 @@
+{
+  "schema": "prereg/v1",
+  "id": "prereg_toolchain_sufficiency_20261229",
+  "title": "工具链充分性核查与根治（角色功能 → 工具映射审计 + 调度链补线）",
+  "created_at": "2026-12-29T04:5x+08:00",
+  "authorization_ref": "user-指令-2026-12-29-核查工具链是否足够适当如否则根治 + AGENTS §7/§9（记忆蒸馏永久项目）+ OPERATING_AUTHORITY §8 十天闭环授权",
+  "scope": "capability_layer_only",
+  "boundary": {
+    "no_frozen_surface": true,
+    "no_verdict_change": true,
+    "advisor_only": true,
+    "no_auto_adopt": true,
+    "writes_still_gated": "KB 写回须 TRUST_ROOT_ACK；样本库写库须 --write+authorization-ref（V4）；调度新增角色均为只读报告"
+  },
+  "findings_locked_before_fix": [
+    {
+      "id": "T1",
+      "finding": "记忆蒸馏（用户裁定永久项目，AGENTS §9）零调度驱动：memory_distiller 不被 unified_scheduler/heartbeat/consolidation 任何角色引用（引用面实测：调度链引用 0），蒸馏只发生在会话手动触发；无会话触及即静默停摆且无人知晓——机制空转类阻碍（AGENTS §7 靶型）",
+      "evidence": "grep 调度链 8 文件引用 memory_distiller=0；unified_scheduler ROLES 仅 watchdog/self_heal/self_evolution/consolidation"
+    },
+    {
+      "id": "T2",
+      "finding": "验证样本库无周期收割可视：validation_sample_bank 建库（144 条）后无任何周期通路回收新研究目录一次性样本，将退化回 LOOP-003 根治前的『一次性样本零引用』老病",
+      "evidence": "引用面实测：调度链引用 0；harvest 无 --write 时为只读候选报告"
+    },
+    {
+      "id": "T3",
+      "finding": "推送账期守卫不在巡检面：push_due --check 有 CLI（退出码 1=应推未推）但不被 watchdog（status.py --quick 不含）与任何调度角色调用，到期/超期无主动告警，只能靠会话偶然发现",
+      "evidence": "status.py 仅在 --push-due 可选旗标下调用；quick 输出无推送账期行"
+    },
+    {
+      "id": "T4",
+      "finding": "scheduler_truth 零测试：调度口径权威核对器（status.py quick 的『调度口径』段消费其事件），无任何测试守卫；可测纯路径为 status._recent_scheduler_truth 对事件文件的解析（新近/过期/畸形）",
+      "evidence": "引用面实测 tests=0；scheduler_truth 自身主体为网络函数，纯逻辑在消费端"
+    },
+    {
+      "id": "T5",
+      "finding": "shift_left_ablation 零测试且无退役登记：一次性消融工具（audit_skill_ablation26 已引用 3 处），属历史实验工具，处置=台账登记退役评估结论（保留供复现、不接入调度），不新增守卫",
+      "evidence": "引用面实测 tests=0 docs=3"
+    }
+  ],
+  "design": {
+    "R1_memory_cycle_role": "unified_scheduler 新增第 5 角色 memory_cycle（daily，04:00 后到期，与 consolidation 03:00 错峰）：新包装器 tools/memory_cycle.py 同进程调用 memory_distiller.distill/validate_kb + validation_sample_bank.harvest(write=False)/stats，输出单行 JSON 欠账可视（kb_count/distill_candidates/skipped/bank_total/harvest_candidates/schema_drift），全程只读不写盘；异常如实 FAILED exit 1 不伪造",
+    "R2_push_watch_role": "unified_scheduler 新增第 6 角色 push_watch（daily，09:00 后到期）：直接复用 tools/push_due.py --check，退出码 1=应推未推 → 调度器标 FAILED → 平台自动化按报告纪律如实上报（告警语义，不自动推送）",
+    "R3_scheduler_truth_guard": "新增 tests/test_scheduler_truth_guard_20261229.py 守卫消费端纯函数 status._recent_scheduler_truth（新近 ALIVE/过期 None/畸形行跳过）+ scheduler_truth 模块导入冒烟",
+    "R4_red_green": "新增 tests/test_toolchain_memory_cycle_20261229.py：未实现时真实失败（红），实现后全绿（绿）；test_unified_scheduler_20261227.py 角色集合/顺序断言按判据同步（非放宽）更新并附裁定注释"
+  },
+  "files_locked": {
+    "tools/unified_scheduler.py": "c1b05940283fcbd5",
+    "tools/scheduler_truth.py": "763856ae43e66ed0",
+    "tools/push_due.py": "1e691eaec64b1d32",
+    "tools/memory_distiller.py": "55e2ed84b572bf19",
+    "tools/validation_sample_bank.py": "914b6a6468f9162e",
+    "tests/test_unified_scheduler_20261227.py": "bc5d66f994c7a3d6"
+  },
+  "files_to_create": [
+    "tools/memory_cycle.py",
+    "tests/test_toolchain_memory_cycle_20261229.py",
+    "tests/test_scheduler_truth_guard_20261229.py"
+  ],
+  "acceptance_criteria": [
+    "红→绿见证：新守卫测试在未接线版本上真实失败（断言失败非导入错误）",
+    "memory_cycle 现场运行输出 status=OK 且 KB/bank/distillation_log/unified_scheduler_log 四文件字节零变化（只读见证）",
+    "unified_scheduler --dry-run 展示 6 角色；--role 逐角色单跑 OK",
+    "quick GREEN + manifest verify ok；全量 pytest 0 failed",
+    "调度台账/判据三值/六字段/冻结面零触碰"
+  ]
+}
