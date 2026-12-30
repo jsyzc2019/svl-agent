@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:12Z",
+ "item_id": "KB-STRUCT04",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "7c2da725046239ee88e955f1ddada4c59334b15fca2bf512f1f96d9e420eba59",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.586,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 231,
+   "completion_tokens": 1416,
+   "total_tokens": 1647
+  },
+  "text_source": "content",
+  "prompt_sha256": "8cee36f484d92651faf288386941a408f784bbae57f26cb059b699110d8c3fe0",
+  "prompt_chars": 684,
+  "response_sha256": "c776811d15d5f3817494980937c7824d3c04bc34d3ae22cbadbd3f66d101ec0f",
+  "response_chars": 751,
+  "text": "**根因假设**\n- shift-left 落账入口只校验记录字段，未校验 witness 的 `proven` 状态及红→绿证据，导致未 proven/非红绿记录可直接落账。\n- CI 全量测试未把“缺陷修复记录必须携带 proven witness”编码为强制失败检查，§8「失败的检查才是约束」未落地。\n- 落账入口与 CI 缺少同一套校验器，出现“记录可写、门禁不拦”。\n\n**最早可拦截检查（shift-left）**\n- 在记录 append / PR pre-commit 阶段调用统一 witness validator：缺 `proven`、缺红→绿证据（修复前失败命令与退出码/日志、修复后通过命令与退出码/日志、commit/CI run 关联）即拒绝落账或转入 quarantine，不得作为普通记录入账。\n- 同一 validator 必须作为 CI 全量测试的 required check，防止绕过入口。\n- 既有未证明记录不直接删除：先标记 legacy/unproven 待 verify；若涉及退役经验/技能，先检查“低频但重要用途”，未检查则降级为 verify，不可直接 drop。\n\n**红→绿验证大纲**\n- **红**：构造 unproven / 非红绿 witness 的缺陷修复记录，运行落账校验与 CI gate；预期非零退出、阻止入账/合并，并记录具体失败原因。\n- **绿**：补齐 proven witness（red 失败证据 + green 通过证据 + SHA/CI run），运行同一校验与 CI；预期通过并入账。\n- **回归**：保留负例与正例测试，确保负例持续失败、正例持续通过；旧未证明记录保持隔离/verify 状态而非删除。",
+  "coverage": 0.6923
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

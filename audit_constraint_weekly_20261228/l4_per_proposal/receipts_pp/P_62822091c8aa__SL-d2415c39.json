@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:14:05Z",
+ "item_id": "KB-AUDIT150",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "18cffc2fa7392c1dceb3472d515b53f0a35b629297f45776987a5fd0571b981b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.89,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 606,
+   "completion_tokens": 2185,
+   "total_tokens": 2791
+  },
+  "text_source": "content",
+  "prompt_sha256": "688083e67111ce86427e913dc93f59a0c6a0e7325810fb98d593807a97e93ce5",
+  "prompt_chars": 1739,
+  "response_sha256": "20f5d6ed6f1654309c651a76c625f908700e306ad1f2ed3cda11a075586bc9c9",
+  "response_chars": 1057,
+  "text": "**根因假设（按优先级）**\n1. **单一事实源缺失**：`baselines.json` 顶层镜像与 `seven_piece` 双处保存同一 SHA，更新需双写，天然易漂移。\n2. **SHA 钉散点化**：全仓手工文本替换，无集中 registry/生成机制；替换缺少路径、字段、上下文锚点，导致 95 文件、6 轮同步及历史行误改。\n3. **shift-left 未落地**：`shift_left fingerprint 2ddc342e` 同类缺陷已记录，但未转成 pre-commit/CI 必过规则，故复发。\n4. **假红未分层**：schema、双处一致性、散点漂移、生成物过期混为笼统失败，人工同步成本高。根因不是“替换慢”，而是**无单一源 + 无自动一致性门禁 + 无影响面约束**。\n\n**最早可捕获检查（shift-left）**\n在第一次编辑 `baselines.json` 前、PR 的 pre-commit 阶段执行：\n- `baselines.json` schema + 唯一性校验：顶层镜像与 `seven_piece` 必须同源或强制相等；\n- 全仓 SHA 钉白名单校验：禁止裸 SHA 散点，只允许集中源/生成物/符号引用；\n- diff 守卫：非预期历史行、非生成区、白名单外的 SHA 字面量变更直接失败；\n- 输出影响范围报告，避免进入 6 轮人工同步。若 pre-commit 不可行，至少作为 CI 第一个 job 阻断。\n\n**红→绿验证 outline**\n- **红**：构造四类失败用例并确认检查失败且错误码可区分：①顶层与 `seven_piece` 不一致；②散点 SHA 与源不一致；③历史行含相似 SHA 片段被误改；④生成物过期。另确认合法集中源变更会触发“仅生成物更新”而非全仓替换。\n- **绿**：将 SHA 收敛为单一事实源，`seven_piece` 改为引用/生成；散点改为常量引用或生成锁定文件；替换脚本限定路径+字段+旧值+上下文锚；pre-commit/CI 强制上述校验；加入 `2ddc342e` 回归用例。验收：一次命令同步、diff 仅含预期生成物、历史行零误改、四类假红各有明确诊断。\n- **方法边界**：不以少量人工试跑作为“已修复”证据，须全量自动校验；区分“未证实修复”与“已证伪缺陷”，并对已记录 fingerprint 建立回归与降权机制。外部复制失败镜像仅作方法提醒，不作为本缺陷根因证据。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

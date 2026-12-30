@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:49Z",
+ "item_id": "KB-AUDIT91",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "8ac261d935878d25856e83d6e8ddd33ad2e4190bef208f31d709cc8dc16a0012",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.981,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 556,
+   "completion_tokens": 3108,
+   "total_tokens": 3664
+  },
+  "text_source": "content",
+  "prompt_sha256": "be9630cdc52c1ae3bc90225518bb28e72842eece43a366c69efbe4087a6db224",
+  "prompt_chars": 1506,
+  "response_sha256": "1e0abf143082b0a9a86be3202e201dd6f8635b21bd65197bdf2aec1bcec36f99",
+  "response_chars": 1510,
+  "text": "## 根因假设\n1. **扫描器性能反模式**：`boundary_attestation` 冷扫描对每行无条件执行 `re.split` 后再对 77M 模式 `fullmatch`，未先用字面前缀做低成本必要否定，候选集未收窄，冷启动复杂度爆炸导致 31s TIMEOUT。\n2. **契约治理缺口**：`live_regression` 用例创建/变更未与主、二级契约登记及 `all_passed` 原子绑定，缺失只在运行期表现为 `NO_CONTRACT`，6 例盲区累积。\n3. **互钉网络未闭包**：跨模块地基互钉只做局部再基线，未一次性扫全仓 49 处钉点，残留陈旧钉触发再基线级联。\n4. **比较器快照脆弱**：`proof_claim_comparator` 将期望硬编码为快照，未建模仓库“合法增长”的结构不变量，合法变更即被误判腐坏。\n5. **可辨识性边界**：部分判据类输出（`tamper/clean/canary`、6 例契约归属）存在观测等价解流形：同一观测可由多套判据解释，不能唯一识别哪套机制为真。根因应诚实报告可辨识部分及等价类，保持 `l3=false/absolute=false`，不假装存在唯一正确判据。\n\n## Shift-left（最早能抓住的检查）\n- **PR 阶段扫描器基准门禁**：用代表性大仓冷扫描语料设时延预算；静态/单测断言字面前缀必要检查必须先于 `re.split`/`fullmatch`，仅候选行进入重匹配。\n- **用例创建/PR lint**：新增或修改 `live_regression` 必须同时提供 `all_passed` 与主/二级契约登记；做 registry dry-run，缺失即拒绝合入，而非运行期报 `NO_CONTRACT`。\n- **提交前全仓钉图闭包检查**：再基线工具自动全仓扫描并验证依赖闭包；禁止仅局部更新；重复运行须幂等。\n- **比较器契约测试**：加入“仓库合法增长”夹具；期望须从 manifest/结构不变量生成或校验，禁止硬编码快照；非法篡改仍须失败。\n- **可辨识性门禁**：对判据配置与观测输出做矩阵探针，显式登记观测等价类；对不可唯一识别项只输出结构化 partial/ambiguous，不强制唯一归因。\n\n## Red→Green 验证\n1. **基线红**：固化 10 例非绿证据：31s TIMEOUT、6 个 `NO_CONTRACT`、3 处陈旧互钉、比较器快照失配；同时记录判据等价类与不可判定边界。\n2. **性能红→绿**：先加冷扫描预算红测；修复后字面前缀快速否定前置，仅候选执行分词/`fullmatch`，预算内转绿并保留基准回归。\n3. **契约红→绿**：缺失二级契约的红夹具在 lint 阶段失败；补齐 6 例 `all_passed` 与契约登记后全绿，且负例仍被 PR 门禁拦截。\n4. **互钉红→绿**：陈旧钉检测红；全仓一次性重钉 49 处并跑闭包校验，陈旧数=0，二次重跑无级联、幂等。\n5. **比较器红→绿**：合法增长夹具先红；改为结构不变量/动态期望后转绿，篡改负例仍红。对 `§100-§105` 等价类增加测试：6/6 歧义对输出 `l3=false/absolute=false` 与等价类说明，不宣称唯一判据。\n6. **总门禁**：`mechanism_selfcheck` 10/10 转绿；无 TIMEOUT、无 `NO_CONTRACT`、全仓钉闭包无陈旧、合法增长与非法篡改判定均正确；上述检查固化为 CI 回归门禁。",
+  "coverage": 0.6753
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

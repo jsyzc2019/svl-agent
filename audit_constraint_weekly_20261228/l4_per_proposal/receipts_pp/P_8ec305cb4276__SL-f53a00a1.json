@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:36Z",
+ "item_id": "KB-AUDIT162",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "0bb8449902e3391ba4f1f656449b5eb69d042a1843d0d34a2147dc9d58c46ee8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 36.197,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 662,
+   "completion_tokens": 4368,
+   "total_tokens": 5030
+  },
+  "text_source": "content",
+  "prompt_sha256": "d5f299054be073eb41300ea9c94f238e9eae88eab1d2cf42dfb102a29eee8720",
+  "prompt_chars": 1803,
+  "response_sha256": "792c27fa537f4a18ecc204b613e0f40850a77ab6e4569bb0801559e2e7767ca9",
+  "response_chars": 1169,
+  "text": "**根因假设**\n- `setUpClass` 只加载一次 `cls.prereg`；`test_01_prereg_pre_lock` 中的 `frozen` 不是局部副本，而是指向 `cls.prereg`（或其嵌套 `frozen` 子 dict）的共享引用。执行 `frozen[_k]=…` 后，共享 JSON 结构被原地改写。\n- `test_02_prereg_digest_intact_after_backfill` 从同一个 `cls.prereg` 重算 digest，因此先跑 `test_01` 时得到 `9bd919d2`，与锁定值 `6158d095` 对拍失败；单独跑 `test_02` 或反序则通过，形成测试执行顺序耦合的假红。\n- 注意：若 `frozen` 是嵌套 dict，顶层 `dict(cls.prereg)` 只是浅拷贝，仍会共享嵌套对象；必须复制实际被写入的那一层，必要时 `copy.deepcopy`。\n\n**最早可发现检查（shift-left）**\n- 最早检查点应放在 `test_01` 写入共享 fixture 的当刻：将 `cls.prereg` 递归只读化/冻结（如 `MappingProxyType` 或等价封装），使 `frozen[_k]=…` 立即抛错；或在 `test_01` 后立刻断言 `cls.prereg` 的 canonical JSON hash 与 `setUpClass` 基线一致。\n- CI 层再加测试顺序随机/反序运行与 fixture hash 守卫，避免等到 `test_02` 的 digest 对拍才暴露共享态污染。\n\n**红→绿验证**\n1. **红**：同一进程按 `test_01 → test_02` 顺序运行，确认出现 `9bd919d2 ≠ 6158d095`；加入 fixture 不变断言后，应在 `test_01` 后立即失败。再用反序/随机顺序复现。\n2. **修**：`test_01` 对实际覆盖的 mapping 做局部副本，例如 `frozen = dict(cls.prereg[\"frozen\"])`（若目标就是顶层则 `dict(cls.prereg)`），必要时 `deepcopy`；覆盖只写局部变量，不写回 `cls.prereg`。共享 fixture 保持只读，`test_02` 从原始 fixture 重算。\n3. **绿**：单独运行、`test_01→test_02`、反序、随机顺序均通过；`test_02` 断言 digest 恢复为 `6158d095`，且 `test_01` 后 fixture hash 不变；将 hash 守卫与随机顺序运行加入 CI 防回归。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

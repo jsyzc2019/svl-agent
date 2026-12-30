@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:36Z",
+ "item_id": "KB-META200",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "7398f5b7450533423df39e0452b13718f4bc585a8d67d973f0710ee3d99cb16c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.726,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 397,
+   "completion_tokens": 2534,
+   "total_tokens": 2931
+  },
+  "text_source": "content",
+  "prompt_sha256": "0df3dca5baf8efd5e36e3b0c362ca4ac41c39c8d7cb2c89456c2b5cb2d7ebee9",
+  "prompt_chars": 1015,
+  "response_sha256": "0016d0124abb712d1ae74541f6c394efd959d829e67a22e75d08203369d3df51",
+  "response_chars": 945,
+  "text": "### 根因假设\n- `build_readme_stats --write` 未把「4 个派生文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST`」当作同一一致性快照处理：只重写前者、不重建 manifest，且多文件逐份覆盖、无读写锁/原子发布。\n- 整点调度与全量 `pytest` 重叠时，测试可能读到“新派生文档 + 旧 `RELEASE_MANIFEST`”的中间态，导致尾部 4 个依赖 manifest 一致性的用例偶发假红。\n\n### 最早可左移的检查\n在 PR/快速 CI 阶段增加 `build_readme_stats --write` 契约测试，而不是等全量 pytest + 整点触发：\n1. 临时工作区执行 `--write`，断言 `RELEASE_MANIFEST` 被重建，且其文件集合/哈希与实际派生产物一致；\n2. 在写入第一个产物后暂停写入方，同时运行 manifest 校验器，断言读者不能观察到混合状态（依赖锁或 generation 快照）。\n\n该测试可直接暴露“漏重建 manifest”和“多文件非原子写”两类问题。\n\n### Red → Green 验证\n- **Red**：用固定 fixture + hook/延迟让 `--write` 在更新派生文档后、更新 manifest 前暂停；并发执行 manifest 校验或尾部 4 用例，稳定复现 mismatch 失败。另加直接断言：`--write` 后 manifest 哈希必须更新。\n- **Green**：\n  1. 将 `RELEASE_MANIFEST` 纳入 `--write` 的生成集合；\n  2. 所有产物先在临时目录生成并校验，再持独占锁统一发布（或版本化目录 + 原子切换指针）；读方持共享锁或固定读取某个 generation；\n  3. 同一确定性并发测试重复 100 次通过；全量 pytest 与整点调度并行/注入命中跑 2–3 轮无假红；验证 manifest 与全部产物哈希一致，且写入中途被杀不会暴露半成品。\n- 额外防御：测试环境禁用整点调度或使用隔离工作区，避免再次把生产调度竞态带入全量测试。",
+  "coverage": 0.9259
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

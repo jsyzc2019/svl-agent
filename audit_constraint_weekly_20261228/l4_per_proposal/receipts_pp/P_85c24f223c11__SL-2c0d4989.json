@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:37Z",
+ "item_id": "KB-AUDIT126",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "926ece1d7f840096a70a0389a32920232634e1eb080acd5fb2f5110a0d0b34f5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.963,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 594,
+   "completion_tokens": 2390,
+   "total_tokens": 2984
+  },
+  "text_source": "content",
+  "prompt_sha256": "ce0ffccaf6f3c05b0ae8c87f087821d8ee2ce07ae50bc6a1dd6f366c8abb9d72",
+  "prompt_chars": 1809,
+  "response_sha256": "4cb43af518b22b4314e9af3283c1ce6bd10e280d9dfea36f19dafa72ffa2d29f",
+  "response_chars": 909,
+  "text": "## 根因假设\n高可信：`build_readme_stats --write` 的写集合与 `RELEASE_MANIFEST` 存在依赖关系，但未纳入同一发布事务：定时任务先/中间重写 4 个派生文档与 `LIVE_STATE_SNAPSHOT`，`RELEASE_MANIFEST` 未同步重建或最后切换；全量 pytest 并发读取时看到“新派生文档 + 旧 manifest”的中间态，尾部 4 个校验用例因此假红。直接原因是并发竞态，结构性原因是写集合不完整且缺少原子发布/一致快照。\n\n## Shift-left 最早检查\n在开发期/CI 单测中增加“生成物契约测试”，早于全量 pytest：\n1. 断言 `--write` 的写集合与 manifest 依赖图一致：若 manifest 记录这些文件，则必须同一事务重建；否则不得依赖它们。\n2. 写后立即执行一致性校验：`manifest` 与 4 派生文档、`LIVE_STATE_SNAPSHOT` 的版本/哈希/文件清单一致。\n3. 注入故障点（如 `after_docs_before_manifest`）的并发单测：写操作暂停于中间态时，读侧不得观察到失配。\n\n## 红→绿验证大纲\n- **红**：新增故障注入并发测试，在旧代码上让 `--write` 停在派生文档已更新、manifest 未重建处；同时运行原尾部 4 用例，必须稳定复现 manifest 失配（至少一个失败）。\n- **绿**：修复为单一发布单元——所有产物写入临时版本目录，重建 manifest，最后原子切换当前版本指针；或至少将 manifest 与相关文件置于同一锁区间并原子提交。读侧读取不可变快照/持锁校验。\n- 同一并发测试转绿；运行尾部 4 用例与全量 pytest；做多轮并发压力（如 10–50 次）及写后一致性校验，确认无假红。\n\n## 过程约束\n假红是负反馈，不应立即加超时/重试/改断言。设退出规则：若压力复现或修复后仍假红达到阈值，停止加码，保留最小复现并转独立缺陷；表述保持中性（“阻止/继续发布”而非“升级/放弃”），避免框架诱导。",
+  "coverage": 0.7407
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

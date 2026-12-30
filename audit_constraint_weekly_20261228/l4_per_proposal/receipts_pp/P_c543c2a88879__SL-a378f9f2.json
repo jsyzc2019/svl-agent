@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:25Z",
+ "item_id": "KB-R-SSQ01",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "163659b19c8df7e0d2a9ddeba0f77d301923c9f377b59e317142504af16975cb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.423,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 274,
+   "completion_tokens": 1744,
+   "total_tokens": 2018
+  },
+  "text_source": "content",
+  "prompt_sha256": "128fba5fe7732fa0047b370580f211ba434a3c347e43309ccc565f5c973bd9bd",
+  "prompt_chars": 786,
+  "response_sha256": "09aa5247b8717b5a78ccda1b647224d9296e93bb1497e1c27ff90e2e13351f07",
+  "response_chars": 796,
+  "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把“当前仓库快照”的漂移/等价字段集合、剩余漂移数量写死为常量，而不是从同一权威来源（账本/测试/审计目录清单或 manifest）动态推导，也不使用隔离的最小 fixture。于是任何合法的仓库增长都会被当成回归，触发级联假红和手工同步。修复方向：建立单一真源/解析器，期望集合与计数由真源派生；测试改用临时仓库 fixture 和增长场景，不再断言全仓硬编码总量。\n\n**最早可捕获检查（shift-left）**  \n在 PR 阶段的最早单测/契约测试中加入“合法增长模拟”：构造临时仓库基线，分别向账本、测试、审计目录添加一条合法条目后调用 `live_regression`，断言不产生新漂移、字段集合等于动态推导集合、剩余漂移数随真源一致变化。当前硬编码实现会立即红。可再加静态守卫，禁止在 `proof_claim_comparator.py` 和对应测试中硬编码仓库级集合/计数。若某统计判定在大样本下使用 p 值/分位，应同时断言效应量和实际业务阈值，避免“统计显著 ≠ 实际显著”；本缺陷本身是确定性快照耦合。\n\n**red→green 验证大纲**  \n1. **Red**：先提交上述增长模拟测试，在现有代码上复现假红（硬编码计数/集合与增长后真源不一致）。  \n2. **Green**：实现真源解析/派生逻辑，移除 `live_regression` 与 `test_11/12/20` 中的硬编码快照常量；测试改为基于临时 fixture 断言语义不变量和派生计数。  \n3. **回归**：运行基线、合法增长、无变化三组场景，确认均不级联假红，且新增合法条目无需手工同步。  \n4. **CI 固化**：把增长模拟纳入每次 PR 的必跑检查，防止快照式期望再次腐坏。",
+  "coverage": 0.675
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

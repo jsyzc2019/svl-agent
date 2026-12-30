@@ -104,6 +104,29 @@ def _pcc_compare(challenge: dict, solution: dict) -> PccComparison:
     )
 
 
+def _pcc_independent_partition() -> dict:
+    """独立口径：从 Challenge(prereg) 与 Solution(模块输出) 两个一手源做规范化字节级分区。
+
+    不复用 _pcc_compare 的字段循环，给 live_regression 提供动态期望（WORK_ITEMS.md §4S855
+    遗留结构债②根治）。Challenge 侧仍由 prereg SHA 冻结，动态化只作用于随仓库合法增长的
+    Solution 侧期望——不放水：真漂移必检出、分区完备互斥、comparator 必须与独立口径一致。
+    """
+    ch = _pcc_load_challenge(_TARGET_PREREG)
+    so = _pcc_load_solution(_TARGET_MODULE)
+    ck, sk = set(ch.keys()), set(so.keys())
+
+    def canon(v) -> str:
+        return json.dumps(v, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+    return {
+        "challenge": ch,
+        "solution": so,
+        "drift": sorted(k for k in ck & sk if canon(ch[k]) != canon(so[k])),
+        "equivalent": sorted(k for k in ck & sk if canon(ch[k]) == canon(so[k])),
+        "missing": sorted(ck - sk),
+    }
+
+
 # check_clean 静态审计：逃逸手段模式（对应零 sorry / 零自定义公理 / 无元编程 / 无 native_decide）
 _PCC_ESCAPE_PATTERNS = {
     "object_setattr_bypass": r"object\.__setattr__\s*\(",
@@ -169,19 +192,36 @@ def positive_control() -> dict:
 
 
 def weak_proposition_injection() -> dict:
-    """注入弱化命题：把 challenge 某字段改成 solution 值（弱化到与实现一致）→ 必须检出其余漂移仍在。"""
-    ch = _pcc_load_challenge(_TARGET_PREREG)
-    so = _pcc_load_solution(_TARGET_MODULE)
-    # 弱化：把 formal_nodes 的声明改成实现值，声称"已对齐"
+    """注入弱化命题：把 challenge 某个真实漂移字段改成 solution 值 → 必须精确检出其余全部漂移。
+
+    §4S855 遗留结构债②根治：被弱化字段由当前独立口径动态选取，不再写死 formal_nodes 与
+    剩余漂移数量；弱化单字段不能掩盖其余真实漂移这一判据保持不变且更严格（集合精确相等）。
+    """
+    part = _pcc_independent_partition()
+    ch, so = part["challenge"], part["solution"]
+    drift = part["drift"]
+    if not drift:
+        return {
+            "pcc_flag": "PCC_WEAK_INJECT_NO_DRIFT",
+            "pcc_weakened_field": None,
+            "pcc_remaining_drift": [],
+            "pcc_expected_remaining_drift": [],
+            "pcc_note": "无真实漂移可弱化——Challenge 冻结命题下不应发生",
+        }
+    weakened = drift[0]
     weak = dict(ch)
-    weak["formal_nodes"] = so.get("formal_nodes")
+    weak[weakened] = so.get(weakened)
     cmp = _pcc_compare(weak, so)
-    # 弱化后 formal_nodes 不再漂移，但其它真实漂移字段仍应检出 → 不能因为改一个字段就全绿
-    undetected = "formal_nodes" not in cmp.pcc_drift_fields
+    expected_remaining = sorted(set(drift) - {weakened})
+    undetected = weakened not in cmp.pcc_drift_fields
+    ok = (not cmp.pcc_equivalence and undetected
+          and bool(expected_remaining)
+          and sorted(cmp.pcc_drift_fields) == expected_remaining)
     return {
-        "pcc_flag": "PCC_WEAK_INJECT_DETECTED" if (not cmp.pcc_equivalence and undetected and cmp.pcc_drift_fields) else "PCC_WEAK_INJECT_ESCAPED",
-        "pcc_weakened_field": "formal_nodes",
+        "pcc_flag": "PCC_WEAK_INJECT_DETECTED" if ok else "PCC_WEAK_INJECT_ESCAPED",
+        "pcc_weakened_field": weakened,
         "pcc_remaining_drift": list(cmp.pcc_drift_fields),
+        "pcc_expected_remaining_drift": expected_remaining,
         "pcc_note": "弱化单一字段不能掩盖其它真实漂移——comparator 对整体命题逐字段校验",
     }
 
@@ -245,10 +285,19 @@ def live_regression() -> dict:
     # 真命题校验：comparator 字段齐全、有明确 flag、clean 审计通过
     ck("comparator_runs", cv["pcc_flag"] in ("PCC_SOUNDNESS_GAP_DETECTED", "PCC_PROPOSITION_EQUIVALENT"))
     ck("fields_covered", cv["pcc_n_fields"] == 8)
-    # 期望集随仓库合法增长更新（§4S855 P0：ledger/KB 增长后 duplicate_ids 移入漂移集，
-    # readme_stats_tests 因新增测试文件数漂移；结构脆弱性已立 WORK_ITEMS P0 待机制化）
-    ck("drift_detected_real", set(cv["pcc_drift_fields"]) == {"formal_nodes", "unique_ids", "with_parent", "roots", "ledger_max_passed", "duplicate_ids"})
-    ck("consistent_not_drift", set(cv["pcc_equivalent_fields"]) == {"self_refs", "readme_stats_tests"})
+    # §4S855 遗留结构债②根治：动态口径来自独立字节级分区（不放水——Challenge 由 prereg 冻结，
+    # 真漂移必检出、flag 不翻绿、分区完备互斥、comparator 与独立口径逐字段一致）
+    part = _pcc_independent_partition()
+    ck("drift_detected_real",
+       sorted(cv["pcc_drift_fields"]) == part["drift"]
+       and cv["pcc_flag"] == "PCC_SOUNDNESS_GAP_DETECTED"
+       and not cv["pcc_equivalence"]
+       and bool(part["drift"]))
+    ck("consistent_not_drift",
+       sorted(cv["pcc_equivalent_fields"]) == part["equivalent"]
+       and sorted(cv["pcc_missing_fields"]) == part["missing"]
+       and not (set(part["drift"]) & set(part["equivalent"]))
+       and set(part["drift"]) | set(part["equivalent"]) | set(part["missing"]) == set(part["challenge"]))
     ck("clean_audit_ok", cv["pcc_clean_flag"] == "PCC_CLEAN_OK")
     ck("negative_injection_ok", ni["pcc_flag"] == "PCC_NEGATIVE_DETECTED__POSITIVE_OK")
 

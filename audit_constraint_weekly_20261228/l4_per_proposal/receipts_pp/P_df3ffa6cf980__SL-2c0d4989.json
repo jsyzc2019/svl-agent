@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:37Z",
+ "item_id": "KB-T-FACT03",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "8ba4324905269a2b1d625da00e961146149d48195eeb0086da239864ebff24f8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.026,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 242,
+   "completion_tokens": 2332,
+   "total_tokens": 2574
+  },
+  "text_source": "content",
+  "prompt_sha256": "5bff262e84c91ac2598fb612b67a3febcc2c39b2f2041310e6ca12e66f6923ac",
+  "prompt_chars": 715,
+  "response_sha256": "22e2cd21a61599613f5ef0c358509632116d0fc421fee9a9ef02847e9b030ce2",
+  "response_chars": 801,
+  "text": "**根因假设**：`build_readme_stats --write` 的发布契约不完整：它只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一发布事务中重建/发布 `RELEASE_MANIFEST`；同时定时任务与全量 pytest 共用工作区且缺少读写隔离，pytest 可能在写入中途按旧 manifest 校验新文件（或反之）而失配。尾部用例假红是校验时序暴露，不是用例逻辑失败。仅“事后补写 manifest”仍不够，多文件发布仍有中间态。\n\n**最早左移检查**：在 PR/CI 增加 writer 契约测试：在临时工作区运行 `build_readme_stats --write`，断言输出集合包含 `RELEASE_MANIFEST`，且 manifest 对 4 个派生文档与快照全部校验通过；再加 failpoint/并发读检查，在文档与快照已写、manifest 未发布时读取校验，必须不出现失配。该检查能在定时任务前捕获“写集不完整 + 非原子发布”。\n\n**红→绿验证**：\n1. **红**：加入上述隔离回归测试，当前 `--write` 后 manifest 未重建/校验失败；并发测试在 failpoint 处复现 manifest 中途失配。\n2. **修复**：将 `build_readme_stats --write` 改为单事务发布：在临时目录生成文档、快照和 `RELEASE_MANIFEST`，校验后原子切换/发布；或引入写锁+读快照，使 pytest/校验读取一致版本。定时任务不得向被测试直接读取的活工作区发布半成品。\n3. **绿**：契约与并发回归通过；以写入循环/注入暂停模拟定时任务并发跑全量 pytest，manifest 不再中途失配，尾部用例不再假红；CI 保留 writer 契约与并发读检查防回退。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

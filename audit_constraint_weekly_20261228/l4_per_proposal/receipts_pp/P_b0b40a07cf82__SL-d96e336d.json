@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:23Z",
+ "item_id": "KB-META199",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "fbec49404f9867b434c6bb651ca3808d566478a5711aa35645a29d5591a45041",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.681,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 381,
+   "completion_tokens": 1740,
+   "total_tokens": 2121
+  },
+  "text_source": "content",
+  "prompt_sha256": "eb3600524b301a1e41291c3426562f09503b7a8909d404cbc38caa20e408ac8e",
+  "prompt_chars": 1003,
+  "response_sha256": "b302d926390d24231e5a0b395d41b463ed48f9c53b78420ec2b7e162bd84126c",
+  "response_chars": 949,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的回退提取只识别 `reasoning`，未覆盖 DeepSeek 实际返回的 `reasoning_content`；同时响应归一化层未把厂商字段统一成规范字段，导致 HTTP 200、`content` 为空时 `text=None`。下游实验单元把“未提取到文本”误判为业务态 `empty_response`，混淆了“响应为空”和“响应字段契约不识别”。\n\n**左移最早检查**  \n在 PR/CI 阶段增加 **provider 响应契约测试**（adapter/归一化层）：用录制的 DeepSeek HTTP 200 fixture（`content=null`、`reasoning_content` 非空）直接调用 `propose`，断言能提取出 `text` 且不产生 `empty_response`。这比实验单元集成测试更早，且不依赖真实 API。\n\n**红→绿验证提纲**\n1. **红**：加入 DeepSeek fixture，断言 `propose` 返回 `reasoning_content` 对应文本、实验单元不标记 `empty_response`；当前代码应失败为 `text=None`/`empty_response`。\n2. **补边界用例**：`content` 优先；`reasoning_content` 与 `reasoning` 兼容；两者均缺失/为空才归类为空响应；HTTP 200 但无任何可识别文本字段应报 `unrecognized_response_schema`，不得报 `empty_response`。\n3. **绿**：在 adapter/归一化边界统一字段：支持 `reasoning_content`、`reasoning`，映射到规范 `text/reasoning`，区分“字段缺失”与“字段为空”；`propose` 回退链使用归一化结果，下游分类改为基于显式状态而非裸 `None`。\n4. **回归**：运行单元/契约测试与录制 payload 集成测试；确认其他 vendor 不回归，并增加响应字段名日志/指标便于发现契约漂移。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

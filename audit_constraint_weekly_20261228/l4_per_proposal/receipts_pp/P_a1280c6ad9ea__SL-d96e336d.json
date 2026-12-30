@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:37Z",
+ "item_id": "KB-STRUCT08",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "2fa0de5ff71ac1579199a88c4d3306e3f93a4d1640c77b241823277450cd62b8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.766,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 234,
+   "completion_tokens": 1813,
+   "total_tokens": 2047
+  },
+  "text_source": "content",
+  "prompt_sha256": "be37cedabef70a3b8bb0eafea68225d40c3ab16b3ebae18674a6fe3f4e97a2f4",
+  "prompt_chars": 717,
+  "response_sha256": "496aa650bfe079659148645230b50e4c9e2fed1ac9fda335b18fad414c50ee9b",
+  "response_chars": 1142,
+  "text": "## 根因假设\n`vendor_proposer.propose` 的响应抽取逻辑只兼容 `reasoning` 字段，未覆盖 DeepSeek 实际返回的 `reasoning_content`；HTTP 200 后抽取失败直接返回 `text=None`，且未区分“传输成功但字段缺失/抽取失败”与“真实空内容”。下游实验单元把 `None` 一律判为 `empty_response`，造成误判。缺少针对 DeepSeek 200 响应契约的适配器测试。\n\n## 最早可拦截点（Shift-Left）\n1. **CI 合同测试（最早门禁）**：在 vendor adapter 边界加入脱敏/录制的 DeepSeek HTTP 200 fixture（含 `reasoning_content`、不含 `reasoning`），断言 `propose` 返回非空 `text`，且不产生 `empty_response`。\n2. **运行时最早校验**：HTTP 200 后立即做响应 schema 与字段别名归一化；字段缺失返回显式 `extraction_missing`/`provider_schema_error`，不要返回裸 `None`。\n3. 下游仅对“确认 provider 内容为空”的情况标记 `empty_response`，避免把抽取失败混入空响应。\n\n## Red → Green 验证\n**Red**\n- 新增用例：仅 `reasoning_content` → 应提取文本；`reasoning` 与 `reasoning_content` 并存 → 明确优先级；二者均缺失 → 显式抽取错误；真实空内容 → `empty_response`。\n- 在当前代码上运行，应失败并复现 `text=None` 被误判为 `empty_response`。\n\n**Green**\n- 实现字段别名归一化（至少 `reasoning_content`、`reasoning`）和 schema 校验；返回结构化结果（`text`、来源字段、错误码）。\n- 更新实验单元分类逻辑，区分 `empty_response`、`extraction_missing`、`provider_error`。\n- 跑通合同测试与集成测试，并将该合同测试设为 CI 门禁。\n- 保留 alias/feature flag 以便回滚；记录每轮 edit、候选选择、各阶段可用数据、评估器版本、成本与回滚决策。\n\n## 证据与信度\n若验证样本为目的性抽样且未经独立双编码，仅报告定性比较，不估计流行率、不据此下普遍结论；如需定量结论，应独立双编码并预先定义抽样与评估器版本。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

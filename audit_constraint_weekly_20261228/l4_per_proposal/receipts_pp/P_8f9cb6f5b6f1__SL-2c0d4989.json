@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:14Z",
+ "item_id": "KB-AUDIT102",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "eec3563b3643afc77081923532be1ca0767aec01f3d6da988162fc36bbc907b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 45.61,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 456,
+   "completion_tokens": 4305,
+   "total_tokens": 4761
+  },
+  "text_source": "content",
+  "prompt_sha256": "53ea8553cb39e2b435b17abdd49a47eeee836f67abd85860437d1144f3074221",
+  "prompt_chars": 1182,
+  "response_sha256": "9b16d860d90d78412cdf5533b252a340c2361ff192cac733768a95c898e9dce5",
+  "response_chars": 1477,
+  "text": "**根因假设（高置信）**\n- 直接原因：`build_readme_stats --write` 的写入集合不闭合——只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一生成批次重算并发布 `RELEASE_MANIFEST`，导致 manifest 仍引用上一代哈希。\n- 并发放大：发布是逐文件、非原子的，且调度 writer 与全量 pytest reader 没有 generation/锁隔离。pytest 在调度写入中途读到“旧 manifest + 新文件”或“新文件 + 旧 manifest”，触发 manifest 失配；共享 fixture/状态使尾部 4 个用例继续按失配结果判红，形成假红。\n- 需复现确认 pytest 读取 manifest 的时机及调度重叠窗口；但修复不能只把 `RELEASE_MANIFEST` 补进写入列表，否则逐文件发布仍有竞态窗口。\n\n**最早检查（shift-left）**\n- 在 `build_readme_stats` 的单测/契约测试层增加 postcondition：`--write` 后 `RELEASE_MANIFEST` 必须由同一快照重算，且对 4 个派生文档 + `LIVE_STATE_SNAPSHOT` 的哈希全部校验通过；写入集合闭合、连续执行幂等。该检查在生成器 CI 阶段即可红，不必等全量 pytest。\n- 再加一个 barrier 并发用例：writer 写完一个文件后暂停，reader 加载 manifest 并校验；要求 reader 只能看到完整旧代或完整新代。仅补 manifest 无法通过此用例。\n- CI 可加：`build_readme_stats --write && verify_manifest && git diff --exit-code`，以及 scheduled writer 与 pytest 的锁/快照测试。\n\n**修复方向**\n- 生成到临时/版本化目录，manifest 在代内最后生成并自校验；完成后原子切换 `current` 指针或 rename 目录；reader 只解析一次 `current`，读取不可变代。\n- writer 之间互斥；调度任务与 pytest 不共享可变目录。若暂不做版本化，至少 writer 独占锁、reader 共享锁，但这会阻塞全量 pytest，不如快照方案。\n- 禁止用重试、跳过、xfail 或放宽 manifest 断言掩盖竞态。\n\n**红→绿验证**\n1. 先锁定验收判据，禁止事后改成“只跑单测/只跑无并发”：并发 writer + 全量 pytest 零 manifest 失配、尾部 4 用例通过、manifest 全量校验通过、连续多轮稳定。\n2. 红：契约测试在修复前失败（`--write` 后 manifest 陈旧/缺失）；barrier 测试失败（reader 观察到混合代）；必要时真实复现：全量 pytest 中触发调度 writer 并在首个文档写入后延迟，确认 manifest 中途失配及尾部 4 用例假红。\n3. 绿：修复后同一契约测试与 barrier 测试通过；连续两次 `--write` 无差异且幂等；writer 与 pytest 并发压测多轮零失配；全量 pytest 无假红；确认无 skip/xfail/retry 掩盖。指南中的“判据预注册、禁止事后切换”适用；奖励刷分部分不适用本缺陷。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

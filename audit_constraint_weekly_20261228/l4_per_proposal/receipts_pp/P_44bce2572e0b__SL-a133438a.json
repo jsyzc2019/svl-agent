@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:12Z",
+ "item_id": "KB-AUDIT156",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "97bf5b4066fd5967ea64d1081623d1c50e7776eb335c80835d91282cca0fa2c0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.389,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 726,
+   "completion_tokens": 2494,
+   "total_tokens": 3220
+  },
+  "text_source": "content",
+  "prompt_sha256": "41ebcaba61c67d06575369db62213bff4cd4f130e61d5bd3f960f3de29e88123",
+  "prompt_chars": 1999,
+  "response_sha256": "c04a3e081bb6c97fdfe501eb88acff40b1b743479948ad552caf716451b3848d",
+  "response_chars": 1464,
+  "text": "## 根因假设\n- **共性根因**：`mechanism_selfcheck` 把契约、地基钉、期望值当作“静态快照/隐含约定”，缺少“变更即登记、全仓一致再基线、先必要条件后重计算”的治理约束；低显著度的元数据（二级契约、跨模块钉、硬编码期望）最易被合法变更改写而无人察觉。\n- **① boundary_attestation**：扫描器逐行无条件 `re.split` 后执行 77M 次 `fullmatch`，未把“字面前缀”这一必要条件前置为廉价过滤，导致大仓超时。\n- **② live_regression**：新增用例未强制同步主/二级契约与 `all_passed`，形成 `NO_CONTRACT` 盲区。\n- **③ 跨模块地基互钉**：再基线只做局部，未一次性全仓扫钉（本轮 49 处），产生级联陈旧。\n- **④ proof_claim_comparator**：快照式硬编码期望把“仓库合法增长”误判为破坏；应转为结构/契约不变量或可审计的变更记录。\n\n## 最早可抓住的检查（Shift-Left）\n在 **作者提交/PR 阶段（pre-commit + 快速 CI gate）** 前置，不等到 nightly 冷扫描：\n1. **扫描器静态规则**：要求 `fullmatch` 前先提取字面前缀并过滤；非前缀行禁止先 `split/fullmatch`，并加调用计数/时延预算。\n2. **契约清单门禁**：任何新增或变更的 `live_regression` 必须同时登记主/二级契约和 `all_passed` schema，缺一即失败。\n3. **全仓钉一致性检查**：任一 baseline 变更触发全仓 pin 扫描；要求原子更新全部受影响处，否则失败。\n4. **比较器防腐坏**：禁止裸快照作为唯一判据；改为结构/契约断言，或把快照差异作为可检测变更记录并要求显式确认。保留反例与变更记录，不回避合法增长，使其成为校准信号。\n5. **关键判据双次对照**：PR gate 与 nightly 均运行契约/钉/比较器检查，避免一次性通过后漂移。\n\n## Red → Green 验证提纲\n- **Red（先复现并保留证据）**\n  - R1：构造大日志夹具，非前缀行大量存在；当前实现触发 `split/fullmatch` 且超时/超预算。\n  - R2：缺 `all_passed` 或二级契约的 live_regression 夹具；当前产生 `NO_CONTRACT`。\n  - R3：制造单个陈旧跨模块钉；当前局部再基线后仍残留，级联失败。\n  - R4：向 comparator 夹具加入合法增长项与真实破坏项；当前快照对合法增长报红，且无法清晰区分真实破坏。\n- **Green（修复后）**\n  - G1：非前缀行 `fullmatch` 调用数为 0，扫描在预算内完成，冷扫描不再 TIMEOUT。\n  - G2：所有 live_regression 均有主/二级契约与 `all_passed`，存量 `NO_CONTRACT` 清零。\n  - G3：全仓 49 处钉一次再基线后扫描全绿；人为改单处钉能被 gate 立即抓出。\n  - G4：合法增长通过，真实破坏失败；差异记录可审计，不靠盲改快照。\n  - 最后运行目标用例 + 全量 `mechanism_selfcheck`，确认 10 例存量非绿清零，且 PR/nightly 双门禁稳定通过。",
+  "coverage": 0.6623
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

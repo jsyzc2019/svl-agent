@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:26Z",
+ "item_id": "KB-AUDIT131",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "5876c5c96ec2111cf1e16cdfb56a722ef13435364d2b16ce101ca001b100ce2f",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.697,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 555,
+   "completion_tokens": 1830,
+   "total_tokens": 2385
+  },
+  "text_source": "content",
+  "prompt_sha256": "5047b958e354d00ac17475369f42f081716c84bd2a682b9f07116f942f84e768",
+  "prompt_chars": 1424,
+  "response_sha256": "2f6dc909880a5bab78ad7775e0c67398e67a7f92dd0f5f8aa026c27f25379582",
+  "response_chars": 888,
+  "text": "**根因假设**\n- `memory_distiller.ingest` 把“原则授权（十天闭环）”误当充分条件，未执行更具体的 R2 信任根裁定；授权优先级解析缺少“具体裁定 > 原则授权”的硬约束。\n- 写回路径在动作前未枚举并执行既有 `readiness/trust-root` 探针，也未对 KB/判定态信任面做目标分类与 fail-closed 拦截。\n- 审计只看“已通过/已执行”的样本，存在幸存者偏差（Wald 镜像：只统计回来的飞机，漏掉未命中即致命的信任根区域）；被拦截、未记录、不可逆面未进入度量。\n\n**最早可拦截点（shift-left）**\n- PR/CI 阶段增加 **trust-surface preflight**：凡变更 KB/判定态/信任根路径，必须 `grep` 既有 `readiness/trust-root` 探针并声明结果；缺失或命中 R2 不可逆面则阻断合并。\n- 运行时在 `ingest` 写回入口复用同一探针做 fail-closed 兜底；禁止“先写后检”。\n\n**红→绿验证提纲**\n1. **Red**：夹具设“原则授权=true + 目标为 R2 KB 信任根 + 已有 trust-root 探针”，期望在任何写字节前拒绝；当前会写入，测试失败。\n2. **Red**：夹具缺探针扫描结果/探针不明确，期望阻断并列出缺失探针；当前无扫描，失败。\n3. **Red**：对 R2 目标做写前/写后字节快照，期望与 `0938b3df` 字节级一致；当前出现差异，失败。\n4. **Green**：实现目标信任面注册表 + 探针枚举 + 授权优先级解析（R2 具体裁定压过原则授权）+ dry-run/deny 审计；上述测试转绿。\n5. **Green**：非信任面在原则授权下仍可正常写回，避免过度拦截；审计记录探针名、裁定来源、拒绝/放行原因。\n6. **Green**：把被拦截/未通过样本纳入账本与度量，并在 KB 显式命名该“幸存者偏差/Wald 域”陷阱；CI 门禁持续运行 preflight。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

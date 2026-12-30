@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:37Z",
+ "item_id": "KB-RSI04",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "fe2a9b68fcbea6366af15e44a2184b6548583b108206e842bcd00ec6e91de674",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.228,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 265,
+   "completion_tokens": 1900,
+   "total_tokens": 2165
+  },
+  "text_source": "content",
+  "prompt_sha256": "ad224344a098bde352384147432ff2df58090f200a1fef8ab2df9b8596fec381",
+  "prompt_chars": 777,
+  "response_sha256": "7f3425582ec8db234ec52505a53f6d645f3dc296c8d0483b48463f32148cf923",
+  "response_chars": 735,
+  "text": "**根因假设**  \n该用例把“共享现场状态”当成常量：B62 推送前的欠账数（23 批）与 `last_section_pushed=826` 未由本用例显式播种/复位，而是继承前序用例或上批推送后的状态；推送后又用快照式期望验收。前序推送一旦把 B62 的 `pending_batch_count` 清到 0，全量顺序执行就会假红，单测或干净现场可能仍绿。属于与 PCC 快照期望同族的测试隔离/结构债，不应靠放宽断言消化。\n\n**最早可捕获的检查（shift-left）**  \n在 fixture 布置完成、执行推送动作之前增加前置不变量断言：待推批次数必须等于本用例刚播种的数量、游标必须等于显式基线、B62 状态未被其他用例污染。更靠左可在 PR 静态检查中禁止测试直接硬编码累计批次/游标快照，并把该用例纳入“单独运行 + 随机顺序 + 重复运行”的最小隔离门禁。\n\n**Red→Green 验证**  \n1. **Red**：先构造/执行一次 B62 推送使现场 `pending_batch_count=0`，再跑该用例，稳定复现“期望 23/826、实得 0”的失败；同时记录其单独运行通过，证明顺序依赖。  \n2. **修复**：用例使用唯一租户/B62 标识，setup 显式复位游标并播种欠账批次，teardown 清理；期望值由播种数据与基线推导，不再写死 23/826；推送闭合更新应在同一事务中落钉。  \n3. **Green**：单测、全量 pytest、随机顺序重复执行均通过；推送前断言为播种的 23 批，推送后断言为相对基线的闭环结果。验收按方向一致性判断，禁止把 0 与 23 任一值都视为可通过；同步扫描同类硬编码快照测试。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

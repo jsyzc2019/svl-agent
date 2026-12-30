@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:16Z",
+ "item_id": "KB-AUDIT47",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "ce819c2ae67b1916283b6b0fba23b704aea0406c375c8337b18ee6fa367e8946",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.103,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 552,
+   "completion_tokens": 1742,
+   "total_tokens": 2294
+  },
+  "text_source": "content",
+  "prompt_sha256": "8fe87884de58588e69ad32aa292021a5da355631fd4485aeb04d7b56e0c76104",
+  "prompt_chars": 1203,
+  "response_sha256": "9114a1a56a8b9331127635d82284792a9e840bdddacb6a72e057442093381a63",
+  "response_chars": 799,
+  "text": "## 根因假设\n- “账本历史行零回改”只有纪律约束，没有可执行不变量；R5 写回批量替换按全账本/宽匹配执行，未把作用域限制到本次新增或补记行。\n- 缺少写回前基于不可变基线快照的 diff 校验，历史行被改后只能靠人工发现回退；`shift_left fingerprint 2ddc342e` 的同类问题未被泛化为账本写回门禁。\n- 不能依赖字段名、标签或文本相似度判断“历史行”；正类应明确为“合法新增/补记写回”，负类为“任何历史行内容变更”。\n\n## 最早可拦截点（shift-left）\n在 R5 写回补丁生成后、实际写入/提交前，增加 fail-closed 门禁：\n1. 批量替换目标集必须带行 ID/作用域白名单，禁止无界匹配；\n2. 以写回前账本快照为基线，校验所有历史行 ID 的内容/哈希逐字节不变，仅允许本次 delta/新增行变化；\n3. 该检查放在写回命令的 pre-apply 或 pre-commit/CI 第一阶段，任何历史行命中即阻断并输出行 ID 与哈希。\n\n## 红→绿验证提纲\n- **Red**：构造含历史行 `§4S855` 和新增行的最小账本，执行会同时命中历史行与新行的 R5 批量替换；断言“历史行不得变化、写回必须被拒绝”。修复前应失败并显示历史行被误改。\n- **回归**：加入 `shift_left fingerprint 2ddc342e` 同类路径用例，确保同一不变量覆盖批量替换和 shift-left 写回。\n- **Green**：实现历史行不可变哈希/快照、目标集白名单与 fail-closed 校验；历史行变更被阻断，新增行合法写回通过；确需更正历史时只能追加补偿记录或走显式例外。\n- **回归边界**：同时验证负类“历史行改写必须拒绝”和正类“仅新增/补记行写回必须通过”，避免只靠字段名或口号式规则造成地板效应。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:35Z",
+ "item_id": "KB-RSI04",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "fe2a9b68fcbea6366af15e44a2184b6548583b108206e842bcd00ec6e91de674",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.44,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 257,
+   "completion_tokens": 1445,
+   "total_tokens": 1702
+  },
+  "text_source": "content",
+  "prompt_sha256": "a730ce49cda81cd71a267de17e630e9cb62ae64b6570bc93610af5bbcf376ac4",
+  "prompt_chars": 716,
+  "response_sha256": "769e1a460fe8b6e3e44c2cb080de0dc514d4e7a3444ff3aa33fc7a2d09caa207",
+  "response_chars": 761,
+  "text": "**根因假设**  \n`baselines.json` 同时存在顶层镜像与 `seven_piece` 两套可写基线，缺少唯一事实源与生成器；SHA 钉又靠全仓手工散点替换，没有结构化批量更新和仓库级不变量校验。于是每次 KB 写回都要多轮同步、易产生假红，文本替换还可能误改历史行。与 `shift_left fingerprint 2ddc342e` 同类复发，说明上次只修了单点，未修“双源 + 手工散点 + 无门禁”的系统性根因。\n\n**最早可左移的检查（shift-left）**  \n在首次修改 `baselines.json` 或任何 SHA 钉的 **pre-commit/CI 阶段**（早于 KB 写回）运行统一不变量校验：  \n- 顶层镜像必须由 `seven_piece`/权威清单生成且逐项相等；  \n- 全仓 SHA 钉必须与权威 manifest 一致，禁止生成区外手工改；  \n- 更新必须走结构化批量工具，并校验历史行未被改动。  \n判定以方向一致的不变量为准：所有镜像/钉必须一致，不能因“多数检查通过”或少数正例通过而放行。\n\n**红→绿验证提纲**  \n1. **红**：用最小 fixture 复现顶层镜像与 `seven_piece` 不一致、至少一个散点 SHA 过期、历史行被误改；运行门禁应一次性列出全部违反项并失败，且无部分写入。  \n2. **改**：确定唯一事实源，生成顶层镜像；实现原子的结构化批量更新；生成区标记与历史行保护；接入 pre-commit/CI 强门禁，并加入 `2ddc342e` 回归用例。  \n3. **绿**：同一命令更新全部钉后，镜像相等、全仓钉一致、历史行零改动、重复执行幂等无 diff；CI 无假红、无需 6 轮同步，回归用例通过。",
+  "coverage": 0.6786
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:49Z",
+ "item_id": "KB-R-MS02",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "24da6560250030636af971854a056357dda524f66eaec51716d92416a68d91d5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.045,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 344,
+   "completion_tokens": 1337,
+   "total_tokens": 1681
+  },
+  "text_source": "content",
+  "prompt_sha256": "ea6e36ed862089a6fb1fb8d920ee2810d275ff5f4640885a319f34268fbf8e2c",
+  "prompt_chars": 926,
+  "response_sha256": "2ee38aaacf0cff430aa37a3bcfe832850651b99687894f0a21c49dea3e97315d",
+  "response_chars": 731,
+  "text": "## 根因假设\n- 批量注入脚本使用纯文本/正则替换，按子串匹配覆盖块，误把 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 当作可替换文本删除。\n- 没有按文件做 AST/结构化编辑，也没有逐文件校验“循环内仍保留真实 SHA 断言”；相邻正向用例的 `v` 断言被错误拼进循环尾，导致循环空转、`NameError` 或恒过。\n- 注入后只验证“测试通过”，未验证“守卫还能失败”，因此静默失效未被发现。\n\n## 最早可拦截点（Shift-left）\n1. **编辑前**：禁止对多文件同模式做裸文本替换；改为 AST/libcst 或显式 marker 块的结构化注入。\n2. **单文件编辑后立即校验**：对每个目标文件检查 `test_03` 循环体内存在预期数量的 `assertEqual(_sha8(rel), sha)`，且循环尾无残留 `v` 断言。\n3. **提交前最小负向验证**：临时篡改一个 SHA，运行对应测试，必须真实失败；恢复后必须通过。该检查应早于全量 CI，而不是只看注入后是否全绿。\n\n## 红→绿验证大纲\n- **红**：在副本上复现旧注入脚本，确认 6 个文件的循环断言缺失/循环尾残留 `v`；篡改 SHA 后测试不失败或报 `NameError`，证明守卫已空转。\n- **修复**：结构化恢复 6 处 `assertEqual(_sha8(rel), sha)`，清除混入循环尾的 `v` 断言；逐文件 diff 审核。\n- **绿**：静态检查通过（每个目标循环断言数量和位置正确）；正常测试通过；再次临时篡改 SHA 必须触发断言失败；恢复 SHA 后测试通过。",
+  "coverage": 0.4928
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

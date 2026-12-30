@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:20Z",
+ "item_id": "KB-SIM08",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "a6d982ba698ca26dee805b2a911c378c8967802d67b6f76b9b12db1c9765cddd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.729,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 224,
+   "completion_tokens": 1557,
+   "total_tokens": 1781
+  },
+  "text_source": "content",
+  "prompt_sha256": "492066327b1abb7d1dd6ff20a6fde5ae3e6e33a9c3c44eb06050b9f83fb0a162",
+  "prompt_chars": 676,
+  "response_sha256": "bb24ed5fa5fa97473bc2bc785acb1189deb2c639c064263f6bd3a744621c13e1",
+  "response_chars": 769,
+  "text": "**根因假设**  \nshift-left 记录被当成“审计日志”而非门禁：`witness` 的 `proven` / 红绿状态未建模为必填、可机器校验字段；记录写入路径与 CI 均无 fail-closed 校验，导致未 proven 或非红绿见证也能落账。更深层是改进迁移仍按“原上下文高命中率 retain”，未对实测回归/预测落空强制降级，§8“失败的检查才是约束”未落地。\n\n**最早可拦截检查（shift-left）**  \n在 **shift-left 记录创建/写入时** 增加 schema 校验 + pre-commit/写接口 hook：缺少 `witness`、`status != proven`、无 red→green 证据即拒绝写入；CI 仅作兜底扫描。该检查早于全量 CI，能立即拦住非法记录。\n\n**red→green 验证提纲**  \n1. **Red**：新增测试夹具/非法记录（witness 缺失、未 proven、非红绿），断言写入/提交/CI 必须拒绝；当前实现会接受，测试失败。  \n2. **Green**：实现必填字段与校验器（`defect_id`、`witness_evidence`、`red_run`、`green_run`、`status=proven`）；写入 hook 与 CI 全量测试均执行 fail-closed 台账扫描；非法记录拒绝、合法 proven 红绿记录通过。  \n3. **回归/迁移约束**：将本缺陷显式登记为回归/新 bug，并强制降级相关 shift-left 改进；任何跨上下文迁移若引入新 bug、预测落空或缺少 proven 见证，状态改为 `revise`，不得 `retain`。重跑同一测试确认红→绿且 CI 对注入非法记录必失败。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

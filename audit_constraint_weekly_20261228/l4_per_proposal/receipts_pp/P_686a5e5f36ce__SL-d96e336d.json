@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:43Z",
+ "item_id": "KB-R-RETRO01",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "c8eaf928685d718464bdad5cfbb2890dce3de23ca43b30c59241ce6df3c0af55",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.408,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 215,
+   "completion_tokens": 1186,
+   "total_tokens": 1401
+  },
+  "text_source": "content",
+  "prompt_sha256": "cd09647c15b526c4f2239f65e210be829e610df2e29eb3af071f34ac73dddb55",
+  "prompt_chars": 689,
+  "response_sha256": "e54a541a213ec47cb7852ea84e277431a491435e4e6029491222cd891ce37c86",
+  "response_chars": 849,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应解析/回退逻辑只识别 `reasoning`，但 DeepSeek 实际返回 `reasoning_content`；HTTP 200 被当作成功，字段未命中后 `text=None`，下游实验单元把 `None` 误判为 `empty_response`，掩盖了字段契约不匹配。属于“解析结果缺少实现自检”：成功响应但提取值为空且存在未映射 reasoning 字段时，应显式报 schema/parse error，而不是静默判空。\n\n**最早拦截检查（Shift-left）**  \n在 `propose` 的解析边界增加契约测试，使用录制的 DeepSeek HTTP 200 响应 fixture，断言能正确提取 `reasoning_content` 且 `text` 非空、不会进入 `empty_response`。CI 中先跑该单测/契约测试，早于实验集成；同时在解析器内加自检：HTTP 200 且 `text is None` 但存在 reasoning-like 未映射字段时，报 `schema_mismatch`，不归类为真实空响应。\n\n**红→绿验证大纲**  \n1. **红**：新增失败测试：DeepSeek 200 payload 仅含 `reasoning_content`，断言 `propose` 返回非空文本且不产生 `empty_response`；另加未知字段/缺失字段应显式报错测试。运行确认失败。  \n2. **绿**：实现字段归一化：优先识别 `reasoning_content`，兼容 `reasoning`；正确填充 `text`；对 200 但提取为空的情况区分真实空响应与字段不匹配。运行测试通过。  \n3. **回归**：保留真 `empty_response` 用例、不同 vendor 字段变体用例，并在 CI 固化响应 fixture 契约测试。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

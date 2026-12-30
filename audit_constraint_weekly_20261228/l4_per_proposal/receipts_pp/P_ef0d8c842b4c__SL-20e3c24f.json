@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:55Z",
+ "item_id": "KB-R-KON02",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "b37de8e80d1a4a05d7f1235ea0dd1dc497aad27c327043ab1fdb1d3bfeb96579",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 10.944,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 359,
+   "completion_tokens": 1872,
+   "total_tokens": 2231
+  },
+  "text_source": "content",
+  "prompt_sha256": "11dd7dd33793e8133f4efe9d28bd62b390cc93fa5b843e585e1537c3b8c6ab18",
+  "prompt_chars": 945,
+  "response_sha256": "d62788c8062d1ae931a66df7905995e704c53978ae3d0289d46a34e095d49f75",
+  "response_chars": 856,
+  "text": "**根因假设（可证伪）**  \n批量注入脚本用文本/正则替换定位“prereg 冻结 SHA 覆盖块”，匹配范围跨过了 `test_03` 循环体边界，导致 6 个目标文件中 `assertEqual(_sha8(rel), sha)` 被当作替换区间内容删除；同一替换还把相邻正向用例的 `v` 断言残留写入循环尾。验证只检查“注入后测试是否通过”，未检查注入前后断言集合、循环体结构或临时篡改 SHA 后测试是否真实失败，因此缺失断言表现为 `NameError` 或静默恒过。\n\n**最早可拦截的 Shift-Left 检查**  \n在批量写入任何文件前，对干净工作树执行：\n1. 逐文件结构化编辑（AST/libcst 定位 `test_03` 函数与循环，禁止跨作用域正则替换）。\n2. 注入前/后 AST 断言清单对比：6 个目标文件的 `test_03` 循环内必须保留 `assertEqual(_sha8(rel), sha)`，且非注入区域断言集合不变；任一文件断言数减少或出现 `v` 断言进入循环尾即中止。\n3. 单文件 dry-run + diff 审核后，在临时工作树篡改 1 个 SHA 并运行对应 `test_03`；若测试不失败则中止批量注入。\n\n**Red→Green 验证提纲**  \n- **Red**：在干净基线上先加入 AST 守卫检查并运行，确认当前/错误注入版本因缺少 6 个文件中的循环断言而失败；再篡改 1 个 SHA，确认修复前测试仍通过或报 `NameError`，证明存在静默空转。  \n- **Green**：从版本库恢复 6 个文件或用结构化脚本重新注入；守卫通过：`test_03` 循环断言存在、循环尾无 `v` 残留、diff 仅含预期覆盖块。  \n- **Canary**：临时篡改 1 个 SHA，目标测试必须失败；恢复 SHA 后目标测试与全量相关测试通过。最后保留断言清单检查和 SHA 篡改 canary 作为批量注入脚本的强制门禁。",
+  "coverage": 0.4348
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

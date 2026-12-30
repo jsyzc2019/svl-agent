@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:44:01Z",
+ "item_id": "KB-T04",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "6fb0ad92ca35a12bd486fe9b73863135b3a3457c5f5372651420a55f7f4345d7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 12.423,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 221,
+   "completion_tokens": 1112,
+   "total_tokens": 1333
+  },
+  "text_source": "content",
+  "prompt_sha256": "ccb7409fe3b540504758de75ed7ec3145af4b36ce8a2409e2823b795d0f3bf71",
+  "prompt_chars": 674,
+  "response_sha256": "be6a8b82d062e6d8a4e226660fffe204b962c02f71e87b64578100fb08aba65a",
+  "response_chars": 902,
+  "text": "**根因假设**  \n`build_readme_stats --write` 与 `RELEASE_MANIFEST` 的生成路径被拆开：整点任务只原子性不足地重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却没有在同一事务/锁内重建 manifest。全量 pytest 在中途读取 manifest 与派生文档时，恰好撞上半小时度写入窗口，看到“新文档 + 旧 manifest”或半写状态，导致尾部 4 个用例假红。本质不是 pytest 偶发，而是**生成物集合不闭合 + 读写无一致性边界**。\n\n**最早可捕获的检查（shift-left）**  \n在开发/单测阶段增加“写入口契约测试”：对每个 `--write` 入口在临时仓库执行后断言——manifest 必须同步重建，且其声明的文件集合、哈希与实际产物完全一致；再加一个并发用例，一边持续运行 pytest/读 manifest，一边触发整点 writer，断言读者只能看到完整旧版本或完整新版本。该检查应在本地 pre-commit/单测和 CI 最早阶段运行，而不是等到全量 pytest 尾部。\n\n**红→绿验证提纲**  \n1. **红**：构造临时仓库，启动读 manifest 的测试循环，同时调用 `build_readme_stats --write`；当前实现应稳定复现 manifest 中途失配/假红。  \n2. **修复**：统一写入编排器——`build_readme_stats --write` 在同一锁内生成全部派生文档、`LIVE_STATE_SNAPSHOT` 和 `RELEASE_MANIFEST`；采用临时目录+原子替换或版本化快照，读侧只读完整版本。  \n3. **绿**：同一并发用例跑多轮，断言无 manifest 失配、无假红；再加 CI 门禁：任何写入口产物闭包不一致即失败。  \n4. **闭环返工**：门禁失败必须生成返工项并回到写入编排/契约测试修复，修复后重跑本门禁及受影响下游门禁；不允许“跳过/重试即通过”，否则只是闸门序列，不是可持续自证系统。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:18Z",
+ "item_id": "KB-AUDIT124",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "c5ac16180aeb609c16f67abc971878dbfcc0ec85aa9c958a8f2769fea8b066b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.113,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 538,
+   "completion_tokens": 2983,
+   "total_tokens": 3521
+  },
+  "text_source": "content",
+  "prompt_sha256": "af9860b429a04893e83d975c70d61f1b3d7889c399e4893db4b59ea0e4db6e7e",
+  "prompt_chars": 1696,
+  "response_sha256": "21374303ceed7d2a2ca65d7ea139e9cfa79c8eb06f5a3edd7ccbcc27989f5b47",
+  "response_chars": 1167,
+  "text": "**根因假设（按可能性排序）**\n1. **单一事实源失守**：`baselines.json` 的 `seven_piece` 与顶层镜像都被当作可写数据，缺少 canonical 标记、唯一写路径和所有权约束，导致双处并存、同步漂移。\n2. **派生值未生成化**：全仓 SHA 钉是手工散点替换的派生值，没有从 canonical 生成并校验的机制；~95 文件、6 轮同步、4 类假红是该根因的症状放大。\n3. **回归门缺失**：与 `shift_left fingerprint 2ddc342e` 同类缺陷复发，说明上次缺陷未固化为可执行 check/test；历史行误改说明缺少受保护历史/diff 范围守卫。\n4. **流程压力放大**：手工批量替换叠加赶工，容易漏改、误改。方法论镜像：口头“已同步/已核对”不能证明无偏，必须用行为级检查；错误不跨场景一致，需按文件/变更类型分层校验；时间压力下更应保留自动核验时间。该教师内隐态度元分析仅作方法论类比，不作本缺陷因果证据。\n\n**最早可拦截的 shift-left 检查**\n在**第一次 KB 写回前 / pre-commit 或 PR CI** 运行“单源一致性 + 生成物 + 历史保护”检查，而不是等写回后 6 轮同步才发现：\n- 解析 `baselines.json`，断言 `seven_piece` 为唯一 canonical；顶层镜像不得独立手写，若契约需要则必须由生成器产出且与 canonical 一致。\n- 从 canonical 重算全部 SHA 钉并与仓内值 diff；禁止散点手改 pin 文件。\n- 检查变更未触及受保护历史行/路径。\n- 加入 `2ddc342e` 指纹回放用例，防同类复发。\n\n**红→绿验证提纲**\n- **Red**：先加失败用例并确认变红：①顶层镜像与 `seven_piece` 冲突；②单个 SHA 钉被改；③历史行被改；④`2ddc342e` 回放。红因必须是明确行为断言，不能是半同步造成的假红。\n- **Green**：指定 `seven_piece` 为唯一源，删除/停止维护顶层镜像或改为生成；SHA 钉改为单 generator 从 canonical 产出或集中到单一 manifest 引用；加 schema/owner/只读守卫与 pre-commit/CI 校验；验证生成器幂等（连跑两次无 diff）。\n- **验收**：上述 Red 用例转绿；全量测试通过；对三条目做 KB 写回演练，确认写回耗时、改动文件数、同步轮次、假红和历史行误改均下降/为 0；保留 `2ddc342e` 回归指纹。Green 判据以生成 diff、测试结果和写回行为为准，不以口头“已同步”声明为准。",
+  "coverage": 0.9286
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

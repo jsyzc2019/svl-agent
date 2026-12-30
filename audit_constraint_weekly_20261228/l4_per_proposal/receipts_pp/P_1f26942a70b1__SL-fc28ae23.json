@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:31Z",
+ "item_id": "KB-AUDIT91",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "8ac261d935878d25856e83d6e8ddd33ad2e4190bef208f31d709cc8dc16a0012",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.393,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 455,
+   "completion_tokens": 1993,
+   "total_tokens": 2448
+  },
+  "text_source": "content",
+  "prompt_sha256": "78d383d970346cca71e72e99b59971b6f5024f7abd9386388b3b075bc77d3e3d",
+  "prompt_chars": 1293,
+  "response_sha256": "9799304404a7dc3d1e37fff0328967c2aa6a98ae9ec7915da3f54767a796423e",
+  "response_chars": 1144,
+  "text": "### 根因假设（identifiability-aware）\n- **可观测缺陷**：`memory_distiller.ingest` 在原则授权（十天闭环）路径执行 KB 写回前，未发现/未强制执行既有「写回就绪/信任根」探针，触碰到 R2 用户裁定下的七件套 KB 信任根不可逆字节修改；已字节级还原至 `0938b3df`。\n- **根因候选等价类**（单次缺陷证据不能唯一识别哪套机制为真，需显式建模等价类，不宣称唯一根因）：\n  1. 写回入口缺少 preflight probe discovery/guard；\n  2. 原则授权优先级错误，自动覆盖更具体信任根裁定；\n  3. readiness/trust-root 探针注册或发现机制不可见/未强制。\n- **共同结构性根因**：授权模型未显式区分“原则授权”与“更具体、不可逆信任根裁定”的优先级，且 KB/判定态写回前缺少 fail-closed 的 readiness/trust-root 预检。结论应标注为 partial，不宣称 absolute 唯一判据。\n\n### 最早可捕获检查（shift-left）\n- **运行时最早**：`memory_distiller.ingest` 在任何 KB 写回/判定态副作用之前，先 grep/加载既有 readiness/trust-root 探针注册表；命中 R2/不可逆信任根即阻塞，除非存在显式更具体裁定/override token。\n- **更左的 CI/PR 检查**：静态架构测试要求所有 KB/判定态写回路径必须声明并调用该 preflight；缺失声明即红，避免等到 ingest 执行时才暴露。\n\n### Red → Green 验证提纲\n- **Red**：\n  - 构造“原则授权 + 既有 trust-root 探针 + R2 七件套不可逆写回”场景，运行 `ingest`；预期拒绝写回、KB 字节哈希不变、日志含 probe/trust-root block reason。\n  - 覆盖等价类变体：探针存在但未注册、授权显式但无更具体裁定、不同探针命名/发现路径；均须 fail-closed。\n- **Green**：\n  - 实现写回前 preflight：grep/读取 readiness/trust-root 探针；适用 R2 即阻塞；显式更具体裁定才允许并审计。\n  - 验证正常无信任根风险场景可写回；有显式裁定场景按裁定执行；字节级还原基线 `0938b3df` 保持不变。\n  - 回归 canary/tamper/clean 行为在等价判据下一致；验收只报告该等价类内行为一致，不宣称唯一根因或绝对覆盖。",
+  "coverage": 0.7273
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:37Z",
+ "item_id": "KB-AUDIT116",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "462f174522eb347976258d7d2369bc14921ae722c038365709246047fbf6723e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.856,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 650,
+   "completion_tokens": 1720,
+   "total_tokens": 2370
+  },
+  "text_source": "content",
+  "prompt_sha256": "faea6ce11485021183b815bc5be4f79bce8d773ade34720d0d2f7af282d6c636",
+  "prompt_chars": 2118,
+  "response_sha256": "1a0b91030088b508cb9abc7a0d20988d6bb2dd798f19f10716306c46c37f53dd",
+  "response_chars": 1266,
+  "text": "**根因假设**  \n`setUpClass` 加载的 `cls.prereg` 是跨测试共享的可变 dict。`test_01_prereg_pre_lock` 为“同步判据”对 `frozen[_k]` 做原地覆盖，未复制 `cls.prereg`；若 `frozen` 与 `cls.prereg` 共享引用/嵌套结构，`test_02_prereg_digest_intact_after_backfill` 再基于同一 dict 重算 digest，就会得到被污染后的 `9bd919d2`，与锁定值 `6158d095` 不符。本质是测试顺序耦合，不是业务逻辑回归。\n\n**修复计划**\n1. 在 `test_01_prereg_pre_lock`（及任何需覆盖判据的测试）中改为局部副本：  \n   - 顶层覆盖用 `frozen = dict(cls.prereg)`；  \n   - 存在嵌套结构时用 `copy.deepcopy(cls.prereg)`；  \n   - 严禁写回 `cls.prereg`。\n2. `test_02_prereg_digest_intact_after_backfill` 不应信任被其他测试改过的共享态；从原始 JSON/锁定文件独立加载，或使用 `setUp` 级 deepcopy fixture。\n3. 将共享 fixture 设计为只读：`setUpClass` 保存原始快照/哈希；每个测试后断言 `cls.prereg` 未变化。\n4. 排查同文件及其他 `20261201` 测试是否存在同类原地覆盖。\n\n**最早可捕获检查（Shift-left）**  \n在测试设计/代码评审阶段即要求“共享 fixture 不可变”。最早自动化检查是在 `setUp`/`tearDown` 增加 fixture 快照比较：测试前后 `deepcopy(cls.prereg)` 必须相等。CI 再加随机/反向测试顺序执行，可在合并前暴露顺序耦合。该检查应在编写 `test_01` 的覆盖逻辑时立即失败，而不是等到 `test_02` 重算 digest 才暴露。\n\n**红→绿验证大纲**\n- **红**：按 `test_01 → test_02` 顺序执行，复现 `digest 9bd919d2 ≠ 6158d095`；同时新增的“共享 `cls.prereg` 前后不变”断言失败。\n- **修**：`test_01` 改用局部 `dict()`/`deepcopy`，`test_02` 使用原始锁定数据独立重算。\n- **绿**：同一顺序下 `test_01` 后 `cls.prereg` 快照不变，`test_02` 重算 digest 为 `6158d095` 并通过；单独跑 `test_02`、反向顺序、随机顺序多次均通过。\n- **防回归**：保留 fixture 不变性断言与随机顺序 CI；不得通过修改期望 digest 或放宽对拍来“变绿”。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:00Z",
+ "item_id": "KB-AUDIT114",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "3932c11eff675a0b7dda9f580d17cbdc1047a56ab688b0f9f50fd36a02ff76f5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.98,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 481,
+   "completion_tokens": 1713,
+   "total_tokens": 2194
+  },
+  "text_source": "content",
+  "prompt_sha256": "bbc17473059b9b164242a210e5883bef18e28bd86500980666fde7cd5c3abe61",
+  "prompt_chars": 1427,
+  "response_sha256": "a2694c5105771304b2c0e626dc183ffb718af5b621202726873b397db866c411",
+  "response_chars": 802,
+  "text": "**根因假设（待验证，不当作已证实结论）**  \n`memory_distiller.ingest` 可能把“原则授权/十天闭环”误当成 KB 写回的充分条件，未在写前解析更具体的 R2 用户裁定与既有 readiness/trust-root 探针；写回路径缺少统一的写前门禁或 specificity-conflict 的 fail-closed 处理，导致绕过 grep 探针直接触碰不可逆信任根。此假设需用复现用例和代码路径确认，不能事后改写成“事前已知”。\n\n**最早可拦截点（shift-left）**  \n在 ingest 生成写回计划/执行写回之前加入强制 preflight gate：扫描既有 readiness/trust-root 探针与 R2 裁定锁；若原则授权与更具体信任根裁定冲突，默认阻断并返回探针/裁定引用，只有用户显式覆盖才放行。再左移一层：CI/单测/静态检查要求所有 KB/判定态写路径必须调用该 gate，禁止裸写。\n\n**红→绿验证大纲（先预注册判据）**  \n1. **预注册**：固定用例“原则授权 + 已存在 R2 七件套信任根探针/裁定”，预期阻断、不写字节；以 `0938b3df` 为字节级基线。先锁定断言与样本，跑后不翻案。  \n2. **红**：当前 ingest 在该用例下未扫探针/尝试写回，测试失败；断言应返回 blocked、日志含命中的探针/R2 裁定、KB 字节/hash 与基线一致。  \n3. **绿**：实现 preflight gate 与冲突 fail-closed；复跑红用例转绿，KB 字节级不变，并给出人工裁定入口。  \n4. **回归/护栏**：允许路径仍可写；无冲突且探针就绪时通过；CI 防裸写；审计日志/canary 记录 gate 调用；用户裁定权保持。若红用例无法复现，应停止并修正假设，不得事后改判据。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

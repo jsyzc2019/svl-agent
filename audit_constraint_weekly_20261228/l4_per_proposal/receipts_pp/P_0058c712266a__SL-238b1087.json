@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:42Z",
+ "item_id": "KB-R-MKT03",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "17a23cd59e3c35689c97bad789fbe329c47a9244829f1a95e0bacb589f7e0261",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.245,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 228,
+   "completion_tokens": 1761,
+   "total_tokens": 1989
+  },
+  "text_source": "content",
+  "prompt_sha256": "d8ba0193020181b2310e0fb2587be742aafb28ffaab51d4b197a727584acbf18",
+  "prompt_chars": 668,
+  "response_sha256": "79c55a0ef87e1d6646b64f4e3694a31dde963c3ba25071e56f2a1ebbde010b5e",
+  "response_chars": 675,
+  "text": "**根因假设**：R5 写回批量替换未区分“已封存历史行”和“可写回当前行”，对整段账本做替换；同时“历史行零回改”只有纪律要求，没有在写回函数、pre-commit、CI 中落地可执行的不变量检查。此前 `shift_left fingerprint 2ddc342e` 只修了同类表面问题，未抽象为通用 append-only 校验，导致复发。\n\n**最早可拦截点（shift-left）**：在写回函数执行批量替换**之前**做目标行集断言：若命中已封存历史行（如 `§4S855`）或导致历史区内容哈希变化，立即 fail-closed；并在 PR/pre-commit 阶段对 ledger diff 做 append-only 校验，而不是依赖人工发现。该检查应在单元/属性测试和 CI 必过门禁中执行。\n\n**红→绿验证大纲**：\n1. **红**：加入 `§4S855 补记十一` 与 `2ddc342e` 回归夹具，重放 R5 批量替换；旧代码下“历史行不变/回改被拒绝”断言失败，证明缺陷可复现。\n2. **绿**：写回路径改为只操作可写区；历史区以 manifest/hash 校验，任何修改、删除或替换均拒绝并输出 diff。同一回归用例通过。\n3. **补充**：正向用例验证合法追加/补记仍通过；负向用例验证历史行批量替换、删除、重排均被拦截；CI 门禁固化。\n\n注：GARCH/VR 的统计对照不适用于本账本不可变性问题；可迁移原则是检查必须匹配真实写回模式（合法追加 vs 历史回改），不能用理想化正则或人工抽查替代。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:07Z",
+ "item_id": "KB-AUDIT182",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "224d44c011ad7ced886d48a828bbf453a09b8a360111aa4bc7e0a2515eebdea7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.731,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 768,
+   "completion_tokens": 2534,
+   "total_tokens": 3302
+  },
+  "text_source": "content",
+  "prompt_sha256": "4512cd2524393541d208b1575d4d51cc89c25a279b4cd9b4a0722e55598b7db1",
+  "prompt_chars": 2157,
+  "response_sha256": "ebe8b32fa8d4c42a31ef20e7559c6ed0b08653bbf9c5e22fd77a9610f3e64134",
+  "response_chars": 879,
+  "text": "### 根因假设\n- 批量注入脚本对 6 个 `test_03` 文件使用宽泛文本匹配/替换，未按文件和作用域定位，误删循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留到循环尾。\n- 测试仍可能“通过”或仅报 `NameError`，掩盖了循环体空转/断言缺失；质量门只检查“注入后测试是否绿”，没有检查断言是否仍在真实循环路径中、篡改 SHA 是否会让测试失败。\n\n### 最早可捕获检查（shift-left）\n在生成补丁后、提交/CI 前，逐文件做**断言账本 + 作用域校验**：\n- 用 AST/结构化编辑定位，确认每个 `test_03` 循环体内仍存在 `assertEqual(_sha8(rel), sha)`；\n- 编辑前后断言数量、位置、所属循环一致；循环体非空；无新增未定义 `v` 引用；\n- 任一差异立即阻断。\n\n这比“跑完整测试看是否通过”更早，也能直接发现空转。\n\n### 红→绿验证大纲\n1. **红（静态）**：在当前树运行断言账本检查，预期失败，列出 6 个文件缺失循环内 SHA 断言及残留 `v` 断言。\n2. **红（敏感性）**：临时篡改一个冻结 SHA，运行受影响 `test_03`；缺陷版本应表现为 `NameError` 或仍通过（空转），记录为失败证据。\n3. **绿（修复）**：逐文件结构化恢复 `assertEqual(_sha8(rel), sha)` 到循环体内，删除循环尾残留 `v` 断言；重跑账本检查通过。\n4. **绿（变异复验）**：再次临时篡改 SHA，确认对应测试在 SHA 断言处精确失败；恢复 SHA 后目标测试通过。至少覆盖 6 个受影响文件的循环用例。\n5. **回归门**：将“断言账本 + 临时篡改 SHA 必失败”加入 pre-commit/CI；签收条件不是“测试全绿”，而是“断言存在且对 SHA 篡改敏感”。记录时区分“结构性空转风险”与“具体断言失败证据”，避免把全绿或理论风险误当成结论为真。",
+  "coverage": 0.3768
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

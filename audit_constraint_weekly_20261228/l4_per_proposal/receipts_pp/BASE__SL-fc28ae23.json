@@ -1,0 +1,34 @@
+{
+ "schema": "l4b-baseline/v1",
+ "ts": "2026-12-30T07:43:26Z",
+ "task_id": "SL-fc28ae23",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.627,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 213,
+   "completion_tokens": 1124,
+   "total_tokens": 1337
+  },
+  "text_source": "content",
+  "prompt_sha256": "c231ba14ed9ef8ac94cca019d36599cdf83db8a5de73218e0f6056a609f07aa7",
+  "prompt_chars": 554,
+  "response_sha256": "0ab6f0919e11ff65a8455a4e615bb7c367d3fecea9aa51e2763584e9af809b48",
+  "response_chars": 641,
+  "text": "**根因假设**：`memory_distiller.ingest` 将“原则授权（十天闭环）”误当成对具体 `R2` 裁定的覆盖授权；写回前缺少统一预检门禁，未 `grep`/加载既有“写回就绪/信任根”探针与不可逆裁定清单，也没有写前 dry-run/哈希比对，导致直接触碰七件套 KB 信任根字节。核心是授权优先级与信任面写入门禁缺失，而非单次操作失误。\n\n**最早可捕获检查（shift-left）**：在 `ingest` 进入任何 KB 写回前执行 preflight：扫描 readiness/trust-root 探针注册表，命中 `R2` 不可逆信任根字节变更即阻断并要求显式专项裁定；更左移到 CI 契约测试/静态检查，强制所有 KB 写路径必须调用该预检并记录审计。写前做 diff/哈希校验，确认目标不等于/不修改 `0938b3df` 对应信任根。\n\n**红→绿验证提纲**：\n1. **红**：新增回归测试：原则授权 + 目标命中 R2 信任根，调用 `ingest`；断言应阻断、零字节写入、审计含探针扫描记录、哈希保持 `0938b3df`。修复前该测试失败（发生写入/哈希变化）。\n2. **绿**：实现 preflight 门禁与显式裁定覆盖路径；重跑测试通过，确认无写提交、哈希仍为 `0938b3df`。\n3. **回归**：补充非信任根 KB 写回仍成功、缺少探针扫描时 CI 失败、以及专项裁定才可进入不可逆路径的用例；全量运行相关测试。",
+  "coverage": 0.5455
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

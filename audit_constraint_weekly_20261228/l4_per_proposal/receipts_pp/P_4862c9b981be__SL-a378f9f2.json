@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:46Z",
+ "item_id": "KB-AUDIT105",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "3bf332797b932483af2ee1b837652e8fd5eb85cc5878305e9df2e610014e0d18",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 31.898,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 458,
+   "completion_tokens": 2895,
+   "total_tokens": 3353
+  },
+  "text_source": "content",
+  "prompt_sha256": "e0eb82e714cfa356b87746b9dccd7e88f3abe55610cf1c845708602236ea27e2",
+  "prompt_chars": 1245,
+  "response_sha256": "80a2ec27b92f920233883e3d9b2b5e849f2411fa2fff124d6dd26c6251266421",
+  "response_chars": 1083,
+  "text": "**根因假设**\n- `live_regression` 与 `test_11/12/20` 把“当前仓库可变清单”复制成字面量：漂移/等价字段集合、剩余漂移数量。合法新增账本/测试/审计条目会改变事实源，但期望未同步，导致级联假红与重复手工同步。\n- 深层问题是单一事实源缺失：字段集合应是版本化 schema/契约，剩余漂移应是显式 allowlist（按条目 ID+原因+owner），而不是手写 count。期望由实现者兼裁判维护，存在观察者偏倚；仅把数字同步到 pass 也会落入形式合规陷阱——“通过”不等于建立了真实边界。期望必须独立于被测 comparator 生成，并由非实现者/用户复核 allowlist 变更。\n\n**最早可前移检查（shift-left）**\n- 在 PR/commit 阶段加 CI guard：扫描 `proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py`，禁止硬编码可变字段集合与剩余漂移数量；要求字段集来自 schema、漂移期望来自可审 allowlist/manifest。  \n- 同时用“增长夹具”在单测中模拟新增一条合法 WORK_ITEMS/test/audit 记录：若必须改测试字面量才通过，即判失败。这能在第一次合法增长进入 PR 时暴露，而不是等到全量回归级联红。\n\n**红→绿验证**\n1. **Red**：临时增加一条合法账本/测试/审计条目，不改任何字面量；跑现有 `live_regression` 与 test_11/12/20，应出现字段集/计数假红。再加 guard 测试扫描硬编码 count/field set，旧代码应失败。\n2. **Green**：引入 canonical manifest/schema：字段集合版本化；剩余漂移改为显式 allowlist，count 由 `len(allowlist)` 计算；比较器与测试只消费该源，并按 ID/集合断言，不按手写数量。新增合法且无漂移条目时无需改测试；新增预期漂移只改 allowlist，并由独立复核者确认原因。\n3. **Verify**：增长夹具通过且无测试/代码字面量变更；未列入 allowlist 的漂移必须红；预期漂移缺失必须红；字段集偏离 schema 必须红；guard 阻断快照回潮；CI 输出期望来源/provenance，避免“数字对齐但边界未验证”的假绿。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

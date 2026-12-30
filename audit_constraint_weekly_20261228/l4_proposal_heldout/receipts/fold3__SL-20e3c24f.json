@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:35Z",
+ "fold": "fold3",
+ "task_id": "SL-20e3c24f",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 20.581,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 262,
+    "completion_tokens": 2254,
+    "total_tokens": 2516
+   },
+   "text_source": "content",
+   "prompt_sha256": "a674ab14a3b87037007bc7f4cb7a8073f34d7bea693aed14fcad731b77600989",
+   "prompt_chars": 705,
+   "response_sha256": "2c0510046da1b9696d66ada368c6e1928df6b10d8e82bbb3dc4d2eec2e4b53a0",
+   "response_chars": 839,
+   "text": "**根因假设**\n- 批量注入使用全局字符串/正则替换，匹配范围跨过了 `test_03` 循环体及相邻正向用例边界；替换块吞掉了 6 个文件中的 `assertEqual(_sha8(rel), sha)`，并把相邻用例的 `v` 断言残片写进循环尾。\n- 注入流程只检查“注入后测试是否通过”，缺少逐文件 AST/结构化校验和“断言仍真实生效”的负向验证，导致 NameError 或恒过未被拦截。\n- 同模式多文件替换未限制在目标函数/代码块内，且缺少幂等与边界约束。\n\n**最早可拦截检查（shift-left）**\n- 在注入脚本写文件后、提交前，逐文件解析 AST：确认 `test_03` 循环体内存在预期 `assertEqual(_sha8(rel), sha)` 节点，禁止循环尾出现 `v` 断言残片，并确认文件可编译；不通过则拒绝写入/提交。\n- 同一步执行最小变异验证：临时篡改一个 prereg SHA，运行受影响 `test_03`，测试必须失败；恢复后必须通过。该检查成本最低，可固化到 pre-commit/CI。\n\n**红→绿验证**\n1. **红（证明守卫缺失）**：临时篡改一个冻结 SHA，运行 6 个受影响文件；修复前若仍通过或未按预期失败，即为红。\n2. **修复**：逐文件用 AST/结构化编辑恢复 `assertEqual(_sha8(rel), sha)` 到 `test_03` 循环体，删除混入的 `v` 断言残片；禁止全局文本替换。\n3. **红（证明断言生效）**：再次篡改同一 SHA，目标测试必须真实失败，且失败点指向 SHA 比对断言。\n4. **绿**：恢复 SHA，运行目标 `test_03`、prereg 锁相关套件及受影响测试，全部通过；AST 守卫与变异检查同时通过。\n5. **固化**：将 AST 断言清单检查 + 临时 SHA 篡改变异测试加入 CI/pre-commit，防止静默空转复发。",
+   "coverage": 0.4928
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 16.036,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15340,
+    "completion_tokens": 2426,
+    "total_tokens": 17766
+   },
+   "text_source": "content",
+   "prompt_sha256": "df7ee0c631128633fbc2684876ce991b8f7a4ea768df4eb687673ca55954e7de",
+   "prompt_chars": 40195,
+   "response_sha256": "c766a96d77fbc61942f50cd6e1fac5446cbc202d4bf7aa8841859a9839612c65",
+   "response_chars": 1027,
+   "text": "## 修复计划\n\n### 1. 根因假设\n批量注入器用正则/文本替换做结构化代码修改，匹配边界不精确，跨循环体或相邻用例块贪婪/错位替换，吞掉了 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留带入循环尾。验收只看“注入后测试通过”，没有检查“守卫断言仍存在且真实执行”，导致空循环恒过或 `NameError` 被掩盖。次因是缺少逐文件结构化 diff 与注入器自身的负向元测试。\n\n### 2. 最早可拦截检查（Shift-left）\n最左拦截放在**注入器落盘前**：禁止文本替换，改用 AST/CST（如 `libcst`）按函数/循环节点插入覆盖块；生成后立刻做 AST 不变量校验——每个目标循环体内必须仍含且仅含 `assertEqual(_sha8(rel), sha)`，循环尾不得出现相邻用例的 `v` 断言或未定义变量。  \n更早的防线是给注入器加 fixture 单元测试：构造“循环体含 SHA 断言 + 相邻块含 `v` 断言”的样例，注入后断言 SHA 断言保留、`v` 不混入。CI 中再加“守卫存在性”静态检查；不要用文本出现次数替代 AST/执行验证。\n\n### 3. 红→绿验证大纲\n- **红（证明当前守卫失效）**：在临时 worktree/副本中，对 6 个目标文件逐一临时篡改一个冻结 SHA，运行对应 prereg 锁测试。若仍通过、循环不执行或报非断言类 `NameError`，记录为红；同时 AST 检查当前缺失断言也为红。\n- **修复**：逐文件用结构化编辑恢复 6 个 `assertEqual(_sha8(rel), sha)`，删除混入循环尾的 `v` 断言；逐文件审 diff，确认只改覆盖块，循环体未丢。\n- **绿（最小真断言验证）**：AST 检查通过；目标测试正常通过；对 6 个文件逐一再次临时篡改 SHA，必须因 `AssertionError` 失败且消息指向对应文件，恢复后通过。失败类型必须是断言失败而非 `NameError`，以证明循环真实执行。\n- **防回归**：把上述“篡改 SHA 必须红”的 mutation 元测试和注入器 fixture 测试加入 CI/注入器测试；验收证据同时包含 diff、AST 结果、负向失败日志和恢复后通过日志。明确覆盖边界：全绿本身不证明守卫还在，负向测试失败才是关键证据。",
+   "coverage": 0.4783
+  }
+ },
+ "delta_coverage": -0.014500000000000013,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

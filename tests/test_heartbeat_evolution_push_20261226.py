@@ -6,6 +6,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -188,16 +189,32 @@ def test_11_push_due_live_arrears_and_pushed_closure():
     assert ar["last_push_batch"] == "B45" and ar["last_ledger_section_in_B45"] == 770
     assert ar["pending_batch_count"] == 38 and ar["overdue"] is True
     # 现场一致性：账期三态严格由末批覆盖章号与当前章号决定（推送后自动转 NOT_DUE）
-    out = PD.compute_push_due(
-        (ROOT / "PUSH_POLICY.md").read_text(encoding="utf-8"),
-        (ROOT / "SESSION_HANDOFF.md").read_text(encoding="utf-8"),
-    )
+    policy = (ROOT / "PUSH_POLICY.md").read_text(encoding="utf-8")
+    handoff = (ROOT / "SESSION_HANDOFF.md").read_text(encoding="utf-8")
+    out = PD.compute_push_due(policy, handoff)
     n = out["pending_batch_count"]
-    # §4S855 补记四（判据同步，非放宽）：账本 append-only 追加补记段（§4S854/855 带
-    # 「补记」后缀 marker 去重）且 827..855 存在未占用节号，pending 去重批次数 23
-    # 不再等于章号差 29；语义不变——pending 批次数 = 去重后未推送节号数。
-    assert n == len(out["pending_sections"]) == 23
-    assert out["current_section"] == 855 and out["last_section_pushed"] == 826
+    # §4S855 补记十三（与 PCC 动态口径同族结构债根治）：旧版硬编码 23 批欠账随 B62 推送腐坏；
+    # 改为独立口径动态对拍——不复用 PD.compute_push_due 解析路径，不放水：
+    # 独立解析末批补记覆盖章号 + 账本去重章节集合，断言 n = 去重后未推送节号数。
+    batch_starts = list(re.finditer(r"\*\*B(\d+)\s+推送结果补记", policy))
+    assert batch_starts
+    independent_pushed = None
+    for m in reversed(batch_starts):
+        seg = policy[m.start():]
+        nxt = re.search(r"\n(?=>\s*\*\*B\d+\s+推送结果补记|\|\s*B\d+\s*\||## )", seg)
+        if nxt:
+            seg = seg[:nxt.start()]
+        if not re.search(r"commit `[0-9a-f]{12}`", seg):
+            continue
+        ranges = re.findall(r"§4S(\d+)\s*[–\-—]\s*§4S(\d+)", seg)
+        independent_pushed = max(int(hi) for _, hi in ranges) if ranges else None
+        break
+    sections = sorted({int(x) for x in re.findall(r"<!--\s*§4S(\d+)", handoff)})
+    independent_pending = [s for s in sections if s > independent_pushed]
+    assert out["last_section_pushed"] == independent_pushed
+    assert out["current_section"] == max(sections)
+    assert n == len(out["pending_sections"]) == len(independent_pending)
+    assert out["pending_sections"] == independent_pending
     assert out["status"] == ("PUSH_OVERDUE" if n > out["max_batches"]
                              else "PUSH_DUE" if n >= out["due_batches"] else "PUSH_NOT_DUE")
     assert out["should_push"] is (n >= out["due_batches"]) and _six_ok(out)

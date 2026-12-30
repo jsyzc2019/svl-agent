@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:41Z",
+ "item_id": "KB-AUDIT106",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "d088567ae39e884007ac15b0e14eb2dae66fe76ecc3106394b87f2a8d021bcd7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.176,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 418,
+   "completion_tokens": 2131,
+   "total_tokens": 2549
+  },
+  "text_source": "content",
+  "prompt_sha256": "9c7c9081e4d9d3cb4e2c73f8c9624f938420d35adf9acf10a07c41897a1b9472",
+  "prompt_chars": 1248,
+  "response_sha256": "041b01a7e19d84bfd0dceeb4ec3647a64970aa20ac2f729667f061157af18fa2",
+  "response_chars": 968,
+  "text": "**修复计划（shift-left）**\n\n1. **根因假设**\n   - witness 只是可落账的文本字段，缺少 schema/状态机校验：必须 `proven` 且带可复现的 red→green 证据。\n   - 写入路径（手工/PR/脚本）没有拒绝点；CI 全量测试只跑功能，没有 ledger policy 检查，且不是 required check，导致“记录”不等于“约束”。\n   - 证据不足时没有显式 `escalated`/`abstain` 状态，默认被落账；裁定权未保留给 owner/reviewer。\n\n2. **最早可拦截点（shift-left）**\n   - 在 ledger 提交/写入前加 policy validator：新增或修改记录必须包含 `witness.state=proven`，并关联 red 失败证据与 green 通过证据（测试/commit/可复现步骤）；缺项或非红绿直接拒绝，不做 warning。\n   - pre-commit 或 ledger API 调用同一 validator；PR CI 复用为 **required status check**；全量测试加入 policy 测试；branch protection 禁止绕过。\n   - 证据不足时只允许 `escalated` 交 owner/reviewer 裁定或 `abstain`，不得以 `proven` 落账。\n\n3. **红→绿验证**\n   - **Red**：先加入负例夹具——无 witness、`unproven`、只有 green 无 red、red/green 不关联、证据不可复现；当前系统应错误接受，测试/CI 必须失败并阻止 PR。跳过 pre-commit 仍应被 CI required check 拦截。\n   - **Green**：实现门禁后，负例全部被拒绝；正例（`proven` + 可复现 red→green）通过并合并；全量测试确认 policy 检查必跑；删除或绕过门禁的变异应使测试失败。\n   - **校准与裁定**：用负例拦截率/正例通过率统计校准门禁有效性，不报未校准口头置信度；无法判定时保留 escalate/弃答，由 owner 裁定。",
+  "coverage": 0.6154
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

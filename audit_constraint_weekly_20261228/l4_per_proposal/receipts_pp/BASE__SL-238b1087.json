@@ -1,0 +1,34 @@
+{
+ "schema": "l4b-baseline/v1",
+ "ts": "2026-12-30T07:43:45Z",
+ "task_id": "SL-238b1087",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.24,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 164,
+   "completion_tokens": 1808,
+   "total_tokens": 1972
+  },
+  "text_source": "content",
+  "prompt_sha256": "f4bc53f0319aeca352969533199b61db3f8f791c57674dc22be7a2b39a93beaa",
+  "prompt_chars": 475,
+  "response_sha256": "1407b3de4971ef851bf843221dfa0efb039a1e5c62c145bb908cefb866f68de6",
+  "response_chars": 801,
+  "text": "## 根因假设\n- R5 写回采用“批量替换/批量更新”时，作用域未收敛到当前待写回行或显式 `row_id`，导致历史账本行落入替换范围。\n- “账本历史行零回改”只停留在纪律约束，未编码为可执行不变量：写回 API/仓储层无历史行不可变校验，CI 无对应回归用例，提交/写入前也无历史行 hash 或快照比对。\n- `shift_left fingerprint 2ddc342e` 同类问题未沉淀为回归 fixture，因此同类缺陷复发；本次仅靠人工发现并回退 `§4S855 补记十一`。\n\n## 最早可捕获检查（Shift-Left）\n在 R5 批量写回逻辑的单元/契约测试阶段就应捕获：使用同时包含历史行 `§4S855 补记十一` 与当前待更新行的账本 fixture 执行写回，写前/写后比对历史行快照或 hash，断言历史行零变化且仅允许目标行变化；同时在账本写回入口增加写前不可变守卫，拒绝任何对历史行的更新/替换。该检查应早于人工复核，并在 CI 合并前执行。\n\n## 红→绿验证提纲\n1. **红**：新增回归测试，构造历史行 + 当前行 fixture，回放 R5 批量替换；断言历史行 hash/不可变字段不变、仅指定当前行变更。当前实现应失败并复现历史行被误改。\n2. **红**：加入 `fingerprint 2ddc342e` 同类场景及通配/无 `row_id` 批量替换负例，断言写回被拒绝或仅作用于显式目标。\n3. **绿**：写回逻辑改为显式 `row_id`/当前行作用域，禁止无范围批量替换；历史行只允许追加补记，不允许更新/替换。\n4. **绿**：在仓储/API 写边界加入历史行不可变守卫与写前/写后快照校验，失败即中止写入。\n5. **绿**：CI 增加历史行零回改不变量检查与上述回归用例；全量回放通过，历史行 hash 不变，旧指纹用例转绿。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

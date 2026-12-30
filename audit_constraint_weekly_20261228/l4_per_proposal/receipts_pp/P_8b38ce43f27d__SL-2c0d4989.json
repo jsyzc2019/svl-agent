@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:03Z",
+ "item_id": "KB-AUDIT98",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "1199478224b95c1d7136a36c326e0945b85536e63818a19507273c80308c27e6",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.526,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 473,
+   "completion_tokens": 2799,
+   "total_tokens": 3272
+  },
+  "text_source": "content",
+  "prompt_sha256": "52d12ea9e44d3f4bb4d1c32e8704509f96b7d2b95e523111e375963ca96fb11b",
+  "prompt_chars": 1107,
+  "response_sha256": "e2f84b9da24e43dd216596bef67bbdf60cce435602b1e26a6ea14dce998559aa",
+  "response_chars": 1057,
+  "text": "**根因假设（优先）**  \n`build_readme_stats --write` 的写路径与发布清单分裂：它原地重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，但不重建 `RELEASE_MANIFEST`，且没有共享锁、快照或原子目录交换。整点任务与全量 `pytest` 重叠时，pytest 启动时 manifest 与旧产物一致；运行到尾部时读到“新产物 + 旧 manifest”，触发哈希/内容失配，导致 4 个用例假红。这是生成物集合缺少单一事务边界和一致性版本，不是测试偶发抖动。\n\n**最早可捕获的 shift-left 检查**  \n- 在 `build_readme_stats --write` 末尾立即执行 manifest 自检：`RELEASE_MANIFEST` 中 4 派生文档 + `LIVE_STATE_SNAPSHOT` 的 SHA256/内容必须与当前磁盘一致；不一致则非零退出。若该 writer 拥有这些产物，应在同一事务内重建 manifest，而不是依赖后续作业补。  \n- CI/单测增加临时目录契约测试：运行 writer 后 manifest 必须自洽，并覆盖 writer 与 reader 并发。该检查在整点任务和全量 pytest 之前就能失败，早于尾部 4 用例暴露。\n\n**红→绿验证 outline**  \n1. **红**：固定复现，在 writer 写完派生文档但未更新 manifest 处注入暂停/断点，执行 manifest 校验或尾部 4 用例，得到确定性失配；记录 manifest 与各产物 SHA256 作为 witness。不要用重跑、sleep 或标记 flaky 当修复。  \n2. **修复设计**：单一 writer/事务生成全部产物与 manifest；先写临时目录，计算最终哈希，生成 manifest，再原子 rename/目录交换；共享锁或让测试读取一致性快照；writer 写后自检，失败回滚不发布。  \n3. **绿**：同一注入断点下不再出现新旧混合；并发压力下循环运行 writer + 尾部 4 用例/全量 pytest 多轮，零 manifest 失配、零假红；全量 pytest 在模拟整点 writer 运行时通过，且最终产物与 manifest SHA256 一致。保留预注册的不变式“manifest == 最终产物集合”；失败时修事务设计，不放宽判据或事后翻案。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

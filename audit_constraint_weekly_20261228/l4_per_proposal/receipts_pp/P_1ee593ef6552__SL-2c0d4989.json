@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:11Z",
+ "item_id": "KB-AUDIT134",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "f5f118c9a5cb8a2a398012ee01bfd6b26bd144339a2a80d1fd3350c1338c80c8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 34.792,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 612,
+   "completion_tokens": 3088,
+   "total_tokens": 3700
+  },
+  "text_source": "content",
+  "prompt_sha256": "1e6833cae929e7f2e13a244c867291cbcbcc8a804fee9e1380cfa63e1577f1ff",
+  "prompt_chars": 2016,
+  "response_sha256": "65242fe154f2ec5f31e21fe9da32fa8c24c9ba90c78a29baa7a78c3ee618285a",
+  "response_chars": 1394,
+  "text": "## 根因假设（先登记为待检验假设）\n\n- **主因**：`build_readme_stats --write` 的写集只含 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未把 `RELEASE_MANIFEST` 纳入同一次事务；同时缺少写者/读者协调。整点调度与全量 pytest 并发时，pytest 可能在 writer 多文件更新中途读取 manifest 与文件，观察到“期望哈希/条目 vs 实际文件”不一致，导致命中后的尾部 4 个用例假红。\n- **次要/放大因素**：pytest 直接读取活动工作区而非不可变快照；多文件逐个替换不是集合原子操作；manifest 与派生文档可能由不同路径生成。\n- **先验与判据**：默认把“竞态”作为主假设，但只有同时具备：①调度时间窗覆盖失败时段；②失败用例确有 manifest 期望/实际差异；③隔离环境可复现 writer 与 reader 并发失配，才把根因判定为竞态。仅看到一条 manifest 报错日志不算“证据已驱动结论”。\n\n## 最早可拦截点（shift-left）\n\n1. **PR/CI 契约测试（最早）**：在临时仓库调用 `build_readme_stats --write`，断言写集与 `RELEASE_MANIFEST` 生成器一致；若 writer 改写了 manifest 覆盖的文件，则 manifest 必须被同事务重建，否则测试红。\n2. **writer 自检**：写完后立即按同一 manifest builder 重算并校验；不一致直接使调度任务失败，不把坏状态留给 pytest。\n3. **并发回归检查**：CI 中启动 writer 的同时循环读取 manifest/文件，要求读者永不观察到半更新状态（通过锁/快照/版本指针）。\n4. 该检查应早于全量 pytest 和整点生产调度；不要依赖“跑全量再发现”。\n\n## 红→绿验证大纲\n\n1. **红**：新增隔离契约/并发回归测试。当前代码应失败：writer 后 manifest 未更新，或 reader 在写入中读到失配。记录失败用例名、manifest diff、writer 起止时间与文件 mtime，分离“看到证据”与“结论已改变”。\n2. **修复**：\n   - 统一生成入口：派生文档、快照、manifest 由同一事务生成；`--write` 不得只写子集。\n   - 保证读者一致性：写者与读者共享锁/重试；更稳妥为写临时版本目录后原子切换发布指针，manifest 作为该版本入口。\n   - 调度任务加互斥/锁与失败自检；pytest 尽量读取不可变快照。\n3. **绿**：\n   - 契约测试通过：writer 后 manifest 与文件集合完全一致。\n   - 并发回归重复运行多轮通过，且无“依赖时序偶然通过”。\n   - 注入整点 writer 的全量 pytest 通过，尾部 4 用例不再假红。\n   - 单次全绿不作为充分证据；以重复并发测试通过率和 manifest 一致性日志为准。\n\n**裁定校准**：专家/维护者即使拿到日志也会欠用证据，且可能“看到证据但仅凭先验更新”；因此本计划显式声明默认判据，并要求用可复现实验而非单次绿灯更新结论。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

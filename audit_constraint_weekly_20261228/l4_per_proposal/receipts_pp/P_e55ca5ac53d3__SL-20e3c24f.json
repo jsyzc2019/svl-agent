@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:32Z",
+ "item_id": "KB-AUDIT111",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "81b2ff15b526a035760b0d4e9bddea052d1ffdc647d652a4d410547deb073d26",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.924,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 562,
+   "completion_tokens": 1865,
+   "total_tokens": 2427
+  },
+  "text_source": "content",
+  "prompt_sha256": "8433359c2d222969729516f22542757b8448ecd3e00c04ef88c1d51da8cb4e37",
+  "prompt_chars": 1665,
+  "response_sha256": "a4a736088faf31ef2147f810f73df641d77efc49dd425c7cfd22c003366992e9",
+  "response_chars": 827,
+  "text": "**根因假设**  \n批量注入 `prereg` 冻结 SHA 覆盖块时，脚本用宽泛文本替换跨文件匹配，未按 AST/块级结构定位；把 6 个 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 当模板行删掉或错位，并把相邻正向用例的 `v` 断言残留带进循环尾。结果守卫断言缺失，出现空转恒过或 `NameError`。本质缺陷：补丁生成缺少“断言集合不变量”，验证只看“注入后测试通过”，未证明断言仍真实执行。\n\n**最早可拦截检查（Shift-left）**  \n在补丁生成/应用前的 dry-run 阶段加入 per-file 结构化校验，而不是等全量测试：\n- 每个目标文件独立生成 diff，禁止跨文件宽松文本替换；\n- 校验注入锚点唯一，且 `test_03` 循环体内 `assertEqual(_sha8(rel), sha)` 存在、数量不减少、位置仍在循环体；\n- 校验循环尾不得出现 `v` 断言残留；\n- 任一文件不满足即拒绝提交/应用。该静态守卫应进 pre-commit/PR gate，比“跑完看绿”更早。\n\n**Red→Green 验证大纲**  \n1. **Red（证明守卫缺失）**：修复前临时篡改任一冻结 SHA，运行目标测试；期望是 `assertEqual(_sha8(rel), sha)` 真实失败，实际却可能是恒过/空转或 `NameError`，据此确认缺陷。  \n2. **修复**：逐文件结构化恢复 6 个断言到 `test_03` 循环体，清除循环尾 `v` 残留；先过静态断言位置/数量守卫。  \n3. **Green（证明守卫真实）**：正常 SHA 下目标测试通过；再次临时篡改 SHA，必须因该断言真实失败；恢复后通过。独立重跑相关测试并检查断言执行计数。裁定依据应是“断言存在 + 负向篡改必失败 + 独立复跑通过”的结构化证据，而非单次全绿。",
+  "coverage": 0.4203
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

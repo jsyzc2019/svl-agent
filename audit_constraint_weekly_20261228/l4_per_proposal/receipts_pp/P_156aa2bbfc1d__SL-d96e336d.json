@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:19Z",
+ "item_id": "KB-AUDIT136",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "08acf9542c3f0edad592321cc817579fb0fbbe9005bce92e1cb929a17f61e51c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.176,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 543,
+   "completion_tokens": 1734,
+   "total_tokens": 2277
+  },
+  "text_source": "content",
+  "prompt_sha256": "940ca7970538634dad2ab10e253d552991e91c5f1aae727ccb59f91765821eb5",
+  "prompt_chars": 1711,
+  "response_sha256": "8555b22e77ee1870d862ea14ce0bd1193a54166ec8a2a2fa899578b7f634005a",
+  "response_chars": 1194,
+  "text": "**根因假设（待复现验证）**  \n`vendor_proposer.propose` 的响应解析只覆盖/回退到只读 `reasoning` 字段；DeepSeek 实际返回 `reasoning_content`。当 HTTP 200 但 `content` 为空时，解析得到 `text=None`，上层实验单元把“字段契约未匹配/解析为空”误分类为业务语义的 `empty_response`。根因不是模型空回复，而是 provider 响应契约缺失与错误分类混淆；需先用真实响应 fixture 证明，不能仅凭现象认定机制。\n\n**最早可左移的检查**  \n在 vendor adapter 的响应解析单元测试/入口契约校验处拦截，而不是等到实验单元统计 `empty_response`：  \n- 用录制的 DeepSeek HTTP 200 响应 fixture（含 `reasoning_content`、无 `reasoning`）做 provider-specific contract test。  \n- 解析后立即断言字段映射与响应 schema；未知/缺失字段应产生类型化 `VendorResponseContractError`，不得静默变成 `text=None`。  \n- 在实验单元前增加边界断言：`None` 必须区分“真实空内容”与“契约不匹配”。\n\n**红→绿验证大纲**  \n1. **Red**：新增失败测试：构造 DeepSeek 200 响应 `choices[0].message.reasoning_content` 非空、`reasoning` 缺失、`content` 为空/null；断言 `propose` 按约定映射 `reasoning_content`（或明确抛出契约错误），且实验单元不得标记 `empty_response`。当前实现应失败。  \n2. **Fix**：在 adapter 增加 DeepSeek 字段别名/映射与响应 schema 校验；优先读取 `content`，按 provider 读取 `reasoning_content`，不依赖 `reasoning`；保留只读语义，不写回该字段；错误分类拆分为 `empty_response` 与 `response_contract_error`。  \n3. **Green**：重跑 Red 测试、adapter 契约测试和经假 HTTP 服务的实验单元集成测试；断言提取结果非空或得到正确类型化错误。补充反向对照：真实空响应仍判 `empty_response`；未知字段/畸形响应判契约错误而非空回复。结论仅适用于该 DeepSeek 响应方言；若扩展到其他 provider，需按其响应条件分别构造对照，不能把单次差异直接外推为通用原因。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

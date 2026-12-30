@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:50Z",
+ "item_id": "KB-AUDIT127",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "ece26ea3c67e61891732cf0694af9eb2717f87c8f3d4bfd4338c1ef0e6df5181",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.755,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 529,
+   "completion_tokens": 2753,
+   "total_tokens": 3282
+  },
+  "text_source": "content",
+  "prompt_sha256": "02a49150f240e168f8e040aaffd018c432eb32c6fb751bda95409b0aa82d7bf1",
+  "prompt_chars": 1704,
+  "response_sha256": "b93e80fa15334cdfbe511bc96626c183e7a9e0c01182edb11be0ac9f9465ba7c",
+  "response_chars": 996,
+  "text": "**根因假设**\n- 结构根因：`baselines.json` 顶层镜像与 `seven_piece` 双源并存，KB 写回必须靠手工同步；同时 SHA 钉以字面量散落全仓，缺少单一 manifest/解析器，导致一次写回扇出约 95 文件、6 轮同步、4 类假红。\n- 复发根因：`shift_left fingerprint 2ddc342e` 说明上次修复只做了点状 SHA 替换，未消除“双源 + 手工传播”机制；历史行误改说明缺少 diff 边界/不可变行保护。\n- 按提案 guidance：这是两类机制（双源镜像、手工 SHA 散点传播），不能只看总耗时/总文件数等合并指标；应按条目、写回路径、失败类型分层验收，避免平均值掩盖两类问题。旧证据只来自手工写回角落，不能外推为所有写回路径都已安全。修复应机制级区分，而不是继续贴同一“已修 SHA”标签。\n\n**最早可捕获的 shift-left 检查**\n- 在提交前/PR gate，最迟在写回 dry-run 生成变更计划后、任何文件落盘前，执行不变量检查：\n  1. `seven_piece` 为唯一事实源；`baselines.json` 顶层若保留，必须是生成视图且逐项等价；\n  2. 禁止散点 SHA 字面量，所有 SHA 必须由单一 manifest/registry 解析；\n  3. diff 仅允许白名单路径/新增行，历史行不可改；\n  4. 固化 `2ddc342e` 回归用例。\n- 该检查应在第一个文件被修改前失败，而不是写回后靠人工发现。\n\n**红→绿验证提纲**\n- **Red**：加入 fixture：顶层镜像与 `seven_piece` 不一致、存在手工 SHA 钉、注入历史行修改；在现实现上运行新 gate/回归应失败，并复现三条目写回产生多文件、多轮同步。\n- **Green**：删除或生成顶层镜像，建立单一 SHA manifest/解析器，写回改为原子、幂等；gate 在落盘前拦截上述 fixture。\n- **验收**：三条目 KB 写回为单轮、确定性最小 diff；无历史行误改；4 类假红回归转绿；注入不一致/手工字面量/历史行修改均变红且不落盘；按条目/路径分层报告文件数、同步轮次、假红，不只报总均值；保留 `2ddc342e` fingerprint 回归。",
+  "coverage": 0.8214
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

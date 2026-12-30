@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:11Z",
+ "item_id": "KB-AUDIT184",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "1e74f1c2b03290f9d9b3ac6608b6ebb1e263bb4bbf21f29d52893831ad848b8a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.233,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 683,
+   "completion_tokens": 1272,
+   "total_tokens": 1955
+  },
+  "text_source": "content",
+  "prompt_sha256": "0b70a55bb4102ddb8d415d021bc03d1be96c5bebf0aedbc9ce4796588143529d",
+  "prompt_chars": 2357,
+  "response_sha256": "7bbcef15e7b9b8b9ed92430b03a3155a28de8a235ebfb7832c3601f210b752a2",
+  "response_chars": 803,
+  "text": "**根因假设**：`build_readme_stats --write` 的写入职责不完整：它只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却没有同步重建 `RELEASE_MANIFEST`；同时写入过程缺少原子替换/互斥或测试隔离，全量 `pytest` 若在写入窗口内读取 manifest 与派生文件，就会看到“部分新、部分旧”的中间态，导致 manifest 哈希/条目失配，尾部 4 个依赖该一致性的用例假红。次要假设是写入非原子、调度与测试共享同一工作区，放大了竞态窗口。\n\n**最早可拦截检查（shift-left）**：在 `build_readme_stats --write` 的契约/集成测试里增加“写后一致性不变量”断言：立即校验 `RELEASE_MANIFEST` 与 4 个派生文档 + `LIVE_STATE_SNAPSHOT` 的哈希/条目完全一致；并把它放到 CI 单测/预提交阶段，而不是等全量 `pytest`。同时枚举所有会写这些文件的路径，检查是否都同步更新 manifest（避免只防一个机制）。\n\n**红→绿验证大纲**：\n1. **红**：在临时工作区注入调度写入延迟/中断，或固定并发时序，运行 `build_readme_stats --write` 后立即断言 manifest 一致；复现尾部 4 用例在 manifest 中途失配时变红。\n2. **修**：让写路径原子地重建/替换 `RELEASE_MANIFEST`（或明确调度写入不触碰测试依赖的只读快照），并对调度写入与测试读取加锁/版本快照/临时目录隔离；不要只加重试掩盖竞态。\n3. **绿**：同失败测试通过；重复并发跑“整点调度 + 全量 pytest”，确认 manifest 校验始终一致、尾部 4 用例不再假红；并保留写后一致性检查作为回归门禁。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

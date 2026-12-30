@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:39Z",
+ "item_id": "KB-AUDIT191",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "cd2628f2d5792092f8f63d4ae4a1ada4ca6f2b800bac5d6cd03ca14f2288eec1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.674,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 722,
+   "completion_tokens": 2306,
+   "total_tokens": 3028
+  },
+  "text_source": "content",
+  "prompt_sha256": "54c8febe4666643f8ee1a35f86a306251bb3c68178c37b732d479e26df8c23dc",
+  "prompt_chars": 2238,
+  "response_sha256": "6dbeaa2e9cd8fc123c9eb8804b3229f08324ff78c8d8c7a0d2be328d36cb60bc",
+  "response_chars": 1312,
+  "text": "## 根因假设\n\n`test_11_push_due_live_arrears_and_pushed_closure` 把 B62 推送前的现场快照写死为“欠账 23 批、`last_section_pushed=826`”，但测试 setup 未构造或校验该前置状态，直接依赖共享/历史 live 数据。B62 已被上一轮推送后，现场 `pending_batch_count=0`、`last_section_pushed` 已推进，测试仍按旧快照断言，因此出现全量 pytest 假红。\n\n本质不是推送逻辑回归，而是与 PCC 同族的“快照式期望 + live 状态耦合 + 测试顺序/批次依赖”结构债：共享可变状态同时充当夹具输入和期望来源，等同于验证数据未按独立执行单元隔离。\n\n## 最早可拦截点（shift-left）\n\n1. **测试设计/评审阶段（最早）**：禁止测试硬编码 live 计数器/批次号快照；要求期望值来自测试自建 fixture 或由前置状态计算。\n2. **测试夹具入口**：在 push 前增加前置断言：`pending_batch_count == 23` 且 `last_section_pushed == 826`；不满足时以明确的“前置快照失效”setup error 失败，而不是进入业务断言产生误导性红。\n3. **CI 门禁**：在 clean DB/隔离租户上跑该测试，并做重复运行/乱序运行；静态检查 `pending_batch_count`、`last_section_pushed` 等 live 字段附近的可疑硬编码常量。\n\n## 修复方案\n\n- 将该测试改为 **自建隔离夹具**：显式 seed B62 推送前 23 批欠账与 `last_section_pushed=826`，再执行推送，断言 `pending_batch_count=0` 及 `last_section_pushed` 推进到由夹具计算出的期望值。\n- 对必须验证 live 欠账的场景，不写死绝对值：推送前读取 `pre_pending`/`pre_last`，断言前置条件成立；推送后断言 `pending_batch_count=0` 且 `last_section_pushed` 按规则推进。若现场已无欠账，应 skip 或转为独立 smoke，不进入全量 pytest 门禁。\n- 将“真实 B62 现场快照”测试与确定性回归测试拆分，避免上一批推送漏更新快照再次污染全量测试。\n\n## 红→绿验证\n\n- **红**：在当前 B62 已推送现场运行原测试，确认失败原因是 `pending_batch_count=0` 与硬编码 23 不符，而非推送逻辑异常。\n- **绿**：使用隔离 fixture 后，在 clean 环境和 B62 已推送环境下均通过；重复运行、乱序运行及全量 pytest 均无假红。\n- **防回归**：故意将 fixture 欠账改为 0 或删 1 批，测试应在 setup/前置断言处明确失败；静态门禁应能拦截新增 live 快照硬编码。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

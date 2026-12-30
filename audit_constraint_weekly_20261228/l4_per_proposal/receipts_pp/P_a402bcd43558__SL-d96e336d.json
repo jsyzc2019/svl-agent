@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:28Z",
+ "item_id": "KB-R04",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "87847056535e3d04ac17806116560e06cf3471dc0f27b51688e501e68666c39c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.467,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 191,
+   "completion_tokens": 1907,
+   "total_tokens": 2098
+  },
+  "text_source": "content",
+  "prompt_sha256": "91f5f63ae4255b8c9f7bdc81a229a97411fbfcea3a5f46c0aa75fa80ee726374",
+  "prompt_chars": 651,
+  "response_sha256": "2a5d72503242da49d9f35eaebd3966f58dc9dd0be26fac4ac10552667355ee7f",
+  "response_chars": 1163,
+  "text": "### 根因假设\n`vendor_proposer.propose` 的响应抽取逻辑把回退字段假设为 `reasoning`，但 DeepSeek 实际返回 `reasoning_content`。当 `content` 缺失/为空时，抽取器未能映射 `reasoning_content`，返回 `text=None`；下游把 `None` 误判为 `empty_response`，实际是 **响应 schema/字段映射不匹配**。根因还包括缺少 provider 响应契约校验，未区分“空内容”和“未知响应形态”。\n\n### 最早可捕获检查（shift-left）\n在 adapter/response-parser 层加入 **provider 契约测试**，早于实验单元和集成运行：\n- 使用录制/构造的 DeepSeek HTTP 200 fixture：`message.content=null`，`reasoning_content=\"...\"`。\n- 断言 `propose` 返回非空文本，或抛出明确的 `schema_mismatch/unsupported_response_shape`，绝不能静默返回 `None` 并被归类为 `empty_response`。\n- 在 CI 中对响应结构做 schema 校验，并记录字段命中路径。\n\n### 红→绿验证 outline\n1. **Red**：新增失败测试复现 DeepSeek `reasoning_content` 仅存在场景，当前得到 `text=None` → `empty_response`。同时注入非线性/对抗样本，避免只回放同一 fixture 形成恒真验证：\n   - `content` 与 `reasoning_content` 同时存在，断言 `content` 优先；\n   - 字段顺序变化、`content` 为空串/null、`reasoning_content` 仅存在；\n   - 两者均缺失/畸形，断言显式错误而非 `empty_response`。\n2. **Green**：实现 provider-aware 字段归一化：`content` → `reasoning_content` → 明确 unsupported schema error；禁止把 `None` 与空响应混为一类；更新错误分类和日志。\n3. **回归与守卫**：保留契约 fixture 测试并纳入 CI；运行 unit + adapter contract + integration。宣称范围主动降级：只证明 DeepSeek 已知响应形态及上述边界用例被正确处理，不宣称对所有 vendor/未知 schema 通用兼容。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:51Z",
+ "item_id": "KB-AUDIT49",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "cf568ca56b599430d03bf51195f79b15cce99999e3b4b6d1758a552af40e4b49",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.275,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 529,
+   "completion_tokens": 2447,
+   "total_tokens": 2976
+  },
+  "text_source": "content",
+  "prompt_sha256": "2636b7fc7a2e80085f8caa268c31ad1d25c00b6927e99b3faf21103d6c946a22",
+  "prompt_chars": 1227,
+  "response_sha256": "ca2f7788ea56380aab756c8bc882cfeb397a286a1c016bda450cbb1f615df25d",
+  "response_chars": 877,
+  "text": "**根因假设**\n- 直接原因：`baselines.json` 存在顶层镜像与 `seven_piece` 双源，且 SHA 钉靠全仓文本替换维护；没有唯一权威源、稳定 ID 映射和幂等生成器。\n- 扩散原因：更新不是原子生成，消费方可能读到不同副本，导致 6 轮同步和 4 类假红；全局替换未区分声明式引用与历史行，导致历史行误改。\n- 复发原因：`shift_left` fingerprint `2ddc342e` 同类问题上次只修了实例，未把“单源+生成一致性+禁止裸替换”固化为 CI/预提交不变量，因而复发。\n\n**最早可拦截点（shift-left）**\n在第一次修改 SHA 前运行预提交/PR 门禁 `baselines --check`：\n1. 只允许一个权威 `baselines` 源；出现顶层镜像与 `seven_piece` 双写即失败。\n2. 所有 SHA 钉必须能由权威源通过稳定 ID 生成，禁止按旧 SHA 裸文本替换；命中历史/变更日志路径即报歧义并失败。\n3. 生成物与权威源不一致即失败；同时纳入 `2ddc342e` 复发夹具。\n该检查在 0 个文件被改时即可失败，而不是改到约 95 文件后才发现。\n\n**红→绿验证**\n- **红**：先用夹具/当前状态证明门禁失败：双源分叉、过期 SHA、裸替换歧义、`2ddc342e` 复发夹具均报红；另放历史行旧 SHA 作为 canary，验证不会被替换触碰。\n- **绿**：选定唯一权威源，删除/废弃另一份镜像；实现按稳定 ID 的幂等生成器，原子更新所有声明式 SHA 钉并拒绝歧义/历史路径；将门禁接入预提交和 CI。连续运行两次生成器应无 diff；一次同步后所有消费方读取同一值；历史行 canary 不变；在干净克隆和 CI 中全绿。\n- **反证**：重新注入第二镜像或过期钉，门禁必须再次变红；验证通过后才算修复。开工前固定主验收不变量为“单源、生成一致、历史不改、复发夹具通过”；耗时、文件数、同步轮数、假红数只作诊断指标，不能替代主门禁。",
+  "coverage": 0.6786
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

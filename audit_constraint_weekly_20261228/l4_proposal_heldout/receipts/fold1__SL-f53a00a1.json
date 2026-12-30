@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:04Z",
+ "fold": "fold1",
+ "task_id": "SL-f53a00a1",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 11.788,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 277,
+    "completion_tokens": 2262,
+    "total_tokens": 2539
+   },
+   "text_source": "content",
+   "prompt_sha256": "6b09610946029ad527e351a791cb6acfa737e6f101e51dca970af6518541555f",
+   "prompt_chars": 761,
+   "response_sha256": "9a93a898f02fdd810c1ed6924206c55cd232ce1bf21b0abd5baebc6a5d7f656c",
+   "response_chars": 1118,
+   "text": "**根因假设**  \n`frozen` 只是 `cls.prereg` 的引用别名，`frozen[_k]=…` 原地改写了 `setUpClass` 共享 dict。`test_01_prereg_pre_lock` 先执行后污染共享 fixture，`test_02_prereg_digest_intact_after_backfill` 再基于污染后的 dict 重算 digest，与 prereg 锁定值不一致，形成执行顺序耦合假红（`9bd919d2 ≠ 6158d095`）。若 `cls.prereg` 含嵌套可变结构，`dict()` 浅拷贝仍可能污染，需 `copy.deepcopy()` 或不可变映射。\n\n**最早可捕获检查（Shift-Left）**  \n在 `setUpClass` 加载 `cls.prereg` 后记录其规范化 JSON digest/snapshot；在 `test_01` 的覆盖动作后立即断言 `digest(cls.prereg) == baseline`，或用 autouse fixture 在每个测试后校验共享 fixture 未被修改。这样会在 `test_01` 污染发生的当下失败，而不是等到 `test_02`。代码评审/静态检查应关注 `frozen = cls.prereg` 后紧跟 item assignment 的模式；CI 随机/反序执行只能作为补充，不能替代即时 guard。\n\n**Red → Green 验证提纲**\n1. **Red**：添加共享 fixture 不可变 guard，并固定顺序执行 `test_01_prereg_pre_lock` → `test_02_prereg_digest_intact_after_backfill`。修复前应复现 guard 失败，或复现 `test_02` 的 digest 不一致 `9bd919d2 ≠ 6158d095`。\n2. **Fix**：将 `test_01` 中的 `frozen = cls.prereg` 改为局部副本，如 `frozen = dict(cls.prereg)`；若存在嵌套可变对象则用 `copy.deepcopy(cls.prereg)`。确保所有 `frozen[_k]=…` 只写局部副本，不修改 `cls.prereg` 及其嵌套对象。\n3. **Green**：同顺序重跑通过；`test_02` 重算 digest 与锁定值 `6158d095` 一致；运行完整模块、反序/随机顺序及同进程重复执行，guard 均通过，确认无跨测试共享态污染。",
+   "coverage": 0.5294
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 13.366,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16714,
+    "completion_tokens": 2220,
+    "total_tokens": 18934
+   },
+   "text_source": "content",
+   "prompt_sha256": "88f5d5b6bda76b6f207607d7766a731e489d5c7dab142f605f09ba6f9a613a47",
+   "prompt_chars": 45934,
+   "response_sha256": "7c710033c3bdfd958523b07e34f1ad0e4af96cb8dc1b04dab2fcd3ede8ae593f",
+   "response_chars": 1272,
+   "text": "### 根因假设\n- 失败点在**测试隔离**，不在 digest 算法：`setUpClass` 只加载一次 `cls.prereg`，`test_01_prereg_pre_lock` 为“判据同步覆盖”直接原地写 `frozen[_k]=…`，污染了类级共享 JSON。\n- `test_02` 随后从同一被污染的 `cls.prereg` 重算 digest，得到 `9bd919d2`，再与预注册锁定值 `6158d095` 对拍，形成**顺序耦合假红**。\n- 预期语义应是：锁定值是规范快照；测试里的覆盖只作用于本次用例的局部工作副本，不得回写共享 fixture。\n\n### 最早可拦截点（Shift-left）\n1. **编码/预提交阶段最早**：对共享 fixture 禁止原地赋值，增加静态检查/AST 规则，拦截 `cls.prereg[...] = ...`、`frozen[...] = ...` 这类对类级共享结构的写入；要求通过 `deepcopy` 或纯函数返回新 dict。\n2. **运行时最早定位污染者**：在 `setUpClass` 保存规范快照的 digest，并用 autouse fixture 在每个测试 teardown 校验 digest 未变。这样 `test_01` 一改写就立即失败，而不是等到 `test_02` 才报“digest 不一致”。\n3. **CI 顺序独立性门禁**：单测单独运行、反序运行、随机顺序运行；该检查可防回归，但晚于上述静态与 teardown 检查。\n\n### Red → Green 验证提纲\n**Red（先复现）**\n1. 固定顺序执行 `test_01 → test_02`，复现 `9bd919d2 ≠ 6158d095`。\n2. 单独运行 `test_02` 或反序执行应通过，证明是共享态污染而非 digest 逻辑错误。\n3. 加入共享 fixture digest 守卫后，应先在 `test_01` teardown 变红，准确指向污染源。\n\n**Green（修复后）**\n1. `setUpClass` 只保存不可变/私有的 canonical `prereg` 快照；测试通过 function-scoped fixture 获取局部副本（JSON 嵌套用 `copy.deepcopy`，至少不能共享可变引用）。\n2. `test_01` 的覆盖写入只改局部副本；如需“判据同步覆盖”，实现为返回新 dict 的纯函数，不修改 `cls.prereg`。\n3. 验证矩阵全部通过：`test_01→test_02`、`test_02→test_01`、各自单跑、随机顺序、整文件/全套；digest 始终为锁定值 `6158d095`。\n4. 做一次故障注入（临时恢复原地写），确认守卫与静态检查能变红，证明门禁不是死代码。\n\n核心修复原则：**预注册锁定快照与测试工作副本分离；共享 fixture 只读，覆盖必须副本化。**",
+   "coverage": 0.5294
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

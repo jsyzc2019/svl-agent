@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:16Z",
+ "item_id": "KB-AUDIT100",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "201e8f79f64860beda7a228ecfcc118af71e9caa1d67e985cb300a2925438d57",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.601,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 416,
+   "completion_tokens": 3126,
+   "total_tokens": 3542
+  },
+  "text_source": "content",
+  "prompt_sha256": "709155cafe996e8363521b57decc34bc8befc3d33fa8853a6e7066d8b663e50c",
+  "prompt_chars": 1279,
+  "response_sha256": "632c9704f86fc6b6a6b7e29a261c5638cc110782c841360b95f548c9df56f528",
+  "response_chars": 1490,
+  "text": "**根因假设**\n\n1. `vendor_proposer.propose` 的响应归一化/回退链只检查了 `reasoning`，未覆盖 DeepSeek 实际返回的 `reasoning_content`；原始 HTTP 200 响应中该字段存在，但归一化后 `text=None`。\n2. 实验单元把所有 `text=None` 一律归类为 `empty_response`，未区分“厂商真实空响应”和“字段解析/契约不匹配”。\n3. 评估存在自组装样本池陷阱：冻结样本未包含 `reasoning_content` 形态，且只盯通过率/成功样本，导致“误判为空”的样本被排除在成功池外，掩盖了解析器召回/拒真能力下降。需用 canary/新样本做 controlled exploration，而不是只优化冻结 6 样本上的指标。\n\n**最早可拦截点（shift-left）**\n\n- 最早应在 PR/CI 的 vendor adapter 契约测试中拦截：用录制的 DeepSeek 原始 HTTP 200 body（`content` 为空、`reasoning_content` 非空）直接测 `propose` 归一化输出，断言 `text` 非空且不产生 `empty_response`。\n- 运行时第二道闸：HTTP 解码后立即校验“200 且存在 `reasoning_content` 但 `text=None`”为解析契约失败，fail fast，禁止进入实验单元分类。\n- 批次前再跑一次 provider 版本 canary（合成或真实），作为打破自我验证回路的 controlled exploration。\n\n**红→绿验证 outline**\n\n- **Red**：新增失败测试/fixture：\n  - DeepSeek 200：`content` 空、`reasoning_content=\"...\"` → 当前返回 `text=None`/`empty_response`，测试失败。\n  - 旧字段 `reasoning` 仍可回退；真正无 `content` 且无 `reasoning_content` 仍判 `empty_response`。\n  - 分类测试：200 + `reasoning_content` 有值不得判 `empty_response`；字段缺失应归 `contract_parse_error` 或显式错误。\n  - 评估测试：canary fixture 必须进入评测集，统计 `false_empty_response_rate` 与字段覆盖率，而非仅看通过率。\n- **Green**：实现 provider-specific 归一化：提取顺序 `content` → `reasoning_content` → `reasoning`，保留 `text_source=reasoning_content` 等只读元数据；将 `empty_response` 仅用于结构上确无内容且无解析错误的响应；增加 CI 契约 fixture 矩阵与批次前 canary。\n- **验收**：Red 测试转绿；旧 `reasoning` 与真实空响应回归通过；新 DeepSeek fixture/canary 的 `text` 非空、`empty_response` 为 0；监控中 `false_empty_response`/fallback 使用率不异常，且不以冻结样本通过率替代解析召回与拒真质量。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

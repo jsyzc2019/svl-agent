@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:06Z",
+ "item_id": "KB-R-AIDET03",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "50e2074cf33678373c827df9139d672bf4d974527125ffaf91ee9f59e16c6ddb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.34,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 294,
+   "completion_tokens": 2936,
+   "total_tokens": 3230
+  },
+  "text_source": "content",
+  "prompt_sha256": "b725f3cf00f404c51ff35f4577bfee5b1ca32dcec623e008f45a2fcbec65ee41",
+  "prompt_chars": 813,
+  "response_sha256": "177d31d422bcf733d17224f3ba6bdae3ae36a8a2f92dc3e8443055bee61ace01",
+  "response_chars": 1221,
+  "text": "## 根因假设\n\n不是账本/测试/审计目录增长本身有错，而是测试与 `live_regression` 把“仓库当前快照”误当成稳定契约：\n\n1. `live_regression` 硬编码 drift / equivalence 字段集合；\n2. `test_11/12/20` 再次硬编码同一组集合及剩余 drift 数量；\n3. 这些值本应由 WORK_ITEMS、测试、audit 目录或策略清单动态派生，却被复制成多个字面量；\n4. 缺少“合法增长不应要求改期望”的契约测试，导致每次合法增长都引发级联假红和重复同步。\n\n## 最早可拦截的 Shift-Left 检查\n\n在 PR 阶段增加一个**纯单元级增长契约测试**：用 `tmp_path` 构造最小仓库，先运行 `live_regression` 获取基线，再插入一条合法 WORK_ITEMS 记录、一个测试文件和一个 audit 文件，调用 `live_regression`，断言：\n\n- drift / equivalence 字段集合按规则重新计算；\n- 剩余 drift 数量等于实际未解决项数量；\n- 无需修改测试或比较器源码；\n- 新增长只产生预期状态，不产生无关漂移。\n\n当前实现会在第二步直接失败。该检查比集成回归更早、更便宜；预提交 grep 只能作辅助，不能替代契约测试。\n\n## 红→绿验证提纲\n\n**Red**\n\n1. 新增 `test_proof_claim_comparator_growth.py`，覆盖上述“基线→合法增长→重新计算”场景。\n2. 将 `test_11/12/20` 中的仓库级硬编码集合和剩余数量改为临时 fixture 的显式期望，或改为结构不变量断言。\n3. 在旧实现上运行：增长契约测试应红；硬编码全局数量的测试在新增 fixture 后应暴露无法同步的问题。\n\n**Green**\n\n1. 抽出单一期望构建器，例如 `build_expectations(repo_root)`：drift / equivalence 字段集合来自规范 schema 或受控策略清单；剩余数量由 `len(unresolved_items)` 计算，不写死。\n2. `live_regression` 只消费该构建器；若必须 allowlist，使用带 owner/expiry 的数据文件，而不是内联常量。\n3. `test_11/12/20` 对合成 fixture 断言精确结果；对真实仓库只断言结构不变量（集合为发现项子集、计数非负、无重复、剩余数等于未解决数）。\n4. 验证顺序：目标测试 → 增长契约测试 → 全量测试；CI 保留增长模拟作为防止回退的守卫。\n\n**验收标准**：新增合法账本/测试/audit 条目后，无需手工修改比较器或测试期望；不再出现级联假红；剩余 drift 数量始终由实际未解决项计算。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

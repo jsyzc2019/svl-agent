@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:54Z",
+ "item_id": "KB-E02",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "e5cc73490ee8a7f2220683c0b5948690570ab2c884b76e0f580a0e9ce4df19fb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.016,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 191,
+   "completion_tokens": 1077,
+   "total_tokens": 1268
+  },
+  "text_source": "content",
+  "prompt_sha256": "74fbcecc2709b7086de7fadaf4092c86104616e6f701d34c3aa61b33476278cd",
+  "prompt_chars": 649,
+  "response_sha256": "484a2b78a8f6a660ae512517f5b5e6e2f448e6da08afb350ff5226ace4e5fdf2",
+  "response_chars": 1081,
+  "text": "### 根因假设\n`vendor_proposer.propose` 的响应归一化层字段别名不完整：DeepSeek 实际返回 `message.reasoning_content`，但回退提取逻辑只读取 `reasoning`，导致 `content=None` 且 `reasoning_content` 非空时仍归一化为 `text=None`。同时，HTTP 200 被当作成功，且未区分“模型返回空内容”与“适配器解析/字段缺失”，实验单元因此误判为 `empty_response`。\n\n### 最早可拦截检查（Shift-Left）\n在 PR/CI 阶段增加 **DeepSeek 适配器契约测试**，使用脱敏的真实响应 fixture：\n- `choices[0].message.content = null`\n- `choices[0].message.reasoning_content = \"...\"`\n断言 `propose()` 返回非空 `text`，且不得归类为 `empty_response`。  \n更早一层是在 `vendor_proposer` 响应模型中加入 schema/别名校验，缺失可提取文本时返回明确的 `provider_parse_error`，而不是静默 `text=None`。\n\n### 红→绿验证大纲\n1. **红队构造输入**：让测试生成器覆盖 `content/reasoning/reasoning_content` 的存在性、null、空串、仅 `reasoning_content`、两者并存、HTTP 200 错误体、畸形 JSON 等组合。\n2. **红**：加入仅含 `reasoning_content` 的 DeepSeek fixture，复现 `text=None` 且实验单元报 `empty_response`，确认失败。\n3. **修复**：在适配器归一化中按优先级读取 `content` → `reasoning_content` → `reasoning`（或按厂商配置映射），并保留字段来源；对 HTTP 200 但无可提取文本返回 `provider_parse_error`/`missing_text_field`，不冒充 `empty_response`。\n4. **绿**：上述矩阵全部通过；仅 `reasoning_content` 场景返回非空文本；真正空响应仍正确标记 `empty_response`；回归测试确保其他 vendor 不受影响。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

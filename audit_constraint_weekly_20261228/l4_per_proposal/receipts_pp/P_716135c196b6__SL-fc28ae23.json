@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:04Z",
+ "item_id": "KB-AUDIT45",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "a6dd68f26fcd3bc8196b1bb21394335294a431a74cd8480a7c6020c713deae62",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.714,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 524,
+   "completion_tokens": 2194,
+   "total_tokens": 2718
+  },
+  "text_source": "content",
+  "prompt_sha256": "b003ca4aeba499673d845914455f37b1bb6cf93c7d40c733b4553de4c76cb28e",
+  "prompt_chars": 1139,
+  "response_sha256": "7756e6dad82671903d25b4d7223f461c75223b569fd4456445b19de9c74e368a",
+  "response_chars": 814,
+  "text": "**根因假设（待验证）**\n- `memory_distiller.ingest` 的 KB 写回路径缺少“写前信任根/就绪门禁”：授权解析只停在“原则授权（十天闭环）”层，未落实“更具体裁定优先”，因此没有让 R2 用户裁定（七件套 KB 信任根改字节不可逆）覆盖通用原则授权。\n- 同时未在首次 mutation 前扫描/注册既有 `readiness/trust-root` 探针，写路径也没有 fail-closed、探针调用证据或写前哈希快照/比对，导致不可逆写入发生。\n\n**最早可拦截检查（shift-left）**\n- 最早在 PR/CI 做架构守卫或契约测试：凡进入 KB/判定态写路径，必须调用 trust-root resolver / `assert_writeback_ready`；缺失即失败；并验证“原则授权不得覆盖更具体 R2/信任根裁定”。\n- 运行时兜底为 `ingest` 写前 preflight：查探针与裁定、按 specificity 合并授权、无明确信任根许可则拒绝/no-op，并记录探针 ID 与目标哈希。不要把临时 `grep` 当唯一安全控制，应落为注册表/守卫。\n\n**红→绿验证大纲**\n- 红：构造“通用原则授权 + 既有 R2/trust-root 探针”，调用 `ingest` 写回；断言在首次 mutation 前拒绝、KB/信任根字节哈希不变、日志含探针 ID（当前会红）。\n- 红：mock 探针扫描器，断言 scan/guard 必须先于 write；缺失时 fail-closed。\n- 红：更具体裁定与原则授权冲突时，具体裁定优先；状态未知时拒绝。\n- 绿：实现 preflight gate 后上述全过；补正例：显式信任根批准且 readiness 通过才允许写，哈希按预期变化；用固定 `0938b3df` 还原基线做回归，确保拒绝路径零字节差。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

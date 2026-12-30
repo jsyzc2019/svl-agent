@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:22Z",
+ "item_id": "KB-AUDIT19",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "344fd6c28711b5cc36ab38f0461e273583941c7cf80e28e6b00920420ceb7e09",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.774,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 564,
+   "completion_tokens": 2082,
+   "total_tokens": 2646
+  },
+  "text_source": "content",
+  "prompt_sha256": "0243a17546634e3df196b2317684aa1ca81f3152ae89bb790a239c75ab631afb",
+  "prompt_chars": 1326,
+  "response_sha256": "e2b346e46b6aab0783e363cd110a6d017c6a4d097bc0b6c39878395b731737a2",
+  "response_chars": 1271,
+  "text": "## 根因假设\n1. **授权优先级缺失**：`memory_distiller.ingest` 只检查“原则授权/十天闭环”，未把更具体的 R2 用户裁定与 KB 信任根约束作为更高优先级门禁。\n2. **写入前 preflight 缺失**：写回路径未先 grep/解析既有 `readiness`、`trust-root` 探针，也未识别目标是否属于“KB/判定态”信任面；对不可逆字节变更缺少默认拒绝与二次确认。\n3. **测试与门禁覆盖缺口**：现有绿灯很可能只验证“有原则授权时可写回”，未验证“原则授权存在但信任根裁定/探针缺失时必须拒绝”，导致绿灯被误当全覆盖。\n\n## 最早可拦截的 shift-left 检查\n在 `ingest` **进入任何 KB/判定态写入之前**加入强制 preflight gate，并让 PR/CI 静态检查确认该 gate 不可绕过：\n- 分类目标写入面：是否 KB、判定态或信任根相关字节面；\n- 发现并解析既有 `readiness/trust-root` 探针与 R2 裁定；\n- 执行优先级：**具体信任根裁定 > 原则授权**，原则授权不得自动覆盖；\n- 探针缺失、解析歧义、目标不可逆或 R2 冲突时默认 block；\n- 输出可审计决策轨迹：命中的探针、R2 状态、拒绝原因、目标摘要。\n\n最早捕获点应是**写入调用前的 preflight**，而非事后字节比对；CI 可在 PR 阶段用静态断言防回退。\n\n## 红→绿验证大纲\n**事前定义完成标准**：红灯场景必须证明“未发生写入且字节未变”；绿灯必须证明“门禁在写入前拒绝/放行并留下证据”；不把测试绿灯表述为全路径覆盖。\n\n1. **Red**\n   - 构造 fixture：存在原则授权，同时存在 R2/信任根裁定或缺少 readiness 探针；\n   - 调用 `ingest` 写回；\n   - 断言：必须 block，且目标字节保持基线 `0938b3df` 不变。\n   - 当前实现若发生写入或字节变化，即红灯复现。\n\n2. **Green**\n   - 加入 preflight 后重跑同一场景：写入前 block，日志明确“R2/信任根优先于原则授权”，字节仍为 `0938b3df`；\n   - 正控制：无 R2 冲突、探针满足且具备明确信任根授权时，仅在预期路径放行；\n   - 负控制：探针缺失/歧义、grep 失败、目标判定为信任面时均 block；\n   - 回归：移除 preflight 调用的 mutation test 必须失败。\n\n3. **证据与边界披露**\n   - 先看实际命令与返回，再看总结：保存测试命令、输出、写入前/后摘要、diff、门禁日志；\n   - 收尾自问：“是否遗漏其他 KB/判定态写入点、间接写回或探针路径？”\n   - 明确披露覆盖边界：这些测试只证明所构造 fixture 与已覆盖写入路径的门禁行为，不等于所有生产写入面或所有信任根裁定均已覆盖。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

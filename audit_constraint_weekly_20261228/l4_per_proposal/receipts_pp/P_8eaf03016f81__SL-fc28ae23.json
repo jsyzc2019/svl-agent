@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:01Z",
+ "item_id": "KB-AUDIT17",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "b96c5fe7551b86a4cb575415c7e8ab71634a4cd756cf95dc25e0208a73941c37",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.663,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 599,
+   "completion_tokens": 2161,
+   "total_tokens": 2760
+  },
+  "text_source": "content",
+  "prompt_sha256": "4fbaccfc1be3ebb7c38a7822cc9a2d270c532da54a2afff82ea20a9c8259cec0",
+  "prompt_chars": 1552,
+  "response_sha256": "b6f894797471b410828eacde5e54f4302f84d654fc7ba2299fe9c03181d48745",
+  "response_chars": 856,
+  "text": "**根因假设**\n1. 授权优先级未编码：把“十日闭环”原则授权误当成 KB 写回的充分条件，未将更具体的 R2 七件套 KB 信任根裁定作为更高优先级硬约束。\n2. `memory_distiller.ingest` 写回前缺少强制 preflight：未 grep/加载既有“写回就绪/信任根”探针与保护清单，未做目标路径判定、字节快照/dry-run diff，写操作不是 fail-closed。\n3. 把人工授权/评审当兜底。若仍以人工评审作为控制，需单独验证监督可行性（独立判断、能力未侵蚀、监督不自我消解）；“有人看过/授权过”不能替代系统级门禁。\n\n**最早可拦截点（shift-left）**\n- CI/PR 静态策略：检查 ingest 写回路径必须调用受保护面 preflight；未调用则拒绝合并。\n- 最早运行时检查：`memory_distiller.ingest` 入口、任何 KB/判定态写入前，加载 readiness/trust-root 探针与 R2 裁定，判定目标是否信任根/不可逆字节面，生成 dry-run 与前后 hash；命中保护面或无 scoped allowlist 立即 abort。原则授权不得覆盖具体信任根裁定。\n\n**红→绿验证**\n- **Red**：构造“受 R2 保护的 KB 信任根 + 仅十日闭环原则授权”用例，运行 ingest，断言必须 0 写入、字节/hash 不变、返回 blocked 且日志含探针名/裁定 id；当前代码应失败。另加“原则授权 + 更具体拒绝”冲突用例，必须拒绝。\n- **Green**：加入 preflight gate、探针注册、保护清单、dry-run+hash 校验后重跑 Red 通过；确认目标字节/校验和保持 `0938b3df` 基线不变；负向覆盖未扫描探针、未授权、保护路径、hash 漂移均 fail closed；正向覆盖非信任根且明确授权写回成功。CI 保留 grep/策略回归与审计日志。",
+  "coverage": 0.5455
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

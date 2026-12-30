@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:40Z",
+ "item_id": "KB-R-SSQ02",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "6e702073d3c2ce0e7e0981c6f5a10aa071920c5091dfb2111f1329d42820eced",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.499,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 257,
+   "completion_tokens": 2067,
+   "total_tokens": 2324
+  },
+  "text_source": "content",
+  "prompt_sha256": "bfd256f12de4f0c4af15d4d131043f094bc4af8d7a5f7caf8a6f67ff099e2776",
+  "prompt_chars": 765,
+  "response_sha256": "fc94a180ac690a978dad13397260cd01cb4383d28b008a8db8711bbd9d25d386",
+  "response_chars": 718,
+  "text": "### 根因假设\n该测试把可变现场状态的“历史快照”写死为绝对期望值（B62 推送前 `23` 批欠账、`last_section_pushed=826`），但未隔离/重置共享状态。全量 pytest 中前置用例已执行过 B62 推送，现场 `pending_batch_count` 变为 `0`，测试仍按旧快照断言，因而假红。本质是测试对共享可变状态和绝对计数的耦合，与 PCC 快照式期望同族结构债，不是业务回归。\n\n### 最早可发现的检查（Shift-left）\n在测试编写/PR 评审阶段加约束：测试不得硬编码可变业务计数器，必须从动作前基线推导期望增量或校验不变量；同时增加快速隔离检查（单文件按全量顺序/随机顺序运行，或 fixture 入口校验状态已重置）。最早可在 pre-commit/PR 静态扫描中拦截 `23`、`826` 这类现场快照字面量。\n\n### 红→绿验证提纲\n1. **复现红**：按全量顺序先跑 B62 推送再跑目标用例，确认断言前 `pending_batch_count=0`，失败源于硬编码 `23/826` 过期，而非生产逻辑。\n2. **修正测试**：动作前读取 `pending_batch_count`、`last_section_pushed` 基线；断言 B62 推送后的差值/闭包关系（如欠账减少量、推送后是否归零、`last_section_pushed` 增量），或由 fixture 显式构造并重置 `23/826` 场景，禁止依赖前序用例残留。\n3. **验证绿**：目标用例单跑通过；全量 pytest 及随机顺序通过；做一次期望增量变异应能失败，证明断言仍有效。",
+  "coverage": 0.6333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

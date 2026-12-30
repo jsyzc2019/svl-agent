@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:47Z",
+ "item_id": "KB-AUDIT176",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "2462126fdfcde593f545aae449ddd25dd07e2acfc6817fbc1dc58f3b19860599",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.923,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 710,
+   "completion_tokens": 2032,
+   "total_tokens": 2742
+  },
+  "text_source": "content",
+  "prompt_sha256": "e867c2ff1ec7dfb992db6b9f4d07fe2c333cae8d7115e4d36c27f1b4e2f3ef53",
+  "prompt_chars": 1977,
+  "response_sha256": "11687d944fa0ffeb311492288a40b41b9c416b7ba64aff6fe45fee8973fcae2f",
+  "response_chars": 1109,
+  "text": "**根因假设（按优先级）**\n1. **测试非 hermetic/造数缺失（主因）**：`test_11...` 把 B62 推送前的动态现场（`23` 批欠账、`last_section_pushed=826`）当作固定快照断言，但未在 arrange 阶段自建并校验该前置状态；前一测试或上批推送已把 `pending_batch_count` 清到 `0`，导致前置条件不成立而假红。\n2. **上批推送越界清理（次因，需排除）**：若业务契约要求 B62 前仍应保留 23 批欠账，则上批推送提前清零是真实缺陷；测试只是“漏网钉”暴露点。\n3. **结构债**：快照式期望 + 共享可变现场，计数口径把“测试运行现场”误算进验证支持面；仅把 `23/826` 改成 `0` 会形成结论镜像，掩盖漏网钉，必须做口径敏感性判断。\n\n**最早检查（shift-left）**\n- **测试 arrange 后立即做前置不变量断言**：`pending_batch_count == 23` 且 `last_section_pushed == 826`；失败直接归类为 fixture 污染/造数缺失，而不是业务断言失败。\n- **更早的测试设计约束**：用独立 DB/事务回滚/快照工厂构造 B62 前置状态；评审或静态检查禁止在断言中硬编码动态现场计数。\n- **业务侧批次边界不变量**：每次推送提交后校验 `pending_batch_count` 与 `last_section_pushed` 的一致性，避免跨批提前清零到 B62 才暴露。\n- **CI 左移**：目标测试随机顺序/重复运行/状态指纹校验，尽早发现现场依赖。\n\n**红→绿验证大纲**\n1. **红**：隔离环境固定 seed，复现 `pending_batch_count=0`；确认失败发生在 B62 前置条件而非推送后闭环断言，记录状态指纹。\n2. **修**：测试显式构造 B62 推送前 23 批欠账与 `last_section_pushed=826`，并断言前置；期望由构造器/权威状态推导，不把期望改成 `0` 来变绿。若排除测试问题后仍提前清零，则修上批推送逻辑。\n3. **绿**：目标测试通过；增加参数化变体（不同初始欠账数/游标、重复执行、乱序、事务回滚）并通过；断言推送后 `pending_batch_count=0` 且 closure 成立、无残留。\n4. **敏感性/防镜像**：污染现场应红、干净构造应绿；全量 `pytest` 通过且未放宽业务断言，证明修复的是隔离与前置口径，不是把偏差纳入通过面。",
+  "coverage": 0.7333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

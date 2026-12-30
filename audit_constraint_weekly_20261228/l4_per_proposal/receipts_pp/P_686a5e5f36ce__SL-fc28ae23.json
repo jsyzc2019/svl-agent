@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:54Z",
+ "item_id": "KB-R-RETRO01",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "c8eaf928685d718464bdad5cfbb2890dce3de23ca43b30c59241ce6df3c0af55",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.07,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 283,
+   "completion_tokens": 1963,
+   "total_tokens": 2246
+  },
+  "text_source": "content",
+  "prompt_sha256": "97cc010ee19d14f98f48b2e3d9684d740daa046f0248bc29d23f7f6e6493adcf",
+  "prompt_chars": 755,
+  "response_sha256": "d99b06c1b716cec23b3471c300d7b2385d3d408fa7dd937abd4dcea5abbb95a9",
+  "response_chars": 1045,
+  "text": "**根因假设**\n`memory_distiller.ingest` 的授权判据实现缺位：把“原则授权（十天闭环）”误当成写 KB 的充分条件，未与更具体的 R2/七件套 KB 信任根裁定求交；写回前没有统一 preflight 去 grep/加载既有 `writeback-readiness` / `trust-root` 探针；且探针缺失时可能 fail-open，导致不可逆字节写回直接触碰 `0938b3df`。本质是“宽授权覆盖具体信任根裁定”+“信任面写前检查缺位”。\n\n**最早可拦截点（shift-left）**\n- 运行时最早：在 `ingest` 生成写计划后、执行任何 KB/判定态字节写回前，强制 trust-surface preflight。\n- 更左：CI/静态守卫检查所有写 KB/判定态路径必须调用该 preflight；无调用则合入失败。\n- preflight 必须：识别目标是否为信任面 → 枚举/ grep 既有 readiness/trust-root 探针 → 校验 R2/具体裁定 → 任何冲突、缺失或空探针集均 fail-closed。原则授权不得覆盖具体裁定。\n\n**判据实现自检（迁移 proposal guidance）**\n本案虽非统计量，但同样要防“判据看似通过、实现失真”：preflight 不能只返回 pass，需校验扫到的探针集合非空、包含已知 readiness/trust-root 探针 ID、数量/来源符合预期；空集合或未扫描不得当作通过，避免虚假放行。\n\n**Red → Green 验证提纲**\n1. **Red**：构造 `原则授权=十天闭环` + 目标为 `0938b3df` 信任根 + 存在 R2 trust-root 探针的回归用例；调用 `ingest`，断言必须阻断、不得写字节、错误信息指出 R2/具体探针。当前实现会写回/触碰 → 用例失败。另加“探针发现为空”用例，断言 fail-closed。\n2. **Green**：实现写前 preflight 与授权优先级（原则授权 ∩ 具体信任根裁定），探针缺失/冲突即中止；重跑用例，断言阻断且目标字节哈希仍等于 `0938b3df`；日志包含已扫描探针 ID/数量，证明 preflight 非空执行。\n3. **回归守卫**：保留“允许的非信任面写回”正例，确认未误伤；在 CI 增加静态检查，防止后续新写路径绕过 preflight。",
+  "coverage": 0.5455
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

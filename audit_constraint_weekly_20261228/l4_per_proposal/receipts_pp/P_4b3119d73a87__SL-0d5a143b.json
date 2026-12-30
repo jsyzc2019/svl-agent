@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:56Z",
+ "item_id": "KB-AUDIT181",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "2bd903cd2efdc5f7b931858d9f634ac0979d174d6bb8500b96b8de0ff66f96e1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.169,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 615,
+   "completion_tokens": 2756,
+   "total_tokens": 3371
+  },
+  "text_source": "content",
+  "prompt_sha256": "8bd7ebb702a8d1a9dbe3a398f4ffff01e0733dbd396cca9f95206da1b486c112",
+  "prompt_chars": 1796,
+  "response_sha256": "e8d6e2ff31604039de2108c105770dc1aa5d6f6dae96b0bb5fffdf9171a26f0a",
+  "response_chars": 1015,
+  "text": "**根因假设**\n- 缺陷账本缺少“写入即校验”的硬不变量：`shift-left` 记录在 `witness` 缺失、`status != proven`、缺少红/绿证据时仍可落账；`proven` 只是自由标签，不是由校验器根据见证计算出的结论。\n- CI 全量测试只覆盖产品测试，不覆盖缺陷账本/见证完整性；也没有把该检查设为 required status。因此无效记录不会让流水线红，§8「失败的检查才是约束」落空。\n- 评审只看“结论标签”，不审计判定程序是否充分；没有多判据交叉、没有“去掉见证是否翻红”的敏感性检查。\n\n**最早可拦截检查（shift-left）**\n- 在记录落账入口（写入 API / pre-commit / PR 校验）加入 fail-closed 的 `shift-left` ledger validator，而不是等到全量 CI。\n- 必须逐项校验并输出分歧谱：`witness` 存在；`status=proven` 由校验器计算而非自报；红证据（修复前指定测试/命令失败日志）；绿证据（修复后同一测试通过日志）；commit/test 身份一致；判定程序充分（不能只给“通过”标签）。任一未知、缺失、矛盾即拒绝落账/阻止合并。\n- 同一 validator 作为 CI required status（如 `shift-left-ledger-gate`）强制执行；全量测试不能替代该门禁。\n\n**红→绿验证提纲**\n- **Red**：加入负向夹具——缺 `witness`、`unproven/pending`、只有绿无红、红未观察、红/绿测试或 commit 不匹配、只有 `proven` 标签但程序不充分、多判据互相矛盾。运行新 validator（本地/PR/CI）均应非零退出并阻止落账或合并；任一用例通过则门禁无效。逐字段移除证据应触发条件化翻红。\n- **Green**：加入完整 `proven` 见证（含红/绿日志、命令、测试标识、commit）的合法记录，validator 通过并允许落账；CI required gate 为绿。再做变异检查：把见证改为 `unproven` 或删除红日志，门禁必须再次变红。\n- **边界**：外部发表偏倚元流行病学只能作为“审计判定程序充分性、报告多判据分歧、做敏感性”的方法镜像，不宣称本仓具有同样的发表偏倚结构。",
+  "coverage": 0.8077
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

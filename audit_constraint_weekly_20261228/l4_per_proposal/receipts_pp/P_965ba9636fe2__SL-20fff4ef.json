@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:48Z",
+ "item_id": "KB-AUDIT16",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "809f3dc62169527bd58bfafb9fdbb01b95a704d7f4876497fa68950b3b18306a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.396,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 566,
+   "completion_tokens": 1548,
+   "total_tokens": 2114
+  },
+  "text_source": "content",
+  "prompt_sha256": "1bf65e6febbbe2f337f36bd5f67fa2088130ef27acf71cbe54a6efe2914e2366",
+  "prompt_chars": 1385,
+  "response_sha256": "a579ba39bc5d1866d903ac836b233836ee3a104dcb4bc17057448ba1a0fe15df",
+  "response_chars": 855,
+  "text": "**根因假设**  \n该测试把“B62 推送前现场”硬编码为 `pending_batch_count=23`、`last_section_pushed=826`，但未在用例内构造/隔离该前置状态，依赖共享库或执行顺序。上一批推送后现场已变为 `pending_batch_count=0`，测试仍按历史快照断言，导致全量 pytest 假红。属于“快照式期望 + 共享现场未钉住”的结构债，而非产品逻辑必然回归。\n\n**最早可捕获检查（Shift-left）**  \n1. 在测试 fixture/arrange 后立即校验前置不变量：若断言需要 `pending=23`、`last=826`，必须由用例自行 seed/事务隔离；不满足即显式失败，禁止沿用共享现场。  \n2. CI 静态检查：禁止测试硬编码跨批欠账数与 `last_section_pushed` 快照，要求改为“构造状态 + 断言不变量”。  \n3. 契约层更早覆盖：对 `push_due_live_arrears` 增加“推送前欠账存在、推送后 `pending=0` 且 closure/last 推进”的幂等用例。\n\n**红→绿验证大纲**  \n- **红**：在 B62 已推送、`pending=0` 现场运行该测试，复现假红；同时确认产品路径下推送后 `pending=0` 正确。  \n- **修复**：用独立事务/临时库自建 B62 推送前状态；或拆成“推送前欠账=23/last=826”与“推送后 pending=0/closure 正确”两个用例，禁止跨用例共享现场。不要仅把期望 23 改成 0。  \n- **绿**：① seed 后推送前用例绿；② 已推送 `pending=0` 现场幂等用例绿；③ 连续两次全量 pytest 绿；④ 随机/并行顺序运行绿；⑤ 验证真实 B62 推送后 `pending_batch_count=0` 且 `last_section_pushed`/closure 一致。",
+  "coverage": 0.7333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:46Z",
+ "item_id": "KB-R06",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "1c1efecbd59f4e8510d6db1ef161c1d9f06cbabc3c20decc94fa062c5ff2189c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.102,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 216,
+   "completion_tokens": 1684,
+   "total_tokens": 1900
+  },
+  "text_source": "content",
+  "prompt_sha256": "1a0d503a4a165d1e26ef3c98c79019b359a63d3ff325ceeccd2811764f04a7b7",
+  "prompt_chars": 686,
+  "response_sha256": "ca8de8a1b3c3dde6f7a727cc001ac813769647a6caeb6e1798f8685221aa31f6",
+  "response_chars": 928,
+  "text": "**复盘口径**：归因到“生成/校验框架”的写集合完整性、原子发布与并发读协议，不归因到具体文档内容或尾部 4 个用例本身。\n\n**根因假设**\n- `build_readme_stats --write` 的写入契约不完整：只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未把 `RELEASE_MANIFEST` 纳入同一代生成/提交。\n- 多文件覆盖非原子，且读者（全量 pytest）无一致性快照/锁/代际校验；整点调度命中时，读者可能看到“新文档 + 旧 manifest”的中间态，导致 manifest 失配并表现为尾部 4 用例假红。\n- 本质是框架层缺少“写集合完整 + 原子发布 + 并发读一致性”约束，而非某个测试或文档缺陷。\n\n**最早可拦截检查（Shift-left）**\n1. 在 `build_readme_stats` 的 CI 契约测试中，用临时工作区执行 `--write`，断言输出集合完整且 `RELEASE_MANIFEST` 与派生文档/快照属于同一代；此检查应早于整点调度和全量 pytest。\n2. 在 pytest session 启动/收集阶段增加 manifest 一致性 fail-fast 校验；若发现混合代际，直接报“框架生成不一致”，避免跑出尾部假红。\n3. 调度器写前可加 `--check` 预检/单写者锁，但作为运行期防线，不替代单测契约。\n\n**红→绿验证**\n- **红**：构造“旧 manifest + 执行 `--write`”场景，当前实现下 manifest 未重建，契约测试失败；再注入写文件间延迟并并发运行 pytest，稳定复现 manifest 中途失配与尾部假红。\n- **绿**：将 `RELEASE_MANIFEST` 纳入同一写入事务；采用临时文件+原子 rename/发布标记，必要时单写者锁；读者按同一代快照读取或在失配时重试/快速失败。\n- **回归**：重复并发压力测试（writer 与 pytest 交错）无 manifest 失配、无假红；全量 pytest 在模拟整点调度命中时通过；保留 CI 契约测试作为永久门禁。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

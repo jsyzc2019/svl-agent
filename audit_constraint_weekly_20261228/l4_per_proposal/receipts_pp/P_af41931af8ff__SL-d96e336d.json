@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:38Z",
+ "item_id": "KB-SIM01",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "430f19d68b473d0fcfd2515fa85c5a90c0510039e6c46adeac3b7d80ab33cc04",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 8.923,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 215,
+   "completion_tokens": 903,
+   "total_tokens": 1118
+  },
+  "text_source": "content",
+  "prompt_sha256": "e49a30f7a49f3f0aebfe3f8a9f5ef2d089c8eecadc065572ee48617ab44a4dff",
+  "prompt_chars": 687,
+  "response_sha256": "9fce6c92a1e50236d596ce539b5996befb854b6e94b6711833959010a76aec37",
+  "response_chars": 861,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应回退逻辑只读取 `reasoning` 字段，而 DeepSeek 实际返回的是 `reasoning_content`。当 HTTP 200 响应中只有 `reasoning_content`、没有常规 `text/content` 时，适配层把 `text` 置为 `None`，实验单元随后将 `None` 误判为 `empty_response`。\n\n**最早可拦截检查（Shift-left）**  \n在 `vendor_proposer` 的响应解析单元测试/契约测试中，使用录制的 DeepSeek HTTP 200 响应夹具（含 `reasoning_content`、无 `text/content`），在进入实验单元前断言 `propose` 返回非空 `text`，且不得标记为 `empty_response`；更左移到 CI 中校验厂商响应字段契约与适配层字段映射一致。不要仅凭 HTTP 状态码判断成功或空响应。\n\n**红→绿验证大纲**  \n1. **红**：新增测试：mock DeepSeek 返回 `200` 且 `choices[0].message.reasoning_content=\"...\"`、无 `content/text`，断言 `propose` 返回该 reasoning 文本而非 `None`/`empty_response`；当前实现应失败。  \n2. **实现**：在适配层统一抽取字段，按 `content` → `reasoning_content` → `reasoning` 回退，并保留“确实无任何文本”才判 `empty_response` 的语义。  \n3. **绿**：上述回归测试通过；补充用例验证 HTTP 200 且仅有 `reasoning_content` 不触发 `empty_response`，而真正空响应仍触发 `empty_response`。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

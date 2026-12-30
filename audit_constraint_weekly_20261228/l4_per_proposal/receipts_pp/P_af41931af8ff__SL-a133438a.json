@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:56Z",
+ "item_id": "KB-SIM01",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "430f19d68b473d0fcfd2515fa85c5a90c0510039e6c46adeac3b7d80ab33cc04",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.408,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 384,
+   "completion_tokens": 1984,
+   "total_tokens": 2368
+  },
+  "text_source": "content",
+  "prompt_sha256": "f2220350708bfdf3adbd8d6bfd83bd4c5579d0835230b22bfabe21be2615f25f",
+  "prompt_chars": 966,
+  "response_sha256": "75d566cca5a4e6529bbf36b4b7f186e6a602d9433dac74a1ce8387c116e7cb7f",
+  "response_chars": 1356,
+  "text": "## 根因假设\n\n1. **boundary_attestation 超时**：冷扫描热路径把高成本 `re.split` + `fullmatch` 放在廉价必要条件之前，且缺少大仓性能预算；字面前缀本可先过滤，避免对绝大多数行做 77M 级 fullmatch。不是单纯超时阈值问题。\n2. **live_regression → NO_CONTRACT**：`live_regression` 新增流程与主/二级契约登记未强耦合，缺 `all_passed` 或缺契约时被降级为 `NO_CONTRACT`，未 fail-closed，导致盲区累积。\n3. **跨模块地基互钉陈旧**：再基线只做局部更新，未把“钉点网络”作为一次原子事务处理，导致依赖/互钉关系级联失效；本轮需全仓一次性扫钉（49 处）。\n4. **proof_claim_comparator 腐坏**：比较器采用快照式硬编码期望，仓库合法增长即失配，属于结构脆弱性；期望应从权威契约/清单或不变量推导，而非冻结快照。\n\n## 最早可左移的检查（shift-left）\n\n- **PR/提交阶段**：\n  - 扫描器增加大样本微基准或性能 smoke：断言先字面前缀过滤、再分词/fullmatch，并设置冷扫描预算；超过预算即红。\n  - `live_regression` 测试收集/静态校验器：强制每个用例含 `all_passed` 并绑定主/二级契约，缺失即失败，不允许落到 `NO_CONTRACT`。\n  - 全仓 pin graph 一致性检查：对全部互钉点（含本轮 49 处）做原子一致性校验，任何陈旧钉点阻断合并。\n  - comparator 契约校验：用仓库增长 fixture 验证期望可由契约/清单推导，检测硬编码快照漂移。\n- 总体最早闸门应放在 **pre-commit + PR CI 的 fail-fast 静态/收集校验**，而不是等到 nightly 或运行期 NO_CONTRACT/TIMEOUT。\n\n## 红→绿验证大纲\n\n1. **红**：为大仓冷扫描构造超时/预算失败样本；为 6 例 `live_regression` 缺失字段/契约构造 NO_CONTRACT 失败；对 3 处陈旧互钉构造全仓 pin 校验失败；用合法增长 fixture 复现 comparator 快照失配。\n2. **修**：\n   - 扫描器前置字面前缀/廉价过滤，仅在必要时 split/fullmatch，并保留语义等价；加性能预算。\n   - live_regression 强制 schema + 契约登记，缺项 fail-closed。\n   - 执行一次全仓 49 处扫钉/再基线，并以事务/批处理防级联。\n   - comparator 改为契约/清单驱动，补充增长场景的结构性断言。\n3. **绿**：冷扫描在预算内且输出与旧实现一致；6 例均具 `all_passed` 且契约可解析；全仓 49 处 pin 全部一致；comparator 在合法增长下通过、在真实漂移下仍能报错。\n4. **固化**：将上述四类检查加入 pre-commit/PR CI，确保同类问题在合并前复现为红。",
+  "coverage": 0.6104
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

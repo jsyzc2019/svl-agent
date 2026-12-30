@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:13Z",
+ "item_id": "KB-AUDIT129",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "0e1bd24d5910342f8f6e8835a265dc83836fcbefe4e6c79a02c946139d688d9e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 35.722,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 608,
+   "completion_tokens": 3392,
+   "total_tokens": 4000
+  },
+  "text_source": "content",
+  "prompt_sha256": "5b3cedea4eac403c7f9aedb2534af36dafcd5330a474a6a2475a2d27959004b8",
+  "prompt_chars": 1867,
+  "response_sha256": "ccf30100b53d08ab6c7f1eaf5aca7c1ae8fc4efee98387b92ed8d6bc0cdb591e",
+  "response_chars": 968,
+  "text": "## 根因假设\n优先判为**测试状态耦合/快照式期望结构债**，不是心跳推送业务缺陷：`test_11_...` 把 B62 推送前的全库现场硬编码为“23 批欠账、`last_section_pushed=826`”，但未在夹具中隔离并构造 B62 的前置状态；前序推送用例在共享测试库/会话中把 `pending_batch_count` 消耗到 0，导致全量执行顺序下 B62 现场不再满足该历史快照。测试把“当前库的偶然现场”误当作不变量，和 PCC 快照式期望同族。需先验证执行顺序、共享库污染和夹具 teardown 机制，再决定是否涉及产品代码。\n\n## 最早可拦截检查（Shift-left）\n1. **B62 夹具前置断言**：在 fixture 完成 B62 状态准备后、调用推送前立即断言 `pending_batch_count == 23`、`last_section_pushed == 826`；不满足时以 setup 错误快速失败，而不是等推送后断言产生误导性假红。\n2. **最小顺序回归**：CI/本地测试作者路径先跑“前序推送 + B62”的最小序列，再跑全量；这比全量 pytest 更早暴露顺序耦合。\n3. 次要：静态扫描测试中直接硬编码可变态库字段快照的模式，但不应替代夹具基线断言。\n\n## 红→绿验证\n- **红**：用全量 pytest 或最小序列复现；让前序推送先留下 `pending_batch_count=0`，运行 B62，确认失败发生在推送前基线（当前缺陷表现为推送后现场与硬编码快照不符）。\n- **绿**：用 fixture/factory 为 B62 独立 seed 23 批欠账和 `last_section_pushed=826`，立即断言基线；测试只断言推送动作的相对/闭包结果（如推送后欠账清零、`last_section_pushed` 按领域规则推进），并事务回滚或唯一租户/分区隔离，删除对全局现场的快照硬编码。\n- **回归**：分别跑 B62 单测、前序+B62 序列、全量 pytest、随机顺序；在干净库和“前序已消耗欠账”的污染库各跑一次，均应绿且无状态泄漏。另加一条顺序泄漏/夹具基线回归，防止上批推送再次漏钉；同类快照式期望按同一模式审计。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

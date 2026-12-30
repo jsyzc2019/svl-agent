@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:43Z",
+ "item_id": "KB-AUDIT101",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "0e44ba815f120b2a2ff3f4762f679571ae3ce9da4d2f9a67716f91c8bfef26b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.147,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 457,
+   "completion_tokens": 2369,
+   "total_tokens": 2826
+  },
+  "text_source": "content",
+  "prompt_sha256": "339081807b88ea924cf04a1ce3f83fa9696a6ff571f9133bceeb3c5da6772933",
+  "prompt_chars": 1205,
+  "response_sha256": "2da6eee2676b311daf5249e22abe9e3f630b6dce49c0a3bfe30a5929d381a2e5",
+  "response_chars": 947,
+  "text": "**根因假设**\n- 单一事实源缺失：`baselines.json` 顶层镜像与 `seven_piece` 同时承载同一语义基线，没有 canonical owner，导致双处漂移。\n- SHA 钉无生成链：全仓 ~95 文件靠手工散点替换，缺少从 manifest 生成/校验的机制；同步顺序与部分写入造成 6 轮同步和 4 类假红。\n- 写回非幂等且无历史保护：批量替换未做 dry-run、路径白名单和 hunk 级保护，导致 1 次历史行误改。\n- 复发原因：`shift_left fingerprint 2ddc342e` 同类缺陷未固化为不变量测试/门禁，只修了当次数据。\n\n**最早 shift-left 检查**\n在提交前 pre-commit / PR CI 增加轻量校验器，最晚在写回前强制执行 dry-run：\n1. `baselines.json` 语义去重：顶层镜像与 `seven_piece` 不得同时作为事实源；允许其一为生成视图，但必须可追溯。\n2. 全仓 SHA 钉必须来自单一 manifest 生成，禁止无来源手改；按语义哈希/条目身份检查，不依赖字段名字符串。\n3. 写回 diff 路径白名单 + 历史行保护，非白名单或历史 hunk 改动直接阻断。\n4. 同一输入重复执行写回必须幂等，第二次 diff 为空。\n\n**红→绿验证**\n- 红：构造 fixture 分别覆盖 ①顶层与 `seven_piece` 重复、②单个手工 SHA 钉漂移、③历史行被改、④重复写回产生 diff、⑤`2ddc342e` 回归样例；新增检查必须全部失败并输出明确 flag。\n- 绿：改为单一事实源并生成全部 SHA 钉；历史行保护放行合法变更、拒绝非法变更；dry-run 与 apply 结果一致，二次 apply 零 diff；多次执行/不同文件顺序结果稳定。\n- 判据透明化：输出分项 flags（`duplicate_mirror`、`pin_traceability`、`history_guard`、`idempotency`、`diff_scope`），不要只看单一总分；任一 flag 为红即阻断，避免“换字段名/换措辞”导致结论翻转。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

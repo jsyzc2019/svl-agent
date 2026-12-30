@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:53Z",
+ "item_id": "KB-AUDIT123",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "12c4936b49bd896176f75862abe4442fa313bd3b3ef585bfb51e32bd2a4e1117",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.291,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 599,
+   "completion_tokens": 1800,
+   "total_tokens": 2399
+  },
+  "text_source": "content",
+  "prompt_sha256": "dbd4b9ac2de18a1cc9f2dd19ca14a444f64c1a3e11b322981a06e045c9c88144",
+  "prompt_chars": 1718,
+  "response_sha256": "67fdd069b39beb0f6ea74fab7854eb7da4a183ceef0e733cc26b1c28a4d2daa5",
+  "response_chars": 875,
+  "text": "## 修复计划（中文）\n\n### 1. 根因假设\n`memory_distiller.ingest` 把“原则授权（十天闭环）”误当成通用写回许可，写 KB/判定态前缺少强制 preflight：未 grep 既有 `readiness/trust-root` 探针，也未加载更具体的 R2/七件套 KB 信任根裁定。根因是**授权优先级未编码为 specific > general + 不可逆信任根写保护缺失 + preflight 未接入写回入口**，导致触碰信任根字节（已还原 `0938b3df`）。\n\n### 2. Shift-left：最早可拦截检查\n最早在**变更受理/计划生成阶段**跑只读门禁；代码上强制落到 `ingest` 写回前 preflight：\n- grep/加载既有 `readiness`、`trust-root` 探针与裁定注册表；\n- 校验目标路径/字节哈希是否命中 R2/七件套信任根；\n- 若仅有原则授权且目标命中信任根：**fail closed**，要求具体裁定，不执行写回；\n- 记录扫描到的探针、裁定和哈希，供审计。\n\n### 3. 红→绿验证大纲\n**红（先证明会拦）**\n1. 仅原则授权 + 目标为 KB 信任根字节：期望阻断且零写入；当前应失败（会写/未检查）。\n2. 未扫描到既有 `readiness/trust-root` 探针：期望阻断。\n3. 目标字节哈希偏离 `0938b3df` 基线：期望阻断。\n4. 普通 KB 写回 + 具体授权：期望允许，防过度阻断。\n\n**绿（门禁接入后）**\n- preflight 接入 `ingest` 写回前，实现授权优先级 `specific > general`，信任根写回 fail closed。\n- 上述红用例全绿；阻断/写回后均校验 `0938b3df` 字节级未变。\n- 分层验证：授权类型 × 目标类型（普通 KB/信任根）× 探针存在/缺失 × 不可逆操作；每轮反馈校准，预留多轮，不承诺一次收敛；普通写回无回归且审计留痕。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

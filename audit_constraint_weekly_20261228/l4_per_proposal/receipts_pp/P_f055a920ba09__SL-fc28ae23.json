@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:55Z",
+ "item_id": "KB-AUDIT187",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "3903700f5390f5488d60a1abc33036880842d5f445bb592efc277c8d896b5f71",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.601,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 622,
+   "completion_tokens": 2430,
+   "total_tokens": 3052
+  },
+  "text_source": "content",
+  "prompt_sha256": "b4e9fadb0c4b458b12a0d036b8874caaba8680a73a22a6ea052f0694887f9598",
+  "prompt_chars": 1749,
+  "response_sha256": "1fdaaea08c270dfdf599c16a9cc24da1e406b6d94cfa6884f656281560bd7cdc",
+  "response_chars": 1023,
+  "text": "## 根因假设\n不是单点“忘记 grep”，而是授权优先级与写前门禁缺失的叠加缺陷：\n1. `memory_distiller.ingest` 将“十天闭环原则授权”当作足够授权，未在写回计划生成前解析更具体的 R2 信任根裁定（七件套 KB 信任根改字节不可逆），发生“宽授权短路具体裁定”。\n2. KB 写回路径缺少强制的 trust-surface 分类与 readiness/trust-root 探针检索；未对不可逆信任根路径执行 fail-closed。\n3. 回归测试缺少“宽原则授权 + 触及信任根”的负向用例，因此写后字节校验才发现，未在动手前拦截。\n\n## 最早可拦截点（shift-left）\n在 `ingest` 入口、任何 KB 写回计划/字节变更之前做 preflight：\n- 检索并调用既有 readiness/trust-root 探针（grep 注册表/代码路径，确认探针存在且适用）；\n- 对目标路径做 trust-surface 分类；\n- 执行裁定优先级：更具体 R2 信任根裁定 > 宽原则授权；若命中信任根且无显式 R2 满足证据，立即阻断并记录匹配到的探针/裁定。\n该检查应早于 diff 生成与写入，不能依赖写后校验和字节还原。\n\n## 红→绿验证提纲\n- **红**：新增失败用例——在十天闭环原则授权下调用 `memory_distiller.ingest`，目标为七件套 KB 信任根，仓库中存在对应 readiness/trust-root 探针；断言写回在变更前被阻断，错误信息包含具体 R2 裁定/探针，且目标字节不变（对照已还原的 `0938b3df` 字节基线）。当前实现应失败。\n- **绿**：实现 preflight 门禁后，同一用例通过：阻断发生在写前，字节基线仍为 `0938b3df`，日志可审计。\n- **回归**：合法非信任根 KB 写回在有效授权下仍成功；信任根仅在显式 R2 批准且探针满足时放行；探针缺失/分类不明时 fail-closed；增加授权优先级测试，确保宽授权不能覆盖具体信任根裁定。\n\n方法学边界：上述 readiness 门禁不要压成单一“通过/不通过”布尔值，而应保留目标分类、匹配探针、具体裁定、授权优先级等维度；规则阈值不从事发样本事后“优化”，并显式记录阻断带来的误拦代价。该外部二分方法学仅作表示层提醒，不宣称本仓存在同样统计结构。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

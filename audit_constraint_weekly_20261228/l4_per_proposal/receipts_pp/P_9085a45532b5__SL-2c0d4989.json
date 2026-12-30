@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:19Z",
+ "item_id": "KB-AUDIT12",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "4838b44430faf75231a0031dba9f273cc39fcf4b764aa56169d3c888dcfcc619",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.286,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 423,
+   "completion_tokens": 2389,
+   "total_tokens": 2812
+  },
+  "text_source": "content",
+  "prompt_sha256": "bfa8a8873cec0311b712db023e80481a439d4494fa6b8acb0f59c6d52df3c52e",
+  "prompt_chars": 1177,
+  "response_sha256": "47d1b42c410eaacd5b3fc5dd6d07a4b3c6b665d82702a432c9ca1574a74f2e3f",
+  "response_chars": 996,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的生成契约不完整：只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未把 `RELEASE_MANIFEST` 纳入同一写入/发布事务。\n- 整点调度直接修改工作树，而全量 pytest 从活工作树读取 manifest 与文档；写文档和写 manifest 之间存在不一致窗口，且缺少锁/快照隔离，导致运行中 manifest 失配，尾部 4 个用例读到中间态而假红。\n- 这是生成物写入集不完整 + 测试未隔离可变生成物的并发竞态；不涉及后台/异步子 Agent 委派生命周期，proposal guidance 的四项机制不适用。\n\n**最早可拦截的 shift-left 检查**\n- 在 CI/预提交增加“生成器写集完整性”测试：临时仓库执行 `build_readme_stats --write`，断言 `RELEASE_MANIFEST` 被重建且校验通过；若派生文档变更但 manifest 未同步更新则失败。\n- 同时加契约检查：测试不得直接读活工作树生成物，必须读临时快照/锁定副本；调度写操作与测试读操作共享锁。该检查可在提交阶段拦截，早于全量 pytest 和整点调度。\n\n**red→green 验证提纲**\n1. **Red**：新增 `test_build_readme_stats_write_updates_release_manifest`，在临时仓库执行写命令，当前因 manifest 未重建而失败；新增并发回归，在生成器写完派生文档、写 manifest 前设置 barrier，同时启动 pytest 读取 manifest，当前必现失配/尾部假红。\n2. **Fix**：把 `RELEASE_MANIFEST` 纳入 `build_readme_stats --write` 的同一写入集；先写临时文件/目录，全部生成并校验后原子替换，manifest 最后发布；调度与测试使用共享/排他锁，或测试读取不可变快照。\n3. **Green**：重跑上述两测试通过；强制整点任务在 pytest 多个阶段触发，全量 pytest 通过且 manifest 校验通过；连续重复多次（如 10 次）无假红；将写集完整性 + 并发回归设为 CI 门禁。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

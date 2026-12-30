@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:20Z",
+ "item_id": "KB-AUDIT180",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "fa4cda87539e218f8581a6367020f74d200ec4319035f3528a130af39a2756ca",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.55,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 628,
+   "completion_tokens": 1122,
+   "total_tokens": 1750
+  },
+  "text_source": "content",
+  "prompt_sha256": "174774083721b64cc30bfa4749c753b8f9abbc7920662371e4ded296cb593709",
+  "prompt_chars": 1912,
+  "response_sha256": "c50a86f174ccbcbe151843a0f6c1e25f3cbc702dd1529d635670840d57e82f40",
+  "response_chars": 861,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应适配层字段契约漂移：DeepSeek 实际返回 `reasoning_content`，但适配器只回退读取 `reasoning`，未做字段归一化，导致 `text=None`。实验单元随后把“字段提取失败”条件化误判为 `empty_response`，而 HTTP 200 掩盖了真实错误。  \n镜像约束：不能把“响应中是否存在某字段”当作条件化判空依据；应先归一化字段，再区分“传输成功/字段缺失/内容为空”，避免选择偏差式误分类。\n\n**最早可拦截检查（Shift-left）**  \n在 provider adapter 契约测试层拦截：用录制/最小化的 DeepSeek 响应 fixture（仅含 `reasoning_content`）执行 `propose`，断言能提取非空文本，并断言字段缺失时返回“字段契约错误”而非 `empty_response`。该检查应前移到 PR/CI，而非实验单元运行后。\n\n**红→绿验证提纲**  \n1. **红**：新增 fixture `{\"reasoning_content\":\"...\"}`，断言 `propose` 返回非空文本/结构化 `extracted_text`；当前因只读 `reasoning` 失败，`text=None`。  \n2. **绿**：适配器显式映射 `reasoning_content` 与兼容字段 `reasoning`；两者皆缺时抛字段缺失/契约异常；仅当字段存在且归一化文本为空时才判 `empty_response`。  \n3. **回归矩阵**：仅 `reasoning_content`、仅 `reasoning`、两者都有、两者都无、HTTP 200 但内容空；分别断言输出与错误分类。  \n4. **防复发**：将 fixture 契约测试加入 CI，并记录字段缺失与空响应的独立指标，避免 HTTP 200 表面通过掩盖适配失败。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:17Z",
+ "item_id": "KB-R-FACT01",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "fc7a1dc0aa736b9b2c06830f78f34e3a430260f50094000c355521bd98687a9d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.906,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 264,
+   "completion_tokens": 1407,
+   "total_tokens": 1671
+  },
+  "text_source": "content",
+  "prompt_sha256": "24040422f3539f994f1e4201f73bfba100203159436f43d80191fb04bf4b6626",
+  "prompt_chars": 717,
+  "response_sha256": "1b74b929278247b5dca2d12a9b078c629863b942a82626e69cb0c3778c9741d6",
+  "response_chars": 837,
+  "text": "**根因假设**\n\n- “历史行零回改”只是纪律约定，写入/批量替换路径缺少可执行的 append-only（只追加）不变量检查。\n- R5 的批量替换基于文本/正则全局命中，未按账本结构区分“已封闭历史行”和“本次追加区”，误改了历史行 §4S855 的补记十一。\n- 缺少写前 diff 校验、历史行不可变 ID/哈希指纹、pre-commit/CI 门禁及回归用例；同一类问题在 shift_left fingerprint `2ddc342e` 已发生过，说明没有形成单一阻断点。\n- 这是可核查的工程事实与检查缺失问题，不是靠文风或作者身份推断；防复发必须落到机器可验证断言。\n\n**最早可抓住的检查（shift-left）**\n\n在“写回批量替换”真正落盘之前执行结构化 dry-run 校验：解析账本，锁定所有已封闭历史行（不可变 ID/时间/哈希/closed 标记），比较替换前后这些行的字节或哈希；发现任何变更立即中止并报出具体行号与指纹。该检查应放在写回函数内部作为硬门禁，其次由 pre-commit/CI 兜底。批量替换只能作用于当前追加区；历史修正必须以追加更正行表达，不能原位改写。\n\n**红→绿验证提纲**\n\n1. **Red**：建立 fixture，包含 §4S855 历史行及 `2ddc342e` 回归样本；构造会命中历史行的批量替换。运行门禁应失败，文件不得落盘或历史行字节必须保持不变，并明确报出被命中的历史行哈希。\n2. **Green 实现**：加入结构化解析与历史行哈希集合；限制批量替换范围；对历史行变更直接拒绝；允许追加更正记录。\n3. **Green 回归**：同一 fixture 通过且历史行字节一致；当前行批量替换仍正常；追加更正行正常；拒绝审计日志存在；`shift_left` 指纹 `2ddc342e` 场景纳入回归。\n4. **持续门禁**：每次变更对基线比较所有封闭历史行哈希，任一变化即 CI 失败。",
+  "coverage": 0.68
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

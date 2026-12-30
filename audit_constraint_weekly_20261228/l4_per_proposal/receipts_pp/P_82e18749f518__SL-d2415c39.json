@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:37Z",
+ "item_id": "KB-AUDIT37",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "b687fe85ec4eac81803278ed01a9c96d24a3a962301c4ad1cea6c7261caa575a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.634,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 453,
+   "completion_tokens": 2644,
+   "total_tokens": 3097
+  },
+  "text_source": "content",
+  "prompt_sha256": "66d3ce9313e1175b6705504f0099fab71a79913bac88420dc0c834b0cf155aa8",
+  "prompt_chars": 1169,
+  "response_sha256": "2c7be6178eb3b42210a41b48e27b91e0493ed804b6878df179c7011da77d7cee",
+  "response_chars": 1057,
+  "text": "### 根因假设\n缺陷本质是**单一事实源缺失 + 双写/散点复制 + 缺少确定性门禁**：`baselines.json` 顶层镜像与 `seven_piece` 各自保存同一 SHA 钉，且全仓约 95 个文件靠手工散点替换；没有生成器或一致性校验来约束“权威源→派生位置”。因此写回需 6 轮同步，产生 4 类假红，并在历史行上误改。`shift_left fingerprint 2ddc342e` 同类复发说明上次只修了症状，未消除复制链和门禁缺口。\n\n### 最早可捕获的 shift-left 检查\n在**首次手工替换 SHA 的本地提交前**，用 `pre-commit`（以及 PR 第一个无构建依赖的 CI job）运行 `verify-pins --fast`，必须检查：\n1. `baselines.json` 顶层镜像与 `seven_piece` 是否由同一 canonical source 派生/语义一致；禁止无 owner 批准的双处并存。\n2. 全仓 SHA pin 是否都在登记 manifest 中且与 canonical 一致；未登记散点即失败。\n3. 历史区行是否被修改（行级校验和/只追加规则）。\n4. 将 fingerprint `2ddc342e` 对应模式固化为回归规则。\n\n### 红→绿验证大纲\n- **红**：先加入 fixture/测试，覆盖三类违规：双处不一致、未登记散点 SHA、历史行被改；当前仓库应稳定失败并记录为红。\n- **绿**：由仓库 owner 指定唯一 canonical source；删除或生成 `baselines.json` 顶层镜像与 `seven_piece`，全仓 pin 改为生成器产出；历史区只读/校验和；在 `pre-commit` + CI 首 job 强制 `verify-pins`；移除手工散点替换路径。迁移 diff 不得触碰历史行，测试转绿。\n- **回归/验收**：重放 2026-12-30 三条目 KB 写回，目标为一次生成、无多轮同步、假红=0、历史误改=0；故障注入确认三类违规均能变红；变更证书记录 canonical path、输入哈希、generator 版本、触发 source 与人工审批，阈值由 owner 在变更单中确认。\n\n治理约束：修复目标和权威源须标明来自缺陷记录/owner policy，不把自生成判断当自授权；自动化校验结果只作证据进入 review，不能替代审批。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

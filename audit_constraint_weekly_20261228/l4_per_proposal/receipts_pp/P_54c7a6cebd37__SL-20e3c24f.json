@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:09Z",
+ "item_id": "KB-R-RETRO02",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "f2510556a878efdc2d37e5194f869345e830784024b88af27b95ff6ae48bc2d2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.878,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 332,
+   "completion_tokens": 2108,
+   "total_tokens": 2440
+  },
+  "text_source": "content",
+  "prompt_sha256": "8bbc171b07574739f1e4a5746c9fa165091d27551788d5c732ae9fccf59dec13",
+  "prompt_chars": 933,
+  "response_sha256": "3efa8ce08f1cdc7450f1101953f4d2bcfffe03c13120232b8736251a268772c1",
+  "response_chars": 1011,
+  "text": "### 根因假设\n- 批量注入 prereg 冻结 SHA 覆盖块时使用文本替换/正则替换，锚点与相邻用例边界重叠：误删 `test_03` 循环体内 6 个 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留混入循环尾。\n- 校验只看“注入后测试是否通过”，未检查断言是否仍存在、是否真正能失败；`NameError` 或恒过被误判为绿。\n- 复盘机制本身也有风险：若 L3 经验抽取复用 subject 模板，会把具体教训泛化成通用话术并藏到 `cognitive_corrections`，导致复盘走流程。\n\n### 最早可拦截点（Shift-left）\n- **编辑前/PR pre-commit**：对每个目标文件做 AST/结构化编辑，禁止跨文件同模式文本替换；生成断言指纹（每个 `test_03` 循环内 `_sha8(rel), sha` 断言数量与位置）并做逐文件 diff，任何非预期删除/迁移立即失败。\n- **编辑工具 dry-run 阶段**：先对单文件验证覆盖块注入只改预期行；再批量。\n- **CI 门禁**：对锁定测试做“篡改一个 SHA 后必须失败”的 mutation guard；测试通过但无有效断言、或出现 `NameError`，直接判红。\n\n### Red→Green 验证大纲\n1. **Red**：新增守卫在当前状态运行——AST 清单应发现 6 个文件 `test_03` 循环缺少 `assertEqual(_sha8(rel), sha)`，或循环尾混入 `v` 断言；临时篡改任一冻结 SHA 后测试仍通过/仅 `NameError`，守卫失败，确认缺陷可复现。\n2. **Green**：逐文件结构化恢复 6 个断言，清除循环尾残留 `v` 断言；重新生成 AST 指纹和逐文件 diff，确认只改动冻结 SHA 覆盖块及对应断言。\n3. **回归**：未篡改时全量测试通过；逐个临时篡改 SHA，对应测试必须真实失败，恢复后通过；确认正向用例的 `v` 断言仍在相邻正例中而非循环尾。将断言清单和 SHA 篡改守卫加入 pre-commit/CI。\n4. **复盘自审**：教训必须写进主结论并落到上述可执行门禁；若只输出通用话术或把具体教训藏在 `cognitive_corrections`，复盘本身判失败。",
+  "coverage": 0.5507
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:13Z",
+ "item_id": "KB-AUDIT80",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "f5f0ed7028dea5a99b4832ee38d51ffde2e6ec244bccce5aa1a7f3cebbe66cf5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.416,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 434,
+   "completion_tokens": 2161,
+   "total_tokens": 2595
+  },
+  "text_source": "content",
+  "prompt_sha256": "d3294587652d37650b761e4d4c21fc286673df169a8977cc62bb6848eafbe6c6",
+  "prompt_chars": 1053,
+  "response_sha256": "a8a9da93026c6f112b72bf5f525fbe4da86662029524a8a36a2e1dc4229f03a2",
+  "response_chars": 1359,
+  "text": "## 根因假设\n共性根因是**“结论/期望与运行时证据不同源”**，叠加**昂贵必要条件未前置、契约登记与用例新增脱节、地基钉网再基线非全仓原子化**：\n\n1. `boundary_attestation`：逐行无条件 `re.split` + `fullmatch`，把字面前缀这一廉价必要条件放在最贵操作之后；无冷扫描时间预算门禁。\n2. 6 例 `live_regression`：`all_passed` 与二级契约靠人工另行登记，未和用例 manifest 强绑定，导致 `NO_CONTRACT` 盲区累积。\n3. 3 例跨模块地基互钉：再基线只局部更新，未一次性全仓扫钉，造成级联陈旧。\n4. `proof_claim_comparator`/报告层：快照式硬编码期望随仓库增长腐坏；且同类“wrong-evidence”会在诊断脚本修复后于报告层复发——`v8` 首版“命中4条”虽已动态化，但 `build_report` 的 v8 段仍写死“4/5含P1”，而 v9 用 `root_cause_trace` 修复后机械实测为 3/5。说明只修诊断、不修报告层，教训未内化；必须让结论**结构上与证据同源**。\n\n## 最早可拦截点（shift-left）\n在 PR/CI 预检阶段、进入 77M `fullmatch` 重扫描前，设一个强制门禁：\n\n- 扫描器单测/插桩断言：字面前缀不匹配时不得调用 `re.split/fullmatch`；冷扫描受时间预算保护。\n- `live_regression` manifest schema lint：每条必须声明 `all_passed` 及主/二级契约，缺失即失败，不得等运行后报 `NO_CONTRACT`。\n- 地基互钉全仓一致性检查：任何再基线必须全仓扫钉并报告差异（本轮 49 处）。\n- 报告生成 lint：报告模板/代码禁止硬编码计数、命中列表或“含P1”结论；渲染前校验报告 claim 与证据 JSON/计数同源，覆盖 v8/v9 跨版本断言。\n\n## 红→绿验证\n**红：**\n- 冷扫描复现超时，插桩显示非前缀行仍进入 `split/fullmatch`。\n- 列出 6 例缺 `all_passed`/二级契约，触发 `NO_CONTRACT`。\n- 全仓扫钉报告 3 处跨模块陈旧，且局部再基线出现级联。\n- 复现报告层证据脱节：`v8` 段声称“4/5含P1”，而 `root_cause_trace` 实测 3/5；检测到报告硬编码。\n\n**绿：**\n- 字面前缀预过滤后仅对候选行执行 `split/fullmatch`；冷扫描低于预算且无超时；保留反例回归测试。\n- 6 例均补齐 `all_passed` + 主/二级契约，`NO_CONTRACT=0`；manifest lint 在 CI 先失败后通过。\n- 一次性全仓扫钉并更新 49 处相关钉；再基线后全仓 stale=0，级联检查通过。\n- 删除报告层硬编码，`build_report` 的 v8/v9 结论均从同一证据对象动态生成；渲染结果与实测计数一致（v8 不再写“4/5含P1”，以证据为准），并加入“诊断已修但报告仍硬编码”的防复发测试。",
+  "coverage": 0.5844
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

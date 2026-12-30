@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:11Z",
+ "item_id": "KB-AUDIT25",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "4ff73d2a10dedfeb5f7e61b5c97a0376fc21e94593e851393064ebfb02e583fd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.743,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 512,
+   "completion_tokens": 2295,
+   "total_tokens": 2807
+  },
+  "text_source": "content",
+  "prompt_sha256": "6c63ed33929c66793149b5bef0743650845746a3e23cae16347324d1af6ef8ba",
+  "prompt_chars": 1624,
+  "response_sha256": "8712c4d4fd72a31d5e4108c523c361484e2ddd6c995de03f191de38f3297da8e",
+  "response_chars": 767,
+  "text": "**根因假设**\n- 直接原因：R5 写回使用无作用域约束的批量文本替换，未区分“历史区”和“可变区”，把历史行 §4S855 补记十一当作普通文本改掉。\n- 系统性原因：“账本历史行零回改”只有纪律要求，没有可执行门禁；缺少历史行 fingerprint/append-only 约束、缺少写回前后指纹比对，也没有把 `shift_left fingerprint 2ddc342e` 转成回归用例。\n- 复发原因：同类问题此前已出现但未被自动化检查固化，只能靠人工发现并回退。\n\n**最早可捕获检查（shift-left）**\n- 在 R5 写回补丁生成/提交前，即 **pre-commit/CI 的“历史区只追加”校验**：对历史前缀计算规范 fingerprint 并与基线比较，任何触及历史行的 diff 直接 fail-closed。\n- 写回工具自身也应在 dry-run/apply 前做同样校验；这比事后人工复查更早，且能覆盖 `2ddc342e` 同类复发。\n\n**Red→Green 验证提纲**\n1. **Red**：加入包含 §4S855 补记十一及 `2ddc342e` 场景的 fixture；执行 R5 批量替换，断言历史 fingerprint 不变且门禁拒绝。当前实现会失败。\n2. **Green**：将写回路径改为只追加；历史行标记不可变；提交前/写回前后校验 fingerprint；任何历史变更 fail-closed。\n3. **验证**：负例（改历史行）被阻断且 fingerprint 与基线一致；正例（仅追加当前区/补记）通过；§4S855 保持原样；`2ddc342e` 回归用例通过。\n\n注：提案指导中的技能准入/序贯检验/退役机制与本账本回改缺陷无直接关系，本次不纳入修复。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

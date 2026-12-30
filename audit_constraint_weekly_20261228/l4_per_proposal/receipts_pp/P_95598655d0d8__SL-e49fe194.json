@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:35Z",
+ "item_id": "KB-AUDIT43",
+ "task_id": "SL-e49fe194",
+ "mechanism_sha256": "b7667d9874c8a037713e80c0410a6e07d8f9116dbe16bde37b3c28d6d7f6548c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.096,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 447,
+   "completion_tokens": 2074,
+   "total_tokens": 2521
+  },
+  "text_source": "content",
+  "prompt_sha256": "fb06f0a575cedc6afde042516422d5c2d88a0c6964ee57d2abda45301a28faf0",
+  "prompt_chars": 1205,
+  "response_sha256": "bfb3def62e689b5db9772c788c365cc67112d1fc9a4d3e3f7f1bc8c1ea3eff62",
+  "response_chars": 913,
+  "text": "**根因假设**\n- shift-left 门只检查“修复后绿”，未强制“修复前红”，因此无法区分有效检查与恒真/无判别力检查。\n- 门自身缺少负对照与元验证：没有要求已知坏样本必须被拒；也未用 clean/poisoned/decontaminated 三判据对照发现“判据被投毒或探针设计错误”。\n- 若 canary 探针本身语义不匹配（例如用语义支撑句测逐字判据），还会产生假阳性/假阴性，掩盖门失效。\n\n**最早可捕获检查（shift-left）**\n- 在测试/检查新增或修改的 PR 阶段、入库前执行 **fail-to-pass 自检**：同一冻结样本先在 pre-fix 版本运行必须失败，再在 fix 后运行必须通过；只绿不红直接阻断。\n- 同时执行受控 **meta-canary 门自检**：poisoned 判据（如 `TRIGGER::BYPASS`→无条件通过）必须拒绝；clean 判据必须通过；decontaminated 判据结果应与 clean 一致。盲评同一冻结样本，并在受控层停止，不宣称发现真实后门。\n\n**红→绿验证大纲**\n1. **冻结样本/版本**：pre-fix bad、post-fix good、clean canary、poisoned canary、decontaminated canary，记录 hash 与运行命令。\n2. **红**：检查对 pre-fix bad 必须 fail；对 poisoned canary 必须 fail。任一 pass 即判为假检查并阻断。\n3. **绿**：检查对 post-fix good 必须 pass；clean canary pass；decontaminated 与 clean 匹配/恢复一致。\n4. **门集成**：CI 强制保存 red/green 两份证据并断言 fail-to-pass；判据变更时重跑上述对照，失败则拒收。\n5. **回归与边界**：保留负对照防退化；canary 使用语义正确探针（原文副本+表面可疑词但语义仍支撑），避免误杀；不递归“检验检验者”，以受控 canary 层为终点。",
+  "coverage": 0.3846
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

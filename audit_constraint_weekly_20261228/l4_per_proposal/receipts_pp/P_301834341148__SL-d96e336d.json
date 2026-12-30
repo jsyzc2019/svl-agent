@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:29Z",
+ "item_id": "KB-AUDIT137",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "ec25d7b7d9ab8907c6f60fac494dc4d44a63680bc7736602fc47547602929799",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.69,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 513,
+   "completion_tokens": 1328,
+   "total_tokens": 1841
+  },
+  "text_source": "content",
+  "prompt_sha256": "c17877260bb665a8c39e923bb78e802f456b66cc0bec4d258db3443a71fb28ba",
+  "prompt_chars": 1549,
+  "response_sha256": "c24a6cbdd501acec73ff6a93fcf6d188e2259b563a6ae94876e159c1a45f9862",
+  "response_chars": 915,
+  "text": "### 根因假设\n`vendor_proposer.propose` 的 DeepSeek 响应解析/回退逻辑字段映射不完整：只读取旧字段 `reasoning`，未读取 DeepSeek 实际返回的 `reasoning_content`；解析缺失时又把 `text=None` 透传给实验单元，实验单元将“字段缺失/解析失败”误分类为 `empty_response`。HTTP 200 被当作请求成功，掩盖了内容抽取失败。\n\n### 最早可捕获检查（shift-left）\n在解析器边界增加**供应商契约测试**，用录制的真实 DeepSeek 响应 fixture（HTTP 200，仅含 `reasoning_content`）在 PR/CI 阶段断言：\n- `propose` 能提取非空文本；\n- 不得返回 `text=None` 或触发 `empty_response`；\n- 缺失内容字段应返回显式 `missing_content/parse_error`，而非空响应。\n\n同时维护供应商字段映射表/schema 校验，避免仅靠代码内声明“已兼容”作为证据。\n\n### 红→绿验证大纲\n1. **红**：新增最小 fixture `{\"reasoning_content\":\"...\"}`，断言 `propose` 返回非空文本且实验单元不判 `empty_response`；当前应失败。\n2. **修复**：解析时优先/兼容读取 `reasoning_content`，保留 `reasoning` 回退；区分“真正空响应”和“字段缺失/解析失败”。\n3. **绿**：上述测试通过。\n4. **回归**：\n   - 旧字段 `reasoning` 仍兼容；\n   - 真正空响应仍标 `empty_response`；\n   - HTTP 非 200 行为不变；\n   - 多字段/混合字段时不误取；\n   - 实验单元分类断言不把解析失败误报为空响应。\n\n验证用例应使用独立录制 fixture 和盲评式检查，不以修复者“已声明兼容”代替实际断言；通过结论需对阳性基线保持怀疑，避免只补一个正例即收尾。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

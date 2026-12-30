@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:39Z",
+ "item_id": "KB-AUDIT137",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "ec25d7b7d9ab8907c6f60fac494dc4d44a63680bc7736602fc47547602929799",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.382,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 542,
+   "completion_tokens": 2429,
+   "total_tokens": 2971
+  },
+  "text_source": "content",
+  "prompt_sha256": "ca5a76e2d6e109fe6e53feafe9994efdfe83ef88cc885ad7aaa5ef338dc86fee",
+  "prompt_chars": 1571,
+  "response_sha256": "24f8dcd72237db99f9b55b686e6905adebb419f2d43b3797f340692993e75bb0",
+  "response_chars": 972,
+  "text": "**根因假设**  \n不是尾部 4 个用例自身问题，而是写路径缺少“完整性 + 并发隔离”：`build_readme_stats --write` 只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，没有在同一事务中重建/更新 `RELEASE_MANIFEST`，且没有与 `pytest` 共享锁或隔离工作区。整点调度在测试中途命中后，工作区出现“文档/快照已变、manifest 仍旧或半更新”的中间态；后续读取 manifest 做一致性校验的尾部用例因此假红。\n\n**最早可捕获检查（shift-left）**  \n在 pre-commit / PR CI 增加“写契约”测试，而不是等全量 pytest：  \n1. 在临时仓库执行 `build_readme_stats --write`；  \n2. 立即校验 `RELEASE_MANIFEST` 对 4 个派生文档和 `LIVE_STATE_SNAPSHOT` 的哈希/条目与磁盘一致；  \n3. 再加一个并发读检查：写过程中读取 manifest 与产物，断言不会看到混合状态。  \n该检查在提交阶段即可暴露“只写文档不写 manifest”的缺陷；另可加静态守卫：任何写 manifest 覆盖路径的生成器必须同时声明/重建 manifest。\n\n**红→绿验证提纲**  \n- **Red**：新增确定性回归测试，在临时仓库用 barrier/钩子让 writer 写完 4 文档+快照后暂停，再运行 manifest 一致性断言；当前代码应稳定失败。并加一个并发压力用例：writer 循环执行时跑全量 pytest，复现 manifest 中途失配导致的尾部假红。  \n- **Green**：修复写路径，使 `--write` 在临时目录中一次性生成 4 文档、快照和 `RELEASE_MANIFEST`，加独占锁后原子替换；测试侧优先使用隔离临时工作区/快照，若必须读实时工作区则取共享读锁。  \n- **验收**：原 Red 用例转绿；writer 并发循环下全量 pytest 重复 N 次（如 10–20 次）零假红；每次写入后 manifest 校验一致。评审时先盲看回归红/绿与并发日志，不采信“已声明修复”或单次全绿作为充分证据。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

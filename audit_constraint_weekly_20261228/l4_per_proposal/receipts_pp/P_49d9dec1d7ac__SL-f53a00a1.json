@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:35Z",
+ "item_id": "KB-R-SSQ02",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "6e702073d3c2ce0e7e0981c6f5a10aa071920c5091dfb2111f1329d42820eced",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.661,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 337,
+   "completion_tokens": 2614,
+   "total_tokens": 2951
+  },
+  "text_source": "content",
+  "prompt_sha256": "08fd67264af26d2cb5cd0ead9357c6897985fc7b14fb4d46f2d7036da1a905c2",
+  "prompt_chars": 944,
+  "response_sha256": "1d965ce383d8c183c7f842c6f53078f8f056f42a90d73fa52a1623ca6be68f0b",
+  "response_chars": 1210,
+  "text": "**根因假设**\n- `setUpClass` 加载的 `cls.prereg` 是类/模块级共享可变结构；`test_01_prereg_pre_lock` 对 `frozen[_k]` 做原地赋值，造成共享 fixture 被污染。\n- `test_02_prereg_digest_intact_after_backfill` 基于当前 `cls.prereg` 重算 digest；若 `test_01` 先执行，则重算值为 `9bd919d2`，与锁定值 `6158d095` 不符，形成测试顺序耦合的假红；`test_02` 单独运行应通过。\n- 两个测试文件中的对应 `test_01` 都需要检查；仅用 `dict(cls.prereg)` 浅拷贝不足以保护嵌套 `frozen`，必须深拷贝或显式复制 `frozen`。\n\n**最早可拦截检查（Shift-Left）**\n- 在 `test_01` 修改共享 fixture 前后做快照并立即断言 `cls.prereg` 的 digest/内容未变；或在 `setUpClass` 记录原始 digest，在 `tearDown` 校验。\n- 所有“判据同步覆盖”改为局部副本：`copy.deepcopy(cls.prereg)`，或至少 `local = dict(cls.prereg); local[\"frozen\"] = dict(cls.prereg[\"frozen\"])`，禁止对 `cls.prereg[\"frozen\"]` 原地写。\n- CI 增加测试顺序独立检查：`test_02` 单独运行、逆序运行、`pytest-randomly` 随机顺序及两文件同会话运行。\n\n**红→绿验证大纲**\n1. **红**：同会话按 `test_01 → test_02` 复现，确认 digest `9bd919d2 ≠ 6158d095`；确认 `test_02` 单独运行通过；在 `test_01` 后加入共享 fixture 快照断言应先失败。\n2. **修**：两个测试文件的 `test_01_prereg_pre_lock` 均改为在深拷贝局部对象上覆盖 `_k`，不回写 `cls.prereg`；必要时用 fixture factory 为每个测试生成独立 dict。\n3. **绿**：`test_02` 单独、`test_01→test_02`、`test_02→test_01`、随机顺序及两文件同会话均通过；重算 digest 始终等于锁定值 `6158d095`；快照/tearDown 完整性断言通过。\n\n**提案 guidance 适用性**：本缺陷不涉及无放回抽样或卡方零分布，该指南不直接适用；若后续对 digest 做统计分布判据，须按实际抽样机制生成零分布/同机制模拟对照，不能直接套教科书 χ²。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

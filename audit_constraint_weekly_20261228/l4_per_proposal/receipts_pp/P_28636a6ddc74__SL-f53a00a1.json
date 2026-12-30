@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:31Z",
+ "item_id": "KB-AUDIT03",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "80cdfd056ecc25b21d2a52fb6e41d1c7d8c32be99b41824fe50c785a297542f3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.027,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 392,
+   "completion_tokens": 2198,
+   "total_tokens": 2590
+  },
+  "text_source": "content",
+  "prompt_sha256": "5226f9158a7d7634bf0db1390b213a552bd87082577ee33a0016f5c658f1aae4",
+  "prompt_chars": 1065,
+  "response_sha256": "12626d9265062b04d5a2da6d6655d9e995c56f3b081b02276ea63f3af4946655",
+  "response_chars": 1645,
+  "text": "## 修复计划\n\n### 1. 根因假设\n- `setUpClass` 只解析/加载一次 prereg JSON 并挂在 `cls.prereg` 上，类内所有测试共享同一可变对象（含嵌套结构）。\n- `test_01_prereg_pre_lock` 为做“判据同步覆盖”，直接执行 `frozen[_k] = …` 原地写；若 `frozen` 是 `cls.prereg` 的别名（而非副本），共享 fixture 被污染。\n- `test_02_prereg_digest_intact_after_backfill` 再从 `cls.prereg` 重算 digest，与锁定值对拍，得到被污染后的 `9bd919d2`，与锁定值 `6158d095` 不等 → 假红。\n- 是否红取决于 `test_01` 是否先于 `test_02` 执行，属测试顺序耦合/测试隔离缺陷，非产品逻辑缺陷。\n\n### 2. Shift-left：最早能抓住的检查\n- **最小拦截点（同一用例内）**：`setUpClass` 加载后即对 `cls.prereg` 做一次 digest 快照；在 `tearDown`/`autouse` fixture 中重算并断言快照不变，一旦某用例原地改写，立刻在该用例处报错，而非漂移到 `test_02`。\n- **对象级防呆**：共享 fixture 用不可变包装（`MappingProxyType`/冻结结构）暴露，或在测试内强制 `copy.deepcopy(cls.prereg)` 后再改，让“判据同步覆盖”无法写穿共享态。\n- **执行序检查（更早于断言）**：CI 中对本文件加一轮逆序/随机种子运行（`pytest-randomly` 或显式反向收集），顺序耦合在测试阶段就能暴露，不必等到某次偶发假红。\n- **接线校验（呼应 guidance）**：上述快照断言必须确认真的被调用链执行——用 `autouse=True` 注册进类/模块 fixture，并加一条元断言（如“守卫 fixture 执行计数 == 用例数”），并在 CI 命令行确认该文件未被 `--ignore`/跳过、名称能被收集。不能被收集或不被调用的判据等于死代码，只提供虚假安全感（同 FastGithubOps.UI 中未接线的 `IpAddressFilterSelfTest`）。\n\n### 3. Red → Green 验证大纲\n**Red（先复现并可判定）**\n1. 默认顺序整类跑：确认 `test_02` 报 `9bd919d2≠6158d095`；`test_02` 单独跑通过 → 判定为顺序耦合。\n2. 逆序/随机种子再跑一遍，复现同一失败（固定一个种子留作回归）。\n3. 新守卫先红：暂时保留原地写，确认新加的 digest 快照断言/不可变包装在 `test_01` 处直接失败，而不到 `test_02`。\n\n**Fix**\n- `test_01_prereg_pre_lock`（及任何“判据同步覆盖”点）改为在局部副本上改：`frozen = copy.deepcopy(cls.prereg)`（嵌套结构必须 deepcopy），任何写操作不落到 `cls.prereg`；测试结束可选在 `tearDown` 复核。\n\n**Green（全部通过才算闭环）**\n1. 默认顺序整类通过，`test_02` 对拍锁定值 `6158d095`。\n2. 单独跑 `test_02` 通过，digest 仍为 `6158d095`。\n3. 逆序 + 至少 2 个随机种子通过。\n4. 守卫断言在每次用例后执行且计数符合预期（证明判据已接线，非死代码）；快照断言在无原地写时全绿。\n\n**回归固化**\n- 在 CI 增加本文件的随机序/逆序轮次与守卫执行计数检查；后续若新增“判据同步覆盖”写法，lint/评审规则要求用副本覆盖。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:13Z",
+ "item_id": "KB-AUDIT167",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "2706a1316bfcea3aeaead682357ebe529f2f8663277064163afaa0f4225382f8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.703,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 618,
+   "completion_tokens": 1576,
+   "total_tokens": 2194
+  },
+  "text_source": "content",
+  "prompt_sha256": "35bf9f00bfc2f073dbe833d68b2ef1701344ad4b9690f35d79e9785e3ffc66c3",
+  "prompt_chars": 1577,
+  "response_sha256": "67de0d564895216f0cf547b076fe45428f7fed7c45c05be15a8ba4c43eeb6bbf",
+  "response_chars": 779,
+  "text": "**根因假设**\n`memory_distiller.ingest` 把“原则授权（十天闭环）”误当成了写回阶段的充分授权，缺少写回前的“就绪/信任根”探针扫描与授权优先级判定；更具体的 R2 用户裁定（七件套 KB 信任根改字节不可逆）未被强制作为前置条件。即：授权层级判断缺失 + KB 写回入口无 fail-closed 预检 + 既有 readiness/trust-root 探针未被发现/纳入门禁。\n\n**最早可拦截检查（shift-left）**\n在 `ingest` 进入任何 KB 写回/判定态变更之前设置只读 preflight：检索并加载仓内既有 readiness/trust-root 探针及 R2 裁定，校验授权适用范围与目标路径；凡触及 KB 信任根/判定态且无明确 R2 兼容放行，立即中止并记录 blocker。更左移一层：在 CI/契约测试中强制所有 KB 写回路径必须调用该 preflight，禁止宽泛原则授权替代具体信任根裁定。\n\n**红→绿验证提纲**\n- **红**：新增回归夹具——启用原则授权、目标为七件套 KB 信任根、存在 R2 阻断/未决探针；在临时副本运行 `ingest`，期望 fail-closed、字节零变更。修复前测试应失败并捕获写回尝试。\n- **绿**：实现 preflight 与 fail-closed 门禁，授权优先级为“具体 R2/信任根裁定 > 原则授权”；阻断路径返回明确 blocker、审计日志、零字节差异（校验 `0938b3df` 相关哈希不变）。增加允许路径测试：仅当存在明确 R2 放行时才写回，并记录探针与裁定依据。\n- **回归门禁**：补充缺失探针、探针冲突、仅原则授权、目标非信任根等负例；CI 校验所有 KB/判定态写回入口均经过 preflight。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

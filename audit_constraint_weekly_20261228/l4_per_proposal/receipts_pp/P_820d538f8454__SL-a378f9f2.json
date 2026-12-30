@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:13Z",
+ "item_id": "KB-AUDIT178",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "5b08f04dcc9a1be24fade05ad731a9d303f487ed0c4986391c515bffee0d767a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.622,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 691,
+   "completion_tokens": 2508,
+   "total_tokens": 3199
+  },
+  "text_source": "content",
+  "prompt_sha256": "b3fda1d447a9515bfbed22358f9697030ac50366150509cc588f058e4052d08f",
+  "prompt_chars": 2241,
+  "response_sha256": "6844820548ac18a6b1aae37ce63783000c0aebf7d24dfb9dfed215862b2af600",
+  "response_chars": 1113,
+  "text": "**根因假设**  \n不是 comparator 判定逻辑错，而是 oracle 错：`live_regression` 与 `test_11/12/20` 把“当前仓库某次切片”的 drift/等价字段集合、剩余 drift 数量写成硬编码常量，形成与可变账本/测试/审计目录耦合的黄金快照。目录合法增长后源集合变化，常量不随之重算，于是假红；同一期望又在生产回归与测试中重复维护，导致级联失败和手工同步。深层问题是把单一默认快照当作判据，缺少“从权威源派生 + 对合法增长变体敏感 + 可回溯重算”的机制。\n\n**最早可拦截检查（shift-left）**  \n在 PR/本地单测阶段加入“合成合法增长”契约测试：临时向账本/测试/审计目录追加一个合法字段或条目，不修改任何期望常量，断言 `live_regression` 与相关测试自动重算并通过。同时加静态检查/评审规则：禁止在 `tests/test_proof_claim_comparator_20261201.py` 和 `live_regression` 中硬编码可变仓库的字段集合与计数。若保留快照，必须由脚本生成并校验“重新生成无 diff”。这比真实目录增长后的全量回归更早暴露耦合。\n\n**红→绿验证大纲**\n1. **红**：新增最小 fixture，构造合法增长（追加 drift/等价字段、测试项或审计项），不更新硬编码常量；运行 `test_11/12/20` 与 `live_regression`，应复现“常量过期”假红，并确认失败断言来自快照期望而非比较逻辑。\n2. **绿**：抽取单一权威 extractor/registry，从 `WORK_ITEMS.md`、测试目录、审计目录解析集合与计数；`live_regression` 返回计算值；测试只断言不变量（集合关系、差集、计数等于计算长度、幂等、顺序无关），不再写死字面量。快照改为生成式、可更新、带来源/版本，CI 验证重生成无 diff。\n3. **敏感性与回归**：用小矩阵覆盖新增、删除/重命名、空集、重复项、多目录/多测试、顺序变化；确认 verdict 按规则稳定变化，计数由计算得出。运行 comparator 单测、`live_regression` 与全量相关 CI；确认原真实数据下结果等价、合成增长不再假红。最后 grep 确认 test_11/12/20 与 `live_regression` 不再含可变硬编码集合/剩余数量。\n\n本方案借用“多规格敏感性、可回溯重算、不把默认单点全绿当稳健”的方法论镜像；不宣称本仓存在外部研究中的同类回归规格。",
+  "coverage": 0.65
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

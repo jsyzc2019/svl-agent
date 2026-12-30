@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:23Z",
+ "item_id": "KB-AUDIT114",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "3932c11eff675a0b7dda9f580d17cbdc1047a56ab688b0f9f50fd36a02ff76f5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.768,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 530,
+   "completion_tokens": 2575,
+   "total_tokens": 3105
+  },
+  "text_source": "content",
+  "prompt_sha256": "4e191288941761a8e5037788cb305e7eb66f710c3333c8813b1fee47ac14f986",
+  "prompt_chars": 1578,
+  "response_sha256": "392ac4b140757242d9301139de9a55e1b927574c5a8ccd9e790cd283073e0173",
+  "response_chars": 899,
+  "text": "**根因假设（事后复盘假设，不回写成事前结论）**  \n批量注入脚本把“prereg 冻结 SHA 覆盖块”当普通文本做全局替换，未按文件/语法结构定位替换边界；`test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被误当成可替换/删除文本，且相邻正向用例的 `v` 断言片段被拼到循环尾。深层流程原因是验收只检查“注入后测试通过”，没有制度化的“断言行仍存在且真能失败”守卫，导致 NameError 或恒过被当成绿。\n\n**最早可捕获点（shift-left）**  \n前移到注入脚本**生成变更计划/写入前 dry-run**：每文件必须结构化定位目标节点，并校验受保护断言行集合非空且未被删除（尤其 `test_03` 循环体内 `assertEqual(_sha8(rel), sha)`）；目标不唯一、保护节点缺失或 diff 出现删除断言行即拒绝生成/写入。比“跑完看是否通过”更早，也比事后 CI 更左。\n\n**Red→Green 验证大纲**\n1. **Red（当前缺陷）**：在临时分支/备份后运行目标测试；再临时篡改一个受测 SHA，预期测试必须失败。当前若仍通过或报 NameError，即复现静默空转；同时 AST/文本检查确认 `test_03` 循环体内断言行缺失或错位、循环尾残留 `v` 断言。\n2. **修复**：从 VCS 恢复 6 个测试文件并重放结构化注入；删除混入的 `v` 断言残留；将注入改为逐文件 AST/锚点编辑，加入保护断言行和 dry-run diff 拒绝删除。\n3. **Green**：再次临时篡改 SHA，测试必须失败且失败栈指向 `assertEqual(_sha8(rel), sha)`；恢复 SHA 后目标测试全绿、全量测试绿；AST 断言计数与位置符合预期，diff 无意外删除。\n4. **制度化守卫**：把 canary 负向验证纳入 pre-commit/CI 或 PR 模板，预期失败条件先锁定，结果出来后不得事后改口径翻案；不靠自觉，靠 gate/canary 与用户裁定。",
+  "coverage": 0.4493
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

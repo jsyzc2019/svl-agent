@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:37Z",
+ "item_id": "KB-AUDIT16",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "809f3dc62169527bd58bfafb9fdbb01b95a704d7f4876497fa68950b3b18306a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.026,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 631,
+   "completion_tokens": 1253,
+   "total_tokens": 1884
+  },
+  "text_source": "content",
+  "prompt_sha256": "4566391aacc22ebee91ab5a6f21b15308c900aee43efd64bac5198ff617dcf74",
+  "prompt_chars": 1508,
+  "response_sha256": "55bbb813f625c37b61b9a1e1835a86ef89f53d8812d103b1ba11907bbdeb5af8",
+  "response_chars": 958,
+  "text": "**补救计划（中文）**\n\n1. **根因假设**\n   - 批量注入 prereg 冻结 SHA 覆盖块时使用了宽泛文本替换/正则，未限定 AST/代码块边界，导致 6 个测试文件 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被误删。\n   - 替换同时把相邻正向用例的 `v` 断言残留混入循环尾，使测试出现 `NameError` 或循环空转/恒过。\n   - 流程上只检查“注入后测试是否通过”，未验证“守卫断言仍在且能真实失败”。\n\n2. **最早可拦截检查（Shift-left）**\n   - 在 codemod/注入脚本阶段即改为结构化编辑（AST/libcst），禁止跨循环体做无边界文本替换。\n   - 注入后、提交前做两项最小自检：\n     - AST/结构断言：每个目标循环体内必须存在对应 `assertEqual(_sha8(rel), sha)`，且 `v` 断言不得落入循环尾。\n     - 负向守卫验证：临时篡改一个 SHA，运行对应测试必须失败；恢复后必须通过。若仍通过或报 `NameError`，立即阻断。\n   - CI 增加 meta-test：扫描目标测试文件循环体内断言数量/参数，并禁止测试空转。\n\n3. **红→绿验证大纲**\n   - **红**：在当前注入结果上临时篡改一个 SHA，运行 6 个受影响测试；应真实失败。若通过、跳过或因 `NameError` 失败，确认缺陷复现。\n   - **修复**：逐文件用结构化编辑恢复循环体内 `assertEqual(_sha8(rel), sha)`，移除混入循环尾的 `v` 断言残留，并人工 review 每个文件 diff。\n   - **绿**：恢复正确 SHA 后跑全套测试通过；再次临时篡改 SHA，6 个守卫测试必须全部真实失败（红），恢复后全部通过（绿）。\n   - **防回归**：加入 codemod 单测/CI 守卫，确保后续批量注入不得删除循环内断言，且负向篡改验证成为注入流程的必跑门禁。\n\n> 注：给定 proposal guidance 讨论的是接口契约边界诚实性审读，与本缺陷的测试注入/结构性编辑问题不适用，未纳入本计划。",
+  "coverage": 0.5072
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

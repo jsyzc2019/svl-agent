@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:29Z",
+ "fold": "fold0",
+ "task_id": "SL-238b1087",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 5.687,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 164,
+    "completion_tokens": 933,
+    "total_tokens": 1097
+   },
+   "text_source": "content",
+   "prompt_sha256": "f4bc53f0319aeca352969533199b61db3f8f791c57674dc22be7a2b39a93beaa",
+   "prompt_chars": 475,
+   "response_sha256": "128da1bb794bfc12644727f45e9927222907d25d7a6a491f54c2c5401b5a23df",
+   "response_chars": 535,
+   "text": "**根因假设**：R5 写回批量替换直接作用于账本全量文本/行集合，缺少“历史行不可回改”的可执行不变量；历史行保护仅靠人工纪律，未在写回路径或 CI 中校验。因此批量替换命中 §4S855 等历史行时不会被阻断，与 `shift_left fingerprint 2ddc342e` 属同类复发。\n\n**最早可捕获检查（shift-left）**：在写回函数的落盘前做 dry-run diff 校验：只允许新增/更新当前开放行，任何历史冻结行（含 §4S855）必须字节级不变；将该检查同时前移到 PR/CI 的账本变更检查中，发现历史行 diff 即失败。最早的执行点是写回批处理生成变更集后、写文件前，比人工复核更早且可重复。\n\n**红→绿验证大纲**：\n1. **红**：新增回归 fixture，复现 R5 批量替换误改 §4S855 补记十一及 `2ddc342e` 场景；运行历史行 diff 校验应失败。\n2. **绿**：在写回路径加入历史行不可变断言/只允许开放行替换的过滤，并在 CI 接入同一校验；同一 fixture 应通过且拒绝历史行改动。\n3. **回归**：验证合法新增行、开放行更新可通过；历史行任何修改均被阻断并输出具体行号/指纹。",
+   "coverage": 0.72
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 6.565,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10702,
+    "completion_tokens": 1067,
+    "total_tokens": 11769
+   },
+   "text_source": "content",
+   "prompt_sha256": "1fc595f70d9d6062555539709673c0d8e035ed47e4b0be4de2cda9db93cf5a53",
+   "prompt_chars": 27543,
+   "response_sha256": "264b8d4ffc66090e3cf7c5222f473e3e953028e999cf2fec46ed4d1592d6b579",
+   "response_chars": 602,
+   "text": "**根因假设**  \n“历史行零回改”停留在纪律层，写回链路缺少机械边界：批量替换未限定作用域，未区分“历史只读区/允许追加区”；补丁生成或落盘前没有历史行 diff 拦截，事后也无逐行指纹校验，导致误改只能靠人工发现回退，并与 `shift_left fingerprint 2ddc342e` 同类复发。\n\n**最早可拦截检查（shift-left）**  \n前移到“生成写回补丁/变更集”阶段：对账本历史区按行号/§锚点/fingerprint 建只读保护；任何批量替换生成的 diff 一旦命中历史行即阻断。落盘前再校验历史区逐行哈希不变；CI/预提交保留同一门禁，并在最终合并 commit 上重跑，避免验证后漂移。\n\n**红→绿验证 outline**  \n1. **红**：构造 fixture，使历史行含批量替换目标串（复现 §4S855 补记十一及 `shift_left` 场景）；执行写回，预期被拒绝并列出触达历史行/fingerprint。当前实现应失败（发生误改）。  \n2. **绿**：加历史区只读保护与补丁 diff 门禁后，同一 fixture 通过：仅允许追加/当前区变更；历史行字节与哈希零变化；误改请求非零退出且无部分写入。  \n3. **回归**：覆盖全表替换、锚点漂移、批量替换、回退路径；断言“历史区 diff=0”；CI 在最终 commit 复跑该门禁。",
+   "coverage": 0.84
+  }
+ },
+ "delta_coverage": 0.12,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

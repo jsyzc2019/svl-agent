@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:09Z",
+ "item_id": "KB-R02",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "015d81a8a9688bc477ed0b75dbf78c8316df8c4a722856e93dc5310c0815eced",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.744,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 365,
+   "completion_tokens": 2945,
+   "total_tokens": 3310
+  },
+  "text_source": "content",
+  "prompt_sha256": "8832e1dcae9a0caa5c6a712ed10552be6a3f414a49d383d48b9fa1682e02f65a",
+  "prompt_chars": 959,
+  "response_sha256": "94984dd2b2cce02be35312e446379f6013ee740c97aa8ad27e939f57739d8ec6",
+  "response_chars": 1364,
+  "text": "## 根因假设\n四类缺陷同源：关键不变量没有变成可执行门禁，依赖局部扫描、手工登记和硬编码快照，导致性能反模式与契约漂移累积。\n\n1. **boundary_attestation TIMEOUT**：扫描器把“字面前缀是 fullmatch 必要条件”后置，先对每行 `re.split`，再对 77M 个候选执行 `fullmatch`，冷扫描做了大量无效分词/匹配。\n2. **6 例 NO_CONTRACT**：`live_regression` 缺少 `all_passed`，且未登记主/二级契约；生成或入库时没有 schema/注册表强制校验。\n3. **地基互钉陈旧**：再基线只更新局部节点，未按依赖闭包全仓重扫，导致跨模块互钉级联失效；本轮需覆盖 49 处。\n4. **proof_claim_comparator 腐坏**：期望值以仓库当前形态硬编码为快照，合法增长即失配；应比较派生不变量/语义契约，而非快照字面量。\n\n## 最早可拦截检查（Shift-left）\n| 缺陷 | 最早检查点 | 门禁 |\n|---|---|---|\n| ① 性能反模式 | 单测/PR CI | 大语料确定性基准 + 调用计数：无前缀行不得触发 `re.split/fullmatch`；冷扫描须低于预算并留裕量 |\n| ② NO_CONTRACT | 测试编写/提交前 | `live_regression` schema 校验：必须有 `all_passed` 且主/二级契约均登记；缺失直接拒绝 |\n| ③ 互钉级联 | PR 合并前 | 全仓 pin 依赖闭包扫描：任一陈旧 pin 或更新后闭包不一致即失败 |\n| ④ 快照脆弱 | 单测/PR CI | 合成“合法增长”用例：新增模块/claim 后 comparator 仍通过；禁止硬编码当前仓库快照作为真值 |\n\n## Red→Green 验证\n**Red（先证明能抓住现状）**\n- 性能：加入确定性大语料/调用计数测试，当前必须失败于“每行先 split、77M fullmatch 或超时”。\n- 契约：对现有 6 例跑 schema/注册门禁，必须报 `NO_CONTRACT`。\n- 互钉：全仓闭包扫描必须暴露 3 例陈旧 pin，并列出需一次性重基线的 49 处。\n- 比较器：注入一个合法增长夹具，当前硬编码快照必须失配。\n\n**Green（修复并防回归）**\n- ① 前置字面前缀必要条件：先按前缀过滤候选行/候选，再 split 与 fullmatch；在代表语料上与旧实现输出等价，冷扫描低于超时预算。\n- ② 补齐 6 例 `all_passed` 及主/二级契约登记；门禁拒绝任何新增无契约 `live_regression`。\n- ③ 一次性全仓重扫并原子更新 49 处互钉；重跑闭包扫描无陈旧、无级联。\n- ④ 将 comparator 改为语义/结构不变量或从规范源派生期望；保留合法增长回归测试，消除硬编码快照腐坏源。\n\n**最终验收**：`mechanism_selfcheck` 10 例全绿；无 TIMEOUT、无 NO_CONTRACT、无陈旧互钉、合法仓库增长不再打穿比较器；上述四类门禁进入常规 PR CI。",
+  "coverage": 0.6234
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

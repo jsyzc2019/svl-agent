@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:27Z",
+ "item_id": "KB-AUDIT142",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "d258a06dce1aac60489ef0485229de7e41a7567910ea9d0221346eb2184097e0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.492,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 681,
+   "completion_tokens": 2014,
+   "total_tokens": 2695
+  },
+  "text_source": "content",
+  "prompt_sha256": "9e972fe201311b5fc354c2c6ca5ae3ed60a6c7c4b1e0506afd61d85d98045699",
+  "prompt_chars": 2052,
+  "response_sha256": "9e3d5f1d02636af8ada93f1fb4dc25cc22e6e9ae6b193cefe5369dd27ec3e86e",
+  "response_chars": 751,
+  "text": "**根因假设**\n- 批量注入脚本用宽泛的文本/正则替换处理多个测试文件，未按 AST/CST 作用域定位，匹配跨过了 `test_03` 循环体边界，误删 6 个文件中的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残片拼到循环尾。\n- 结果是 prereg 锁测试循环体缺少真实 SHA 断言，出现 `NameError` 或恒过；验收只看“注入后测试通过”，未验证守卫断言仍存在且能失败。\n\n**最早的 shift-left 检查**\n- 在注入时/提交前对每个文件做结构化编辑后立即做“守卫清单”检查：`test_03` 循环体内必须存在预期的 `_sha8(rel) == sha` 断言，循环尾不得出现 `v` 断言，断言数量与位置与基线一致。\n- 再加一个最小突变冒烟：临时篡改任一 SHA 期望值，目标测试必须真实失败；若不失败或报 `NameError`，立即阻断。该检查比只看全绿更早暴露空转。\n\n**Red→Green 验证提纲**\n1. **Red**：在缺陷分支对 6 个文件运行守卫清单，并逐个临时篡改一个 SHA 后运行目标测试；记录当前“仍通过/`NameError`”而非预期失败，随后恢复篡改。\n2. **修复**：逐文件用结构化编辑重放 prereg 覆盖块，恢复 `test_03` 循环内 SHA 断言；清除循环尾 `v` 残留，将正向用例的 `v` 断言归位到其原函数。\n3. **Green**：重新运行守卫清单（6/6 文件断言存在、循环尾无 `v` 残留）和突变测试（每个文件篡改 SHA 必失败、未篡改必通过）；再跑目标 prereg 测试及相关套件，确认无 `NameError`、无跳过、无空转。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

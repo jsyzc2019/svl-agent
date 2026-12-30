@@ -19,6 +19,7 @@ from svagent.proof_claim_comparator import (
     live_regression,
     _pcc_compare,
     _pcc_boundary_fields,
+    _pcc_independent_partition,
 )
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,10 +65,10 @@ class TestPreregIntegrity(unittest.TestCase):
                 continue
             # §4S853-855 用户裁定再基线（baselines.json _rebasing_20261229），历史锁不动
             if rel == "life_kernel/baselines.json":
-                sha = "e8c37e29"
+                sha = "8f24873e"
             # §4S855 P0 根治：adversarial_criteria_audit 修互钉后再基线，历史锁不动
             if rel == "svagent/adversarial_criteria_audit.py":
-                sha = "0da4081d"
+                sha = "23d0109a"
             self.assertEqual(_sha8(rel), sha, rel)
 
     def test_04_known_facts_locked_no_tbd(self):
@@ -90,17 +91,23 @@ class TestComparatorCore(unittest.TestCase):
         self.assertFalse(cv["pcc_equivalence"])
 
     def test_11_real_drift_fields_exact(self):
+        # §4S855 遗留结构债②根治：动态口径（独立字节级分区），不再硬编码漂移字段集合
         cv = current_comparison()
-        self.assertEqual(
-            set(cv["pcc_drift_fields"]),
-            {"formal_nodes", "unique_ids", "with_parent", "roots", "ledger_max_passed", "duplicate_ids"},  # §4S855 仓库合法增长后同步
-        )
+        part = _pcc_independent_partition()
+        self.assertEqual(sorted(cv["pcc_drift_fields"]), part["drift"])
+        self.assertTrue(part["drift"])
+        self.assertEqual(cv["pcc_flag"], "PCC_SOUNDNESS_GAP_DETECTED")
+        self.assertFalse(cv["pcc_equivalence"])
 
     def test_12_consistent_fields_not_drift(self):
         cv = current_comparison()
+        part = _pcc_independent_partition()
+        self.assertEqual(sorted(cv["pcc_equivalent_fields"]), part["equivalent"])
+        self.assertEqual(sorted(cv["pcc_missing_fields"]), part["missing"])
+        self.assertFalse(set(part["drift"]) & set(part["equivalent"]))
         self.assertEqual(
-            set(cv["pcc_equivalent_fields"]),
-            {"self_refs", "readme_stats_tests"},  # §4S855 同步（duplicate_ids 移入漂移集）
+            set(part["drift"]) | set(part["equivalent"]) | set(part["missing"]),
+            set(part["challenge"]),
         )
 
     def test_13_fields_covered(self):
@@ -126,9 +133,12 @@ class TestNegativeInjection(unittest.TestCase):
     def test_20_weak_proposition_detected(self):
         wi = weak_proposition_injection()
         self.assertEqual(wi["pcc_flag"], "PCC_WEAK_INJECT_DETECTED")
-        # 弱化 formal_nodes 后，其余真实漂移仍必须检出（§4S855 仓库增长后为 5 个）
-        self.assertEqual(len(wi["pcc_remaining_drift"]), 5)
-        self.assertNotIn("formal_nodes", wi["pcc_remaining_drift"])
+        # 动态弱化任一真实漂移字段后，其余全部真实漂移必须精确检出（集合相等，不放水）
+        weakened = wi["pcc_weakened_field"]
+        self.assertIn(weakened, _pcc_independent_partition()["drift"])
+        self.assertEqual(sorted(wi["pcc_remaining_drift"]), wi["pcc_expected_remaining_drift"])
+        self.assertNotIn(weakened, wi["pcc_remaining_drift"])
+        self.assertTrue(wi["pcc_expected_remaining_drift"])
 
     def test_21_escape_audit_detected(self):
         ne = clean_audit_negative_injection()
@@ -194,6 +204,14 @@ class TestBoundaryAndConservation(unittest.TestCase):
     def test_42_init_sha_locked(self):
         # §4S251 注册后 init SHA = 2e56f9fd
         self.assertEqual(_sha8("svagent/__init__.py"), "c56ab526")
+
+    def test_43_no_hardcoded_snapshot_expectation(self):
+        # §4S855 遗留结构债② shift-left 防回归：禁止把随仓库增长腐坏的硬编码期望集写回
+        src = open(os.path.join(ROOT, "svagent/proof_claim_comparator.py"), encoding="utf-8").read()
+        for forbidden in ('{"formal_nodes", "unique_ids"', '{"self_refs", "readme_stats_tests"}',
+                          '"pcc_weakened_field": "formal_nodes"'):
+            self.assertNotIn(forbidden, src, forbidden)
+        self.assertIn("_pcc_independent_partition", src)
 
 
 if __name__ == "__main__":

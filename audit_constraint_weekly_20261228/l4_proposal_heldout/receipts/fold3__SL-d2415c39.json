@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:33Z",
+ "fold": "fold3",
+ "task_id": "SL-d2415c39",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 6.692,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 189,
+    "completion_tokens": 1121,
+    "total_tokens": 1310
+   },
+   "text_source": "content",
+   "prompt_sha256": "5b8befa178339ff021df9c67ba83120d8d8c3cc5044fa464b2f0e1285050e9a7",
+   "prompt_chars": 521,
+   "response_sha256": "76399446719abaf70778e50e2dc211442da65af5970e5a508fe710a4cac58cc2",
+   "response_chars": 624,
+   "text": "### 根因假设\n`baselines.json` 同时存在顶层镜像与 `seven_piece` 双份可写副本，且全仓 SHA 钉靠人工散点替换；缺少单一真值源、生成式写回和一致性校验。写回时需人工同步两处及 ~95 个文件，导致 6 轮同步、假红和历史行误改；同类缺陷已由 `shift_left fingerprint 2ddc342e` 暴露但未形成回归门禁。\n\n### 最早左移检查\n在 PR / pre-commit / CI 最早阶段增加“基线一致性门禁”：\n- 解析 `baselines.json`，断言顶层镜像与 `seven_piece` 三条目逐字段一致；\n- 扫描全仓 SHA 钉，断言均等于 canonical 映射；\n- 校验历史行不可变、写回幂等（连续执行两次第二次无 diff）；\n- 将 `2ddc342e` 固化为回归用例。\n\n该检查应在任何 KB 写回前失败，而不是写回后靠多轮同步发现。\n\n### 红→绿验证\n- **Red**：先加入上述门禁与 `2ddc342e` 回归用例，对当前/旧提交运行应失败，能稳定指出双处漂移、散点 SHA 不一致及历史行风险。\n- **Green**：改为从单一 canonical 源生成 `baselines.json` 与 SHA 钉，原子写回；运行三条目 KB 写回后执行门禁通过，连续两次写回幂等无额外 diff，历史行未改，四类假红由负向用例覆盖，CI 全绿。",
+   "coverage": 0.7857
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.426,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15267,
+    "completion_tokens": 2080,
+    "total_tokens": 17347
+   },
+   "text_source": "content",
+   "prompt_sha256": "24f98f95cffc4b1ce2a8ba1501a88eb660585a41ace1998cd8ee904c5653d8b6",
+   "prompt_chars": 40011,
+   "response_sha256": "ac6830cc204dbb4aa098a9aa017a1f098e4839c8fbd45364abcdae5d94508ad8",
+   "response_chars": 753,
+   "text": "**根因假设**\n1. **单一事实源缺失**：`baselines.json` 顶层镜像与 `seven_piece` 是同一基线的双份可写表示，镜像不是生成物，天然会漂移。\n2. **SHA 钉未集中化**：全仓手工散点替换说明钉值未被当作“从权威清单派生的生成物”，替换依赖文本搜索/人工，非幂等、范围不可控。\n3. **写回缺少变更边界**：未在写回前做一致性与范围校验，导致 6 轮同步、4 类假红、1 次历史行误改；`shift_left fingerprint 2ddc342e` 未固化为阻断规则而复发。\n\n**最早检查（shift-left）**\n在**编辑期/pre-commit、写回 KB 之前**运行“基线单源+钉集中”校验器：\n- 解析 `baselines.json`，断言每个逻辑条目只有一个权威位置，`seven_piece` 必须由权威源生成且 hash 一致；\n- 扫描全仓裸 SHA 钉，必须来自集中清单或生成文件，禁止手写散点钉；\n- 对历史行设变更白名单/只读保护；\n- 将指纹 `2ddc342e` 加入回归规则，命中即阻断写回。\n\n**红→绿验证大纲**\n- **红**：构造顶层镜像与 `seven_piece` 不一致、注入散点 SHA 钉、模拟三条目写回与历史行误改；校验器应失败，旧流程应暴露多轮同步/超范围 diff。\n- **绿**：只改权威源后生成器一次更新镜像与钉；全仓扫描无裸钉、无漂移；写回 diff 仅限允许文件/行，历史行零改动；幂等重跑无变更；CI 单轮通过，4 类假红归零；`2ddc342e` 回归用例常驻。\n- **验收**：写回由约 40 分钟/95 文件/6 轮同步收敛为一次生成+校验；历史行误改与同类指纹复发均为 0。",
+   "coverage": 0.8571
+  }
+ },
+ "delta_coverage": 0.07140000000000002,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

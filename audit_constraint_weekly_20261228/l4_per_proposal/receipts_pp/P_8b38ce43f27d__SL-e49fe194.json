@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:21Z",
+ "item_id": "KB-AUDIT98",
+ "task_id": "SL-e49fe194",
+ "mechanism_sha256": "1199478224b95c1d7136a36c326e0945b85536e63818a19507273c80308c27e6",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 33.518,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 429,
+   "completion_tokens": 2827,
+   "total_tokens": 3256
+  },
+  "text_source": "content",
+  "prompt_sha256": "aa42c6cd4b45c5c04514d9657748b8c8bfaa20f1df3ef40f70f9e17821536113",
+  "prompt_chars": 1008,
+  "response_sha256": "bec03f2455d00e86fa8c6074d8641654b326ec614a03369a0b42131690125659",
+  "response_chars": 779,
+  "text": "### 根因假设\n- **门禁判据是单边的**：只要求修复后检查为绿，未要求同一检查在修复前基线为红；因此“修复前通过、修复后也通过”的恒真/未触达缺陷检查会被误收。\n- **检查未被校准**：断言未触达缺陷路径，或 skip/mock/环境错误被当作通过；测试与修复同提交时，未在旧代码上重放。\n- **证据未固定**：基线、测试、环境、命令未有预注册与 SHA256 锁定，事后改判据或重跑可把假检查洗成真检查。\n\n### 最早的 shift-left 拦截点\n在**测试用例/PR 提交时、修复合并前**增加“红见证门”：把检查作为不可变工件，在干净环境对预修复父提交/基线运行；若退出码为 0、被跳过、因基础设施错误失败或失败签名不符，即拒绝。更早可在用例设计评审中要求声明预期红断言与复现步骤；自动化最早由该预修复基线运行捕获，而不是等修复后的 CI 绿跑。\n\n### 红→绿验证大纲\n1. **预注册锁定**：冻结缺陷断言、预期红失败签名、基线/修复 SHA、测试 SHA256、命令与环境、重复稳定性阈值；结果后不得改判据。\n2. **红**：在修复前父提交/基线运行**同一测试工件**，必须非零退出且命中预期缺陷断言；skip/环境错不算红。高风险项可加定向变异体或阴性对照，恒真检查必须被拒。\n3. **绿**：仅应用最小修复，以同一测试哈希、同一环境重跑，必须通过且红失败签名消失。\n4. **独立门禁复放**：CI 在隔离 worktree/容器中分别复跑红与绿，缺红证据或红绿同结果即 fail-closed 阻断合并；保留日志与哈希 provenance。\n5. **门禁自校准与回归**：用故意恒真的检查验证门禁确实会拒绝；保留回归测试。不得以增加样本/重复绿跑/换计分方式事后翻案，只允许修正门禁源头设计并按新预注册重跑红绿。",
+  "coverage": 0.4615
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:11Z",
+ "item_id": "KB-AUDIT124",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "c5ac16180aeb609c16f67abc971878dbfcc0ec85aa9c958a8f2769fea8b066b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.375,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 513,
+   "completion_tokens": 1923,
+   "total_tokens": 2436
+  },
+  "text_source": "content",
+  "prompt_sha256": "769eb0fdaeb28df9ba256fc1dabeaca3a1d9a7e4b629ed638bad086ae6c6e07d",
+  "prompt_chars": 1650,
+  "response_sha256": "8f1adc008c168f0323488799eef91d6c26af5cfc88a3a00a65b9444e8292e98b",
+  "response_chars": 720,
+  "text": "**根因假设**\n- 写回链路的 R5 批量替换按整账本/全局文本匹配执行，未把历史区与可写区物理隔离，也未按行 ID 限定作用域；历史行缺少不可变 manifest/摘要校验。\n- “历史行零回改”仅靠纪律和人工复核，无可执行门禁；因此 §4S855 被误改后只能人工发现回退。与 `shift_left fingerprint 2ddc342e` 同类复发，说明上次未修到机制层。可借鉴 proposal 的“口头声明≠实际行为”原则：不能只声明纪律，必须测实际写回行为。\n\n**最早左移检查**\n- 在写回 patch 生成/提交前（commit 前、merge 前）增加 fail-closed 校验：读取冻结历史行 manifest，对每个历史行 ID/内容摘要与基线比对；任何历史行字节或摘要变化即拒绝写回。\n- 更左一步：写回 API 只接受 append/delta 且必须带目标行 ID，禁止无作用域的整文件批量替换；批量替换只能命中活动区范围。\n\n**红→绿验证**\n1. **红**：构造含冻结历史行 §4S855 与活动行的账本夹具，执行 R5 批量替换（替换词同时出现在历史行和活动行）；断言所有历史行摘要不变、活动行按预期更新。修复前应失败并复现历史行被误改。\n2. **绿**：落地历史区 manifest/摘要校验、写回作用域限制和 fail-closed 拒绝逻辑；同一测试通过，历史行不变、活动行正常更新，违规 patch 被拒且不落盘。\n3. **回归**：加入 `2ddc342e` 同类用例、§4S855 补记用例及“仅改活动行”正例；CI/pre-commit 作为必需门禁，禁止以人工复核替代。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

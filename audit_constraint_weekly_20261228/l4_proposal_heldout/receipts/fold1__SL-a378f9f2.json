@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:11Z",
+ "fold": "fold1",
+ "task_id": "SL-a378f9f2",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.429,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 214,
+    "completion_tokens": 2476,
+    "total_tokens": 2690
+   },
+   "text_source": "content",
+   "prompt_sha256": "b0c11018f607e78f60238d5bb334849e0dbf6e3f976da77671660f2c2db30148",
+   "prompt_chars": 602,
+   "response_sha256": "00d237aa02f791bda0e8f52b9aa6ea34f1b03a01221f3c83bad31c16043dbee2",
+   "response_chars": 825,
+   "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把仓库中会合法增长的清单（`WORK_ITEMS.md` 条目、测试文件、审计目录）的“字段集合/剩余漂移数”固化成字面量快照，且生产逻辑与测试各自复制一份期望值；缺少从唯一权威源动态派生期望和“合成增长”夹具测试。仓库一增长，快照立即失配，形成级联假红和手工同步债。\n\n**最早可拦截的检查（Shift-left）**  \n在单测编写/PR CI 阶段加入“合成增长夹具”检查：在临时仓库/内存清单的基线外合法新增一条 ledger、test、audit 记录，运行 `proof_claim_comparator.py::live_regression` 及对应契约断言，要求只按权威源反映新增项，不因硬编码集合/计数产生无关漂移。并加轻量静态检查，禁止对易变清单使用硬编码字段集合和剩余数量。最早应在测试设计/代码评审时拦截，而不是等真实仓库增长后由 CI 假红暴露。\n\n**红→绿验证提纲**  \n1. **红**：新增回归测试，用临时仓库夹具构造基线并加一条合法增长记录；断言 `live_regression` 的漂移/字段集合由当前清单派生、仅包含预期新增项。当前实现应因硬编码计数/集合失败；同时保留 `test_11/12/20` 的现有失败作为对照。  \n2. **绿**：重构比较器，分离“稳定 schema 常量”和“易变仓库清单”；从权威源（账本解析、测试发现、审计目录扫描）动态计算字段集合与漂移数。替换 `test_11/12/20` 中的字面量：夹具测试用独立手工期望，真实仓库只断言不变量（全部条目被分类、无未知类别、异常项有声明），避免用生产 helper 反向计算期望造成自证。  \n3. **验证**：增长夹具测试转绿；旧硬编码断言不再需要手工同步；运行目标测试和全量测试；连续两次合成增长均通过且无需改测试/常量。",
+   "coverage": 0.625
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 14.32,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16651,
+    "completion_tokens": 2377,
+    "total_tokens": 19028
+   },
+   "text_source": "content",
+   "prompt_sha256": "65466798609c87f5e4361d31a5ee04fbb53582009f99cf31bebd2336a0e07008",
+   "prompt_chars": 45775,
+   "response_sha256": "e4fc55914f514d63b23fc593cc089c71f3c7f8de45f062c227679f5dfb71d6ff",
+   "response_chars": 1028,
+   "text": "**根因假设**\n- 期望值被当作“当前仓库快照”硬编码在 `live_regression` 与 `test_11/12/20` 两处：字段集合、剩余漂移数量都不从权威清单/结构契约派生。仓库合法增长只改变账本、测试、审计目录，快照不会同步，因此必然级联假红；两处双写又造成手工同步漂移。\n- 更深层是把“与固定快照相等”误当不变量，而真正应验证的是“结构契约成立、合法增长不破坏语义、非法漂移仍被拦截”。\n\n**最早的 left-shift 检查**\n- 在 artifact 发现/装载边界、进入 `live_regression` 全量回归之前，加契约检查：每个条目必须唯一落入分类桶，字段集合满足 schema，计数由桶聚合/权威 manifest 推导，未知字段与未分类项直接失败；例外只允许集中在带 owner/expiry/reason 的 manifest 中，不能散落为测试字面量。\n- 加“合法增长仿真”单测：临时加入一条合法 ledger/test/audit 记录，断言比较器仍绿；再加未知字段负控，断言必须红。该检查必须注册进 CI/调用链，避免“写了但没执行”（KB-AUDIT03）。\n- 若保留 golden，只能由单一生成器从 manifest 生成，CI 校验“重新生成无 diff”；失败后进入返工回路：合法增长更新 manifest/生成物，非法漂移修数据。\n\n**red→green 验证提纲**\n1. **红**：新增回归测试，合成一次合法增长；当前硬编码下 `live_regression`/`test_11/12/20` 应出现假红。同时保留负控：注入未知字段或删除必需字段必须红，防止修复变成单纯放宽。\n2. **改**：抽出单一 `expected_contract`/manifest loader；`live_regression` 与测试共用从权威源派生的字段集和计数；删除硬编码集合与“剩余漂移数量”，改为 unresolved 数量与 manifest 对账；失败信息输出可定位 diff。比较器只消费契约、不自动改写期望，避免自证/Goodhart。\n3. **绿**：运行目标测试与全量回归；合法增长用例绿、非法漂移负控仍红、重新生成 golden 无 diff；再在真实仓库跑 `live_regression` 与 `test_11/12/20`，确认无需手工同步且检查确实被调用。",
+   "coverage": 0.525
+  }
+ },
+ "delta_coverage": -0.09999999999999998,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

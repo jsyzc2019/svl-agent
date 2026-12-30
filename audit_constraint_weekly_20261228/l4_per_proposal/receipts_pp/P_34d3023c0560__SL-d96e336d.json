@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:22Z",
+ "item_id": "KB-AUDIT42",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "64d0ef84cf430f39067a77a5bd17fccde4aa1113ee071e74ac238ce19d4ee83c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.86,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 458,
+   "completion_tokens": 1982,
+   "total_tokens": 2440
+  },
+  "text_source": "content",
+  "prompt_sha256": "5a373e25a2294e854318bd5167ef212a3d711c11ac13c65c94390d05da893715",
+  "prompt_chars": 1200,
+  "response_sha256": "6eea440b9f6d6e8ad5635c57fb4aa4f9c80498812f7f207562252509c2ecd2a4",
+  "response_chars": 1034,
+  "text": "### 根因假设\n- `vendor_proposer.propose` 的适配层未对 provider 响应字段做规范化；回退分支只读取 `reasoning`，而 DeepSeek 实际返回 `reasoning_content`。\n- 因此 HTTP 200 时提取结果 `text=None`；下游又把 `text=None` 直接等价为 `empty_response`，混淆了“字段未识别/解析失败”与“模型确实空回复”，导致实验单元误判。\n- 可能缺少 provider contract/schema 校验，且空响应分类过粗。\n\n### 最早可拦截检查（shift-left）\n- 在 adapter 边界增加 provider contract fixture 单测/契约测试，早于实验单元和 E2E，并在 PR CI 执行。\n- 冻结一条 DeepSeek 形状的 HTTP 200 响应：含 `reasoning_content`、无 `text/content`，断言 `propose` 能正确规范化且不返回误导性的 `empty_response`。\n- 同时断言真正空响应仍分类为 `empty_response`；无法识别字段时返回 `schema_mismatch`/`missing_final_text`，而非 `empty_response`。\n\n### 红→绿验证\n- **Red**：新增失败用例：DeepSeek 200 + `reasoning_content` only，当前得到 `text=None` 并被判 `empty_response`。先冻结 fixture 哈希，避免只针对报错样本修补。\n- **Green**：修 adapter 字段优先级与规范化：识别 `content/text`，回退 `reasoning_content/reasoning`；若仅 reasoning 则按约定映射或显式标记 `reasoning_only`，不得归为 `empty_response`。保留原始响应供诊断。\n- **Regression**：真正空回复仍为 `empty_response`；其他 provider 的 `reasoning` 兼容；HTTP 200 且含 `reasoning_content` 不误判；用冻结的独立 provider fixture 做一次性验证，避免对开发样本过拟合。",
+  "coverage": 0.9444
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

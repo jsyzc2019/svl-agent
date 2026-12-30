@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:15Z",
+ "item_id": "KB-AUDIT31",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "965e9d6193018cdc78ab260edfd679b1b7bd5be07c641d828950c91f79267980",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.801,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 414,
+   "completion_tokens": 2302,
+   "total_tokens": 2716
+  },
+  "text_source": "content",
+  "prompt_sha256": "11f525460dae18a5aebcdb7ed5132d3a00f942fa71c831736625a8365c2da268",
+  "prompt_chars": 1253,
+  "response_sha256": "25cc81fcb04afdc2f220a4755c7d2249eea4d159aab94012526d6ab56abd63d5",
+  "response_chars": 911,
+  "text": "**根因假设**\n- `test_11_push_due_live_arrears_and_pushed_closure` 把 B62 推送前的可变现场快照硬编码进断言：23 批欠账、`last_section_pushed=826`。\n- 但共享/持久化状态已被上一批推送推进，B62 推送后实际 `pending_batch_count=0`；fixture 没有显式重置或校验前置状态，形成测试顺序/环境依赖的“全量 pytest 假红”。\n- 期望值来自历史快照而非从种子状态推导，与 PCC 快照式期望同族，属于测试隔离与可变状态耦合的结构债。\n\n**最早可拦截检查（Shift-left）**\n- 在 fixture setup 阶段加前置不变量/契约断言：B62 推送前必须满足 `pending_batch_count == 23` 且 `last_section_pushed == 826`（或由 fixture 参数生成期望值），不满足立即 fail fast。\n- PR CI 同时跑“单测隔离 + 随机顺序/全量顺序”并禁止测试硬编码可变现场计数/游标；最早可在测试 setup 或代码审阅阶段拦截，无需等到全量 pytest 暴露。\n\n**红→绿验证**\n1. **Red**：用当前全量顺序复现实际 `pending_batch_count=0` 与期望 23 不一致；新增前置契约断言，确认在未重置状态时 setup 即失败。\n2. **Green**：在隔离 fixture/临时库中显式构造 B62 推送前状态（23 批欠账、`last_section_pushed=826`），触发推送后断言 `pending_batch_count==0`，并用“推送前种子值 + 本次增量”推导 `last_section_pushed`，移除硬编码 23/826。\n3. **回归**：单测、全量、随机顺序、重复运行均通过；审计并改造同族 PCC/快照式期望，CI 保留前置状态校验防复发。\n\n该缺陷属测试隔离/快照债，不涉及 context-override 声明边界，提案指引不改变本计划。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

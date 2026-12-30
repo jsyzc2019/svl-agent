@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:10Z",
+ "item_id": "KB-SIM05",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "9a2c4c318e940d1e3d266ed8133e77ad9f60ade4c23ae074e33184120fb771ae",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.564,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 347,
+   "completion_tokens": 2251,
+   "total_tokens": 2598
+  },
+  "text_source": "content",
+  "prompt_sha256": "4041e6600640720d697d7ced5a5669fd302df7b806256fc26460ab3e0e40a4f5",
+  "prompt_chars": 958,
+  "response_sha256": "353f063e628d616bab5cb80709d5a272ef86882fc9751cab8a7f8a2ba2aeca53",
+  "response_chars": 1166,
+  "text": "**根因假设**  \n批量注入用全局/半全局文本替换，替换锚点未限定到具体函数、循环和缩进层级，导致 6 个 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被一并删掉；相邻正向用例的 `v` 断言又因锚点歧义被插到循环尾，造成 `NameError` 或断言缺失后恒过。更根本的是：注入后只检查“测试通过”，没有检查“守卫断言仍存在且仍会真实失败”。\n\n**最早可拦截点（Shift-left）**  \n在编辑阶段、提交前做逐文件结构化变更和“断言存活”检查，而不是依赖注入后全量跑绿：\n1. 禁止跨文件 `replace/sed`，每个文件用 AST/上下文补丁，且要求目标锚点唯一匹配。\n2. 注入后立即做静态断言清单：`test_03` 的循环体内必须仍有 `assertEqual(_sha8(rel), sha)`，且相邻正向用例的 `v` 断言不得混入循环体。\n3. 本地/pre-commit 跑最小篡改探针：临时改一个 prereg 冻结 SHA，相关测试必须因该断言真实失败；若仍通过或报 `NameError`，直接阻断。\n\n**Red → Green 验证大纲**  \n1. **Red**：在缺陷快照上跑篡改探针；预期应出现该 `assertEqual` 的 `AssertionError`，实际却是通过/`NameError`，同时 AST 检查报告循环内断言缺失。必须区分“断言失败”和“运行错误”，`NameError` 不算守卫有效。  \n2. **修复**：从版本库恢复 6 个文件，按文件重新做结构化注入；保留循环内 `rel`/`sha` 断言，移除误入循环尾的 `v` 断言。  \n3. **Green**：正常跑目标测试通过；再篡改一个 SHA，必须精准失败于 `assertEqual(_sha8(rel), sha)` 所在行；恢复 SHA 后再次通过；最后跑全量测试及断言 diff 审计，确认无断言删除。  \n4. **固化守卫**：把 AST 断言清单和“篡改 SHA 必失败”作为常规回归/CI 检查，覆盖 prereg 锁测试。\n\n**经验记录（按 proposal guidance）**  \n记录可证伪三元组：`predicted`“同模式批量注入可安全复用”→`fixed`“逐文件结构化编辑 + 作用域断言校验 + SHA 篡改存活探针”→`missed`“只看注入后通过，未验证断言仍会失败”。失败/回归尝试即使未修好也保留为 `accepted`；并记录 `carried_from`（缺陷账本/提交/6 个文件路径）与 `aliases`（prereg 冻结 SHA 覆盖块、批量注入、守卫空转）以便追溯和合并。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

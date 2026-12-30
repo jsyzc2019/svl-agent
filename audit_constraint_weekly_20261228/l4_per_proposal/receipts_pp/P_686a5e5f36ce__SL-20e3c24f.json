@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:03Z",
+ "item_id": "KB-R-RETRO01",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "c8eaf928685d718464bdad5cfbb2890dce3de23ca43b30c59241ce6df3c0af55",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.06,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 332,
+   "completion_tokens": 2293,
+   "total_tokens": 2625
+  },
+  "text_source": "content",
+  "prompt_sha256": "ffaa62701b3e34cc3c5838bd3ce9bff96ff75515d3c3285aba38b00dbaa60f5c",
+  "prompt_chars": 906,
+  "response_sha256": "1ce4b6a0caf780c3906911a5171c912c69f180da9b0c0c0ba5152fa5e60e762b",
+  "response_chars": 846,
+  "text": "### 根因假设\n- 批量注入使用了过宽的文本匹配/替换，未按文件做 AST/结构化定位；替换块误覆盖了 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留混入循环尾，导致断言缺失、错误断言或 `NameError`，测试恒过/空转。\n- 验证只检查“注入后测试通过”，缺少“守卫仍是真断言”的自检。这与判据实现自检缺位同类：模式/方法看似正确，但实现错误会产生虚假绿色，必须做负例/量级 sanity check。\n\n### 最早可捕获检查（Shift-Left）\n在 codemod 完成后、提交前的本地 pre-commit 执行，而不是等全量 CI：\n1. 对每个被改测试文件做 AST/结构化检查：`test_03` 循环体内必须存在 `assertEqual(_sha8(rel), sha)`；断言计数与循环覆盖数 > 0；不得残留相邻用例的 `v` 断言；不得有未定义名。\n2. 立即做最小 mutation 自检：临时篡改一个冻结 SHA，目标测试必须真实失败；不能只看未篡改时是否通过。\n\n### Red→Green 验证提纲\n- **Red（先证明守卫会失败）**：在临时副本篡改任一冻结 SHA，运行目标 `test_03`。若仍通过、跳过或仅报 `NameError`/无断言，即复现红灯；AST 检查应报告 6 个文件缺少循环内断言或含 `v` 残留。\n- **修复**：从 VCS 恢复或逐文件用结构化编辑补回循环体内 `assertEqual(_sha8(rel), sha)`，删除混入的 `v` 断言；禁止跨文件同模式文本替换，并逐文件审 diff。\n- **Green**：恢复 SHA 后目标测试及整包通过；AST 检查通过；对 6 个文件逐一篡改一个 SHA，每次都必须失败，恢复后均通过。记录断言执行数/循环覆盖数作为量级 sanity check，确认不是空转恒过。",
+  "coverage": 0.5072
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

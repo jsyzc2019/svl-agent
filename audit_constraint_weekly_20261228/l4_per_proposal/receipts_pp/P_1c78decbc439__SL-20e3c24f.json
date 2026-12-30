@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:00Z",
+ "item_id": "KB-AUDIT144",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "895e22689515be99a93d769876f5c74109893a83be8c35f8a320fe81de2f02c0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.999,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 650,
+   "completion_tokens": 1561,
+   "total_tokens": 2211
+  },
+  "text_source": "content",
+  "prompt_sha256": "5088ab899c46b82da2c612a1b7560547693fa51d9bf32d4fdf4ceb8a87c907cd",
+  "prompt_chars": 1890,
+  "response_sha256": "7e6748216d3b67019c9669b623355bfddb0c0d2d4cf9633e925971fbb66a2a64",
+  "response_chars": 828,
+  "text": "### 根因假设\n批量注入脚本用宽松文本替换/正则跨文件修改测试体，锚点不唯一且未按 AST/循环边界限定，误删了 6 个 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`；同时模板拼接把相邻正向用例的 `v` 断言残留带入循环尾。注入后只以“测试通过”为验收，未校验守卫断言仍存在且真正执行，导致静默空转（`NameError` 或恒过）。\n\n### 最早可发现的检查（shift-left）\n在“注入脚本生成 patch 后、提交/CI 跑测试前”增加自动检查：\n1. 对每个目标测试文件做 AST 解析，确认 `test_03` 循环体内仍存在 `assertEqual(_sha8(rel), sha)`，且 `v` 断言未被移入循环尾。\n2. 注入前后对比断言集合/断言计数，任何删除或迁移必须显式失败。\n3. 注入脚本单测使用多文件同模式 fixture，禁止仅靠文本替换；要求逐文件结构化编辑（AST/libcst 或唯一锚点 patch）。\n4. 预提交/CI 加最小“守卫活性”变异检查：临时篡改一个 SHA，目标测试必须失败。\n\n### 红→绿验证大纲\n- **红**：在修复前对受影响 `test_03` 运行目标测试；或临时篡改一个 SHA，确认当前测试仍通过/出现 `NameError`，证明守卫已失效。\n- **修复**：从版本控制恢复 6 个被删断言，改用逐文件结构化编辑重放注入；清理循环尾残留的 `v` 断言。\n- **绿**：\n  1. 静态检查通过：6 个文件循环体内均有 `assertEqual(_sha8(rel), sha)`，无残留错位断言。\n  2. 突变验证通过：临时改一个 SHA 时目标测试真实失败；恢复 SHA 后通过。\n  3. 运行受影响测试及相关 `prereg` 锁测试全部通过，并检查测试退出码与断言计数，不以“总体通过”替代守卫存在性验证。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

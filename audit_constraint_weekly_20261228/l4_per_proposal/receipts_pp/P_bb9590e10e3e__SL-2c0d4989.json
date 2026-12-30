@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:56Z",
+ "item_id": "KB-AUDIT143",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "05c20e489840498821654ab9a8ceb18a07f6ebfbb639f91f3aa4987170c4b356",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 37.178,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 550,
+   "completion_tokens": 3808,
+   "total_tokens": 4358
+  },
+  "text_source": "content",
+  "prompt_sha256": "ce5f27d1d6c99d437d6d2f06dda06ca436de9c76462ce699376e7447ed95bdca",
+  "prompt_chars": 1651,
+  "response_sha256": "631a471d9547046be907037481ba1f001d968346110bc7e23cc81665a32f9731",
+  "response_chars": 1163,
+  "text": "## 根因假设\n- 直接原因：`build_readme_stats --write` 的输出集合不完整，只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一写入事务中重建 `RELEASE_MANIFEST`。manifest 是这些文件的派生物，因此写入窗口内会出现“新文档 + 旧 manifest”或反向的跨代混合。\n- 并发放大：整点调度与全量 pytest 共享同一工作区；写入非原子，且缺少读写锁/代际指针/快照隔离。pytest 尾部 4 个用例读取时序靠后，命中中途失配而假红。\n- 测试侧缺口：缺少一个快速校验“写入集合是否完整、manifest 是否与派生文件同代一致”的契约测试。\n\n## Shift-left 最早可捕获检查\n在 PR CI 中增加秒级 `generator contract test`，先于全量 pytest 运行：\n1. 在临时仓库执行 `build_readme_stats --write`；\n2. 断言输出集合必须包含 `RELEASE_MANIFEST`；\n3. 重新计算 manifest，逐项比对 4 个派生文档与 `LIVE_STATE_SNAPSHOT`；\n4. 用并发 reader 在写入窗口内检查不得观察到跨代混合。\n同时在生成器发布前加 write-time invariant：manifest 必须覆盖当前 generation。这样无需等到整点调度 + 全量 pytest。\n\n## Red→Green 验证\n**Red**\n- 新增 `test_build_readme_stats_write_rebuilds_release_manifest`：当前实现失败，表现为 manifest 未更新或哈希/文件清单不符。\n- 并发回归：在第一个派生文件写入后设置 barrier，启动 reader/manifest 校验或尾部 4 用例；当前实现可稳定复现中途失配。\n- 负向用例：写入前崩溃时应保留旧完整代，不能留下半更新状态。\n\n**Green**\n- 将 `RELEASE_MANIFEST` 纳入同一 write set，由同一快照/版本计算，并在派生文件后生成。\n- 所有输出先写 staging，计算 manifest 后原子发布（generation 目录 + 原子 pointer/lock）；reader 取读锁或遇 generation 变化重试，测试改用隔离快照/临时副本。\n- 验证通过标准：契约测试绿；barrier 测试中 reader 只能看到旧完整代或新完整代；writer+reader 压力循环 0 mismatch；模拟整点任务并发运行全量 pytest，尾部 4 用例及全套均绿。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

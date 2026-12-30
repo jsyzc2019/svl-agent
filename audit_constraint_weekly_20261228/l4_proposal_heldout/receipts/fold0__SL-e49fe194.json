@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:17Z",
+ "fold": "fold0",
+ "task_id": "SL-e49fe194",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 9.644,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 130,
+    "completion_tokens": 1466,
+    "total_tokens": 1596
+   },
+   "text_source": "content",
+   "prompt_sha256": "6f456b002f724dd470550370dfac656d810223f176ffa02d329e7491e412415e",
+   "prompt_chars": 411,
+   "response_sha256": "babacf05793cd7e2c12e08233d8d11205fd98e7c5279214c65183f0cd97009e5",
+   "response_chars": 622,
+   "text": "**根因假设**\n- shift-left 门禁只验证“修复后为绿”，未强制要求同一回归用例在修复前基线上先失败；缺少基线执行、失败类型校验和用例-缺陷绑定。\n- 因此空断言、已修复依赖、被跳过/xfail、或与缺陷无关的测试都可能在修复前后同时通过，被误判为有效检查。\n\n**最早可拦截点（shift-left）**\n- 在测试提交/PR 首次 CI 阶段，对“仅包含测试变更”的补丁应用到修复前基线提交（base SHA）上执行目标测试，要求出现预期红；这是最早可自动化的拦截点。\n- 本地 pre-push 可做同样检查作为更左移的快速门禁；PR 门禁为强制兜底。\n- 红必须是预期断言失败/缺陷症状失败，不能是编译错误、环境失败、跳过或超时。\n\n**红→绿验证提纲**\n1. **红**：`base SHA + 仅测试补丁` 执行新增/修改的回归测试，期望失败且失败签名匹配缺陷；若通过则门禁拒绝。\n2. **绿**：`base SHA + 测试补丁 + 修复补丁` 执行同一测试，期望通过。\n3. **门禁负向验证**：构造一个修复前后都通过的假测试，确认门禁必须拒绝；同时验证跳过、空断言、非预期失败类型均被拒绝。\n4. **回归**：绿后运行相关测试集及必要全量回归，记录 base/head SHA、命令、退出码和失败日志。\n5. **验收标准**：门禁无“修复前红”证据即 fail closed，不允许人工声明替代可复现红。",
+   "coverage": 0.4615
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.254,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10668,
+    "completion_tokens": 1330,
+    "total_tokens": 11998
+   },
+   "text_source": "content",
+   "prompt_sha256": "adddd42a1cb9f389a771b3a9881209b6e6b5b7ab414df9a8ba47f692a7d55214",
+   "prompt_chars": 27479,
+   "response_sha256": "e03632cc9a5f8b1492bba54bc5a2c013facf067b5f7d4dae71e0ea8f07f53efd",
+   "response_chars": 654,
+   "text": "**根因假设**  \nShift-left 门只检查“修复后绿”，未强制“修复前红”；红/绿证据未绑定同一缺陷测试、父提交和失败签名。于是已有通过测试、空断言、跳过/排除、flaky 或未覆盖缺陷路径的检查也能通过，形成“修复前通过、修复后也通过”的假验证。门禁偏形式检查，缺少对红证据质量与精确 commit 的校验。\n\n**最早可拦截的检查（shift-left）**  \n在修复提交之前、测试先行阶段就拦截：对父提交运行新增/相关缺陷测试，必须失败且失败签名匹配缺陷；若父提交已通过，直接拒绝，标记“未验证红/测试未复现缺陷”。该检查应放在本地 pre-commit 或 PR 首个门禁，而不是等最终 CI。\n\n**红→绿验证大纲**  \n1. **固定复现**：写最小缺陷测试，明确触发路径与断言。  \n2. **验证红**：在修复前精确父提交运行同一测试，必须失败；记录 commit SHA、测试名、断言失败签名、退出码，排除编译/环境错误、skip/xfail。  \n3. **验证绿**：应用修复后，同一测试在同一环境通过；不得改弱断言或跳过。  \n4. **反向检查**：临时回退修复或注入缺陷，测试应再次变红，证明测试确实检测该缺陷。  \n5. **最终 commit 重验**：在最终要合并的精确 commit 上重跑红证据校验与绿测试，防止“验证后漂移”。  \n6. **门禁规则**：无有效 pre-fix red 证据则拒绝合并；红/绿证据与缺陷测试、父提交/最终提交绑定并留痕。",
+   "coverage": 0.6923
+  }
+ },
+ "delta_coverage": 0.2308,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

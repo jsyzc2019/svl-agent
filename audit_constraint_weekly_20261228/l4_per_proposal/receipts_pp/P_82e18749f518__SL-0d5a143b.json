@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:38Z",
+ "item_id": "KB-AUDIT37",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "b687fe85ec4eac81803278ed01a9c96d24a3a962301c4ad1cea6c7261caa575a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.412,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 421,
+   "completion_tokens": 2277,
+   "total_tokens": 2698
+  },
+  "text_source": "content",
+  "prompt_sha256": "941a640aa0227af96b168f2d54fc0f4cea60752b706194fb96e2d47af3feb84a",
+  "prompt_chars": 1116,
+  "response_sha256": "67a5d2c7c8d2eb346ef83cf1094a6178e3e53443f7b5f3150e9b6336e1435c84",
+  "response_chars": 902,
+  "text": "**根因假设**\nshift-left 账本只做记录存储，未做准入校验：`witness` 的 `proven` 状态、红→绿证据不是必填/未校验；CI 全量测试只跑测试，不消费缺陷修复记录的见证状态；§8 的约束没有落成会失败、会阻断的检查（非零退出/拒收/阻断合并），且门禁规则来源未绑定到 operator policy/§8，导致自报 witness 可“自授权”落账。\n\n**最早可拦截点（shift-left）**\n在 shift-left 记录提交/写入前（ingestion validator；若记录随代码提交，则前移到 pre-commit/PR pre-receive）做 schema + policy 校验：缺陷修复类记录必须绑定 `witness.status=proven`、`red_evidence`（修复前失败用例/commit）与 `green_evidence`（修复后通过用例/commit）、验证者/来源归因；不满足则拒绝写入并返回非零。CI 复用同一规则做纵深防御。规则配置须带 provenance：明确源自 §8/operator policy，不得由被审对象自设自证；agent 自生成 witness 只能作为候选证据，`proven` 需独立验证/审批。\n\n**红→绿验证 outline**\n1. **Red**：构造 `witness` 未 `proven`、缺红证据或缺绿证据的缺陷修复记录，验证当前可落账且 CI 通过；新增测试断言应被拒绝/CI 应失败。\n2. **Green**：实现写入闸门与 CI 门禁；无效记录被拒绝、账本不变、CI 非零退出；有效记录（`proven` + 红→绿证据 + 来源/验证归因）可通过。覆盖负例：仅 `proven` 无红/绿、仅红、仅绿、自报 `proven` 无验证者、缺 policy provenance。\n3. **回归**：CI 全量测试包含该门禁；移除证据或降级 witness 状态必须失败；存量不合规记录隔离/阻断而非静默接受；报告只给可归因的通过/失败证据，不采信自报“已生效”。",
+  "coverage": 0.6538
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:07Z",
+ "item_id": "KB-AUDIT145",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "34fe1b60db3885120341c5fc0ffa4f7767376dd08d1f330df5eab11070dad633",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.562,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 587,
+   "completion_tokens": 2228,
+   "total_tokens": 2815
+  },
+  "text_source": "content",
+  "prompt_sha256": "087bc593eddf7e1caa4fc7e86f6ca235d6b24c0df345cd63d8b5fe7e48bffbc5",
+  "prompt_chars": 1741,
+  "response_sha256": "f3a3c2d659015e306d778e15be0e4c4dc9f990739b2a09dc5812d4b726faaccb",
+  "response_chars": 925,
+  "text": "**根因假设**\n- **授权层级未合并**：`memory_distiller.ingest` 把“原则授权（十天闭环）”当通用放行，未识别更具体的 R2 用户裁定/七件套 KB 信任根约束；原则授权错误覆盖信任根裁定。\n- **写回前缺少强制 preflight**：未在 KB 写回/判定态变更前 grep/加载既有 `readiness/trust-root` 探针；探针发现与调用未纳入写路径。\n- **探针有效性未审计**：不能假设“有探针就能拦住”；缺少正/负对照验证，以及探针缺失/失效时的 fail-closed 与退出机制。\n\n**最早左移检查**\n- **CI/PR 层**：对每个 KB 写回/判定态入口做契约检查，必须调用统一 `preflight_trust_root()`；静态规则禁止绕过。\n- **运行前最早检查**：授权解析后、任何字节写前执行 preflight：grep + 注册表双源扫描 readiness/trust-root 探针；按“具体裁定 > 原则授权”排序；命中 R2/不可逆信任面即阻断并要求显式用户裁定；探针缺失/无效则 fail-closed，不写。记录探针 ID/版本/扫描结果。\n\n**红→绿验证提纲**\n- **Red**\n  1. Fixture：原则授权 + 既有 R2 七件套信任根裁定 + 待写 KB；当前实现应失败（发生写或无阻断）。\n  2. 探针效度正/负对照：植入已知 trust-root 标记应命中；无标记不误报；探针缺失/过期应阻断。\n  3. 授权优先级反例：仅原则授权不得越过 R2 裁定。\n- **Green**\n  1. 同一 fixture 在写前阻断，错误引用 R2 裁定与探针；字节级状态保持/恢复为 `0938b3df`，无 diff。\n  2. 预检日志含扫描源、探针版本、判定；仅显式用户裁定后可继续。\n  3. CI 静态检查所有 KB 写路径均调用 guard；回归覆盖 `0938b3df` 还原状态；探针失效时停用写回并升级人工，而非继续。\n- **验收**：红测全绿、无绕过路径、不可逆信任面零触碰，且探针自身效度有正负对照证据。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

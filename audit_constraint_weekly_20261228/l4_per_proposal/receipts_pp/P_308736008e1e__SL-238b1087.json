@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:30Z",
+ "item_id": "KB-AUDIT96",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "1c199b9dad52198b671b80f44bdadfa7792092545da4911457762337846148d9",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.86,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 424,
+   "completion_tokens": 1421,
+   "total_tokens": 1845
+  },
+  "text_source": "content",
+  "prompt_sha256": "e28c114920a86d4ae46f971c4e99311d3dc5e7f03079397f8cc5c31b2ff9497b",
+  "prompt_chars": 1239,
+  "response_sha256": "5f627322f14150fdaf2eec7003bf19d1f7ce57bce53f63dc9dd482f0b8766edd",
+  "response_chars": 663,
+  "text": "**根因假设**  \n写回路径把账本当普通文本做全量/批量替换，未区分“历史行”与“新增/补记行”；“历史行零回改”只停留在纪律口号，缺少写前不可变约束、写后行级 diff 门禁和回归用例。`§4S855 补记十一` 被误改说明检查未左移到替换候选生成阶段；与 `shift_left fingerprint 2ddc342e` 同类复发，说明上次修复未沉淀为机械审计。\n\n**最早可捕获检查（shift-left）**  \n在“生成替换候选之后、写入账本之前”增加只读预检：解析行归属，计算历史行快照哈希/逐行内容，要求候选 diff **只允许新增行或显式白名单行**；任何历史行变更立即 `reject`，边界例外 `escalate` 给用户裁定。检查输出 diff、哈希和拒绝原因，作为可复核证据而非“可信标签”。同一检查应被写回脚本、pre-commit/CI 复用，禁止裸全量 `replace`。\n\n**红→绿验证大纲**  \n- **红**：构造含历史行 `§4S855 补记十一` 与待替换新行的脱敏样例；运行当前批量写回，历史行被改，守卫测试/CI 应失败并记录为 `2ddc342e` 同类回归用例。  \n- **绿**：实现 scope-aware 替换与写前 guard；断言历史行逐字节不变、目标新行正确变更；故意注入历史行改动必须被拒绝且给出可审计证据。通过后才 `adopt`，自动检查只给 `verify/reject`，例外交用户 `escalate`，不把自报 flag 包装成高可信。",
+  "coverage": 0.72
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

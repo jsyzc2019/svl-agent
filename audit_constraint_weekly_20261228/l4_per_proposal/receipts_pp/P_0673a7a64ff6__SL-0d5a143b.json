@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:14:17Z",
+ "item_id": "KB-AUDIT151",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "5ec26603ba780cf2a62563c156423b4b4cf721f243febb06c61d2113bddf70b3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.898,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 480,
+   "completion_tokens": 2019,
+   "total_tokens": 2499
+  },
+  "text_source": "content",
+  "prompt_sha256": "0c65de44fe98b097aa736255466f8237ac833e4e73eae289894a615832ee477d",
+  "prompt_chars": 1443,
+  "response_sha256": "1a7b20ec2714e3a3eea00a2fbd0eec79465f1b7a23d725debf11c4d18a8f62a7",
+  "response_chars": 1305,
+  "text": "## 根因假设\n- **控制面缺失，而非测试能力不足**：shift-left ledger 把 `witness` 当成可选/自由文本字段；写入路径没有 schema、状态机和语义校验，未强制 `status == proven`，也未验证存在可复现的 red→green 证据（失败命令/日志与通过命令/日志、提交范围、哈希）。\n- **失败开放（fail-open）**：记录写入和合并流程不因 witness 不合格而失败；CI 只跑全量测试，没有运行 ledger policy gate，因此 §8“失败的检查才是约束”落空。\n- **深层原因**：把“有记录/记录者自述已 proven”误当成“约束已生效”，缺少外部可验证证据与反馈闭环；主观声明不能替代可复现证据。\n\n## 最早可拦截的检查（shift-left）\n1. **记录生成/写入前**：在创建工具、模板或 pre-commit 中运行 `witness-validator`，对 schema 与语义做 fail-closed 校验；不合格直接拒绝写入，而不是先落账后补。\n2. **PR 合并前兜底**：新增必需 CI 检查 `shift-left-gate`，仅对新增/修改 ledger 条目及其 witness 证据验证；未 proven、无 red→green、证据不可复现即非零退出并阻止合并。\n3. 全量测试保持原职责；**门禁必须是独立且 required 的检查**，不能依赖测试套件顺带发现。\n\n## Red→Green 验证大纲\n1. **Red（先证明当前会漏）**\n   - 增加负向夹具/测试：witness 缺失、`status != proven`、无 red 失败证据、无 green 通过证据、red/green 不可复现或顺序不成立、记录无 witness 直接追加。\n   - 新增一个“缺陷修复但 witness 未 proven”的临时 PR/分支：运行门禁应失败并给出明确错误；当前系统会通过，从而复现缺陷。\n2. **Green（实现后应拦截）**\n   - 定义并强制 witness schema：`defect_id`、`witness_id`、`status=proven`、`red_cmd/log_hash`、`green_cmd/log_hash`、提交范围、时间/责任人。\n   - 写入器改为 fail-closed；CI 增加 required `shift-left-gate`，校验状态与 red→green 语义证据。\n   - 同一组负向夹具全部被拒绝；合法 `proven + red→green` 正向夹具通过；无 witness 的缺陷修复 PR 被 CI 阻断；带合格 witness 的 PR 通过且全量测试保持绿色。\n3. **回归与迁移**\n   - 对历史未证明记录做显式迁移/限时 waiver，禁止静默放行新记录。\n   - 增加契约测试，防止 witness 再被降级为可选字段或 gate 被移除；记录 gate 绕过次数并告警。",
+  "coverage": 0.7308
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:22Z",
+ "item_id": "KB-AUDIT114",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "3932c11eff675a0b7dda9f580d17cbdc1047a56ab688b0f9f50fd36a02ff76f5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.797,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 545,
+   "completion_tokens": 2331,
+   "total_tokens": 2876
+  },
+  "text_source": "content",
+  "prompt_sha256": "40c2ae0f83f145481be0a160e88bff21a75225732fe9489b80ae134195fb2c7e",
+  "prompt_chars": 1634,
+  "response_sha256": "32fa60d77af6f5c2b18a9d3aa87baa58adfd3a42473bcf982a99b88f7f4b9a40",
+  "response_chars": 1196,
+  "text": "## 根因假设（事后假设，需复现确认，不冒充事前预注册结论）\n- `setUpClass` 加载的 `cls.prereg` 是类级共享可变 `dict`；`test_01_prereg_pre_lock` 中的 `frozen` 与 `cls.prereg` 存在共享引用/别名（或直接在其上执行 `frozen[_k]=…`），导致原地写污染共享态。\n- `test_02_prereg_digest_intact_after_backfill` 再从同一 `cls.prereg` 重算 digest，读到被覆盖字段，因此出现顺序耦合假红：`9bd919d2 != 6158d095`。\n- 验证性判据：单跑 `test_02`、先跑 `test_02` 再跑 `test_01`、或先快照并隔离共享态后重跑，应不再复现同一差异；若仍复现，则根因假设不成立。\n\n## 最早左移检查（shift-left）\n1. **夹具洁净度检查最早可捕获**：`setUpClass` 后保存 `cls.prereg` 的 canonical JSON hash + `deepcopy` baseline；每个测试 teardown 立即断言共享 fixture 未被原地修改，尤其 `test_01` 后、`test_02` 前。\n2. **写时复制约束**：共享 fixture 只暴露只读视图（如 `MappingProxyType`）或提供 `copy_for_test()`；测试内同步覆盖只能对 `dict()`/`deepcopy()` 局部副本操作，禁止直接写 `cls.prereg`。\n3. **CI 顺序解耦门禁**：增加随机/逆序执行与重复运行，将“顺序耦合”在合并前变红；不能因共享态污染常见就接受，需制度性检查而非靠自觉。\n\n## 红→绿验证\n- **Red**：固定顺序 `test_01 → test_02`，复现 `test_02` digest 断言失败（`9bd919d2 != 6158d095`），且共享 fixture hash 较 baseline 改变；反序或单跑 `test_02` 通过，确认顺序依赖。\n- **Fix**：`test_01` 中改为 `local = copy.deepcopy(cls.prereg)`（浅层够用则至少 `dict()`），在 `local` 上完成 `frozen[_k]=…`；绝不回写 `cls.prereg`。\n- **Green**：同序、逆序、随机序、单跑、重复跑均通过；`test_01` 后共享 fixture hash 不变；`test_02` 重算 digest 等于锁定值 `6158d095`。保留回归断言：任何测试结束后共享 fixture hash 必须与 baseline 一致。",
+  "coverage": 0.549
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

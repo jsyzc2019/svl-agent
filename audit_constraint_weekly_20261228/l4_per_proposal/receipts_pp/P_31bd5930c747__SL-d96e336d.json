@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:54Z",
+ "item_id": "KB-AUDIT06",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "d3f14fff809ec4bc173458127d80efc34c8ffa029da71ebfd6198f2c992e5270",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.279,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 329,
+   "completion_tokens": 1513,
+   "total_tokens": 1842
+  },
+  "text_source": "content",
+  "prompt_sha256": "6f26a64619ca8e7e531f99a5e48b63a73f92229bad4b5baaf85d87971abe307a",
+  "prompt_chars": 914,
+  "response_sha256": "2e8009b5435f8ba6b12c0709559e0b03a28954a9db5b629f9e028b278c2ee90a",
+  "response_chars": 979,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应解析/回退路径只识别 OpenAI 风格的 `reasoning`，未适配 DeepSeek 实际返回的 `reasoning_content`。HTTP 200 被当作成功响应，但文本提取结果为 `None`，下游实验单元遂将其误判为 `empty_response`。本质是 provider 响应字段契约未在边界层做适配与校验，而非模型真的返回空内容。按 claim-vs-code 的第二层核对思路：不能只确认“存在 reasoning 回退分支”，还要核对实际 payload 的字段名与结构。\n\n**最早可拦截的 shift-left 检查**  \n在 PR CI 增加 provider contract/fixture 测试：使用脱敏的真实 DeepSeek HTTP 200 响应样本（含 `reasoning_content`、无 `reasoning`），直接调用 `vendor_proposer.propose`，断言返回文本非空且不触发 `empty_response`。同时在解析边界增加运行时守卫：HTTP 200 但未识别到任何文本字段时抛 `schema_error`/`provider_response_invalid`，不要归类为 `empty_response`。\n\n**红→绿验证大纲**  \n1. **Red**：新增 DeepSeek fixture 单测，当前实现返回 `text=None`/`empty_response`，测试失败。  \n2. **Green**：扩展提取逻辑，支持 `reasoning_content` 并做 provider 字段归一化；保留既有 `reasoning`/`content` 契约，避免破坏其他 vendor。  \n3. **回归**：覆盖 `reasoning`、`reasoning_content`、正常 `content`、真正空响应、HTTP 200 但未知字段；分别断言成功文本、`empty_response`、`schema_error`。  \n4. **集成冒烟**：用 mock DeepSeek 服务跑实验单元，确认不再误判 `empty_response`。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

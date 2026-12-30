@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:53Z",
+ "item_id": "KB-AUDIT11",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "10f13e00fcc9a91b6543044c1fcd31a2e656ad64146cfb6ee32995244399b741",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.841,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 504,
+   "completion_tokens": 1540,
+   "total_tokens": 2044
+  },
+  "text_source": "content",
+  "prompt_sha256": "505f20e65fbfd7ce2ec5e9577be399af9d7c2a7c10d36a7c1566f2d782057e32",
+  "prompt_chars": 1326,
+  "response_sha256": "a0b82f1a79d23740b4abbaf6323a40c906f8b980ae7a35d15fef59c321c0ac99",
+  "response_chars": 910,
+  "text": "**根因假设**  \n该用例把“测试运行时查到的现场状态”当成稳定契约：硬编码 B62 推送前 `pending_batch_count=23`、`last_section_pushed=826`。B62 上批推送已经推进现场，导致 `pending_batch_count=0`，因此用例不是验证推送/闭环逻辑，而是在验证某个时间点的库快照；与 PCC 快照式期望同属“测试依赖可变现场数据”的结构债。修复方向是隔离夹具、显式造数、断言不变量而非现场常量。\n\n**最早可拦截点（shift-left）**  \n1. 静态门禁：禁止测试中直接硬编码 `pending_batch_count`、`last_section_pushed` 等现场快照常量；要求由 fixture 或参数化输入生成期望。  \n2. 用例 setup 前置断言：在执行 B62 推送前先校验“测试确实处于声明的初始态”（如 `pending_batch_count==23` 且 `last_section_pushed==826`）；若现场已被上批推送改变，应在 setup 明确失败并提示夹具未隔离，而不是在业务断言处假红。  \n3. 定向回归门禁：每次推送/迁移后先跑该隔离用例，再跑全量 pytest，避免等到全量阶段暴露现场漂移。\n\n**红→绿验证**  \n- **红**：在当前 `pending_batch_count=0` 现场运行该用例，复现失败；确认失败点源于现场状态与硬编码常量不一致，而非推送逻辑错误。  \n- **改**：将 B62 推送前状态放入确定性 fixture/临时库，显式构造 23 批欠账并设置 `last_section_pushed=826`；推送后断言由输入推导出的结果（如 due 批全部处理后 `pending_batch_count=0`、`last_section_pushed` 推进到期望水位、闭环标记正确），不再依赖真实现场。  \n- **绿**：在同一 fixture 下重跑该用例通过；再以不同初始欠账数参数化验证推导期望；最后跑全量 pytest，确认不再受上批推送结果影响。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

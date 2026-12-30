@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:39Z",
+ "item_id": "KB-AUDIT100",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "201e8f79f64860beda7a228ecfcc118af71e9caa1d67e985cb300a2925438d57",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 35.172,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 585,
+   "completion_tokens": 3297,
+   "total_tokens": 3882
+  },
+  "text_source": "content",
+  "prompt_sha256": "328a7632f7d1966a3fcf26bcc737a262e5fa05a8af808525e2f7ac3abb31b85c",
+  "prompt_chars": 1558,
+  "response_sha256": "0f91461ab7f6bd55b270aa04ec79bfaf29d46da5a2256819d5799d52fbb8faf7",
+  "response_chars": 1445,
+  "text": "### 根因假设\n这不是 10 个孤立缺陷，而是 `mechanism_selfcheck` 反馈回路的系统性盲区：验证偏事后、样本池自组装/冻结、契约登记未强制、跨模块互钉靠局部再基线、期望被快照化。结果是“冻结样本通过率/accuracy”可看似改善，但关键能力——**rejection quality（抓篡改/识别非法增长的能力）**——可能崩塌，形成“系统在变好”的幻觉。\n\n分项根因：\n1. `boundary_attestation`：扫描条件顺序错误，字面前缀必要条件未前置，导致无条件 `re.split + fullmatch`，大仓 31s TIMEOUT。\n2. 6 例 `live_regression`：创建时未强制登记 `all_passed` 与主/二级契约，NO_CONTRACT 盲区累积。\n3. 3 例跨模块地基互钉：再基线只改局部钉，未做全仓扫钉，引发级联陈旧。\n4. `proof_claim_comparator`：以硬编码快照作为期望，仓库合法增长即腐坏；只覆盖旧样本，不能发现新样本/篡改样本退化。\n\n### 最早拦截点（shift-left）\n最早应在**提交前/PR CI**拦截，而不是等 nightly selfcheck：\n- 扫描器：PR 阶段跑大仓/合成大文件微基准 + 静态守卫，断言字面前缀不满足时不得进入 `split/fullmatch`。\n- 契约：`live_regression` 创建/修改即做 manifest lint，缺 `all_passed` 或主/二级契约直接失败。\n- 互钉：任何基线变更触发**全仓 pin 一致性扫描**，禁止只扫局部模块。\n- 比较器：测试夹具注入“合法增长”和“篡改”两类变化；合法增长必须绿、篡改必须红，禁止只验旧快照。\n- 反馈回路：定期加入 2%–5% 新样本/held-out/canary（含已知篡改对照）做 controlled exploration；不能只优化冻结的 6 例自组装池。\n\n### Red→Green 验证\n1. **Red**：先固化 10 例失败与 canary 对照：\n   - 大仓扫描触发超时，且非匹配行仍调用 `split/fullmatch`；\n   - 6 例缺 `all_passed`/二级契约；\n   - 全仓扫钉报出 3 例/共 49 处陈旧；\n   - 合法增长夹具被硬编码快照误杀；\n   - 新篡改样本未被拒或 rejection quality 下降。\n2. **Green**：\n   - 前置字面前缀判定后再分词/匹配，非匹配行零 `split`；扫描在 CI 预算内；\n   - 补齐 6 例主/二级契约与 `all_passed`，并加 PR 门禁；\n   - 一次性全仓扫钉更新 49 处，重跑级联至 0 陈旧；\n   - 比较器改为结构/语义不变量与差分校验，允许合法增长、拒绝篡改；\n   - 10 例全绿，且 canary/新样本验证抓篡改能力不降。\n3. **防回退验收**：看板同时看 timeout、缺契约数、陈旧钉数、合法增长通过率、篡改检出率/rejection quality；**不以冻结池通过率单独放行**。controlled exploration 下 accuracy 可暂时下降，但只要 rejection quality 稳定/提升即可接受；否则视为“系统在变好”假象。",
+  "coverage": 0.5974
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

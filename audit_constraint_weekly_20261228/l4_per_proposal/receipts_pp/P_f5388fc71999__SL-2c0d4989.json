@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:10Z",
+ "item_id": "KB-META198",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "68ccd35da3bc565bd509f33b24ea952a1eb84d68caedd88f5ab748fcbb282f7f",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.893,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 413,
+   "completion_tokens": 2022,
+   "total_tokens": 2435
+  },
+  "text_source": "content",
+  "prompt_sha256": "9373d5ab47d55a36fb71edfa01fda373897cf164f964c040ef71151680960e24",
+  "prompt_chars": 1048,
+  "response_sha256": "d6a39368539068ca7042e017761d5326b68825d6d37c633def8c5a4bbea39138",
+  "response_chars": 1002,
+  "text": "### 根因假设\n`build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 的生成集合不一致：整点调度并发执行时，它只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，不重建 `RELEASE_MANIFEST`，且写入过程无锁/非原子。全量 `pytest` 运行期间读取到“派生文档已更新、manifest 仍旧/中间态”的不一致快照，触发 manifest 中途失配，导致尾部 4 个用例假红。本质是生成与消费之间缺少一致性边界和互斥。\n\n### 最早可捕获检查（Shift-Left）\n1. **生成脚本退出前门禁**：`build_readme_stats --write` 在返回 0 前校验 4 派生文档 + `LIVE_STATE_SNAPSHOT` 与 `RELEASE_MANIFEST` 的条目/哈希一致；不一致立即 fail-fast，不发布半成品。\n2. **pytest session 启动前门禁**：用 session-scoped autouse fixture 或 CI pre-test 在第一个用例前做同一一致性校验，并提示“疑似并发写入/需加锁”，早于尾部用例暴露。\n3. **统一生成入口**：由同一入口在锁内重建 manifest 并原子替换；若不允许并发，调度脚本应获取与测试读取共享的锁。\n\n### Red→Green 验证提纲\n**Red：**\n- 在“写派生文档后、更新 manifest 前”注入 barrier，启动 reader/pytest 读取，断言复现 `RELEASE_MANIFEST` 中途失配（确定性红）。\n- 并行运行 `build_readme_stats --write` 循环 + 全量 `pytest`，复现尾部 4 用例假红。\n\n**Green：**\n- 修复后同测试通过：writer 完成前读者只看到旧的一致快照，完成后 manifest 与派生文档一致；无中途失配。\n- 新增单测：`--write` 后 manifest 覆盖四派生文档 + `LIVE_STATE_SNAPSHOT`；模拟中途失败不留下可读半成品。\n- 并发回归：调度写入与全量 pytest 压力并行，全部通过；关闭调度时同样通过，确认此前为竞态假红而非产品逻辑失败。",
+  "coverage": 0.963
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

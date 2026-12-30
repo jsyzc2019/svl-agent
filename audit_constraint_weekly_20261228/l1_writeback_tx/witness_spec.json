@@ -1,0 +1,12 @@
+{
+ "name": "L1 历史行写守卫：legacy 只查标记存在必红、字节级 sha8 对拍必绿",
+ "test_source": "audit_constraint_weekly_20261228/l1_writeback_tx/witness_test.py",
+ "with_fix_source": "audit_constraint_weekly_20261228/l1_writeback_tx/witness_target.py",
+ "node": "test_history_section_tamper_detected",
+ "revert_patch": [
+  {
+   "old": "def sections_unchanged(text, checkpoint):\n    # FIXED：对登记过的章节做字节级 sha8 对拍（不只查标记存在）\n    import hashlib\n    secs = split_sections(text)\n    drifted = []\n    for mark, expect in checkpoint.get(\"sections\", {}).items():\n        cur = secs.get(mark)\n        if cur is None:\n            drifted.append({\"marker\": mark, \"kind\": \"missing\"})\n        elif hashlib.sha256(cur.encode(\"utf-8\")).hexdigest()[:8] != expect[\"sha8\"]:\n            drifted.append({\"marker\": mark, \"kind\": \"modified\"})\n    return drifted\n",
+   "new": "def sections_unchanged(text, checkpoint):\n    # LEGACY：只查登记的标记是否仍存在，不做章节字节对拍（2026-12-30 缺陷形态）\n    import re\n    marks = set(m.group(0) for m in re.finditer(r\"<!-- §4S\\d+[^>]*-->\", text))\n    return [{\"marker\": m, \"kind\": \"missing\"} for m in checkpoint.get(\"sections\", {}) if m not in marks]\n"
+  }
+ ]
+}

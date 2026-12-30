@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:43:59Z",
+ "item_id": "KB-T04",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "6fb0ad92ca35a12bd486fe9b73863135b3a3457c5f5372651420a55f7f4345d7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.004,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 236,
+   "completion_tokens": 1716,
+   "total_tokens": 1952
+  },
+  "text_source": "content",
+  "prompt_sha256": "8a2b7cf5c930c969958683e99688f7055289fda040b97f77d90ef42b5d5d5b80",
+  "prompt_chars": 685,
+  "response_sha256": "c5c11df92cdd980ce590cc259b113d1294562addf4ccfae2364820cd556666d8",
+  "response_chars": 682,
+  "text": "- **根因假设**：`baselines.json` 同时保留顶层镜像与 `seven_piece` 两处事实源，且全仓 SHA 钉靠手工散点替换，缺少唯一源、生成/校验约束与行级定位；变更流程只有“同步+闸门”，没有失败后的返工回路，导致漂移、6 轮同步、4 类假红和 1 次历史行误改。与 `2ddc342e` 同类复发，说明上次只修了实例，未修机制。\n- **最早 shift-left 检查**：在编辑/提交前（pre-commit/本地 linter）做不变量校验：指定 `seven_piece` 为唯一事实源，顶层镜像必须逐项一致或由生成器产出且禁止手改；全仓 SHA 钉必须等于从 manifest 推导的期望值，禁止游离手写钉。失败时输出可操作 diff、文件/行定位和“再生成”命令；同时把 `2ddc342e` 固化为回归夹具。\n- **红→绿验证**：\n  1. **红**：回放 `2ddc342e` 夹具（镜像与 `seven_piece` 不一致 + 散点手工 SHA），pre-commit 与 CI 均应失败，且能定位到具体条目/行，不触发历史行误改。\n  2. **绿**：改为 SSOT，顶层镜像改为生成或强校验派生；SHA 钉改为引用/生成锁；提供幂等一键再生成；pre-commit 与 CI 复用同一检查；全仓扫描、回归、变异测试通过，重复执行无 diff，KB 写回不再多轮同步。\n  3. **闭环**：任一闸门变红必须进入“修复/再生成→重跑同一门→沉淀规则或夹具”的返工回路，并记录假红；闸门序列本身不是闭环。",
+  "coverage": 0.75
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

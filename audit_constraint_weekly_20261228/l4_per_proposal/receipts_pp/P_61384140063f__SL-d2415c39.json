@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:42Z",
+ "item_id": "KB-AUDIT148",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "10643cb2962661f96b0261aac691020633e134a08d405ddc5cfe34103a95b0fc",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.93,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 601,
+   "completion_tokens": 1875,
+   "total_tokens": 2476
+  },
+  "text_source": "content",
+  "prompt_sha256": "0805e722435786adc2c5a147470745128c5fa2784f7de41e7fc4e895a529deaa",
+  "prompt_chars": 1741,
+  "response_sha256": "86f80936aea18bd5f88ef1388b8ed563ce36d6842c3c7f531fad1316f4009d91",
+  "response_chars": 1008,
+  "text": "### 根因假设\n- `baselines.json` 顶层镜像与 `seven_piece` 是**双真源/双写**，缺少“唯一 canonical 源 → 生成镜像/派生 SHA 钉”的契约。\n- SHA 钉本是派生值，却被当作可手工散改的源数据；约 95 文件、6 轮同步、1 次历史行误改均是缺少生成器和变更边界校验的结果。\n- 与 `shift_left fingerprint 2ddc342e` 同类复发，说明上次修复是**一次性替换**，没有固化为提交前门禁/回归测试；4 类假红说明校验过晚且诊断信息不足。\n\n### 最早的 shift-left 检查\n在作者第一次修改 `baselines.json` 或任一 SHA 钉时，即 **pre-commit/PR 阶段**运行一个 fail-fast 检查 `baselines verify --strict`，而不是等到 KB 写回后：\n1. 顶层镜像必须等于由 `seven_piece` 生成的投影；\n2. 每个 SHA 钉必须可由 canonical manifest 推导，且只允许出现在生成区；\n3. 禁止历史行变更，变更文件须在白名单内；\n4. 输出精确到文件/字段/期望值，并提示唯一修复命令：重新生成而非手工替换；\n5. 将 `2ddc342e` 固化为回归 fixture。\n\n这样最早能在**首次散改 SHA 钉之前**拦住，而不是经历 6 轮同步后才发现。\n\n### red→green 验证提纲\n- **Red**：用 2026-12-30 三条目 KB 写回构造最小 fixture：顶层镜像不一致 + 一个手工 SHA 钉 + 一处历史行变异；`verify --strict` 必须失败，并准确报告三类问题。\n- **Green**：收敛为单一真源；顶层镜像改为生成物；SHA 钉由生成器统一更新；加入 pre-commit + CI + `2ddc342e` 回归测试。\n- **验证**：`verify --strict` 退出 0；生成器重复运行幂等；反向变异仍能变红；历史行 diff 为 0；三条目回放一次完成，无需手工散改/多轮同步；记录耗时、文件数、同步轮次、假红数为基线指标。\n- **判定纪律**：不以即时“看起来绿”结案；完成全量差分、重复运行和负向测试后再裁定，避免把评估自信误当成修复有效。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:04Z",
+ "item_id": "KB-SIM04",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "8b8c661b309f1008ca5a5dfaf9147c6ee910d0e59fca03a2b6385c2568b054ab",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.133,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 250,
+   "completion_tokens": 2978,
+   "total_tokens": 3228
+  },
+  "text_source": "content",
+  "prompt_sha256": "c68d85ff5186f147d0f01119ce090e80ff2142d78ec66788a670cf5f2c3a4649",
+  "prompt_chars": 718,
+  "response_sha256": "b0a44dfbbc8eebc730be94b9ef37e59beca5ec44a4a17997b9bae13f9f24bb60",
+  "response_chars": 1135,
+  "text": "**根因假设**\n1. 直接根因：`build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 生成不是同一个原子发布单元——只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未同步重建/原子发布 `RELEASE_MANIFEST`，或 manifest 单独后写。定时任务与全量 pytest 共享可写工作区且无锁/代际隔离，测试运行中可读到“新文档 + 旧 manifest”的中间态，导致 manifest 中途失配、尾部 4 用例假红。\n2. 测试审计层缺口：统计用例 oracle 把样本标准误算错，期望 `se=0.25` 而实际 `se=0.645`，期望 `t=10` 而实际约 `t=3.87`；缺少独立公式自检，是“审计工具需自审”在测试层的缺口。它不是竞态直接根因，但会污染修复验证。\n\n**最早的 shift-left 检查**\n- 在 `build_readme_stats` 的契约/单元测试阶段（早于全量 pytest）用临时工作区执行 `--write`，立即断言：`RELEASE_MANIFEST` 覆盖全部 4 派生文档 + `LIVE_STATE_SNAPSHOT`，内容哈希一致，且发布为单事务/原子代际；注入“写完文档但未写 manifest”的断点必须失败。\n- 同层增加测试 oracle 自审：用独立公式计算样本标准误和 t 值，拒绝旧期望 `(0.25, 10)`，要求约 `(0.645, 3.87)`。\n- 调度任务写前预检 manifest 覆盖项，缺项即非零退出；测试会话使用只读快照或独立工作区。\n\n**红→绿验证**\n1. **红**：确定性复现——注入发布断点，或并发执行 `build_readme_stats --write` 与 manifest verifier，断言 manifest 中途失配、尾部 4 用例失败；同时加入 oracle 自审用例，旧期望被参考实现判红。\n2. **改**：把 4 派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 作为同一发布单元：写临时代际、校验哈希后原子切换指针；必要时加写锁/版本号。测试使用只读快照或隔离工作区，调度器不得写测试共享目录。修正统计 oracle 为 `se≈0.645`、`t≈3.87`，并保留独立计算校验。\n3. **绿**：上述并发/断点用例通过；全量 pytest 与调度并发压测无 manifest 失配、无尾部假红；重复运行 manifest 哈希稳定；CI 将快速契约测试和 oracle 自审固化为门禁。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:07Z",
+ "item_id": "KB-AUDIT88",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "dcce8280ddaa9f06ffccec1b0550f76c9941075ad0da1c454acf3af87012aa41",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.544,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 378,
+   "completion_tokens": 1975,
+   "total_tokens": 2353
+  },
+  "text_source": "content",
+  "prompt_sha256": "67ad5d15fad12200632e9679feb31e7f9935d424c1799316c8741782fa3494cf",
+  "prompt_chars": 1109,
+  "response_sha256": "2216fc2b2935bef3eeb7ae6dfe53e6fa9a73fbca2cc899d7a0b45ca0fcad49e7",
+  "response_chars": 778,
+  "text": "### 根因假设\n授权层级被压成单一布尔：`memory_distiller.ingest` 把“原则授权（十天闭环）”误当作对 KB 写回的充分许可，未把“更具体的 R2 信任根裁定”和既有 readiness/trust-root 探针作为更高优先级门禁。具体缺陷是写回前缺少强制、fail-closed 的信任面预检：未 grep/加载既有探针、未按写回路径识别七件套 KB 信任根等不可逆面，导致一般授权越过用户裁定并改字节。应区分三层：原则授权存在 ≠ 具体信任根裁定/探针已识别 ≠ 目标字节获得写回许可。\n\n### Shift-left 最早检查\n最早应在任务准入/计划校验阶段、任何 KB 变更前执行只读“信任面预检”：扫描计划写回路径与既有 `readiness/trust-root` 探针、R2/不可逆裁定和受保护路径清单；命中信任根或探针未决即 fail-closed，要求具体 R2 裁定而非一般原则授权。该检查应前移到 CI 策略测试与 `ingest` 入口 dry-run，并输出审计记录；不能等到写回后再校验。\n\n### 红→绿验证\n- **Red**：构造含七件套 KB 信任根哨兵字节（以 `0938b3df` 还原态/哈希为基线）、既有 readiness/trust-root 探针和 R2 裁定的 fixture；仅给十天闭环原则授权调用 `ingest`。断言必须在任何写前拒绝且字节哈希不变；当前代码会触发写回/改字节，测试失败。\n- **Green**：加入强制预检后同一调用被阻断，前后字节摘要一致，审计记录包含探针扫描与 R2 保护命中；缺失探针扫描亦阻断。负向控制：非信任 KB 写回在有效授权下成功；仅显式 R2 特定裁定可进入受控流程；无部分写回；还原后哨兵与 `0938b3df` 字节级一致。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

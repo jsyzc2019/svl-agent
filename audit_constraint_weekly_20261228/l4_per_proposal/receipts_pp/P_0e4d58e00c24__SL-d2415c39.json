@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:14Z",
+ "item_id": "KB-AUDIT40",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "8afe7977c1653be58ae046397b19745e5f645a9902882443c19c7d35c8706680",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.42,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 465,
+   "completion_tokens": 2457,
+   "total_tokens": 2922
+  },
+  "text_source": "content",
+  "prompt_sha256": "cde373d1fae5d08e145056bffc70133152c2f48638261ab76e44ae48bf22992b",
+  "prompt_chars": 1273,
+  "response_sha256": "f475bf89c49b05695c4178a692d841f5e8041d8645a9620d96fefddc159e9888",
+  "response_chars": 838,
+  "text": "**根因假设**\n- `baselines.json` 缺少唯一真源：顶层镜像与 `seven_piece` 两套可写副本并存，SHA 钉又以散点字面量散布全仓；只能靠手工替换和反复同步，天然产生漂移、假红和多轮同步。\n- 缺少写回前不变量门禁：未校验“仅一个 canonical 镜像、所有 SHA 钉可由 manifest 重算、生成区不可手改、历史行不得触碰”，导致误改历史行并与 `shift_left fingerprint 2ddc342e` 同类复发。\n\n**最早 shift-left 检查**\n- 在首次写回/提交前运行 `baselines-consistency`：解析 `baselines.json`，断言顶层镜像与 `seven_piece` 只能有一个 canonical（另一个生成或删除）；扫描全仓 SHA 钉必须等于 canonical manifest 的生成值；禁止手改生成区；diff 白名单保护历史行。\n- 挂到 pre-commit + CI，并加入 `2ddc342e` 回归指纹用例；失败即阻止写回，而不是等 6 轮同步后暴露。\n\n**红→绿验证提纲**\n1. **红**：构造 fixture：双镜像并存、SHA 不一致、手工散点 pin、历史行被改；检查器必须失败并定位到具体文件/行。\n2. **绿**：选定唯一 canonical 位置；删除或生成另一镜像；用确定性 codemod/generator 重写全部 SHA 钉；生成区加只读标记；迁移后检查器通过。\n3. **回归**：模拟未来手工改 pin → CI 必须红；再执行 3 条 KB 写回（同任务、同预算）→ 绿，diff 仅含预期生成文件，历史行不变，无多轮同步和假红。\n4. **诚实性边界**：本任务不是 RSI/improver gain 声明，不套用 KB-AUDIT 四边界；验证只用固定检查器与匹配预算，不把同步次数/耗时下降冒充独立增益。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

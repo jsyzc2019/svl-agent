@@ -20,7 +20,8 @@ def test_01_production_bytes_unchanged():
         return hashlib.sha256(open(os.path.join(ROOT, rel), "rb").read()).hexdigest()[:8]
     assert sha8("svagent/mechanism_selfcheck.py") == "38de9b64"
     # build_readme_stats 未被锚定，但记录当前值防漂移
-    assert sha8("build_readme_stats.py") == "03f7cf32"
+    # （§4S858：L3 派生文档事务化改造 --write——持租约+同事务重建 manifest，590276b0）
+    assert sha8("build_readme_stats.py") == "590276b0"
 
 
 def test_02_conftest_cache_installed():

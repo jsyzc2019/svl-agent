@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:31Z",
+ "item_id": "KB-AUDIT116",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "462f174522eb347976258d7d2369bc14921ae722c038365709246047fbf6723e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.933,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 635,
+   "completion_tokens": 1430,
+   "total_tokens": 2065
+  },
+  "text_source": "content",
+  "prompt_sha256": "87439ab7000bb76402fc18ed9a0654d17c677cb4957e19368b9dc9c07e47bd8c",
+  "prompt_chars": 2062,
+  "response_sha256": "fd1c69474c1e9b8d5747359e0712046c9b57c6fe4b57c284d4462eefecec208b",
+  "response_chars": 874,
+  "text": "**补救计划（中文）**\n\n1. **根因假设**\n   - 批量注入脚本对多文件使用全局文本替换，模式未限定在 `test_03` 循环体 AST/代码块边界内，导致目标断言 `assertEqual(_sha8(rel), sha)` 被误删，并把相邻正向用例的 `v` 断言残留拼入循环尾。\n   - 注入后只检查“测试是否通过”，未检查“守卫断言是否仍存在且位于正确作用域”，因此空转/恒过或 `NameError` 未被及时识别。\n\n2. **最早可捕获的 shift-left 检查**\n   - 在注入脚本的 **post-write 阶段**（提交前、跑全量测试前）逐文件做结构化校验：解析 AST，确认 `test_03` 循环体内存在且仅存在目标 `assertEqual(_sha8(rel), sha)`，循环尾无相邻 `v` 断言残留；检查失败即回滚。\n   - 注入前做 dry-run diff 审查，禁止跨函数/跨用例边界的文本替换；改用 AST/节点定位或逐文件结构化编辑。\n   - 增加最小“守卫还在真断言”自检：临时篡改一个冻结 SHA，定向测试必须失败；恢复后通过。该检查应进入 pre-commit/CI 定向门禁，而不是只看注入后套件通过。\n\n3. **红→绿验证大纲**\n   - **红**：在临时分支重放或手工构造“删除循环断言 + 混入 `v` 断言”的损坏文件，运行目标测试/结构守卫，确认能明确报错（断言缺失或变异后未失败），复现静默空转。\n   - **绿**：修复 6 个测试文件，恢复循环体内 `assertEqual(_sha8(rel), sha)`，清除循环尾 `v` 断言残留；加入 AST/结构守卫回归测试；运行定向测试通过；再做 SHA 篡改变异测试，确认真实失败；恢复后全量相关套件通过。\n   - **防复发**：注入脚本改为逐文件结构化编辑、幂等、失败回滚，并保留“目标断言数量/位置”校验；对“通过率异常高、零失败”的锁测试触发空转审查，避免把筛选/空转当作成功。",
+  "coverage": 0.5942
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

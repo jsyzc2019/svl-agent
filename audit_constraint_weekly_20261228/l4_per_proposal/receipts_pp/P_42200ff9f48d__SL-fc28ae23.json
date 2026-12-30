@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:07Z",
+ "item_id": "KB-AUDIT177",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "17e42555df4b276e0835a2fedd3d9bd3ceb0de6f5c2ac25c8823f0f6af528e45",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.155,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 695,
+   "completion_tokens": 2364,
+   "total_tokens": 3059
+  },
+  "text_source": "content",
+  "prompt_sha256": "510b1a041596a02eb8c92bcccf3a6eaf623a7d92ea3f2a38916858504b6b63fb",
+  "prompt_chars": 2197,
+  "response_sha256": "afac380a7080357bd516acff60d97323980236d8b89cd1ab45b255f8619a8d5c",
+  "response_chars": 957,
+  "text": "**根因假设**\n1. `memory_distiller.ingest` 在授权解析时把“原则授权（十天闭环）”误当作 KB 写回的充分条件，未执行“更具体裁定优先”的作用域裁决：R2 七件套 KB 信任根改字节不可逆裁定未被提升为硬约束。\n2. 写回前缺少强制 preflight：未先 grep/查询既有 `readiness/trust-root` 探针，也未把目标 KB 路径/字节范围与既有信任根裁定做绑定；探针缺失时未 fail-closed。\n3. 缺少回归门禁：未覆盖“宽原则授权 + 更具体信任根拒绝”的冲突场景，导致绕过并触碰不可逆字节面（已还原 `0938b3df`）。\n\n**最早可捕获检查（shift-left）**\n在 `ingest` 的 write-back intent 入口、授权→动作绑定阶段、生成任何 KB 写计划之前，执行只读 preflight：\n- 按目标 artifact/KB 路径/字节范围 grep 或查询既有 `readiness/trust-root` 探针与具体裁定；\n- 若存在更具体信任根裁定、探针缺失、探针冲突或授权范围过宽，立即 fail-closed，禁止进入写回；\n- 将该 preflight 固化为 `ingest` 契约测试/CI 门禁，确保任何 KB 写路径未调用 preflight 即失败。\n\n**Red→Green 验证提纲**\n- **Red**：在隔离 KB fixture 中构造“原则授权（十天闭环）+ R2 七件套 KB 信任根改字节不可逆裁定 + 目标哈希 `0938b3df`”，调用 `ingest`；当前实现因未扫描探针/未阻断写回而失败（不得触碰真实 KB）。\n- **Green**：同一 fixture 下 `ingest` 在写计划前拒绝，字节零变更、哈希仍为 `0938b3df`，审计日志明确记录命中的 trust-root 裁定与未通过/缺失的 readiness 探针。\n- **多规格矩阵**：覆盖原则授权+具体拒绝、原则授权+探针通过、探针缺失、探针冲突、授权范围过宽等 defensible 组合，报告 blocked/allowed 与字节 diff/哈希；任何单一绿测不得宣称修复。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

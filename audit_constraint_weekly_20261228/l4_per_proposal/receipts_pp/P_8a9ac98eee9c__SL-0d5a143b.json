@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:20Z",
+ "item_id": "KB-AUDIT184",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "1e74f1c2b03290f9d9b3ac6608b6ebb1e263bb4bbf21f29d52893831ad848b8a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.613,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 666,
+   "completion_tokens": 1752,
+   "total_tokens": 2418
+  },
+  "text_source": "content",
+  "prompt_sha256": "4125c65fa2ba0b492b5eed959d89c9921a77e37ebfd3657ef64d9c758b3aa4e0",
+  "prompt_chars": 2315,
+  "response_sha256": "f824565bde703750300feef09884fde5f276c45f7f654cb3623ddb0e289f4d43",
+  "response_chars": 832,
+  "text": "**根因假设**\n- 缺陷记录账本与 witness 门禁解耦：写入/状态机允许 `witness` 缺失、未 `proven`、或非红绿证据的记录直接落账，校验只“记录/告警”不阻断。\n- CI 全量测试未把 ledgers 门禁作为必经 job，或门禁被路径过滤/手工绕过；默认放行而非 fail-closed，导致 §8“失败的检查才是约束”落空。\n- witness 的 `proven` 与 red→green 证据定义、格式和统一 linter 不明确；多写入入口（API、脚本、手工导入、迁移/回填）未统一校验，存在绕过面。\n\n**最早可拦截检查（shift-left）**\n- 最左：在缺陷记录创建/更新写入前做 schema + 状态机校验（本地 pre-commit / PR 阶段 ledger lint），强制 `witness.status == proven` 且 red→green 证据成对；缺失即拒绝落账，不写库、不合并。\n- PR CI 设为强制门禁；全量 CI 也必须包含同一 ledger gate，防止只在 PR 层有效而全量路径漏检。\n\n**红→绿验证 outline**\n1. **Red**：构造缺 witness、`unproven`、只有 red 无 green、只有 green 无 red 的记录，走真实写入入口与 CI；当前应能落账且门禁通过，复现“记录-only”缺陷并留存日志。\n2. **Green**：实现写入前 fail-closed 校验 + PR 强制门禁 + 全量 CI 必经 gate；同批 fixture 必须被拒绝，合法 `proven + red→green` 记录必须通过。\n3. **回归**：覆盖 API/脚本/导入/更新/迁移等全部入口与状态组合，避免只修单一路径；历史不合规记录做隔离/回填，不静默放行；验证缺失 witness 时全量测试与合入门禁均失败，合法记录全绿。",
+  "coverage": 0.7308
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

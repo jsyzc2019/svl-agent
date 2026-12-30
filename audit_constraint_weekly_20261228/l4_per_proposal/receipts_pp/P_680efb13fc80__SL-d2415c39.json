@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:24Z",
+ "item_id": "KB-META200",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "7398f5b7450533423df39e0452b13718f4bc585a8d67d973f0710ee3d99cb16c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.366,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 412,
+   "completion_tokens": 1583,
+   "total_tokens": 1995
+  },
+  "text_source": "content",
+  "prompt_sha256": "b3e13e70b8381ea52a45e823c90b63fb019d3db69fdb591f2b6d0f02794f6102",
+  "prompt_chars": 1026,
+  "response_sha256": "0e8489b637ebefc0d88db055ffa37bb2ac9f10d13e61aac8d0a44fc4c9b6336e",
+  "response_chars": 858,
+  "text": "**根因假设**  \n`baselines.json` 存在两个可写真相源（顶层镜像与 `seven_piece`），缺少 canonical accessor/一致性不变量；SHA 钉以手工字面量散落在约 95 个文件中，更新依赖全仓文本替换，没有生成/校验层和替换边界白名单。于是出现：部分同步导致 4 类假红；无上下文替换误改历史行；6 轮同步放大耗时。`shift_left fingerprint 2ddc342e` 复发说明现有检查只验最终内容，未验“单一来源 + 替换范围 + 原子写入”。\n\n**最早左移检查**  \n在 KB 写回脚本读入 `baselines.json` 后、第一次写入/替换前加只读 gate，并同步为 pre-commit/CI 检查：  \n1. 禁止顶层 mirror 与 `seven_piece` 同时作为可写源，或断言二者由同一 canonical 生成且逐字段相等；  \n2. 审计所有 SHA 字面量，必须能追溯到 baselines/registry 生成，禁止未登记散点；  \n3. 替换计划先 dry-run diff，只允许声明文件/JSON 路径/行范围，命中历史行或非 allowlist 即 fail；  \n4. 全量生成后一次原子写入，禁止多轮部分同步后再校验。  \n\n**红→绿验证**  \n- **红**：构造 fixture：mirror 与 `seven_piece` 不一致、散点 SHA 过期、历史行含旧 SHA、替换命中历史行、部分同步状态；gate 应全部失败并输出路径/行号/fingerprint。  \n- **绿**：改为单一 canonical（删除或生成 mirror），SHA 钉由生成器产出并校验，替换使用 JSON 路径/上下文白名单，写入原子化；同一 fixture 全绿，正常写回 diff 仅含预期 3 条目相关变更；回归 `2ddc342e` 场景，确认 CI 在 pre-commit/PR 阶段阻断复发。",
+  "coverage": 0.75
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

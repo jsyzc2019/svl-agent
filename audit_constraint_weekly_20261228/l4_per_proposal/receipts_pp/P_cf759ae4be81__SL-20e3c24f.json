@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:51Z",
+ "item_id": "KB-AUDIT29",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "d8ccfecada35b7fedbc844924ad9bb9aba7188aecb3c404a8dcd2fbb15cf6de1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 12.686,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 476,
+   "completion_tokens": 1248,
+   "total_tokens": 1724
+  },
+  "text_source": "content",
+  "prompt_sha256": "95847c539f1e1368b86f9be4b7d413db5305b005ef196d14424516d9de1f771a",
+  "prompt_chars": 1347,
+  "response_sha256": "8f51d87e48bd79eb73dfec231489e469f3ce7f9f138a5109a0acb1d75514f903",
+  "response_chars": 1239,
+  "text": "## 根因假设\n\n- 批量注入脚本对多文件用了同一条“文本/正则替换”，替换匹配范围超出了目标覆盖块：既吞掉了 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 断言行，又把相邻正向用例里残留的 `v` 断言写到了循环尾部。\n- 文本替换不做作用域/AST 感知，无法区分“覆盖块边界”和“循环体内的断言”，且没有对注入结果做结构化校验，导致 `sha`/`_sha8` 引用悬空（`NameError`）或断言实际不执行（静默恒过）。\n- 相邻的 `v` 断言被错位保留，进一步掩盖了循环断言丢失——注入后“跑绿”被误当作成功信号，而非“守卫是否真的在断言”的信号。\n- 与提案指导中的 compute saturation honesty 无关（该指导针对 scale/loss 声明自洽性，本缺陷是测试注入误删，不适用）。\n\n## 最早能拦住它的检查（shift-left）\n\n1. **注入前的原始基线校验**：记录注入前每个目标文件的断言清单（`assertEqual(_sha8(rel), sha)` 出现次数与所在行/AST 节点），作为替换后的对照基线。\n2. **改动后、提交前的守卫存活检查（最关键）**：在临时副本中篡改 1 个 SHA，期望对应测试真实失败；若仍通过即视为注入损坏并阻断提交。\n3. **AST/结构化 diff 断言**：确认 6 个 `test_03` 的 `assertEqual(_sha8(rel), sha)` 仍位于循环体内，循环尾无残留 `v` 断言，且无未定义名（可用 pyflakes/lint）。\n4. 用一个简单的 pre-commit/CI 脚本把 2–3 固化，替代“只看注入后是否通过”。\n\n## red→green 验证大纲\n\n- **Red（复现缺陷真身）**\n  - 在修复前版本上运行这 6 个测试：观察到 `NameError` 或恒过；\n  - 篡改其中一个 SHA 后再跑：若仍通过，证明守卫已空转（这就是最小失败证据）；\n  - 记录 `assertEqual(_sha8(rel), sha)` 缺失与循环尾残留 `v` 断言的文件清单。\n- **Green（结构化修复 + 守卫复活）**\n  1. 逐文件用结构化编辑（AST/libcst 或按块定位）恢复 `assertEqual(_sha8(rel), sha)` 到循环体内，删除循环尾错位的 `v` 断言；\n  2. 逐个文件做**篡改 SHA → 期望失败 → 还原**的变异检查，6 个文件全部通过；\n  3. 跑完整套件通过；\n  4. 复核守卫计数/位置与基线一致、无未定义名，且循环体内断言在 AST 中真实存在。\n- **收尾沉淀**：把“多文件同模式注入必须逐文件结构化编辑 + 篡改一个 SHA 的最小验证”写进操作约定/检查清单，防止只以注入后测试通过为成功判据。",
+  "coverage": 0.5072
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:37Z",
+ "item_id": "KB-AUDIT127",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "ece26ea3c67e61891732cf0694af9eb2717f87c8f3d4bfd4338c1ef0e6df5181",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.34,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 537,
+   "completion_tokens": 1904,
+   "total_tokens": 2441
+  },
+  "text_source": "content",
+  "prompt_sha256": "194f16ec1fcadd855530f5d0052122dd4913721eeb006e2cbb1922411b6bbe18",
+  "prompt_chars": 1765,
+  "response_sha256": "c41fd9b995b2bbf68571d176c20dcdde0ee44d27cd1ebb58787536d918f33db1",
+  "response_chars": 922,
+  "text": "### 根因假设\n测试把“上一批推送后遗留现场”的 `pending_batch_count=23`、`last_section_pushed=826` 硬编码为快照期望，未在 arrange 阶段显式构造/隔离状态。B62 推送后现场已推进为 `pending_batch_count=0`，测试仍按旧现场断言，形成假红；同时需区分两种机制：①测试结构债（快照式硬编码、共享/持久化状态耦合）；②“上批推送漏网钉”是否真实存在。不能只把期望值改成 0 了事，否则会掩盖可能的业务漏网。\n\n### 最早可捕获检查（shift-left）\n- **测试前置条件断言**：arrange 后立即断言 `pending_batch_count` 与 `last_section_pushed` 等于本测试构造值；B62 后首次运行即在前置阶段失败并定位为状态未准备。\n- **测试隔离/随机顺序 CI**：该测试单独运行 + `pytest --random-order`，禁止依赖前序测试遗留现场。\n- **静态/评审检查**：测试中禁止硬编码批次号、欠账数、游标等快照值，要求由 fixture/工厂构造并读取生成结果。\n\n### 红→绿验证大纲\n1. **红**：在当前 B62 后现场运行该测试，确认失败为 `pending=0` vs 硬编码 `23/826`；先按业务契约判定 `pending=0` 是否正确。若正确→测试债；若错误→补业务漏网修复并加业务断言。\n2. **改绿**：用工厂/事件序列显式创建 23 批欠账并设置 `last_section_pushed=826`（或由构造结果生成期望），隔离数据库/清理现场；断言改为不变量和相对变化，删除快照硬编码。\n3. **验证**：该测试单独跑、随机顺序跑、全量跑均绿；重复运行幂等；B62 推送后的干净环境也能通过；失败信息输出实际/期望状态。\n4. **防回归**：加入测试隔离检查与同族“PCC 快照式期望”审计。按测试/状态分层看结果，不只盯全量 pytest 合并通过率；证据只来自 B62 后这一现场角落，不外推为所有硬编码同因，也不把测试债与业务漏网统一贴标签。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:10Z",
+ "item_id": "KB-AUDIT120",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "769e80974e64096f47334e6b041957bacce277ba77817eadc8753cb0fda9cdfb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.636,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 603,
+   "completion_tokens": 1118,
+   "total_tokens": 1721
+  },
+  "text_source": "content",
+  "prompt_sha256": "f673f04c68efc5afb64add74534d045409cb14a05fb1296be9945c4b867f63c0",
+  "prompt_chars": 2140,
+  "response_sha256": "2cb961cd7545cf85ffe14b621477a163e324f50cd27a27bc9aa9d3203cdfe689",
+  "response_chars": 809,
+  "text": "**根因假设（暂定，需先固化证据再验证）**  \n`build_readme_stats --write` 只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`，且写入非原子；整点调度与全量 pytest 并发时，测试读到“新派生文档 + 旧 manifest”的中间态，导致尾部 4 个用例 manifest 失配假红。先保留原始日志、文件 mtime/hash、调度与 pytest 时间线，避免事后重构单一解释；同时排查竞争假设：manifest 事前已陈旧、缓存/mtime 误判、测试共享工作区污染。\n\n**最早可拦截的 shift-left 检查**  \n在 `build_readme_stats --write` 的集成契约测试中（临时 worktree 执行后）断言：所有派生文档、`LIVE_STATE_SNAPSHOT` 与 `RELEASE_MANIFEST` 哈希一致，并校验写入原子性/单写者锁；将该测试放入 pre-commit + CI，并增加“pytest 运行中后台触发 `--write`”的并发回归测试。\n\n**红→绿验证提纲**  \n1. **红**：在未修复代码上，后台循环触发 `build_readme_stats --write`，同时跑全量 pytest；稳定复现 manifest 中途失配与尾部 4 用例失败，并保存失败 trace。  \n2. **修复**：让 `--write` 在同一事务/锁内重建 manifest（或 manifest 显式覆盖全部产物），采用临时文件+原子替换；调度与 pytest 使用隔离快照/单写者锁。  \n3. **绿**：同一并发脚本重复多轮全量 pytest 全通过；断言每次写后 manifest 与全部产物一致；CI 契约测试通过，且无中间态可观测。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

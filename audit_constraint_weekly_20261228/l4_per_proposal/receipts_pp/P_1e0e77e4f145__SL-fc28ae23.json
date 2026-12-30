@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:22Z",
+ "item_id": "KB-RSI03",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "56bc0a252354e38eeb9511f7eb786a59d68f989815ac737a80602f439802c233",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.886,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 280,
+   "completion_tokens": 2089,
+   "total_tokens": 2369
+  },
+  "text_source": "content",
+  "prompt_sha256": "408cfd8ddfa8d14a6147b045db789c9d9af8b630aaf1c7baa95a1a6b85eb52c2",
+  "prompt_chars": 743,
+  "response_sha256": "32c83fc27a54642bd6e2413722b73514174fcccd4b4d37bbe36a407d95150332",
+  "response_chars": 772,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 的授权判断只认“原则授权（十天闭环）”，未建模授权优先级：具体信任根裁定（R2 七件套 KB 信任根）应优先于一般原则授权。写回前缺少强制 preflight，未自动发现/执行既有 readiness/trust-root 探针，也未对受保护信任根做字节级变更保护，导致一般授权直接进入不可逆写回。\n\n**最早可拦截点（shift-left）**  \n在 `ingest` 任何 KB/判定态写操作之前增加 admission/preflight 门禁：自动加载或扫描既有 writeback-readiness/trust-root 探针；将目标路径/命名空间与 R2 七件套信任根保护集比对；命中时要求更具体的用户裁定，原则授权不得覆盖；探针缺失、未知或目标会改字节时 fail-closed。并在 CI 增加契约测试/静态检查，确保所有 KB 写回路径都经过该门禁，而非依赖手工 grep。\n\n**红→绿验证提纲**  \n- **红**：用已知字节 `0938b3df` 构造 R2 信任根 fixture；仅带原则授权调用 `ingest`，断言必须拒绝且目标字节不变。当前应失败（发生写回/字节变化）。  \n- **红**：readiness/trust-root 探针缺失或未注册时，断言 fail-closed；无具体 R2 裁定时断言拒绝。  \n- **绿**：实现门禁后上述测试通过；拒绝路径保持 `0938b3df` 字节级不变；允许路径必须带具体裁定、记录探针结果与授权来源审计；CI 契约测试防止绕过。  \n- 若验收使用统计门禁，指标须与写入尝试同频（按次/日度），不得用年化聚合与日度标准误混算；本缺陷主判据以字节哈希/状态 diff 为准。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

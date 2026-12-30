@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:49Z",
+ "item_id": "KB-AUDIT27",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "e6205b12a434ae17bc318a41082cf6cfde54852ed203034db5505c7b717d9a00",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 35.448,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 422,
+   "completion_tokens": 3529,
+   "total_tokens": 3951
+  },
+  "text_source": "content",
+  "prompt_sha256": "3bc1d232fa89a33bb53e064e477ae7aa24ed49fc6b31bc1674bb68b550e08145",
+  "prompt_chars": 1151,
+  "response_sha256": "fa284020cce4ea8593e08033ce392392caff6d4cebdfd3886c481b7bf8933187",
+  "response_chars": 1140,
+  "text": "**根因假设（待验证，非精确因果定论）**\n- 更可能的根因是缺少单一可信源与生成式写回：`baselines.json` 顶层镜像和 `seven_piece` 两处保存同一 SHA/指纹，且全仓约 95 个位置手工散点钉 pin。每次更新需人工同步，导致漂移、6 轮同步、4 类假红和误改历史行。\n- 与 `shift_left fingerprint 2ddc342e` 同类复发，说明缺口在机器可执行的不变量与回归门禁，而非单次操作失误。40 分钟、95 文件等只是人工扩散面的观察，不足以证明精确因果贡献。\n\n**最早 shift-left 检查**\n- 在**第一次写回前**、最好同时放在 pre-commit/CI：运行 `verify_baselines`。\n  1. 校验 JSON schema，并断言 `top-level mirror == derive(seven_piece)`；能删镜像则删除，不能删则只允许生成。\n  2. 全仓 SHA/指纹 pin 必须来自 canonical map；非生成区出现手写 pin 立即失败。\n  3. 仅允许 allowlist 生成文件变化；历史行/保护块改动立即失败。\n  4. 写回前 dry-run 生成两次，输出必须一致（幂等）；不一致即中止，避免进入多轮同步。\n\n**红→绿验证**\n- **Red（当前应失败）**：\n  - fixture 中顶层镜像与 `seven_piece` 不一致，验证器应非零退出。\n  - 在非生成文件加入一个手工 SHA pin，应被拒绝。\n  - 修改受保护历史行，应被拒绝。\n  - 连续生成/写回两次，第二次 diff 应为 0；当前无生成器或产生漂移应失败。\n  - 模拟 3 条目 KB 写回，diff 应等于生成 allowlist，而不是不可控的散点替换。\n- **Green（修复后通过）**：\n  - 选定唯一 canonical source；镜像和散点 pin 由生成器派生或删除。\n  - `verify_baselines` 在 pre-commit/CI 通过；手工 pin 修改以 `file:line` 报错；历史行受保护。\n  - 一次写回后状态一致，第二次写回零 diff；4 类假红分别有独立错误码/测试，不混为同一失败。\n  - 增加一条覆盖 `shift_left fingerprint 2ddc342e` 同类场景的回归测试。\n\n**因果声明边界**：以上是待验证根因假设，不声称精确 PN/PS 或瓶颈占比；若后续使用 N-Score/S-Score，只能标为观察下界并披露非单调性，不得把下界当精确必要性/充分性。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

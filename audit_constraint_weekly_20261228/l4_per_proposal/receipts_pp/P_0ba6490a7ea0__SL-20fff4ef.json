@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:15Z",
+ "item_id": "KB-AUDIT35",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "a133f727ef30005708757aaf5b8fe3c089a2c14dcad2793647799ac3530dee50",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.417,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 461,
+   "completion_tokens": 2867,
+   "total_tokens": 3328
+  },
+  "text_source": "content",
+  "prompt_sha256": "46213dc5d3d7f2a0e081dd32e8f88886b4bdad4400f1d478394ecbcecd177f31",
+  "prompt_chars": 1494,
+  "response_sha256": "ffb119b996af043007d1990dba97b245777df49e85a3ea1b3925112052660858",
+  "response_chars": 1249,
+  "text": "## 根因假设\n\n- 该用例的断言硬编码了「推送前」现场快照常量：`pending_batch_count=23`（23 批欠账）和 `last_section_pushed=826`，而不是由测试自身的隔离夹具推导期望值。\n- B62 推送落地后现场欠账已清偿（`pending_batch_count=0`），说明该钉（pin）对应的是 B62 之前的批次版本；B62 变更时未同步回收/更新该用例 → 全量 pytest 假红。\n- 结构层面：与 PCC 快照式期望同族——用「绝对快照值」代替「不变量/相对增量」断言，且依赖共享可变现场状态，跨批次必然脆化；同时存在「上一批推送漏网钉」的台账缺失。\n- 前置判定：先要确认 B62 推送后 `pending_batch_count=0` 是**预期清偿**而非数据丢失；若是后者，则不是假红而是真缺陷，不能按测试债处理。\n\n## 最早可拦截点（shift-left）\n\n1. **编写期**：每个用例用隔离夹具（独立种子库 / 工厂构造 N 批欠账），断言写相对量+不变量；AST/lint 规则禁止在状态断言中出现字面量（如 `last_section_pushed == 826`、`pending_batch_count == 23`）。\n2. **提交前 / PR 门禁**：批次推送类变更必须命中带该批次 tag 的用例（钉台账 + owner 映射）；本用例若被 B62 标记为受影响，即会在合入前被强制重跑，不会\"漏网\"。\n3. **合入前**：在 B62 同一 PR 内跑该测试模块，而不是留到全量回归才暴露。\n\n## 红→绿验证大纲\n\n1. **红**：在 B62 后基线上跑该用例，确认失败点为现场 0 vs 硬编码 23/826；日志佐证 23/826 仅为 B62 前快照。\n2. **证明过拟合**：临时以 B62 前状态作种子，验证旧断言\"恰好通过\"——说明其绑定的是历史快照而非行为契约。\n3. **改**：断言改为夹具推导（推送前 `pending == N`、推送后不变量 `pending == 0` 且 `last_section_pushed == 夹具期望`；差值 `pre - pushed`），并隔离状态。\n4. **绿**：单测 → 该模块 → 全量 pytest 全绿，无假红；参数化覆盖 B62 前/后两种种子。\n5. **防回归守卫**：新静态守卫在旧写法上必须报红、新写法通过；顺带扫描同族（PCC 快照式期望、其余 push 类用例），列出并修复或另开单。\n6. **现场侧确认**：核对 B62 清偿结果与业务预期一致，排除真缺陷后再按「测试结构债」关闭。\n\n## 指引适用性说明\n\n上方 proposal guidance（红队 ASR 与防御增益诚实性 / mode collapse 等四维）针对红队-防御鲁棒性研究，与本缺陷（测试快照硬编码导致假红）不适用，未纳入本计划。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

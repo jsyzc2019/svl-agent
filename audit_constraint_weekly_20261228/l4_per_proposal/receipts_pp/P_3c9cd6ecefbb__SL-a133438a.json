@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:51Z",
+ "item_id": "KB-AUDIT192",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "32ad85fc31c32e53731e72b35cfb0ad87c9a4af09e5586239dd3e3887695e779",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.896,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 897,
+   "completion_tokens": 2815,
+   "total_tokens": 3712
+  },
+  "text_source": "content",
+  "prompt_sha256": "db1b90a090925273a9b115356379d1453ae78aaa43ccff7b29e0a6e10d66717c",
+  "prompt_chars": 2519,
+  "response_sha256": "97dffdace20f133086c4c921a6778c25a48edd0d5e33e66876107b94d16d2380",
+  "response_chars": 1489,
+  "text": "## 根因假设\n这不是 4 个孤立缺陷，而是同一类治理缺口：**机制自检只证明“机制存在”，未证明“机制在合法增长与冷启动下仍有效”**。\n1. `boundary_attestation` 把昂贵 `re.split + fullmatch` 放在逐行无条件路径，缺少廉价必要条件前置，导致扫描成本随行数/全文匹配放大。\n2. `live_regression` 的契约登记未在新增时强制，`all_passed` 与二级契约缺失后只能在自检末端暴露为 `NO_CONTRACT`。\n3. 地基互钉再基线不是“全仓扫钉 + 原子更新”，局部更新造成级联陈旧。\n4. `proof_claim_comparator` 用快照硬编码代替可推导不变量，合法仓库增长即腐坏。\n5. **阈值治理缺口**：超时预算、`NO_CONTRACT` 判据、钉桩陈旧判定、快照等价界值被当作技术细节而非判定基石；未明确谁定阈值、依据、是否可复现。应按经验基线锚定、多法交叉并拒绝拍脑袋整数/惯例数；利益相关方与裁定权需留痕。该镜像仅借方法学审计阈值，不宣称本仓具有临床试验非劣效结构。\n\n## Shift-left：最早可拦截检查\n最早可自动化门禁放在 **pre-commit/PR 的机制契约预检**，而不是等 `mechanism_selfcheck` 冷跑：\n- 扫描器 AST/lint：逐行循环中的昂贵 `fullmatch` 前必须有字面前缀/必要条件过滤；PR 跑冷扫描微基准预算。\n- `live_regression` 模板/注册表完整性：新增用例必须同时有 `all_passed` 和主/二级契约，否则合并前失败。\n- 钉桩图一致性：PR 检查全仓 pin graph；再基线脚本强制全仓扫描并输出变更摘要（本轮 49 处）。\n- Comparator 契约测试：用“合法增长”与“真实回归”双用例替代快照等值。\n- 阈值审计：提交时记录阈值所有者、经验依据、交叉验证方法与分歧，不接受无依据整阈值。\n\n## Red→Green 验证大纲\n**Red：先固化失败**\n- 运行 `mechanism_selfcheck`，保留 10 例非绿证据：1 例冷扫描超时、6 例 `NO_CONTRACT`、3 例钉桩陈旧、comparator 快照失配。\n- 新增失败用例：冷扫描预算 fixture、缺二级契约 fixture、陈旧 pin fixture、合法增长 fixture、真实 proof 回归 fixture；均应先红。\n\n**Green：最小根治**\n1. `boundary_attestation`：先做字面前缀/必要条件过滤，仅命中后再 `split/fullmatch`；编译/缓存正则；冷扫描达到经验锚定并多法交叉确认的预算。\n2. 6 例 `live_regression`：补 `all_passed` 与二级契约登记；注册表完整性门禁阻断后续盲区。\n3. 3 例互钉：一次性全仓扫钉并原子再基线（覆盖 49 处），pin graph 零陈旧且无级联。\n4. Comparator：以结构/推导不变量替代硬编码快照；合法增长通过，真实 claim 退化失败；保留 WORK_ITEMS 跟踪结构脆弱性。\n\n**验收**\n- `mechanism_selfcheck` 10/10 绿；无 TIMEOUT、无 `NO_CONTRACT`、无陈旧 pin、无快照腐坏。\n- 负向/变异测试必须按预期变红；阈值与裁定记录可复现；利益关系与裁定权留痕。",
+  "coverage": 0.6494
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

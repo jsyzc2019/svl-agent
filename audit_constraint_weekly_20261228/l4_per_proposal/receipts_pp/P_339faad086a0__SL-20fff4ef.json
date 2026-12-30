@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:05Z",
+ "item_id": "KB-AUDIT01",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "4ba537e50cf4d0d93656b1874c1223e39485c20846ca30ef4506c2e8869eaade",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.943,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 284,
+   "completion_tokens": 1404,
+   "total_tokens": 1688
+  },
+  "text_source": "content",
+  "prompt_sha256": "724402a7ab684d055c95ed765db5af043dbbb6059f40f94eadb58e3735d1a19c",
+  "prompt_chars": 827,
+  "response_sha256": "5e4bd23f872eab8159912c45a48952d5a82fef4b8795441f1b8e1cc917881f8c",
+  "response_chars": 976,
+  "text": "### 根因假设\n- 该用例把 **B62 推送前**的瞬态现场硬编码成期望：23 批欠账、`last_section_pushed=826`；但 B62 推送后现场已推进为 `pending_batch_count=0`，导致快照式期望与真实状态漂移，全量 pytest 假红。\n- 本质是测试期望绑定“某一时刻的现场快照”，而非业务不变量/推送动作后的合同状态；且前一批推送未把状态钉住，属于同族结构债。\n- 若配套审计检查器只用单一字面串匹配（如 `'能否拦' in text`），等价措辞“能否指出具体被拦动作”会被漏判，产生假性 REVIEW；检查逻辑应基于语义/动作词（拦截、指出、阻止、拒绝等）或结构化判定。\n\n### 最早可拦截的检查（Shift-left）\n- 在单测/PR 阶段增加合同级断言：测试必须显式构造 B62 前状态，并驱动到推送后状态；期望从 fixture/状态机计算，不接受硬编码的 `23`、`826`。\n- 增加静态/审计规则：扫描“硬编码批次欠账数 + `last_section_pushed` 魔法数 + `pending_batch_count` 期望”组合；命中则要求改为不变量断言。\n- 审计检查器自测必须覆盖等价措辞样本，使用语义/动作词判定，禁止单一字符串包含匹配。\n\n### Red→Green 验证大纲\n1. **Red 复现**：在干净状态跑目标用例，确认失败日志显示期望 `23/826` 与实际 `pending_batch_count=0` 冲突。\n2. **Red 检查器**：加入等价措辞样本“能否指出具体被拦动作”，当前字符串匹配逻辑应漏判，验证其确实为 Red。\n3. **修复**：测试改为先构造并断言 B62 前状态，再执行推送并断言推送后不变量（如 `pending_batch_count=0`、`last_section_pushed` 按状态推进），移除硬编码快照；审计检查器改成语义/动作词判定并补正反例。\n4. **Green**：目标 pytest、全量 pytest 通过；审计检查器对“能否拦/能否指出具体被拦动作”均正确判定，不再假 REVIEW。\n5. **防回归**：CI 增加魔法数/快照期望检查，要求新增期望由 fixture 或状态计算生成。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

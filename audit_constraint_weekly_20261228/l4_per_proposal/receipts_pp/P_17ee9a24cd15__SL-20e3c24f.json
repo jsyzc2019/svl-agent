@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:56Z",
+ "item_id": "KB-AUDIT139",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "832001b412c64d4a10ff8355dd48124f5d6177775905b446b55493af74da763b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.396,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 652,
+   "completion_tokens": 2083,
+   "total_tokens": 2735
+  },
+  "text_source": "content",
+  "prompt_sha256": "6b3bb72ab13d912fa96b2d462a22b91feb3a11dceea96cc953c8c0c0e22a5727",
+  "prompt_chars": 1876,
+  "response_sha256": "0135d0e8d0eb488816d9654271501351769b4b237674152baa3288336963525c",
+  "response_chars": 861,
+  "text": "## 根因假设\n批量注入脚本用全局文本替换/模板拼接修改多文件，未按 AST/CST 定位 `test_03` 循环体边界；替换区间误吞了 `assertEqual(_sha8(rel), sha)` 守卫断言，并把相邻正向用例的 `v` 断言残留拼到循环尾。缺少逐文件结构后置条件与负向验证，导致“注入后测试通过”是伪绿：循环空转/缺断言恒过，或残留 `v` 触发 `NameError`。按提案校准镜像，这属于把“测试通过”的自我评估当成外部证据；临时提醒不可靠，必须制度化持续守卫。\n\n## 最早可拦截点（Shift-Left）\n最早不在全量测试，而在**注入器写文件前**：\n- 对每个目标文件做 AST/CST 解析，拒绝无法解析或边界不清的替换；\n- 校验 `test_03` 循环体内存在且仅存在目标 `assertEqual(_sha8(rel), sha)` 断言，6 个文件逐一计数；\n- 禁止循环体内出现来自正向用例的 `v` 断言残留；\n- 做 `compile` 与最小负向检查：临时篡改一个 SHA，目标测试必须真实失败。\n\n## 红→绿验证大纲\n1. **红**：先加静态回归守卫，检查 6 个文件的循环体断言节点与禁用 `v` 残留；修复前应失败并指出缺失断言/残留位置。再加 SHA 突变验证：篡改一个冻结 SHA，修复前若仍通过或报 `NameError`/跳过，即复现缺陷。\n2. **修复**：用结构化编辑恢复 6 条 `assertEqual(_sha8(rel), sha)`，删除循环尾 `v` 残留；注入工具改为按语法节点插入并带幂等与后置条件。\n3. **绿**：静态守卫通过；原始 SHA 下目标测试通过；突变一个 SHA 时目标测试**按预期断言失败**（失败类型是 `assertEqual`，非 `NameError`/skip）；最后跑全量测试。\n4. **制度化**：将逐文件 AST 后置条件与最小 SHA 突变守卫纳入注入器/CI，避免依赖一次性人工提醒。",
+  "coverage": 0.3913
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

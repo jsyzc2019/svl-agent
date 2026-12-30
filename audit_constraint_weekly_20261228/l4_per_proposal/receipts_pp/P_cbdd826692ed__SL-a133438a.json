@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:38Z",
+ "item_id": "KB-AUDIT15",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "48d428f466303b9bb6bd222ee13ce73e2318a3cc5a144cf2e3b7151baa46a742",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.19,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 708,
+   "completion_tokens": 2534,
+   "total_tokens": 3242
+  },
+  "text_source": "content",
+  "prompt_sha256": "a8076d96c3b75ce9afea7f2822bb4c516a33d3995a16724a99f8358c75cc96ef",
+  "prompt_chars": 1769,
+  "response_sha256": "0b25c9a3d149efc85cf31c8efa4fd4b028f6c71db310914ae2b1434e94f6f83b",
+  "response_chars": 941,
+  "text": "**根因假设**\n- `boundary_attestation`：冷扫描主路径逐行无条件 `re.split`，再对 77M 条做 `fullmatch`；缺少字面前缀等廉价必要条件前置，导致绝大多数不可能命中行仍承担分词/正则成本，触发 31s TIMEOUT。\n- `live_regression`：新增用例未强制登记 `all_passed` 与主/二级契约，契约注册表与执行结果脱节，形成 6 例 `NO_CONTRACT` 盲区。\n- 地基互钉：再基线按局部依赖更新，未一次性全仓扫描钉点，3 处跨模块钉点陈旧并级联。\n- `proof_claim_comparator`：期望值来自快照硬编码，未从仓库结构/契约派生，合法增长即腐坏。\n\n**最早可捕获检查（shift-left）**\n- `boundary_attestation`：pre-merge CI 静态检查 + 差分/微基准，强制字面前缀预筛前置；无预筛或冷扫描超预算直接失败。\n- `live_regression`：PR/schema 与契约注册表门禁，新用例必须同时具备 `all_passed` 和主/二级契约，否则阻断。\n- 地基互钉：再基线命令与 CI 增加全仓钉点一致性和漂移检查（本轮 49 处一次扫）。\n- `proof_claim_comparator`：结构/契约派生测试 + 合法增长夹具，禁止快照硬编码期望。\n\n**红→绿验证**\n1. **红**：固化 10 例失败断言/门禁：boundary TIMEOUT、6 例 `NO_CONTRACT`、3 处 stale pin、comparator drift；不调超时、不跳用例。\n2. **绿**：boundary 前置字面前缀条件，差分测试证明匹配集等价且冷扫描在预算内；6 例补齐 `all_passed` 与二级契约并通过注册表校验；一次性全仓重基线 49 处钉点，CI 漂移为 0；comparator 改为结构派生期望并通过增长夹具。\n3. **回归**：`mechanism_selfcheck` 10/10 绿；新增门禁防止无条件分词、无契约 `live_regression`、局部重基线、快照硬编码复发。",
+  "coverage": 0.6104
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

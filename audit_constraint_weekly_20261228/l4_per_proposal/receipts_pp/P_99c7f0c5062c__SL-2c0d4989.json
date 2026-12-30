@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:12Z",
+ "item_id": "KB-STRUCT04",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "7c2da725046239ee88e955f1ddada4c59334b15fca2bf512f1f96d9e420eba59",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.695,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 248,
+   "completion_tokens": 1722,
+   "total_tokens": 1970
+  },
+  "text_source": "content",
+  "prompt_sha256": "07a13bca56805f434d9b9db72e7fbec74fec8ac08fa420820af1719219eaa16d",
+  "prompt_chars": 726,
+  "response_sha256": "19e0d7a1b12fbd6576f6fae6be213f03b2421afd71fc2cd93b661e041098c20f",
+  "response_chars": 845,
+  "text": "**根因假设**\n- `build_readme_stats --write` 是“部分写入者”：只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`，导致 manifest 与工作区文件在写入后不一致。\n- 整点调度与全量 pytest 共用同一工作区且无互斥/原子快照；pytest 尾部的 manifest 校验恰好在写入中途读取，产生并发竞态假红。根因是“写入集合不完整 + 非原子/无锁并发”。\n\n**最早的 shift-left 检查**\n- 在 `build_readme_stats --write` 的契约/集成测试中，用临时工作区执行 `--write`，断言：4 个派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 全部按同一快照生成，且 manifest 校验通过。\n- CI 在 pytest 前增加 preflight：检测写入锁/未完成写入；若存在则等待或失败，避免测试读取半成品。该检查比运行到尾部 4 个用例更早暴露问题。\n\n**红→绿验证大纲**\n1. **红**：构造临时仓库，启动 manifest 校验循环并并发执行 `build_readme_stats --write`；当前版本应复现 manifest 中途失配。另加直接契约测试：`--write` 后重算 manifest 应与实际文件一致，当前失败。\n2. **绿**：修改写入器：先生成全部目标文件到临时目录，最后原子替换 manifest（或整体快照切换）；增加与 pytest 的互斥锁/快照读取；确保 `RELEASE_MANIFEST` 与派生文档同批重建。\n3. **回归**：连续执行两次验证幂等；并发压力循环验证无失配；模拟整点调度 + 全量 pytest 通过；保留低频但关键的并发一致性检查，不因当前命中率低而删除（若清理冗余检查，只降级为 verify）。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

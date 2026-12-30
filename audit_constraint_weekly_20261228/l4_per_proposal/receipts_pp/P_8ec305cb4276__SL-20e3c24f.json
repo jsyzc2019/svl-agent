@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:14Z",
+ "item_id": "KB-AUDIT162",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "0bb8449902e3391ba4f1f656449b5eb69d042a1843d0d34a2147dc9d58c46ee8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.212,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 647,
+   "completion_tokens": 1563,
+   "total_tokens": 2210
+  },
+  "text_source": "content",
+  "prompt_sha256": "42b8393900273a785e7329192fa1c92defd0f149756e7ffc8817dd10c0ac0677",
+  "prompt_chars": 1747,
+  "response_sha256": "d753325975915a53ff63f61cb1adfa8da0f9caf0556893fafda13b37deb15e27",
+  "response_chars": 795,
+  "text": "**根因假设**  \n批量注入用宽泛文本替换而非结构化编辑：替换模式未锚定到目标测试函数/循环体，跨块吞掉 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`；注入模板又把相邻正向用例的 `v` 断言片段拼入循环尾。缺少“注入后守卫仍为真断言”的不变量校验，导致测试因 `NameError` 或空转恒过。不能把“注入后测试通过”当成理解正确，这是解释深度错觉的典型表现；必须验证断言存在且可失败。\n\n**最早左移检查**  \n在替换前对模板做 dry-run diff + AST 不变量检查：每个受影响的 `test_03` 循环节点必须包含对 `_sha8(rel)` 与 `sha` 的断言，循环尾不得引用未定义 `v`；注入模板不得删除原断言。CI/pre-commit 对目标文件执行该 AST 守卫。若流程已执行替换，则注入后立即跑“临时篡改一个 SHA 必须失败”的变异红测，作为最早运行期捕获点。\n\n**红→绿验证大纲**  \n1. **红**：在隔离分支复现/保留缺陷版本，对每个受影响文件临时篡改一个冻结 SHA 或对应 `rel`，运行该测试；若仍通过，说明断言已空转，记为红。同时静态检查应明确报出缺失 `assertEqual(_sha8(rel), sha)` 及循环尾 `v` 残留。  \n2. **修复**：逐文件用结构化编辑/AST 小 diff 恢复 6 处循环体内断言，把混入循环尾的 `v` 断言移回相邻正向用例；禁止跨文件同模式全局替换。  \n3. **绿**：AST 不变量通过；逐文件再次临时篡改 SHA，测试必须真实失败（变异红）；恢复 SHA 后受影响测试及所在目录完整测试全绿；逐文件 diff 审计确认仅改动目标覆盖块且无残留。CI 固化该“断言存在性 + 变异必败”守卫，防止静默空转回归。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

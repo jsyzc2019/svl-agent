@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:26Z",
+ "item_id": "KB-R-AUDIT02",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "51eba010620841e8274b6e4d0a6cfd4848e649bcf515b5d83955109da930a556",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.402,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 373,
+   "completion_tokens": 2615,
+   "total_tokens": 2988
+  },
+  "text_source": "content",
+  "prompt_sha256": "428e393d3513c79b52353ce22e87cdf47b310d931377dd0ca8bc57a5ababe9fd",
+  "prompt_chars": 947,
+  "response_sha256": "371459cee08f213d7f7fafb6d639f4433385c851b53563dd1b46d908e4215a99",
+  "response_chars": 1386,
+  "text": "## 根因假设\n1. **性能**：`boundary_attestation` 冷扫描把 `re.split` + `fullmatch` 放在逐行热路径，未先做字面前缀等必要条件过滤，导致 77M `fullmatch`、31s TIMEOUT。\n2. **契约盲区**：`live_regression` 创建/变更流程未强制同步 `all_passed` 与主/二级契约登记，机制自检只能落到 `NO_CONTRACT`。\n3. **再基线非原子**：跨模块地基互钉采用局部/手工更新，缺少一次性全仓扫钉，导致陈旧钉与再基线级联。\n4. **快照脆弱**：`proof_claim_comparator` 把期望硬编码为快照，仓库合法增长即失效。\n5. **分类接口位置依赖**：若自检的“显式标记”三分法仅取文本前 10 字符，标记放在深处会被误判为未分类；根因是接口约定未显式文档化且解析器存在位置假设。应改为结构化字段/全文识别，或明确强制“标记必须位于前 10 字符”并做边界校验。\n\n## 最早可捕获检查（Shift-Left）\n- **PR/CI 性能门禁**：用大仓样本跑冷扫描微基准，断言前缀预过滤先于 `fullmatch`，并设耗时阈值；单测覆盖长行无前缀场景。\n- **契约 schema 门禁**：`live_regression` 新增/修改即校验 `all_passed` 及主/二级契约登记，缺失直接拒绝合并。\n- **全仓扫钉门禁**：再基线脚本必须一次性全仓扫描并输出钉数量断言（本轮 49 处），CI 检查漂移为 0。\n- **增长兼容测试**：在 CI 中向仓库注入合法新增条目，验证 `proof_claim_comparator` 不依赖硬编码快照。\n- **分类接口单测**：覆盖标记位于第 10/11 字符及深处的场景；同步文档化接口约定，优先使用结构化字段或全文识别。\n\n## Red→Green 验证\n1. **Red**：构造大行/77M 场景复现 31s TIMEOUT。  \n   **Green**：字面前缀必要条件前置，仅对候选行 `fullmatch`；等价性测试通过且耗时低于阈值。\n2. **Red**：6 例缺 `all_passed`/二级契约触发 `NO_CONTRACT`。  \n   **Green**：补齐登记；CI 对新缺登记用例红灯、补齐后绿灯。\n3. **Red**：3 例跨模块互钉陈旧。  \n   **Green**：一次性全仓再基线（本轮 49 处）并原子提交；漂移检查为 0，级联用例通过。\n4. **Red**：加入合法仓库增长条目后 `proof_claim_comparator` 失败。  \n   **Green**：改为结构化/动态期望，快照仅辅助；增长夹具通过，结构脆弱项纳入 `WORK_ITEMS`。\n5. **Red**：显式标记置于第 11 字符后被判未分类。  \n   **Green**：解析器改为全文/结构化识别，或强制并文档化前 10 字符约定；边界与深处标记测试通过。\n\n**退出标准**：10 例非绿全部转绿，无 TIMEOUT、无 `NO_CONTRACT`、互钉漂移为 0、合法增长下 comparator 通过、分类不因标记位置误判。",
+  "coverage": 0.6494
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

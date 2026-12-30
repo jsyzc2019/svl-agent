@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:37Z",
+ "item_id": "KB-R-MS02",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "24da6560250030636af971854a056357dda524f66eaec51716d92416a68d91d5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.501,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 295,
+   "completion_tokens": 1452,
+   "total_tokens": 1747
+  },
+  "text_source": "content",
+  "prompt_sha256": "021090f7c0b90ebb5e95cd1a0cb1043d759f9379271378ac5f5b0853cd8de05a",
+  "prompt_chars": 775,
+  "response_sha256": "ca883e85aca771a221dc15e931f8a625026fd845c17d428d55df0bc1670793e6",
+  "response_chars": 699,
+  "text": "**根因假设**\n- `memory_distiller.ingest` 的授权判定把“原则授权（十天闭环）”误当成 KB 写回的充分条件，缺少“更具体裁定优先”的显式优先级：R2 七件套 KB 信任根裁定应覆盖原则授权。\n- 写回路径缺少统一 preflight：动手前未 `grep`/调用既有“写回就绪/信任根”探针，也未校验信任根字节不可逆约束。\n- 缺少 mutation guard 与字节级校验/审计，导致触碰后只能字节级还原 `0938b3df`。\n\n**最早可拦截检查（shift-left）**\n- 在 `ingest` 进入任何 KB 写回或判定态变更前加只读 preflight gate：枚举/`grep` readiness/trust-root 探针，核对 R2 裁定与七件套信任根哈希/字节锁；若原则授权与具体信任根裁定冲突，具体裁定优先并 fail-closed 拒绝写回。\n- 更左到 CI/PR：凡是写 KB/判定态信任面的路径必须引用该 gate，未引用直接失败。\n\n**红→绿验证大纲**\n- **Red**：新增回归测试——给定“十天闭环原则授权”但 trust-root/readiness 不满足或 R2 锁定，调用 `ingest`，断言拒绝、无 KB 写、审计记录存在、目标字节哈希仍为 `0938b3df`；当前实现应失败。\n- **Green**：实现 preflight 与 fail-closed 后测试通过；补正向用例：探针满足且无 R2 冲突时允许写，写后校验哈希与审计；确认 `0938b3df` 字节级还原校验通过并固化到 CI。",
+  "coverage": 0.6591
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:29Z",
+ "item_id": "KB-AUDIT121",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "45869bb595a893a6f3e69fbf97ead56cfe6ac41a82bdf624398a83c53f5254d4",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.137,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 561,
+   "completion_tokens": 1866,
+   "total_tokens": 2427
+  },
+  "text_source": "content",
+  "prompt_sha256": "52d1253839984727bd4485ba395e430af423b483109e15eb724755ba0defe6be",
+  "prompt_chars": 1683,
+  "response_sha256": "6e96e4c51f74c7fe53cdbf59a36c4cf200786b70491aaf0b5aa183a207d1ac35",
+  "response_chars": 802,
+  "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把“当前仓库快照”的结果镜像写成了判据：字段集合、等价/漂移集合、剩余漂移数量都是硬编码常量。仓库合法增长会改变这些数量，但并未改变语义上的漂移，于是判据被任意数值锚点污染，产生级联假红。修复方向是：把字段/漂移规则抽到单一权威来源（schema/registry/策略函数），由 `live_regression` 动态计算期望集合与计数；测试只断言不变量和“计算值=实际值”，不硬编码当前总数。\n\n**最早可拦截检查（shift-left）**  \n在 PR 级单元测试中增加“合法增长变形测试”：用临时仓库 fixture 在账本/测试/审计目录追加一条合法记录，调用 `live_regression`，断言漂移判定不变。该检查应在函数契约层/CI 最左层执行，早于集成测试和手工同步，可立即暴露快照式硬编码。\n\n**红→绿验证提纲**  \n1. **红**：新增 `test_live_regression_ignores_legitimate_growth`，构造“基线仓库 + 一条合法新增记录”的临时 fixture；当前代码因硬编码集合/计数失败。同时保留反向用例：新增真正未授权的漂移字段必须仍失败，防止修复削弱检测。  \n2. **绿**：重构 `live_regression`，从权威 manifest/schema/漂移策略动态派生预期字段集合和剩余漂移数量；将 `test_11/12/20` 改为断言动态一致性、集合成员关系和“合法增长不改变结论”，删除硬编码总数。  \n3. **回归**：运行目标测试与全量测试；补充属性/变形测试验证“N 条合法新增 → 判定不变”“真实漂移 → 必失败”“剩余数量 = 动态漂移集合长度”。检查代码中不再保留旧的漂移数量/字段集合字面量。",
+  "coverage": 0.525
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:14Z",
+ "item_id": "KB-AUDIT31",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "965e9d6193018cdc78ab260edfd679b1b7bd5be07c641d828950c91f79267980",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.275,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 406,
+   "completion_tokens": 2057,
+   "total_tokens": 2463
+  },
+  "text_source": "content",
+  "prompt_sha256": "b0e9ef8aaea9a298f73240493ec2967793c386ec90bf23b5498e9b5b92930a85",
+  "prompt_chars": 1192,
+  "response_sha256": "a2b4fb5fdfd26ac70b37b22827d596864d819c1b22a291c45d8859d81b1836d1",
+  "response_chars": 874,
+  "text": "**根因假设**\n`baselines.json` 顶层镜像与 `seven_piece` 同时保存同一组 SHA，形成双真源；仓库内还有约 95 个手写散点 SHA 钉，缺少单一生成源和强制一致性校验。更新时只能靠人工多轮同步，导致漂移、假红、历史行误改；`shift_left fingerprint 2ddc342e` 同类复发说明此前修复只做了点状修补，未把不变量前移为机械检查。\n\n**最早可拦截的 shift-left 检查**\n在 pre-commit/PR 入口加入同一套 invariant lint，并复用 `2ddc342e` 回归指纹：\n1. 校验 `baselines.json` 顶层与 `seven_piece` 的 SHA 必须来自同一 canonical manifest，重复/分叉即失败；\n2. 全仓扫描硬编码 SHA，只允许生成文件或显式 allowlist，禁止手工散点替换；\n3. 禁止自动改写历史行/变更日志，diff 命中历史区即失败。\n最早可在本地 pre-commit 拦截，CI 跑同一脚本兜底。\n\n**Red→Green 验证**\n- **Red**：对当前仓库运行上述检查，断言 `baselines.json` 顶层与 `seven_piece` 不一致或散点 SHA 偏离 canonical 时失败；注入一次历史行替换也必须失败。\n- **Green**：确定唯一 canonical SHA 源；`seven_piece` 或顶层镜像改为生成/引用，不再人工复制；散点 SHA 改为引用或由生成器写入；历史区只读/allowlist；pre-commit + CI 强制。\n- **回归**：重放 2026-12-30 三条目 KB 写回，期望一次生成同步、0 散点手改、0 假红、历史行 0 改动；故意制造双处不一致、旧 SHA、历史行改动静默均应红。\n- **完成标准**：差异能定位到 canonical 与具体文件；重复镜像被删除或明确标记为生成物；同类缺陷可在提交前拦截。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

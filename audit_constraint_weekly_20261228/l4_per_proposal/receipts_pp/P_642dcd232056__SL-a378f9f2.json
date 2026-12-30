@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:17Z",
+ "item_id": "KB-AGI05",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "78e205480220a4568492bcfeba1ad877f9389d2edcca8cc311ef5085b4f12ade",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 31.73,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 312,
+   "completion_tokens": 3054,
+   "total_tokens": 3366
+  },
+  "text_source": "content",
+  "prompt_sha256": "74e63cac81c313dc0e9e3da52f2cc69a605cc22885db83776e620d64db8b97fd",
+  "prompt_chars": 849,
+  "response_sha256": "941116895087f962378bb23428d0fa6c98b8f1d1b9c86c95180a9d4e3ca6c6e4",
+  "response_chars": 1001,
+  "text": "**根因假设**\n- `live_regression` 与 `test_11/12/20` 把“当前仓库快照”误当成稳定契约：硬编码 drift/equivalent 字段集合及 `remaining_drift_count`，与真实分类结果重复且无单一真源。账本/测试/审计目录合法增长时，期望不会自动更新，导致级联假红和重复手工同步。\n- 更深层是把“稳定契约测试”和“可变实时语料回归”混在一起，oracle 依赖人工快照。数学证明类比较器属于可自动验证域；若靠人工维护字段集合/计数，评估不可扩展，无法支撑强结论。\n\n**左移最早检查**\n- 在 PR/单元层增加“合法增长注入”契约测试：在临时 fixture 中新增一个 drift 字段、等价字段及测试/审计条目，调用 `live_regression` 和 `test_11/12/20` 相关逻辑，断言不得因硬编码期望未更新而失败，只能因未分类字段或契约破坏而失败。\n- 增加静态/AST guard：禁止在 `live_regression` 和相关测试中硬编码字段集合与剩余数量字面量；CI 检查期望值来自分类函数或机器可读策略，而不是复制快照。\n\n**红→绿验证提纲**\n1. **红**：先提交上述增长注入测试与 guard；当前实现应因硬编码集合/count 不匹配而红，固定为回归用例。\n2. **重构**：抽出单一分类/契约来源（schema/registry/policy）和计算函数；`live_regression` 返回计算出的 `drift_fields`、`equivalent_fields`、`remaining_drift_count`；测试不再复制这些值。\n3. **绿断言**：观测字段恰好被分类一次；等价关系一致；`remaining_drift_count` 等于计算出的未解决 drift 数；新增合法字段只改变计算结果，不要求改测试常量；未知或破坏契约字段仍应红。实时语料回归只查结构不变量；精确快照仅保留在冻结 fixture，显式生成且不进入 `live_regression`。\n4. **可扩展性验证**：注入 N 个新增条目/字段，确认无需人工同步仍绿且结果随输入自动计算；再跑全量 CI 与原有 `test_11/12/20`。通过标准：合法增长零手工改期望，契约破坏仍能红。",
+  "coverage": 0.525
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

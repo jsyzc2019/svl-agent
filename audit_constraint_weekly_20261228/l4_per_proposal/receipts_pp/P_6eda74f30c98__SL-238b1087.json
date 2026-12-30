@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:30Z",
+ "item_id": "KB-AUDIT84",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "3b3eba68ab3a43ffd7bb5c09b591aa1dde76c9c2869921a9949927b6922fb92d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.18,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 333,
+   "completion_tokens": 1730,
+   "total_tokens": 2063
+  },
+  "text_source": "content",
+  "prompt_sha256": "8092670758cd877f105c0ff946a9daa5851191d38c434b2222a93514ec73e3a7",
+  "prompt_chars": 882,
+  "response_sha256": "b503f9c843d63668a1b1dad2aea99e89162913900415536582edff7914a37247",
+  "response_chars": 722,
+  "text": "**根因假设**  \n“历史行零回改”只停留在纪律层，未编码为账本写回的执行约束。R5 批量替换在生成/落盘写回时未区分历史区与当前区，也未在写前做行级基线 diff/哈希校验，导致替换规则可误触既有历史行（如 §4S855 补记十一），只能靠人工审计发现后回退；与 `shift_left fingerprint 2ddc342e` 同类复发。\n\n**最早可捕获的检查（shift-left）**  \n放在 **R5 写回候选生成后、落盘前** 的写前门禁：  \n- 对历史行做只读基线快照/逐行哈希或 append-only 保护；  \n- 对候选 patch 做行级 diff，任何既有历史行发生修改（含空白、编码、批量替换命中）立即拒绝并报行号；  \n- 批量替换只允许作用于当前区/允许写区。  \n这比人工审计和事后回退更早；CI/预提交可作为第二道。提案中的 self_modify 三层验证不直接套用；可迁移原则是“校验进执行路径，不只做审计标注”，但历史行回改应作为硬不变量阻塞。\n\n**红→绿验证提纲**  \n1. **红**：构造含历史行“§4S855 补记十一”和当前行的固定账本夹具，执行会命中历史行的 R5 批量替换；断言当前无门禁时历史行被改，测试失败/复现缺陷。  \n2. **绿**：加入写前历史行门禁后，同一操作应被拒绝（非零退出/抛错），历史行逐字节及哈希不变，错误含命中的历史行号；正常当前行替换仍成功。  \n3. **回归**：覆盖 `shift_left fingerprint 2ddc342e` 同类、补记十一、多行/仅空白替换、编码变化及回滚路径；断言审计日志记录拒绝原因，CI 阻断历史行回改。",
+  "coverage": 0.72
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

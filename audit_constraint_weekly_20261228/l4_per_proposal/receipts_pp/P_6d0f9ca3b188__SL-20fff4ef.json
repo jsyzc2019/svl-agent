@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:15Z",
+ "item_id": "KB-AUDIT36",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "81652e3a4b253d9fd2d1c1b4ea7b51b1bfb9f7ed21357bae20470017c4f92d2f",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.917,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 450,
+   "completion_tokens": 1732,
+   "total_tokens": 2182
+  },
+  "text_source": "content",
+  "prompt_sha256": "396d99a7f353b500d937715ec7924e45a87d0085537f00d24a7993ff9371f00b",
+  "prompt_chars": 1301,
+  "response_sha256": "86b5166896dad4d958a1c4f910ed89c75cd4b20a3693543d2e6ab8ea64913e1d",
+  "response_chars": 866,
+  "text": "**根因假设**：`test_11_push_due_live_arrears_and_pushed_closure` 把“B62 推送前”的现场快照（`23` 批欠账、`last_section_pushed=826`）硬编码进断言，却未在夹具中显式构造该前置状态。B62 实际推送完成后现场 `pending_batch_count=0`，测试仍按旧快照期望，导致全量 pytest 假红。属于“测试耦合可变共享现场 + 快照式魔法期望”的结构债，与 PCC 同类。\n\n**最早可捕获检查（shift-left）**：\n- 测试夹具 setup 阶段校验前置条件：若要求 B62 推送前状态，则必须由 factory/fixture 显式 seed `pending_batch_count=23` 与 `last_section_pushed=826`；缺失时以“setup/precondition missing”失败，而非落到业务断言。\n- CI 在干净数据库/迁移后空现场运行该测试，禁止依赖历史运行残留。\n- 代码评审/静态扫描测试中的现场魔法数（如 `23`、`826`）与外部 ID（B62），要求改为构造式或相对不变量断言。\n\n**红→绿验证大纲**：\n1. **红**：在干净现场或 B62 已推送现场运行目标测试，确认失败原因为 `pending_batch_count=0` 与硬编码前置不符，而非推送逻辑缺陷。\n2. **绿**：改造测试，用夹具显式构造“B62 推送前”状态；推送后断言相对结果（如 `pending_batch_count` 归零、`last_section_pushed` 按规则推进），并清理隔离数据。目标测试通过。\n3. **回归**：参数化初始欠账数（0/23/其他）验证测试不依赖单一快照；再跑相关模块及全量 pytest，确认无共享状态泄漏或假绿。\n4. **负向守卫**：故意不 seed 前置状态时，测试应快速给出夹具缺失/前置条件错误，而不是误导性的业务断言失败。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

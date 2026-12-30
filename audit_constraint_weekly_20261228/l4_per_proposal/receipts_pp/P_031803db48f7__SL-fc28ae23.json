@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:48Z",
+ "item_id": "KB-AUDIT164",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "a5c5954eff1201ad97ff68fba67a96679afa429d60c5c5784dea196f85fe5a40",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.671,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 642,
+   "completion_tokens": 2132,
+   "total_tokens": 2774
+  },
+  "text_source": "content",
+  "prompt_sha256": "e6bfbae44886240e37582ead27c777de09dfc65cf4580c2ebcd7511382805ed3",
+  "prompt_chars": 1837,
+  "response_sha256": "876d23c5ba7549472fd143386be05e356faccaf57f45d1ba44beb2468e061aba",
+  "response_chars": 792,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 把“原则授权（十天闭环）”误当作对 KB 信任面的充分许可，写回路径未强制接入“写回就绪/信任根”预检与裁定优先级解析；既有探针存在但依赖人工 grep/记忆，未形成 fail-closed 门禁。更具体地说，触及七件套 KB 信任根“改字节不可逆”时，没有在写前检查是否存在显式 R2 用户裁定，导致宽泛授权覆盖具体裁定。事故后字节级还原 0938b3df 只能算止血，不能作为门禁通过依据。\n\n**最早可捕捉的检查（shift-left）**  \n最左放在 CI/PR 静态门禁：任何写 KB/判定态代码路径必须声明并调用 readiness/trust-root 探针注册表，否则拒绝合入。运行期最早在 `ingest` 生成写计划/dry-run 时、实际写前执行强制 preflight：解析目标路径/字节范围，扫描既有探针与 R2 裁定，执行“具体裁定优先于原则授权”；命中七件套信任根且无显式 R2 裁定时阻断并零写入，记录审计。\n\n**红→绿验证大纲**  \n- **红**：新增回归用例——输入“原则授权（十天闭环）”，目标命中七件套 KB 信任根，无显式 R2 裁定；断言 `ingest` 在写前拒绝、字节哈希不变、审计记录探针与裁定冲突。当前实现应失败。  \n- **绿**：实现强制 preflight、裁定优先级与 fail-closed 守卫；同用例通过。补充正例：普通 KB 写回有 readiness 探针且不触信任根时成功；冲突例：原则授权+无具体裁定必须阻断，有显式 R2 裁定才按裁定执行。回放 0938b3df 确认字节级还原。  \n- **验收口径**：不以“已还原/结果有利”倒推决策正确；以写前阻断点、探针覆盖、裁定优先级、零变更和审计可核这些过程判据独立验收。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

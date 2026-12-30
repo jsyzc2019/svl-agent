@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:40Z",
+ "item_id": "KB-AUDIT110",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "398cb1debdefbb7bb26ce02053e131a42ed61f2ae5cfd069f2b442071e2be3eb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 38.9,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 481,
+   "completion_tokens": 3739,
+   "total_tokens": 4220
+  },
+  "text_source": "content",
+  "prompt_sha256": "68a5a5ae28c89620cd58bfd5a7c1d5085a457c5b5e5983eb49e2cb758c16dc5b",
+  "prompt_chars": 1366,
+  "response_sha256": "ebaac8a8b349363c2023668394626f3154ca5219a1325cc9e9d1b93ac6092e8d",
+  "response_chars": 1523,
+  "text": "## 根因假设\n\n这不是 10 个孤立失败，而是四类结构性缺口：\n\n1. **`boundary_attestation` 成本倒置**：冷扫描逐行无条件 `re.split`，再对约 77M 行做 `fullmatch`；缺少“字面前缀”这一廉价必要条件的前置短路，导致冷缓存下 31s TIMEOUT。\n2. **`live_regression` 契约生命周期解耦**：新增用例时未同步登记主/二级契约，且无 PR 门禁强制联动；6 例无 `all_passed` 且未登记，形成 `NO_CONTRACT` 盲区。\n3. **地基互钉再基线非全仓原子操作**：只改局部 pin 会触发跨模块级联；缺少全仓 pin closure 检查，3 例陈旧未被拦截。\n4. **`proof_claim_comparator` 以快照硬编码替代结构不变量**：仓库合法增长即甩开期望；缺源派生/结构比较、正反控制组与升级路径。\n\n结论：不能靠“提醒作者注意”解决，必须用门禁、双视角/对照组和全仓闭包检查做**结构化补偿**。\n\n## Shift-left：最早可拦截点\n\n最早应在 **PR 前/合并前门禁**拦截，而非等 `mechanism_selfcheck` 事后变红：\n\n- **扫描器性能**：静态规则禁止热点循环中“先 `re.split` 后 `fullmatch`”；单元测试断言非前缀行不触发 `fullmatch`；CI 用冷扫描大 fixture 做超时预算基准。\n- **`NO_CONTRACT`**：变更包含新增 `live_regression` 时，门禁强制要求同 PR 登记主/二级契约并带 `all_passed`。\n- **互钉陈旧**：任何 pin 变更触发全仓 pin closure 校验；未全量扫钉不得合入。\n- **快照腐坏**：comparator 期望必须由源事实/结构不变量派生；如保留快照，须有合法增长 fixture 与变更理由。\n- **裁定**：对 P0 或正反框架分歧，按 §4cg 弃权升级，裁定权归用户；不让评审者“口头保持客观”。\n\n## 红→绿验证提纲\n\n**红：先写会失败的检查**\n\n- `R1` 冷扫描大 fixture 复现 TIMEOUT；插桩要求非字面前缀行 `fullmatch` 调用数为 0。\n- `R2` 构造一个未登记契约的 `live_regression`，门禁应报 `NO_CONTRACT`；当前未拦截即红。同步列出现存 6 例缺口。\n- `R3` 只改一处 pin，closure 检查应报跨模块未闭合；当前放行即红。\n- `R4` 加入“仓库合法增长”fixture，硬编码快照应失败；同时加入真实回归负对照，必须失败。对同一事实做正/反框架双视角输入，判定应一致。\n\n**绿：修复并验证**\n\n- `G1` 字面前缀/廉价必要条件前置，非候选行不 `split`/不 `fullmatch`；必要时批处理/缓存，冷扫描低于超时预算。\n- `G2` 6 例补齐主/二级契约和 `all_passed`；新增 `live_regression` 无契约即 CI 红。\n- `G3` 本轮一次全仓扫钉 49 处，closure  stale=0，跨模块互钉通过。\n- `G4` comparator 改为源派生/结构不变量+正反对照；合法增长通过、真实回归失败、双框架判定一致。\n- 最后跑全量 `mechanism_selfcheck`：10/10 绿、无 TIMEOUT、`NO_CONTRACT=0`、陈旧 pin=0；门禁固化防复发。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

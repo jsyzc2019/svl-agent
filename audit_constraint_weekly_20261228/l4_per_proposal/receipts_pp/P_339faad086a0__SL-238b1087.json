@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:04Z",
+ "item_id": "KB-AUDIT01",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "4ba537e50cf4d0d93656b1874c1223e39485c20846ca30ef4506c2e8869eaade",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 10.037,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 251,
+   "completion_tokens": 1804,
+   "total_tokens": 2055
+  },
+  "text_source": "content",
+  "prompt_sha256": "209cf83b09e93941d4db67879f77cb88c909e982d4fbb4cbf5da22c4afed0967",
+  "prompt_chars": 720,
+  "response_sha256": "a3fde908f026590e592418d15ce87c3980bf18ea385ffe078376ee40bb893eef",
+  "response_chars": 832,
+  "text": "**根因假设**\n- “历史行零回改”只是流程纪律，写回链路没有可执行的不变量：历史区不可改、只允许追加。\n- R5 批量替换的作用域覆盖整本账本，未限定在当前追加段/目标行；替换模式命中历史行 §4S855 的“补记十一”并回改。\n- 缺少对历史前缀的写前校验与 CI diff 审计；同类问题 `shift_left fingerprint 2ddc342e` 没有固化为回归用例，导致复发。\n- 审计检查器自身用单一字面串判定（如 `'能否拦' in text`），对“能否指出具体被拦动作”等等价表述产生假阴性，verdict 假性 REVIEW。\n\n**最早可左移的检查**\n- 左移到写回组件的写前契约与单测：写回前先切分“不可变历史前缀/当前追加段”，断言历史前缀逐字节不变、仅追加段可变更；任何替换/删除/重排历史行直接拒绝。\n- 用含 §4S855“补记十一”和 `2ddc342e` 指纹的 fixture 写成回归单测；CI 再用“历史行哈希不变、只允许新增”的 diff 审计兜底。\n- 审计检查器改为结构化字段或动作语义判定（识别“拦截/阻止/阻断/指出具体被拦动作”等动作语义），禁止依赖单一字面串包含。\n\n**红→绿验证提纲**\n1. **红**：构造账本 fixture，含历史行 §4S855 补记十一；执行 R5 批量替换命中历史与追加文本。断言历史前缀哈希不变——当前实现失败。另加检查器自测：输入“能否指出具体被拦动作”应判 REVIEW/FAIL，当前字面匹配漏判而失败。\n2. **绿**：实现写前 append-only guard 并收窄替换作用域到追加段；历史前缀不变、仅追加通过；检查器对原句和等价措辞均正确判 REVIEW/FAIL。\n3. **回归**：固化 `2ddc342e` 与 §4S855 用例；补充负例（改/删/重排历史行必须拒绝）和正例（纯追加必须通过），全量测试与 CI diff 审计均绿。",
+  "coverage": 0.68
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:14Z",
+ "item_id": "KB-AUDIT07",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "4da54ee1b1d2684ef241bc0ffbe5f1d909d6ce9fe34fa31e038553fc13e83184",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.859,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 453,
+   "completion_tokens": 2525,
+   "total_tokens": 2978
+  },
+  "text_source": "content",
+  "prompt_sha256": "7d3897adeda9413b26b19a2e3369a23913132e32fbaf94d33fe26d01decdf6f4",
+  "prompt_chars": 1175,
+  "response_sha256": "ca0ed8a033f39c5be3cdca34f4f8622f2ca611c276434f22eb99f5969eadee5f",
+  "response_chars": 1236,
+  "text": "**根因假设**\n- `setUpClass` 把 `cls.prereg` 作为类级共享可变 dict 加载；`test_01_prereg_pre_lock` 中的 `frozen` 与该共享对象存在别名（或指向其嵌套 dict），执行 `frozen[_k] = …` 时原地覆盖，污染了后续测试可见的共享态。\n- `test_02_prereg_digest_intact_after_backfill` 从同一 `cls.prereg` 重算 digest，再与锁定值对拍，因此读到被 `test_01` 改写后的数据，出现执行顺序耦合的假红（`9bd919d2≠6158d095`）。典型复现：`test_02` 单独跑通过，`test_01 → test_02` 失败。\n\n**最早可捕获检查（shift-left）**\n- 在 `setUpClass` 固化独立基线：`cls._prereg_baseline = deepcopy(cls.prereg)`，并只从该基线计算 `cls._baseline_digest`；`test_02` 对拍使用不可变基线，不直接依赖可被测试改写的 `cls.prereg`。\n- 在 `test_01` 第一次写前保证局部副本：`frozen = dict(cls.prereg)`（若存在嵌套结构则 `deepcopy`），并加守卫 `assert frozen is not cls.prereg`；更优是用 `MappingProxyType`/不可变 fixture 从源头禁止原地写。\n- 在 `tearDown`/fixture finalizer 加共享态不变断言：`assert cls.prereg == cls._prereg_baseline`。这样 `test_01` 一污染就立即失败，而不是拖到 `test_02` 才以 digest 不一致暴露。\n- CI 增加顺序矩阵：`test_02` 单独、`test_01→test_02`、`test_02→test_01`；并加静态检查禁止对类级 fixture 做原地赋值。\n\n**红→绿验证**\n- **Red**：先跑 `test_01` 再跑 `test_02`，复现 digest 不一致；同时 `tearDown` 基线快照断言失败；`test_02` 单独跑应通过。\n- **Green**：改为局部副本/不可变基线后，同一组顺序矩阵全部通过，`tearDown` 无共享态差异，digest 对拍一致（不再出现 `9bd919d2≠6158d095`），并跑完整测试文件与相关套件。\n- **防绕过**：不得通过放宽 digest 断言、把期望值改成污染后的 digest、或在 `test_02` 前“重置”共享 dict 来变绿；判据基线必须来自测试不可改写的独立快照，避免评价函数被被测路径篡改（Goodhart）。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

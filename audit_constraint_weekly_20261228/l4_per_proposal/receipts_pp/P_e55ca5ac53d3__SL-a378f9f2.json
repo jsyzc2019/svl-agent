@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:40Z",
+ "item_id": "KB-AUDIT111",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "81b2ff15b526a035760b0d4e9bddea052d1ffdc647d652a4d410547deb073d26",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.682,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 514,
+   "completion_tokens": 2008,
+   "total_tokens": 2522
+  },
+  "text_source": "content",
+  "prompt_sha256": "0974f31c2789b3814d35bfb3f529b1d70440f606178bcfe385ac327bcefa7197",
+  "prompt_chars": 1562,
+  "response_sha256": "7d29f3d65c753b70a08b8c4c066fb49232c5e172bbb6eee2b108e954c4501026",
+  "response_chars": 869,
+  "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把“仓库当前合法账本/测试/审计目录的字段集合与剩余漂移数量”当成固定快照硬编码。它们校验的是**可变数据库存**，不是稳定契约；任一目录合法增长都会改变库存而不改变语义，导致快照失配、级联假红，并迫使人工同步多处重复 Oracle。剩余漂移数量若由硬编码集合间接推出，也会随快照腐坏。\n\n**最早可拦截检查（Shift-left）**  \n在 PR 阶段的快速契约测试中拦截，而不是等 `live_regression` 级联失败：  \n- 用临时仓库/夹具模拟“合法新增一条账本、测试、审计记录”，断言比较器与测试仍通过；  \n- 同时断言所有字段均被规范分类、漂移数量等于对账本源数据的独立查询结果；  \n- 加负向夹具：新增未分类/未知字段必须失败。  \n这能在第一次合法增长 PR 就暴露“快照式 Oracle”，且防止修复退化为“永远放过”。\n\n**Red→Green 验证提纲**  \n1. **Red**：在临时副本加入一条合法增长记录，运行当前 `live_regression` 与 `test_11/12/20`，确认因字段集合/剩余数量快照失配而红，记录失败原因；另用未知字段负向夹具确认当前语义检查边界。  \n2. **修复**：将漂移/等价字段分类收敛到单一规范源（schema/registry/配置），由账本解析和查询动态计算字段集合与剩余漂移数；测试使用固定小夹具的显式期望校验算法，对真实仓库只断言不变量与独立对账结果，删除三处重复硬编码；未知字段仍严格失败。  \n3. **Green**：Red 增长夹具转绿；第二组独立增长夹具（不同字段顺序/多条新增）也绿；未知字段负向夹具保持红；全量 CI 通过；检查 `live_regression` 与 `test_11/12/20` 不再含绝对数量/全量字段快照。最后做一次独立重跑和反向验证（故意破坏分类应使测试失败），避免把单次“看起来全绿”当复现证据。",
+  "coverage": 0.575
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

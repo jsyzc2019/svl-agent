@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:20Z",
+ "item_id": "KB-RSI01",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "8c6eec68ee11feabc77f5a6ad19fe2543c443205d3b2b1926541e48f59705ef0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.663,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 207,
+   "completion_tokens": 2204,
+   "total_tokens": 2411
+  },
+  "text_source": "content",
+  "prompt_sha256": "f19b7ed4d649278adf0f6970722545df002d1e4b4efe05e641565cc599e3e8a8",
+  "prompt_chars": 685,
+  "response_sha256": "889c171ae4d01175814bc9709762770d95b974037fe740ff4c50acd0c013ac2d",
+  "response_chars": 1229,
+  "text": "### 根因假设\n`vendor_proposer.propose` 的响应归一化逻辑只按 `content/text` 或回退字段 `reasoning` 取值，未覆盖 DeepSeek 实际返回的 `reasoning_content`。当 DeepSeek 返回 HTTP 200 且正文/文本为空、仅含 `reasoning_content` 时，`propose` 返回 `text=None`；实验单元随后把“无文本”误判为 `empty_response`。  \n需先确认生产路径中 `vendor_proposer.propose` 与 `empty_response` 判定各只有唯一实现/入口，且测试调用的是该生产实现，而不是同名替身或另一套分类器。\n\n### 最早可捕获检查（Shift-left）\n在 CI 的 **provider 契约测试/适配器单测层** 捕获，早于实验单元：\n- 使用真实录制的 DeepSeek HTTP 200 响应 fixture：含 `reasoning_content`，无 `content/text`。\n- 断言生产 `vendor_proposer.propose` 返回非空文本或明确的结构化错误，而不是静默 `text=None`。\n- 断言实验单元使用的是同一生产 `empty_response` 分类实现，且该响应不被判为 `empty_response`。\n- 增加响应 schema 校验：HTTP 200 不等于输出有效；缺失可用文本字段应返回可诊断的 `missing_text_field/provider_schema_mismatch`，而非笼统 `empty_response`。\n\n### 红→绿验证 outline\n1. **红**：新增 DeepSeek 200 fixture 测试，调用生产 `propose`，期望 `text` 来自 `reasoning_content` 且非空；当前失败（`text=None`/错误回退 `reasoning`）。同时验证 `empty_response` 分类器误判。\n2. **修复**：在 DeepSeek 适配器契约中增加 `reasoning_content` 映射/回退顺序；区分 reasoning 与 final text 语义；不把只读 `reasoning` 当输出文本；无可用文本时返回明确错误码。\n3. **绿**：同一 fixture 通过，`propose` 返回预期文本，实验单元不再判 `empty_response`；补充真实空响应仍判 `empty_response` 的回归用例，以及其他 vendor 不受影响的契约用例。\n4. **防回归**：将该 fixture 固化到 CI 契约测试，并校验 `propose`/`empty_response` 实现唯一性与调用路径。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:25Z",
+ "item_id": "KB-AUDIT100",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "201e8f79f64860beda7a228ecfcc118af71e9caa1d67e985cb300a2925438d57",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.454,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 484,
+   "completion_tokens": 2033,
+   "total_tokens": 2517
+  },
+  "text_source": "content",
+  "prompt_sha256": "0dd72fd6f4a46449ce86ba966e2e8b8494881e5fedee12874f909966f84b3680",
+  "prompt_chars": 1345,
+  "response_sha256": "dd2192c87eff077984863bcf843d31e9342f43c3a2d7b5a5d0c8f1620807026b",
+  "response_chars": 899,
+  "text": "**根因假设**\n- `memory_distiller.ingest` 把“十天闭环原则授权”误当通用 KB 写权限，未在写前执行策略优先级判定：更具体的 R2“七件套 KB 信任根”裁定应覆盖原则授权。\n- 缺少写 KB/判定态/信任面前的强制 preflight：未加载/查询既有 readiness、trust-root 探针，也未对不可逆信任面 fail-closed。\n- 验证回路可能只看写回成功率/通过率，未度量“正确拒绝并识别篡改”的 rejection quality；冻结样本/自组装池会掩盖该能力崩塌。\n\n**最早检查（shift-left）**\n- 在 PR/CI 阶段加策略单测与静态门禁：凡 `ingest` 触发 KB writeback/判定态/trust-root 路径，必须证明已调用 readiness/trust-root 探针；原则授权不得绕过更具体裁定。\n- 在 ingest 入口、任何字节写之前做 runtime preflight：识别目标是否属不可逆信任面 → 查询 R2 裁定注册表并 grep 既有探针 → 若无更具体批准则 fail-closed，要求 R2/owner 明确签核。\n\n**Red→Green 验证大纲**\n- **Red**：回归用例复现“原则授权下指向七件套 trust-root，写前未扫探针”，断言当前会进入写路径/未触发拦截；用 canary/影子副本检测未拦截篡改，并记录 rejection quality 下降。\n- **Green**：同一用例在写前 fail-closed，写系统调用/字节变更为 0，trust-root 哈希保持基线 `0938b3df`；审计记录“原则授权不覆盖 R2 信任根裁定”。仅匹配到 R2 明确批准时才允许写，并留痕。\n- **防幻觉补充**：加入周期 canary、新样本/篡改负例作为 controlled exploration，报告“正确拦截/抓篡改”的 rejection quality，不只报通过率；冻结样本与新 canary 双池验证，避免自组装池陷阱。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

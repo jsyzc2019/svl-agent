@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:44Z",
+ "item_id": "KB-AUDIT122",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "2811f1024e7516afcd6903fff9cd3eea81d43f4595304c6000afbae101a99941",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.366,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 526,
+   "completion_tokens": 1207,
+   "total_tokens": 1733
+  },
+  "text_source": "content",
+  "prompt_sha256": "52848ebc2956a8cdc494f60daece54b3f62ea3340cdecc04ef02e411a292f85c",
+  "prompt_chars": 1890,
+  "response_sha256": "545ba35f824d75b48f61c148d779fa3e6597a4cc05d7e3e5ec13fdf850854602",
+  "response_chars": 819,
+  "text": "## 根因假设\n不是“纪律执行不到位”的道德问题，而是写回链路缺少结构约束与外部化检查：R5 批量替换按全账本/全文件作用，未把“历史行（append-only 冻结区）”与“可编辑工作区”隔离；历史行没有不可变 fingerprint/hash 门禁，写回前也无机器校验，只能靠人工发现后回退。同类 `shift_left fingerprint 2ddc342e` 复发说明上次只修了数据，没有把“历史行零回改”变成可执行不变量。认知上这类似把本不独立的“历史段”和“当前段”当作独立对象处理，依赖追踪被留给记忆/纪律；补救应靠结构和外部验证，而不是再加提醒。\n\n## 最早可捕获的检查（shift-left）\n最早应放在**写回命令执行前的 pre-write guard**：对冻结历史区间逐行/分段计算 hash 或 fingerprint，并与写入前 manifest 比对；任何历史行差异即拒绝写入。更左是设计层把账本拆为 append-only 历史区 + 可编辑区，写回 API 只允许追加/修改工作区。CI/git diff 检查是兜底，不是最早。\n\n## 红→绿验证大纲\n1. **红**：回放 2026-12-30 R5 批量替换或等价 fixture，使历史行 `§4S855` 补记十一被改；断言写回前 guard 失败并阻断，且旧路径确实会产生历史行 diff。\n2. **绿**：加入历史行 manifest/hash 校验、append-only 写入器、批量替换作用域限制到可编辑区；同一回放被拒绝，历史行字节零变化，退出码/告警明确。\n3. **复发回归**：纳入 `shift_left fingerprint 2ddc342e` 同类样例，验证失败写入不产生部分提交（临时文件+原子替换/事务）。\n4. **验收指标**：任何写回后“历史行 diff 数 = 0”；人工回退不再作为唯一发现手段。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

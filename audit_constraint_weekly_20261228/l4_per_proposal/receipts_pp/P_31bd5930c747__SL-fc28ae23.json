@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:06Z",
+ "item_id": "KB-AUDIT06",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "d3f14fff809ec4bc173458127d80efc34c8ffa029da71ebfd6198f2c992e5270",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.973,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 397,
+   "completion_tokens": 2466,
+   "total_tokens": 2863
+  },
+  "text_source": "content",
+  "prompt_sha256": "de6c5cfd41083c5010f97c5363f5b6974cebf8f9e71a470f8e36345f146dcceb",
+  "prompt_chars": 980,
+  "response_sha256": "08ac7909ed106262466c43e04465de3700165210107d2b83375bb760acad6101",
+  "response_chars": 982,
+  "text": "**根因假设**  \n- `memory_distiller.ingest` 把“原则授权（十天闭环）”误当成通用写放行，未落实“更具体裁定优先于一般原则”，尤其未把 R2 用户裁定（七件套 KB 信任根改字节不可逆）作为硬约束。  \n- KB 写回前缺少强制 preflight：没有先 `grep`/枚举既有 readiness/trust-root 探针并做目标路径与信任根集合的交集判定；即使探针存在，也未核对是否实际调用、是否启用、是否覆盖 R2 七件套。  \n- 写路径未 fail-closed，也没有写前 digest/事务保护，导致只能事后字节级还原 `0938b3df`。\n\n**最早可拦截检查（shift-left）**  \n- 在 `ingest` 授权/计划阶段、任何 KB 写操作之前增加强制 trust-surface preflight：扫描 readiness/trust-root 探针与 R2 声明/manifest；目标命中七件套信任根或不可逆字节面时，仅凭原则授权一律阻断，除非存在更具体的 R2 用户裁定覆盖。  \n- 不能只核对探针名/调用点存在；还要核对探针的启用值、拒绝条件、覆盖集合是否与 R2 七件套口径一致——提案指引中的“接线已核实后的第二层口径核对”在此同样适用。  \n- 检查失败即 fail-closed 并记录审计；CI 可静态扫描写回路径是否绕过该 preflight。\n\n**Red→Green 验证 outline**  \n- **Red**：原则授权 + 目标属于 R2 七件套时，当前实现会进入写回；断言应阻断且受保护 KB 字节零变化、digest 保持/还原为 `0938b3df`。  \n- **Red**：缺少 readiness/trust-root 探针调用时仍放行；断言必须阻断。  \n- **Red**：探针存在但禁用或覆盖集合漏掉 R2；断言必须阻断，防止“名字对上但口径不对”。  \n- **Green**：实现 R2 manifest + 强制 preflight gate，特定裁定覆盖一般授权；写路径 fail-closed、写前 digest/事务、审计记录。上述测试转绿；非 R2 的正常 KB 写回在原则授权下仍可用，显式 R2 override 需留痕。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

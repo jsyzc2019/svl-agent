@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:03Z",
+ "item_id": "KB-AUDIT107",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "b06dc8eba443da011cd49fb8ea36e5a2182597be7e075788d71deee28ee55c35",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.068,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 437,
+   "completion_tokens": 2040,
+   "total_tokens": 2477
+  },
+  "text_source": "content",
+  "prompt_sha256": "b6e4bd8bc80ac97bcd7b9a8dbd13c6d7e653c182e4664a259c01fe252b9c5532",
+  "prompt_chars": 1412,
+  "response_sha256": "438e8cdea9abc7c12bba29d3702bde3b1636a378fa132645bd2c84f18fcc72ed",
+  "response_chars": 955,
+  "text": "### 根因假设\n不是“全量测试不够多”，而是**账本写入缺少 fail-closed 的准入契约**：\n- ledger/schema 只记录 witness 字段，未把 `witness.proven == true` 与“红→绿”证据变成必填、可机检的不变量；\n- CI 全量测试只验证产品代码，未把“账本记录/缺陷修复记录”作为被检查对象；\n- 缺少 required status check/分支保护，导致未 proven、非红绿、不可重放的 witness 也能落账；\n- 门禁本身没有负向测试，§8“失败的检查才是约束”落空。多个同源自证或同源判据聚合不能替代独立可重放证据，否则只是放大器。\n\n### 最早可拦截点（shift-left）\n在**记录创建/PR 提交、合并前的最早校验阶段**执行 witness 准入校验器，并 fail closed：\n- 必须 `proven`；\n- 必须附修复前“红”（同一测试失败）与修复后“绿”（同一测试通过）的 CI run/commit/test ID；\n- 红必须先于绿，且证据可独立重放；\n- 缺失、不可重放、同源自述或顺序错误一律拒绝写入/拒绝合并；\n- 该检查作为 must-pass required check，超时/不可用也阻断，不能只告警或事后审计。\n\n### 红→绿验证大纲\n1. **先写红测**：构造缺失 witness、`proven=false`、非红绿、红绿顺序错误、证据不可重放等样例；当前实现会接受或 CI 不阻断 → 红。\n2. **实现门禁**：schema/validator + ledger 写入/PR pipeline + required check；非法样例被拒绝且 CI 失败，合法“真实红→绿且可重放”样例通过。\n3. **纳入 CI 全量测试**：门禁负向用例必须覆盖“绕过、失败、超时、证据缺失/伪造”；分支保护强制该检查。\n4. **验证绿**：上述红测全部通过；真实缺陷修复记录可带 proven 红绿见证落账，缺证据记录不能落账，并记录拒绝原因与审计日志。最后由非提交者/独立 CI 重放确认，避免同一判据集反复自评造成 adaptive overfit；例外需错误预算和独立确认。",
+  "coverage": 0.8462
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

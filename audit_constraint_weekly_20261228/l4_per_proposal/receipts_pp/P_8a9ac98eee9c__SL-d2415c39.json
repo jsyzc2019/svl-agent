@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:21Z",
+ "item_id": "KB-AUDIT184",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "1e74f1c2b03290f9d9b3ac6608b6ebb1e263bb4bbf21f29d52893831ad848b8a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.857,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 698,
+   "completion_tokens": 2257,
+   "total_tokens": 2955
+  },
+  "text_source": "content",
+  "prompt_sha256": "ae49cbad0fa144b52e3bf42673902a858da254a109ae4778a828bb4422948686",
+  "prompt_chars": 2368,
+  "response_sha256": "666076fce7ec9a023ac936493661802970930ae990749953f957418ed602f26e",
+  "response_chars": 899,
+  "text": "**根因假设**\n\n不是单次“漏改 SHA”，而是防复发控制缺失：`baselines.json` 顶层镜像与 `seven_piece` 形成双事实源；SHA 钉靠全仓手工散点替换，缺少集中生成/幂等更新/写回边界；校验又偏“聚合通过/总数一致”口径，容易低估局部不一致。叠加行匹配过宽导致历史行误改，以及双源漂移、散点遗漏、生成物漂移、行匹配四类假红未分类。与 `shift_left fingerprint 2ddc342e` 同类复发，说明规则/回归用例未固化。需按偏差清单逐项设检查，并报告“已检查/全量”比例；不能只凭聚合总通过判定，未检出可能是口径低估。\n\n**最早可捕获检查（shift-left）**\n\n最早应在**本地 pre-commit / 写回工具入口 dry-run** 捕获：校验基线事实源唯一、顶层镜像与 `seven_piece` 不得双处并存；全仓 SHA 钉必须与中心清单集合差为空；禁止手工散点编辑锁定/生成文件；历史行变更需行级锚点守卫。PR CI 同规则全量执行，并把 `2ddc342e` 转为回归用例。该检查可在第一次手工替换 SHA 前拦截，早于 6 轮同步和 4 类假红。\n\n**红→绿验证提纲**\n\n1. **红**：用现有三条目 KB 写回及合成样例，先让检查失败：双源并存、散点替换遗漏、历史行误改、干跑两次产生 diff/多轮同步均应报红；记录当前耗时、~95 文件、同步轮次、假红分类和误改数。报告必须输出 checked/total 覆盖率，避免聚合口径掩盖。\n2. **绿**：选定唯一事实源，另一处改为生成物或删除；SHA 钉集中注册、原子/幂等更新；禁止手改生成文件；历史行用结构化锚点；CI 全量校验+回归用例。重跑同一检查应全绿，干跑两次无 diff，全量 SHA 差集为空，历史行误改 0，四类假红归零或可解释，写回耗时/文件数/同步轮次下降。\n3. **多法验证与边界**：静态规则+单元/回归+端到端写回+git diff 审计+指标对比；抽样有限时须标注比例，不把三条目样本外推全仓，最终以全量 CI/灰度结果为准。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

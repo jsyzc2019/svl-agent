@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:33Z",
+ "item_id": "KB-AUDIT90",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "de46ffcc4357bc54313fc025dd55a477cdc602b9d8bc9b65f6934805b7d019f2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.893,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 547,
+   "completion_tokens": 2362,
+   "total_tokens": 2909
+  },
+  "text_source": "content",
+  "prompt_sha256": "facae47360407013167e5e46303ff8ee6e701647b2fad02ada9f0cce258ff672",
+  "prompt_chars": 1563,
+  "response_sha256": "e2addda62bde53c52aec3243ffd5a671a64a4ab343642c886190a9a554d0b5a0",
+  "response_chars": 793,
+  "text": "**根因假设**\n- 该用例把一次现场观测值（B62 推送前 `pending_batch_count=23`、`last_section_pushed=826`）硬编码成全局状态断言，但未在夹具中隔离/重建该前置状态。B62 已被前置用例、上一轮执行或共享环境推送后，现场变为 `pending_batch_count=0`，测试即假红。\n- 本质是“共享可变状态 + 绝对快照期望”，不是业务回归；与 PCC 快照式期望同族结构债。特定顺序下可复现不等于能确认行为正确，不能把失败后的新现场值直接回填为期望。\n\n**最早可拦截检查（shift-left）**\n- 在测试夹具/PR 阶段：每个用例必须自建隔离状态，并在 arrange 后断言前置条件（例如 B62 未推送、待推送批次等于 seed 值）；禁止对全局 live 计数做无作用域硬编码。\n- 自动化门禁：目标用例独立运行、重复运行、乱序/共享污染运行（如先执行 B62 推送）均须通过；静态检查/评审拦截测试中的现场快照常量。\n\n**红→绿验证**\n1. **红**：在隔离环境构造“B62 已推送、pending=0”状态运行目标用例，确认失败点是 23/826 快照断言而非业务逻辑；记录为共享状态/缺失前置条件问题。\n2. **重构**：为用例创建独立 DB 事务或状态构造器，显式 seed 所需 B62 场景；期望值由场景定义/seed 推导，断言相对变化与不变量（推送消费欠账、pending 归零/下降、`last_section_pushed` 推进到闭合值、重复推送幂等），并限定查询到测试自有 section/ID，避免全局计数。\n3. **绿**：目标用例单独跑、连续跑、乱序全量跑及“B62 已推送”后全量跑均通过；同时抽查并纳入同族 PCC 快照式用例的隔离改造，防止仅改一个常量掩盖结构债。",
+  "coverage": 0.5667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

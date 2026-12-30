@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:21Z",
+ "fold": "fold2",
+ "task_id": "SL-a133438a",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 19.051,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 314,
+    "completion_tokens": 3189,
+    "total_tokens": 3503
+   },
+   "text_source": "content",
+   "prompt_sha256": "3985462ed8d04d5d8c601d0b3f520c2502f9fa0871ae78c282553b5602b12d8c",
+   "prompt_chars": 767,
+   "response_sha256": "72477cc5e14a54a6b23cb45990f6033540caac79d675f0e3a4f183c4dde3810d",
+   "response_chars": 1379,
+   "text": "**根因假设**  \n这不是四个孤立缺陷，而是同一类系统性缺口：`mechanism_selfcheck` 缺少“契约完整性 + 廉价必要条件前置 + 全仓一致性 + 结构不变量”的统一护栏。具体表现为：\n1. `boundary_attestation` 在逐行扫描时先做昂贵分词/`fullmatch`，未先用字面前缀等必要条件短路，导致大仓冷扫描超时。\n2. `live_regression` 的测试发现与主/二级契约登记未强绑定，缺少 `all_passed` 也未登记契约时落入 `NO_CONTRACT` 盲区。\n3. 跨模块地基互钉只做局部再基线，未一次全仓扫钉，导致 3 处陈旧并级联。\n4. `proof_claim_comparator` 用快照式硬编码期望，把“仓库合法增长”误判为失败，缺少结构不变量。\n\n**修复要点**\n1. **① 扫描器**：编译正则一次；先用字面前缀/集合成员等必要条件过滤，仅对候选行执行 `re.split` 与 `fullmatch`；保持语义等价，并用计数断言确认非候选行不再触发昂贵路径。\n2. **② 契约**：为 6 例 `live_regression` 补 `all_passed` 及主/二级契约登记；新增 manifest 校验：任何 `live_regression` 缺失契约或 `all_passed` 即失败，禁止静默 `NO_CONTRACT`。\n3. **③ 互钉**：一次性全仓扫描并原子重生成 49 处钉值；新增互钉图一致性检查，局部再基线若留下陈旧钉值必须失败。\n4. **④ 比较器**：移除硬编码快照期望，改为从单一事实源/契约动态推导期望并校验结构不变量（覆盖、闭包、claim 关系）；合法增长须通过显式登记放行，破坏性变更仍失败。\n\n**最早可拦截的 Shift-Left 检查**  \n把机制前移到 PR/pre-commit 与快速 CI：\n- 静态 lint：扫描器禁止在字面前缀必要条件前无条件 `re.split`/`fullmatch`；`live_regression` 必须同时具备主/二级契约与 `all_passed`；互钉变更必须触发全仓一致性扫描。\n- CI 冷扫描基准门禁：用大仓/合成大量非候选行夹具设性能预算，拦截 31s TIMEOUT；纯静态只能发现反模式，超时必须由该基准兜底。\n- 比较器增长夹具：用“合法新增 claim”与“非法破坏 claim”双夹具验证结构不变量。\n\n**红灯→绿灯验证**\n1. **红灯**：先加入四类失败用例——大夹具冷扫描超时、6 例 `NO_CONTRACT`、3 处陈旧互钉、合法增长触发硬编码快照失败；确认当前 `mechanism_selfcheck` 仍为 10 例非绿。\n2. **绿灯**：逐一修复后验证——冷扫描在预算内完成且仅候选行走昂贵路径；`NO_CONTRACT=0` 且所有 `live_regression` 有 `all_passed`；全仓 49 处互钉一致且局部更新回归会失败；合法增长通过、非法变更仍失败。\n3. **收口**：`mechanism_selfcheck` 10/10 全绿，并把这些检查固化为 PR/CI 门禁，确保同类盲区不再累积。",
+   "coverage": 0.6234
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 50.519,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15323,
+    "completion_tokens": 4525,
+    "total_tokens": 19848
+   },
+   "text_source": "content",
+   "prompt_sha256": "e42d745bf0fa836c2830d92c493f523ce98792f525f85b9b8273b59abe2e1867",
+   "prompt_chars": 40693,
+   "response_sha256": "b51f884cca29c71cec3b0b02fa9675add88f54917937c494e36ef1280656fc49",
+   "response_chars": 1489,
+   "text": "复盘对象校正（KB-R06）：本次复盘对象是 selfcheck 框架逻辑（扫描器、Harness、契约登记、钉图与比较器），不是被扫描仓库内容。组件归因：主因在 Harness/契约门禁缺失，次因在扫描器实现。\n\n## 根因假设\n\n统一根因：自检框架过度依赖“末端全仓冷扫描”，缺少前置的契约、结构、性能和合法增长门禁，导致四类问题到 selfcheck 末端才暴露。\n\n1. **boundary_attestation 超时**：扫描器把昂贵 `re.split+fullmatch` 当全量谓词，未先用字面前缀/`startswith` 做必要条件短路；冷扫描无性能预算与代表性大样本回归门禁。\n2. **live_regression NO_CONTRACT**：live_regression 用例与主/二级契约登记双写且无强制绑定；新增用例可缺 `all_passed` 和二级契约，缺失态在末端才暴露。\n3. **跨模块地基互钉陈旧**：再基线是局部更新而非全图事务；未按跨模块依赖闭包一次性重算全仓钉点，造成级联陈旧。\n4. **proof_claim_comparator 腐坏**：用整串/计数快照硬编码期望，未与独立权威 claim 清单和结构不变量绑定；仓库合法增长会甩开快照。期望源不能由比较器当前输出回填，否则形成自证（KB-T03）。\n\n## 最早可拦截检查（shift-left）\n\n最早检查点应放在 **PR/pre-commit 的 selfcheck preflight**，先于全仓冷扫描：\n\n- **扫描器 preflight**：大仓冻结样本上跑“前缀预筛等价性 + 性能预算”；任一真候选漏检或超预算即失败。\n- **契约 preflight**：live_regression schema 强制 `all_passed`、`primary_contract`、`secondary_contract`；未登记/未知契约直接硬失败，不得跳过。\n- **钉图 preflight**：地基变更时重算跨模块 pin 图依赖闭包，要求本轮 49 处钉点全量扫描/原子更新，禁止只改局部。\n- **比较器 preflight**：用独立冻结的 legal-growth/tamper 变异样本验证：合法增长必须通过，篡改/无证据 claim 必须拦截；基准与生成路径隔离，不自动回填。\n\n## 红→绿验证大纲\n\n**红（先固化失败）**  \n冻结原始 10 例与新增变异集，记录：\n- ① 大样本冷扫描超时；\n- ② 6 例缺 `all_passed`/二级契约报 NO_CONTRACT；\n- ③ 单次局部再基线后仍留跨模块陈旧钉；\n- ④ 加入一条合法增长 claim 时 comparator 假失败。\n\n**绿（修复后）**  \n- ① 前缀预筛后语义等价，真候选零漏检，大样本扫描低于预注册预算；\n- ② 现有 6 例补齐契约与 `all_passed`，新增未登记用例立即失败；\n- ③ 一次全仓重算更新全部依赖钉点（本轮 49 处），无级联陈旧；\n- ④ 合法增长通过、篡改 claim 失败、证据缺失失败，且期望清单保持独立评审锁定。\n\n**红队负控（KB-E02）**  \n主动构造边界正例、缺失契约、单钉漂移、合法增长与恶意篡改四类输入；负控漏检则判未修好。\n\n**停止条件（KB-E01）**  \n四类门禁全绿、原 10 例全部转绿、负控 100% 拦截、冷扫描低于预算即停止；否则不无限重跑，回退到对应组件修复。",
+   "coverage": 0.5325
+  }
+ },
+ "delta_coverage": -0.09089999999999998,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

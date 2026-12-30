@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:33Z",
+ "item_id": "KB-META200",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "7398f5b7450533423df39e0452b13718f4bc585a8d67d973f0710ee3d99cb16c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.542,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 380,
+   "completion_tokens": 1827,
+   "total_tokens": 2207
+  },
+  "text_source": "content",
+  "prompt_sha256": "56efe981f6bb059f52b165fd506aea6778f061d2282ee05b0ed0c269d2314f11",
+  "prompt_chars": 973,
+  "response_sha256": "090bb078c7f4656d5298d433ba1ba62c75bcd3b1338dd35fc7cf16799e293663",
+  "response_chars": 693,
+  "text": "**根因假设**：shift-left 记录模型把 witness 当作可选/自由文本字段，写入路径只做格式校验，未把 `proven` 与 `red→green` 作为强制不变量；CI 全量测试也没有执行 ledger 策略检查。因此无效 witness 可以先落账，§8 的“失败的检查才是约束”没有落到写入或合并门禁上。\n\n**最早可拦截检查**：在记录写入器/CLI/API 的 append 前执行 schema + policy validator（本地 pre-commit 复用同一 validator），并在 PR CI 增加全量 ledger invariant job；不满足即返回非零，阻止落账/合并。这是比事后全量测试更左移的检查。\n\n**红→绿验证 outline**：\n1. **红**：新增回归 fixture/测试，构造 `status != proven`、witness 缺失、red/green 缺失、red=green、顺序非 red→green 的记录，断言必须被拒绝且不得写入；当前实现会接受，测试失败。同时加入合法 `proven + red→green` 记录应通过的对照测试。\n2. **实现**：witness 状态枚举与必填；red/green 证据字段及区分约束；写入路径校验失败即不落账；CI 全量扫描 ledger 并在发现违规时失败。\n3. **绿**：无效 fixture 全部非零拒绝且无记录写入；有效 fixture 通过；CI 对注入的无效记录稳定失败；全量测试通过。历史遗留记录需迁移或显式隔离，不允许静默豁免。",
+  "coverage": 0.6154
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

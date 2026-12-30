@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:50Z",
+ "item_id": "KB-AUDIT05",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "f8b8539b434a2e553bd1cceb1205024f00f4f403d43fc277b56bd55e4e99aa5e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.686,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 372,
+   "completion_tokens": 1781,
+   "total_tokens": 2153
+  },
+  "text_source": "content",
+  "prompt_sha256": "037995f4a778db996a819f4b75f966979efe4cc14bdb715701e903551d6abe14",
+  "prompt_chars": 971,
+  "response_sha256": "de70abe4026ebdfd6f67beab6ca5da5c3dc67c04f7839941d232cb75efeb52a8",
+  "response_chars": 1007,
+  "text": "**根因假设**\n`build_readme_stats --write` 的写入闭包不完整：它更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却没有在同一事务内重建 `RELEASE_MANIFEST`。整点调度与全量 pytest 并发时，测试读到“新派生产物 + 旧 manifest”或中间态，导致 manifest 哈希失配，尾部 4 个用例假红。本质是**生成物契约缺失 + 多文件非原子写入 + 无并发隔离**。\n\n**最早可捕获的 shift-left 检查**\n在快速 CI/pre-commit 增加“生成物闭包契约测试”，不跑全量 pytest：\n1. 在临时 worktree 执行 `build_readme_stats --write`；\n2. 断言输出集合严格等于声明集合：4 派生文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST`；\n3. 断言 `RELEASE_MANIFEST` 由同批产物重新计算且哈希一致；\n4. 断言写入采用 staging + 原子替换/锁，读侧不会看到撕裂状态。\n\n这样在提交前即可发现“漏重建 manifest”和“非原子多文件写”，无需等到整点调度与全量测试撞车。\n\n**红→绿验证大纲**\n1. **红**：在候选 commit 的临时克隆中，后台循环执行 `build_readme_stats --write`，同时跑目标契约测试与全量 pytest；复现 manifest 中途失配及尾部 4 用例假红，并记录 SHA。\n2. **加失败回归**：新增上述生成物闭包/并发一致性测试，先确认在未修复代码上失败。\n3. **修复**：将 4 文档、快照、manifest 作为同一写入事务；先写 staging，重算 manifest，原子切换；调度写入与测试读取通过锁/快照隔离。\n4. **绿**：并发压测 + 目标契约测试 + 全量 pytest 均通过，且无 manifest 失配。\n5. **最终门禁**：所有结论必须绑定最终合并 commit SHA；CI 与 reviewer 签字均针对该 SHA。若 PR override 合并、agent 再 push 或任何提交替换导致 SHA 变化，原验证失效，必须在新的精确 commit 上重跑门禁后再合并/放行。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

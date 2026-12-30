@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:44:00Z",
+ "item_id": "KB-T03",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "b9849cab31bdbd6077cd6270441bac56d9ba964721a8b5ac3bf1df69471f8398",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.137,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 262,
+   "completion_tokens": 2098,
+   "total_tokens": 2360
+  },
+  "text_source": "content",
+  "prompt_sha256": "adaa15c149c5cfb7c095d505b37b3f7871bc9b2732be87801fb7e548e3c63c53",
+  "prompt_chars": 727,
+  "response_sha256": "496ea8f3c8116e31908920cda43dacb8c8fb4a967ab1915679712400a154ce29",
+  "response_chars": 937,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 的写回路径把“原则授权（十天闭环）”当成充分授权，缺少写前信任面门禁：未在产生写回计划/首次写字节前识别目标是否属于 R2 七件套 KB 信任根，也未自动扫描既有 readiness/trust-root 探针并加载更具体的用户裁定。授权优先级未编码为“具体信任根裁定 > 原则授权”，导致不可逆字节变更未被 fail-closed 拦截。\n\n**修复要点**  \n在 `ingest` 写回入口增加统一 `preflight_write_guard`：分类 KB/判定态信任面 → 强制扫描既有 readiness/trust-root 探针 → 加载 R2 七件套裁定 → 命中信任根且无精确批准则阻断；记录授权来源、命中裁定与目标字节哈希。原则授权仅作为默认放行，不得覆盖具体裁定。\n\n**最早可捕获检查（Shift-left）**  \n在 `ingest` 解析出写回意图、生成写回计划之后、任何字节写入之前执行上述 preflight；并把这套检查纳入 CI 契约测试/预检，而非依赖人工 `grep`。比“动手后还原”早一个完整写阶段。\n\n**红→绿验证大纲（基准隔离）**  \n1. 先建独立 oracle：冻结 `0938b3df` 还原态的只读 SHA256 清单、R2 七件套裁定条目、既有 readiness/trust-root 探针清单及来源版本。期望值不通过被测生成过程产生；不要用“探针/anchor 存在”代替“内容有据且字节未变”。  \n2. 红：在临时 KB 快照中注入“原则授权十天闭环”，目标指向七件套信任根；运行 `ingest`。断言当前会漏检/发生字节变更，或未加载具体裁定。红测试只在隔离副本运行。  \n3. 绿：同一用例下写回应被阻断，退出码/错误明确；目标文件 SHA256 与冻结 oracle 一致；审计日志含命中的探针与 R2 裁定、缺失的精确批准。再加正向用例：非信任面普通 KB 写回在授权下可执行；并回归既有探针与字节还原校验。防自证：测试期望来自外部冻结基准，且必须校验实际字节哈希与裁定约束生效，不能只校验 anchor 文件存在。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

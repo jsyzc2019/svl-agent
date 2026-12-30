@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:38Z",
+ "item_id": "KB-AUDIT08",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "896aca291afa4c9d74ebad11d7fe94966dcc9308eb28a77e535e787f8d362627",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.642,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 493,
+   "completion_tokens": 2586,
+   "total_tokens": 3079
+  },
+  "text_source": "content",
+  "prompt_sha256": "cfdd9264c6b1100f4859c7f41d2004a6565701bfad89a411ebaa29e5068f01f8",
+  "prompt_chars": 1259,
+  "response_sha256": "fcbed96e6e0e894efa13b64cbe21ef8b6143f6a17e84bf041e7e7e7c973930cc",
+  "response_chars": 1265,
+  "text": "## 根因假设\n1. **boundary_attestation 性能**：扫描器把 `re.split` + `fullmatch` 放在逐行必经路径，未先用字面前缀/廉价必要条件做短路；同时缺少大仓冷扫描性能预算与超时护栏，导致 77M 次 fullmatch 拖到 31s TIMEOUT。\n2. **live_regression NO_CONTRACT**：测试创建与主/二级契约登记未强绑定，`all_passed` 与契约 ID 缺失只能在 selfcheck 阶段暴露，形成盲区累积。\n3. **跨模块地基互钉陈旧**：互钉是依赖网络，再基线只做局部更新，未计算全仓依赖闭包，造成级联陈旧；本轮需一次性扫钉 49 处。\n4. **proof_claim_comparator 脆断**：期望是快照式硬编码，不是从仓库结构/契约派生；仓库合法增长后快照必然腐坏。\n\n## 最早可拦截检查（Shift-Left）\n- **PR/提交阶段**增加扫描器性能 lint/微基准：要求先做字面前缀短路，禁止对非候选行调用 `re.split/fullmatch`；代表性冷扫描超预算即失败。\n- **PR 阶段契约一致性检查**：发现任何 `live_regression` 必须同时具备 `all_passed` 及主/二级契约登记；测试发现集与契约注册表做 diff，缺失即拒绝。\n- **任何 pin/base 变更触发全仓闭包检查**：反向依赖闭包必须全部覆盖，禁止局部再基线。\n- **comparator 结构检查**：禁止 claim 期望硬编码快照；要求不变量/派生断言，并用“合法增长 fixture”与“恶意偏移 fixture”双向校验。\n\n## Red→Green 验证\n- **Red 基线**：运行 `mechanism_selfcheck`，固化 10 例非绿：boundary TIMEOUT、6 例 NO_CONTRACT、3 例陈旧互钉、comparator 失配；记录日志与耗时。\n- **Green 逐项**：\n  1. 非前缀行在 `re.split/fullmatch` 前短路，插桩确认调用数为 0；候选行才进入 fullmatch；冷扫描无 TIMEOUT 且低于预算。\n  2. 6 例 live_regression 均含 `all_passed` 与主/二级契约；缺契约 fixture 在 PR 检查即失败。\n  3. 全仓扫钉覆盖 49 处，闭包检查通过；故意漏一处 pin 的负例失败。\n  4. comparator 对当前仓库通过，对合法增长 fixture 通过，对合成偏差 fixture 仍失败。\n- **收口**：同一 `mechanism_selfcheck` 10/10 全绿；禁止以放宽超时、删检查或弱化断言方式转绿。\n\n说明：所给 proposal guidance 的 train-serving 口径问题与本缺陷无直接对应，不混入本修复。",
+  "coverage": 0.6104
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

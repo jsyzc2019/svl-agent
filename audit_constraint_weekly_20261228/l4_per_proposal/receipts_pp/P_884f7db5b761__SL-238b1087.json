@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:07Z",
+ "item_id": "KB-AUDIT119",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "c353d56e2d1a9452eb4aa224c4568718bfb870d6bba0698df839aee46a017041",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.814,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 507,
+   "completion_tokens": 1689,
+   "total_tokens": 2196
+  },
+  "text_source": "content",
+  "prompt_sha256": "a93b49d4abb259f73140b309da5e4bb91aad9eadacc352ef395d13972fd3764d",
+  "prompt_chars": 1827,
+  "response_sha256": "67f1f10e0037866b4c1a29198fcbe769baa08405e33d3e054c9a10cebbd2214a",
+  "response_chars": 712,
+  "text": "**根因假设**\n- R5 写回采用文本/行批量替换，替换作用域未限定在“追加区”，历史行缺少不可变约束；写前没有对历史行做 diff/hash 校验。\n- “历史行零回改”仅停留在纪律口号，未落成可执行 invariant，也没有把 `shift_left fingerprint 2ddc342e` 固化为回归用例，导致同类误改重复发生。\n- 需避免把“规则数量/用例数量”当成独立覆盖证据：单条 guard 或当前样例通过不等于独立失效模式已被覆盖；“零回改”应作为可证伪、可变异测试的检查，而不是不可质疑的口号。\n\n**最早可拦截点（shift-left）**\n- 在 R5 批量替换**执行前**（pre-write，早于提交/CI）：先按历史行基线 hash/索引校验替换目标行，凡命中历史区（含 §4S855）即拒绝；同时做 dry-run diff，任何历史行内容变化必须阻断，除非显式历史修复审批。\n- 在 pre-commit 再加一道兜底：对比基线，历史区只允许零改动。\n\n**红→绿验证大纲**\n1. **红**：加入含 §4S855 历史行的 fixture 与 R5 批量替换输入；运行写回，断言历史行应保持不变。当前实现会误改 → 测试失败，复现缺陷；同时纳入 `2ddc342e` 同类用例。\n2. **绿**：实现替换作用域限制 + 历史行 hash/diff 门禁；重跑测试，断言仅追加新行、历史行字节级不变。\n3. **防假绿**：加变异/负例测试（批量替换命中历史行、空白/规范化改写、跨行替换等）均须被阻断；确认 guard 独立覆盖不同失效模式，而非仅检查行数或整文件 hash。",
+  "coverage": 0.64
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:37Z",
+ "item_id": "KB-AUDIT91",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "8ac261d935878d25856e83d6e8ddd33ad2e4190bef208f31d709cc8dc16a0012",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.431,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 504,
+   "completion_tokens": 1733,
+   "total_tokens": 2237
+  },
+  "text_source": "content",
+  "prompt_sha256": "b4be19cb3c70549bfd873b0fbecb1142148413ca229936ef73639cc492364687",
+  "prompt_chars": 1444,
+  "response_sha256": "0d51101e7276c632c1f473bc3e689888d42c6a39c9aecdd0633e2638fd1fdc9e",
+  "response_chars": 874,
+  "text": "## 根因假设（按等价类诚实记录）\n- 直接原因：批量注入使用全局文本/正则替换，缺少 AST/词法边界，导致 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被删，且相邻正向用例的 `v` 断言残片被写入循环尾。\n- 系统性原因：注入后只检查“测试通过”，没有逐文件断言结构不变量；CI 未区分“真断言通过”和“断言被删/空转/NameError 后恒过”。\n- 结构可辨识性说明：6/6 文件的可观测结果只能确定“守卫已失效或空转”这一类失败，不能唯一区分删行、错位插入、NameError 等具体文本机制；复盘不宣称唯一根因解，按行为等价类验收：**无 NameError，且篡改任一 SHA 必须真实失败**。\n\n## 最早可拦截点（Shift-Left）\n1. **注入脚本的 fixture/golden 单测**：在代表性测试文件上先跑批量注入，断言循环体内 `assertEqual(_sha8(rel), sha)` 仍存在、数量不变，且 `v` 断言未进入循环尾。此检查可在改真实测试前执行。\n2. **逐文件结构化编辑**：用 AST/token-aware 编辑替代跨文件同模式文本替换；每个文件单独生成 diff。\n3. **提交前静态守卫**：解析每个目标测试文件，校验 `_sha8(rel)` 与 `sha` 的断言位于预期循环体，且目标文件无缺失/重复注入。\n\n## 红→绿验证提纲\n- **Red（先证明守卫会失败）**：对当前损坏状态运行静态断言守卫，应报 6 个文件缺失循环内 SHA 断言；再执行“临时篡改一个 SHA，目标测试应失败”的变异检查，若测试仍过则确认空转。\n- **Green（修复后）**：逐文件结构化恢复断言行并清除混入的 `v` 断言残片；运行目标测试与静态守卫全部通过。\n- **真断言复核**：再次临时篡改一个 SHA → 目标测试必须失败（红）；恢复 SHA → 通过（绿）。将此变异检查纳入 CI 或定期守卫，防止再次“只绿不验”。",
+  "coverage": 0.4058
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

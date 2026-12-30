@@ -36,12 +36,12 @@ class TestP3ArgumentReady(unittest.TestCase):
         v = P.kb_corroboration_view()
         self.assertEqual(v["item_id"], "P3-1")
         self.assertEqual(v["decision"], "ARGUMENT_READY_NO_BYTE")
-        self.assertEqual(v["total"], 522)  # §4S853-854 +6（LOOP-002）；§4S855 补记八 +4；补记十一 +4（KB-EXT-DAR01..04，用户裁定写回）
+        self.assertEqual(v["total"], 525)  # §4S853-854 +6（LOOP-002）；§4S855 补记八 +4；补记十一 +4（KB-EXT-DAR01..04）；§4S856 补记一 +3（KB-EXT-BWS01..03，用户裁定写回）
         self.assertGreaterEqual(v["corroboration_ratio"], v["corroboration_ratio_strict"])
         self.assertTrue(v["dual_view_already_exposed"])
         self.assertTrue(v["kb_in_seven_piece"])  # KB 字节仍属七件套
-        self.assertEqual(v["kb_sha8"], "adf4e86a")
-        self.assertEqual(_sha8("knowledge_base_store.json"), "adf4e86a")  # 用户裁定再基线（baselines.json _rebasing_20261229）
+        self.assertEqual(v["kb_sha8"], "402014a6")
+        self.assertEqual(_sha8("knowledge_base_store.json"), "402014a6")  # 用户裁定再基线（baselines.json _rebasing_20261229）
 
     def test_03_truth_round_split_no_byte(self):
         v = P.truth_round_view()
@@ -104,7 +104,7 @@ class TestByteZeroDrift(unittest.TestCase):
         expected = {
             "authoritative_state.json": "5f7a2584",
             "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
-            "knowledge_base_store.json": "adf4e86a",
+            "knowledge_base_store.json": "402014a6",
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)

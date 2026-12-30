@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:24Z",
+ "item_id": "KB-AUDIT20",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "7aef4f263447567009293fa4189e318b1f0b3d6a6c590f2e32bf1da8f3a38532",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.167,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 591,
+   "completion_tokens": 2235,
+   "total_tokens": 2826
+  },
+  "text_source": "content",
+  "prompt_sha256": "3cde7ead6dd4b24f3ee8cdf5fcbd7d4291e1504d2829b4374b2e08fbd55d5371",
+  "prompt_chars": 1554,
+  "response_sha256": "166496beafbf3788ddc56f64ca0ed4ab11ddb740bd6f4d568fb8a5b71fe27d78",
+  "response_chars": 1033,
+  "text": "### 整改计划（中文）\n\n**根因假设**  \n`build_readme_stats --write` 的写入边界不完整且非原子：它只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未在同一事务/锁内重建或校验 `RELEASE_MANIFEST`。整点调度与全量 `pytest` 并发时，测试读到“派生文档已更新、manifest 仍为旧值”的中间态，导致 manifest 失配并表现为尾部 4 个用例假红。次因是测试直接读实时工作树，缺少只读快照或生成器互斥。\n\n**最早可左移检查（Shift-left）**  \n不要等全量 `pytest` 尾部暴露。最早应在生成器契约/CI 入口加不变量检查：  \n- 运行 `build_readme_stats --write` 后立即校验 `RELEASE_MANIFEST` 与全部派生文档 + `LIVE_STATE_SNAPSHOT` 的哈希/文件集合一致；不一致即失败。  \n- 静态/契约检查：任何 `--write` 生成器必须声明并执行其依赖产物重建，或显式拒绝在不重建 manifest 的情况下写入。  \n- 调度命令单测中模拟“整点触发 + 并发读 manifest”，验证互斥或原子发布。\n\n**红→绿验证大纲**  \n1. **红**：新增并发回归测试，在临时工作树中并发执行 `build_readme_stats --write` 与读取 `RELEASE_MANIFEST` 的相关 pytest；旧实现应复现 manifest 失配/尾部假红。同时上述 CI 不变量检查在旧实现报红。  \n2. **修复**：将派生文档、快照、manifest 放入同一临时目录生成，校验后原子 rename；调度与测试加文件锁，或让测试使用只读快照/独立 worktree；不得用 retry 掩盖中间态。  \n3. **绿**：同一并发测试连续多轮（如 50–100 次）通过；全量 `pytest` 通过；真实整点调度演练期间 manifest 与派生文档始终一致；故障注入（延迟/删除 manifest 写）能触发不变量红灯。\n\n**判据诚实性披露**  \n上述并发回归测试属于自生成判据，只能证明已模拟路径；需披露未覆盖边界（多机、NFS、多调度器、真实时间窗），并以 CI 产物一致性检查、真实调度演练和全量 `pytest` 作为外部锚，不宣称“全覆盖”。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

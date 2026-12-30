@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:47Z",
+ "item_id": "KB-AUDIT133",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "6ca48f6ca21a30f5e38afa5e8aad6547568e2eaff2dde951585297d3192382d3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.961,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 547,
+   "completion_tokens": 1939,
+   "total_tokens": 2486
+  },
+  "text_source": "content",
+  "prompt_sha256": "2fdd2bfbb72ce374c3d9c07544641b2fab884c9329d7cb33767e3d72f229d039",
+  "prompt_chars": 1529,
+  "response_sha256": "81327c73fa73c909d29907f5aed9037a0388b8caf469b73384c00dd8e9012791",
+  "response_chars": 1139,
+  "text": "## 根因假设\n`build_readme_stats --write` 的写集不完整且非事务：只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未在同一快照/锁内重建 `RELEASE_MANIFEST`。整点调度与全量 `pytest` 并发时，测试可能读到“新派生文档/快照 + 旧 manifest”的混合代际，尾部 4 个依赖 manifest 一致性的用例因此假红。属读写代际竞态，不是用例本身不稳定。\n\n## 最早可拦截的 shift-left 检查\n在 `build_readme_stats --write` 的契约测试/CI 前置检查中，用临时目录执行一次写入后立即断言：\n- `RELEASE_MANIFEST` 必须属于同一写集并由同一快照重建；\n- 所有 4 派生文档、`LIVE_STATE_SNAPSHOT`、manifest 的 generation/hash 完全一致；\n- 增加确定性交错测试：reader 先取 manifest，writer 执行 `--write`，reader 再校验，修复前必须失败。\n\n该检查秒级可跑，早于整点调度和全量 `pytest`，能直接抓住“未重建 manifest”。\n\n## red→green 验证提纲\n1. **Red**：用 barrier 固定交错：测试读取 manifest → 触发 `build_readme_stats --write` → 测试继续校验；断言出现 manifest/artifact 代际失配，并复现尾部 4 用例假红。\n2. **Fix**：将写入改为单事务：同一不可变快照生成 4 文档、快照和 `RELEASE_MANIFEST`；临时文件写入 + fsync + 原子 rename；writer 持独占锁，reader 取共享快照/锁或校验 generation；manifest 未包含全部产物则 fail-fast。调度遇到测试锁时跳过或等待。\n3. **Green**：同一确定性交错不再失配；强制调度写入与全量 `pytest` 并发通过；契约测试通过；多轮/多样本压力复跑无 manifest 失配，且负向注入“少写 manifest”能立即失败。\n\n## 评审提醒\n按合取谬误/不对称镜像约束：不要因“多个检查同时通过”就认定根因已除，应以单一可证伪判据——**所有产物与 manifest 的 generation/hash 一致**——裁定；避免由最先读取的标签（如先看 `LIVE_STATE_SNAPSHOT`）主导判断；一次绿不算确认，需多轮强制交错验证。该社会心理学镜像仅作推理偏差提醒，不外推到本仓具体个案。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

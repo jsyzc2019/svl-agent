@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:10Z",
+ "item_id": "KB-R-KON02",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "b37de8e80d1a4a05d7f1235ea0dd1dc497aad27c327043ab1fdb1d3bfeb96579",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.262,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 311,
+   "completion_tokens": 2192,
+   "total_tokens": 2503
+  },
+  "text_source": "content",
+  "prompt_sha256": "46a071b51249af560b5af6cb029168fbe4a06c17227187ce7c29a9c925b0f450",
+  "prompt_chars": 842,
+  "response_sha256": "9cf5d2c50f367b7998a26762bf5297d7db9b006e9bd9422b78e428a823a1bdab",
+  "response_chars": 902,
+  "text": "**根因假设（可证伪）**  \n`svagent/proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 把“由账本/测试/审计目录当前 inventory 推导出的字段集合与剩余漂移数”写成了字面量；生产代码和测试各自复制枚举/比较规则，缺少单一事实源。合法新增条目会改变 inventory，但字面量不变，于是产生级联假红。  \n可证伪判据：将 inventory 枚举收敛到同一函数并由它生成期望值后，在临时工作区增加一条合法账本/测试/审计条目，相关测试应不改源码即通过；若仍红，则仍有未定位的硬编码。\n\n**最早可拦截的 shift-left 检查**  \n在首次引入这些快照断言的 PR 阶段加入 `inventory-growth` 契约测试：在临时工作区新增一条合法账本/测试/审计条目，调用 `live_regression` 及 `test_11/12/20` 的断言路径，要求不修改测试字面量即通过；并加负控：删除或改名字段时必须失败。CI 同时禁止把易变 inventory 的集合/计数直接写成字面量断言。\n\n**红→绿验证大纲**  \n1. **红**：新增上述增长契约测试；当前代码应因硬编码字段集合/剩余漂移数而失败。记录具体失败断言；若不失败，根因假设不成立。  \n2. **改**：抽出共享函数（如 `discover_proof_claim_inventory(root)`）统一枚举与分类；`live_regression` 和测试均从该函数派生期望集合/计数。剩余漂移数改为断言与集合差一致（如 `remaining == len(expected_drift - actual)`）或迁移完成时为 `0`，不再写死数字；必须保留的例外按稳定 ID 维护。  \n3. **绿**：目标测试与增长契约通过；负控中删除/误分类真实字段仍能红灯；全量测试通过，且验证过程中无需手工同步任何集合或计数。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

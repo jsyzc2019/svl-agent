@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:55Z",
+ "item_id": "KB-AUDIT45",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "a6dd68f26fcd3bc8196b1bb21394335294a431a74cd8480a7c6020c713deae62",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.701,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 468,
+   "completion_tokens": 1744,
+   "total_tokens": 2212
+  },
+  "text_source": "content",
+  "prompt_sha256": "93a0605e7db9f9d2b3bb33f7fe4a24dd37f9109f49b0bfe50c24fd4b114bd16c",
+  "prompt_chars": 1053,
+  "response_sha256": "943577e91807afac0cffdd80ed338fc045922caab895a33acb3aca8dfb7a1473",
+  "response_chars": 689,
+  "text": "**根因假设**：shift-left 账本写入路径只校验“记录存在/字段存在”，未校验语义不变量——`witness.status == proven` 且证据必须构成可重放的红→绿（修复前失败、修复后通过，且关联同一缺陷/测试）。CI 全量测试只验证测试通过，没有把“新增/修改缺陷记录必须带 proven 红绿见证”作为失败条件，因此坏记录可落账且无人拦截，§8“失败的检查才是约束”未落地。\n\n**最早可拦截点（shift-left）**：在缺陷记录**写入账本前**（CLI/API/提交钩子）做同一套校验并拒绝落账；随后在 PR CI 中复用同一 validator 作为 required check。判据应基于可复现证据（测试 ID、修复前失败日志、修复后通过日志、提交/缺陷关联），不能只信作者自报的 `proven` 文本或字段存在。\n\n**红→绿验证提纲**：\n1. **红**：加入负向夹具——缺 witness、`status != proven`、有 proven 但无红色失败日志/绿色通过日志、红绿测试不匹配、见证关联错误缺陷。当前系统应“错误地放行”，使“应拒绝”的测试失败，复现缺陷。\n2. **绿**：实现写入前校验 + CI required gate；上述负向夹具全部被拒绝，合法 proven 红→绿记录被接受。\n3. **回归/防绕过**：增加 gate 自测，覆盖直接写账本、CI 全量测试、PR 合并路径；确认非法记录不能通过任何入口落账，合法记录不被误杀；将 CI gate 设为分支保护必需检查，确保“记录”升级为“约束”。",
+  "coverage": 0.7308
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

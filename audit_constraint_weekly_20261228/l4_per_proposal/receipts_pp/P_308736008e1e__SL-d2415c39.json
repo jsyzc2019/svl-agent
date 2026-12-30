@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:35Z",
+ "item_id": "KB-AUDIT96",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "1c199b9dad52198b671b80f44bdadfa7792092545da4911457762337846148d9",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.855,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 449,
+   "completion_tokens": 1972,
+   "total_tokens": 2421
+  },
+  "text_source": "content",
+  "prompt_sha256": "2ee9c5a10e0b1c3a364307c24f59a0af49e322c3af39113278d5027b36426105",
+  "prompt_chars": 1285,
+  "response_sha256": "52efaf3c3b309cc5e78e2bcbe1aa55eb0eaef2a366ebafe0044a5e61fd271d51",
+  "response_chars": 958,
+  "text": "**根因假设（状态：verify，不直接 adopt）**  \n基线 SHA 缺少唯一事实源：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，且全仓 SHA 钉靠手工散点替换，没有“单源生成+一致性校验”闭环。因此每次 KB 写回都要多轮同步，假红与历史行误改是必然副产物；与 `2ddc342e` 同类复发，说明上次只修了点，未加防复发门禁。需用机械证据确认：重复键路径、散点 SHA 清单、生成 diff、误改行记录。\n\n**最早 shift-left 检查**  \n放在编辑/提交前（pre-commit；最晚 CI 第一道 job）的“单一真源一致性门禁”：  \n1. schema + 唯一性检查，禁止 `baselines.json` 顶层镜像与 `seven_piece` 同义双存；  \n2. 全仓扫描，只允许受管 SHA 引用，禁止裸 SHA/手工散点替换；  \n3. 从唯一真源生成派生文件并 `git diff --exit-code`；  \n4. 变更白名单/历史行保护，非目标行变动即失败。  \n该检查应在任何同步、写回之前失败，直接捕获“双处并存+散点钉”。\n\n**红→绿验证大纲**  \n- **红**：先加回归校验，在现仓库应失败，输出重复源、散点 SHA 清单和可复现假红类别；构造“只改目标条目”用例，证明历史行误改会被 diff 范围检查拦截。  \n- **绿**：由用户/负责人裁定唯一真源，删除或脚本化镜像；所有派生 SHA 由生成器产出并校验；三条目 KB 写回只跑一次生成/校验，记录耗时与文件数。  \n- **门禁验收**：pre-commit+CI 强制上述检查；失败即 reject 合并，真源归属争议 escalate。验收指标：~95 文件/6 轮同步降为一次生成；4 类假红归零；无历史行误改；校验输出可审计。证据齐备后才 adopt。\n\n**校准依赖提示**：本计划不宣称高可信/L3；不因“自进化 Agent”来源标签抬高结论。以校验器日志、diff、真源哈希作为可机械审计的 verification affordance，最终由用户按正确性与错误代价执行 adopt/verify/reject/escalate。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

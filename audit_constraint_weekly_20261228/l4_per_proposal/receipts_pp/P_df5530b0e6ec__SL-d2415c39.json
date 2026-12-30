@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:13Z",
+ "item_id": "KB-AUDIT161",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "07ed226de6ac24cfd44102e785338251cc6bad14558622fcf393769258cc5c89",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.923,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 596,
+   "completion_tokens": 2717,
+   "total_tokens": 3313
+  },
+  "text_source": "content",
+  "prompt_sha256": "f271969a6f5bab2cb240a280a7a8a97d6da4891e6a13b8eba273b97ddd187de2",
+  "prompt_chars": 1790,
+  "response_sha256": "da19ef024b841639da52548256b72b4cb73ececba6b9a0d31a37a41e88b58551",
+  "response_chars": 849,
+  "text": "**根因假设**  \n`baselines.json` 顶层镜像与 `seven_piece` 形成双真相源，且缺少生成/校验边界；SHA 钉散落在 ~95 文件中靠手工替换，变更路径长、反馈晚。**不是“大家不小心”**，而是缺少外部诊断线索：无单一真源、无生成式镜像、无自动差异定位，导致既不一致（整体准度）又难定位问题/假红（区分力）。`2ddc342e` 同类复发说明上次只做局部替换或提醒，未补机器可检验的约束。\n\n**最早 shift-left 检查**  \n在本地 `pre-commit`（最早可用保存/提交前 hook）跑一个快速契约检查：  \n1) 校验 `baselines.json` 顶层镜像与 `seven_piece` 必须由同一规范源生成且一致；  \n2) 扫描 SHA 字面量，非生成文件/非登记表即失败；  \n3) 若规范源变更但生成物未更新，或生成物被手工改，立即失败并输出“哪个文件、哪个字段、哪个消费方”的诊断。  \n\n**Red→Green 验证**  \n- **Red**：加入回归夹具：镜像不一致、未登记 SHA 字面量、生成物陈旧、无关历史行被改——当前应全部失败，且能区分“真实不一致/未生成/扫描误报”。  \n- **Green**：确认唯一真源（建议 `seven_piece` 为规范源，顶层镜像由脚本生成并标只读），SHA 钉集中为生成登记表；用 codemod/同步脚本替代散点手改；加入 scope guard 防无关历史行改动，并保留 `2ddc342e` 指纹回归测试。  \n- **验收**：规范源改一处，生成物一次同步完成；手工改镜像、手写字面量、改历史行均被拦截；重放 2026-12-30 三条 KB 写回，统计耗时/文件数/同步轮次/假红，目标为单命令完成、无散点手改、假红=0；分别审计“总体一致率”与“违规定位/误报区分力”。  \n- **边界**：知识诅咒文献只作流程设计类比，根因须以仓库证据和上述回归结果确认。",
+  "coverage": 0.6429
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

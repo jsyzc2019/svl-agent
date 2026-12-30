@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:28Z",
+ "item_id": "KB-AUDIT100",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "201e8f79f64860beda7a228ecfcc118af71e9caa1d67e985cb300a2925438d57",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.36,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 533,
+   "completion_tokens": 2002,
+   "total_tokens": 2535
+  },
+  "text_source": "content",
+  "prompt_sha256": "6e83bdde72b6cc0ce1e310dbdc68a61e5a5112da03ef9dad6e147bda5ce66232",
+  "prompt_chars": 1496,
+  "response_sha256": "26bfacf356f640eb3ac7dc2fdbd936f9e466946e61a9b192f3cba0095412c698",
+  "response_chars": 990,
+  "text": "## 根因假设\n\n- 批量注入把“同模式”误当成“同结构”，用文本替换跨文件修改，未按文件/AST/作用域边界编辑；`test_03` 循环体中的 `assertEqual(_sha8(rel), sha)` 被删，相邻正向用例的 `v` 断言残留混入循环尾，造成 `NameError` 或断言缺失后的“恒过”。\n- 事后只验证“注入后测试通过”，属于在冻结 6 样本自组装池上优化通过率：通过率看似正常，但关键能力“抓篡改/守卫仍为真断言”的 rejection quality 已崩塌，形成“系统在变好”的幻觉。\n- 缺少负向对照：没有证明测试在 SHA 被故意改错时真的会失败。\n\n## 最早可拦截点（Shift-left）\n\n- **编辑前/写入前静态门禁**：对每个目标文件做 AST 或结构化 dry-run，要求：`test_03` 循环体内必须存在 `assertEqual(_sha8(rel), sha)`；目标断言数量不减少；循环尾不得出现 `v` 断言；无未定义名。任何文件匹配为 0、多个或结构不符即 fail-closed，拒绝批量写入。\n- 工具层禁止裸文本替换；必须逐文件结构化编辑并输出 per-file diff。这样在写入仓库前即可发现断言被删/错位。\n\n## 红→绿验证大纲\n\n1. **红（证明守卫已死）**：在临时副本上运行“守卫活性”负向对照：故意篡改一个 `rel` 的 SHA，期望对应测试真实失败。当前缺陷态应表现为“仍通过/恒过”或 `NameError`，同时 AST 门禁报告 6 个文件缺少循环体断言。记录该红态，不能以普通测试通过作为绿。\n2. **绿（恢复并证明）**：逐文件用结构化编辑恢复循环体断言，删除混入的 `v` 断言；AST 门禁断言数量/位置通过。正常运行目标测试应通过；再次篡改一个 SHA，必须由 `assertEqual(_sha8(rel), sha)` 真实失败并给出断言差异；还原后通过。对 6 个文件逐个执行，并加入一个冻结池外的新 canary 样本作为 controlled exploration，避免只在自组装样本池上自证。\n3. **固化门禁**：CI 增加“临时篡改 SHA 必须失败”的 mutation canary 与 AST 断言存在性检查；仅通过率不作为验收信号。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:43Z",
+ "item_id": "KB-AUDIT21",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "7afc45230d4ddef19371706019932905a474bbc2cc49ecceb974ee2f680d8918",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.587,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 583,
+   "completion_tokens": 2542,
+   "total_tokens": 3125
+  },
+  "text_source": "content",
+  "prompt_sha256": "55e58a19b2a9a992bfe4156cc5dc184a47fa46ceb328d518a99410737d0df7b7",
+  "prompt_chars": 1477,
+  "response_sha256": "0a635c516edb69b8826bf2770f1436505a707e5f694cfc8257bd9675699e2539",
+  "response_chars": 782,
+  "text": "**根因假设**  \n`build_readme_stats --write` 的发布边界不完整：它更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，但没有把 `RELEASE_MANIFEST` 纳入同一原子事务。整点调度与全量 pytest 并发时，读者可能看到“新派生文档 + 旧 manifest”或反向的中间态，导致 manifest 瞬时失配，尾部 4 个用例被误判为红。本质是缺少单写者锁/一致快照，而非用例逻辑错误。\n\n**最早拦截点（shift-left）**  \n在 `build_readme_stats` 的单元/契约测试中增加写后不变量：`--write` 返回前必须校验 `RELEASE_MANIFEST` 覆盖并匹配全部派生文档与快照；CI 在 full pytest 之前增加 manifest 一致性 gate。更早于“跑完 pytest 尾部才发现”。若 `--write` 契约本不应改 manifest，则全量 pytest 必须运行在冻结 checkout/只读快照上，不能读取活动工作树。\n\n**红→绿验证**  \n1. **红**：用 barrier 固定并发交错——writer 写完派生文档但尚未更新 manifest 时启动 reader/manifest 校验，回归测试应复现失配并失败。  \n2. **绿**：改为单写者锁 + 临时目录生成完整产物（4 文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST`），校验后原子 rename 发布；读者读锁或同一快照。回归测试通过。  \n3. **回归**：重复并发压测，并模拟整点调度与全量 pytest 并行运行，确认无 manifest 中途失配、无尾部 4 用例假红；CI 保留写后自检与并发回归用例。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

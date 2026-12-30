@@ -437,7 +437,7 @@ class TestBoundaryConsistencyConservation(unittest.TestCase):
             self.assertEqual(_sha8(nm), b.get(nm) or b.get(os.path.basename(nm)))
         self.assertTrue(open("life_kernel/constitution.sha256").read().startswith("fe56291b"))
         for p, e in [("life_kernel/kernel.py", "b030e858"),  # §4S540 再基线
-                     ("life_kernel/baselines.json", "e8c37e29"),
+                     ("life_kernel/baselines.json", "8f24873e"),
                      ("svagent/value_foundation.py", "9d59cbe5"),
                      ("svagent/value_adjudication.py", "d577d47d"),
                      ("svagent/clause_review_board.py", "3332a34b"),

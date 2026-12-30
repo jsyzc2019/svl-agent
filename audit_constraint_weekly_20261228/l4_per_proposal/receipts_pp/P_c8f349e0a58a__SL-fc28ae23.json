@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:07Z",
+ "item_id": "KB-AUDIT130",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "c36e61fe27b0d6ed9d0aaeee1b873e90de01257d09fdf7e54924cc571735821b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.926,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 598,
+   "completion_tokens": 1567,
+   "total_tokens": 2165
+  },
+  "text_source": "content",
+  "prompt_sha256": "dff73ca0cd803c8b584aa143f7e35bf47f161b901d771a0098787ff9384b9d76",
+  "prompt_chars": 1752,
+  "response_sha256": "073c58f1370605009868b91f35bb17f78a8a93ee0e8343328cd18b59498a7a08",
+  "response_chars": 868,
+  "text": "**根因假设（待验证）**\n1. 授权层级误判：把“原则授权（十天闭环）”当成通用放行，未实现“更具体信任根裁定优先”，尤其未对 R2 七件套 KB 信任根/判定态设置不可逆例外。\n2. 写回前门禁缺失：`memory_distiller.ingest` 在 KB 写回前没有强制扫描/运行既有 `readiness/trust-root` 探针，也没有解析写目标是否命中信任面。\n3. 不可逆保护不足：缺少 dry-run diff、字节级快照/回滚和 fail-closed 机制，导致误写后只能依赖字节级还原（如 `0938b3df`）。\n\n**最早可捕获的 shift-left 检查**\n在“生成写回计划后、执行任何 KB/判定态写入前”增加强制 preflight gate：\n- 解析授权来源与目标路径，执行“具体性优先”：命中 KB 信任根/判定态时，原则授权不得覆盖，必须显式 R2 用户裁定；\n- 强制 grep/加载既有 `readiness/trust-root` 探针与裁定索引，记录命中结果；\n- 输出 dry-run 目标清单和写入前后 SHA256 diff；不满足则 fail closed。\n更左可在 CI/静态规则中要求所有 KB write 调用必须经过该 gate，并用授权组合矩阵测试覆盖“原则授权 vs 具体信任根裁定”。\n\n**红→绿验证提纲**\n- **红**：固定七件套 KB 信任根 fixture 及初始 SHA256，在十天闭环原则授权下触发 `ingest` 写回；断言 preflight 阻断或要求 R2 裁定、写操作未发生、字节哈希不变，且探针扫描日志存在。\n- **绿**：实现 gate 后同一测试通过；仅在合法 R2 裁定且目标显式时允许写，并先生成 diff/备份，失败可字节级还原。\n- **回归/反脆弱**：加入静态规则负向用例和既有探针回归；重复运行以确定性字节证据判定，不按单次波动或事后挑选样本判绿，预先锁定断言，避免把自然变异/回归均值误当修复效果。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

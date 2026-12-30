@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:20Z",
+ "fold": "fold0",
+ "task_id": "SL-fc28ae23",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.123,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 213,
+    "completion_tokens": 1345,
+    "total_tokens": 1558
+   },
+   "text_source": "content",
+   "prompt_sha256": "c231ba14ed9ef8ac94cca019d36599cdf83db8a5de73218e0f6056a609f07aa7",
+   "prompt_chars": 554,
+   "response_sha256": "e57cdd5d1843e685da2c6ba1f04895d5f3ea4185ff456a0931af81d09bf894aa",
+   "response_chars": 689,
+   "text": "**根因假设**  \n`memory_distiller.ingest` 缺少“授权优先级 + 信任根写前预检”闸门：把“原则授权（十天闭环）”误当成覆盖具体 R2 裁定的通用许可，且写 KB 前未先 `grep/加载` 既有『写回就绪/信任根』探针；对七件套 KB 信任根这类不可逆字节面没有 fail-closed 保护，导致直接触碰 R2 用户裁定。\n\n**最早的 shift-left 检查**  \n在 `ingest` 任何 KB 写回动作之前（任务受理/执行入口处）加预检，而非事后审计：  \n1. 扫描并加载既有 `readiness/trust-root` 探针清单；  \n2. 判定目标是否属于信任根字节面；  \n3. 按“更具体裁定优先”解析权限：R2 信任根裁定 > 原则授权；  \n4. 探针缺失/不可读/冲突时 fail-closed，禁止写入并输出证据日志。  \nCI 可再加静态/单测门禁，防止该预检被绕过。\n\n**红→绿验证大纲**  \n- **红**：构造“原则授权 + 目标为七件套 KB 信任根 + 存在 trust-root 探针”的用例；当前实现会尝试写回/改字节，测试断言应失败（期望拦截但实际未拦截）。  \n- **绿**：加入写前预检后，同一用例必须：写前中止、非零退出、无任何字节变更、KB 基线仍与 `0938b3df` 字节级一致，并记录扫描到的探针及“R2 优先于原则授权”的判定。  \n- **回归**：非信任根 KB 写回在原则授权下仍可执行；信任根面无明确 R2 裁定必须拒绝；探针缺失时拒绝；审计日志包含预检结果。",
+   "coverage": 0.6591
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.894,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10751,
+    "completion_tokens": 2206,
+    "total_tokens": 12957
+   },
+   "text_source": "content",
+   "prompt_sha256": "db7cb4d06c39d58b70e97a702e17e8d3d1c4021601c7983e005f7a41531bdbe1",
+   "prompt_chars": 27622,
+   "response_sha256": "c40721677f555e83fad2915c22d9c171183b66bf9e7c1943252f371809bc612a",
+   "response_chars": 1110,
+   "text": "**根因假设（待验证）**\n- **授权层级被错误合并**：把“十天闭环”原则授权当成对 KB 写回的通用许可，未落实“更具体 R2 用户裁定/信任根裁定优先”，尤其未把“七件套 KB 信任根改字节不可逆”设为硬阻断。对应 [KB-AUDIT15]：目标值得做 ≠ 介入被授权。\n- **写前探针未进入 fail-closed 门禁**：`memory_distiller.ingest` 的 write-plan 阶段没有强制扫描既有 `readiness/trust-root` 探针，或探针只靠人工 grep/约定，路径别名、批量写回时可绕过。对应 [KB-AUDIT13] 写作用域越界、[KB-R-AUDIT01] 门禁只查形式不查质量。\n- **验证时点缺口**：未在最终要落地的精确 commit/目标字节上重新检查，存在“验证后漂移”（[KB-AUDIT05]）。\n\n**最早的 Shift-left 检查**\n- 在 **任务受理/授权解析阶段** 和 **`ingest` 生成 write-plan 之前** 增加强制 `preflight_write(target, intent, auth_scope)`：\n  1. 按目标路径解析对应 R2 裁定与 trust-root manifest；\n  2. `grep`/读取既有 `readiness/trust-root` 探针；\n  3. 若原则授权与更具体裁定冲突，或命中不可逆字节写回，立即 **fail-closed**，要求用户裁定；\n  4. 记录扫描到的探针、裁定来源与目标哈希。\n- 更左可放在 CI/PR 模板：任何 KB 写回路径必须附带该 preflight 的单测/静态检查，禁止直接落盘。\n\n**红→绿验证大纲**\n- **红**：回放缺陷场景——目标 KB 路径存在 R2 信任根裁定与 readiness 探针，仅给“十天闭环”原则授权，调用 `memory_distiller.ingest`，当前应发生写回/触碰不可逆字节→红。先确认 `0938b3df` 已字节级还原，并锁定基线哈希。补路径别名、批量写回、计划后目标变化用例。\n- **绿**：加入 preflight 后同输入应阻断且 **目标零字节 diff**，输出具体命中的 R2/探针；明确具体用户裁定后才可放行；无 R2 时正常写回；探针缺失/异常同样 fail-closed。最后在 **最终合并的精确 commit** 上重跑，保存目标字节哈希与扫描日志；按 [KB-SIM08] 将该回归显式记录并作为强制降级项，防止跨上下文静默保留。",
+   "coverage": 0.6364
+  }
+ },
+ "delta_coverage": -0.022700000000000053,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:05Z",
+ "item_id": "KB-AUDIT171",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "842333f49b3637abd41e8dd377dc77c2db073e8e3a9b106b3a20e0b7354b3283",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.957,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 560,
+   "completion_tokens": 2974,
+   "total_tokens": 3534
+  },
+  "text_source": "content",
+  "prompt_sha256": "97169933798540330b2c939b7825bb31e267b8e478770bcc92e2cace5bf148b4",
+  "prompt_chars": 1624,
+  "response_sha256": "e96f03c5e118735e45390d78ad3757937875d8e44148a0479e1402b7e059dd1c",
+  "response_chars": 896,
+  "text": "**根因假设**\n- 直接原因：R5 写回批量替换按文本/字段做全局替换，未把历史行设为不可变对象，命中历史行 `§4S855 补记十一`。\n- 系统原因：`账本历史行零回改` 只有纪律要求，无可执行不变量；写回入口与提交门禁缺少“旧快照 vs 拟写回结果”的行级 diff/哈希校验；与 `shift_left fingerprint 2ddc342e` 同类问题未沉淀回归用例。人工发现并回退说明防线位于事后。\n\n**最早可拦截检查（shift-left）**\n- 最早可执行点在**写回函数入口 / 生成 patch 前**（最迟 pre-commit/CI）：对旧账本与新账本做行级 `id + 内容哈希` diff；任何既有历史行被修改、删除或重排即拒绝，只允许追加新行或白名单目标行变更。\n- 批量替换 API 必须显式接收目标行集合，禁止全表 replace；写回层提供 append-only/不可变历史行保护。违规输出具体行号，如 `§4S855`。\n- 提交前单测/契约测试运行同一校验；CI 作为第二道门禁。\n\n**Red → Green 验证**\n1. **Red**：新增 R5 回放 fixture（含 `§4S855 补记十一` 及 `2ddc342e` 同类样本），执行相同批量替换；断言“历史行哈希不变且写回被拒”。修复前该测试失败并复现误改。\n2. **Green**：实现写回前 guard 与目标行作用域。正例：追加新行、仅改白名单新行通过；反例：改/删/重排历史行、全表替换被拒；CI 比对 base/head 账本并保存违规行输出。\n3. **回放确认**：重放 R5 写回，确认在 mutation 前拦截；人工复核仅作兜底，不作为主防线。\n\n**判据边界**\n- 不把单一“测试绿”当充分证据：需报告覆盖的同类 fingerprint、未覆盖写回路径、样本局限与残余风险。即使标绿也可能方向错（Type S）或把局部拦截效果夸大（Type M）；应以 R5 实际快照与 `2ddc342e` 历史证据作外部锚定。最终残余风险是否接受交用户裁定。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

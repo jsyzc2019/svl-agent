@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:52Z",
+ "item_id": "KB-STRUCT01",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "d26b820b7bd09fddb42acff6267b24a1075da14e1486ad8780f3013d04aaf925",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.582,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 364,
+   "completion_tokens": 2986,
+   "total_tokens": 3350
+  },
+  "text_source": "content",
+  "prompt_sha256": "e760fa50d5b35ca4df453c237912e737b72f344a295a15b03e74966ea79e3fe8",
+  "prompt_chars": 925,
+  "response_sha256": "3b561316fc119d770bc0d6c48fb53271de85ecb9aefb09aade006a4f6be40a9e",
+  "response_chars": 1319,
+  "text": "**根因假设**：`svagent/proof_claim_comparator.py::live_regression` 把本应随仓库扫描结果动态计算的 drift/equivalence 字段集合与 remaining drift 数量固化成常量；`tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 又用同一份快照作为 oracle。账本/测试/审计目录合法增长后，真实集合与计数已变，但实现和测试期望不会自动跟随，形成级联假红，修复退化为手工同步数字。次要风险：扫描可能未排除 comparator 自己生成的审计产物，造成自带审计谱系污染；现有测试只校验常量一致，不能证伪“随合法增长自适应”。本对象是工程实现仓库，判据应落在 claim-vs-code 一致性、安全/自适应声明的可证伪性、审计产物隔离与复现完整性，而不是统计复算。\n\n**最早可拦截检查（shift-left）**：\n- 在 PR/提交前加静态门禁：对 `live_regression` 及 `test_11/12/20` 做 AST/正则检查，禁止硬编码 inventory 字段集合或 remaining count；要求从单一权威源（扫描结果、清单或 schema）派生。\n- 同阶段加最小契约/变异测试：在临时 fixture 中新增一条合法 ledger/test/audit 记录，断言返回的字段集合与 remaining count 按独立 oracle 改变；原实现会立即红。这比真实仓库增长后才发现更早。\n- 设计审查明确 oracle、生成物排除规则和可证伪声明，检查 claim 与 code 是否一致。\n\n**红→绿验证提纲**：\n1. **Red**：新增 `test_live_regression_adapts_to_legitimate_growth`：baseline fixture 加一条合法增长项，独立 oracle 计算期望 drift/equivalence 字段集合与 remaining count；断言输出等于 oracle 且不同于 baseline。当前硬编码实现应失败。再补一条失败测试：comparator 自己生成的审计产物不得被计为源数据。\n2. **Green**：重构 `live_regression`，从实际扫描/权威 manifest 动态派生字段集合和 remaining count，删除字面量；确定排序与重复运行稳定性；显式排除 comparator 生成的审计目录/文件；将 `test_11/12/20` 改为断言关系、不变量和 fixture 派生 oracle，不再断言绝对剩余数。\n3. **验证**：运行目标测试与全量测试；补负向/对抗用例：未知或畸形条目应被标记而非静默计数；生成物不得污染源计数；连续两次合法增长均只产生预期增量；静态门禁确认无硬编码 inventory 字面量。验收标准：新增合法账本/测试/审计条目后无需手工改测试数即可通过，且若重新引入硬编码，测试或门禁必须红。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

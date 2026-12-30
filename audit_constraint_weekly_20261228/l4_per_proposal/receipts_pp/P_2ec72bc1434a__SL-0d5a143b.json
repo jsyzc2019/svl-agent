@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:36Z",
+ "item_id": "KB-AUDIT120",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "769e80974e64096f47334e6b041957bacce277ba77817eadc8753cb0fda9cdfb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 32.883,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 586,
+   "completion_tokens": 3156,
+   "total_tokens": 3742
+  },
+  "text_source": "content",
+  "prompt_sha256": "92a701127c6dd7ffacf3fb63952fa7c29cce04d96e22ac65b3f38b08d9b1430d",
+  "prompt_chars": 2098,
+  "response_sha256": "503c8f96bb77a7f001182ab5f22b2219dfc37a367cd9a17d043886fe4fc8e85a",
+  "response_chars": 1059,
+  "text": "**根因假设（避免单一解释）**\n- 主因是“规范存在但不可执行”：`witness` 仍是文档/字段约定，不是 ledger 写入路径上的 fail-closed 校验；`proven` 缺失、`unproven`、或 red/green 见证缺失/非本次修复证据时仍能落账。\n- 并行核对竞争原因：① schema 中 witness 字段可选；② 写入路径与 CI 解耦；③ 全量测试没有包含 ledger gate；④ 无负向 fixture/required check；⑤ 历史补录或人工入口绕过。保留原始配置、红灯日志、提交顺序，旧记录标 `legacy/historical`，不事后静默改写为 `proven`，避免把根因重构为“早知道”。\n\n**最早可拦截检查（shift-left）**\n- 在“缺陷修复记录首次写入/更新”处拦截：`pre-commit hook + ledger write API/validator`，早于合并和全量测试；PR CI 复用同一 validator 并设为 required。规则：必须 `witness.status=proven`，且含本次缺陷的 red 见证、green 见证（命令/日志/CI 链接/commit）和 defect ID；缺失或 unknown 一律拒绝落账。\n\n**红→绿验证提纲**\n1. **Red**：新增 gate 测试与 fixtures：缺 status、`unproven`、`proven` 但缺 red/green、red/green 非本次缺陷证据。当前应被接受或 gate 不存在，测试失败；保留原始红日志与配置快照。阳性 fixture 为 `proven + red→green`。\n2. **Green**：实现 schema + validator，并接入写入口、pre-commit、PR CI 和 full CI；fail closed；legacy 只能显式 baseline/waiver（owner/expiry）或 historical 标记；分支保护要求该检查。\n3. **验证**：负向 fixtures 全部被拒；阳性通过；端到端 PR 无 proven 见证被阻断，补齐 red→green 后通过；临时移除 gate 应产生红灯作为负控制；full CI 全绿。before/after 证据不可事后改写，并用证据排除至少一个替代根因（如“仅文档缺失” vs “写入口未校验”）。",
+  "coverage": 0.5769
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

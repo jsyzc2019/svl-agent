@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:45Z",
+ "item_id": "KB-AUDIT86",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "3bfdf3ba9b74e128418b446db01d738cffb70ca8e32d46a8284a3aff686b9175",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.078,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 455,
+   "completion_tokens": 2096,
+   "total_tokens": 2551
+  },
+  "text_source": "content",
+  "prompt_sha256": "f2df3a2a4cf95b38727970c418c8b18288879b437358b2a9429a0d6073d37c1b",
+  "prompt_chars": 1262,
+  "response_sha256": "068cd425ce840e493f2c6c1a4451ffc9f099ffa50d4b83a7806fe8132d5349e6",
+  "response_chars": 990,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的写集不闭合：只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一次生成中重建 `RELEASE_MANIFEST`，导致 manifest 仍指向旧内容/旧哈希。\n- 定时任务与全量 pytest 并发且缺少发布锁或原子切换。pytest 在写者中途读取 manifest 与文档，看到“跨代混合”状态，触发 manifest 失配，尾部 4 个用例因此假红。即便简单补写 manifest，若最后单独写仍存在竞态窗口，必须作为同一事务发布。\n\n**Shift-left 最早可捕获检查**\n- 在 CI/合并前增加生成器契约测试：在临时仓库运行 `build_readme_stats --write`，断言输出集合闭合，且 `RELEASE_MANIFEST` 与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 的精确哈希一致；另加“消费者不会观察到混合代”的并发/锁契约测试。该检查可在定时任务和全量 pytest 之前暴露缺陷。\n\n**红→绿验证提纲**\n1. **Red（闭包测试）**：新增 `test_build_readme_stats_writes_release_manifest`，当前失败：manifest 未重建或哈希不匹配。\n2. **Red（确定性并发测试）**：用屏障/注入在写前、写后切换，writer 循环执行 `--write`，consumer 校验 manifest 与文档同代；当前可稳定复现混合状态，不依赖 `sleep` 碰运气。\n3. **Green 修复**：让 `--write` 将全部派生文档和 `LIVE_STATE_SNAPSHOT` 生成到临时目录，基于同一批文件计算 `RELEASE_MANIFEST`，再在独占锁下原子替换/rename 发布；消费者共享锁或按 generation id 校验并重试，确保 manifest 与文档同代可见。\n4. **Green 验证**：上述测试通过；全量 pytest 与后台循环 `build_readme_stats --write` 并发运行无 manifest mismatch、无尾部假红；真实定时任务执行后 manifest 校验通过。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

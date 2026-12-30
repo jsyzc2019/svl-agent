@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:14Z",
+ "item_id": "KB-R-SSQ01",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "163659b19c8df7e0d2a9ddeba0f77d301923c9f377b59e317142504af16975cb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.128,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 322,
+   "completion_tokens": 1242,
+   "total_tokens": 1564
+  },
+  "text_source": "content",
+  "prompt_sha256": "903ce88fa2b2b19b520da25fc91909fdc66e08c7235b98b1c04728a1130eefe5",
+  "prompt_chars": 889,
+  "response_sha256": "626858c7a4583a0ea83e66dc662288d326f4a817356978048aa12f59015195c1",
+  "response_chars": 776,
+  "text": "### 根因假设\n批量注入采用全局/模式文本替换，未按文件、函数和循环体边界做结构化定位，导致替换范围误伤 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`；模板拼接又把相邻正向用例的 `v` 断言残留写入循环尾。现有验证只看“注入后测试是否通过”，缺少断言存在性、语法/名称解析和变异敏感性检查，因此测试可能 `NameError` 或恒过而未被发现。\n\n### Shift-left：最早可捕获的检查\n在补丁生成后、提交前增加文件级结构化守卫：\n1. 禁止多文件同模式裸文本替换；逐文件基于 AST/明确锚点生成 diff。\n2. 对每个目标测试文件校验：`test_03` 循环体内必须存在目标 `assertEqual(_sha8(rel), sha)`，循环尾不得出现非预期 `v` 断言。\n3. 编译并做名称解析/断言计数检查，发现 `NameError` 风险或断言行缺失立即失败。\n4. 最小变异预检：临时篡改一个 SHA，目标测试必须真实失败，否则阻断。\n\n### 红→绿验证大纲\n- **红**：在临时工作树删除/篡改一个目标 SHA 断言或 SHA 值，运行对应测试，确认当前实现会失败；若仍通过或仅报 `NameError`，即复现缺陷。\n- **修复**：用结构化编辑恢复 6 个循环体内 `assertEqual(_sha8(rel), sha)`，清除循环尾混入的 `v` 断言残留。\n- **绿**：恢复后目标测试通过；再次临时篡改一个 SHA，测试应真实失败，恢复 SHA 后通过；再跑 AST 守卫、断言计数和相关测试集。\n- **防误判**：不要以全量测试通过率作为唯一证据；记录目标断言数量和变异杀死结果，用“守卫是否真能杀死变异”衡量有效性，避免大样本通过掩盖空转。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:40Z",
+ "item_id": "KB-AUDIT191",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "cd2628f2d5792092f8f63d4ae4a1ada4ca6f2b800bac5d6cd03ca14f2288eec1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.656,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 787,
+   "completion_tokens": 2723,
+   "total_tokens": 3510
+  },
+  "text_source": "content",
+  "prompt_sha256": "74e857812ec5efa7bf47aa874ba7eaf8da90a83558aa8862e5c37fe6c2a5bfb4",
+  "prompt_chars": 2361,
+  "response_sha256": "90b870b17304f96a7439ac2d73eae23918616e9288c08c3cc1cc0365c3e0ad96",
+  "response_chars": 981,
+  "text": "**根因假设**\n\n- 批量注入使用全局文本/正则替换，匹配锚点未绑定到具体文件、函数与 AST 循环节点；替换区间可能贪婪覆盖相邻文本，误删 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`。\n- 注入模板与正向用例的 `v` 断言共享或误判锚点，导致该断言残留，并因作用域/缩进漂移混入循环尾。\n- 验证只看“注入后 pytest 是否绿”，未检查守卫断言是否仍存在、是否仍在循环体内、是否真会失败，因此空转、恒过或 `NameError` 未被识别。\n- 方法类比：本缺陷不是模型训练/验证数据泄漏问题；但“不能用同一注入结果自证、需独立核验与可审计记录”的原则适用。外部综述的 4% 等数据不搬用。\n\n**最早可拦截检查（shift-left）**\n\n在注入脚本对每个文件写回前、提交和 CI 之前，做结构化不变量检查：`ast.parse`/LibCST 解析后确认目标循环体内仍有期望数量的 `assertEqual(_sha8(rel), sha)`；循环尾无残留 `v` 断言；对比原文件 diff，断言行未被删除或移出循环；只允许修改白名单文件。任一不满足即中止写回。这比跑 pytest 更早，能直接防止空转测试进入仓库。\n\n**红→绿验证提纲**\n\n1. **红**：在临时副本用旧批量替换复现，结构化检查应报“守卫断言缺失/错位”；只跑 pytest 时会表现为空转、恒过或 `NameError`。再临时篡改一个 SHA，测试应失败但实际未失败，证明确实失去守卫。\n2. **绿**：改为逐文件 LibCST/AST 结构化编辑，按函数/循环节点定位，只在循环体起始插入覆盖块，保留原 `assertEqual`；校验 diff 仅新增预期块、无断言删除、无 `v` 断言混入循环尾，并通过编译/解析。\n3. **守卫存活验证**：在独立临时副本中篡改一个 SHA，运行对应 prereg 锁测试，必须因 `_sha8` 断言不匹配而真实失败；恢复后目标测试与全量测试通过。\n4. **固化**：将结构化不变量检查放入 pre-commit/CI；每批注入至少选一个代表文件跑 SHA 篡改冒烟，记录 AST diff、检查结果与篡改失败输出，避免再次以“注入后绿灯”替代“守卫还在真断言”。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

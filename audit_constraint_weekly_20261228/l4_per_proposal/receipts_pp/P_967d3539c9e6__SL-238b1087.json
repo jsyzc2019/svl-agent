@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:10Z",
+ "item_id": "KB-STRUCT03",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "33bca14ef0e2910886610f1bb6ce956d9f676c81167f6673f6cfa2e001d9a815",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.291,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 262,
+   "completion_tokens": 1723,
+   "total_tokens": 1985
+  },
+  "text_source": "content",
+  "prompt_sha256": "fed00c3511f8eea58b16f4eca41b1820f6dcbb4cc4f2d9d9016480e8deb24d38",
+  "prompt_chars": 771,
+  "response_sha256": "e6eb038091d37ba35cba6d325c7c80f91a0266d4193e2cc8659fd7725e0127e7",
+  "response_chars": 879,
+  "text": "## 归因\n**主归因：Harness（执行层校验缺失）**，不是 Prompt/Memory/Skill。  \n执行证据：缺陷记录显示 **R5 写回批量替换实际生成了对历史行 §4S855 补记十一的修改**，且当时没有自动拦截，只能人工发现并回退；`shift_left fingerprint 2ddc342e` 同类复发说明“零回改”仍停留在纪律文案，未形成可执行门禁。Prompt 的 held-out、Memory 的检索有效性、Skill 的执行成功率均不能替代此处的写入回归校验。\n\n## 根因假设\nR5 写回流程按批量替换直接作用于整份账本，未把既有历史行定义为不可变区（append-only），也未在写入前做结构化 diff / 历史前缀哈希校验；因此替换范围一旦跨过历史区，就会静默改写旧行。人工回退不是防线。\n\n## 最早可拦截检查（shift-left）\n在 **R5 写回命令生成替换计划/dry-run 时、任何文件落盘前** 增加 Harness 门禁：\n- 解析并锁定所有既有历史行 ID/区段；批量替换不得命中受保护历史行。\n- 对比写入前后历史区规范化哈希；任何修改、删除、重排、重复均拒绝。\n- 门禁失败必须 **zero-write**，并输出命中的历史行（如 §4S855）。\n\n## 红→绿验证\n1. **红**：构造含历史行 §4S855 与当前补记目标的 fixture，执行会跨区批量替换的 R5 写回；在现有 Harness 下断言“应拒绝但实际写入”，记录历史行 diff 与无拦截结果。\n2. **绿**：加入上述门禁后，同一 fixture 必须非零退出/拒绝写入，且账本文件历史区字节级不变，无需人工回退。\n3. **正例**：仅追加当前区段的新补记应成功，确认门禁未误伤合法写回。\n4. **回归**：将 `shift_left fingerprint 2ddc342e` 同类案例、跨边界替换、删除/重排/空白变化纳入 Harness 回归套件，在 CI 与 pre-commit 执行。",
+  "coverage": 0.68
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

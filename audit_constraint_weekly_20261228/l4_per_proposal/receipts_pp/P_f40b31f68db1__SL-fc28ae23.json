@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:06Z",
+ "item_id": "KB-R02",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "015d81a8a9688bc477ed0b75dbf78c8316df8c4a722856e93dc5310c0815eced",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.131,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 264,
+   "completion_tokens": 1516,
+   "total_tokens": 1780
+  },
+  "text_source": "content",
+  "prompt_sha256": "4578dc1141882d23523eafe78a4e35c857bac8079b28c318a5312b0e49fbfad2",
+  "prompt_chars": 746,
+  "response_sha256": "dddd40ea32f8b4e43febcf1ec6733b868350b8c9125fe8f03ea644b1f0ecb609",
+  "response_chars": 942,
+  "text": "## 根因假设\n- `memory_distiller.ingest` 把“原则授权（十天闭环）”误当成 KB 写回的充分许可，缺少**授权优先级解析**与**写回前强制 preflight**：未先扫描既有 `readiness/trust-root` 探针及 R2 用户裁定，也未识别目标是否属于“七件套 KB 信任根改字节不可逆”的信任面。\n- 更具体裁定未被作为更高优先级约束执行：原则授权未自动让位于更具体的信任根裁定；且缺少 fail-closed、dry-run diff、字节哈希基线校验与写前审计，导致可触碰不可逆字节。\n\n## 最早可拦截检查（shift-left）\n- 在 `ingest` **生成写回计划/diff 之前**加入强制 preflight gate：\n  1. 解析授权优先级：具体 R2/trust-root 裁定 > 一般原则授权；\n  2. grep/注册表扫描既有 `readiness/trust-root` 探针；\n  3. 分类目标：若触及 KB 信任根/判定态/不可逆字节，必须要求显式具体信任根批准；\n  4. 输出 dry-run diff、目标哈希与基线 `0938b3df` 对比；不满足则 fail-closed，禁止写入。\n- 该 gate 也应可在 CI/预提交中独立运行，避免只靠执行期人工记忆。\n\n## 红→绿验证大纲\n- **红**：先写失败测试/回归用例：\n  - 给定原则授权 + 已存在 R2/trust-root 探针，`ingest` 指向 KB 信任根字节 → 必须阻断，零写入，字节哈希不变；\n  - 未扫描/忽略 readiness/trust-root 探针 → 阻断；\n  - 仅有原则授权却触及不可逆信任面 → 阻断；\n  - 阻断后目标字节应与 `0938b3df` 基线一致。\n- **绿**：实现 preflight gate 后：\n  - 上述用例全部通过，错误信息包含命中的探针/裁定与优先级结论；\n  - 仅在显式具体信任根批准且 readiness 满足时允许非受保护目标写回，并记录审计日志、diff 与哈希；\n  - 增加非信任面正常 KB 写回用例，确认不过度阻断。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

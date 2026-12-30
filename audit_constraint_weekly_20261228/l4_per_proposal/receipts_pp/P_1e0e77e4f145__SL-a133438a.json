@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:29Z",
+ "item_id": "KB-RSI03",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "56bc0a252354e38eeb9511f7eb786a59d68f989815ac737a80602f439802c233",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.617,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 381,
+   "completion_tokens": 2638,
+   "total_tokens": 3019
+  },
+  "text_source": "content",
+  "prompt_sha256": "081b54fa13636f4925672cb4c5ace25b50d31007d5df6b2b8d42a975cc11f13f",
+  "prompt_chars": 956,
+  "response_sha256": "ed0febdf46b27f7c40952f1fbf5b909af418727f878b378799e6ac62de9ea246",
+  "response_chars": 1170,
+  "text": "## 根因假设\n共同根因是 `mechanism_selfcheck` 缺少“元契约”：**昂贵判定未前置、用例登记不强制、互钉再基线非全仓原子、期望以易腐快照表达**。因此四类问题在运行期才暴露并累积。\n- ① `boundary_attestation` 将 `re.split`/`fullmatch` 放在字面前缀必要条件之前，冷扫描无成本预算，触发 31s TIMEOUT。\n- ② `live_regression` 新增时未强制登记主/二级契约及 `all_passed`，运行期才报 `NO_CONTRACT`。\n- ③ 互钉网络再基线只做局部更新，导致跨模块地基陈旧并级联。\n- ④ `proof_claim_comparator` 用快照硬编码期望，把仓库合法增长误判为失败。\n- 判据自身亦缺量纲自检：阈值单位须与所检对象同频；本项目应明确性能阈值用同环境冷扫描 wall-clock 秒、契约/钉/用例用“个/次”，禁止跨频标量比较（类似“年化标量÷日度标准误”的假高功效）。\n\n## Shift-left：最早拦截点\n在**提交/PR 阶段**运行 `mechanism_selfcheck` 元自检，不等冷扫描或夜间回归：\n1. 扫描器单测/静态检查：断言字面前缀检查先于 `split/fullmatch`；非候选行 `split` 调用数必须为 0；大仓夹具设冷扫描时间预算。\n2. `live_regression` manifest lint：新增即要求 `all_passed` 与主/二级契约登记齐全，缺失直接阻止合并。\n3. 全仓 pin graph 一致性检查：一次扫描全部互钉点（本轮 49 处），禁止局部基线提交。\n4. comparator 契约检查：以结构/不变量断言替代硬编码快照，并对“合法增长”夹具先验放行。\n\n## Red→Green 验证\n- ① **红**：非前缀行占多数的夹具/真实冷扫描触发超时，记录大量无效 `split/fullmatch`；**绿**：前缀短路后仅候选行分词，冷扫描 ≤ 同环境预算。\n- ② **红**：6 个无 `all_passed`/未登记用例产生 `NO_CONTRACT`；**绿**：登记后通过，且缺任一字段的 CI 门禁必红。\n- ③ **红**：注入 1 处旧钉并模拟局部再基线，出现级联陈旧；**绿**：一次性全仓刷新 49 处，全仓扫钉零陈旧，二次运行无级联。\n- ④ **红**：加入合法仓库增长使旧快照失败；**绿**：结构比较器通过合法增长，同时注入真实 proof claim 偏差仍能失败（防放水）。\n- 总验收：存量 10 例全绿、冷扫描稳定达标、判据量纲自检通过（阈值单位与观测对象同频，性能阈值绑定同环境基线）。",
+  "coverage": 0.6234
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

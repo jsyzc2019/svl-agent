@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:49Z",
+ "item_id": "KB-AUDIT143",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "05c20e489840498821654ab9a8ceb18a07f6ebfbb639f91f3aa4987170c4b356",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.976,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 521,
+   "completion_tokens": 2119,
+   "total_tokens": 2640
+  },
+  "text_source": "content",
+  "prompt_sha256": "c9ddf53952b86f0dc9e92d35df692c1e5fd2b38d07ad1c075d937da32fbed3a9",
+  "prompt_chars": 1629,
+  "response_sha256": "55e0a2602e32d8ccd4446a9650018007af574da7e2b4ffa345baa7af0ae1f7f1",
+  "response_chars": 1246,
+  "text": "### 根因假设\n`vendor_proposer.propose` 的响应适配层字段映射不完整：回退分支硬编码读取 `reasoning`，未覆盖 DeepSeek 实际字段 `reasoning_content`；同时把解析后 `text=None` 直接判为实验单元 `empty_response`，混淆了“模型空输出”和“协议/解析失败”。可能还缺少 provider 响应契约测试与原始字段可观测性。\n\n修复边界：按 provider 契约映射字段，明确 `content` 与 `reasoning_content` 的优先级/语义；若仅允许回退读取推理字段，应显式标记来源，不能静默把推理链当最终正文。空响应判定应多信号交叉：HTTP 状态、原始字段集合、`finish_reason`、`content`/`reasoning_content` 是否为空，而非只看 `text=None`。\n\n### 最早可捕获检查（Shift-left）\n在 provider adapter/解析层增加录制响应夹具的契约单元测试：构造 DeepSeek `HTTP 200`、`content=null`、`reasoning_content=\"...\"` 的响应，调用 `propose` 解析函数，断言不会得到未分类的 `text=None`，且不会被判为 `empty_response`。该测试在 CI 单测阶段即可失败，早于实验单元。辅以响应 schema/字段别名校验，集中空响应判定函数并记录原始 keys、`finish_reason`。\n\n### 红→绿验证大纲\n**红：**\n1. 新增 DeepSeek 夹具测试：`HTTP 200 + content 空 + reasoning_content 非空`；期望：若启用回退则返回 `reasoning_content`，否则返回明确的 `contract_error/parse_error`，不得是 `empty_response`。当前应失败。\n2. 新增“真空响应”测试：所有文本字段为空且 `finish_reason` 正常，才允许 `empty_response`。当前应暴露误判。\n3. 回归测试：`content` 优先于 `reasoning_content`；其他 provider 的 `reasoning` 兼容不被破坏。\n\n**绿：**\n修复字段映射/别名表，支持 `reasoning_content`，按策略确定 `content > reasoning_content` 优先级；集中空响应判定并区分解析失败；日志/指标记录 provider、原始字段名、`finish_reason`。运行单测与契约测试通过，再用录制/沙箱 DeepSeek 响应做端到端回放，断言 `propose` 返回有效文本或正确错误类型，实验单元不再误增 `empty_response`，全量回归绿。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

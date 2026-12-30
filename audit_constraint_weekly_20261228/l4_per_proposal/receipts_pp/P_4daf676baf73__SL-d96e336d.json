@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:58Z",
+ "item_id": "KB-AUDIT88",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "dcce8280ddaa9f06ffccec1b0550f76c9941075ad0da1c454acf3af87012aa41",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.426,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 310,
+   "completion_tokens": 1819,
+   "total_tokens": 2129
+  },
+  "text_source": "content",
+  "prompt_sha256": "f2660cbb0dda90a0add8ff396630665c1795e9ac39232bb0e48de5ff6002c136",
+  "prompt_chars": 1043,
+  "response_sha256": "c774398c34b464dd36fa696217826834cac536cb5b9d03e8a831fc46150d7432",
+  "response_chars": 977,
+  "text": "**根因假设**\n- `vendor_proposer.propose` 的响应回退解析只识别 `reasoning` 字段，但 DeepSeek 实际返回 `reasoning_content`；当 HTTP 200 且正文 `content`/`text` 为空时，归一化结果仍为 `text=None`。\n- 下游实验单元把 `text=None` 直接判为 `empty_response`，未区分“无正文但有 reasoning”与“真正空响应”。\n- 系统性缺口：provider 响应字段未在适配器边界做契约校验/别名归一化，缺少基于真实 DeepSeek 录制响应的单元测试。\n\n**最早可拦截检查（Shift-left）**\n- 在 **provider 响应归一化边界**、实验单元判定之前，加入基于录制 DeepSeek HTTP 200 payload 的契约测试：`content=None`、`reasoning_content` 非空、无 `reasoning`。断言归一化结果提取到 reasoning 且不得产生 `empty_response`。该测试应在 CI 的 adapter 单元测试阶段最早失败。\n\n**Red → Green 验证提纲**\n1. **Red**：新增 fixture 与测试：DeepSeek 200 响应仅含 `reasoning_content`；调用 `propose`/normalizer；断言不返回/不判 `empty_response`，且 reasoning 被提取。当前因只读 `reasoning` 而失败。\n2. **Green**：在适配器层统一字段别名归一化：优先/兼容 `reasoning_content` 与 `reasoning`；保留正文与 reasoning 的语义区分；仅当正文和 reasoning 都缺失时判 `empty_response`，仅有 reasoning 时标记为 reasoning-only/非空。避免在调用点做单字段特判。\n3. **回归**：保留旧 `reasoning` 字段兼容；真实空响应仍判 `empty_response`；普通 `content` 文本路径不受影响；运行 adapter 契约测试与实验单元测试。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:59Z",
+ "item_id": "KB-AUDIT123",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "12c4936b49bd896176f75862abe4442fa313bd3b3ef585bfb51e32bd2a4e1117",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.654,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 700,
+   "completion_tokens": 2433,
+   "total_tokens": 3133
+  },
+  "text_source": "content",
+  "prompt_sha256": "7399ece4173d233c0b9089a156cf8d97a3ec8b0dd0192a1e4510b94d0e91f879",
+  "prompt_chars": 1931,
+  "response_sha256": "f175dcc82daf6534060ab05ad4062b9bc8c438b6beb6297707e76ca048765489",
+  "response_chars": 1316,
+  "text": "## 根因假设\n10 例非绿不是孤立失败，而是自检链缺少四类前置门禁：**廉价必要条件前置、契约登记、单一真源、增长不变量**。\n1. `boundary_attestation` 先 `re.split` 再 `fullmatch`，未先做字面前缀必要条件，冷扫描成本随行数爆炸并触发 31s 超时。\n2. `live_regression` 的结果 schema 与契约登记分离；缺 `all_passed`/二级契约时未在收集期拒绝，最终表现为 `NO_CONTRACT`。\n3. 跨模块地基互钉无全仓单一清单，局部再基线留下陈旧引用并级联。\n4. `proof_claim_comparator` 以快照硬编码期望，仓库合法增长即腐坏；缺从结构化真源派生期望或增长不变量。\n\n系统性根因：验证器把昂贵/脆弱检查放在前置条件与契约门禁之前，且真源分散。\n\n## Shift-left：最早可拦截的检查\n| 缺陷 | 最早检查 | 通过条件 |\n|---|---|---|\n| ① 扫描超时 | PR/CI 静态规则 + 代表性大仓冷扫描微基准 | 字面前缀检查必须先于 `split/fullmatch`；冷扫描在预算内；记录跳过 fullmatch 数 |\n| ② `NO_CONTRACT` | 测试收集前 registry/schema lint | 每个 `live_regression` 必须含 `all_passed` 与主/二级契约 ID，缺失即 fail-fast |\n| ③ 互钉陈旧 | pin 变更 pre-commit/CI 依赖图检查 | 任一 pin 变更触发全仓一致性扫描（本轮 49 处），不得只改局部 |\n| ④ 快照腐坏 | comparator 设计评审 + CI schema/增长夹具 | 期望从 manifest/结构化契约派生；禁止硬编码快照；合法增长夹具须通过 |\n\n## Red→Green 验证提纲\n- **Red**：固化 10 例失败基线——31s TIMEOUT、6 例 `NO_CONTRACT`、3 例陈旧互钉、comparator 快照不符；记录计数与耗时，并加入“回归注入”守卫用例。\n- **Green**：\n  1. `boundary_attestation` 冷扫描低于预算且无 TIMEOUT；fullmatch 仅对前缀命中行执行；golden 语料输出语义等价。\n  2. 所有 `live_regression` 均有 `all_passed` 与主/二级契约；`NO_CONTRACT=0`。\n  3. 全仓互钉扫描 49 处零陈旧；连续重跑两次无新增漂移，验证无级联。\n  4. comparator 在当前仓库与“合法增长”夹具上均通过；硬编码期望移除，漂移可显式诊断。\n  5. 最终 `mechanism_selfcheck` 10/10 绿；守卫用例可重新注入四类缺陷并变红。\n\n**校准说明**：按计划谬误镜像，不对“一轮收敛/固定工时”作乐观承诺；按四类缺陷及冷/热、模块环境分层记录“预计 vs 实测”，以首轮反馈重新估算。",
+  "coverage": 0.5584
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

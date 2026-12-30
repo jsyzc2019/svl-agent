@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:58Z",
+ "item_id": "KB-R-KON01",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "36e2c613ab7d4eb2090497af34deb83f34111253e565d16e9b65e9a00729d94e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.414,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 348,
+   "completion_tokens": 1368,
+   "total_tokens": 1716
+  },
+  "text_source": "content",
+  "prompt_sha256": "daa2d81fccec1b7a675d3079ce41ffe86f3c0b51e095fb2046841e6281db1c94",
+  "prompt_chars": 940,
+  "response_sha256": "ac469ea1a59c44782925a66679b5432ea18da0ce12b9a82b790a18211e5729aa",
+  "response_chars": 1106,
+  "text": "## 修复计划（中文）\n\n### 1. 根因假设（区分事实层与推理层）\n- **直接根因**：批量注入 prereg 冻结 SHA 覆盖块时，用“跨 6 个文件的同模式文本替换”代替逐文件结构化编辑；替换模式误命中 `test_03` 循环体，删除/改写了 `assertEqual(_sha8(rel), sha)` 断言行，并把相邻正向用例的 `v` 断言残留拼进循环尾。\n- **深层根因**：注入器的匹配约束不足（未要求“每文件恰好一处、位于指定循环体内”），且缺少编辑后的结构不变量校验；验收标准停留在“注入后测试通过”，把“事实层通过（文件改了、套件绿了）”误当成“推理层成立（守卫仍会真失败）”。\n- **需核实而非混为一谈**：`NameError` 会显式失败，并非“静默”；静默空转更可能来自残留 `v` 断言恒真，或删除断言后循环体为空/跳过。修复前应逐文件确认 6 处分别属于哪类，避免用“NameError 或恒过”这一笼统表述掩盖真实路径。\n\n### 2. 最早可拦截的检查（Shift-Left）\n1. **注入前**：对每个目标文件做 AST/解析级定位，校验“目标循环体内恰好存在一个形如 `assertEqual(_sha8(rel), sha)` 的断言”，零匹配或多匹配立即中止；禁止裸文本替换。\n2. **注入器单测**：用夹具覆盖正例、零匹配、多匹配、相邻用例污染四类场景，断言拒绝误改。\n3. **最小守卫验证（关键推理关）**：把“临时篡改一个 SHA，测试必须真实失败（断言差异，而非 NameError/恒过）”做成 prereg 锁测试的 meta-test，放入 pre-commit/CI，而不是只看注入后是否通过。\n\n### 3. 红 → 绿验证\n- **红（复现缺陷）**：在当前树临时篡改一个冻结 SHA，运行目标 6 个测试文件；若仍通过、抛 `NameError` 或未执行断言，则确认守卫已失效（记录实际失败形态）。\n- **修复**：逐文件结构化恢复循环体内唯一一条 `assertEqual(_sha8(rel), sha)`，删除混入的相邻 `v` 断言残留；确认循环确实遍历 `rel` 且断言被执行。\n- **绿（守卫仍真断言）**：\n  1. 再次临时篡改 SHA → 必须因断言值不等而失败（红），且失败信息含 `_sha8(rel)` 与 `sha` 差异；\n  2. 还原 SHA → 目标测试全绿；\n  3. 新增回归检查并通过：AST 断言计数不变量 + SHA 篡改变异测试 + 注入器负例夹具，防止同类静默空转回归。",
+  "coverage": 0.6087
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

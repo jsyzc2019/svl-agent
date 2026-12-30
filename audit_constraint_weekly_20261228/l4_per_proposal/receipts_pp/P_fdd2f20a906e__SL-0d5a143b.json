@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:11Z",
+ "item_id": "KB-E07",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "8f1e1fab1a160eb33af03d645a222d62736ae403a454183fad3e3699b73f7429",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.438,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 210,
+   "completion_tokens": 1353,
+   "total_tokens": 1563
+  },
+  "text_source": "content",
+  "prompt_sha256": "97fda233d311a7bb601e982541833f92f5a2ca6f64e6f72e80bcae2b37a99a63",
+  "prompt_chars": 639,
+  "response_sha256": "c5922143d31568055170a0c2455669860f760e2b93bc3cd20ba12a72d8b943b9",
+  "response_chars": 1158,
+  "text": "**根因假设**\n- Shift-left 记录入口缺少“门禁式状态机”：记录一旦写入/落账即可被接受，未强制 `witness.proven == true` 且具备可核验的红→绿证据。\n- CI 只执行全量测试，没有把“缺陷修复必须携带 proven 见证”作为对账本/产物的强制断言，导致 §8「失败的检查才是约束」落空。\n- `unknown/unproven/non-red-green` 被默许落账，而不是显式进入 `UNKNOWN` 并阻断晋升；同时缺少时间戳门禁，无法证明 red 先于修复、green 后于修复。\n- 判据未预注册且无盲测，容易由修复者自证“已 proven”，审查偏差未被对抗。\n\n**最早可拦截检查（shift-left）**\n- 最早检查应放在 **shift-left 记录写入/账本 ingest 的入口校验**，而非等到 CI 全量测试：写入前执行 schema + 状态机校验，不满足即 fail-closed。\n- 预注册判据：先定义可接受记录的最小充分条件（proven 见证、red/green 证据、时间戳顺序、提交关联）。\n- 时间戳门禁：要求 `red 见证时间 < 修复提交时间 < green 见证时间`，且记录时间可追溯；缺失/冲突/不可信 → `UNKNOWN`，阻断落账。\n- 盲测：用未参与修复的评审/持有集构造反例样本验证门禁，避免只测作者自述路径。\n- 把「我不知道」作为一等公民：允许 `UNKNOWN` 仅存在于草稿态，禁止进入 `ACCEPTED/CLOSED`；门禁必须显式返回原因，不得静默通过。\n- CI 兜底：全量测试中增加账本对账断言，任何已接受记录缺少 proven 红绿见证即失败；pre-commit/ingest 与 CI 共用同一校验器，防止绕过。\n\n**红→绿验证大纲**\n- **Red（先写失败检查）**：预注册负例夹具——witness 缺失、`proven=false`、仅有红或仅有绿、时间戳乱序、`UNKNOWN` 被尝试落账、绕过入口直接写账本；运行入口门禁与 CI，均应失败并给出明确原因。\n- **Green（实现后通过）**：实现统一校验器/状态机与时间戳门禁；同一负例集仍必须失败，正例（proven 且 red→green 有序、时间戳完整）通过；`UNKNOWN` 只能留在草稿态。\n- **回归与盲测**：用盲测反例集复跑，确认不依赖作者自证；CI 全量测试加入“已接受记录必须带 proven 见证”断言；对历史不合规记录隔离/回填，不得静默豁免。\n- **验收判据预注册**：门禁 fail-closed、CI 可复现失败、无绕过路径、`UNKNOWN` 不落账；全部满足才转绿。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

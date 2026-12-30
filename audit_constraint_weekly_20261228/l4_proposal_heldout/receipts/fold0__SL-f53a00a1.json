@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:24Z",
+ "fold": "fold0",
+ "task_id": "SL-f53a00a1",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 10.692,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 277,
+    "completion_tokens": 1901,
+    "total_tokens": 2178
+   },
+   "text_source": "content",
+   "prompt_sha256": "6b09610946029ad527e351a791cb6acfa737e6f101e51dca970af6518541555f",
+   "prompt_chars": 761,
+   "response_sha256": "5f08bd0d4a98fbcf44af3e19d3f849ffc7a114f98be034d40d6e71fce47ba16c",
+   "response_chars": 896,
+   "text": "**根因假设**  \n`setUpClass` 加载的 `cls.prereg` 是类级共享可变 dict；`test_01_prereg_pre_lock` 通过 `frozen[_k]=…`（别名/引用指向同一对象）原地覆盖判据值，未恢复也未复制。随后 `test_02_prereg_digest_intact_after_backfill` 仍从同一个 `cls.prereg` 重算 digest，导致结果依赖执行顺序，出现 `9bd919d2≠6158d095` 的假红。\n\n**最早可左移的检查**  \n在 PR/预提交阶段加两类轻量门禁：  \n1. **静态 AST/lint 规则**：禁止测试中对 `cls.*` 共享 fixture 做原地下标赋值（如 `frozen[_k]=…`、`cls.prereg[...]=…`），要求先 `dict()`/`deepcopy()` 局部副本。  \n2. **测试隔离门禁**：对改动测试类分别单跑每个测试方法，并反序/随机顺序运行；顺序耦合在此即暴露，早于合并后全量回归。\n\n**红→绿验证大纲**  \n- **红**：同进程先跑 `test_01_prereg_pre_lock` 再跑 `test_02_prereg_digest_intact_after_backfill`，复现 digest 不一致；单独跑 `test_02` 或反序运行应通过，确认共享态污染。  \n- **修复**：两个受影响测试文件中，将 `test_01` 的判据覆盖改为局部副本：`frozen = dict(cls.prereg)`（如有嵌套则 `deepcopy`），只改局部副本并传给重算/断言逻辑，不写回 `cls.prereg`；必要时对共享 fixture 做只读保护或每测 deepcopy。  \n- **绿**：执行 `test_01→test_02`、反序、随机顺序及各自单跑均通过，digest 均与锁定值一致；补充断言 `test_01` 前后 `cls.prereg` 快照不变，并将顺序无关运行纳入 CI 回归。",
+   "coverage": 0.5294
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 14.737,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10815,
+    "completion_tokens": 2592,
+    "total_tokens": 13407
+   },
+   "text_source": "content",
+   "prompt_sha256": "f0b887c2a28d9fb2af6f66aafe6e8f32a237592a480332df0360b81e3b2fc360",
+   "prompt_chars": 27829,
+   "response_sha256": "9e63522c1d16440c025a7468520bee934406b64c9b2d68df0872519ca7ddd936",
+   "response_chars": 1397,
+   "text": "## 根因假设\n最可能：`setUpClass` 加载的 `cls.prereg` 是类级共享可变 JSON 对象，`test_01_prereg_pre_lock` 通过 `frozen[_k]=…` 原地覆盖了它（或 `frozen` 是 `cls.prereg` 的别名）；`test_02_prereg_digest_intact_after_backfill` 随后基于同一被污染对象重算 digest，与预注册锁定值对拍失败，形成执行顺序耦合假红（`9bd919d2≠6158d095`）。次要排查：digest 是否对 dict 顺序/全局缓存敏感、fixture 是否浅拷贝导致嵌套污染。\n\n## 最早可拦截检查（Shift-left）\n1. **代码评审/CI 静态规则**：禁止 `setUpClass` 后对 `cls.*` 共享 dict 做下标赋值；识别 `frozen[_k]=`、`cls.prereg[...]=` 等模式。\n2. **运行时最早拦截**：把共享 fixture 冻结为不可变视图（如 `MappingProxyType`）或只暴露 `deepcopy`；首次原地写立即 `TypeError`。\n3. **测试内不变式**：`test_01` 前后对 `cls.prereg` 做 canonical JSON 序列化 hash 断言“未变”；在 `tearDown` 检查 fixture digest。\n4. **顺序隔离**：CI 增加反序/随机顺序/单独运行 `test_02`，避免只靠默认顺序暴露。\n\n## Red→Green 验证 outline\n**Red（复现）**\n- 在失败记录的精确 commit 上，同进程固定顺序运行：先 `test_01_prereg_pre_lock`，再 `test_02_prereg_digest_intact_after_backfill`，确认 `9bd919d2≠6158d095`。\n- 对照：单独运行 `test_02` 应为绿；反序/随机顺序可能不复现，记录顺序与 commit SHA。\n\n**修复**\n- `setUpClass` 只加载原始只读基线；每个测试使用 `deepcopy(cls.prereg)`（嵌套结构至少 `deepcopy`，非嵌套可用 `dict()`）做局部副本。\n- `test_01` 的 `frozen` 改为局部副本，所有 `frozen[_k]=…` 只写副本；`test_02` 从原始基线/深拷贝重算，不读被修改对象。\n- `tearDown` 校验共享 fixture 序列化 hash 与初始值一致；必要时 digest 计算使用 canonical JSON（如 `sort_keys=True`），但不得用规范化掩盖污染。\n\n**Green（验收）**\n- 同一精确 commit 上跑：污染顺序、反序、随机顺序、单独 `test_02`、全量套件；digest 均一致且等于锁定值。\n- 断言共享 fixture hash 前后不变；静态规则对原 `frozen[_k]=` 模式报错。\n- 新增回归测试：执行 `test_01` 后共享 `cls.prereg` 不变；最终合并 commit 再跑一次（避免验证后漂移）。",
+   "coverage": 0.5098
+  }
+ },
+ "delta_coverage": -0.01959999999999995,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

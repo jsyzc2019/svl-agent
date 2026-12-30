@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:02Z",
+ "item_id": "KB-AUDIT93",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "dfd4bea738a13a81feb847097ffb69845462e989384b79bb8b35e18d825d22b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.561,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 544,
+   "completion_tokens": 2961,
+   "total_tokens": 3505
+  },
+  "text_source": "content",
+  "prompt_sha256": "8c67a79a1507c526a7dc8e8ba2f5870c6b637e8f967d2a229a6d0f4add3048e7",
+  "prompt_chars": 1522,
+  "response_sha256": "459dc350b3ef4109ec458c88045cad7ce5b2fa1978ca2badc4c7225c103ccc9a",
+  "response_chars": 1024,
+  "text": "**根因假设（高置信）**\n- 不是 digest 算法缺陷，而是 `setUpClass` 加载的共享 `cls.prereg` 被 `test_01_prereg_pre_lock` 原地写污染：`frozen[_k]=…` 直接改了共享 dict。\n- `test_02_prereg_digest_intact_after_backfill` 再从同一 `cls.prereg` 重算 digest，于是 `test_01→test_02` 顺序下出现 `9bd919d2≠6158d095` 的假红；单跑或反序应正常。这是测试执行顺序耦合的共享 fixture 污染。\n- 修复原则：判据同步覆盖只作用于局部副本，不能写回 `cls.prereg`；嵌套结构用 `deepcopy`，扁平结构至少 `dict()`。\n\n**最早左移检查**\n1. **fixture 加载即冻结**：`setUpClass` 预计算并保存 lock digest，暴露只读映射或副本；`test_01` 第一次 `frozen[_k]=` 就应 `TypeError`，早于 `test_02` 对拍失败。\n2. **CI 静态规则**：扫描/禁止测试代码对 `cls.prereg`、共享 fixture 做原地赋值；这是更早的拦截点。\n3. `pytest-randomly`、反序执行、单测隔离作为兜底，不作为唯一防线。\n\n**红→绿验证**\n- **Red**：固定跑 `test_01_prereg_pre_lock` → `test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2≠6158d095`；再单跑 `test_02`、反序跑，确认顺序耦合。\n- **Green**：`test_01` 改为 `frozen = dict(cls.prereg[\"frozen\"])` 后只改局部副本；`test_02` 从 fresh copy 或不可变 baseline 重算 digest。新增回归断言：`test_01` 执行后共享 fixture 的 digest 不变。\n- **验收**：同序、反序、单跑、多个随机 seed 均与锁值一致；全文件通过。按反文件抽屉原则，缺陷/KB 记录保留红例输出、单跑/反序结果及任何 tamper/canary 阴性值，不能只记“全绿”。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

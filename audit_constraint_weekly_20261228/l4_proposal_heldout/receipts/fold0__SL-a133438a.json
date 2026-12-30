@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:30Z",
+ "fold": "fold0",
+ "task_id": "SL-a133438a",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.693,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 314,
+    "completion_tokens": 2558,
+    "total_tokens": 2872
+   },
+   "text_source": "content",
+   "prompt_sha256": "3985462ed8d04d5d8c601d0b3f520c2502f9fa0871ae78c282553b5602b12d8c",
+   "prompt_chars": 767,
+   "response_sha256": "1f3548167d5602b767a9467556cd37aebb23cda63f35e343b7cbecbd76d4a9ee",
+   "response_chars": 1336,
+   "text": "## 根因假设\n\n1. **boundary_attestation 超时**：扫描器把高成本操作（`re.split` + 77M `fullmatch`）放在逐行无条件路径上，缺少“字面量前缀/廉价必要条件”前置过滤；同时缺少大仓冷扫描性能预算护栏，导致性能反模式进入主干后才以 TIMEOUT 暴露。\n2. **live_regression → NO_CONTRACT**：`live_regression` 的契约元数据（主/二级契约、`all_passed`）未与测试注册强耦合，生成/收集阶段没有 fail-closed 校验，`NO_CONTRACT` 被当作可容忍兜底，盲区随新增用例累积。\n3. **跨模块地基互钉陈旧**：再基线为局部/手工更新，缺少全仓 pin 图闭包一致性与原子化重扫机制，单点更新会级联出陈旧互钉。\n4. **proof_claim_comparator 快照腐坏**：期望以硬编码快照绑定仓库当前规模，而非语义不变量/结构性质；仓库合法增长即产生假失败，属结构脆弱性。\n\n## Shift-left：最早可拦截检查\n\n| 机制 | 最早检查（PR/提交前/测试收集阶段） |\n|---|---|\n| ① 冷扫描性能 | 大 fixture 单测 + CI 基准：对非候选行断言不得调用 `re.split`/`fullmatch`；冷扫描设耗时/超时预算。 |\n| ② NO_CONTRACT | 测试收集前/预提交 schema 校验：每个 `live_regression` 必须含 `all_passed` 且登记主/二级契约，否则直接失败，不进入执行。 |\n| ③ 互钉级联 | 预提交/CI 全仓 pin 图一致性检查：重新生成 pin manifest 并与提交 diff；任一点变更必须闭包一致。 |\n| ④ 快照脆弱 | 比较器契约/属性测试：加入“合法增长”与“非法回归”双 fixture；禁止对易增长集合使用精确硬编码快照，改为不变量/派生期望。 |\n\n## Red → Green 验证大纲\n\n1. **Red 基线**：用最小确定性 fixture 复现四类失败：大仓冷扫描超时；缺契约/`all_passed` 触发 `NO_CONTRACT`；单点改 pin 后全仓图不一致；合法增长使 comparator 假失败。\n2. **Green 修复验证**：\n   - ① 前置字面前缀/`startswith` 等廉价 guard，仅候选行分词与 `fullmatch`；验证冷扫描低于预算，且非候选行调用计数为 0。\n   - ② 回填 6 例主/二级契约与 `all_passed`；验证校验器通过全量用例，且故意缺字段仍失败。\n   - ③ 一次性全仓扫钉并原子再基线本轮 49 处；验证闭包检查全绿，模拟局部更新仍红。\n   - ④ 将快照断言替换为语义不变量/属性断言；验证合法增长 fixture 绿、非法回归 fixture 红。\n3. **最终门禁**：四类护栏均进入 CI/预提交；无跳过、无静默降级；性能预算、契约完整性、pin 闭包、comparator 负例测试全部通过。",
+   "coverage": 0.6494
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.572,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10852,
+    "completion_tokens": 2813,
+    "total_tokens": 13665
+   },
+   "text_source": "content",
+   "prompt_sha256": "46c6a7979907fa270ffbd741328a80064c48861a8493304cbc659d89b1bbb239",
+   "prompt_chars": 27835,
+   "response_sha256": "d77618c5382db9db478f25b4569eb18a5f910be1937a15f4c2b711d9332d1044",
+   "response_chars": 2162,
+   "text": "## 一、根因假设\n\n**直接原因（4 条）**：① `boundary_attestation` 把 fullmatch 的**必要条件**（字面前缀）当作**后置过滤**，所以每行都无条件 `re.split` + 77M 次 fullmatch，导致 31s TIMEOUT；② live_regression 新增时“跑起来就算过”，未强制登记主/二级契约字段与 `all_passed`，导致 6 例落入 NO_CONTRACT 盲区；③ 地基互钉只做**局部**再基线，没有全仓扫钉，因此 3 例跨模块钉住旧值并级联；④ `proof_claim_comparator` 把期望值**快照硬编码**，与仓库合法增长（结构漂移）解耦失败。\n\n**系统根因（同一类）**：自检的判据与仓库**结构快照**耦合，且只约束“判据存在/上次跑通过”，不约束“判据是对当前 commit 的派生结果”。具体表现为三个缺位：\n1. 缺少**必要性前置短路**的扫描器规范（性能判据本身没有预算）；\n2. 缺少**契约登记单点**（新增即校验，非事后发现）；\n3. 缺少**派生而非硬编码 + 全仓一致性**的不变量（再基线是局部操作，没有全仓扫钉步骤）。\n\n---\n\n## 二、最早可发现点（shift-left）\n\n| 缺陷 | 最左检查 | 形式 |\n|---|---|---|\n| ① 性能 | **提交前**扫描器 API 层 | `prefix_required` 强制前置（无前缀短路就不得进入 fullmatch）；CI 对合成大仓语料跑 **p95 时间预算 + fullmatch 调用次数上界**（应 ≤ 命中前缀的行数），而不是只断言最终结果 |\n| ② NO_CONTRACT | **注册瞬间**（pre-commit / 最小 CI） | live_regression 注册表 schema：缺 `all_passed`/主契约/二级契约即拒收；负向用例（故意不登记）必须被拦 |\n| ③ 地基互钉 | **变更影响面检查**（改 A 即触发） | 任一钉源变更 ⇒ 强制全仓扫钉重生成并 diff；不变量校验“全仓 0 漂移” |\n| ④ 快照腐坏 | **断言生成时**（非断言写死时） | comparator 期望由结构/清单**派生计算**；并配“合法增长注入”正向测试 |\n\n统一要求：这四条都是**形式+质量双向门禁**，只查形式（有登记字段/跑绿）挡不住 ②④ 被空泛值绕过（参见门禁“必要条件非充分条件”）。\n\n---\n\n## 三、红→绿验证大纲\n\n**阶段 0｜冻红基线**：在**精确目标 commit（锁 SHA）** 上复现并留存 10 例非绿的失败日志与复现脚本；建立往返台账（4 类各多少例、4 中硬编码期望清单）。签字/绿结论只对验过的 SHA 有效——之后有 override/push 必须在**新 commit 上重跑**，不得用旧 SHA 的绿背书（防“验证后漂移”）。\n\n**阶段 1｜逐项 Fail-to-Pass（先写失败判据，再改）**\n- ① 红：77M 行语料超时。绿：p95 ≤ 预算，且 **fullmatch 调用次数 == 命中字面前缀行数**；同时**差分 oracle**：新旧实现逐行结果完全一致（防走捷径改语义）。\n- ② 红：6 例 NO_CONTRACT。绿：10/10 具 `all_passed` + 主/二级契约；**负向**：新增一条不登记 → 必须被 lint 拦（缺登记=负类，正类取向明确）。\n- ③ 红：全仓扫钉 diff ≠ 0。绿：一次性全仓重基线（49 处）后全仓 0 漂移；**双测**：注入钉源变更→触发全量重算并出 diff；不注入→无 diff。\n- ④ 红：注入**合法增长**（新增一条合法条目）令 comparator 误红。绿：增长后仍绿；**反向**：注入真正不一致（改坏一条）→ 必须红。禁止“改成永远绿”（同义反复恒真不算修复）。\n\n**阶段 2｜防回潮**：每个修复配**变异测试**——撤回修复必须重新变红；CI 常驻 10 例 + 全仓扫钉不变量 + 扫描器性能基准 + 契约 lint；任一新增 bug/预测落空须**显式降级并记录**（改进引入回归不得按“仍在原上下文有效”retain）。\n\n**阶段 3｜报告口径**：不报“通过/失败”单点，须同时报**效应量**：p95 耗时、fullmatch 调用数、剩余 NO_CONTRACT 数、扫钉漂移数、comparator 在“增长/破坏”下的真/假阳率。大样本下统计显著≠实际显著；只记成功判据会制造证据幻象，失败批次（红基线、变异未变红）如实入账。\n\n**阶段 4｜自审**：复盘工具与自检自身也要被审——四条教训必须落成**可执行门禁/机械器官**（可篡改证据即翻转的判定），不得停留在文案；否则复盘退化为走流程。\n\n**L3 边界声明**：本方案只声称四条缺陷可红→绿且不退化，不声称判据整体已独立无偏（判据仍由本仓撰写，单一设计过拟合的替代解释仅被差分 oracle + 变异测试**削弱**，未消除）。",
+   "coverage": 0.5714
+  }
+ },
+ "delta_coverage": -0.07799999999999996,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

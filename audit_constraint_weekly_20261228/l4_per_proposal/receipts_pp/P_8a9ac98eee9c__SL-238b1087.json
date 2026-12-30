@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:13Z",
+ "item_id": "KB-AUDIT184",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "1e74f1c2b03290f9d9b3ac6608b6ebb1e263bb4bbf21f29d52893831ad848b8a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.6,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 673,
+   "completion_tokens": 1493,
+   "total_tokens": 2166
+  },
+  "text_source": "content",
+  "prompt_sha256": "6c3a4d7667a61e1eb06fa8303339802b0b6adb3b2480aca038d6d1daa8534d51",
+  "prompt_chars": 2322,
+  "response_sha256": "62c6d0e424018991c7cd6e992068831cf02c71ce3260309cb1bb7b8cb72de90d",
+  "response_chars": 773,
+  "text": "**根因假设**  \nR5 写回流程把“历史行零回改”停留在纪律要求，缺少可执行的不变量：批量替换作用于整份账本而非限定追加/当前段；写回前无历史行基线指纹校验；落盘前无强制 diff 门禁。于是 §4S855 补记十一被批量误改，只能靠人工发现回退，和 `shift_left fingerprint 2ddc342e` 属同类复发。按聚合偏差镜像，不能只防单一已知 fingerprint，应枚举写回误改机制（批量替换、shift_left、补记、引用重排等），并量化检查覆盖/漏检比例；“未检出”不等于历史行未变。\n\n**最早可捕获的 Shift-left 检查**  \n在写回器入口限制作用域：历史段只读、写回 API 仅允许 append/当前块白名单；在执行替换前先 dry-run 生成候选变更，并用历史行规范化哈希/逐行指纹基线断言“历史行零差异”。该检查应置于候选 diff 落盘前，理想上同时作为 pre-commit/CI 门禁。它比人工回退早一个完整写回周期。\n\n**红→绿验证大纲**  \n1. **红测**：构造含 §4S855“补记十一”及 `shift_left fingerprint 2ddc342e` 同类样本的账本，运行 R5 批量替换，断言历史行指纹不变。当前应失败，并输出被改历史行 diff。  \n2. **加门禁**：写回仅允许白名单新区块；历史行哈希不一致即阻断，报告行号/旧新值；覆盖空匹配、多匹配、跨段替换、补记追加等机制。  \n3. **修复后绿测**：限定替换作用域并接入指纹断言，同一测试通过；再跑同类 fingerprint 回归、人工回退演练和检查覆盖率统计。  \n4. **验收**：历史行零改回成为可执行不变量，而非口号；未检出时须报告检查覆盖比例，避免因检查口径低估误改风险。",
+  "coverage": 0.88
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

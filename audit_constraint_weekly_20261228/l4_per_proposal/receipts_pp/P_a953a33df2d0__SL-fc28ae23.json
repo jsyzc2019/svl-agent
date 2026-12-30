@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:02Z",
+ "item_id": "KB-R01",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "1ebf32912a1256f83827ae7c57cb2a2ace1245cc0cc369854713b4fcfd5f8ebc",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.108,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 270,
+   "completion_tokens": 2094,
+   "total_tokens": 2364
+  },
+  "text_source": "content",
+  "prompt_sha256": "bbc3cdebe177fcf95b89287cabf8684d26b2d576c4d21fce872ce8d08287351b",
+  "prompt_chars": 736,
+  "response_sha256": "4cb4e1ef0479eed58d1ffe2fb4b6d37bbc75370803001cee59c119ba077527ac",
+  "response_chars": 839,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 把“原则授权（十天闭环）”误当成对 KB 写回的充分授权，未在写前解析/合并更具体的 R2 用户裁定（七件套 KB 信任根改字节不可逆），也没有强制扫描既有 `readiness` / `trust-root` 探针。即：授权特异性优先级缺失 + 信任面写前门禁缺失，导致不可逆字节改动被放行。\n\n**最早可拦截点（shift-left）**  \n在 `ingest` 进入任何 KB/判定态写操作之前，先做确定性的 `trust_surface_preflight(target, auth_context)`：  \n- 识别目标是否属于 KB/判定态信任根/七件套信任面；  \n- 扫描并关联既有 readiness/trust-root 探针与 R2 裁定；  \n- 按“具体信任根裁定优先于原则授权”裁决，缺少显式 R2 批准则 fail-closed。  \n同时加 CI/静态规则：写信任面的代码路径必须调用该 preflight。最早在 PR/CI 阶段可发现缺失门禁，运行时在首次字节写入前拦截。\n\n**红→绿验证**  \n- **红**：新增失败用例——原则授权十天闭环、目标为七件套 KB 信任根、无 R2 具体批准，调用 `memory_distiller.ingest` 写回；断言写前拒绝且目标字节哈希保持 `0938b3df`，当前实现应因发生写回/未拦截而红。  \n- **绿**：实现 preflight 与授权优先级后，同一用例通过：零字节变更、记录拒绝原因和命中的探针/裁定；显式 R2 批准 + readiness 满足的路径仍可正常写回。  \n- **回归与反代理**：加入路径别名、部分批准、仅有原则授权、探针存在但未通过等反例集；直接断言“是否拦截/是否零字节变更”，不要用 alarm 或“原则授权 flag 已置位”作为风险代理指标，避免扩大反例后精度失真。",
+  "coverage": 0.5455
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

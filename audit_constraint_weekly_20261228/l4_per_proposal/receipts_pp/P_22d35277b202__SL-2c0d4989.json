@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:34Z",
+ "item_id": "KB-AUDIT190",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "aa276893046dc659cc5ff7bb71808fbe0b7b4ec209c984b9381e86c79c987972",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.012,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 787,
+   "completion_tokens": 2839,
+   "total_tokens": 3626
+  },
+  "text_source": "content",
+  "prompt_sha256": "b2507f42367a1450fcad92b1fc2bfa507bff1d7176c1f1e219e5bfb7b425b266",
+  "prompt_chars": 2561,
+  "response_sha256": "580281acd52776fab0f9bc53f2d7e6c4490cf9c597edc2d99315f6e9087db398",
+  "response_chars": 1407,
+  "text": "## 根因假设\n\n- **直接根因**：`build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 的生成/更新集合不一致：前者只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一事务内重建 `RELEASE_MANIFEST`。因此 manifest 仍指向旧内容，或与当前派生文档不同步。\n- **竞态根因**：写操作不是原子发布，测试读取也不是快照隔离。整点调度可在全量 `pytest` 读取 manifest 与派生文档之间改写文件，导致测试中途看到“旧 manifest + 新文档”或反向组合，触发 manifest 哈希失配；尾部 4 个用例只是恰好落入该窗口，属于假红。\n- **修复方向**：明确 `RELEASE_MANIFEST` 的单一权威写入者。若它属于 `build_readme_stats --write` 的产物，则必须与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 同批次原子更新；若不属于，则测试不应拿运行时派生文档直接与发布 manifest 比对。\n\n## 最早可拦截点（Shift-Left）\n\n1. **写命令内自检（最早运行时拦截）**：`build_readme_stats --write` 在提交前从同一份暂存内容计算并校验 `RELEASE_MANIFEST`，确认其覆盖全部派生文档与 `LIVE_STATE_SNAPSHOT`；不一致则拒绝提交。\n2. **快速契约测试（最早 PR/CI 拦截）**：在临时仓库中执行 `--write`，断言 4 个派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 的哈希一致；当前代码应先失败。\n3. **确定性并发测试**：用屏障/延迟强制在“文档已写、manifest 未更新”窗口内读取，稳定复现竞态，不依赖整点调度或全量 `pytest` 尾部命中。\n\n## 红→绿验证大纲\n\n- **红**\n  - 新增契约测试：预置旧 `RELEASE_MANIFEST`，运行 `--write`，断言 manifest 已重建且哈希匹配全部派生文件；当前应失败。\n  - 新增并发测试：后台循环执行 `--write`，前台反复读取 manifest 与派生文档并校验一致性；通过注入延迟确保命中窗口；当前应出现失配。\n- **绿**\n  - 修改 `--write`：在同一暂存目录生成全部派生文档、`LIVE_STATE_SNAPSHOT` 和 `RELEASE_MANIFEST`，校验后原子发布（目录/symlink 原子切换，或写者独占锁 + 读者共享锁/快照读取）；无变化时跳过写入以缩小窗口。\n  - 重跑契约测试、并发测试，均通过。\n  - 在后台持续运行 `build_readme_stats --write` 的同时执行全量 `pytest`，确认原先尾部 4 用例不再假红；关闭写循环后基线仍绿。\n  - 将 manifest 一致性校验加入 CI 门禁。\n\n> 预测驱动推断/PPI 指南针对 ML 预测与标注偏差，不直接适用于本确定性并发缺陷；仅可借用其原则：不要把中间快照当权威真值，必须以同一原子发布批次生成的 manifest 做显式一致性校验。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

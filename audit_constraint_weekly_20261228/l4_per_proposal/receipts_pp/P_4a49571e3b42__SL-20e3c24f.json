@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:24Z",
+ "item_id": "KB-R-AUDIT02",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "51eba010620841e8274b6e4d0a6cfd4848e649bcf515b5d83955109da930a556",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.767,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 321,
+   "completion_tokens": 2103,
+   "total_tokens": 2424
+  },
+  "text_source": "content",
+  "prompt_sha256": "22a6203b4086cc50b403dacab356d06de953187a678b72b9399f44657066a24e",
+  "prompt_chars": 885,
+  "response_sha256": "0c3b1fc198575d06fc6d211f5152a21f4bed8ac6ed6bf8200bb1441c6607f3e6",
+  "response_chars": 768,
+  "text": "**根因假设**\n- 批量注入脚本用文本/正则替换修改测试文件，而非按 AST/块作用域结构化编辑；锚点或替换区间假设错误，吞掉了 6 个 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`，并把正向用例的 `v` 断言残留到循环尾。\n- 缺少“注入后结构不变量”校验，且测试对断言缺失不敏感（循环未覆盖真实断言或异常被吞），导致静默空转/恒过。\n- 若注入或分类依赖显式标记，则“三分法只取前 10 字符”的位置约定必须显式文档化并在解析时校验；标记放深处应报错或改用稳定锚点/ID，不能静默归为未分类。\n\n**最早检查（shift-left）**\n- 在写文件前对注入结果做 dry-run AST/块级校验：每个目标 `test_03` 循环体必须含且仅含目标 `assertEqual(_sha8(rel), sha)`；循环尾不得出现 `v` 断言；注入前后已有断言节点不得减少；标记位置符合接口契约。该检查早于跑测试，可直接拦住误删。\n- 再执行最小守卫验证：临时篡改一个 SHA，测试必须真实失败。\n\n**红→绿验证提纲**\n1. **红**：用当前文本替换对 fixture/六个目标文件重放；注入后 AST 检查应失败（缺 SHA 断言或残留 `v` 断言）。或篡改一个 SHA 后测试仍通过，即判定红。\n2. **绿**：改为结构化编辑（AST/libcst 或显式块作用域解析），只插入/更新 prereg 块；补齐标记/分类接口契约和解析校验；增加注入器 fixture 测试与 post-condition。\n3. **回归**：重复注入两次保持幂等；AST 检查通过；目标测试通过；篡改一个 SHA 必须失败，恢复后通过；确认无静默 NameError、无空转恒过。",
+  "coverage": 0.4203
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

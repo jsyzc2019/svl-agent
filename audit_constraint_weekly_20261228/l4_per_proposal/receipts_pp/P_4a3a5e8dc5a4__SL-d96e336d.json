@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:22Z",
+ "item_id": "KB-AUDIT146",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "b9b499e5e6a9cbb7a13a16f009c7d94cba8c138cea72411184a8b453b585ba9a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.13,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 540,
+   "completion_tokens": 2295,
+   "total_tokens": 2835
+  },
+  "text_source": "content",
+  "prompt_sha256": "840989e521f5e58fa242780db4decf57f0a737bca7e1221a12ec70a70ec7319e",
+  "prompt_chars": 1641,
+  "response_sha256": "f2910174e218217ca4cd93dc7610d2e6ba0b36209bf96140fe398ba8798c4b28",
+  "response_chars": 1070,
+  "text": "## 根因假设（待原始响应确认）\n- 主因大概率在响应归一化/回退层：`vendor_proposer.propose` 只识别 `reasoning`，而 DeepSeek 实际返回 `reasoning_content`（常见于 `message` 内），导致回退取不到有效推理内容，最终 `text=None`。\n- 次因：`empty_response` 判定只看 `text/content`，或在回退归一化之前执行，未把 `reasoning_content` 视为有效输出，于是“HTTP 200 但无 text”被误判为空响应。\n- 漏测：测试夹具未覆盖真实 DeepSeek 200 payload，只用 `reasoning` 或带 `content` 的 mock。这里不能假设“改字段名/换接口形式”就会自然修复；形式合规（HTTP 200）不等于实质有输出，必须用真实响应夹具验证。\n\n## 最早可拦截检查（shift-left）\n在 CI 的 **provider contract / golden-fixture 测试** 中、`vendor_proposer.propose` 边界回放脱敏真实 DeepSeek 200 响应：`reasoning_content` 有值而 `content/text` 缺省，断言归一化后的 reasoning 非空且实验单元不产生 `empty_response`。同时在 `propose` 加不变量：HTTP 200 但没有任何已识别字段时，应返回显式 `parse_error`/告警，不能静默 `text=None` 后再标 `empty_response`。\n\n## 红→绿验证提纲\n- **红**：新增 DeepSeek `reasoning_content` 夹具及 `reasoning` 回归夹具；当前代码应失败，表现为 `text=None` 或被判 `empty_response`。\n- **绿**：归一化层按供应商映射 `reasoning_content` 与 `reasoning` 到统一字段；`empty_response` 仅在所有已识别 content/reasoning 字段均为空后判定；保留原始响应供审计。\n- 跑 contract、实验单元和回归测试；用多源真实/脱敏样本确认新增 fallback 确有增量、不误伤既有 `reasoning` 路径，并以实验单元输出分类作为验收，而非仅看 HTTP 200 或接口改动。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

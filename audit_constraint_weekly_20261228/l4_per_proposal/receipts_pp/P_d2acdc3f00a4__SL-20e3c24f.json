@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:47Z",
+ "item_id": "KB-AUDIT170",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "06fead7677c41fcbedaaaa23e3c14bd59f0d18d1da673f3b9743c6eae0bc5335",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.833,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 659,
+   "completion_tokens": 2318,
+   "total_tokens": 2977
+  },
+  "text_source": "content",
+  "prompt_sha256": "fbe948f0c5e75ad18feda1a0003195c9e4d4f3fd00d456469a8da00777471313",
+  "prompt_chars": 2120,
+  "response_sha256": "5530704f3c54f6b9d2a0ff09eb6940332924801b0153689a688b8ed99757b57a",
+  "response_chars": 868,
+  "text": "**根因假设**\n- 批量注入脚本使用未锚定/过宽的原文本或正则替换来插入 prereg 冻结 SHA 覆盖块，匹配范围越过 `test_03` 循环体及相邻用例边界：删除了 6 个文件循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残片拼入循环尾。\n- 缺少结构化编辑和替换前后不变量校验；验收只检查“注入后测试通过”，未识别断言被删后的空转、`NameError` 或恒过，导致假绿。\n\n**最早可拦截的 shift-left 检查**\n- 在注入工具/预提交阶段按文件做 AST/语法树级插入，只允许在指定节点加入覆盖块；补丁前后断言每个 `test_03` 循环体仍恰好包含 `assertEqual(_sha8(rel), sha)`（数量与父节点位置不变），且循环尾不得出现 `v` 断言残片。\n- 同时加入最小负向守卫：在临时副本篡改一个 SHA，要求相关锁测试真实失败；若仍通过或出现 `NameError`，立即拒绝。该检查应早于“跑全量测试看绿”。\n\n**红→绿验证提纲**\n1. **红（复现缺陷）**：对当前缺陷版本运行新增静态守卫（断言行计数/位置）和 SHA 篡改负向检查；应失败——6 处断言缺失或循环尾残留 `v` 断言，篡改 SHA 后测试不真实失败。\n2. **修复**：从版本库恢复 6 个文件中的断言行与正确循环尾；用按文件结构化编辑重新注入覆盖块；审查 diff 仅含预期覆盖块新增，断言行计数与位置不变。\n3. **绿（真实通过）**：静态守卫通过；目标测试通过；执行 SHA 篡改负向检查（覆盖这 6 个文件或代表性用例）确认篡改后测试失败、恢复后通过；全量测试通过。报告可解释指标：每文件断言数、循环内断言位置、篡改是否被杀死、diff 范围。仅“注入后测试通过”不算完成。\n\n提案 guidance 中的 p 值/贝叶斯统计镜像与本软件缺陷无直接适用性；仅借用其“避免二元判定误导、给出可解释量并做敏感性与负向检查”的审查原则。",
+  "coverage": 0.4058
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

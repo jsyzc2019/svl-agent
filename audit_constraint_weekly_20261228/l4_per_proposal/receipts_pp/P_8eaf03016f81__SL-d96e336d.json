@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:07Z",
+ "item_id": "KB-AUDIT17",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "b96c5fe7551b86a4cb575415c7e8ab71634a4cd756cf95dc25e0208a73941c37",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.121,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 531,
+   "completion_tokens": 3357,
+   "total_tokens": 3888
+  },
+  "text_source": "content",
+  "prompt_sha256": "8c71f8cb63eccb96166b41f218e604bcd85286e1bb3a455218176f879463c561",
+  "prompt_chars": 1486,
+  "response_sha256": "b2b1944f0d3d38be22686312f0b6e964c5b6960f645cf936941c7cb37365e539",
+  "response_chars": 1346,
+  "text": "**根因假设**\n- 问题在 `vendor_proposer.propose` 的供应商响应适配/归一化层，而非 HTTP 或实验单元本身。\n- DeepSeek 返回的 reasoning 字段路径是 `choices[0].message.reasoning_content`，当前回退只读取内部/旧字段 `reasoning`（只读字段），未做 DeepSeek 字段别名映射。当 `content/text` 为空或缺失、但 `reasoning_content` 有值时，提取结果仍为 `None`。\n- 实验单元仅凭 `text is None` 判定 `empty_response`，把“字段未识别导致的提取失败”误判为“供应商真实空响应”。HTTP 200 只证明传输成功，不证明业务字段已成功解析。\n\n**最早可拦截检查（Shift-left）**\n- 在 CI 的 **provider adapter contract/unit test** 层加入录制的 DeepSeek 200 响应夹具：`content` 为空/缺失、`reasoning_content` 有值、无 `reasoning` 字段。\n- 断言 `propose()` 不返回 `None`，且将 `reasoning_content` 映射到统一 canonical 字段；若所有受支持字段均缺失，应返回/抛出可区分的 `EmptyResponse` 或 `ProviderResponseParseError`，不能静默变成 `empty_response`。\n- 同时断言字段映射表包含 DeepSeek 的 `reasoning_content` 别名。该检查应在实验单元和集成环境之前执行。\n\n**红→绿验证大纲**\n1. **Red**：加入上述 DeepSeek 夹具测试；当前代码应失败：`propose()` 得到 `text=None`，实验单元标为 `empty_response`。\n2. **Red 负例**：真实空响应（无 `content`、无 `reasoning_content`）仍应归类为空响应；防止修复后把所有 200 都当有效。\n3. **Red 优先级例**：同时存在 `content` 与 `reasoning_content` 时，`text` 取 `content`，reasoning 单独映射，不混淆。\n4. **Green**：在供应商适配层按 provider 配置增加字段提取顺序：`content/text` 为主，缺失时 DeepSeek 使用 `reasoning_content`，兼容旧 `reasoning`；统一映射到 canonical reasoning 字段。\n5. **Green**：将“解析/字段提取失败”与“真实空响应”分离；实验单元只在适配器确认无可用字段时标记 `empty_response`，并对 `HTTP 200 + text=None` 记录字段名诊断。\n6. **回归**：运行红例与负例均通过，实验单元不再误判；补充其他供应商字段别名回归，确保修复不改变正常 `content` 路径。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

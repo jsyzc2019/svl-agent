@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:58Z",
+ "fold": "fold3",
+ "task_id": "SL-e49fe194",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 5.277,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 130,
+    "completion_tokens": 868,
+    "total_tokens": 998
+   },
+   "text_source": "content",
+   "prompt_sha256": "6f456b002f724dd470550370dfac656d810223f176ffa02d329e7491e412415e",
+   "prompt_chars": 411,
+   "response_sha256": "0838fd9dbc6e2c16385bb8648889918d6443eb88e2cc0f810e811e2ac1faaa81",
+   "response_chars": 609,
+   "text": "**根因假设**  \nshift-left 门禁只校验“修复后检查通过”，未校验“修复前同一检查必须失败”。它把“green”误当成“有效验证”，缺少 red baseline 证据；因此一个根本不触发缺陷的假测试（修前修后都 pass）也会被接受。常见实现原因是门禁在已应用修复的代码上运行，或只收集 post-fix 日志，且未 fail-closed。\n\n**最早可捕获检查（shift-left）**  \n在测试/检查首次提交的 pre-merge CI 阶段增加“red-baseline 门禁”：用同一检查命令，在 base commit（或回滚修复后的代码）上运行一次，要求必须失败；同时确认修复后通过。更左一点，可在测试设计评审/PR checklist 中要求附上“修前失败日志”。CI 中若缺少修前失败证据，或修前也通过，直接拒绝。\n\n**红→绿验证大纲**\n1. 固定缺陷复现用例与检查命令，记录测试文件哈希，防止修后偷改测试。\n2. 检出修复前 commit / 回滚修复补丁，运行同一检查，期望非零退出或明确 fail（red），保存日志。\n3. 应用修复，运行同一检查，期望 pass（green），保存日志。\n4. 门禁校验：red 必须存在且失败原因匹配缺陷；green 必须通过；两者使用同一测试与命令。\n5. 增加负向自检：若修前运行也 pass，则门禁失败并提示“测试未验证红”。",
+   "coverage": 0.6154
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.621,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15208,
+    "completion_tokens": 1517,
+    "total_tokens": 16725
+   },
+   "text_source": "content",
+   "prompt_sha256": "82e9cdd53581f31ae31283fdda1c17d4ad2fa7f4722059c4f2b747e44735a44f",
+   "prompt_chars": 39901,
+   "response_sha256": "6c50e80ed5393b85e5639db657bdb5ed7120e220db671d75b76c0c32302a5a12",
+   "response_chars": 716,
+   "text": "**根因假设**  \nshift-left 门禁只校验“修复后测试通过”，没有把“同一测试在修复前缺陷基线上必须失败（红）”作为准入前提。若测试未命中缺陷、被跳过、恒真断言或环境差异导致修复前也绿，门禁仍会放行，形成“红绿不分”的假检查。缺少可审计的修复前基线运行与失败原因匹配。\n\n**最早可拦截的检查（shift-left）**  \n在测试新增/修改的提交阶段或 PR 门禁最左端：要求先在父提交/缺陷复现基线上运行目标测试，必须非零失败且失败信息匹配目标缺陷；只有 post-fix 绿灯、没有 pre-fix 红证据的 PR 直接拒绝。更早可在 TDD 编写测试时记录 red 运行结果。\n\n**红→green 验证大纲**\n1. **红**：检出修复前 commit（或临时 revert 修复），固定环境运行目标测试，断言失败；记录 base SHA、命令、退出码、日志和失败签名，并确认失败原因是目标缺陷而非环境/编译/无关断言。\n2. **绿**：应用修复后，同环境、同命令运行同一测试，断言通过；记录 head SHA 与日志。\n3. **负控制**：注入恒真测试或未覆盖缺陷的测试作为 canary，门禁必须拒绝（pre-fix 绿或失败签名不匹配即 block）。\n4. **正控制**：真实缺陷测试必须被接受：pre-fix 红、post-fix 绿。\n5. **门禁实现**：要求提交 red→green 证据 artifact；缺失、跳过、pre-fix 绿、失败签名不匹配均拒绝。\n6. **稳定性回归**：重复运行并隔离依赖，确认红不是 flaky；flaky 可重试但不得豁免“必须验证红”的要求。",
+   "coverage": 0.5385
+  }
+ },
+ "delta_coverage": -0.07689999999999997,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

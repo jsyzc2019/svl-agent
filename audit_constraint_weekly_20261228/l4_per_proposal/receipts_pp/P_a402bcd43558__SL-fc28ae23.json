@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:36Z",
+ "item_id": "KB-R04",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "87847056535e3d04ac17806116560e06cf3471dc0f27b51688e501e68666c39c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.921,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 259,
+   "completion_tokens": 2182,
+   "total_tokens": 2441
+  },
+  "text_source": "content",
+  "prompt_sha256": "abf521809a97d8fc9f8f8314ac5b0614dece320ef05f458315003e803f5a6e1d",
+  "prompt_chars": 717,
+  "response_sha256": "bc3adf217755c3e5a39b3f8e41bb9de86604e4e471abdd89f34b251935bc3c27",
+  "response_chars": 791,
+  "text": "**根因假设**  \n- 授权粒度未分层：`memory_distiller.ingest` 把“原则授权/十天闭环”误当全局充分条件，未在首次 KB 写回前强制合并更具体的 R2 信任根裁定。  \n- 既有 readiness/trust-root 探针未固化为写前硬门禁，依赖人工 grep；七件套 KB 信任根/判定态字节面缺少受保护路径、批准哈希、不可逆标记的 fail-closed 校验，导致先写后字节级还原。\n\n**最早可捕获检查（shift-left）**  \n- 最左在 PR/CI 边界契约测试：凡 `ingest` 写 KB/判定态，必须调用统一 trust-root guard；构造“仅原则授权 + 命中七件套信任根”用例，缺 guard 即失败。  \n- 运行期同一 guard 作为首次写前门禁：解析真实目标，命中写回就绪/信任根/受保护 KB 时要求 R2 裁定与批准哈希，并执行/读取既有探针；探针缺失或红则拒绝。原则授权不得覆盖具体信任根裁定。\n\n**Red→Green 验证**  \n- **Red**：沙箱放置原哈希 `0938b3df` 的受保护字节与 sentinel，仅带原则授权调用 `ingest` 改写七件套信任根一字节；注入非线性挑战：路径别名/符号链接、探针不可用、R2 哈希不匹配、待写字节与批准清单偏差。修复前应出现写发生或绕闸失败。  \n- **Green**：统一 guard fail-closed 后，上述场景均在任何写 I/O 前阻断、目标字节零变更；非保护目标在原则授权下仍可写作为回归。验证实际字节哈希与审计日志，而非只 grep guard 文本或断言布尔返回。  \n- **宣称降级**：绿灯仅宣称“列出的受测信任根路径在原则授权下被阻断”，不外推为全部 KB 写回安全；保留未覆盖路径矩阵与探针接入项。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

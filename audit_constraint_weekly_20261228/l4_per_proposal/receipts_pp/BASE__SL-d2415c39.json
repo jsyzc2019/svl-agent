@@ -1,0 +1,34 @@
+{
+ "schema": "l4b-baseline/v1",
+ "ts": "2026-12-30T07:43:50Z",
+ "task_id": "SL-d2415c39",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.675,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 189,
+   "completion_tokens": 2662,
+   "total_tokens": 2851
+  },
+  "text_source": "content",
+  "prompt_sha256": "5b8befa178339ff021df9c67ba83120d8d8c3cc5044fa464b2f0e1285050e9a7",
+  "prompt_chars": 521,
+  "response_sha256": "b089b59b9a7aed78f78e028942484535a28c1f12f0d087511e8a1ad2db1629ca",
+  "response_chars": 903,
+  "text": "**根因假设（同类复发）**\n- `baselines.json` 的顶层镜像与 `seven_piece` 双写同一事实，缺少单源约束和一致性断言，镜像容易陈旧。\n- SHA 钉靠全仓手工散点替换，不是从权威映射生成；缺少允许清单和影响面限制，替换规则会命中历史行/测试夹具，导致历史行误改及 4 类假红。\n- 更新流程非原子：先改散点再同步，出现 6 轮同步、~95 文件、40 分钟；CI 只在结果处报红，未在写入前校验。\n- 与 `shift_left` fingerprint `2ddc342e` 复发，说明现有规则未覆盖“双处镜像 + 散点 SHA 钉”的组合。\n\n**最早可捕获的左移检查**\n在本地 pre-commit、更新脚本 dry-run 及 PR CI 中增加 `validate-baselines`：\n1. 顶层镜像与 `seven_piece` 必须一致，或更好的做法是删除镜像，只保留单一权威源。\n2. 所有 SHA 钉必须由权威映射生成；非生成文件中的字面量 SHA 仅允许 allowlist。\n3. 生成物执行 `--check` 必须无差异；更新影响文件必须在允许清单内。\n4. 历史行/夹具行有保护标记，禁止被更新器改写。\n\n最早应在“KB 写回前/dry-run”失败，并给出 `file:line` 与期望值，而不是等同步后产生假红。\n\n**红→绿验证**\n- **红**：先加回归 fixture/测试：顶层镜像与 `seven_piece` 不一致；散点旧 SHA；历史行含旧 SHA；三条款更新越界改动或需多轮同步。修复前校验必须失败并精确定位，包含 `2ddc342e` 回归用例。\n- **绿**：改为单一权威源 + 生成器/原子更新；镜像删除或自动派生；SHA 钉只生成到允许文件；更新器支持 `--check` 与幂等。\n- **验收**：三条目 KB 写回一次同步完成，diff 仅限预期生成物；历史行零改动；连续运行第二次无 diff；人为制造镜像/SHA 漂移时 CI 必须红；全量测试无 4 类假红，~95 文件/6 轮同步显著下降。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

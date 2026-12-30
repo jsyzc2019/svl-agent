@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:19Z",
+ "item_id": "KB-AUDIT30",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "7e295042f030b1d379326266bcfbf1ac43e6e3574bd60e1b3251b21fa506bacd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.811,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 410,
+   "completion_tokens": 2686,
+   "total_tokens": 3096
+  },
+  "text_source": "content",
+  "prompt_sha256": "09a46af1e1b211294c7d03c6dfd141f9903dad0f5dea4be8b1562862a24a7f82",
+  "prompt_chars": 1231,
+  "response_sha256": "14dee35cb452c89d6ee8960f95d671ffc80b2d94cc7c274268ddc33450c024db",
+  "response_chars": 834,
+  "text": "**适用性说明**：提案指导中的 induction structure honesty 四维针对“模型是否学到可归纳结构”的声明；本缺陷是账本写回不变量问题，不套用该四维。仅沿用其原则：声明必须落到可执行证据，并限定验证范围，不夸大为“整体已证明安全”。\n\n**根因假设**\n- “历史行零回改”只是纪律口号，未编码为写回/存储层不变量。\n- R5 写回批量替换缺少历史行过滤、显式可写范围、dry-run diff 和历史行 ID/hash 前后校验，导致宽匹配原地更新误改 §4S855 补记十一。\n- 无对应回归夹具与 CI 门禁；依赖人工发现说明检测后置。\n- 与 `shift_left fingerprint 2ddc342e` 同类复发，说明上次只回退数据，未修复写回机制。\n\n**最早可捕获检查（shift-left）**\n- 放在写回/批量替换的**写边界、持久化前**：目标集合必须显式限定为可写当前行；命中历史行即拒绝；历史行仅允许通过追加补记/新版本表达，不允许原地 UPDATE/DELETE；提交前比对历史行 ID+hash 基线，失败则事务回滚。\n- 同一检查左移到 PR/CI：用含历史行夹具执行同一路径的 dry-run diff，任何历史行变化即失败。\n\n**Red→Green 验证大纲**\n- **Red**：构造最小账本夹具，含历史行“§4S855 补记十一”和当前行，记录历史行 ID/hash；跑 R5 写回路径，断言“拒绝且零历史行变更”。修复前该测试应红（实际发生误改）。\n- **Green**：加入写边界守卫后，同一测试转绿：历史行被拒且无部分写入；当前行合法更新与追加补记仍通过；历史行 hash 前后不变。\n- 加同类回归：`2ddc342e` / `shift_left` 指纹夹具、通配批替换负例；CI 全量运行。\n- 验收范围仅限账本历史行不变量与上述夹具/CI，不宣称覆盖所有写回路径或生产数据安全。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

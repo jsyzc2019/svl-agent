@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:29Z",
+ "item_id": "KB-AUDIT163",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "e4ce577c753490b166b4673a2f2a70577476477c0a6b7ab91880c3bb7ede4e79",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.34,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 619,
+   "completion_tokens": 1752,
+   "total_tokens": 2371
+  },
+  "text_source": "content",
+  "prompt_sha256": "5f11fc2632b548b420a4e301f96d6fa82a52420da3e8041bd45e12648efab013",
+  "prompt_chars": 1693,
+  "response_sha256": "1304e38811b4aa7d212cf05cbaeed5257a756f63832027280d35201b3ab13f91",
+  "response_chars": 1020,
+  "text": "**根因假设**  \n`build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 更新不是同一原子事务：它只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`。整点调度与全量 pytest 并发时，pytest 可能读到“派生文档已更新、manifest 仍为旧值”的中间态，尾部 4 个依赖 manifest/磁盘一致性的用例因此假红。根因不是测试断言错，而是写路径与读路径缺少互斥、快照隔离和原子提交。\n\n**最早可拦截点（shift-left）**  \n最早应在写入口拦截，而非等 pytest 尾部暴露：任何 `--write` 启动时先做生成物集合契约校验（写入集合必须与 manifest 条目一致，且 manifest 同事务更新），并与 pytest 使用共享/排他锁；冲突时写者立即 fail-fast。若不用锁，则写临时目录、最后原子 rename，并让 manifest 作为最后切换点。CI 中最早可加一个生成器契约测试/静态检查：断言 `--write` 输出集合必须包含并同步 `RELEASE_MANIFEST`；pytest session 启动时再加 manifest 哈希 canary。防复发应靠外部化锁、独立校验器和原子提交，不依赖人工“更仔细复核”。\n\n**Red→Green 验证**  \n1. **Red**：加可控交错测试：pytest 先持共享读锁，子进程运行 `build_readme_stats --write`，在写完 `LIVE_STATE_SNAPSHOT`、更新 manifest 前设 barrier；当前实现允许继续写入，稳定复现 manifest 失配和尾部 4 用例失败。  \n2. **Green**：同一交错下，修复后写者要么被锁阻塞/fail-fast，要么 staging 后原子提交派生文档+manifest；pytest 只能看到旧一致态或新一致态，尾部 4 用例通过。  \n3. **回归**：增加负向契约测试（半提交必须被拒绝、manifest 哈希必须匹配生成物），并做并发压测（pytest 与整点 `--write` 循环并发多轮）断言零失配、无中间态文件；最后跑全量 pytest 与独立 manifest canary 校验。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

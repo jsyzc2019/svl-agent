@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:41Z",
+ "item_id": "KB-AUDIT181",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "2bd903cd2efdc5f7b931858d9f634ac0979d174d6bb8500b96b8de0ff66f96e1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.58,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 622,
+   "completion_tokens": 2007,
+   "total_tokens": 2629
+  },
+  "text_source": "content",
+  "prompt_sha256": "f3118cb75d2efd459fb5ea36e9382f949e1522104c8429a257c7e17d3d02c5cb",
+  "prompt_chars": 1803,
+  "response_sha256": "94422752aa7da2b58da855217cdacf9166f551084438b9127b72a6f6ce3fabdd",
+  "response_chars": 761,
+  "text": "**根因假设**  \nR5 写回批量替换按文本/行模式覆盖整本账本，未把“历史行零回改”落成可执行不变量：缺少行级历史哈希/快照、写入目标白名单、append-only 约束及落盘前 diff 门禁。§4S855 补记十一被误改后只能人工发现回退；与 `2ddc342e` 同类复发，说明此前只有纪律口号，没有自动化检查。\n\n**最早可拦截点（shift-left）**  \n在写回命令 **dry-run/落盘前** 做 append-only invariant 检查：读取不可变基线，按行计算历史行哈希并比较；任何非白名单历史行变更立即拒绝，且写入范围必须仅限当前追加目标。更左一层是在 schema/API/写入器中禁止 update 历史行。注意用行级哈希，不用整文件哈希，避免合法追加误报。\n\n**红→绿验证提纲**  \n- **红**：构造含 §4S855 补记十一历史行的基线 fixture，执行 R5 宽范围批量替换；断言历史行哈希不变且写入被拒。当前实现应失败并复现 `2ddc342e` 同类指纹。  \n- **绿**：修复写入范围/append-only 守卫后同测试通过；补充：直接改历史行被拒、宽替换含历史行在落盘前失败、合法追加成功、拒绝事件有审计记录。  \n- **门禁元验证**：CI/门禁必须实际执行并报告多项判据（行哈希、范围白名单、append-only、审计），不能只看单一“通过”标签；任一判据未执行则“通过”无效，并记录多判据分歧。  \n- **敏感性**：分别测试“替换范围包含/排除历史行”，确认结论随范围变化而按预期翻转。  \n- **诚实边界**：上述为本地账本可执行检查；提案中的发表偏倚多判据镜像仅作“充分性/分歧/敏感性”方法类比，不宣称本仓存在同样偏倚结构。",
+  "coverage": 0.84
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

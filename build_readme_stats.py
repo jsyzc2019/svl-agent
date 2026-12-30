@@ -223,20 +223,49 @@ def main() -> None:
     ap.add_argument("--write", action="store_true", help="回写四份文档的 DOCSTATS 块")
     ap.add_argument("--doc", help="只处理单份文档（默认全部）")
     args = ap.parse_args()
+
+    # L3 事务化（用户裁定 2026-12-30「扎实根治诚实清单」）：--write 全程持派生文档
+    # 租约；他人持锁则 SKIP（rc=75）绝不并发交错写；写完文档+快照后**同事务重建
+    # RELEASE_MANIFEST**（legacy 只写不重建 = 2026-12-30 全量 pytest 期间整点调度
+    # 重写派生文档致 manifest 中途失配 4 用例假红的竞态根因）。
+    from tools import derived_doc_lease as L
+    if args.write:
+        try:
+            with L.lease("build_readme_stats"):
+                _write_all(args)
+                mb = subprocess.run(
+                    [sys.executable, "tools/release_manifest.py", "build"],
+                    cwd=ROOT, capture_output=True, text=True, timeout=600)
+                ok = mb.returncode == 0
+                print("MANIFEST_REBUILD: " + ("OK" if ok else "FAIL " + mb.stdout[-300:] + mb.stderr[-300:]))
+                if not ok:
+                    sys.exit(1)
+        except L.LeaseHeld as e:
+            print(f"SKIP_LEASE: {e}")
+            sys.exit(L.SKIP_EXIT)
+    else:
+        _print_all(args)
+
+
+def _write_all(args) -> None:
     s = collect()
     docs = (args.doc,) if args.doc else DOCS
-    if args.write:
-        for d in docs:
-            ok = write_doc(d, s)
-            print(f"{d}: {'已刷新' if ok else '不存在/跳过'}")
-        # 意见2治本：仅全量 --write（非 --doc 单文档）时落机器快照
-        if not args.doc:
-            snap = write_snapshot(s)
-            print("SNAPSHOT: " + json.dumps(snap, ensure_ascii=False))
-    else:
-        for d in docs:
-            print(f"\n===== {d} =====")
-            print(render(d, s))
+    for d in docs:
+        ok = write_doc(d, s)
+        print(f"{d}: {'已刷新' if ok else '不存在/跳过'}")
+    # 意见2治本：仅全量 --write（非 --doc 单文档）时落机器快照
+    if not args.doc:
+        snap = write_snapshot(s)
+        print("SNAPSHOT: " + json.dumps(snap, ensure_ascii=False))
+    print("\nSTATS_JSON=" + json.dumps(s, ensure_ascii=False))
+
+
+def _print_all(args) -> None:
+    s = collect()
+    docs = (args.doc,) if args.doc else DOCS
+    for d in docs:
+        print(f"\n===== {d} =====")
+        print(render(d, s))
     print("\nSTATS_JSON=" + json.dumps(s, ensure_ascii=False))
 
 

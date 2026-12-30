@@ -227,7 +227,9 @@ def test_audit_all_counts():
     # §4S855 补记六（BBM 精研消融，prereg 779ce6b5）新增 1 个审计目录 → total 179→180
     # §4S855 补记七（Hamel 基准精研消融，prereg 8f05b6c1）新增 1 个审计目录 → total 180→181
     # §4S855 补记八（darwin-skill 精研消融，prereg 22c71ae4）新增 1 个审计目录 → total 181→182
-    assert a["total"] == 182
+    # §4S855 补记十三（PCC 动态口径根治，prereg+result+旁车形态，同近期审计目录）新增 1 个审计目录 → total 182→183，其余不变
+    # §4S855 补记十五：Safari 取料+精研新增 2 个审计目录（audit_safari_rsi_20261230 取料目录 + audit_safari_beyond_warm_starts_20261230 精研目录）→ total 183→185，其余不变
+    assert a["total"] == 185
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]

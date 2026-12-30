@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:51Z",
+ "item_id": "KB-AUDIT23",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "7eadcec7730b999c5d80c7520ab446ad881c5c38113eb791f8455776eabce8d8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.008,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 672,
+   "completion_tokens": 1230,
+   "total_tokens": 1902
+  },
+  "text_source": "content",
+  "prompt_sha256": "2c6e3bb1039e7f29373bfe746e395513623220abdcc3860503b8617ea3e05b66",
+  "prompt_chars": 2049,
+  "response_sha256": "d5c61130b135a8db94208d38ae023fb9d47f422563b28c8ab2bc6a26788e8152",
+  "response_chars": 680,
+  "text": "**根因假设**  \n批量注入脚本对多文件做同模式文本替换，未按文件与 AST/循环体边界定位；覆盖块匹配/替换范围过宽，误删循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留混入循环尾。验收只看“测试通过”，缺少对断言存在性、位置和真实失败能力的检查，导致测试静默空转或 `NameError`/恒过。\n\n**最早可捕获检查（shift-left）**  \n在注入工具 dry-run 阶段逐文件做结构化校验：用 AST/语法树确认目标循环体内仍存在 `assertEqual(_sha8(rel), sha)`、断言数量与位置符合预期、循环尾无 `v` 断言残留；同时输出逐文件 diff 供审查。CI 增加“守卫还在真断言”最小突变检查：临时篡改一个冻结 SHA，相关测试必须真实失败。\n\n**红→绿验证提纲**  \n1. **红**：在副本中临时篡改一个 prereg SHA，运行定向测试；当前缺陷下应观察到测试仍通过或 `NameError`，证明守卫空转。  \n2. **修复**：对 6 个文件逐文件用结构化编辑恢复循环体内 `assertEqual(_sha8(rel), sha)`，删除混入循环尾的相邻 `v` 断言残留；禁止跨文件同模式文本替换。  \n3. **绿**：同一 SHA 篡改后定向测试必须失败，且失败点落在 `_sha8(rel)` 断言；恢复原 SHA 后通过。  \n4. **回归**：运行 AST 守卫检查、相关测试及全量测试，确认无断言缺失、无多余残留。",
+  "coverage": 0.5217
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

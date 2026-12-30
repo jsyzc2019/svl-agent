@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:45Z",
+ "item_id": "KB-AUDIT159",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "a01698cadc4773492a3a24e9d1ee4759357e2cf1eedf7aa0ec113bc008072387",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.273,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 558,
+   "completion_tokens": 1587,
+   "total_tokens": 2145
+  },
+  "text_source": "content",
+  "prompt_sha256": "0506ee141e6dd5544ef392d689d21fc846fd83a883f4b655d90b0a3ee4523b6b",
+  "prompt_chars": 1686,
+  "response_sha256": "a2bae050f897248ff7d7df95b9b6cba775591b0bb6f5c05bbab4a0b9f850b5e0",
+  "response_chars": 885,
+  "text": "**根因假设**  \n1. 记录契约与写入入口缺少强制校验：`witness` 可为空或状态任意，`proven`/红→绿证据不是必填状态机约束，记录可“先落账再说”。  \n2. CI 只验证“测试/记录可写”，未把“缺陷修复记录必须带 proven 且红→绿见证”作为 required check；缺少负向用例证明未 proven、非红绿记录会失败。  \n3. 混淆“证据评估”与“最终裁定格式”：把“记录存在/字段有值”误当成“见证已 proven”，二者不能互推；应分别审计 witness 证据质量与门禁二元裁定。  \n4. 流程约束缺失：检查结果未接入合并阻断/分支保护，§8“失败的检查才是约束”落空。\n\n**最早可拦截检查（shift-left）**  \n在记录提交/落账前做 schema + 状态机校验：PR 提交时、pre-commit/hook 或 ledger write API 即拒绝无 witness、非 `proven`、非红→绿证据的缺陷修复记录；CI 仅作第二道 required check，不等到全量测试后。\n\n**红→绿验证 outline**  \n- **Red**：先固定验收断言并加入失败夹具：缺 witness、`unproven/unknown`、只有 green 无 red、只有 red 无 green、非红→绿序列；当前应有漏放行，测试失败。  \n- **实现**：强制必填 `witness_id/status=proven/red_run=failed/green_run=passed` 及关联 commit/test；入口校验与 CI required check 双重执行；分离证据评估字段与门禁裁定字段。  \n- **Green**：上述负向夹具全部被拒绝且错误明确；合法 proven 红→绿记录通过；全量 CI 在移除 witness 时必失败；验证分支保护不可绕过。  \n- **防误判**：不预设“加字段/换格式”即有效，必须用负向用例证明新格式确实拦截；验收标准前置固定，避免事后改口径。",
+  "coverage": 0.8077
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

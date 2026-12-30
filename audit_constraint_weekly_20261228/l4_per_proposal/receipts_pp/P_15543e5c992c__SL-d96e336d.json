@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:00Z",
+ "item_id": "KB-R-KON01",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "36e2c613ab7d4eb2090497af34deb83f34111253e565d16e9b65e9a00729d94e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.915,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 231,
+   "completion_tokens": 2294,
+   "total_tokens": 2525
+  },
+  "text_source": "content",
+  "prompt_sha256": "4baee63b208801dd7dc0cd8a4406700914d86556ef6f5cc8be35ab8e24af27bb",
+  "prompt_chars": 723,
+  "response_sha256": "d45165412d2d0325fb86b23e02e6d29f74863685b53468d0d18dec9016a9c8fc",
+  "response_chars": 1061,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应归一化/回退分支硬编码读取 `reasoning`，但 DeepSeek 实际返回 `reasoning_content`；HTTP 200 后文本抽取得到 `None`，上层又把“未抽取到文本”统一归类为 `empty_response`。次要根因是测试夹具/契约未覆盖 DeepSeek 真实响应结构，且缺少“已识别字段但抽取为空”的诊断分类。\n\n**最早可捕获检查（shift-left）**  \n在 provider adapter 的响应解析边界加 **契约测试/录制回放测试**：用脱敏的 DeepSeek HTTP 200 响应样本（`content` 为空或缺失、`reasoning_content` 非空）直接调用解析函数，断言字段映射和错误分类；纳入 PR CI。运行时最早检查是在归一化入口校验响应 schema/字段存在性，避免把解析缺失误报为空响应。先明确 `propose.text` 契约：若允许回退推理字段，则映射 `reasoning_content`；若不允许，则“仅有 `reasoning_content`”应分类为 `incomplete_output`/解析异常，而非 `empty_response`。\n\n**红→绿验证大纲**  \n1. **红**：新增失败测试：构造 `choices[0].message.content=null`、`reasoning_content=\"...\"` 的 DeepSeek 响应。按契约断言 `text` 来自 `reasoning_content`，或断言分类为 `incomplete_output` 且不是 `empty_response`；当前代码应失败（`text=None`/误判 `empty_response`）。  \n2. **绿**：在 DeepSeek adapter 中显式映射 `reasoning_content` 作为回退字段，保留来源标记/日志；修正错误分类：仅 `content` 与允许的回退字段均为空才报 `empty_response`，字段识别但抽取失败报解析类错误。避免全局盲猜字段名。  \n3. **回归**：覆盖 `content` 正常优先、`reasoning_content` 回退、两者均空才 `empty_response`、未知字段不误读；跑 adapter 契约测试与一次录制回放/集成验证。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

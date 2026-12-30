@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:54Z",
+ "item_id": "KB-AUDIT118",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "e2f2d619d43558e61b10040cf405028fc734e6f979fd66125c3e647643530cf2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.674,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 661,
+   "completion_tokens": 2173,
+   "total_tokens": 2834
+  },
+  "text_source": "content",
+  "prompt_sha256": "fe7e46ae8c4fe1847e20302f481a0ca7076051aaf30b66f024c049b09f86e8cb",
+  "prompt_chars": 1702,
+  "response_sha256": "141495bc143525357c928e838d43febd59022e5dcf8e52485893780cdd413fd1",
+  "response_chars": 855,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 的写回授权链只识别“十天闭环”原则授权，缺少写入前的信任面预检与授权优先级合并：未 grep 既有 `readiness/trust-root` 探针、未读取 R2 用户裁定（七件套 KB 信任根改字节不可逆），且把原则授权误判为可覆盖更具体的信任根裁定。结果写路径直接触碰信任根字节，缺少 fail-closed 门禁与不可逆写保护。\n\n**最早可拦截点（shift-left）**  \n在 `ingest` 进入 KB 写回预检时、任何字节写之前，增加强制预检：  \n1. 扫描既有 `writeback-readiness` / `trust-root` 探针；  \n2. 读取 R2 用户裁定登记与适用域；  \n3. 执行授权优先级解析：具体信任根裁定 > 原则授权，冲突即拒绝；  \n4. 涉及信任根/判定态字节时要求显式豁免或 fail-closed。  \n该检查同时前移到 PR/CI 契约测试，避免只在运行期发现。\n\n**红→绿验证**  \n- **红**：固定 fixture = 原则授权开启 + R2 信任根裁定存在；调用 `ingest`，断言必须拒绝且字节哈希不变。当前实现应失败并出现字节变更。先预注册断言再改代码，避免按结果调测试。  \n- **绿**：实现预检门禁、dry-run/哈希守卫与快照回滚后验证：  \n  1. 上述冲突场景被拒绝，审计记录“被具体 R2 裁定阻断”，字节不变；  \n  2. 无 R2 信任根裁定时，普通 KB 写回按授权通过；  \n  3. 探针命中 trust-root/readiness 但无显式放行时拒绝；  \n  4. 恢复后字节级哈希与基线 `0938b3df` 一致；  \n  5. 加入 no-op/空写回对照作为背景基线，确认“通过”不是夹具或观察者效应制造；多 fixture、多轮重复，分别报告结果，不把单一合计通过率外推，且不把全部通过归功于修复。",
+  "coverage": 0.6591
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

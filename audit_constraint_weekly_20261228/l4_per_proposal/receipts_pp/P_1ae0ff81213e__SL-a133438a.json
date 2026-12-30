@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:44:04Z",
+ "item_id": "KB-T03",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "b9849cab31bdbd6077cd6270441bac56d9ba964721a8b5ac3bf1df69471f8398",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.359,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 363,
+   "completion_tokens": 2705,
+   "total_tokens": 3068
+  },
+  "text_source": "content",
+  "prompt_sha256": "6a41a96ea62051b1f0e161b207e215ec98f89884341d2bcb0be97cc920561bc2",
+  "prompt_chars": 940,
+  "response_sha256": "3e9fce8a561b76ecd975c65986e151f20e3e71f7542f4bb6b70785c3c8c59989",
+  "response_chars": 1409,
+  "text": "**根因假设**\n\n共性根因：`mechanism_selfcheck` 把扫描条件、契约元数据、地基互钉图和比较基准当作静态附件，缺少“必要条件前置、元数据强制登记、原子再基线、生成/验证隔离”四类门禁，因而 10 例非绿是机制性盲区，不是孤立偶发。\n\n- ① `boundary_attestation`：冷扫描每行先无条件 `re.split`，再对 77M 数据 `fullmatch`；未先利用字面前缀等必要条件剪枝，导致 31s TIMEOUT。\n- ② `live_regression`：用例注册与主/二级契约登记未强绑定，缺 `all_passed` 和二级契约时未在提交前阻断，累积为 6 例 `NO_CONTRACT`。\n- ③ 跨模块地基互钉：再基线只做局部修订，未一次性全仓扫钉；旧钉残留并在再基线时级联，形成 3 例陈旧。\n- ④ `proof_claim_comparator`：硬编码快照期望与仓库合法增长脱节；基准可能由同一生成过程产出，存在“自证恒真”，且仅检查 anchor 存在不能证明内容有据。\n\n**最早可拦截点（shift-left）**\n\n- ① 合并前性能/结构单测：构造大语料冷扫描超时门禁；断言必须先做字面前缀筛选，再调用 `split/fullmatch`，并限制调用次数。\n- ② PR 契约 lint/schema：新增或修改 `live_regression` 必须同时具备 `all_passed` 和主/二级契约登记；注册表完整性检查阻断 `NO_CONTRACT`。\n- ③ 任何地基钉变更触发 pre-merge 全仓扫钉与原子 diff 校验，含本轮 49 处；禁止局部补钉后合并。\n- ④ 比较器 PR gate：期望不得硬编码或由待测生成器产出；基准须由独立只读快照生成并带来源 commit/哈希，校验“内容有据”而非仅 anchor 存在。\n\n**红→绿验证大纲**\n\n0. **先隔离基线**：冻结只读验证基准，由独立脚本/进程从干净 commit 生成，记录来源与哈希；运行实际检查不得回写基准，禁止同一生成过程同时产生期望和实际。anchor 存在不等于通过，必须校验内容、来源和契约一致。\n1. **红**：在隔离基线上对当前仓运行 selfcheck，确认且记录：① 冷扫描 31s TIMEOUT；② 6 例 `NO_CONTRACT`；③ 3 例陈旧互钉；④ 合法增长下 comparator 失配。红灯必须由缺陷导致，不得由基准泄漏或环境污染导致。\n2. **绿**：\n   - ① 在 `split/fullmatch` 前加入字面前缀必要条件过滤；冷扫描在超时内完成，计数器证明 `fullmatch` 仅对前缀命中项执行。\n   - ② 为 6 例补齐 `all_passed` 与二级契约并登记；注册表完整性检查全绿，无 `NO_CONTRACT`。\n   - ③ 一次性全仓扫钉并原子再基线（覆盖本轮 49 处）；二次全仓扫描无残留、无级联，3 例陈旧消除。\n   - ④ 比较器改为对隔离且可追溯的基准做内容校验；合法增长用例通过；另加负向控制：伪造 anchor 但内容无据必须失败，防止自证恒真。\n3. **回归门禁**：全量运行 10 例 + 负向控制 + 冷扫描性能门禁；全部通过且验证过程未修改基准。",
+  "coverage": 0.6104
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

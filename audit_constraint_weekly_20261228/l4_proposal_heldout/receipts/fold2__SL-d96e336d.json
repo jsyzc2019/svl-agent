@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:34Z",
+ "fold": "fold2",
+ "task_id": "SL-d96e336d",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 7.407,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 145,
+    "completion_tokens": 1228,
+    "total_tokens": 1373
+   },
+   "text_source": "content",
+   "prompt_sha256": "bb499ede4325a439b5aed57df0b6829d62cc3f7de465dbbf8ad065d7eeb9d827",
+   "prompt_chars": 488,
+   "response_sha256": "fc6415a14ac475758dda28f437b8199fad817e6417cd1344ce51f2eb94077738",
+   "response_chars": 927,
+   "text": "### 根因假设\n`vendor_proposer.propose` 的响应归一化/回退逻辑只识别 `reasoning` 字段，未覆盖 DeepSeek 实际返回的 `reasoning_content`。当 HTTP 200 响应中 `content` 为空且 `reasoning_content` 有值时，抽取结果被归一化为 `text=None`，实验单元因此误判为 `empty_response`。本质是 provider 字段契约未在适配层统一映射。\n\n### 最早可捕获的检查（Shift-left）\n在 `vendor_proposer` 的响应解析/归一化层增加基于真实录制 DeepSeek payload 的 contract/unit test，作为 CI 最早期检查：构造 HTTP 200、`content=null`、`reasoning_content` 非空的响应，断言 `propose` 返回非空 `text` 且不产生 `empty_response`。该检查应早于实验执行和端到端测试。\n\n### 红→绿验证大纲\n1. **红**：新增 fixture：DeepSeek HTTP 200，`choices[0].message.content=null`，`reasoning_content=\"...\"`；测试断言 `propose` 的 `text` 非空且不被判为 `empty_response`。当前实现应失败。\n2. **补充边界用例**：`content` 正常时优先使用 `content`；旧字段 `reasoning` 仍兼容；两者皆空时才返回空响应。\n3. **绿**：在适配层按 provider 契约归一化字段，回退顺序明确为 `content` → `reasoning_content` → `reasoning`（或等价 provider 映射），避免下游直接依赖原始字段名。\n4. **回归**：运行 unit/contract 测试及带 stub HTTP 200 的集成测试，确认实验单元不再误判 `empty_response`，并保留新增 fixture 防回归。",
+   "coverage": 0.8333
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 21.081,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15154,
+    "completion_tokens": 1950,
+    "total_tokens": 17104
+   },
+   "text_source": "content",
+   "prompt_sha256": "5bb68e22d6e684f1a5f4dc4155be7a9a125630bdd0235f18683d8ef4c3ee6a1f",
+   "prompt_chars": 40414,
+   "response_sha256": "ab071149df7a69835c6ff8d7084004087ef158ee5e71bf5af5920f6bff50e340",
+   "response_chars": 1291,
+   "text": "### 根因假设（归因到 Harness/Adapter）\n- 缺陷不在 DeepSeek 模型本身，而在 Harness 的 vendor adapter：回退链只读取 `reasoning` 字段，未覆盖 DeepSeek 实际字段 `reasoning_content`。\n- 当 HTTP 200 且 `message.content=None` 时，提取结果 `text=None`；实验单元又把“未提取到 text”直接归类为 `empty_response`，混淆了“字段映射缺失/仅 reasoning 返回”和“模型空响应”。\n- 归因组件：**Harness**（vendor 字段映射 + empty_response 分类逻辑），不是 Prompt/Memory/Skill。\n\n### 最早可拦截检查（shift-left）\n- 在 **adapter 契约测试层**提前拦截：使用从真实 DeepSeek HTTP 200 响应录制并 hash 冻结的夹具，独立于生成过程；断言 `reasoning_content` 被读取、实验单元分类不为 `empty_response`。\n- 更早到接口设计/schema：建立多厂商字段映射表，未知/缺失字段显式报 `parse_error/unsupported`，禁止静默变 `None`。\n- 红队输入至少含：`content=null + reasoning_content非空`、`reasoning空但reasoning_content非空`、字段缺失、空串、未知字段、HTTP 200 非 JSON。\n- 测试自审：断言分类枚举与结构化 payload，不用单一字符串包含判定。\n\n### Red→Green 验证大纲\n1. **Red**：新增冻结夹具契约测试：输入 DeepSeek 200 payload `content=null`、`reasoning_content=\"...\"`，期望 adapter 产出非空 reasoning/text，且实验单元 `classification != empty_response`。当前只读 `reasoning`，测试失败；另加缺失字段用例，期望报 `parse_error/unsupported` 而非 `empty_response`。\n2. **Green**：修 adapter 映射，按供应商读取 `reasoning_content`（DeepSeek）、`reasoning`（兼容）、`content`；统一输出 `{text, reasoning, raw, field_source}`；仅当对应字段明确为空才判 `empty_response`；解析/映射失败显式报错并保留 raw payload。\n3. **回归**：重放冻结夹具 + mock HTTP 200 端到端；红队用例全过；确认夹具哈希不变、实验单元不再误判；设停止条件（预算/收敛），字段冲突时升级为显式 `unsupported`，不猜测回退。",
+   "coverage": 0.7778
+  }
+ },
+ "delta_coverage": -0.055499999999999994,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

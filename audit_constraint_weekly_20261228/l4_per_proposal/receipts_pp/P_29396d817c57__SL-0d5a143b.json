@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:14Z",
+ "item_id": "KB-RSI01",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "8c6eec68ee11feabc77f5a6ad19fe2543c443205d3b2b1926541e48f59705ef0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.917,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 219,
+   "completion_tokens": 1784,
+   "total_tokens": 2003
+  },
+  "text_source": "content",
+  "prompt_sha256": "c67286e6157238405bf26b49d2336d8afb7d6fa38e2f70c9aef3a074a5ccfa71",
+  "prompt_chars": 665,
+  "response_sha256": "662bcab67b3a46902a58eee390fd1b0eb1279d50f55948fd6a3f4324ea8e0cf1",
+  "response_chars": 835,
+  "text": "**根因假设**\n- 账本落账路径只校验记录结构/存在性，未对 witness 的 `proven` 状态及 red→green 证据做 fail-closed 校验；CI 全量测试也未强制调用该校验，导致未 proven/非红绿记录可落账。\n- 需先排除同名判定实现分歧：盘点所有 `witness/proven/red-green` 判定入口，收敛为**唯一 canonical validator**，并用表驱动测试固定判定：仅 `proven` 且有同一测试的 red（修复前失败）→ green（修复后通过）才通过；`missing/unproven/仅green无red/red未复现` 均拒绝。CI 必须实际调用同一实现并返回非零，不能仅以“全量测试通过”作为证据。\n\n**最早 shift-left 检查**\n- 在**记录写入/提交前**执行 canonical validator：ledger writer 单元校验 + pre-commit hook。这是最早可拦截点；CI 中的 ledger validator 作为强制兜底，纳入全量测试命令而非旁路检查。\n\n**红→绿验证 outline**\n1. **红**：新增夹具：witness 状态为 `missing/unproven`、缺 red 证据、red/green 非同一测试；断言写入被拒且 CI 非零。当前实现应失败（非法记录被接受或检查未执行），证明检查确实能失败。\n2. **实现**：单一 validator 接入写入路径与 CI 全量测试；失败信息包含 defect id、缺失字段、期望状态；fail closed。\n3. **绿**：同一负例测试通过；合法 `proven + red→green` 夹具通过；向 CI 注入非法记录验证 CI 变红，修正后变绿。\n4. **回归**：确认既有合法记录不被误杀，且不存在第二套同名但语义不同的 witness 判定逻辑。",
+  "coverage": 0.5
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

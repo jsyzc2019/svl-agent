@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:32Z",
+ "item_id": "KB-AUDIT47",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "ce819c2ae67b1916283b6b0fba23b704aea0406c375c8337b18ee6fa367e8946",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 34.253,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 562,
+   "completion_tokens": 3136,
+   "total_tokens": 3698
+  },
+  "text_source": "content",
+  "prompt_sha256": "47fc254170969f6fdd20bde2fa549b3b21f734baa614dfd4ec03caf9ef679054",
+  "prompt_chars": 1238,
+  "response_sha256": "ec5a81477664c4a3856a76130f5ef9bd160d76567927fcaf0a061c1162136fc3",
+  "response_chars": 1139,
+  "text": "### 根因假设\n高置信根因是写路径违反“同一发布单元”不变量：`build_readme_stats --write` 只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却不在同一事务中重建 `RELEASE_MANIFEST`。整点调度与全量 pytest 并发时形成 TOCTOU/单写者破坏：pytest 读取期间上述文件已变、manifest 仍是旧快照，后续校验 manifest 的 4 个尾部用例读到不一致状态而假红。若写入非原子或无读写互斥，会进一步放大窗口，但主因是遗漏 manifest 重建。\n\n### 最早可捕获的 shift-left 检查\n最早应在**生成器单测/契约测试**层捕获，而非全量 pytest：\n- 在临时仓库执行 `build_readme_stats --write` 后，立即断言 4 个派生文档、`LIVE_STATE_SNAPSHOT` 与 `RELEASE_MANIFEST` 中条目/hash 一致。\n- 断言所有会修改 manifest 覆盖文件的写路径必须走统一发布 API（并在 API 内重建 manifest）；可用静态检查禁止旁路直接写这些文件。\n- 增加可控 barrier 的并发单测：写者在文档写完后暂停，读者校验 manifest 必须仍看到完整旧代或完整新代。该测试可在 PR CI 秒级运行，早于整点调度和全量 pytest。\n\n### Red → Green 验证提纲\n**Red：**\n1. 新增确定性契约测试：初始一致 fixture 上运行 `--write`，断言 manifest 与变更文件一致；当前实现应失败。\n2. 新增并发测试：用 barrier/monkeypatch 在“写完派生文档、尚未重建 manifest”处暂停，同时让读者校验 manifest；当前实现应观察到失配。\n\n**Green：**\n1. 将生成与发布改为事务化：先 staging 生成 4 文档、快照，再基于最终字节重建 `RELEASE_MANIFEST`，最后通过原子目录/指针切换或同一写锁整体发布；失败时保留旧代。\n2. 若 manifest 本不应覆盖调度产物，则反向修复：将这些文件移出 manifest 契约，并让测试不再校验它们；必须明确唯一规则，不能保留半覆盖状态。\n3. 重跑上述测试；再做强并发/故障注入（manifest 重建前崩溃）压力验证，确认读者永不看到中间态；最后在强制调度重叠条件下运行全量 pytest，确认尾部 4 用例不再假红且 manifest 全程一致。\n\n临时止血可让整点任务与全量测试互斥或测试改用快照，但不能替代上述一致性修复。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:14Z",
+ "item_id": "KB-AUDIT26",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "1b045a53f0de87957d45fac0869d81c7b4f612b200565e21489c6a38e3588c56",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 12.917,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 426,
+   "completion_tokens": 1241,
+   "total_tokens": 1667
+  },
+  "text_source": "content",
+  "prompt_sha256": "febd915e7a5e4fb6c4c77fcaf002f893cf187c8e1d24069a847341ecd88c9995",
+  "prompt_chars": 1281,
+  "response_sha256": "ed41998a3b91a20a87c8064e7660741ea426f34658bb5a54e6378e8fd5b53478",
+  "response_chars": 920,
+  "text": "**根因假设（需受控验证，不能仅凭全量 pytest 尾部失败归因）**\n整点任务执行 `build_readme_stats --write` 时，只重写 4 个派生文档与 `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`，导致运行中的全量 pytest 在某一时点读到“文档已变、manifest 未变”的中间不一致状态；后续 4 个用例的失败更可能是上游产物不一致引发的级联假红，而非这些用例自身缺陷。需用受控干预区分“上游竞态级联”与“用例内在缺陷”。\n\n**最早可左移的检查**\n在 `build_readme_stats --write` 的写入契约处增加快速不变量检查：若写入了派生文档/快照，则必须在同一事务/锁内重建并校验 `RELEASE_MANIFEST`；写入后校验 manifest 与全部派生产物的哈希/版本一致。该检查放入 writer 单元测试或 CI 快速契约测试，早于全量 pytest，而不是等全量测试尾部失败才发现。写入应采用临时文件+原子替换或单写者锁，避免读者观察到半更新状态。\n\n**红→绿验证提纲**\n1. **受控红**：在已知 manifest 正确的基线状态下，运行 `build_readme_stats --write` 并与 pytest 并发；用屏障/延迟稳定复现“运行中文档变、manifest 未变”，记录失败签名。  \n2. **因果拆分干预**：  \n   - 人为将 manifest 置为已知错误状态，确认可复现同类尾部失败（证明该签名可由上游不一致级联产生）；  \n   - 恢复已知正确 manifest 后单独重跑这 4 个用例，应通过，避免把级联假红误判为用例内在缺陷。  \n3. **修复**：writer 在同一锁/事务内重建 `RELEASE_MANIFEST`，全部产物原子发布；增加写入后一致性校验和失败快速退出。  \n4. **绿**：同一并发复现测试通过；负向测试（故意制造 manifest 不一致）在 writer/契约检查处快速失败；全量 pytest 通过，且该 4 用例不再出现中间态失配。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

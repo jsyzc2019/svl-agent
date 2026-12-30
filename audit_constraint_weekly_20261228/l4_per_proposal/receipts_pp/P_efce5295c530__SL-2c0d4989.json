@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:23Z",
+ "item_id": "KB-AUDIT173",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "71ec0a10e2b7d5b738a9550126bb78dbb4747a58ed975020dbaf153467081afe",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.979,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 660,
+   "completion_tokens": 2108,
+   "total_tokens": 2768
+  },
+  "text_source": "content",
+  "prompt_sha256": "083c3e3fb92c739c76dc775f1e1eb53003c0c4c9f2d5d0415f4eb17e989c1a5d",
+  "prompt_chars": 2236,
+  "response_sha256": "c2e498f6209161076e4782d9ead3003a49454bf80bddfdd63cafff04dd6b459c",
+  "response_chars": 988,
+  "text": "## 根因假设\n`build_readme_stats --write` 把“4 个派生文档 + `LIVE_STATE_SNAPSHOT`”与 `RELEASE_MANIFEST` 当成两次独立写入，缺少同一事务/同一快照边界；整点调度与全量 pytest 共享工作树，pytest 在 `--write` 中途读取 manifest 与产物，命中“文件已部分更新、manifest 仍为旧版/未重建”的窗口，导致尾部 4 用例假红。核心不是 pytest 用例本身，而是**写路径非原子 + 测试未隔离 + 调度与测试无互斥**。\n\n## 最早左移检查\n在 `build_readme_stats` 的单测/契约测试中增加秒级检查，早于全量 pytest：\n1. 在临时工作树执行 `--write`，断言 `RELEASE_MANIFEST` 列出的每个文件哈希/版本与磁盘一致；若该命令设计上不改 manifest，则断言其输出不得改变 manifest 依赖集合。\n2. 并发读写契约测试：一个线程循环 `--write`，另一个线程连续校验“manifest + 4 派生 + LIVE_STATE”一致性，N 轮内不得出现中途失配。\n3. 在 CI/pre-commit 增加约束：修改工作树的生成命令必须声明输出清单，且输出清单与 manifest 同步，或测试必须使用隔离副本。\n\n## 红→绿验证大纲\n- **红**：在临时仓库启动 `--write` 循环，同时运行一致性断言/目标 4 用例，稳定复现 manifest 中途失配；记录失败窗口。\n- **修复方向**：`--write` 获取单写者锁，在临时目录生成全部产物并校验，再原子替换；或让 `RELEASE_MANIFEST` 与派生文档同一事务重建。测试改为隔离工作树/冻结快照，禁止与整点调度共享可写目录。\n- **绿**：同一并发测试连续 N 轮零失配；跑全量 pytest；模拟“整点调度 + pytest”并发；验证异常中断可回滚且不会留下半更新状态。\n- **验收边界**：预先定义最小关注失配率为 0，不能以单次“跑绿”宣称等效；记录 N 轮零事件的置信上界。该验证只覆盖本机文件系统与受控并发窗口，若未覆盖 NFS/Windows 重命名语义/异常杀进程，须如实列为剩余风险。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

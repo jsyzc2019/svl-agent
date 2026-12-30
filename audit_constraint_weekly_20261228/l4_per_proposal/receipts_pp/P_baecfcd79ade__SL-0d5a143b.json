@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:27Z",
+ "item_id": "KB-AUDIT95",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "8e2e8a5f7c2efe2a4718c827a496cebaa6a871d7881080d1f44fa72404278f5c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.073,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 435,
+   "completion_tokens": 1326,
+   "total_tokens": 1761
+  },
+  "text_source": "content",
+  "prompt_sha256": "f43cc9a07466f669522b5d0cf857cb61c543eca7ff241425599bf830b4942b24",
+  "prompt_chars": 1061,
+  "response_sha256": "c74f99ce7316820e8b6f8ed2dcfc1990726adefe6c86498f7202a2acf095e1de",
+  "response_chars": 947,
+  "text": "### 根因假设\n1. **只落账、不设门禁**：shift-left 路径把 witness 当作附加元数据写入 ledger，缺少写入/合入前的硬校验，因此 `未 proven`、非红绿、甚至仅含关键词/canary 的 witness 也能落账。\n2. **CI 全量测试与 ledger 合规脱钩**：CI 只跑测试，不校验“缺陷修复条目必须关联 proven witness 且具备红→绿证据”，导致 §8 的“失败检查才是约束”落空。\n3. **捷径学习风险**：如果校验只查 witness 字段/文本标签，判据会靠“记录存在”“proven 字样”“样本特有线索”作答，而非真实失败→修复复现，属于 Clever Hans。\n\n### 最早可捕获的检查（shift-left）\n在 **ledger 写入/PR 合入前** 增加硬门禁，而不是等 CI 全量后：\n- schema/写入器强制：每条缺陷修复记录必须关联 `witness_id`，状态必须为 `proven`，且包含可执行的 **red→green 证据**（修复前失败命令/结果、修复后通过结果）。\n- 校验器实际检查/执行 witness，而不是只匹配关键词或字段存在。\n- 校验失败则拒绝落账/拒绝 PR；CI 早阶段同步跑同一校验，全量测试 gate 也要求 ledger 合规。\n\n### 红→绿验证提纲\n1. **红**：构造当前可落账的非法 witness（未 proven / 非红绿 / 仅含 canary 关键词但无真实复现），验证现有系统会放行。\n2. **绿（门禁）**：加入写入前 + CI 早阶段校验后，同一非法 witness 必须被拒绝；补齐合法 `proven` 红→绿 witness 后必须通过。\n3. **反捷径对照**：加入 canary/contrast pair/partial-input baseline，验证“只靠标签或样本特有线索”的伪 witness 会被拒绝，只有真实 red→green 证据能过。\n4. **CI 全量 gate**：验证缺少 proven witness 的修复 PR 在全量测试阶段仍失败，补齐后转绿；确认记录一旦落账不可绕过门禁。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:35Z",
+ "item_id": "KB-AUDIT169",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "a7f2e56f3b06762b5f709cccdf91bae281da364a0b55ca47ab5380c5dc4a9f5d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.594,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 578,
+   "completion_tokens": 1828,
+   "total_tokens": 2406
+  },
+  "text_source": "content",
+  "prompt_sha256": "205d1abb81645b5ef8b83f9ef652be25ab462a914aacce1844b38016e851654b",
+  "prompt_chars": 1903,
+  "response_sha256": "391e9df60a3121a91af275469e3c532e83388a43bb55feceac8b6ba738c65365",
+  "response_chars": 1211,
+  "text": "## 根因假设\n`vendor_proposer.propose` 的 provider 响应归一化/回退逻辑读取的是 `reasoning`（或旧只读回退字段），而 DeepSeek 实际返回 `reasoning_content`。当前流程只校验 HTTP 200，未校验响应 payload 是否包含可用文本/推理字段；当 `content=None` 且 `reasoning` 缺失时，静默产出 `text=None`，下游实验单元于是误判为 `empty_response`。本质是 provider schema 适配缺失 + 回退静默失败。\n\n## 最早可拦截点（shift-left）\n在 **vendor adapter 边界** 做契约校验和录制 fixture 单测，早于实验单元执行：\n- 用真实 DeepSeek 响应 fixture 覆盖 `content=null, reasoning_content=...`。\n- HTTP 200 后立即做 payload schema/可用字段断言：`content`、`reasoning_content`、`reasoning` 至少一个可用；否则 fail-fast 抛结构化 `ResponseSchemaError`，不要返回 `None` 让下游误判。\n- 将 provider 字段映射集中在适配器，不让 `propose` 或实验单元猜测字段名。\n\n## 红→绿验证\n1. **红**：新增 DeepSeek fixture：`choices[0].message.content = null`、`reasoning_content = \"...\"`、`reasoning` 缺失。调用 `vendor_proposer.propose`，断言能读取 `reasoning_content` 且不产生 `empty_response`；现状得到 `text=None`/误判，测试失败。\n2. **绿**：在 adapter 中增加 DeepSeek 映射，将 `reasoning_content` 归一化为只读 reasoning 字段，并保留旧 `reasoning` 兼容；若只有 reasoning 可用，填充回退字段并标记来源，不判空。\n3. **回归**：覆盖 `content` 有值、`reasoning` 旧字段、`reasoning_content` 新字段、两者同时存在、两者都缺失、HTTP 200 但 malformed payload、未知 provider。缺失全部可用字段时必须抛明确 schema/empty 错误，而非静默 `text=None`。\n4. **验收**：上述单测与录制 fixture 全绿；同一响应经 `propose` 后实验单元不再走 `empty_response`。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

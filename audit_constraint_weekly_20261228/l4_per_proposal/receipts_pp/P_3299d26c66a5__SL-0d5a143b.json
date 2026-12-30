@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:39Z",
+ "item_id": "KB-AUDIT21",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "7afc45230d4ddef19371706019932905a474bbc2cc49ecceb974ee2f680d8918",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.207,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 566,
+   "completion_tokens": 1659,
+   "total_tokens": 2225
+  },
+  "text_source": "content",
+  "prompt_sha256": "534f2ee414c95a7137f5ae8455b0c5037eba69cbaa2ead06208b970422a19c3c",
+  "prompt_chars": 1435,
+  "response_sha256": "507b387ac9adb4ea6676277fd8f30fc1a556131adff5ada67e25587b51deca8d",
+  "response_chars": 869,
+  "text": "**适用性说明**：该缺陷不是“选择性监督诚实性”问题，四维门禁不直接适用；核心是缺陷台账的 witness 被当作描述字段而非合并不变量，缺少 fail-closed 门禁。\n\n**根因假设**\n- `shift-left` 记录 schema/写入路径未强制 `witness.status == proven`，也未强制存在 red→green 证据字段；未 proven/非红绿记录可正常落账。\n- CI 全量测试只跑测试，不校验“缺陷修复提交必须关联 proven witness”，记录与门禁解耦。\n- 缺少反向用例证明门禁会失败，导致 §8“失败的检查才是约束”落空。\n\n**最早可拦截检查（shift-left）**\n- 在记录创建/编辑的 pre-commit 或 ledger schema 校验阶段即 fail-closed：`witness.status` 必须为 `proven`，且必须含 `red`（失败用例/日志/提交引用）与 `green`（通过证据）字段。\n- 在 PR 阶段增加轻量 gate：凡修复类提交/缺陷状态变更，必须引用同一缺陷 ID 的 proven witness；不依赖全量 CI 才检查。\n\n**红→绿验证大纲**\n1. **红**：提交 `witness.status=unproven` 或缺 red/green 证据的记录，运行最早校验，必须非零退出并指明缺失字段。\n2. **红**：提交缺陷修复但未关联 proven witness，PR gate 必须失败。\n3. **红**：删除已有见证但保留记录，CI 全量检查也必须失败，证明不是只记录/告警。\n4. **绿**：同一记录补齐 `status: proven`、red 失败证据、green 通过证据、缺陷 ID 与修复提交引用；同一检查通过。\n5. **绿回归**：再把状态改回 `unproven`，门禁必须重新失败（fail-closed）；存量未 proven 记录需显式基线/负责人/期限，新记录不豁免。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

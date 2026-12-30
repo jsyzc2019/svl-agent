@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:19Z",
+ "item_id": "KB-R-SSQ01",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "163659b19c8df7e0d2a9ddeba0f77d301923c9f377b59e317142504af16975cb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.868,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 374,
+   "completion_tokens": 1578,
+   "total_tokens": 1952
+  },
+  "text_source": "content",
+  "prompt_sha256": "9f366f612c5e4a5b3277ec7a9bf983518c1f200560ce8fec2c233d31b3c32d71",
+  "prompt_chars": 951,
+  "response_sha256": "072db8c2059e8c11e7a0444d2acf839f0b4c91bc407a105d4d82592433af31a7",
+  "response_chars": 1219,
+  "text": "### 根因假设\n直接原因分别对应实现/流程缺口，系统根因是 `mechanism_selfcheck` 的约束未左移且未原子化：\n1. `boundary_attestation` 扫描器逐行先做 `re.split` 与全量 `fullmatch`，缺少字面前缀等必要条件前置，导致大仓路径放大为 31s TIMEOUT。\n2. `live_regression` 与主/二级契约登记分离，新增或变更时缺少强制校验，形成 `NO_CONTRACT` 盲区。\n3. 跨模块地基互钉的再基线未按全仓图一次性扫钉，局部更新造成级联陈旧。\n4. `proof_claim_comparator` 以快照式硬编码期望替代结构/语义比较，仓库合法增长即腐坏。\n\n### 最早可发现点（shift-left）\n- **代码评审/提交前**：扫描器单测与微基准要求“昂贵 `fullmatch` 仅在前置条件命中后执行”；用大仓夹具校验调用次数与耗时预算。\n- **PR CI 静态校验**：任何新增/修改 `live_regression` 必须同时具备 `all_passed` 及主/二级契约登记，否则立即失败。\n- **PR CI 全仓一致性检查**：跨模块互钉变更触发全仓扫钉一致性校验，禁止局部再基线。\n- **单测/属性测试阶段**：`proof_claim_comparator` 用合法增长夹具验证结构期望可扩展；真实语义变更才应失败，避免快照硬编码。\n\n### 红→绿验证\n**红（先复现）**\n1. 大仓夹具下扫描器超时/接近 31s，并记录 `re.split`、`fullmatch` 调用次数。\n2. 注入一个未登记二级契约的 `live_regression`，稳定报 `NO_CONTRACT`。\n3. 构造一处跨模块互钉陈旧，验证局部修复仍触发级联失败。\n4. 用合法仓库增长夹具验证 comparator 因硬编码快照误报。\n\n**绿（修复后）**\n1. 字面前缀等必要条件前置后再 `re.split/fullmatch`；验证昂贵调用次数大幅下降且绝对耗时低于预算。**不以统计显著代替实际显著**：大样本下即使 p 值/分位“显著”，也必须同时报告并验收效应量与绝对预算（如调用次数降幅、耗时、`NO_CONTRACT` 数、陈旧钉数）。\n2. 契约登记改为 CI 强制校验，并补齐 6 例 `live_regression` 的主/二级契约。\n3. 一次性全仓扫钉再基线本轮 49 处，并加入全仓一致性门禁，验证 0 陈旧钉。\n4. comparator 改为结构/语义期望或可生成清单，验证“合法增长通过、真实断言语义变化失败”。\n\n最终以 `mechanism_selfcheck` 全绿、无 `NO_CONTRACT`、无陈旧互钉、合法增长 comparator 通过且性能在绝对预算内作为关闭标准。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

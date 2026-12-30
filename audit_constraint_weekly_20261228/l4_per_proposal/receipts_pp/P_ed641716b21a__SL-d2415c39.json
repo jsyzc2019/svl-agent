@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:02Z",
+ "item_id": "KB-R-AIDET02",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "e466dfe46c10f643e46cef4a824b77c727948cb45983297f94e21dfa12df3d7e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.726,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 276,
+   "completion_tokens": 2202,
+   "total_tokens": 2478
+  },
+  "text_source": "content",
+  "prompt_sha256": "9b327085d052ebd7caae224e9381a6c96d893f7ac17998b644d52c99ce68318d",
+  "prompt_chars": 747,
+  "response_sha256": "aebacf6210a28da678d966391e473c069fb3a769ec49309a1d9d91731adcd578",
+  "response_chars": 1024,
+  "text": "**根因假设**\n- **单真相源缺失**：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，但未声明哪处是 canonical，也无生成/校验关系；SHA 钉手工散落在 ~95 个文件，缺少中央 manifest。\n- **变更非原子**：靠人工散点替换和 6 轮同步，无 preflight 一致性检查与 diff 范围保护，导致部分同步、4 类假红、1 次历史行误改。\n- **复发原因**：上次只修了 `shift_left fingerprint 2ddc342e` 的单点，未把“唯一真相源 + 全仓钉一致性 + 历史行保护”固化为门禁。\n- **验收角色冲突**：若生成与判定共用同一脚本或同一作者预期，只能证明替换脚本自洽，不能证明双处一致；校验器应独立读取 canonical 源计算期望。\n\n**最早 shift-left 检查**\n- 在 **pre-commit / PR 首次流水线（KB 写回前）** 加 fail-fast 检查：\n  1. 从唯一 canonical 源校验 `baselines.json` 顶层镜像与 `seven_piece` 等价，或强制由同一源派生，禁止双写；\n  2. 扫描全仓 SHA 钉并与中央 manifest/生成产物比对，禁止裸手工散点替换；\n  3. 检查 diff 范围：非目标历史行零变更；更新命令需 dry-run 幂等、原子同步。\n- 校验器独立实现，不复用生成器逻辑，避免“自产自判”。\n\n**红→绿验证**\n- **红**：构造含“双处不一致 + 散落旧 SHA 钉 + 历史行被误改”的 fixture；运行新检查必须失败，并明确报出 mirror mismatch、stale pin、history-line violation；模拟手工散点替换也必须被拦截。\n- **绿**：引入 canonical source + 一条生成/同步命令；顶层镜像与 `seven_piece` 由该源派生，SHA 钉集中生成；检查通过，二次 dry-run 无 diff，~95 文件一次同步，历史行不变，假红归零。\n- **回归**：把 `2ddc342e` fingerprint 用例和本次 fixture 纳入 CI 必过门禁；用独立 fixture/独立校验实现验收，确保同类缺陷最早在 pre-commit/PR 阶段红灯。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

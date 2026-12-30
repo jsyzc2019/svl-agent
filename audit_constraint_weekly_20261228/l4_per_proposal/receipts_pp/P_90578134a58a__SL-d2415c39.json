@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:12Z",
+ "item_id": "KB-AUDIT135",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "0dbe962e37dfc145da3eae5e304d561015aab646aa39bf18192a10223345aa71",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.344,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 589,
+   "completion_tokens": 2336,
+   "total_tokens": 2925
+  },
+  "text_source": "content",
+  "prompt_sha256": "c636c3303dc5715f651c3fae47d7e293e2a625819507318cb025d4773b989b40",
+  "prompt_chars": 1879,
+  "response_sha256": "8f13a4e36cf7c041e05391d75515ca9c6150fec1e347538292ba7b7f5116e4fa",
+  "response_chars": 1338,
+  "text": "**根因假设**\n1. **真源缺失/双写**：`baselines.json` 顶层镜像与 `seven_piece` 均可写、均可读，缺少“唯一 canonical source + 派生关系”契约；同一 baseline key 可两处并存且无优先级/一致性校验。\n2. **SHA 钉无生成链路**：~95 文件中的 SHA 靠手工散点替换，缺少 provenance/manifest 约束；替换作用域无边界的 search-replace 会误改历史行，且无法区分“应更新/应保留”。\n3. **写回非事务、非幂等**：KB 写回需 6 轮同步，说明同步是部分写、重试驱动；镜像与散点值不一致会制造 4 类假红，需人工反复消解。\n4. **复发机制**：与 `shift_left fingerprint 2ddc342e` 同类，说明历史修复停留在单点补丁，没有把“单源、生成化、幂等、保护历史行”固化为不变量和回归测试。\n\n**最早 shift-left 检查**\n在**任何 SHA 替换或 KB 写回 diff 产生之前**执行：\n- **Schema/契约检查**：`baselines.json` 顶层镜像与 `seven_piece` 对同一 key 只能有一个可写真源；镜像若非生成即失败；重复/冲突直接阻断。\n- **SHA 来源检查**：可变文件中的 SHA 必须来自生成 manifest/allowlist；裸手工 SHA、无来源 SHA、跨文件不一致直接失败。\n- **受保护历史行检查**：历史/changelog/归档行进入替换 diff 即失败。\n- **写回 dry-run**：先计算目标文件集与最终字节；要求一次生成、幂等、可回滚，禁止“多轮同步后才收敛”的写回路径。\n- 将 `2ddc342e` 复现 fixture 纳入门禁，防止同类复发。\n\n**红→绿验证**\n- **红**：\n  1. 双源冲突 fixture：顶层镜像与 `seven_piece` 同 key 并存 → 契约检查失败并阻断写回。\n  2. 散点 SHA fixture：可变文件出现未生成 SHA、或历史行被替换 → lint 失败。\n  3. 事务/幂等 fixture：写回两次字节不一致、部分失败留下混合状态、需多轮同步 → 失败。\n  4. `2ddc342e` 复发 fixture → 失败。\n- **绿**：\n  1. 选定唯一 canonical source；另一处改为生成镜像或删除，重复 key 被拒绝。\n  2. SHA 钉由 manifest 生成，禁止手工散点替换；历史行有保护边界。\n  3. 写回原子化、幂等，一次 dry-run 可预测最终 diff；失败可回滚。\n  4. CI 固化上述契约、来源、保护行、幂等和复发回归测试；原 40 分钟/~95 文件/6 轮/4 类假红/1 次误改作为观测症状记录，不作为机制性结论。\n- **测量边界**：人工观察/复核非中性，不能把“被检查后变好”的幅度当作机制或普适量化；只以可重复自动门禁和结构不变量作为绿判据。外部研究方法学仅作概念镜像，不外推本仓具体机制。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

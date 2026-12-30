@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:52Z",
+ "item_id": "KB-STRUCT02",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "92c96c42376b9e6fe9f75988038740d970e224c7735a0b3a6cfa749997525a83",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.35,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 429,
+   "completion_tokens": 1685,
+   "total_tokens": 2114
+  },
+  "text_source": "content",
+  "prompt_sha256": "d6fc9a6fc19a8c3942630e5dafb98f08b7cf0f389b6986128d2299c543caa7e9",
+  "prompt_chars": 1118,
+  "response_sha256": "217d794c6bd0eaeea299642d57e7ed8109f5e37a208c98488c4db6963b8ac57c",
+  "response_chars": 969,
+  "text": "## 根因假设\n`setUpClass` 加载的 `cls.prereg` 是类级共享可变 dict；`test_01_prereg_pre_lock` 通过 `frozen[_k]=…` 原地覆盖，未恢复。`test_02_prereg_digest_intact_after_backfill` 再从同一 `cls.prereg` 重算 digest，因此与锁定值对拍时受执行顺序污染，产生假红（9bd919d2 ≠ 6158d095）。根因是共享 fixture 被原地改写，不是 digest 算法或锁定值本身错误。\n\n## 最早可拦截检查（shift-left）\n1. **fixture 不可变化**：`setUpClass` 后将共享结构设为只读（如 `MappingProxyType`）或每测试提供 `deepcopy`；`test_01` 一写即失败。\n2. **测试隔离守卫**：function-scoped autouse guard 在每测试前快照 `cls.prereg` / digest，teardown 断言未变；会在 `test_01` 结束即报错，早于 `test_02`。\n3. **CI 顺序扰动**：增加 reverse/random order 运行，提前暴露顺序耦合。\n\n## red→green 验证\n- **Red**：固定 `test_01 → test_02` 或指定随机种子复现；确认 `test_02` 出现 9bd919d2 与 6158d095 不一致。\n- **Fix**：`test_01` 改为 `frozen = copy.deepcopy(cls.prereg)`（至少 `dict(cls.prereg)`）后写局部副本，禁止改 `cls.prereg`；`test_02` 从只读 fixture 或重新加载 JSON 重算。\n- **Guard**：保留快照不可变断言与顺序扰动 CI。\n- **Green**：原顺序、反向顺序、多随机种子均通过；`test_02` digest 与锁定值一致；`test_01` 后共享 fixture 快照不变。\n\n注：proposal guidance 中关于同源/fork 谱系的判断不适用于此测试共享态污染缺陷。",
+  "coverage": 0.549
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

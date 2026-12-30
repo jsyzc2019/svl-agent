@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:36Z",
+ "item_id": "KB-AUDIT84",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "3b3eba68ab3a43ffd7bb5c09b591aa1dde76c9c2869921a9949927b6922fb92d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.334,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 326,
+   "completion_tokens": 2426,
+   "total_tokens": 2752
+  },
+  "text_source": "content",
+  "prompt_sha256": "817473afd655a3b1e07bb7c0ea30058c1a78fefcad9f69c42c01082a361b0c7e",
+  "prompt_chars": 875,
+  "response_sha256": "c912a8554a67ddf48cf229956462a0fe42c1b67f7175a7579a10b1dfa8214c27",
+  "response_chars": 840,
+  "text": "**根因假设**  \n落账路径与 CI 只校验/展示 witness 记录，未把 `witness.proven == true` 及可复现的红绿证据作为执行层硬条件；`verify_fix_effect` 未在落账/CI 分支真实调用，`verified=False` 仅被标注而不阻断，导致“有记录无门禁”，§8「失败的检查才是约束」落空。\n\n**最早可拦截检查（shift-left）**  \n把门禁前移到 **ledger append / PR pre-commit**：使用与 CI 同源的共享校验器，缺 `proven`、缺 red→green 证据或证据不可复现时直接拒绝落账/拒绝提交。CI 最先跑 `ledger-gate` required check，fail-fast 后再跑全量测试。对 self_modify 场景，`execute_agenda DIGEST` 分支应真调 `verify_fix_effect` 做三层验证（候选种子进 `explore_pool`、`heldout_net>0` 去表型退化、`target>=0.5` 且 `transfer>=2`）；但落账门禁仍以 `proven` 为硬条件，早期 bounce 不算修好。若需守 C7，可只阻断“记录落账/合并”，不改任务紧迫度。\n\n**红→绿验证提纲**  \n1. **红**：构造未 `proven`、只有记录无红绿、伪造/不可复现 witness 的 fixture；确认当前能落账且 CI 放行，固化缺陷测试。  \n2. **绿**：加入 fail-closed 门禁后，上述 fixture 在落账/PR/CI 均被拒绝并给出可定位错误；合规 `proven + red失败日志 + green通过日志` 记录可通过。  \n3. **回归**：校验器本地与 CI 同源且 CI 为 required；已有合规记录不误伤；验证“门禁失败会阻塞”而非仅新增报告字段。",
+  "coverage": 0.6538
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

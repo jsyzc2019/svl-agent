@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:27Z",
+ "item_id": "KB-AUDIT02",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "a3cb57b275067ae5c4ef428b629c2da6ef9bfbddfbf53b590ad68d0cfb19ebc5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.172,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 257,
+   "completion_tokens": 2277,
+   "total_tokens": 2534
+  },
+  "text_source": "content",
+  "prompt_sha256": "b367c8b52c8b96d38b4dd06efd5460abf99231eeafd4f336a56013d989184716",
+  "prompt_chars": 748,
+  "response_sha256": "8a04ada6eaa5d63f4404c1e64f04a693c73c4fbd1fb687174878ca4a6c2d6b56",
+  "response_chars": 932,
+  "text": "**根因假设**\n- 当前 shift-left ledger 只有“记录”没有“约束”：witness 的 `proven/红绿` 状态缺少机器可校验的 schema/状态机，缺失或非法状态仍可落账；CI 全量测试也没有针对 ledger 的 meta-check，因此 §8 所说的“失败的检查”实际不存在，属于 fail-open。\n- 判定 witness/声称是否一致时不能只看单一 view 层；真实定义源可能在 action registry 或运行时。例如 view 层 switch 只有 4 个 case，但 action registry 有 9 个 action、运行时实测也是 9，若据此直接判“声称不一致”会误判。门禁应基于 canonical registry/运行时枚举，而不是单点代码片段。\n\n**最早可拦截的 shift-left 检查**\n- 第一道放在 pre-commit/PR 阶段：对 ledger 增量运行 validator，强制检查必填字段、`red→green→proven` 状态机、red/green 证据可解析（测试 id、失败与通过记录、关联 commit），不合规即非零退出并阻断合并。\n- CI 全量测试复用同一 validator 扫描全量 ledger 作为兜底；PR 阶段即左移，不能只靠全量测试事后发现。\n\n**红→绿验证 outline**\n1. **红**：注入一条 witness 缺失、未 `proven` 或非红绿记录，运行 validator/CI，必须失败并明确指出缺口；同时加入“仅 view 层推断”的负样本，确认不会误报，必须以 action registry/运行时实测结果为准。\n2. **绿**：补齐合法 red/green 证据并置为 `proven` 后，同一 validator 通过。\n3. **CI 门禁**：在全量测试中加入 ledger 全量校验用例；上述红样本使流水线红，修复样本后绿，且非法记录无法合并。\n4. **回归**：保留正反 fixture（缺证据失败、完整证据通过、真实定义源 9 action/运行时枚举通过），防止门禁退化或误杀。",
+  "coverage": 0.6538
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

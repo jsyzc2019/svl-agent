@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:54Z",
+ "item_id": "KB-AUDIT150",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "18cffc2fa7392c1dceb3472d515b53f0a35b629297f45776987a5fd0571b981b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.623,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 614,
+   "completion_tokens": 1479,
+   "total_tokens": 2093
+  },
+  "text_source": "content",
+  "prompt_sha256": "bde847a0ba71dcd4550b1f539fa14a02238632abac7544415579d46a933fff76",
+  "prompt_chars": 1800,
+  "response_sha256": "1e05edcd7506698dd6525bb93728b650aaca6526c67ed4813192ab3f2bc403f2",
+  "response_chars": 967,
+  "text": "**修复计划（中文）**\n\n**根因假设**  \n`test_11_push_due_live_arrears_and_pushed_closure` 把 B62 推送前的现场快照写死为“23 批欠账、`last_section_pushed=826`”。B62 推送后现场已是 `pending_batch_count=0`，但测试仍按历史快照断言，且未隔离/重建前置状态，导致全量 pytest 顺序或上批推送残留后假红。与 PCC 快照式期望同族：把某次瞬时现场当不变量，测试依赖共享可变现场而非显式夹具。\n\n**最早可捕获的检查（shift-left）**  \n1. 测试评审/静态检查：禁止在用例中硬编码历史批次欠账和 `last_section_pushed` 快照；要求测试声明并构造前置现场。  \n2. 夹具 `setup` 最早运行时检查：读取现场并断言前置条件（如 `pending_batch_count==23`、`last_section_pushed==826`）；不满足则显式失败或 `skip/xfail` 并说明“现场已推进”，不得继续产生误导性断言。  \n3. CI 增加乱序/全量后单测复跑，捕获跨测试现场泄漏。  \n4. 对小样本/单次通过结论默认降权：不以一次绿代替可重复验证；无法复现时记为“未证实”，不宣称已修复。\n\n**红→绿验证大纲**  \n1. **红**：在 B62 推送后现场运行该测试，确认 `pending_batch_count=0` 与硬编码期望冲突，记录失败现场。  \n2. **改测试**：用夹具显式构造 B62 前状态，或改为从当前现场计算期望并移除 23/826 硬编码；若测试语义是“推送后闭环”，则断言 `pending_batch_count=0` 与推送结果，而非历史快照。  \n3. **加保护**：前置条件不满足时明确失败/跳过，区分“现场已推进”与“功能缺陷”；对被证伪的旧快照结论执行撤回/降权。  \n4. **绿**：单测单独通过、全量 pytest 通过、乱序/重复运行通过。  \n5. **反证**：故意清空 pending 或改动 `last_section_pushed`，应触发明确前置失败而非假红；扫描同类硬编码快照并纳入回归检查。",
+  "coverage": 0.7667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:06Z",
+ "item_id": "KB-META198",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "68ccd35da3bc565bd509f33b24ea952a1eb84d68caedd88f5ab748fcbb282f7f",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.247,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 403,
+   "completion_tokens": 1561,
+   "total_tokens": 1964
+  },
+  "text_source": "content",
+  "prompt_sha256": "bffec31b4481db8fecfa362b39047989d10d2055f328f711a951068aec6bdd63",
+  "prompt_chars": 1013,
+  "response_sha256": "798cee890be931f8f9d80547c1f78f7fde75bb3fbda85b866e75f32c136cd708",
+  "response_chars": 776,
+  "text": "**根因假设**\n- R5 写回批量替换的作用域未按账本行锚/历史段隔离，文本匹配可命中历史行；写回链路缺少“历史行不可回改”的机器不变量与事务回滚守卫。\n- “历史行零回改”此前只是纪律口号：无 pre-apply/pre-commit 校验、无回归用例，靠人工发现。与 `shift_left fingerprint 2ddc342e` 同类复发，说明修复未落到可执行检查。\n- 按功能性同一性口径，历史行属于 D3“不可否认的过去”；该约束必须是可证伪、约束写回行为的检查，而非主观宣言。\n\n**最早可拦截检查（shift-left）**\n- 在 R5 批量替换执行前、写回工具内做 **pre-apply 不变量检查**：对目标账本记录既有历史行的行 ID/§锚/内容 hash，应用替换后逐行比对；任何既有历史行被修改、删除或跨段替换，立即拒绝并原子回滚（仅允许显式追加）。\n- 更左再加 pre-commit/CI 同规则：账本历史段为 append-only，旧行 hash 必须不变；R5 批量替换不得命中历史段。该检查应可本地执行并阻断提交，不依赖事后人工发现。\n\n**红→绿验证提纲**\n- **红**：构造含历史行 `§4S855 补记十一` 与当前行的账本 fixture；执行会命中历史文本的 R5 批量替换；断言检查失败、历史行 hash 不变、账本无部分写入。当前实现会改动历史行，故测试红。\n- **红（复发锚）**：加入 `2ddc342e` 同类场景：跨历史/当前段的批量替换必须被整体拒绝。\n- **绿**：守卫生效并返回非零、指出命中的 §锚与 hash；事务回滚后历史行字节不变；仅追加/更新当前允许行成功；pre-commit/CI 运行同一回归测试通过。验收标准：R5 场景必阻断，历史行零回改由机器证明。",
+  "coverage": 0.84
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

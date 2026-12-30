@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:17Z",
+ "item_id": "KB-STRUCT04",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "7c2da725046239ee88e955f1ddada4c59334b15fca2bf512f1f96d9e420eba59",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 12.999,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 219,
+   "completion_tokens": 1395,
+   "total_tokens": 1614
+  },
+  "text_source": "content",
+  "prompt_sha256": "5d9937ce5a77a6ed3262080d78319ce562f1330be573ad8956319efccee02ea4",
+  "prompt_chars": 704,
+  "response_sha256": "a6bc7fd8df8336ad1c87ab937bcb6ddbd3aa319c2803f8f416955fe5bcc92eee",
+  "response_chars": 914,
+  "text": "**根因假设**\n`vendor_proposer.propose` 的响应提取逻辑只把 `reasoning` 作为回退字段，未覆盖 DeepSeek 返回的 `reasoning_content`。当响应为 HTTP 200 且仅有 `reasoning_content`、无 `reasoning`/最终文本字段时，提取结果为 `text=None`，上层实验单元把 `None` 误判为 `empty_response`。本质是供应商字段契约未归一化，且 `empty_response` 判定过早。\n\n**最早拦截检查（Shift-Left）**\n在响应解析边界增加供应商契约/单元测试：使用脱敏的 DeepSeek HTTP 200 响应 fixture（仅含 `reasoning_content`，不含 `reasoning`），直接断言 `vendor_proposer.propose` 返回非空文本且不触发 `empty_response`。该测试应在 CI 的 parser/provider-contract 层运行，早于实验单元集成测试。\n\n**红→绿验证**\n1. **红**：新增上述 fixture 回归测试，当前应失败，表现为 `text=None` 或 `empty_response`。同时保留“所有可识别字段均缺失才判 empty_response”的负例测试。\n2. **绿**：在提取层统一候选字段，优先最终文本字段，回退支持 `reasoning_content` 与 `reasoning`，并记录实际命中字段；仅当所有候选字段均缺失时才判定 `empty_response`。\n3. **回归**：重放 DeepSeek 响应与现有供应商 fixture，确认 `reasoning_content` 场景通过、真正空响应仍被正确标记，且实验单元不再误判。\n\n**约束**\n不要因 DeepSeek 使用 `reasoning_content` 就直接删除旧的 `reasoning` 回退；旧字段可能对应低频但关键的供应商/历史响应，应保留并补充覆盖，而不是直接 drop。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

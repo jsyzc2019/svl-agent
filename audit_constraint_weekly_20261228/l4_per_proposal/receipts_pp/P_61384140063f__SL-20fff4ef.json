@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:39Z",
+ "item_id": "KB-AUDIT148",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "10643cb2962661f96b0261aac691020633e134a08d405ddc5cfe34103a95b0fc",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.093,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 609,
+   "completion_tokens": 2007,
+   "total_tokens": 2616
+  },
+  "text_source": "content",
+  "prompt_sha256": "d7840fdde9cde530c01820a23ca53a29d24fa394e9a07eb36d7755308b9a6f0f",
+  "prompt_chars": 1802,
+  "response_sha256": "17cceca7c9dda3ba8da11e705d8d7527e60392dfb3a645b1ab494ddad7b7d239",
+  "response_chars": 821,
+  "text": "**根因假设**  \n直接原因：该测试把某一时刻的现场快照硬编码为断言（B62 前欠账 23 批、`last_section_pushed=826`），而 B62 推送后现场 `pending_batch_count=0`，快照前提已消失，导致测试假红。结构原因：`live`/集成测试缺少隔离夹具与前置状态契约，依赖生产现场演进；上批推送变更未触发该钉测试同步，和 PCC 快照式期望同族。先核对测试源码、夹具来源、上批推送提交与现场日志后再定论，避免把单一解释当结论；同时区分“测试判断改准”与“业务行为确实正确”。\n\n**最早可捕获检查（Shift-left）**  \n- 设计/评审期：禁止测试硬编码现场计数和版本号；要求 live 测试必须自建前置状态或使用相对断言，并声明清理/跳过条件。  \n- 最早自动门禁：测试启动时校验前置条件（如欠账数、`last_section_pushed`），前置不满足即给出可诊断失败/显式夹具造数；CI 增加对 `826`、`23` 等现场快照常量的静态扫描。  \n- 变更影响分析：上批推送改动后，自动运行所有引用现场快照/推送关闭路径的钉测试与同族测试。\n\n**红→绿验证大纲**  \n1. **红**：用可控夹具复现 B62 后 `pending_batch_count=0`，运行原测试，确认因硬编码 23/826 失败并记录实际现场值。  \n2. **绿**：改为隔离构造 B62 推送前状态，或动态捕获推送前状态后断言相对变化；保留业务不变量：推送前存在欠账、推送后 `pending_batch_count=0`、`last_section_pushed` 单调推进/关闭记录成立。无欠账现场不得静默通过，应造数或显式失败。  \n3. **回归与防再发**：跑该测试、同族快照式/PCC 测试及全量 `pytest`；验证测试变绿同时业务不变量成立，并落地静态检查/夹具前置校验。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

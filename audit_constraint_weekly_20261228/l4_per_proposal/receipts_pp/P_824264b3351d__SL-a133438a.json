@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:40Z",
+ "item_id": "KB-R-MKT01",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "00486b3f2fe78b7d1f72a2b054b2eb1d4d5a3c155c74763b758c80822e638d60",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.775,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 384,
+   "completion_tokens": 2657,
+   "total_tokens": 3041
+  },
+  "text_source": "content",
+  "prompt_sha256": "67c6be695f975e5f966c6192c325d99960b195acc22f120375c3fad50ded8700",
+  "prompt_chars": 962,
+  "response_sha256": "077901b62f49abc16cb24248f525b6859adc58b9c9b93d84f43491fdef2824c5",
+  "response_chars": 1521,
+  "text": "## 根因假设\n\n不是 4 个孤立用例，而是 `mechanism_selfcheck` 缺少“契约先行 + 静态门禁 + 全仓原子基线”机制：\n\n1. **① 性能**：`boundary_attestation` 把高成本 `re.split + fullmatch` 放在逐行无条件路径上，未先用字面前缀/文件级粗筛做必要条件过滤；冷扫描无性能预算门禁。\n2. **② 契约盲区**：`live_regression` 与主/二级契约登记是人工、事后关联，无强绑定；缺失只在运行期暴露为 `NO_CONTRACT`。\n3. **③ 互钉陈旧**：地基 pin 采用局部/增量再基线，没有对全仓 pin 图做一次性闭包扫描，导致陈旧与级联。\n4. **④ 期望腐坏**：`proof_claim_comparator` 用快照式硬编码期望代替稳定不变量/声明式清单，仓库合法增长即失效。\n\n系统性原则：**主/二级契约与 pin 清单必须作为唯一真源；期望值必须来自变更前已提交的契约/清单（t-1），不能用本次运行/本次仓库结果回填期望（避免“前视偏差”式自证循环）。**\n\n## 最早可拦截检查（Shift-Left）\n\n最早拦截点在 **PR/pre-commit 阶段**：\n\n- **① 扫描器静态门禁**：AST/lint 要求逐行 `re.split/fullmatch` 前必须有廉价前置条件（字面前缀、首 token、文件级 skip）；CI 增加清缓存冷扫描性能预算测试。\n- **② 契约登记元测试**：遍历全部 `live_regression`，强制要求 `all_passed` 且主/二级契约 ID 已登记；缺失立即失败，不等运行期 `NO_CONTRACT`。\n- **③ 全仓 pin 图检查**：任何 pin/模块变更触发全仓互钉闭包扫描（本轮 49 处），diff 非空即失败；再基线必须一次性原子完成。\n- **④ 比较器元检查**：禁止裸快照硬编码期望，要求从版本化 manifest/contract 或结构不变量派生；增加“仓库合法增长”fixture。\n\n## 红→绿验证大纲\n\n**红：**\n1. 增加冷扫描性能测试，复现 31s TIMEOUT，断言低于预算。\n2. 增加契约元测试，当前 6 例缺 `all_passed`/二级契约应失败。\n3. 增加全仓 pin 闭包测试，当前 3 处陈旧及级联应失败。\n4. 增加合法增长 fixture，当前硬编码快照比较器应失败。\n\n**绿：**\n1. `boundary_attestation` 先做文件级/字面前缀/首 token 粗筛，仅对候选行 `re.split+fullmatch`；保留行为等价测试，冷扫描达标且 fullmatch 次数显著下降。\n2. 为 6 例 `live_regression` 登记主/二级契约，并在 registry 元测试中强制 `all_passed`；`NO_CONTRACT` 清零。\n3. 执行一次全仓 49 处 pin 闭包再基线，原子提交；重复扫描零漂移，无级联。\n4. 将 `proof_claim_comparator` 改为版本化声明式期望/结构不变量；合法增长 fixture 通过，且期望由 base 契约生成、对当前仓库执行验证，避免前视偏差。\n\n**最终验收：**清缓存冷启动运行 `mechanism_selfcheck`，10/10 全绿；无 TIMEOUT、NO_CONTRACT、pin 漂移或快照腐坏，并在干净 checkout 与模拟合法增长下均不出现假绿。",
+  "coverage": 0.5714
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:21Z",
+ "item_id": "KB-AUDIT114",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "3932c11eff675a0b7dda9f580d17cbdc1047a56ab688b0f9f50fd36a02ff76f5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.603,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 582,
+   "completion_tokens": 2655,
+   "total_tokens": 3237
+  },
+  "text_source": "content",
+  "prompt_sha256": "875c28b47edafe8a37d0ba8dae4173cca904e4de5dbf670c745845ccbc64195f",
+  "prompt_chars": 1640,
+  "response_sha256": "d8abb78037b4954ac0680624c50e2a4fd2274d30fde899929dd368c09df1c61f",
+  "response_chars": 1370,
+  "text": "说明：以下根因是基于缺陷账本的事后归纳假设，非事前预注册结论；修复前先冻结红测与验收阈值，避免事后改口。\n\n## 根因假设\n\n1. **boundary_attestation TIMEOUT**：扫描器把昂贵操作放在必要条件之前——每行无条件 `re.split` 后再做 77M 次 `fullmatch`，未先用字面前缀等廉价条件短路；且可能缺少大仓冷扫描时间预算/canary。\n2. **6 例 live_regression → NO_CONTRACT**：新增 live_regression 的主/二级契约登记与 `all_passed` 要求未在提交/CI 层强耦合，导致遗漏可长期累积。\n3. **3 例跨模块地基互钉陈旧**：再基线只局部更新，未对全仓互钉网络做一次性闭包扫钉；一次变更可级联留下陈旧 pin。\n4. **proof_claim_comparator 腐坏**：比较器把期望写成仓库快照式硬编码，随合法增长自然失配；应改为结构/不变量/从事实源派生，或受控显式基线更新。\n\n## 最早可拦截点（shift-left）\n\n| 缺陷 | 最早检查 |\n|---|---|\n| ① 扫描器性能 | pre-commit/静态规则禁止无条件 `split+fullmatch`；PR CI 用大语料冷扫描 canary 设时间预算，并断言非匹配前缀不触发昂贵路径 |\n| ② NO_CONTRACT | 提交前 registry/schema lint：任何 live_regression 必须声明主/二级契约与 `all_passed`；PR 门禁拒绝缺失 |\n| ③ 互钉级联 | 作者本地 rebaseline 命令内置全仓闭包扫钉；PR CI 再跑互钉一致性检查 |\n| ④ 快照腐坏 | PR 单测加入“仓库合法增长”夹具，要求结构比较通过且真实漂移仍失败 |\n\n## 红→绿验证提纲\n\n**Red（先锁定失败）**\n- 加入含大量非匹配前缀行的扫描夹具，spy 断言未短路前不得调用 `split/fullmatch`，并设冷扫描超时预算；当前应 TIMEOUT/超阈值。\n- 加入缺失 `all_passed` 或二级契约的 live_regression 夹具；当前应报 NO_CONTRACT。\n- 构造一次 pin 变更后的互钉闭包夹具；当前应暴露级联陈旧。\n- 加入合法仓库增长夹具；当前硬编码快照应失败。\n\n**Green（最小修复）**\n- 先执行字面前缀必要条件并短路，仅候选行再分词/`fullmatch`；预编译正则，保留超时预算 canary。\n- 将主/二级契约与 `all_passed` 设为登记/CI 强校验；回填 6 例。\n- 一次性全仓扫钉并再基线本轮 49 处；加入闭包一致性门禁，禁止局部静默更新。\n- 将快照硬编码改为结构/不变量或事实源派生比较；合法增长走显式评审基线更新，保留 WORK_ITEMS。\n\n**收口**\n- `mechanism_selfcheck` 10 例非绿全部转绿；冷扫描在预算内；无新增 NO_CONTRACT；互钉图一致；比较器既通过合法增长又仍能抓真实声明漂移。\n- 阈值与例外处理先冻结并由用户裁定，不因常见实践自动放宽。",
+  "coverage": 0.7143
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

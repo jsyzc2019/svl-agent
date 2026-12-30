@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:06Z",
+ "item_id": "KB-AUDIT93",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "dfd4bea738a13a81feb847097ffb69845462e989384b79bb8b35e18d825d22b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 33.031,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 529,
+   "completion_tokens": 3190,
+   "total_tokens": 3719
+  },
+  "text_source": "content",
+  "prompt_sha256": "3fc85a65f8e1c66e77435edc1ecd0437d92fbc9a49e3cd05e39be9f7bfaaf4cc",
+  "prompt_chars": 1466,
+  "response_sha256": "abadec35efef18a30c0f2b9a41057a38575d616810bd34b003393b9bbf6e3deb",
+  "response_chars": 976,
+  "text": "**根因假设**\n- 批量注入使用文本/正则替换而非结构化编辑，替换边界未按 `test_03` 循环体 AST 定位，误删 6 个文件循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言碎片带入循环尾。\n- 缺少逐文件后置条件：没有校验每个目标文件 `test_03` 循环内“恰好 1 条 SHA 断言”，验证只看注入后测试是否通过，未验证断言是否仍真实执行，因而出现空转/`NameError`/假绿。\n- 这等价于仓内“文件抽屉”：只记录 pass 会高估锁测试能力；必须把“篡改 SHA 后测试仍通过”这一阴性结果如实入账。\n\n**最早可抓住的检查（shift-left）**\n- **编辑时**：逐文件用 AST/CST/精确 patch 注入，并 fail-closed 检查：`test_03` 循环体必须恰好含 1 条 `assertEqual(_sha8(rel), sha)`，循环尾不得残留 `v` 断言，覆盖块不得替换循环体；匹配数不等于 1 即中止。\n- **运行期最早守卫**：加一个 guard-liveness mutation check：临时篡改一个冻结 SHA，目标测试必须失败；恢复后必须通过。放进 pre-commit/CI，防止“断言存在但已死”或“删断言后恒过”。\n\n**红→绿验证**\n1. **红**：先加 AST 守卫测试，当前 6 个文件应失败（缺 SHA 断言）；再篡改一个 SHA，预期测试失败但实际通过/`NameError`。把这两项红态作为阴性结果记入缺陷账本/KB，不只记最终绿灯。\n2. **修复**：逐文件结构化恢复 `assertEqual(_sha8(rel), sha)` 到循环体，删除混入的 `v` 断言；覆盖块注入到循环外；禁止全局文本替换；每文件确认匹配数=1。\n3. **绿**：AST 守卫对 6 个文件全过；对每个受影响文件至少做一次 SHA tamper，必须得到真实断言失败，恢复后目标测试与相关套件全过；CI 同时跑 AST 守卫和 mutation smoke，并把“修复前 tamper 未失败 / 修复后 tamper 必失败”写入负结果记录，避免只看 verdict/pass 造成证据幻象。",
+  "coverage": 0.4928
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

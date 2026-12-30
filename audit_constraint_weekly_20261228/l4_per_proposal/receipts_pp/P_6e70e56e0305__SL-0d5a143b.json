@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:55Z",
+ "item_id": "KB-AUDIT87",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "674185b1ed09dba047cacaaaa21637cd7b607f8628e29b5930e13b4fda73f72c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.806,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 394,
+   "completion_tokens": 1686,
+   "total_tokens": 2080
+  },
+  "text_source": "content",
+  "prompt_sha256": "e050b9b58a661f257b208592e72c815fc265273ed70abb9fa7880960081de01a",
+  "prompt_chars": 988,
+  "response_sha256": "4b25df1be21df7783764883a411ae0f404a551aaf175de32f2abbaf9371ae5f7",
+  "response_chars": 860,
+  "text": "**根因假设**  \n记录写入链路缺少权威、可执行的 ledger 校验器：`witness` 未强制为 `proven`，也未强制包含红→绿证据；CI 只跑全量测试，未把 ledger 合规扫描设为 required check，因此 §8「失败的检查才是约束」没有落地。人工 review 和本地习惯均可被绕过。\n\n**最早可拦截检查（shift-left）**  \n- 在记录创建/编辑时立即运行同一套 `ledger-validator`（CLI/pre-commit/编辑器提示），不等到合并后。  \n- 校验规则硬编码：每条缺陷修复记录必须含 `witness.status=proven`，以及可核验的 `red`（修复前命令/提交/非零退出或失败日志）和 `green`（修复后命令/提交/零退出或通过日志）；缺任一项或状态为 `unproven/draft` 即非零退出。  \n- PR 阶段设置独立 `ledger-gate` job 并加入分支保护 required checks，防止跳过本地 hook；CI 同时扫描全量 ledger，发现未证明记录即失败。存量不合规记录先隔离到带过期时间的 allowlist，禁止新增。\n\n**红→绿验证提纲**  \n1. **红**：加入 fixture：`witness.status=unproven`、缺 `red`、缺 `green`、红绿命令/退出码不一致。运行 validator 应失败并定位字段；开 PR 后 `ledger-gate` 必须变红且阻断合并。  \n2. **绿**：补全 `proven` 且含红→绿证据的记录后，validator 通过，`ledger-gate` 与全量 CI 均绿。  \n3. **回归/约束验证**：故意绕过 pre-commit 直接推送，确认 CI required check 仍拦截；确认分支保护下无法合并。验收标准是“无 proven 红绿见证不得落账”由失败检查强制执行，而非文档约定。",
+  "coverage": 0.6923
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

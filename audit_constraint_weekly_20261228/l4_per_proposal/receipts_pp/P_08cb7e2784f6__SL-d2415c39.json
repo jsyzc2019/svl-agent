@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:04Z",
+ "item_id": "KB-AUDIT140",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "5cd5391c8e302b7ad6fdda574de95feef45d4ea4c24d8147949a21546d201dd2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.716,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 574,
+   "completion_tokens": 1749,
+   "total_tokens": 2323
+  },
+  "text_source": "content",
+  "prompt_sha256": "ce55791d60a9b98aae1eb620a68f82a51f5dab22bcf358791b44bf1c1649abc4",
+  "prompt_chars": 1801,
+  "response_sha256": "5050a14b8e151fc74440a8a491de6fac3541420dca7926f1e9279ea9c2089124",
+  "response_chars": 1041,
+  "text": "**根因假设（按证据排序）**  \n1. **单一事实源缺失**：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，未由生成器或一致性断言约束，导致 SHA 钉需全仓手工散点替换。  \n2. **替换作用域未结构化**：手工/脚本全局替换未限定“当前有效条目”，造成 1 次历史行误改；95 文件、6 轮同步、4 类假红是副本未收敛的典型表现。  \n3. **shift-left 门禁未落地**：与 `shift_left fingerprint 2ddc342e` 同类复发，说明既有 fingerprint 只停留在记录/告警，未转为提交前可执行检查。  \n4. **判据维度未先校准**：需先明确“一致”的比较维度——canonical 值、派生副本、SHA 引用完整性、历史行不可变——再谈失败率/耗时；否则不同口径的“假红/同步轮次”不可直接比较，也容易在裁定者最关注的判据上自欺。以可复现证据而非口头保证回应复发质疑。\n\n**最早可捕获的 shift-left 检查**  \n在 **pre-commit / 编辑后最早阶段**增加 `check_baselines_consistency`：  \n- 解析 JSON，断言顶层镜像与 `seven_piece` 逐字段一致；  \n- 断言 SHA 钉仅来自 canonical 源或生成器产物，禁止裸 `sed`/散点替换；  \n- 校验修改范围仅限当前条目，历史行/基线快照哈希不可变；  \n- 对变更 SHA 做影响矩阵 dry-run，输出应同步文件与 diff。  \n该检查应早于 CI，直接阻断“双处不一致、漏改、误改历史行”。\n\n**红→绿验证大纲**  \n- **红**：构造四类用例——①双处镜像不一致；②散点 SHA 漏改；③历史行被改；④重复同步/生成造成假红。当前门禁必须失败，并定位到具体 JSON pointer、文件与 diff；把 `2ddc342e` 同类场景固化为回归用例。  \n- **绿**：迁移为单一 canonical 源，镜像由生成器幂等产出；同一组用例门禁通过；`dry-run` 无额外 diff；仅目标条目变化，历史行哈希不变；95 文件由生成器一次更新，6 轮同步降为 0–1 轮，4 类假红归零；CI 连续稳定通过。  \n- **判据复核**：先固定并验证一致性判据本身有效，再比较修复前后耗时/文件数/失败率，避免跨口径比较。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

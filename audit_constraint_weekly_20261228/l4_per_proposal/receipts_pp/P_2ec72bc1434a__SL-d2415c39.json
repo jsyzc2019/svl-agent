@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:19Z",
+ "item_id": "KB-AUDIT120",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "769e80974e64096f47334e6b041957bacce277ba77817eadc8753cb0fda9cdfb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.536,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 618,
+   "completion_tokens": 2337,
+   "total_tokens": 2955
+  },
+  "text_source": "content",
+  "prompt_sha256": "c6927f890c63a371dfde5e4a2c5d399b75070bb9f94ee609eedf8244014136eb",
+  "prompt_chars": 2151,
+  "response_sha256": "b3f1ea47bd9716a7d8b2cf0f78264808e39f43a2b97e7ee6dd123db7bc0369c6",
+  "response_chars": 1093,
+  "text": "## 根因假设（多假设并行，不把“手工替换”当唯一解释）\n1. **双真相源**：`baselines.json` 顶层镜像与 `seven_piece` 同时可写，缺少“canonical → generated”关系；任一处漏同步即造成假红和反复同步。\n2. **传播机制落后**：SHA 钉靠全仓手工散点替换，无中心 manifest/生成脚本/幂等校验，导致 ~95 文件、6 轮同步和部分替换。\n3. **历史数据无冻结**：历史行与当前值混放，替换时误改历史行；缺少只读快照/行级不可变约束。\n4. **复发未门禁化**：`shift_left` fingerprint `2ddc342e` 同类缺陷未固化为回归测试，修复停留在当次数值而非机制。\n\n## 最早可拦截的 shift-left 检查\n在**本地 pre-commit / 提交前**加契约检查（PR CI 作为第二道）：\n- `baselines.json` 顶层镜像必须等于 canonical `seven_piece`，或镜像为生成物且校验哈希一致；\n- 扫描全仓 SHA 钉：只允许出现在中心 manifest 或生成文件中，禁止散点手写；\n- 历史行不可变：按行 ID/快照校验，历史数字只读；\n- 生成器幂等：连续执行两次同步，第二次无 diff；\n- 将 `2ddc342e` 固化为命名回归用例。\n\n## 红→绿验证大纲\n**Red：先失败**\n1. 添加 `dual_source_consistency`：当前顶层镜像与 `seven_piece` 不一致即失败。\n2. 添加 `no_scattered_sha_pins`：发现 manifest 外 SHA 钉即失败。\n3. 添加 `historical_lines_immutable`：误改历史行即失败。\n4. 添加 `generator_idempotence` 与 `regression_2ddc342e`。\n\n**Green：再修复**\n1. 选定唯一 canonical（默认 `seven_piece`；顶层改为只读生成镜像或删除，先盘点消费者）。\n2. 建立中心 SHA manifest + 同步脚本；禁止手工全仓替换，历史条目冻结并保留迁移前只读快照用于对比。\n3. 执行一次同步，确认第二次运行零 diff；PR 只含生成结果与迁移脚本。\n4. CI 全绿：一致性、散点扫描、历史不可变、幂等、`2ddc342e` 回归均通过；另做三条目 KB 写回 dry-run，记录 diff/耗时，不事后改写历史数字。",
+  "coverage": 0.8214
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

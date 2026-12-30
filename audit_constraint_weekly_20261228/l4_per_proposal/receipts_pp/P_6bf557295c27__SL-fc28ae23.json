@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:32Z",
+ "item_id": "KB-SIM10",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "0890aacfb45eb40ee7548c1a3df4ed63a56cee7dade6629905d8a436922fc802",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.626,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 282,
+   "completion_tokens": 2479,
+   "total_tokens": 2761
+  },
+  "text_source": "content",
+  "prompt_sha256": "7e570e312c5ccd6f841fce210b78cf1b69f5078a01a56fe82d50fdfb71a98aea",
+  "prompt_chars": 761,
+  "response_sha256": "3ebbd2d99618735c405a2c12b33429aadac24e1f76987c15a636c39d9b9a2a6c",
+  "response_chars": 852,
+  "text": "**根因假设**\n- `memory_distiller.ingest` 的写回准入只认“原则授权（十天闭环）”，未把更具体的 R2 用户裁定/信任根约束建模为更高优先级；写前未强制扫描既有 `readiness`/`trust-root` 探针，也未对 KB 信任根等不可逆字节面 fail-closed，导致原则授权被误当覆盖授权。\n- 经验库缺少因果时序门禁，教训可能被事后补写成“我早就知道”。\n\n**最早左移检查**\n- 在 `ingest` 生成写计划、开启事务前，任何字节写入前执行确定性 preflight：按目标路径/标签 grep/查询既有探针与裁定（`writeback-readiness`、`trust-root`、KB 信任根、R2、用户裁定），记录命中探针 ID、裁定、目标字节摘要、授权来源及优先级。\n- 目标属 KB 信任根/判定态或命中更具体裁定时：仅当存在明确且优先级高于原则授权的具体用户裁定允许才放行；否则 fail-closed。扫描不可用或无扫描记录也 fail-closed。检查必须发生在写计划阶段，不是写后审计。\n\n**红→绿验证大纲**\n- 红：夹具含原则授权 + 既有 R2 信任根裁定/探针，调用 `ingest`；当前应复现“未扫描即写”，期望门禁失败且无写调用，目标保持 `0938b3df` 字节级还原态。\n- 红：扫描证据缺失、扫描不可用、或具体裁定拒绝但原则授权允许 → 必须阻断。\n- 绿：完整探针扫描 + 明确更高优先级 R2 允许裁定 + 目标摘要匹配 → 仅允许写入授权字节；审计包含探针 ID、裁定、摘要和授权优先级。\n- 绿：非信任根且扫描无命中时，记录“负结果”后可正常写回；无负结果不放行。\n- 经验库防后知门禁：写入教训时强制 `predicted` 不晚于 `observed`；红测 `observed < predicted` 必须拒收或降级证据，绿测 `observed >= predicted` 才可入库。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

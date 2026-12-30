@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:00Z",
+ "item_id": "KB-AUDIT188",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "58faa4c2750a1092f8814f2f4887cf48cf04cd0910c37c14450d50167e803f5e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.848,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 808,
+   "completion_tokens": 1369,
+   "total_tokens": 2177
+  },
+  "text_source": "content",
+  "prompt_sha256": "d4e7a95f01fa2d4bd815ee6a694fc16cb1b1298f5b7a6217a8c6306d501ab9aa",
+  "prompt_chars": 2434,
+  "response_sha256": "2148a0642ea8db2bbd01886ddbeac51265fa5ca389a26386622db816de470bf0",
+  "response_chars": 683,
+  "text": "**根因假设**  \n批量“文本替换/正则注入”把覆盖块边界匹配得过宽，跨循环块吞掉了 `assertEqual(_sha8(rel), sha)`，并将相邻正向用例的 `v` 断言残留到循环尾；注入后只检查“测试是否通过”，缺少“断言仍存在且能失败”的门禁，导致退化为 `NameError` 或空转恒过。按指南镜像原则：不能以“总体测试通过”代替“逐文件/逐循环真实断言有效”。\n\n**最早可发现的左移检查**  \n在注入补丁生成后、提交/跑全量测试前加静态门禁：逐文件用 AST/结构化解析校验每个目标循环内必须存在参数匹配的 `assertEqual(_sha8(rel), sha)`，循环体非空、无残留 `v` 断言、无跨块吞并；并对 diff 做逐文件审查。动态最小门禁是变异检查：临时篡改一个 SHA，目标测试必须真实失败。\n\n**红→绿验证提纲**  \n- **红**：在隔离分支复现误删版本；运行守卫脚本应报 6 个文件循环断言缺失/异常；临时篡改 SHA 后测试若仍通过或仅 `NameError`，确认红。  \n- **绿**：逐文件用结构化编辑恢复 6 条 `assertEqual(_sha8(rel), sha)`，清理循环尾残留 `v` 断言；逐文件跑目标测试通过。  \n- **守卫仍在真断言**：逐文件临时篡改 SHA → 必须失败 → 恢复 → 通过；再跑全量测试与 diff/断言存在性检查。  \n- **验收**：6 个循环均含真实 SHA 断言，变异可杀死，无恒过/`NameError`，且注入 diff 仅含预期变更。",
+  "coverage": 0.4058
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

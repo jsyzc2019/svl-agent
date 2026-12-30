@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:27Z",
+ "item_id": "KB-AUDIT15",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "48d428f466303b9bb6bd222ee13ce73e2318a3cc5a144cf2e3b7151baa46a742",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 8.205,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 656,
+   "completion_tokens": 779,
+   "total_tokens": 1435
+  },
+  "text_source": "content",
+  "prompt_sha256": "f623f3f7af088a7c45fbec2829d44140ee7bab9f7716853f13feac5794aae3ea",
+  "prompt_chars": 1707,
+  "response_sha256": "2772a4585b4f55d0598c448ddb00b294696de17e8027e054bdfece130b8949e8",
+  "response_chars": 660,
+  "text": "**根因假设**：批量注入 prereg 冻结 SHA 覆盖块时使用了范围过宽的文本替换/正则替换，未按文件做结构化编辑；替换边界跨入了 `test_03` 循环体，误删 6 个测试文件中的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留拼到循环尾，导致循环体断言缺失或作用域/变量错误（`NameError` 或恒过）。\n\n**最早可拦截检查（shift-left）**：在注入生成 patch 后、提交前，对每个目标文件做两层检查：\n1. **结构化校验**：解析 AST/语法，确认每个 `test_03` 循环体内仍存在对 `_sha8(rel)` 与 `sha` 的断言，且循环尾无混入的 `v` 断言残留；\n2. **守卫还活着的最小变异验证**：临时篡改一个目标 SHA，运行相关测试，必须真实失败；恢复后应通过。仅看“注入后测试通过”不足以放行。\n\n**红→绿验证纲要**：\n- **红**：在受控分支复现缺陷注入，或临时篡改一个 SHA；确认当前测试出现 `NameError` 或“篡改 SHA 仍通过”，记录为失败。\n- **修**：逐文件用结构化编辑恢复 6 处 `assertEqual(_sha8(rel), sha)`，清理循环尾混入的 `v` 断言，保持循环作用域与缩进正确。\n- **绿**：运行目标测试与全量相关测试通过；再次临时篡改一个 SHA，确认测试必须失败；恢复后通过；同时校验断言计数/AST 守卫存在，防止静默空转回归。",
+  "coverage": 0.5362
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

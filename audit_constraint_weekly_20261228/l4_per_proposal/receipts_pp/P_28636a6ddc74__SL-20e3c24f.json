@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:25Z",
+ "item_id": "KB-AUDIT03",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "80cdfd056ecc25b21d2a52fb6e41d1c7d8c32be99b41824fe50c785a297542f3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.76,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 377,
+   "completion_tokens": 1631,
+   "total_tokens": 2008
+  },
+  "text_source": "content",
+  "prompt_sha256": "c4bd7f24d6da7ebc812230fe6cccb6339249989376ba02ef0fcbce309c04ffd7",
+  "prompt_chars": 1009,
+  "response_sha256": "474c11e602d85ff7566be41c059b0c42c1cd3c987be395fcf8e81bc05af13720",
+  "response_chars": 869,
+  "text": "1. **根因假设**\n   - 批量注入脚本把多文件差异当成同一种文本形态，使用字符串/正则替换直接改写文件；没有按测试文件做 AST/结构化编辑，也没有写后不变量校验。\n   - `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被误删，或与相邻正向用例的 `v` 断言残留混在一起，导致循环体为空、`NameError` 或恒过。\n   - 测试“通过”只是缺少真实断言后的空转；即使存在自检/守卫，也可能未注册进 pre-commit/CI/测试调用链，属于“判据存在但未接线”的死代码，提供虚假安全感。\n\n2. **最早可拦截点（shift-left）**\n   - 最早应在**注入脚本写文件前**做逐文件结构化校验：用 AST/libcst 解析目标文件，断言 `test_03` 循环体内仍存在且仅存在预期的 `assertEqual(_sha8(rel), sha)`，`sha` 绑定正确，循环尾没有混入相邻 `v` 断言；任一不满足即中止该文件写入。\n   - 其次在 pre-commit/CI 注册该守卫，并确认测试被真正收集和执行（非零测试数、无 skip/xfail、无宽泛吞异常）。守卫本身必须被调用，不能只存在于仓库中。\n\n3. **红→绿验证提纲**\n   - **红**：在副本上复现旧注入，运行守卫应能报出缺失断言/错位 `v` 断言；运行目标测试并临时篡改一个 SHA，若测试仍通过或只报 `NameError`，即确认“假绿”漏洞。若守卫未被执行，也判红。\n   - **改**：改为逐文件结构化编辑，保留循环体断言；加入 AST 不变量检查并接入 pre-commit/CI；禁止吞掉 `NameError`，并断言目标测试确实执行。\n   - **绿**：重新注入 6 个文件后，AST 守卫全过；目标 pytest 全过；再做变异验证：临时篡改任一 SHA，相关测试必须真实失败并给出断言差异；恢复后通过；最后跑全量测试并检查测试计数/跳过数。",
+  "coverage": 0.3768
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

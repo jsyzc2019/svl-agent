@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:43Z",
+ "fold": "fold0",
+ "task_id": "SL-2c0d4989",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 9.89,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 174,
+    "completion_tokens": 1675,
+    "total_tokens": 1849
+   },
+   "text_source": "content",
+   "prompt_sha256": "1359ec3b1f97fa74f1cf22a856e2ce0f8cbd29358976486842834ef59a99df8d",
+   "prompt_chars": 510,
+   "response_sha256": "24c7eb2e5696d7870830d62224b54f086365f1cc65bdbd6e754d8852e3025beb",
+   "response_chars": 870,
+   "text": "**根因假设**  \n`build_readme_stats --write` 的写入路径不是事务性的：它只覆盖 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，没有在同一事务中重建 `RELEASE_MANIFEST`；同时文件替换/写入未加锁，也未做原子切换。整点调度与全量 pytest 共享同一工作区，pytest 在运行中途读到“新派生文档+旧 manifest”或半写文件，导致 manifest 一致性校验失配，尾部 4 个依赖该快照的用例假红。本质是调度写入与测试读取之间的并发竞态，而非用例逻辑错误。\n\n**最早可左移的检查**  \n在 PR/CI 阶段增加一个快速契约测试，而非等到整点全量 pytest：  \n1. 在临时工作区执行 `build_readme_stats --write`，断言 `RELEASE_MANIFEST` 必须被同步重建，且与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 的哈希/元数据一致。  \n2. 增加并发读写测试：一个线程循环执行 `--write`，另一个线程持续读取 manifest 与派生文档，断言任何时刻都不出现中间态。  \n3. 可加静态/入口检查：禁止存在“只写派生文档但不更新 manifest”的 `--write` 分支。\n\n**红→绿验证提纲**  \n- **红**：先落回归测试，模拟整点调度与 pytest 并发；在修复前应稳定复现 manifest 中途失配或尾部用例假红。  \n- **修复**：让 `--write` 在临时目录生成 4 个派生文档、`LIVE_STATE_SNAPSHOT` 和 `RELEASE_MANIFEST`，校验一致后通过锁+原子 rename/目录切换发布；pytest 读取同一锁或使用不可变快照。  \n- **绿**：重跑并发压力测试与模拟整点全量 pytest，确认 manifest 始终一致、无半写可见、尾部 4 用例不再假红；同时验证无锁/旧 manifest 路径已不可达。",
+   "coverage": 0.8519
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 13.21,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10712,
+    "completion_tokens": 2174,
+    "total_tokens": 12886
+   },
+   "text_source": "content",
+   "prompt_sha256": "721549559aa1852c1f94115564298150cc7e71a8042181870ccb2becd3fa3af8",
+   "prompt_chars": 27578,
+   "response_sha256": "b37cadde7b0ae1c50312fb29d502592128f195531adf2cdc2e0030674289b343",
+   "response_chars": 1177,
+   "text": "**根因假设**  \n`build_readme_stats --write` 的写集不闭合且非原子：它只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却把 `RELEASE_MANIFEST` 留给另一路径/另一时机重建。全量 pytest 与整点调度并发时，测试会跨写窗口读取工作树：先读到新派生文档或新快照、后读到旧 manifest（或反之），触发 manifest 哈希/条目失配，尾部 4 个用例表现为假红。根因是“生成批次”和“manifest 批次”不是同一事务，且读侧没有固定快照/批次校验。\n\n**最早检查（shift-left）**  \n在生成器契约测试/CI 静态检查层加两道最左门禁：  \n1. **写集闭包检查**：任何会写 `LIVE_STATE_SNAPSHOT` 或 4 个派生文档的 `--write` 路径，必须同一批次重建 `RELEASE_MANIFEST`；输出清单中缺失 manifest 即失败。  \n2. **并发原子性契约测试**：临时仓库中启动读循环校验 manifest 与文件哈希，同时触发 `--write`；通过注入暂停点制造“4 文档已写、manifest 未写”窗口，断言读侧不可见中间态。该测试应在生成器改动提交前/CI 最早阶段运行，而不是等全量 pytest 尾部暴露。\n\n**修复方向**  \n- 写侧：`--write` 在临时目录生成 4 文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST`，manifest 记录批次 ID 与每个文件哈希；全部成功后原子发布/目录切换，失败回滚旧批次。禁止逐文件覆盖。  \n- 读侧：pytest 固定读取一次批次快照/版本指针，并按 manifest 校验；检测到批次切换则明确重试或报“快照切换”，不要产生 manifest 失配假红。  \n- 调度侧：整点任务与全量 pytest 可加互斥，或依赖版本化快照实现并发安全；不要只加 sleep/盲重试掩盖。\n\n**红→绿验证大纲**  \n1. **红**：并发回归测试在写方更新 4 文档后暂停，读方校验 manifest，当前实现应稳定复现“manifest 中途失配”；并行跑全量 pytest 可复现尾部 4 用例假红。  \n2. **绿**：同一测试修复后通过——读方只能看到旧完整批次或新完整批次，无中间态；循环压力 ≥100 次零失配。  \n3. **全量验证**：在整点调度实际运行期间跑全量 pytest；注入写中断，确认旧批次完整可读、无部分文件残留；记录批次 ID/耗时。  \n4. **门禁固化**：把写集闭包检查与并发原子性测试加入 CI，并在最终待合并 commit 上复跑，避免验证后漂移。",
+   "coverage": 0.8519
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:55Z",
+ "item_id": "KB-AUDIT97",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "a0bae74904d5bab994b7397d8928d7143876e2a32b29836e602528158ff31a70",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.301,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 532,
+   "completion_tokens": 2839,
+   "total_tokens": 3371
+  },
+  "text_source": "content",
+  "prompt_sha256": "bbebe66f21c108c25660333d122817368952de377d75e6ab224ef762da0f3869",
+  "prompt_chars": 1381,
+  "response_sha256": "0d393ae5d9baf8d481bda9e669703aa7cfe288d503693675d595523c8d559ba6",
+  "response_chars": 923,
+  "text": "**根因假设**\n- 批量注入使用跨文件同模式文本替换/正则，未按文件、未按 AST/循环作用域限定，误删 `test_03` 循环体内 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留拼入循环尾。\n- 结果循环体失去真实断言：可能空转/恒过，残留 `v` 又可能触发 `NameError`，两种情况都会掩盖真实校验失败。\n- 门禁只看“注入后测试是否通过”，未检查断言是否存在、是否仍有判别力。\n\n**最早可拦截点（shift-left）**\n- 编辑阶段即改用逐文件结构化编辑（AST/块级 patch），禁止跨块文本替换。\n- pre-commit/PR 最早加静态门禁：解析目标文件，确认 6 个循环体均含 `assertEqual(_sha8(rel), sha)`、无未定义 `v`、断言计数与基线一致。\n- 同时加最小敏感性冒烟：临时篡改一个冻结 SHA，目标锁测试必须失败；恢复后通过。不能把“注入后全绿”当成功。\n- 注意：冻结样本上 6/6 全绿只是判别力，不等于真实开放世界效用；不能据此宣布绝对有效。最终裁定应看“能否真实拒绝错误 SHA”的效用终局，而非通过率。\n\n**红→绿验证提纲**\n1. **红**：记录基线 AST/断言清单；在临时副本篡改一个 SHA 运行目标测试。修复前应复现“空转仍绿或 `NameError`”而非预期断言失败，并确认循环断言缺失/混入 `v`。\n2. **修复**：逐文件结构化恢复 6 个循环内 `assertEqual(_sha8(rel), sha)`，清除相邻 `v` 残留；diff 仅限目标块。\n3. **绿**：AST 门禁通过（每文件/每循环断言存在、无未定义名、计数=基线）；原始 SHA 下目标测试通过。\n4. **敏感性**：对每个受影响文件至少篡改一个 SHA（最好全量 6 个），锁测试必须真实失败并报对应断言；恢复后再次通过。记录 mutation kill，不用“6/6 全绿”替代效用证明。\n5. **回归**：跑相关测试与全量 CI，将 AST 断言检查 + SHA 篡改敏感性检查固化为常驻门禁。",
+  "coverage": 0.4638
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

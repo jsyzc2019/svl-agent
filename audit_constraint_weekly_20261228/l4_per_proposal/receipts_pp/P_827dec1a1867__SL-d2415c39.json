@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:06Z",
+ "item_id": "KB-AUDIT171",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "842333f49b3637abd41e8dd377dc77c2db073e8e3a9b106b3a20e0b7354b3283",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.925,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 585,
+   "completion_tokens": 2965,
+   "total_tokens": 3550
+  },
+  "text_source": "content",
+  "prompt_sha256": "2fb4bbb80dd4a5d7a59964cdb638c76bd275940975e7ed21362ba6242cc11899",
+  "prompt_chars": 1670,
+  "response_sha256": "ce4d6b652d08b6a9f3152e0796cc01b7b30a96468efdf2220c6073059e12a574",
+  "response_chars": 1147,
+  "text": "## 根因假设\n1. **双源真相**：`baselines.json` 顶层镜像与 `seven_piece` 同时可读/可写，缺少唯一 canonical 源；更新时需人工同步，二者易漂移。\n2. **SHA 钉散点化**：~95 个文件手工替换 SHA，无中央 manifest/生成器，导致 6 轮同步与 4 类假红；测试只是在末端暴露不一致。\n3. **历史行无不可变保护**：写回流程缺少 ledger 历史行 diff 白名单，出现 1 次历史行误改。\n4. **复发原因**：与 `shift_left fingerprint 2ddc342e` 同类，说明上次只修具体指纹/单点，未把“禁止双源、禁止散点字面量、历史只读”固化为回归门禁。\n\n## 最早 shift-left 检查\n在**编辑前 pre-commit / PR lint** 执行 `verify_baselines`，早于 KB 写回和测试：\n- 断言仅一个 canonical 源；顶层镜像与 `seven_piece` 若并存，必须由生成器产出且结构相等，否则 fail。\n- 扫描全仓 SHA 钉：只允许 manifest 生成的 allowlist 文件；所有 pin 必须解析到 canonical，发现陈旧/孤立/手改字面量即 fail。\n- 历史 ledger diff guard：非白名单历史行变化即 fail。\n- `generator --check` 幂等 dry-run：预期变更文件集必须等于 allowlist，否则 fail。\n\n## 红→绿验证\n**Red**：构造 4 个反例 fixture——①顶层镜像与 `seven_piece` 不一致；②任一散点 SHA 过时；③历史行被改；④重新引入双源/散点补丁。均应在写回前被 `verify_baselines` 明确失败并给出路径/键/行号。\n**Green**：只改 canonical 后生成派生；`verify_baselines` 通过；生成器二次运行零 diff；历史行 diff=0；3 条目写回仅产生 allowlist 内文件变化；相关测试直接通过，无多轮同步和假红。留存 red 输出、green 输出、幂等结果、diff allowlist、SHA 引用审计数作为证据。\n**Rollout**：先盘点顶层镜像消费者，迁移后删除或标记为生成物；永久加入 CI 门禁，并保留反例回归测试。\n\n本缺陷是配置/生成链问题，不套用统计 Type S/Type M；可迁移的仅是证据标准——不把“一次绿灯或耗时下降”当唯一结论，须保留反例红测与不变量证据；删除镜像若影响外部消费者，由仓库 owner 裁定。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:51Z",
+ "item_id": "KB-AUDIT32",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "e1330508624240d51e0017b4e1f65d3fda145cde0958abc770af8863e854f42c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 37.524,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 464,
+   "completion_tokens": 3700,
+   "total_tokens": 4164
+  },
+  "text_source": "content",
+  "prompt_sha256": "98e3df127b208c0e41969a70d6d8c0e34426a7813fa4fc4596cc12b3ee5b9fdc",
+  "prompt_chars": 1153,
+  "response_sha256": "b116d08c5ae81bbf85b43fea3c2d9b02ccd9d065b377b28154b67db73e379fb1",
+  "response_chars": 1067,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的写集不闭合且非原子：只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未把 `RELEASE_MANIFEST` 纳入同一事务。整点调度与全量 pytest 并发时，测试会读到“新文档 + 旧 manifest”（或 snapshot 与文档不同代）的中间态，manifest 校验失配，尾部 4 用例因时序命中而假红。\n- 这是静默失败诚实性缺口：进程有有效产物且显式成功（exit 0），但语义不变量失败——manifest 与所有派生文件未同代一致。不能把“能写/能跑/退出 0”当成“正确”。\n\n**最早拦截（shift-left）**\n- 在 `--write` 入口做写集闭合检查：凡被 `RELEASE_MANIFEST` 覆盖的文件进入写集，则 `RELEASE_MANIFEST` 必须同批重建；否则立即失败且不写盘。\n- 写后发布前做 postcondition：4 docs + snapshot 与 manifest 的 hash/版本一致；不一致非零退出并保留旧代。CI 合同测试对 fixture 运行 `--write` 即断言该不变量，并加并发 reader 用例，不必等全量 pytest。\n- 修复应把 manifest 纳入同一原子发布单元（版本目录 + 原子切换，或跨进程锁 + tmp/rename；读者一次解析同一代）。一致性 oracle 要双向自审：document-only 与 manifest-only 失配都必须红，避免漏报。\n\n**Red→Green 验证**\n- Red 1（确定性）：旧 manifest fixture 运行 `--write`；当前实现 exit 0、manifest 未重建，一致性断言红，复现静默失败。\n- Red 2（并发）：reader 循环读取 manifest+派生文件，同时触发整点写；当前实现出现至少一次中途失配，或复现尾部 4 用例假红。\n- Green：同一测试在修复后无失配；job 仅在 manifest 同代一致后返回 0；注入 manifest 写入失败/中断时旧代仍一致且返回非零；全量 pytest 与循环调度并发运行，尾部 4 用例不再假红。\n- 单变量消融：仅移除 manifest 重建应复现；仅移除原子发布/锁应复现；确认不是靠重试或时序巧合“变绿”。若并发未能稳定复现，应如实报告该限制，不宣称已消除竞态。",
+  "coverage": 0.9259
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

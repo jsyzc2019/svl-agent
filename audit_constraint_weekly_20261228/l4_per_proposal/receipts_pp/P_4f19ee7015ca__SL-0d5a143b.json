@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:22Z",
+ "item_id": "KB-AUDIT158",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "56783c74f372a2d328978d0c8843710b039ef7dd9597b370d9a4be65e612a539",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.956,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 561,
+   "completion_tokens": 1283,
+   "total_tokens": 1844
+  },
+  "text_source": "content",
+  "prompt_sha256": "39798b7df5f22d353326d3c79cd914fbe63785483547dfa96b11437ca00e1916",
+  "prompt_chars": 1839,
+  "response_sha256": "861514a2abb1e3883337e128aeb193d46a819edb427b70abe7f02d5eab9480ff",
+  "response_chars": 762,
+  "text": "**修复计划（中文）**\n\n**根因假设**\n缺陷账本只实现了“记录落账”，未实现“可执行门禁”。规则停留在文档/流程层：账本写入路径和 CI 全量测试都没有把「缺陷修复必须带 proven 见证且具备红→绿证据」作为失败条件，因此未 proven、非红绿、甚至无见证的记录也能落账。§8 落空的原因是缺少会失败的检查，而不是缺少记录字段。另需防“多数记录都有见证”式共识替代逐条验证；witness 必须逐条审计其独立性和可复现性，不能依赖回音式证据。\n\n**最早可发现的检查（shift-left）**\n在缺陷账本变更进入主干前，用 **pre-commit / PR 阶段 ledger gate** 拦截：\n1. 对新增/修改的缺陷记录做 schema 校验：必须有关联 witness、状态为 `proven`、含失败→通过的红绿证据字段；\n2. 运行/解析 witness 的红绿脚本或证据，确认“修复前红、修复后绿”；\n3. 任一条件不满足即非零退出，PR 检查失败；\n4. CI 全量测试将同一门禁设为 required，作为兜底，覆盖绕过本地钩子的路径。\n\n**红→绿验证大纲**\n- **红**：构造一条 witness 未 `proven` 或缺少红绿证据的缺陷记录，运行 ledger gate，必须失败并给出明确原因；在 CI 中同样应红。\n- **绿**：为同一条目补齐独立、可复现的 witness：失败用例先红，修复后转绿，并关联命令/日志/提交；重跑门禁应通过。\n- **负例覆盖**：无 witness、状态非 `proven`、只有描述无红绿、仅引用多数意见/非独立证据，均应拒绝。\n- **回归**：确认 CI 全量测试在违规记录存在时必红、合规时必绿，且该检查为 required。",
+  "coverage": 0.8077
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

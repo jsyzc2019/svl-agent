@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:03Z",
+ "item_id": "KB-AUDIT06",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "d3f14fff809ec4bc173458127d80efc34c8ffa029da71ebfd6198f2c992e5270",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.535,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 498,
+   "completion_tokens": 2078,
+   "total_tokens": 2576
+  },
+  "text_source": "content",
+  "prompt_sha256": "26f3ac773f782cc14efc53ffb8deda303ce021ce02844cb4e750ef44a9098f8f",
+  "prompt_chars": 1193,
+  "response_sha256": "05a59b294876908181b345e0bdbbd16f07efc2c997b03b6421c0197bac842dee",
+  "response_chars": 1253,
+  "text": "## 根因假设\n\n| 问题 | 根因假设 |\n|---|---|\n| ① boundary_attestation TIMEOUT | 冷扫描路径对每行无条件执行 `re.split` 和 77M 级 `fullmatch`，未先做低成本必要条件过滤（字面前缀/起始标记）；大仓冷缓存放大为 31s 超时。 |\n| ② 6 例 live_regression `NO_CONTRACT` | live_regression 的注册与契约登记未强耦合：缺 `all_passed`、未登记主/二级契约仍可入库；契约完整性问题直到运行期才暴露，形成盲区。 |\n| ③ 3 例跨模块地基互钉陈旧 | 再基线只更新直接引用，未做全仓 pin 图扫描；跨模块/传递性 pin 残留，局部再基线触发级联陈旧。 |\n| ④ proof_claim_comparator 腐坏 | 用快照式硬编码期望替代契约/不变量，仓库合法增长即误报；同时 claim-vs-code 不能只核方法名/实体/调用点，必须核对论文/附录自报超参值与公开代码配置的值级一致性（如 `alpha=0.3` vs `same_delta_win_loss_gamma=0.2` 的漂移）。 |\n\n## 最早可拦截的 Shift-Left 检查\n\n1. **性能反模式检查**：CI 增加大仓代表性语料冷扫描基准和超时门禁；静态规则拦截“逐行无条件 `split`+`fullmatch`”，要求字面前缀前置。\n2. **契约完整性门禁**：收集/注册阶段即校验每个 live_regression 必有 `all_passed` 与主/二级契约；缺失直接失败，不等运行期 `NO_CONTRACT`。\n3. **pin 图一致性检查**：任何基线变更触发全仓 pin 扫描/图校验，禁止只改局部；合并前确认无跨模块陈旧 pin（本轮应覆盖 49 处）。\n4. **claim-vs-code 结构校验**：比较器改为契约/不变量与类型化配置比对；除实体/调用点外，增加论文/附录超参—代码配置逐值核对，并保留负例防止参数级口径漂移。\n\n## Red → Green 验证大纲\n\n1. **Red**：复现 31s 超时；6 例契约审计报 `NO_CONTRACT`；3 例 pin 图报陈旧；快照因仓库合法增长失败，并加入超参值不一致负例。\n2. **Green**：\n   - boundary_attestation 在超时预算内完成，发现结果集合与基线一致，且无字面前缀漏扫；\n   - 6 例补齐 `all_passed`/主二级契约后审计通过；缺少任一字段的负例仍失败；\n   - 全仓一次性扫钉更新（49 处）后 pin 图无陈旧/级联，局部变更检查能阻断回归；\n   - proof_claim_comparator 对合法增长通过、对超参值漂移失败（如 `0.3` vs `0.2`），方法名/调用点全对但值不一致的负例必须红。",
+  "coverage": 0.5844
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

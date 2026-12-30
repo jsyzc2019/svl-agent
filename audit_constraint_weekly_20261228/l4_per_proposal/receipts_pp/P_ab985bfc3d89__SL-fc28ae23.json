@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:41Z",
+ "item_id": "KB-AUDIT138",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "99afcd91d4a646b48213bb2c48c7d894a12db8af09106147ee26a35f3e0a6f2b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.544,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 629,
+   "completion_tokens": 1785,
+   "total_tokens": 2414
+  },
+  "text_source": "content",
+  "prompt_sha256": "b0347d3e5251166da35295e97f3b5c9fc1f30256390ef97153a17c7f1c0fb35e",
+  "prompt_chars": 1968,
+  "response_sha256": "daa9853a0039101ddf0dd763c46190a5b583953370ad37deb96986666515f7ea",
+  "response_chars": 962,
+  "text": "**根因假设（分层看）**  \n1. **授权层级混淆**：把“原则授权（十天闭环）”误当成可覆盖更具体 **R2 用户裁定**的授权，未执行“具体信任根裁定优先于原则授权”的优先级校验。  \n2. **写前守卫缺失**：`memory_distiller.ingest` 的 KB 写回路径未强制扫描/调用既有 `readiness/trust-root` 探针，也未在触碰“七件套 KB 信任根”等不可逆字节面时做保护性阻断。  \n3. **信任面未分层**：普通 KB 写回与判定态/信任根写回共用入口，未按信任面先分层再决策；不能用原则授权或汇总共识替代具体裁定。  \n4. **不可逆面缺少字节级断言**：写前未做受保护对象哈希/快照校验，导致触碰后才靠还原 `0938b3df` 补救。\n\n**最早可捕获的检查（Shift-Left）**  \n最早应左移到 **PR/CI 静态门禁 + ingest 统一入口 preflight**：  \n- CI 对任何 KB/判定态写回路径强制检查：是否声明并调用 `readiness/trust-root` 探针；未引用则失败。  \n- `ingest` 写回前统一 preflight：扫描既有探针与 R2 裁定注册表；校验授权优先级（具体裁定 > 原则授权）；对“七件套 KB 信任根”等不可逆面做哈希比对，命中即阻断并要求显式用户裁定。  \n- 比“动手前 grep”更早的是提交阶段门禁，避免未接入探针的写回代码进入运行路径。\n\n**红→绿验证大纲**  \n- **红**：构造夹具——原则授权（十天闭环）下 `ingest` 尝试写七件套 KB 信任根受保护字节；期望被阻断，但当前路径发生写回/哈希变化 → 用例失败，并记录命中缺失探针与 R2 冲突。  \n- **绿**：加入 preflight/CI 门禁后，同一夹具在写前被阻断，审计输出命中 `trust-root/R2`，前后 SHA-256 不变；基线 `0938b3df` 保持字节级一致；正常非信任 KB 写回仍通过。  \n- **回归**：所有写 KB/判定态路径必须经过探针与授权层级校验；不可逆信任根仅允许显式用户裁定后变更。验证以单例字节断言和哈希为准，不以多数表决或汇总授权替代。",
+  "coverage": 0.7045
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

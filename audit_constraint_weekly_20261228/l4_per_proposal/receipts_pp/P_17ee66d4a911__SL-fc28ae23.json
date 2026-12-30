@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:24Z",
+ "item_id": "KB-AUDIT14",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "5a92b54f74a5532ea94cd86915947889e1d6362b92ed94d54f5e85bf8c608e7a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.279,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 557,
+   "completion_tokens": 1735,
+   "total_tokens": 2292
+  },
+  "text_source": "content",
+  "prompt_sha256": "8ed4d8b8e963d3e88515be7f15ebdaa4d25311d32daaa097cc6c481dfef80b57",
+  "prompt_chars": 1373,
+  "response_sha256": "484b4c8fd33f90e4d918595624b432d962f866c6c357441663f730a4cc29db60",
+  "response_chars": 773,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 的写回门禁只识别“原则授权/十天闭环”，未把更具体的 R2 用户裁定（七件套 KB 信任根、字节不可逆）纳入授权优先级；写回前未发现并调用既有 `readiness/trust-root` 探针，也没有对信任根路径做 fail-closed 拦截。即：不是单纯“忘了 grep”，而是缺少“具体裁定优先于原则授权”的优先级矩阵和写前信任面保护。\n\n**最早可捕获检查（shift-left）**  \n在 ingest 入口、任何 KB 写操作之前加自动检查，并在 PR/CI 用同构用例复现：  \n1. 维护/读取“信任根/写回就绪”表面登记与既有探针清单；  \n2. 对目标路径与内容做 `readiness|trust-root|R2|七件套|KB 信任根` 命中扫描；  \n3. 命中即 fail-closed：只有携带明确 R2 裁定令牌才可继续，否则拒绝写入并记录审计；原则授权不得覆盖具体 R2 裁定。  \nCI 最早可在合并前拦截：新增静态守卫测试，断言 `ingest` 写路径必须经过该检查且信任根路径不可绕过。\n\n**红→绿验证**  \n- **红**：构造含信任根标记的临时 KB，记录字节哈希（含 `0938b3df` 还原基线）；仅给原则授权调用 `ingest`。当前代码发生写入/哈希变化，测试失败。  \n- **补丁**：写前调用信任根探针与优先级检查；无 R2 令牌则中止；有令牌则先 dry-run/哈希快照并审计。  \n- **绿**：同一用例不再写入，哈希不变，返回明确拒绝原因；无 R2 令牌必拦，携带 R2 令牌才按裁定路径执行；CI 静态测试确认所有信任根写路径均经过守卫；回归验证 `0938b3df` 字节级还原保持稳定。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

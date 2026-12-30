@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:54Z",
+ "item_id": "KB-R-MS02",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "24da6560250030636af971854a056357dda524f66eaec51716d92416a68d91d5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.677,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 359,
+   "completion_tokens": 2081,
+   "total_tokens": 2440
+  },
+  "text_source": "content",
+  "prompt_sha256": "385f37e87c9b8bd21c984d0466d2ef98aea96f72cf6404ed723f85c3ae65206e",
+  "prompt_chars": 982,
+  "response_sha256": "4dd8b32f1f809e9960e0799bf819fb68cff04d665fe16c0a6ea231f9f84575f5",
+  "response_chars": 1142,
+  "text": "**根因假设**  \n`setUpClass` 加载的 `cls.prereg` 是类级共享可变对象。`test_01_prereg_pre_lock` 对 `frozen[_k]=...` 做了原地覆盖，实际改写了 `cls.prereg`；随后 `test_02_prereg_digest_intact_after_backfill` 又基于同一对象重算 digest，导致顺序耦合的假红：重算值 `9bd919d2` 与锁定值 `6158d095` 不一致。根因不是 digest 算法，而是测试 fixture 共享态被污染。\n\n**最早可拦截检查（shift-left）**  \n1. **PR/静态检查**：禁止测试中对类级共享 fixture 做原地写（如 `cls.prereg[...] =`、`.update()`、`.pop()`），要求显式 `dict()`/`copy.deepcopy()` 局部副本。  \n2. **测试隔离守卫（最早运行时拦截）**：在 `setUp`/autouse fixture 中记录 `cls.prereg` 的规范化 digest，测试结束后断言未变；这样 `test_01` 执行完即失败，而不是等到 `test_02` 才暴露。  \n3. CI 增加 **顺序随机化/反向顺序** 运行，作为兜底。\n\n**修复要点**  \n- `test_01` 中改为：`frozen = dict(cls.prereg)`；若存在嵌套结构用 `copy.deepcopy(cls.prereg)`，只改局部副本。  \n- 需要“判据同步覆盖”时，将覆盖后的局部 dict 传给被测 helper，不写回 `cls.prereg`。  \n- 可选：`setUpClass` 保存不可变 baseline/snapshot，`test_02` 从 baseline 重算，避免依赖共享可变对象。\n\n**红→绿验证 outline**  \n1. **红**：同进程先跑 `test_01_prereg_pre_lock`，再跑 `test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2 != 6158d095`；单独跑 `test_02` 通过，反向顺序通过，确认顺序耦合。  \n2. **绿**：修复后同顺序通过，重算 digest 应等于锁定值 `6158d095`；`test_01` 后共享 `cls.prereg` 的 digest 保持不变，覆盖仅存在于局部副本。  \n3. **回归**：两个测试文件按正序、反序、随机序多次运行，并跑全量测试；隔离守卫持续生效。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

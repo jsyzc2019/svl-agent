@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:34Z",
+ "item_id": "KB-AUDIT95",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "8e2e8a5f7c2efe2a4718c827a496cebaa6a871d7881080d1f44fa72404278f5c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.273,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 452,
+   "completion_tokens": 2717,
+   "total_tokens": 3169
+  },
+  "text_source": "content",
+  "prompt_sha256": "818e0cc809e99012ac3ebbbd610c92a1e6d96df8d4a14ccfcc1e117e30f6ed38",
+  "prompt_chars": 1103,
+  "response_sha256": "922df8ec5259217ba03aa3c610f09816d1d449d487653bdf020234554d45a757",
+  "response_chars": 1336,
+  "text": "### 根因假设\n1. **输出契约不完整**：`build_readme_stats --write` 的写集合只包含 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未把 `RELEASE_MANIFEST` 纳入同一次重建；`RELEASE_MANIFEST` 仍由另一入口生成，导致写后 manifest 与已更新文档不一致。\n2. **写入非原子且无并发隔离**：写命令逐文件覆盖，存在“4 个文档已新、manifest 仍旧”或中间态可见窗口；整点调度与全量 pytest 并发时，pytest 的 manifest 校验命中窗口，尾部 4 例表现为假红，实际是同一竞态。\n3. **测试判据可能过弱**：若校验只看 manifest 存在/部分字段，或只验证最终状态，不验证“写后立即一致”和“并发读一致”，会漏掉该缺陷。\n\n### 最早左移检查\n在 **writer 入口的契约/单元测试**（CI 最早阶段）而非全量 pytest 中检查：\n- 在临时工作区执行 `build_readme_stats --write`，断言输出集合精确包含 4 派生文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST`，并运行 manifest 校验器核对全部 hash。\n- 加确定性并发契约测试：用 barrier/monkeypatch 在第 4 个文档写完、manifest 未写时暂停 writer，同时让 reader 校验 manifest；修复前必须失败。\n- 加**负对照/部分输入基线**，防止“答对但理由错”：人为制造 stale manifest 必须失败；只写 4 文档 + snapshot、不重建 manifest 必须失败；全部新鲜时必须通过。确保校验器不是只靠 manifest 存在或文本 canary 通过。\n\n### 红→绿验证\n1. **Red**：新增输出集合契约测试与 barrier 并发测试；修复前分别因 `RELEASE_MANIFEST` 未重建、reader 观察到中途失配而失败。只跑目标测试，快速复现。\n2. **Fix**：把全部派生输出集中到单一 artifact 清单；`--write` 在临时 generation 目录生成 4 文档、`LIVE_STATE_SNAPSHOT` 和基于 staged 内容计算的 `RELEASE_MANIFEST`，再原子发布/切换；reader 用共享锁读取同一 generation 的 manifest 与文档，scheduler writer 使用独占锁。仅补重建 manifest 而不加原子发布/锁仍会保留窗口，不能算修复。\n3. **Green**：目标契约测试通过；并发压力测试（反复 writer/reader barrier）无失配；负对照和部分输入基线按预期失败；模拟整点 `--write` 与全量 pytest/manifest 子集并发运行，尾部 4 例不再假红；最后跑全量 pytest。并做一次“去掉 manifest 重建或锁即应重新变红”的变异验证，确认测试未走捷径。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:55Z",
+ "item_id": "KB-STRUCT01",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "d26b820b7bd09fddb42acff6267b24a1075da14e1486ad8780f3013d04aaf925",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.52,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 339,
+   "completion_tokens": 2903,
+   "total_tokens": 3242
+  },
+  "text_source": "content",
+  "prompt_sha256": "816efc031c6836006b4aa7b1765fd078d3921959078c63e89b1df09f6e83b475",
+  "prompt_chars": 844,
+  "response_sha256": "41a55fdfb3ddd1d493576d98f5e6df8f0af0e906afade6442bd78da2fd1c7237",
+  "response_chars": 1231,
+  "text": "结论：根因不是“某次替换漏了”，而是**真源不唯一 + 派生数据可手改 + 写回缺少边界约束**，且 `shift_left fingerprint 2ddc342e` 的修复未固化为可证伪门禁。\n\n### 根因假设\n1. **结构根因**：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，二者都可编辑，没有唯一 canonical owner；SHA 钉又散落全仓、手工维护，形成 N×M 同步面。\n2. **流程根因**：KB 写回未采用“单源生成 + 原子更新 + diff 白名单”，而是全仓手工/批量替换，导致约 95 文件、6 轮同步、4 类假红；历史行被误改说明缺少 append-only 或行级不可变保护。\n3. **复发根因**：`2ddc342e` 只修了症状，未把“双处一致、SHA 钉派生、历史行不可改”编码为回归门禁；仓库关于“唯一真源/钉定/历史不可改”的声明不可证伪。\n\n### 最早可拦截检查（shift-left）\n- **设计/提交前**：加 `single-source-of-truth` 契约测试与写回 dry-run scope guard：\n  - 顶层镜像必须由 `seven_piece` 生成且字节一致，或反向；只允许一个 owner，禁止双向手改。\n  - 所有 SHA 钉必须由 canonical manifest 生成/匹配；未登记的手工钉直接失败。\n  - diff 仅允许清单内路径；历史审计行按行 hash 或 append-only 保护。\n- **pre-commit/CI 最早门禁**：运行上述检查并输出具体漂移文件/行；同时做对抗性证伪测试：故意改一处镜像、一个钉、一条历史行，门禁必须失败。\n- 本对象是工程代码仓库，判据应查 **claim-vs-code 一致性、声明可证伪性、审计谱系污染、对抗测试真实性、复现完整性**；不套统计功效或分类计数判据。\n\n### 红→绿验证\n**Red：**\n1. 用最小 fixture 复现“双处并存 + 一个手工 SHA 钉 + 一条历史行”；当前流程应出现多轮同步/假红或历史行误改，固化为失败用例。\n2. 变异测试必须红：只改顶层镜像、只改 `seven_piece`、插入未登记 SHA 钉、改历史行，任一情况门禁都应失败。\n\n**Green：**\n1. 指定唯一 canonical，另一处改为生成物；SHA 钉集中到 manifest 并由生成器产出；写回改为原子、幂等、白名单 diff，历史记录 append-only。\n2. 重跑 fixture：门禁绿、diff 仅含预期文件、二次运行零 diff、历史行 hash 不变；所有对抗变异用例按预期红。\n3. CI 固化该门禁并关联 `2ddc342e` 回归；验收三条目 KB 写回一次生成通过，无 6 轮同步、无假红、无历史行误改。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

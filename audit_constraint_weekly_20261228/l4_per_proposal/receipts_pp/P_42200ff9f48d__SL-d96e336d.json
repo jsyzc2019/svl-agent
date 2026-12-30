@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:08Z",
+ "item_id": "KB-AUDIT177",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "17e42555df4b276e0835a2fedd3d9bd3ceb0de6f5c2ac25c8823f0f6af528e45",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.957,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 627,
+   "completion_tokens": 2584,
+   "total_tokens": 3211
+  },
+  "text_source": "content",
+  "prompt_sha256": "cbc00a0d451c01eaa1a12adb78b8a0de44eef335b4694f698f68407d07da6621",
+  "prompt_chars": 2131,
+  "response_sha256": "51cce24668875a13fd00f1057629a4f36d370d377daa155fba60f1e9f6dcb2ec",
+  "response_chars": 1253,
+  "text": "**根因假设（高置信）**  \n`vendor_proposer.propose` 的响应归一化/回退列表不完整：只认 `reasoning`，未认 DeepSeek 真实字段 `reasoning_content`；同时 `empty_response` 判定只看 `text/content`，未把有效 `reasoning_content` 纳入有效性检查。HTTP 200 成功路径缺少 payload 形状校验，导致 `content=None` 时直接判空。次因是缺少脱敏真实响应契约测试和原始字段可观测性。\n\n**最早可捕获的 shift-left 检查**  \n在 CI pre-merge 的 vendor adapter contract test 中，用脱敏 DeepSeek 200 fixture：`choices[0].message={content:null, reasoning_content:\"...\"}`，断言归一化后非空、`source=reasoning_content`、`status != empty_response`。参数化覆盖字段矩阵：`content` / `reasoning_content` / `reasoning` / 两者 / 全空，以及供应商×响应形状。此检查位于 adapter 归一化层，早于实验单元判空。\n\n**红→绿验证大纲**  \n1. **红**：新增上述 fixture 测试；当前代码应失败并复现 `text=None`、`empty_response`。  \n2. **绿**：修归一化字段映射：非空 `content` 优先；空则取 `reasoning_content`；`reasoning` 仅作兼容并记录来源；`empty_response` 仅当所有候选字段均缺失/为空；HTTP 200 不直接视为有文本。返回/记录 `text_source`、`raw_keys_present`、`http_status`。  \n3. **回归**：`reasoning_content` only 通过；`content` 通过；两者优先级正确；真全空仍判 `empty_response`；4xx/5xx 仍错误；其他 vendor 不回归。  \n4. **可观测性**：实验单元不再把“解析字段缺失”误报为“模型空响应”，必要时标记 `reasoning_only` 并溯源到具体字段。  \n\n**按多重宇宙镜像的补充**：显式列出可辩护解析口径（字段优先级、空定义、`reasoning_content` 是否可当作可接受文本、供应商差异），用参数化测试给出跨口径 verdict 分布；若仅因解析口径改变即 empty/non-empty，标为 parser sensitivity 并溯源到具体字段，不把单一解析口径当唯一裁定。诚实边界：fixture 不穷尽所有真实响应，需 canary/日志补充。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

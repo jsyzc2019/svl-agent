@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:56Z",
+ "item_id": "KB-AUDIT12",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "4838b44430faf75231a0031dba9f273cc39fcf4b764aa56169d3c888dcfcc619",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.124,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 446,
+   "completion_tokens": 1445,
+   "total_tokens": 1891
+  },
+  "text_source": "content",
+  "prompt_sha256": "c7073d8a6be134acf9228457ed6e0d78ac14218afdadbafe4c2e4572fb42003e",
+  "prompt_chars": 1249,
+  "response_sha256": "6cb9fc0947105ca6e732af1aeeae2e02a1a34fbc9dc8cd15c494513ac96784bd",
+  "response_chars": 1427,
+  "text": "## 结论：提案指导不适用\n\n提案指导针对的是“后台/异步子 Agent 委派生命周期”（提交-收集解耦、可取消、句柄穿越压缩、完成通知）。本缺陷是 pytest 用例中**对持久化推送状态的快照式硬编码断言**，属于测试数据/隔离结构债，与异步委派语义无关，拦截动作也不同，故不采纳该指导。\n\n## 根因假设\n\n- `test_11_push_due_live_arrears_and_pushed_closure` 把上一环境快照里观测到的**累计态绝对值**写死进断言：B62 推送前 `pending_batch_count=23`（23 批欠账）与 `last_section_pushed=826`。\n- 但同一用例或者同套用例中，B62 推送动作执行后真实存储已经被排空：现场 `pending_batch_count=0`，累计值亦随之推进，导致“推送前欠账”“推送后闭包”两项快照期望对不上。\n- 更深层问题：测试**未构造隔离的初始状态**，而是依赖共享/外部持久状态；断言的是绝对快照而非“动作前后增量 + 不变量”，因此单跑往往通过，全量 pytest 因前置用例已推进状态而假红（顺序/状态耦合污染）。这与 PCC 快照式期望属同族结构债：上一批推送漏掉的钉子在全量执行时显形。\n\n## 最早可拦截的检查（Shift-Left）\n\n1. **静态闸门（最早、最便宜）**：用 AST/lint 规则禁止测试断言中直接出现状态字段的魔法字面量（`last_section_pushed`、`pending_batch_count` 等），要求期望值由 fixture/构造器从同一真源推导。\n2. **隔离性闸门**：单测必须能独立复现——用临时目录/内存 store 为每个用例播种确定初态；CI 增加“同一测试连续跑两次 + 与相邻推送用例同批跑”的检查，任一结果不一致即判隔离性缺陷。\n3. **回归执行闸门**：合并前在最小可复现批次（`test_heartbeat_evolution_push_*.py` 或涵盖先前推送用例的子集）中运行，而不只跑单文件/单函数，避免“全量才红”的漏网。\n\n## 红 → 绿 验证大纲\n\n**红（复现与固化）**\n- 全量 `pytest` 跑出失败，并记录现场实际值（`pending_batch_count=0`、`last_section_pushed` 实际值），确认与硬编码 23/826 的差异。\n- 在同一文件先跑前置推送用例再跑 `test_11`，复现状态污染；单跑对比通过，证明是顺序/共享状态耦合。\n\n**改（测试重构）**\n- 用例内显式播种：fixture 建立隔离 store 并写入确定初态（例如 `last_section_pushed=826`、存在 23 批欠账待推），不读外部残留。\n- 断言改为**增量与不变量**：推送后 `pending_batch_count == 0`、`last_section_pushed == 初值 + 本次推送批数`、推送前后差值等于本次应推批数；错误信息打印实际值便于诊断。\n\n**绿（验证闭环）**\n- 单跑该用例通过；全量 `pytest` 通过；连续两次运行结果一致。\n- 与 B62 及相邻推送用例同批运行时结果不受前置执行影响。\n- 开启 AST/lint 规则后无新增告警，作为回归护栏长期生效。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:52Z",
+ "item_id": "KB-AUDIT139",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "832001b412c64d4a10ff8355dd48124f5d6177775905b446b55493af74da763b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.894,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 667,
+   "completion_tokens": 1727,
+   "total_tokens": 2394
+  },
+  "text_source": "content",
+  "prompt_sha256": "2920f8889a77f092f9cb8d0aa404d164221831b0f9e02e2e8672d803e51ea2d7",
+  "prompt_chars": 1932,
+  "response_sha256": "1dcaf5d3391e0a50d7fb6d201cbf7c5dbdc22231040f084e70aac104f33f35be",
+  "response_chars": 1849,
+  "text": "## 补救计划（prereg 共享态污染 · 假红治理）\n\n### 1. 根因假设\n- `setUpClass` 加载的 `cls.prereg` 是**跨测试方法共享的可变 dict**；`test_01_prereg_pre_lock` 用 `frozen[_k] = ...` **原地写回**（`frozen` 若只是引用别名而非副本，则等于直接改 `cls.prereg`）。\n- `test_02_prereg_digest_intact_after_backfill` 又从同一 `cls.prereg` 重算 digest，与锁定值对拍 → 仅在「test_01 先跑」的执行序下失配（9bd919d2 ≠ 6158d095）。\n- 属于**顺序耦合假红**：单跑 test_02 应绿，串跑才红；该失败陈述的是「上一个测试改过共享 fixture」，不是 digest 语义本身坏了。\n\n### 2. 最左移的检查（shift-left）\n按「不靠自我宣称、靠外部证据 + 制度化常驻约束」的原则，取**最先能拦住的那一层**：\n\n1. **静态门（最左）**：CI/pre-commit 加 AST/semgrep 规则，禁止测试中对 `cls.<attr>[...] =` 或对 fixture 加载对象的原地下标赋值；命中即拦。\n2. **运行期不变量门（次左，性价比最高）**：`conftest.py` 里 autouse fixture 在 `setUpClass` 后对 `cls.prereg` 做 `copy.deepcopy` 快照，`tearDownMethod` 断言原对象未变 → 在**第一个污染发生的测试**就红，而不是等 test_02 才暴露。\n3. **顺序扰动门**：CI 增加 `pytest -p randomly` 多 seed 与反序执行的作业（单次运行绿不足为证，需多样本/多序稳健）。\n4. **硬不可变**：`setUpClass` 中把 `cls.prereg` 包成 `MappingProxyType`（或递归冻结），违规写入即时 `TypeError`，把「约定」升级为「机制」。\n\n### 3. 红 → 绿验证提纲\n**红（复现，固定外部证据）**\n- 同会话串跑：`pytest ...::test_01_prereg_pre_lock ...::test_02_prereg_digest_intact_after_backfill` → 复现 digest 9bd919d2 ≠ 6158d095。\n- 反向对照：单跑 test_02 → 绿；证明红是序耦合而非语义缺陷。\n- 用第 2 条的快照断言在设计时先红，确认「污染源=test_01 的原地写」。\n\n**修（最小改动）**\n- `test_01` 内改为 `frozen = dict(cls.prereg)`（嵌套则 `copy.deepcopy`）后再覆盖 `frozen[_k]`；**任何路径不得写 `cls.prereg`**。\n- `setUpClass` 冻结 `cls.prereg`（MappingProxyType），使同类回归在写入点即失败。\n\n**绿（多序 + 全量，逐条给外部输出）**\n1. test_02 单跑 → 一致（锁定值 6158d095）。\n2. test_01 → test_02 正序 → 一致。\n3. test_02 → test_01 反序 → 一致。\n4. `randomly` 多 seed（≥5）与 xdist `-n auto` → 全绿，digest 稳定为锁定值。\n5. 整文件 + 整 suite → 无新增失败。\n6. 快照不变量断言 + AST 规则均在 CI 常驻（一次性提醒无效，需制度化门禁）。\n\n### 4. 诚实边界\n- 台账仅给出 `frozen[_k]=…` 这一处写点与两个 digest 值；**未现场重读仓库代码**，落地前需确认：①`frozen` 是否确为 `cls.prereg` 的别名（若是副本，则根因需重定向）；②是否存在其它测试/tearDown 对 `cls.prereg` 的写入；③嵌套结构是否被间接共享（`dict()` 浅拷贝不够时须 `deepcopy`）。\n- 单次绿不足以结论；以多序/多样本运行结果作为「已修」的判据，而非修补者自评。",
+  "coverage": 0.5098
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:03Z",
+ "item_id": "KB-AUDIT39",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "2d782f33ecc58236d8388e67793198c27165b7db2611ebbd9adc8c41566e902b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.933,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 475,
+   "completion_tokens": 2493,
+   "total_tokens": 2968
+  },
+  "text_source": "content",
+  "prompt_sha256": "59f007bcae993041b566530032e0f76b6d22688210bcdd8d41f06afdf6b03ce0",
+  "prompt_chars": 1428,
+  "response_sha256": "963443f7e9a250ed3154f8d6a9d337da77961ae63beb7ee40bb63670b7190938",
+  "response_chars": 918,
+  "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把“仓库当前合法库存”当成常量快照：漂移字段集合、等价字段集合、剩余漂移数量均硬编码。合法新增账本/测试/审计条目会改变这些集合与计数，但语义契约未变，导致级联假红和手工同步。根因不是“数量变了”，而是**期望来源不是单一权威清单/模式，而是重复字面量**；测试把可增长库存误当成稳定接口。\n\n**Shift-left 最早检查**  \n在首次引入这些快照的 PR 就应有一个契约/增长模拟检查：在临时仓库副本中合法新增一条 ledger/test/audit 条目（不修改测试常量），运行 `live_regression` 和相关测试，必须保持绿；同时静态门禁禁止在 `live_regression` 和 `tests/test_proof_claim_comparator_20261201.py` 中硬编码库存集合/剩余计数。该检查应在 CI 的单元/契约层，而不是等到账本增长后才发现。\n\n**红→绿验证 outline**  \n1. **红**：新增“合法增长”回归测试：基于夹具临时新增合法字段/条目，保持快照字面量不变；当前 `live_regression` 与 test_11/12/20 应因集合或剩余计数不匹配而失败。  \n2. **重构**：从权威 schema/清单或解析器派生实际字段集合、等价关系与漂移数；剩余项改为“按稳定 ID 的 allowlist + 原因”校验，断言“无未分类漂移/无未知字段”，而非断言字面总数；测试改为属性/参数化断言，不再复制清单。  \n3. **绿**：现有基线通过；合法增长夹具不改测试常量也通过；负向变异仍红：删除必需字段、加入未登记字段、注入未解释漂移必须失败。  \n4. **独立验收**：在干净临时副本运行完整套件与增长/变异测试；确认无硬编码计数/集合残留，且没有通过放宽断言或跳过测试变绿。\n\n**成熟度证据边界**：本修复不声索 Lx 等级；它属于过程修订（去快照化、可维护性），不是产品比较器能力提升。验收以独立增长夹具和负向变异为准，避免单一评估器自证。",
+  "coverage": 0.625
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

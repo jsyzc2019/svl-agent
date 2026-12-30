@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:22Z",
+ "item_id": "KB-AUDIT26",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "1b045a53f0de87957d45fac0869d81c7b4f612b200565e21489c6a38e3588c56",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.424,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 409,
+   "completion_tokens": 1564,
+   "total_tokens": 1973
+  },
+  "text_source": "content",
+  "prompt_sha256": "0757e1473c6659f9aa1e9d3539da47d09f5697b6bb0536c0889e3b1d917921bd",
+  "prompt_chars": 1239,
+  "response_sha256": "0971235627e36bca19f7528873b760b8254d39733a57d8a80b3c169fe4a283a6",
+  "response_chars": 949,
+  "text": "**根因假设（待干预验证）**\n- 直接机制：缺陷记录准入门禁缺失——写入 ledger 时只记录 witness，不校验其 `proven` 状态与 red→green 证据；CI 也未把该规则实现为**阻断性 required check**，因此“失败检查才是约束”落空。\n- 上游级联可能：证据字段/校验器未实现，或已实现但未接入记录写入路径/CI 必过项。\n- 内在缺陷可能：流程规则未被编码成可失败检查，仅停留在文档/人工约定。\n- 不能仅凭台账共现或 CI 聚合结果断言是“上游未接线”还是“内在门禁缺失”；需固定其余字段，仅受控切换 witness 状态来验证门禁因果。\n\n**最早可捕获点（shift-left）**\n1. **记录写入/提交时**：在 ledger API/CLI 的 schema/validator 或 pre-commit 中校验 witness 必须 `proven` 且含可验证 red→green 证据；非法记录直接拒绝写入。\n2. **PR 合并前**：同一校验作为 CI required status check 阻断；全量测试仅作后置兜底，不作为最早检查。\n\n**red→green 验证 Outline**\n1. **Red**：构造非法记录——(a) witness 未 proven；(b) 非 red→green；尝试写入/提交。测试期望“拒绝”，当前却“成功落账”或 CI 放行，得到红灯失败用例。另构造 PR 引入非法记录，验证 required check 当前不阻断。\n2. **Green**：实现并接入校验器——非法状态返回可操作错误并阻止写入/合并；合法 `proven + red→green` 记录通过；将该检查设为 CI 必过项并开启分支保护，禁止仅告警或绕过。\n3. **受控干预矩阵**：固定其他字段，仅切换 witness 状态 `{缺失, 未 proven, proven但非红绿, proven且红绿}`，断言前三种被拒、最后一种通过；同时覆盖直接 API 写入路径与 CI 路径，证明结果随被控状态变化而非仅共现。\n4. **回归**：全量测试确认合法记录不回归；审计日志记录拒绝原因，确保门禁可观测。",
+  "coverage": 0.6154
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

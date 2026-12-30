@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:46Z",
+ "item_id": "KB-R04",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "87847056535e3d04ac17806116560e06cf3471dc0f27b51688e501e68666c39c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.305,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 308,
+   "completion_tokens": 2638,
+   "total_tokens": 2946
+  },
+  "text_source": "content",
+  "prompt_sha256": "b5df0eb243958f8337ba3e157bc484c08b33b9b6a09abe18a3b5b3a154b90c4e",
+  "prompt_chars": 868,
+  "response_sha256": "78c4311e99a63b6e6b08f03a6d6a783fcf93ef285fa68871a220e8b0a09ce448",
+  "response_chars": 855,
+  "text": "**根因假设**\n- 批量文本替换的匹配锚点/边界过宽，替换区间吞掉了 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言片段复制进循环尾；缺少基于 AST/结构化编辑的前后置校验。\n- 验证盲区：只检查“注入后测试通过”，未检查断言库存与“守卫可失败性”；空转恒过或 `NameError` 未被区分，导致 6 个 prereg 锁测试失效。\n\n**最早可捕获点（shift-left）**\n- 在补丁生成/编辑阶段阻止：逐文件用 AST/libcst 或唯一锚点结构化替换；替换前记录目标循环内 Assert 节点，替换后强制校验 `assertEqual(_sha8(rel), sha)` 数量/位置不变、循环尾无残留 `v`、文件可编译。\n- 编辑后立即跑最小门禁：逐文件临时篡改一个冻结 SHA，要求目标测试以**断言失败**退出；仍绿或 `NameError` 均判失败。此门禁应进入 pre-commit/CI。\n\n**红→绿验证**\n- **Red**：对当前 6 个文件运行断言库存/AST 守卫，应失败并列出缺失断言行与残留 `v`。再在临时副本逐个篡改 SHA 跑 `test_03`：当前应表现为空转仍绿或非断言错误（`NameError`），记录为红。判定标准必须是“篡改后出现 `_sha8` 断言失败”，不能只看退出码。\n- **Green**：结构化恢复 6 处循环内断言并删除循环尾 `v` 残留；编译与 AST 守卫通过；定向测试正常通过；逐文件 SHA 篡改均触发真实断言失败而非 `NameError`。篡改值应使用独立固定的错误 SHA/预计算值，不能由被测 `_sha8` 同源生成，避免“生成→拟合”式同义反复自证；加入至少一个非线性失配挑战。最后跑相关全量测试并固化守卫与 mutation probe。若只有正常绿、未过 mutation 验证，应主动降级宣称“守卫有效性未确认”。",
+  "coverage": 0.4203
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

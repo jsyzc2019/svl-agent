@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:48Z",
+ "item_id": "KB-AUDIT122",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "2811f1024e7516afcd6903fff9cd3eea81d43f4595304c6000afbae101a99941",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.109,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 551,
+   "completion_tokens": 1992,
+   "total_tokens": 2543
+  },
+  "text_source": "content",
+  "prompt_sha256": "87162cd47ffc3e134786bcad0de45ced846e0eaaa89707cd9e036779619f4d82",
+  "prompt_chars": 1936,
+  "response_sha256": "fcdd2066ab3d8ba0594c704f9b382f1770b0816112d2a875488ff35287903abd",
+  "response_chars": 983,
+  "text": "### 根因假设\n主因不是“手滑”，而是**真源未单点化 + 同步靠人工散点执行**：\n- `baselines.json` 顶层镜像与 `seven_piece` 双处并存，二者都可人工维护，缺少“唯一权威源/生成关系”约束；\n- 全仓 SHA 钉以手工替换方式散落约 95 个文件，缺少生成器、白名单和漂移门禁；\n- 上一次 `shift_left fingerprint 2ddc342e` 的修复很可能只补了当时症状，未把“禁止双源、禁止手工散点钉”结构化为机器约束，导致复发；\n- 确认偏误的“独立性近似”在这里是放大器：把同源批量替换后的多处局部一致误当成相互独立验证，忽略它们共享同一失败模式；因此不能靠“提醒仔细”，要靠外部化检查与单一信源。\n\n### 最早可捕获检查（shift-left）\n放在**编辑后、提交前/pre-commit**，最迟 PR CI 的第一道静态门禁：\n1. **双处等价检查**：解析 `baselines.json` 顶层镜像与 `seven_piece`，断言同源/等价；任一单边修改即失败。\n2. **散点 SHA 钉白名单扫描**：全仓匹配 SHA 钉，只允许出现在生成文件或显式清单；手工散点命中即失败。\n3. **生成器幂等检查**：运行生成器后 `git diff --exit-code`，证明所有镜像与钉可由单一真源派生。\n4. **历史行保护**：结构化更新只允许改钉字段/指定 JSON 路径，检测非钉行增删改。\n\n### 红→绿验证大纲\n- **红**：在测试分支注入最小复现：只改顶层镜像、只改 `seven_piece`、手改一个散点 SHA、生成器重跑产生 diff、篡改一条历史非钉行。先确认现有流程会漏过或产生假红，并把这些场景固化为失败测试/CI 用例。\n- **绿**：选定唯一权威源；另一处镜像与全仓 SHA 钉改为生成或引用；删除手工替换路径；启用上述 pre-commit/PR 门禁，并纳入 `2ddc342e` 回归用例。\n- **验收断言**：注入用例全部被最早门禁拦截；正常生成后工作区 clean；三条目 KB 写回回放通过，同步轮次降至“一次生成+一次校验”，无 4 类假红、无历史行误改；记录耗时与改动文件数，证明不再需要约 40 分钟/95 文件/6 轮同步。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

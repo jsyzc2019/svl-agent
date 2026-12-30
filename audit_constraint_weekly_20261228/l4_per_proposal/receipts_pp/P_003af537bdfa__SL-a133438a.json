@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:26Z",
+ "item_id": "KB-AUDIT118",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "e2f2d619d43558e61b10040cf405028fc734e6f979fd66125c3e647643530cf2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 52.796,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 762,
+   "completion_tokens": 5031,
+   "total_tokens": 5793
+  },
+  "text_source": "content",
+  "prompt_sha256": "1ad4b97f512d3f0c3411f5df7f9f7b75dab6d44b329aff0c53432d17232f7128",
+  "prompt_chars": 1915,
+  "response_sha256": "dba61274f1ff297ec174de00610d775f5c2aeeb757363c56655a198cbcabf88e",
+  "response_chars": 1505,
+  "text": "## 根因假设\n四项非绿不是四个孤立问题，共同根因是**自检器依赖局部、静态、后置验证，缺少“必要条件前置 + 全仓闭包 + 语义契约 + 负对照基线”**：\n1. `boundary_attestation` 把昂贵 `re.split/fullmatch` 放在字面前缀必要条件之前，逐行无条件分词，导致冷扫描超时。\n2. `live_regression` 用例创建与主/二级契约登记解耦，形成 `NO_CONTRACT` 盲区。\n3. 地基互钉只做局部再基线，未按互钉图做全仓闭包，单点更新触发级联陈旧。\n4. `proof_claim_comparator` 用快照硬编码仓库规模/数量，而非语义不变量与登记表，合法增长必然腐坏。\n5. 同时缺少“空机制/无改动”背景噪声基线与判据预注册，所以“通过”可能混入测量/观察者效应，不能全部归功于机制。\n\n## 最早可捕获检查（Shift-left）\n- **① 扫描器**：在扫描器单测/PR 阶段用大仓代表夹具+微基准强制断言“未过硬前缀必要条件不得 `re.split/fullmatch`”。最早可在设计评审和单测捕获，不等夜间冷扫描。\n- **② 契约**：在 `live_regression` 用例创建/提交时做 schema+注册事务检查，同一变更必须含 `all_passed` 与主/二级契约；缺失直接拒收。\n- **③ 互钉**：任意地基 pin 变更时由 pre-commit/CI 做**动态全仓反向钉闭包检查**，不等再基线级联后补救。\n- **④ comparator**：在期望定义/单测阶段禁止快照计数，改为契约/语义断言，并预注册负例：合法增长须通过、未登记/矛盾增长须失败。\n- 跨项：判据先锁定，运行空机制/无改动对照，记录上下文与背景通过率。\n\n## Red → Green 验证提纲\n先落会红的回归测试并永久保留，再修到绿。\n\n**Red（复现与基线）**\n- 复现 10 例非绿：1 例冷扫描 TIMEOUT、6 例 `NO_CONTRACT`、3 例 pin 陈旧、comparator 被合法增长甩开。\n- 插桩确认无字面前缀行仍触发 `split/fullmatch`；构造单 pin 变更验证当前未阻断级联。\n- 建空机制/无改动负对照与未登记用例负例：应失败；若当前通过，则记为测量缺陷。\n- 记录背景通过率/假阳性、仓库版本、语料规模、运行环境与历史失败，避免把“观察后改阈值”当结果。\n\n**Green（修复与门禁）**\n- ① 字面前缀前置后再分词/匹配；优化前后 golden 语料匹配集合一致；大夹具冷扫描低于约定 CI 预算且无 TIMEOUT。\n- ② 6 例补齐 `all_passed` 并登记主/二级契约，`NO_CONTRACT=0`；新增无契约用例在创建阶段即被拒。\n- ③ 一次性全仓扫钉并更新全部受影响 pin（本轮观测 49 处，但数量不写死，动态扫描）；互钉闭包陈旧为 0，单 pin 变更未闭包即阻断。\n- ④ comparator 改语义/契约驱动：接受合法增长、拒绝未登记或矛盾增长，无硬编码快照计数。\n- ⑤ 空机制/负对照不得通过实质门禁；通过率按上下文分层报告，避免高异质性/时间漂移下用单一合并值外推；原始日志留档并独立复核，防观察者偏倚。\n\n**退出标准**：10 例全绿、`NO_CONTRACT=0`、pin 闭包陈旧=0、冷扫描不超时、comparator 正负例均符合预期、空对照不产生“伪机制通过”，且上述红测全部转为常驻 CI 回归门禁。",
+  "coverage": 0.5844
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

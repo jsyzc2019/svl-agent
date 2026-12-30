@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:26Z",
+ "fold": "fold3",
+ "task_id": "SL-a378f9f2",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 6.774,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 214,
+    "completion_tokens": 1063,
+    "total_tokens": 1277
+   },
+   "text_source": "content",
+   "prompt_sha256": "b0c11018f607e78f60238d5bb334849e0dbf6e3f976da77671660f2c2db30148",
+   "prompt_chars": 602,
+   "response_sha256": "14f9d83ca6ae5dfd4ab17a6de631fed63aa32d6db8ed280483e9e9eaaa6336b2",
+   "response_chars": 759,
+   "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把“当前仓库快照”当作断言：漂移/等价字段集合、剩余漂移数量均写死。它们实际依赖账本、测试、审计目录的瞬时规模，而不是比较器的稳定语义契约；仓库合法增长时，快照期望与真实结果必然脱节，产生级联假红和手工同步。\n\n**左移最早检查**  \n在单元测试层增加“合成仓库增长”契约测试（无需真实仓库）：用临时目录构造最小 ledger/test/audit，先跑基线，再追加一条合法记录/路径/测试，断言比较器对既有条目的分类不变、新增条目按明确规则归类，且不因总数变化而失败。该测试应可在本地 pre-commit 或最快 CI job 运行，早于 `live_regression` 集成测试；同时加静态守卫禁止测试中硬编码剩余漂移数量或完整字段集合。\n\n**红→绿验证提纲**  \n1. **红**：新增上述增长契约测试，在当前实现上追加合法条目后运行，确认 `live_regression` 或 `test_11/12/20` 因硬编码集合/数量出现假红。  \n2. **重构**：将字段集合改为从单一 schema/策略模块派生（或由产物显式声明），将绝对剩余漂移数量改为“分类不变量 + 允许预算/增量基线”，`live_regression` 使用确定性动态发现与显式排除规则。  \n3. **绿**：增长契约测试通过；现有 `test_11/12/20` 改为断言语义分类而非快照计数；在真实仓库上运行 `live_regression`，确认合法增长不再触发假红。  \n4. **防回归**：保留一个“真实漂移仍应失败”的负向测试，并加 CI 守卫检查测试/生产代码中是否重新引入硬编码字段全集或剩余漂移数量。",
+   "coverage": 0.525
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 14.895,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15292,
+    "completion_tokens": 2544,
+    "total_tokens": 17836
+   },
+   "text_source": "content",
+   "prompt_sha256": "f31e53e9c337bcc79fa51f5579be07485d7115b1cd6fab929a997d5430d95fc6",
+   "prompt_chars": 40092,
+   "response_sha256": "7f347313ab4a37091fba054fe2e7a833a69f65506dce9d6ffb0e849600b30e46",
+   "response_chars": 1030,
+   "text": "## 根因假设\n\n把“当前账本/测试/审计目录的字段集合与剩余漂移数量”这类**会随仓库合法增长而变化的观察值**，误当成了**稳定契约真值**，并以字面量快照写入 `live_regression` 与 `test_11/12/20`。同时实现与测试各自维护一份期望副本，缺少单一事实源；一旦目录合法增长，快照过期即产生级联假红，而人工同步又掩盖了真实漂移。根因不是“断言太严”，而是**断言对象与口径不对等**：把可扩展集合的全量快照当契约，未区分“必须稳定的核心字段”与“允许增长的可选/派生字段”。\n\n## 最早检查（shift-left）\n\n在测试编写/PR 评审阶段就应检查“期望是否可在不修改测试的前提下随合法增长通过”。可落地的最早自动检查：\n\n- 一个 meta-test / pre-commit 规则：禁止 `live_regression` 和 `test_11/12/20` 对受管目录的字段集合或剩余漂移数量做字面量全量相等断言；要求期望由共享发现函数动态派生，或只断言关系不变量（子集、超集、单调性、分类完整性、数量=派生结果）。\n- 一个“增长探针”测试：在临时 fixture 中向账本/测试/审计目录加入一个合法新条目，运行比较器与相关测试。若必须改测试才能绿，说明快照式期望已腐坏。该探针应在日常 CI 中常驻，而不是等真实账本增长后才暴露。\n\n## 红→绿验证大纲\n\n**红：** 在临时仓库/fixture 中新增一个合法字段或审计条目，不修改测试与 `live_regression`。运行 `test_11/12/20` 与 `live_regression`，应复现因硬编码集合/数量过期导致的假红；记录失败信息，确认失败来自快照而非真实契约违反。\n\n**修复：** 抽出单一发现函数（如 `discover_*_fields()` / `compute_drift_sets()`），从受管目录动态推导集合与剩余漂移数量；断言改为关系不变量：核心字段必须存在，增长字段允许出现但必须被正确分类，未知/非法漂移仍报错；数量由分类结果推导，不做固定字面量相等。删除实现与测试中的重复快照副本。\n\n**绿：** 重新运行增长探针，合法增长下应全绿且无需手工同步；再运行原测试套件，并注入一个真正违规的字段/漂移作为反例，应仍红，证明修复没有把守卫弱化为“永远通过”。最后连续添加多个合法条目且不改测试文件，回归通过。",
+   "coverage": 0.575
+  }
+ },
+ "delta_coverage": 0.04999999999999993,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

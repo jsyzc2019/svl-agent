@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:14:15Z",
+ "item_id": "KB-AUDIT151",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "5ec26603ba780cf2a62563c156423b4b4cf721f243febb06c61d2113bddf70b3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.466,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 497,
+   "completion_tokens": 1781,
+   "total_tokens": 2278
+  },
+  "text_source": "content",
+  "prompt_sha256": "b2c8cebae206daaaf5fe5d8bb4d86d5da5fbb4c3bc150c7d45c13b802e0fec0c",
+  "prompt_chars": 1485,
+  "response_sha256": "522a63ca1cd20c198e31772d9e1a39a2008a68ff8e6f1f45e4312e133523bf97",
+  "response_chars": 860,
+  "text": "**根因假设**：`build_readme_stats --write` 采用多文件非原子写入，且写入集合与 `RELEASE_MANIFEST` 不一致：只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，却不重建 manifest。整点调度与全量 pytest 共享同一工作树时，测试读到“部分新、部分旧”的中间态，导致 manifest 中途失配，尾部 4 用例假红。核心不是测试抖动，而是发布写路径缺少“写集合闭包 + 原子可见性”。\n\n**最早可抓住的检查（shift-left）**：在 `build_readme_stats --write` 的最小契约测试中枚举实际写入文件集合，并断言：若任何被 `RELEASE_MANIFEST` 索引的文件被改写，则 manifest 必须同批次重建；同时用临时目录模拟“写者暂停在半写点、读者校验 manifest”的最小并发测试。该检查应早于全量 pytest，在写命令契约层即失败。\n\n**红→绿验证大纲**：\n1. **红**：构造半写窗口（写者写完 4 文档/快照后暂停，读者读 manifest），断言当前实现出现 manifest 失配；再跑“调度写入 + 最小 pytest 读 manifest”并发冒烟，复现尾部假红。\n2. **绿**：改为临时目录生成完整发布集合并原子切换；或为发布写/测试读加同一把锁并保证 manifest 与引用文件同批生成；若只写派生文档，则禁止其与 manifest 索引集合重叠。\n3. **回归**：循环并发写者+manifest 校验压力测试；全量 pytest 多次运行无尾部 4 用例假红；校验失败时不替换现行版本、无残留临时文件/锁泄漏。\n\n**判断纪律**：不要凭“重跑就绿”或主观感觉判定为测试不稳定；先复现半写时间窗，用环境可预测性与可学习反馈校准判断。若“测试自身不稳定”与“调度竞态”两种解释对立，用共同边界条件（manifest 读取时是否可能处于跨文件半写态）裁定。",
+  "coverage": 0.9259
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

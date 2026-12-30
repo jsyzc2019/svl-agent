@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:42Z",
+ "item_id": "KB-AUDIT22",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "eea4e3de01c86a1711c75ec7b5eb1aeb2c7149b233aef1e2af02239e12cd4de3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.113,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 602,
+   "completion_tokens": 1956,
+   "total_tokens": 2558
+  },
+  "text_source": "content",
+  "prompt_sha256": "f1c4aa5f7612e40ab0c6d542a8011e35a68ae3a68efb657765dd5a5cdecd2f71",
+  "prompt_chars": 1955,
+  "response_sha256": "51b5f609ca12743a3eec5442f3d8302e22f8333260da23930d80513129e8b167",
+  "response_chars": 1010,
+  "text": "**根因假设**\n- `vendor_proposer.propose` 的供应商响应归一化仍按旧契约只读 `reasoning`，未覆盖 DeepSeek 真实字段 `reasoning_content`；HTTP 200 被当作成功，但字段抽取得到 `text=None`。\n- 解析层缺少“成功响应必须能按已知字段映射提取文本”的契约校验，且把“字段缺失/解析失败”与真实空内容混为 `empty_response`，导致实验单元误判。\n\n**最早可拦截检查（shift-left）**\n- 在 adapter/contract test 层加入录制的真实 DeepSeek HTTP 200 响应 fixture（含 `reasoning_content`，分别覆盖有/无 `content`），直接调用 `propose`，断言：`text` 非空、reasoning 字段正确保留、不得归类为 `empty_response`。\n- 该测试应在 PR/CI 阶段阻断，早于实验单元运行；更早可在供应商字段映射评审和响应 schema 校验中维护兼容矩阵。\n\n**红→绿验证大纲**\n1. **红**：加入 DeepSeek fixture，当前代码返回 `text=None` 并标记 `empty_response`，测试失败。\n2. **修复**：在 vendor normalizer 增加显式字段映射 `reasoning_content -> reasoning`，并明确最终文本字段来源（如 `content`）；缺失/未知字段应产生明确的 `vendor_response_parse_error`，不得静默 `None`。\n3. **绿**：同一 fixture 通过，`text` 非空、reasoning 保留、错误分类正确。\n4. **回归**：旧供应商 `reasoning` 路径、仅有 `content`、真正空 `content`/空 `choices` 仍判空、非 200 处理不变；为所有已支持供应商补 schema/contract 测试。\n5. **观测验收**：记录字段缺失与解析失败指标；实验单元不再把供应商字段缺失误报为 `empty_response`。\n\n注：该缺陷属于供应商响应契约/字段映射问题，不涉及策略演化接地诚实性，故不套用相关四维作为根因或验收项。",
+  "coverage": 0.9444
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

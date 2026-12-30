@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:47Z",
+ "item_id": "KB-STRUCT01",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "d26b820b7bd09fddb42acff6267b24a1075da14e1486ad8780f3013d04aaf925",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.133,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 427,
+   "completion_tokens": 3120,
+   "total_tokens": 3547
+  },
+  "text_source": "content",
+  "prompt_sha256": "78f88cf694edcccc6a3a168f9b0d8d1d9f5d3907aa90befeab0329213870da53",
+  "prompt_chars": 1084,
+  "response_sha256": "caa8ee610efb2453de2b2bd2da3c91f2954aa1b060e99c3e5b57e50f15295ae3",
+  "response_chars": 1364,
+  "text": "## 根因假设\n`setUpClass` 把 JSON 解析成可变的 `cls.prereg` 并在测试间共享；`test_01_prereg_pre_lock` 对 `frozen[_k]` 直接赋值，属于对共享 fixture 的原地写。`test_02_prereg_digest_intact_after_backfill` 又从同一 `cls.prereg` 重算 digest，读到被 `test_01` 覆盖后的值，因此得到 `9bd919d2 ≠ 6158d095`。这不是 digest 算法错误，而是测试间可变共享态未隔离导致的顺序耦合假红。注意：若 `frozen` 是嵌套 dict，`dict(cls.prereg)` 浅拷贝仍会共享 `frozen`，必须 `copy.deepcopy` 或同时复制嵌套层。\n\n## 最早检查（shift-left）\n- **运行期最早**：`setUpClass` 后记录 canonical prereg 的 digest/深拷贝基线；每个测试结束（或 `test_01` return 前）断言 `cls.prereg` 与基线一致。这样在 `test_01` 后立即红，早于 `test_02` 的 digest 对拍。\n- **更左的静态/CI 检查**：禁止测试代码对 `cls.prereg[...]`、`frozen[...]` 等共享 fixture 直接赋值；CI 增加随机/逆序执行。\n- **工程仓库审计口径**：此类对象无统计量可复算，应查 claim-vs-code 一致性、共享审计谱系是否被污染、以及“digest intact”声明的可证伪 guard，而不是套统计功效复算。\n\n## 修复\n1. `test_01` 改为局部副本：`local = copy.deepcopy(cls.prereg)`，覆盖写入 `local[\"frozen\"][k] = ...`；需要 override 判据时用新 dict 合并，绝不写 `cls.prereg`。\n2. 共享 fixture 改为函数级深拷贝/不可变视图；`setUpClass` 只加载 canonical JSON 和锁定 digest，不把可变对象直接暴露给测试。\n3. `test_02` 从 canonical source 或未污染快照重算 digest，断言等于锁定值，而非依赖可能被改写的 `cls.prereg`。\n\n## red→green 验证\n1. **Red**：同进程按 `test_01 → test_02` 复现 `9bd919d2 ≠ 6158d095`；单跑 `test_02` 或逆序应绿，确认顺序耦合。\n2. **加 guard**：基线 digest 断言在 `test_01` 后失败，证明能提前捕获污染。\n3. **修复后 Green**：`test_01 → test_02`、逆序、随机顺序、单测各自运行均通过；digest 等于锁定值；guard 通过。\n4. **CI 固化**：顺序无关矩阵 + 静态禁止共享 fixture 原地写 + 记录复现命令；确保“共享态不污染/digest intact”声明可被测试证伪。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

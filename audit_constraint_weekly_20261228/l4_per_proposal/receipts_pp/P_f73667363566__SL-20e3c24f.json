@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:35Z",
+ "item_id": "KB-AUDIT185",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "b26d9d6705a847d9d62bd41ee8cffc87569ceae118c5fbf85cf3b2778d6be8df",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.464,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 792,
+   "completion_tokens": 2862,
+   "total_tokens": 3654
+  },
+  "text_source": "content",
+  "prompt_sha256": "7cb8d000431b31a44ee6cda958fd42cf87833b9cc25bca5af854eda3c19acc7f",
+  "prompt_chars": 2586,
+  "response_sha256": "8de49a691d76aee99afa4d12e275488fe126bd963a38cc84d53431a71b0ac91f",
+  "response_chars": 1038,
+  "text": "## 根因假设\n- 批量注入脚本用非结构化文本替换/正则匹配“冻结 SHA 覆盖块”边界，未识别 Python 循环体和缩进层级，导致 6 个 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被替换窗口吞掉。\n- 替换结束边界过宽或锚点不唯一，使相邻正向用例的 `v` 断言残留被拼入循环尾。\n- 验收只看了“注入后测试通过”，没有验证断言仍存在、仍会因错误 SHA 失败；因此出现 NameError 或恒过型空转时未被识别。\n\n## 最早拦截点（shift-left）\n最早应在**补丁生成/提交前（pre-commit）**拦截，而不是全量 pytest 之后：\n1. **逐文件结构化编辑**：用 AST/tokenize/libcst 定位目标函数与循环体，禁止跨文件全局字符串替换；每个文件生成独立 diff。\n2. **守卫存在性静态门禁**：对 6 个目标文件做 AST 审计，确认循环体内存在 `assertEqual(_sha8(rel), sha)` 且数量/位置符合预期；禁止循环尾出现相邻正向用例的 `v` 断言残留。\n3. **最小有效性探针**：临时篡改一个 SHA 或 `_sha8` 返回值，目标测试必须真实因断言失败而非 NameError/恒过；随后恢复并确认通过。\n\n## 红→绿验证提纲\n**红**\n- AST 审计失败：6 个循环体缺 `assertEqual(_sha8(rel), sha)`，或检测到循环尾混入 `v` 断言。\n- 变异探针仍绿灯或报 NameError，证明守卫未真正生效。\n\n**修复**\n- 按文件恢复循环体内的断言行，删除混入的 `v` 断言；仅做结构化编辑，不做批量文本替换。\n\n**绿**\n- 逐文件 AST 审计通过：断言在循环体内且无残留混入。\n- 对每个目标文件做一次 SHA 篡改探针：目标测试必须以断言失败（非 NameError），恢复后通过。\n- 先跑目标测试模块，再跑相关测试集；检查 diff 无意外文件/行变化。\n\n**合入判据**：pytest 通过只是“观察态通过”；必须同时有 AST 守卫审计与变异探针“调整态通过”。两者冲突时按假设违背警报处理，停止合入并回查，不择一报绿。\n\n> 提案方法学仅借用“观察通过≠有效通过、判据冲突是假设违背警报、常用替换模式不等于正确”的哲学镜像；不宣称本仓存在 NMA 结构或方法学同构。",
+  "coverage": 0.4348
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

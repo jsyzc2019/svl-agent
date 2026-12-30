@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:25Z",
+ "item_id": "KB-AUDIT01",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "4ba537e50cf4d0d93656b1874c1223e39485c20846ca30ef4506c2e8869eaade",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.96,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 261,
+   "completion_tokens": 3192,
+   "total_tokens": 3453
+  },
+  "text_source": "content",
+  "prompt_sha256": "b43000cbf65e1b16ff1c903c4ed14953d8c1696ed7d5cd4c37f51ef67df5bd21",
+  "prompt_chars": 755,
+  "response_sha256": "2becb4f9c12b768f4016d90c05c05ad84fab6f43dc89c738cbef3e2a32449646",
+  "response_chars": 1051,
+  "text": "**根因假设**  \n`build_readme_stats --write` 的写集合与 `RELEASE_MANIFEST` 的依赖契约不一致：它只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未重建 `RELEASE_MANIFEST`。整点调度与全量 pytest 并发时，pytest 在写事务中途读取 manifest，看到旧 manifest 与新派生文档/快照不匹配，触发中途失配，导致尾部 4 用例假红。本质是写入非原子、缺少并发隔离，不是用例逻辑错误。\n\n**最早可拦截检查（shift-left）**  \n- 在 PR 级快检/pre-commit（早于全量 pytest）增加契约测试：临时工作区执行 `build_readme_stats --write`，断言写集合覆盖 manifest 依赖，且 `RELEASE_MANIFEST` 被重建并与派生文档、`LIVE_STATE_SNAPSHOT` 一致。  \n- 增加确定性并发测试：用 barrier/hook 卡在“派生文件已写、manifest 未重建/发布”窗口，模拟 pytest 读取 manifest；旧实现应失败，不用 sleep 赌竞态。  \n- 守卫/审计检查按实际动作和产物判定（是否重建 manifest、是否拦截写后读不一致），不要用单一字面串包含（如 `'能否拦' in text`）作为判据；对“能否指出具体被拦动作”等等价措辞应按语义/动作词识别，避免假 REVIEW。\n\n**Red → Green 验证大纲**  \n1. **Red**：未修复代码运行新增契约/并发测试，断言 manifest 已更新或读取期间一致，稳定复现 manifest mismatch（对应尾部 4 用例）。  \n2. **Fix**：将 `RELEASE_MANIFEST` 纳入 `build_readme_stats --write` 的同一重建事务；采用临时文件 + 原子 rename/原子发布，或读写锁/版本化快照，保证读者只看到完整旧版或完整新版；失败不发布半成品。  \n3. **Green**：契约与并发测试稳定通过；执行 `build_readme_stats --write` 后 manifest 校验通过；相关 4 用例及全量 pytest 通过；再做调度写与 pytest 并发循环压测无假红。检查器另用等价措辞样本验证语义判定通过，不依赖单一字符串匹配。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:16Z",
+ "item_id": "KB-AUDIT109",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "022e94e61384055a670ed74429aad4ab6c0ee27b4c4d6637ad64bd95825b624c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.363,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 432,
+   "completion_tokens": 1971,
+   "total_tokens": 2403
+  },
+  "text_source": "content",
+  "prompt_sha256": "a0f0991d5fd39633b0b090841753eba44c0bdd258815dcdca4e490b7b57b41e3",
+  "prompt_chars": 1182,
+  "response_sha256": "628294375edc06532bfd1a06be126946b214e138374be405b1c7c0038521cfb8",
+  "response_chars": 985,
+  "text": "**根因假设**\n1. **单一事实源缺失**：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，且无生成/一致性约束；SHA 钉手工散点落在约 95 个文件。写回只能靠多轮同步，导致 6 轮同步、4 类假红和 1 次历史行误改。\n2. **复发门禁未固化**：与 `shift_left fingerprint 2ddc342e` 同类，说明上次 shift-left 回归检查未强制或可绕过；写回前缺少 dry-run、幂等和变更范围校验。\n3. **流程/组织诱因**：假红和同步压力下容易继续“追改”而非停止回滚；应设置退出/升级规则，裁定权归用户，防止承诺升级。另需防止把顶层聚合结论外推到 `seven_piece`/子群，必须显式层级与分层 flag。\n\n**最早可捕获检查（shift-left）**\n在首次编辑/提交前由 **pre-commit + PR CI 门禁**执行 baseline 不变量测试：\n- `baselines.json` 同时存在顶层镜像与 `seven_piece` 且无生成 provenance/等价声明 → fail；\n- 全仓 SHA 钉扫描：非生成区或未登记手工钉 → fail；\n- 写回脚本 dry-run diff 必须限定为 3 条目且不得触碰历史行。  \n最早应在第一次手工散点替换 SHA 钉时拦截，而不是等 KB 写回后。\n\n**红→绿验证大纲**\n- **Red**：构造事故 fixture（双处 baseline + 散点 SHA + 历史行），断言校验器失败并给出 canonical source/范围/行号；断言写回不得改历史行、同步轮次不得 >1、假红必须可解释。\n- **Green**：确定唯一 canonical 源，镜像由生成器产出；SHA 钉改为生成引用或集中登记；将 `2ddc342e` 回归固化到 pre-commit/CI；写回脚本幂等、支持 dry-run、范围白名单、历史行保护；同步 >1 或连续假红即停止并升级给用户裁定；为聚合层/子群增加显式 scope 与 stratified flag，禁止顶层聚合外推。运行 fixture 与全量测试，验证 diff 仅涉及 3 条目/生成物、0 历史误改、1 轮同步、假红可解释。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

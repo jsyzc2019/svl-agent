@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:43Z",
+ "item_id": "KB-AUDIT159",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "a01698cadc4773492a3a24e9d1ee4759357e2cf1eedf7aa0ec113bc008072387",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.346,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 546,
+   "completion_tokens": 1559,
+   "total_tokens": 2105
+  },
+  "text_source": "content",
+  "prompt_sha256": "babd4c62030df83e89dec6a0b021aa28b9986575a376fe7cd5484923d794d232",
+  "prompt_chars": 1706,
+  "response_sha256": "9a81cd2655a2893d78c6f7a20c492a73cd6c9c212a7d68e9e0ecae7208bad081",
+  "response_chars": 934,
+  "text": "**根因假设**：`vendor_proposer.propose` 的响应归一化层字段映射不完整：DeepSeek 返回 `reasoning_content`，代码回退分支只读 `reasoning`，导致 HTTP 200 解析成功但内部 `text=None`；实验单元随后把“字段映射/解析失败”误判为模型 `empty_response`。按 guidance 的镜像，应把“证据/原始响应评估”与“最终裁定格式（empty_response）”分开审计，不能让输出字段格式问题伪装成模型空响应。\n\n**最早可捕获检查（shift-left）**：在 `vendor_proposer` 适配器的契约/单元测试中，用最小化真实录制 DeepSeek HTTP 200 JSON（含 `reasoning_content`、不含 `reasoning`）断言归一化后的 `reasoning`/`text` 非空且字段映射正确；该检查应位于实验单元之前，并在 CI 中作为响应 schema 契约校验。另加静态/PR 检查禁止仅依赖单字段回退。\n\n**红→绿验证大纲**：\n1. **红**：新增失败测试：`HTTP 200 + reasoning_content` 时，`propose` 应返回非空文本/正确推理字段，且不触发 `empty_response`；当前因只读 `reasoning` 而失败。\n2. **绿**：在解析层增加显式字段映射与兼容回退顺序（`reasoning_content` → 既有 `reasoning`/兼容字段；正文 `text` 来源单独校验），保留原始字段诊断信息；区分“映射缺失”与“真实空响应”的结构化错误。\n3. **回归/边界**：旧格式 `reasoning` 仍通过；两字段同时存在时优先级明确；两者都缺失时返回解析错误而非 `empty_response`；实验单元层集成测试确认 HTTP 200 且字段可映射时不再误判。\n4. **方法学纪律**：先预注册上述失败测试与判定口径，再改代码；不预设“仅改字段名无效”，以具体测试验证格式修复确实消除误判；外部研究只作方法学镜像，不当作本缺陷实证。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,34 @@
+{
+ "schema": "l4b-baseline/v1",
+ "ts": "2026-12-30T07:43:26Z",
+ "task_id": "SL-d96e336d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.965,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 145,
+   "completion_tokens": 1244,
+   "total_tokens": 1389
+  },
+  "text_source": "content",
+  "prompt_sha256": "bb499ede4325a439b5aed57df0b6829d62cc3f7de465dbbf8ad065d7eeb9d827",
+  "prompt_chars": 488,
+  "response_sha256": "db9cbaca11a324ce6ea8c700a08e810d348d6c59b7e24914f7b04a2569a1e1f0",
+  "response_chars": 960,
+  "text": "**根因假设**：`vendor_proposer.propose` 的响应解析适配层在 `content` 为空时错误地只回退读取 `reasoning`，但 DeepSeek 实际返回的是 `choices[0].message.reasoning_content`。因此 HTTP 200 且响应有效时，解析结果仍为 `text=None`，下游实验单元把 `None` 判成 `empty_response`。贡献因素：缺少 DeepSeek 响应契约 fixture，回退逻辑静默失败且无 schema 校验。\n\n**最早可捕获检查（Shift-Left）**：在 PR 阶段的 `vendor_proposer` 适配器单测/契约测试中，使用录制的 DeepSeek 200 响应 fixture：`message.content = null`、`message.reasoning_content = \"...\"`，断言 `propose` 返回非空 `text` 且不产生 `empty_response`。该检查应位于适配器边界，早于集成测试和实验单元执行。\n\n**红→绿验证提纲**：\n1. **红**：新增失败测试：输入 DeepSeek 200 payload，`content=None`、`reasoning_content=\"analysis\"`，断言 `text == \"analysis\"` 且无 `empty_response`；当前实现应因 `text=None` 失败。\n2. **红**：补充边界测试：`content` 非空时优先 `content`；`content` 与 `reasoning_content` 均空时仍判 `empty_response`；兼容旧 `reasoning` 字段。\n3. **绿**：在解析层规范化提取顺序：`content` → `reasoning_content` → 旧 `reasoning`（仅兼容）→ `None`；下游 `empty_response` 仅基于规范化后的 `text` 判定。\n4. **回归**：运行适配器单测、本地 mock HTTP 契约测试及全量相关测试，确认 DeepSeek 真实响应不再误判。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

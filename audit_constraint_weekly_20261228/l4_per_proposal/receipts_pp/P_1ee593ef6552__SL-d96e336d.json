@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:59Z",
+ "item_id": "KB-AUDIT134",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "f5f118c9a5cb8a2a398012ee01bfd6b26bd144339a2a80d1fd3350c1338c80c8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 12.422,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 583,
+   "completion_tokens": 1239,
+   "total_tokens": 1822
+  },
+  "text_source": "content",
+  "prompt_sha256": "19232805a357e93f486d8a8a781ab3ed31ba10e4d275077a553bfa9ccb7ca4d4",
+  "prompt_chars": 1994,
+  "response_sha256": "68253ac41139d4dabc45b64002adb9bd11b1ca3df34bee3a0f2d6183b7a5da92",
+  "response_chars": 854,
+  "text": "**根因假设（双缺陷叠加）**\n1. **字段适配缺陷**：`vendor_proposer.propose` 的回退链只读取 `reasoning`，未覆盖 DeepSeek 实际返回字段 `reasoning_content`，导致 HTTP 200 下可取文本为 `None`。\n2. **错误分类缺陷**：实验单元把“提取结果为 `None`”直接归类为 `empty_response`，混淆了“供应商确实空响应”与“解析/字段映射失败”。\n\n**最早可拦截检查（shift-left）**\n- 在 **供应商适配层契约测试** 最早拦截：用脱敏/录制的 DeepSeek HTTP 200 响应 fixture 调用 `propose`，断言 `reasoning_content` 能被归一化读取，且输出非空、不会被标为 `empty_response`。\n- CI 中增加响应 schema/字段存在性校验；在进入实验单元前区分 `empty_response` 与 `parse_error/field_missing`，不能只看 HTTP 200。\n\n**红→绿验证大纲**\n1. **红**：新增 DeepSeek fixture（含 `reasoning_content`、不含 `reasoning`），断言 `propose` 返回非空 reasoning/text 且状态非 `empty_response`；当前应失败并复现 `text=None`。\n2. **红**：新增真实空响应 fixture，断言仍正确归类为 `empty_response`，防止修复时放宽误吞。\n3. **绿**：在适配层做字段归一化，优先级如 `reasoning_content` → `reasoning` → 兼容旧字段；未知/缺失字段返回明确解析错误而非空响应。\n4. **绿**：补充回归测试覆盖旧厂商字段、缺失字段、HTTP 200 但字段不匹配场景；记录实际命中的字段名以便观测。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

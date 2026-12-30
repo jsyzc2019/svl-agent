@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:58Z",
+ "item_id": "KB-AUDIT165",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "d6ee957da0b26f2301cdbd378ad47dd1c98fb813ebe80636bafb567b98d06e36",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.045,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 549,
+   "completion_tokens": 2009,
+   "total_tokens": 2558
+  },
+  "text_source": "content",
+  "prompt_sha256": "2382643920973feddc63ca4f4a2761d328c2967f36af8cc58b2c7f56816f7026",
+  "prompt_chars": 1451,
+  "response_sha256": "15deaa6ac922f3ed7b00e27655b38c65f000017281d91957e7e1fcaef66452ee",
+  "response_chars": 757,
+  "text": "**根因假设**  \n“历史行零回改”只有纪律声明，没有机器可执行边界：账本缺少历史行/冻结区的行级指纹与作用域白名单；R5 批量替换按文本全局匹配，未限制只改活动区或追加区；写回前无候选 diff 断言，CI/提交钩子无同类门禁；`shift_left fingerprint 2ddc342e` 未沉淀为回归用例，导致同类复发，只能靠人工发现回退。\n\n**最早可捕获检查（shift-left）**  \n放在写回器“生成替换目标集合后、落盘前”的预写检查：解析账本，提取既有历史行的 ID、规范化内容哈希与顺序；对候选 diff 断言历史行不得修改/删除/重排，只允许追加或显式活动行变更。批量替换必须先计算目标行集合，凡命中历史行即拒绝并输出行 ID 与指纹。CI/pre-commit 复用同一检查作为第二道门禁；若确需改历史行，只能显式豁免并审计，默认拒绝。这比事后人工比对更左，也把“知道不能改”与“实际不改”分层验证。\n\n**红→绿验证大纲**  \n- **红**：最小 fixture 含历史行 `§4S855` 与活动行；用 R5 批量替换构造跨历史区变更，复现 `2ddc342e` 同类模式；断言历史行内容/顺序/指纹不变。当前实现应失败并定位到被误改历史行。  \n- **绿**：加入历史行冻结指纹、目标行白名单和预写拒绝逻辑；写回器对历史行目标中止并给出 ID/指纹；CI 门禁执行同一校验。红用例转绿。  \n- **回归**：历史行改一字符、删除、重排、批量替换跨边界均拒绝；合法追加补记与活动行更新通过；将 `§4S855` 与 `shift_left fingerprint 2ddc342e` 参数化纳入回归。验收标准：所有写回入口均走同一检查，历史行指纹前后一致，无需人工兜底。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

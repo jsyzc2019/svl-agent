@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:47Z",
+ "item_id": "KB-AUDIT128",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "61a0143e69a8ee03d759e67d72773abd441dd10391afa28e967faf33e78fea64",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.172,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 677,
+   "completion_tokens": 1753,
+   "total_tokens": 2430
+  },
+  "text_source": "content",
+  "prompt_sha256": "dd51a0c70251efdcf903651d2b29aea5a8aee2eaf6756dbe0b1652be53331886",
+  "prompt_chars": 2178,
+  "response_sha256": "2b1f649bd86f350dfb326244ee2752092ff2c3ece22ea529f6a112ef8fb675d8",
+  "response_chars": 1031,
+  "text": "### 根因假设\n批量注入 prereg 冻结 SHA 覆盖块时使用了上下文不敏感的跨文件文本替换，替换边界未限定在目标 AST/CST 节点，导致 6 个 `test_03` 文件循环体内的 `assertEqual(_sha8(rel), sha)` 被一并吞掉；相邻正向用例的 `v` 断言又被拼接到循环尾。之后只验证“注入后测试通过”，没有验证“守卫是否仍在真断言”，因此出现空转、`NameError` 或恒过。\n\n### 最早可拦截点（Shift-left）\n最早应在**编辑脚本执行时/提交前**拦截，而不是等测试运行：\n- 禁止对多文件做裸文本替换；改为逐文件使用 AST/CST 或明确锚点的结构化补丁插入覆盖块。\n- 每个目标文件注入后立即做静态守卫检查：文件可解析；循环体仍存在预期数量与位置的 `assertEqual(_sha8(rel), sha)`；循环尾无 `v` 残留；diff 只应新增覆盖块，不应删除既有断言。\n- 在 pre-commit/注入脚本内置 dry-run 校验，任何文件断言数减少或出现非预期语句即失败。\n\n### 红→绿验证\n**红：先证明守卫已失效**\n- 在损坏状态下临时篡改一个期望 SHA 或目标文件内容，运行受影响测试；当前应出现“仍通过/仅 `NameError`/未真正比较”的现象，证明测试未真失败。\n- 同时运行静态检查，确认 6 个文件中缺少 `assertEqual(_sha8(rel), sha)` 或循环尾存在 `v`。\n\n**绿：修复并证明守卫会失败**\n1. 从已知良好版本恢复 6 个文件循环体内的 `assertEqual(_sha8(rel), sha)`，删除混入循环尾的 `v` 断言。\n2. 用逐文件结构化编辑重新注入 prereg 覆盖块，确保不触碰既有断言。\n3. 运行 AST/静态守卫：6 个目标文件均含预期断言，循环体位置正确，无 `v` 残留，diff 仅新增覆盖块。\n4. 正常 SHA 下运行相关测试，应通过。\n5. 做“守卫还在真断言”的最小变异验证：逐文件临时篡改一个 SHA，相关测试必须因断言失败而红，且必须是 `AssertionError` 而非 `NameError`/跳过；还原后恢复绿。至少覆盖 6 个文件，不能只看聚合通过。\n6. 将该静态计数检查或 SHA 变异 smoke 纳入 CI/提交钩子，防止同类注入再次静默空转。",
+  "coverage": 0.5362
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

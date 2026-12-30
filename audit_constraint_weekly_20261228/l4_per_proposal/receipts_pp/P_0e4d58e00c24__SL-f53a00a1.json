@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:51Z",
+ "item_id": "KB-AUDIT40",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "8afe7977c1653be58ae046397b19745e5f645a9902882443c19c7d35c8706680",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.457,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 553,
+   "completion_tokens": 1211,
+   "total_tokens": 1764
+  },
+  "text_source": "content",
+  "prompt_sha256": "f95c0b552d637385ec8256b3a876b1f2230cd36e8be6834dcb3ea095d05845b9",
+  "prompt_chars": 1513,
+  "response_sha256": "3a813d966bf73d600586dd28fab364d83ea71f412c055f020996845289ab20eb",
+  "response_chars": 976,
+  "text": "**根因假设**  \n`setUpClass` 将 `cls.prereg`（含 `frozen` 等嵌套结构）作为共享 fixture；`test_01_prereg_pre_lock` 直接对 `frozen[_k]` 原地写覆盖值，未使用局部副本。后续 `test_02_prereg_digest_intact_after_backfill` 从已被污染的 `cls.prereg` 重算 digest，导致与锁定值对拍失败（`9bd919d2≠6158d095`）。本质是测试间共享可变状态造成的执行顺序耦合，不是 digest 算法或生产逻辑缺陷。\n\n**最早可拦截的检查（shift-left）**  \n1. 在 `setUp`/`tearDown` 对 `cls.prereg` 做深拷贝快照并断言前后相等；`test_01` 一旦原地改写，立即在该测试结束时失败。  \n2. CI 增加随机测试顺序/反向顺序执行，至少覆盖 `test_01 → test_02` 与 `test_02 → test_01`。  \n3. 静态检查/代码审查规则：禁止测试方法对 `cls.*` 共享 fixture 做 `[]=` 等原地写；必须 `copy.deepcopy()`（若仅一层可 `dict()`）到局部变量后再改。\n\n**红→绿验证大纲**  \n- **红**：同一进程先跑 `test_01_prereg_pre_lock` 再跑 `test_02_prereg_digest_intact_after_backfill`，复现 digest `9bd919d2≠6158d095`；反向顺序通过，确认顺序耦合。  \n- **修复**：`test_01` 改为 `local_prereg = copy.deepcopy(cls.prereg)`（或按结构用 `dict()` 局部副本），只改局部副本；不写回 `cls.prereg`。  \n- **绿**：  \n  1. 两种顺序及随机顺序均通过；  \n  2. `test_02` 重算 digest 等于锁定值 `6158d095`；  \n  3. 新增 fixture 不变性断言在 `test_01` 后仍通过；  \n  4. 单文件与全量相关测试通过。无需改生产代码。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

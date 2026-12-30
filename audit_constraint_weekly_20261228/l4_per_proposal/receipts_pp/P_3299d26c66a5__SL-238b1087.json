@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:24Z",
+ "item_id": "KB-AUDIT21",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "7afc45230d4ddef19371706019932905a474bbc2cc49ecceb974ee2f680d8918",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.126,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 573,
+   "completion_tokens": 1629,
+   "total_tokens": 2202
+  },
+  "text_source": "content",
+  "prompt_sha256": "10489ea75dda46dfc0d1508a4f40e315d9e500109689239760edcdf182d776a8",
+  "prompt_chars": 1442,
+  "response_sha256": "3db8e8cb6a8e386cf43811de05909c4d49bea4d44488bc7cd5e32e1dbddc1d71",
+  "response_chars": 688,
+  "text": "**根因假设**\n- R5 写回采用全账本范围的批量替换/文本改写，未把历史行设为不可变区；替换命中历史行 §4S855 即发生回改。\n- “历史行零回改”此前只有纪律约束，缺少写回前/落盘前的可执行不变量检查与回归用例；与 `shift_left fingerprint 2ddc342e` 同类复发，说明只修了单点，未修通用机制。\n- 不能依赖写回器自选抽查：历史行是不可逆审计数据，应按全量历史行校验/独立审计，而非按写回器评分选择性检查。\n\n**最早可捕获检查（shift-left）**\n- 运行时最早：写回补丁生成后、持久化前，对基线快照与候选账本做历史区全量逐行 diff/哈希比较；任何历史行变更直接拒绝，仅允许新增行/当前字段更新。\n- 开发期前移：在 CI 增加 append-only 契约测试，回放 R5 批量替换 fixture（含 §4S855 与 `2ddc342e` 样本），断言历史前缀字节/哈希不变；写回 API 层面禁止 update 历史行。\n\n**红→绿验证**\n1. **红**：加入含历史 §4S855 行及 R5 批量替换模式的 fixture；断言历史行哈希不变。当前代码应失败并显示误改。\n2. **绿**：实现历史区不可变/append-only 写回接口及落盘前全量 diff 拒绝门禁；同一测试通过。\n3. **回归**：加入 `shift_left fingerprint 2ddc342e` 和 adversarial 批量替换用例；CI 对任何历史行 diff 失败，并记录违规行号/差异，避免依赖人工发现回退。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

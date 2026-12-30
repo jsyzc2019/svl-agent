@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:31Z",
+ "item_id": "KB-AUDIT163",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "e4ce577c753490b166b4673a2f2a70577476477c0a6b7ab91880c3bb7ede4e79",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.035,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 609,
+   "completion_tokens": 1996,
+   "total_tokens": 2605
+  },
+  "text_source": "content",
+  "prompt_sha256": "2701a3afdc80b1da964003474ce5fbd8e4a4991cb935611a9c4b72266effb56f",
+  "prompt_chars": 1658,
+  "response_sha256": "1e28c1e3c0aae9a1b816a27406c8f2daa11a235742e1ead9f374bff80bd1bad9",
+  "response_chars": 822,
+  "text": "**根因假设**\n\n- 直接原因：R5 写回批量替换按全文/宽范围匹配执行，未区分“不可变历史行”和“可编辑当前段”，导致历史行 §4S855 补记十一被误改。\n- 系统原因：“历史行零回改”只是纪律口号，未被编码为可执行不变量：写回前无作用域校验/干跑 diff，写回后无历史行哈希门禁，也无独立 canary；此前 `shift_left fingerprint 2ddc342e` 的同类问题未转成回归检查，只能靠人工事后发现。\n- 过程原因：依赖“更认真/更专业的人复核”不可靠；盲点研究提示高认知能力不等于免疫，自我审查有结构性限制。必须外部化：机器强制边界、独立确认集、自动审计，而非继续加口号。\n\n**最早可捕获的检查（shift-left）**\n\n- 最早应在**批量替换计划生成阶段、写盘之前**拦截：写回工具先解析行分类/目标范围，若替换计划命中历史行（含 §4S855）则直接拒绝；只允许显式指向当前可编辑段，并输出预写 diff 供校验。\n- 兜底门禁放在提交/合并前：历史行基准指纹清单 + canary 历史行，任何历史行字节变化即 CI 失败并定位行号/指纹；不依赖同一作者自审。\n\n**红→绿验证提纲**\n\n1. **红（复现）**：构造账本 fixture，含历史行“§4S855 补记十一”和当前段同 token 内容；记录历史行指纹，执行一次本应只改当前段的 R5 批量替换。断言历史行字节/指纹不变、仅目标当前行变化。修复前应失败（历史行被改）。\n2. **红（绕过门禁）**：模拟 PR/直接改写历史行；断言历史行哈希门禁非零失败并报告行号与指纹。修复前无门禁或放行，即为红。\n3. **绿（修复后）**：写回计划拒绝历史行命中；合法当前段替换仍成功；历史行与 canary 指纹全量不变；绕过改写被 CI 阻断；保留以 `2ddc342e`/§4S855 为标识的回归用例，并加入独立确认集持续运行。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

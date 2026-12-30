@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:09Z",
+ "item_id": "KB-AUDIT166",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "957c38f021773914b66edb97b4865d868b1b036e16e4158531a5a86ccff8a506",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.321,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 636,
+   "completion_tokens": 1929,
+   "total_tokens": 2565
+  },
+  "text_source": "content",
+  "prompt_sha256": "d515e16f18b59d2afbe4de786ef895fd2e440def7dcdf40d2f7b2a0e809c9e04",
+  "prompt_chars": 1820,
+  "response_sha256": "355951dd1cdae3e30e82c47fc04b904a6996c93f8463f151789bd0139ae271be",
+  "response_chars": 800,
+  "text": "**根因假设（多机制并存，不把单一“显然机制”当定论）**  \n主因是批量注入用非结构化文本替换/正则，对 `test_03` 循环体边界与相邻正向用例块边界不敏感，误删真实断言并把 `v` 断言残留拼入循环尾；放大因素是缺少 AST/语义级变更门禁、只看“注入后测试通过”而不做负向证明、未逐文件 diff。不能假定修好替换脚本即根因已证实：还需逐文件排除 `NameError` 被吞、条件恒过、异常路径等静默空转；“改后好一点”不等于守卫已恢复。\n\n**最早左移检查**  \n在 codemod 生成后、提交前（pre-commit/生成阶段）即对每个修改的测试文件做结构化检查：解析 AST，确认 `test_03` 循环体内存在 `assertEqual(_sha8(rel), sha)`，循环尾无残留 `v` 断言；并与注入前断言清单逐文件比对，任何缺失/越界立即失败。不要等到 CI 整体 pytest 通过。\n\n**红→绿验证大纲**  \n1. **红**：用缺陷样本或回退当前注入，运行检查应发现断言缺失/循环尾污染；临时篡改一个 SHA 后测试若仍通过，即证明静默空转。  \n2. **改**：改用 AST/结构化编辑逐文件注入；加 AST 断言存在性与作用域校验、逐文件 diff 审查；禁止仅以“测试通过”验收。  \n3. **绿**：重新注入后 6 个目标文件逐一测试通过；再临时篡改一个 SHA，测试必须真实失败并报断言差异；恢复 SHA 后再通过。同时检查无 `NameError`、无跳过、断言实际执行。  \n4. **门禁化**：把 AST 守卫和“篡改 SHA 必红”的最小变异验证加入 CI/pre-commit。  \n\n**诚实边界**：整体通过或单次负向验证只能说明该路径受控，不能证明所有静默空转机制已消除；需保留逐文件证据并承认可能存在其他未覆盖路径。",
+  "coverage": 0.4493
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

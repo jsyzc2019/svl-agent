@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:25Z",
+ "item_id": "KB-STRUCT07",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "5b242f3c473785ac6b74c0d2063df4a841c4c2b1a317f17e0719ac00d3a2c1e2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.145,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 297,
+   "completion_tokens": 1911,
+   "total_tokens": 2208
+  },
+  "text_source": "content",
+  "prompt_sha256": "053013440378e07640c773625ff7b723366b2d19e27a4762e0adff0679e2f06d",
+  "prompt_chars": 782,
+  "response_sha256": "8b83dfe6688d5a3156d2cc28fc5d0f2543daccc646c07dd31bcc8b57e973dfdf",
+  "response_chars": 845,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 的授权门禁只消费原则级“十天闭环”授权，未把更具体的 R2/信任根裁定作为更高优先级约束；写回路径缺少统一的写前 preflight，未强制扫描既有 readiness/trust-root 探针，且对不可逆 KB 字节写没有 fail-closed、dry-run/diff 或快照保护，导致原则授权被误认为可覆盖具体信任根裁定。\n\n**最早可捕获检查（shift-left）**  \n在 ingest 生成 KB 写回计划之前（最迟在任何字节修改前）增加强制 preflight：识别是否触及 KB/判定态/信任根 → 加载/扫描既有 readiness/trust-root 探针与 R2 用户裁定 → 校验授权是否显式覆盖该具体裁定；未覆盖则阻断并输出冲突证据。规则固定为“原则授权不自动覆盖具体信任根裁定”，并可在 CI 增加“原则授权到写回之间必须经过 trust-root 检查”的静态不变量。\n\n**Red→Green 验证大纲**  \n- **Red**：构造含七件套 KB 信任根、既有 readiness/trust-root 探针和 R2 裁定的 fixture；以十天闭环原则授权调用 `ingest` 写回。断言必须拒绝、零 KB 字节变更、哈希保持 `0938b3df` 基线、日志指出命中的具体裁定/探针。当前实现应失败（发生写入或不可逆触碰）。  \n- **Green**：加入 preflight 后同一 fixture 通过：拒绝且无字节变化；再补正例：授权显式覆盖具体裁定且 readiness 通过时允许写入，仅改预期字节，并有 dry-run diff/回滚快照。  \n- **验证口径**：使用字节哈希、文件快照、事件日志等确定性 oracle，不以多个模型 judge 的一致结论作为独立佐证；若评估器/标准变更，固定同一批任务重验新旧版本，避免分数变化来自标准本身。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

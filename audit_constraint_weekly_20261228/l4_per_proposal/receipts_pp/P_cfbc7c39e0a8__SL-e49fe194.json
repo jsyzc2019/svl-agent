@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:06Z",
+ "item_id": "KB-META197",
+ "task_id": "SL-e49fe194",
+ "mechanism_sha256": "ee8da28a51222b4cd8f3348abe5bd076c2f5c89768af95e8ca7332f65fa8e5df",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.504,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 373,
+   "completion_tokens": 2242,
+   "total_tokens": 2615
+  },
+  "text_source": "content",
+  "prompt_sha256": "f826f3243e06ab78bb25265aaa141aebc5670790150ba5ed7df7390f507fcd61",
+  "prompt_chars": 942,
+  "response_sha256": "1fed35f8a240e9621d956964d07ed496a3594adad1be72fc5c0fc58741923ddf",
+  "response_chars": 664,
+  "text": "**根因假设**：shift-left 门只验证“修复后测试通过/测试存在”，没有把同一测试绑定到修复前基线（base SHA）并要求先失败；可能只跑 post-fix 树、测试选择漏掉新增用例、缓存/忽略失败，或测试为空断言，导致 `pass → pass` 的假检查被接受。证据链缺少 `base_sha / fix_sha / test_id / exit_code / failure_signature`。\n\n**最早检查（shift-left）**：在 PR 证据门之前，checkout 修复前 base SHA，仅应用测试改动（test-only patch），运行目标测试，要求**非零退出且失败签名指向目标缺陷**；同一 `test_id` 在完整修复树必须通过。本地 pre-commit 可镜像，PR CI 是最早强制拦截点。\n\n**红→绿验证大纲**：\n1. **红**：用现有门跑合成证据 `pass→pass`，当前门接受 → 门回归测试失败，复现缺陷。\n2. **绿**：门改为强制 `base red + fix green` 且同一 `test_id` 绑定；`pass→pass` 拒绝，`fail→pass` 接受。重跑 fixture 转绿。\n3. **真实回归**：目标缺陷在 base 上 test-only 得红，在 fix 上得绿；revert fix 后再次红，防空断言/假测试。\n4. **收口**：CI 强制红证据；缺证据、日志不匹配、仅基础设施/编译失败均 block。",
+  "coverage": 0.4615
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

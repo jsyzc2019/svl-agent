@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:14Z",
+ "fold": "fold3",
+ "task_id": "SL-d96e336d",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.047,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 145,
+    "completion_tokens": 1401,
+    "total_tokens": 1546
+   },
+   "text_source": "content",
+   "prompt_sha256": "bb499ede4325a439b5aed57df0b6829d62cc3f7de465dbbf8ad065d7eeb9d827",
+   "prompt_chars": 488,
+   "response_sha256": "1d2ce310be860710c7a9b1d47d799cb6168fb68d50968f4353b8cca962598594",
+   "response_chars": 1168,
+   "text": "**根因假设**\n- `vendor_proposer.propose` 的回退解析只读取 `reasoning`，未适配 DeepSeek 实际返回的 `reasoning_content`。\n- 当 DeepSeek 返回 HTTP 200 且 `message.content` 为 `null/空`、仅存在 `reasoning_content` 时，归一化后的 `text` 仍为 `None`。\n- 下游把 `text is None` 直接归类为 `empty_response`，将“供应商字段未适配/响应结构不符合预期”误判为“模型空响应”。\n- 缺少适配器边界上的供应商响应契约测试与字段缺失时的显式 schema 校验。\n\n**最早可捕获检查（Shift-left）**\n- 在 `vendor_proposer` 适配器层增加基于真实/录制 DeepSeek 200 响应的契约单测，纳入 PR CI，早于实验单元执行：\n  - fixture：`choices[0].message.content = null`，`reasoning_content` 有值。\n  - 断言 `propose` 能归一化出 reasoning 字段，且不会返回 `empty_response`。\n- 同时在响应解析边界增加 schema 校验：若 `content` 与已知 reasoning 字段均不存在，应抛出明确的解析/schema 错误，而不是静默落成 `text=None`。\n\n**Red → Green 验证提纲**\n1. **Red**：新增 DeepSeek 真实响应 fixture 单测；当前实现应复现 `text=None` 并被实验单元误判 `empty_response`，测试失败。\n2. **Green**：修改 `vendor_proposer.propose` 归一化逻辑，按优先级读取 `content` → `reasoning_content` → `reasoning`，映射到统一只读 reasoning 字段；保持原有行为兼容。\n3. **Green 断言**：同一 fixture 下返回预期 reasoning 内容，`text` 不再为 `None`，实验单元不再产生 `empty_response`。\n4. **回归覆盖**：\n   - `content` 正常存在；\n   - 仅 `reasoning_content`；\n   - 仅 `reasoning`；\n   - 两者均缺失时返回显式 schema/parse 错误，而非 `empty_response`；\n   - 用 stub server 跑一次 DeepSeek 200 端到端适配器测试。",
+   "coverage": 0.9444
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.995,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15223,
+    "completion_tokens": 2141,
+    "total_tokens": 17364
+   },
+   "text_source": "content",
+   "prompt_sha256": "f7d3851b8136314e87ed0217a7fa1eca62b2d4f65e64a02eb988a0a69259b964",
+   "prompt_chars": 39978,
+   "response_sha256": "03077d0ac09d9577ebc464b98168df08682e5636eb20ce75f2209797493c7359",
+   "response_chars": 1077,
+   "text": "**根因假设**  \n`vendor_proposer.propose` 的响应归一化把供应商 reasoning 字段白名单写死为 `reasoning`，未覆盖 DeepSeek 实际返回的 `reasoning_content`；当 HTTP 200 且 `content/text` 为空时，归一化后 `text=None`，实验单元又把“字段缺失/未识别”直接归类为 `empty_response`。本质是供应商字段契约漂移 + 下游把 `None` 与“真实空响应”混为一谈。\n\n**最早可拦截检查（shift-left）**  \n在 `vendor_proposer` 的响应解析/归一化入口增加供应商契约测试：用录制的 DeepSeek 200 响应 fixture（`content=null`、`reasoning_content=非空`）断言归一化结果中 reasoning 非空且不判 `empty_response`。该测试应在 CI 中先于实验单元运行；实验启动前再加一个只读 canary 预检，验证实际供应商响应字段符合当前 adapter 契约。\n\n**红→绿验证大纲**\n1. **红**：新增 fixture `deepseek_200_reasoning_only.json`，测试 `propose` 应识别 `reasoning_content` 并返回非空 reasoning，且实验单元不得输出 `empty_response`；现状应失败。\n2. **补负向用例**：真实空响应（200 且 `content`、`reasoning_content`、`reasoning` 均空）仍判 `empty_response`；旧 `reasoning` 字段仍兼容；有 `content` 时不受影响；非法/缺字段 200 响应单独报解析错误而非误判空响应。\n3. **实现**：在 provider 归一化层加入字段别名/回退顺序（DeepSeek：`reasoning_content`，旧兼容：`reasoning`），保留原始响应便于诊断；下游以“所有认可字段均无内容”作为 `empty_response` 条件，仅 reasoning 非空时标记 `reasoning_only` 而非空响应。\n4. **绿**：上述契约测试与负向回归全部通过；再跑实验单元集成测试，确认 DeepSeek reasoning-only 响应不再被计为 `empty_response`，且真实空响应计数不变。",
+   "coverage": 0.8889
+  }
+ },
+ "delta_coverage": -0.055499999999999994,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

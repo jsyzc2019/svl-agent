@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:27Z",
+ "item_id": "KB-AUDIT91",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "8ac261d935878d25856e83d6e8ddd33ad2e4190bef208f31d709cc8dc16a0012",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 8.115,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 519,
+   "completion_tokens": 1575,
+   "total_tokens": 2094
+  },
+  "text_source": "content",
+  "prompt_sha256": "bd59ad35957ac657cfa8d866b7b435f938c472ff82880086a4f15063966dd36f",
+  "prompt_chars": 1500,
+  "response_sha256": "f68e722291c2b8070e9ea1b56885ef5bdf95d3e4231b0243b48bb6db988dde36",
+  "response_chars": 1207,
+  "text": "**修复计划（中文）**\n\n1. **根因假设（高置信，但需快照差分确认）**  \n   `setUpClass` 把 `cls.prereg` 作为可变的共享 JSON 结构暴露给测试；`test_01_prereg_pre_lock` 对 `frozen[_k]` 原地写覆盖，直接改写该共享结构；随后 `test_02_prereg_digest_intact_after_backfill` 从同一 `cls.prereg` 重算 digest，输入已被污染，导致执行顺序耦合的假红 `9bd919d2≠6158d095`。本质是 fixture 可变性边界/测试隔离缺陷，不是 digest 算法本身。  \n   注意可辨识性：仅凭 digest 不等只能说明“重算输入发生变化”，不能唯一定位到具体字段或某次写入；应通过共享 fixture 快照差分确认因果，避免把某一组 digest 常量误当成唯一正确实现。\n\n2. **最早可捕获检查（shift-left）**  \n   - **fixture 契约层**：`setUpClass` 后对 `cls.prereg` 做 `deepcopy` 快照，测试结束断言共享结构及 digest 未变；共享 fixture 设计为只读，修改必须先 `dict()`/`deepcopy` 局部副本。  \n   - **静态/预提交检查**：扫描 `tests/` 中对 `cls.*` 共享属性的原地下标赋值，如 `frozen[_k]=...`、`cls.prereg[...]=...`，直接阻断。  \n   - **CI 最早顺序检查**：加入随机/反序测试顺序并支持单测独立运行；若 `test_02` 单跑绿、`test_01→test_02` 红，即暴露顺序耦合。\n\n3. **红→绿验证大纲**  \n   - **红**：固定顺序运行 `test_01_prereg_pre_lock` → `test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2≠6158d095`；同时断言共享 `cls.prereg` 快照在 `test_01` 后被改写。  \n   - **绿**：`test_01` 内改为对 `frozen` 使用 `dict(frozen)` 或 `deepcopy` 局部副本覆盖，禁止回写 `cls.prereg`；`test_02` 从原始只读 fixture/独立加载重算。  \n   - **回归矩阵**：两测试分别单跑绿；`01→02` 顺序绿；反序与随机顺序多次绿；共享 fixture digest 前后一致。保留“共享快照不变”断言作为防回归。验证时记录输入快照与输出对齐，不只锁死单个 digest 常量，避免将观测等价实现误判为唯一正确判据。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

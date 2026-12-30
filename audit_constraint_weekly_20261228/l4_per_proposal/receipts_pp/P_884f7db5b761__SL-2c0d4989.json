@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:03Z",
+ "item_id": "KB-AUDIT119",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "c353d56e2d1a9452eb4aa224c4568718bfb870d6bba0698df839aee46a017041",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 10.283,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 517,
+   "completion_tokens": 1594,
+   "total_tokens": 2111
+  },
+  "text_source": "content",
+  "prompt_sha256": "11a49ebdd853ddc31905fc2f2da1e00ac9f3dd5877014b1f7acab0e6e6adee5f",
+  "prompt_chars": 1862,
+  "response_sha256": "20e485fea46ee53fbe0eedf0b61924f62b3ac466f4730ff4e8fcbe6ebfc11e21",
+  "response_chars": 972,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的发布集合不完整且非原子：只更新 4 个派生文档与 `LIVE_STATE_SNAPSHOT`，未在同一事务中重建 `RELEASE_MANIFEST`。\n- 定时任务与全量 `pytest` 并发时，测试读到“新文档/新快照 + 旧 manifest”或写入中间态，造成 manifest 校验失配；尾部 4 个用例只是最先观察到混合代际的受害者，不是根因。\n- 本质是写者缺少单一发布边界（锁、版本号、临时目录+原子切换），读者也未固定到同一 generation。\n\n**最早可捕获检查（shift-left）**\n- 在快速单测/CI pre-pytest 阶段加“写者输出契约测试”：在临时目录执行 `build_readme_stats --write`，断言 `RELEASE_MANIFEST` 与 4 派生文档、`LIVE_STATE_SNAPSHOT` 必须同批生成且哈希彼此一致。\n- 再加一个可控中断测试：在快照写入后、manifest 更新前注入 barrier/失败点，断言中间态不可被读者观察到。该检查比等全量 pytest 暴露竞态更早、更确定。\n- 不把“多跑几次都绿”或重复命中同一 4 用例当作独立证据；应以确定性故障注入和发布不变量为主证据。\n\n**红→绿验证**\n1. **红**：用 barrier/fake hook 固定交错——写者完成 4 文档和快照后暂停，manifest 敏感读者启动；断言应看到 manifest 失配并稳定复现（禁止靠 `sleep` 碰运气）。\n2. **修**：写者改为单事务/单 generation 发布：先写临时目录并重建 manifest，再原子切换；或加互斥锁+generation 校验。读者只读取同一固定 generation，失败则重试到完整代际，绝不接受混合状态。\n3. **绿**：\n   - 同一确定性交错测试通过：中断写者后旧 generation 完整可见，完成写者后 manifest 与新文档/快照一致；\n   - 并发读者测试始终只看到“旧全套”或“新全套”；\n   - 跑一次全量 `pytest` 通过；额外压力重跑只作补充观察，不计作独立验证单元。",
+  "coverage": 0.7037
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

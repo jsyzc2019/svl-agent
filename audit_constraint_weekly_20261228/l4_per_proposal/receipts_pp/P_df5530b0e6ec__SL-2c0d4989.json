@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:08Z",
+ "item_id": "KB-AUDIT161",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "07ed226de6ac24cfd44102e785338251cc6bad14558622fcf393769258cc5c89",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.602,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 581,
+   "completion_tokens": 1987,
+   "total_tokens": 2568
+  },
+  "text_source": "content",
+  "prompt_sha256": "b7d723d17c0867e550946ca6d577707995469e998dbffbe60280d54881ec2323",
+  "prompt_chars": 1779,
+  "response_sha256": "8c3f262621e89462a75ebb846f0535ea1ebe3accbc0dd1f6633315bae9d8b069",
+  "response_chars": 828,
+  "text": "### 根因假设\n`build_readme_stats --write` 与全量 pytest 共享同一工作树，但写路径不是“完整快照 + 原子发布”：它只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，不重建 `RELEASE_MANIFEST`，且各文件分步落盘。整点调度恰在 pytest 运行中触发时，读者会看到“旧 manifest + 部分新文件”的中间态，导致 manifest 校验失配，尾部 4 用例假红。核心不是测试“太敏感”，而是缺少一致性发布契约、读写隔离和可观测诊断线索。\n\n### 最早可捕获检查（Shift-left）\n在代码提交前的契约测试/CI 中，对 `build_readme_stats --write` 增加确定性后置条件与并发交错测试：\n1. 写完成后立即校验 `RELEASE_MANIFEST` 与所有派生文档、`LIVE_STATE_SNAPSHOT` 的哈希/列表一致；\n2. 用 barrier/故障注入在“写完 4 文档、写快照/重建 manifest 前”暂停，断言并发读者只能看到旧完整快照或新完整快照，不能看到中间态；\n3. 检查调度任务与 pytest 是否使用隔离工作树/快照或读写锁。\n\n### 红→绿验证大纲\n- **红**：在临时工作树注入上述交错，旧实现必须稳定失败并复现 manifest 中途失配；记录文件哈希、锁状态、写者/读者时间线作为外部诊断线索。\n- **绿**：修复为临时目录生成全部派生文件+快照+重建 manifest 后原子切换（或等价读写锁/版本化快照）；pytest 读取冻结快照或只读副本。同一故障注入测试通过，读者不观察中间态。\n- **回归与区分力**：写后契约校验通过；单写者多读者并发压力下无失配；全量 pytest 与整点调度并行不再假红。并验证测试能区分“只改测试绕过并发”与真正原子发布：故障注入必须仍能使错误实现变红。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

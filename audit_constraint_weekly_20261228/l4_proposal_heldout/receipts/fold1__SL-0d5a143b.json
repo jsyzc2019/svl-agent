@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:19Z",
+ "fold": "fold1",
+ "task_id": "SL-0d5a143b",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 7.793,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 157,
+    "completion_tokens": 1289,
+    "total_tokens": 1446
+   },
+   "text_source": "content",
+   "prompt_sha256": "ed5e5475352bd7951e96d593d23c6855ee945292697982ddb0a7ff396588aaf6",
+   "prompt_chars": 468,
+   "response_sha256": "d8dfb017eeeadd56ec9c5687cc019726d2e46ebe4a5b94718ea4dfa8bd342126",
+   "response_chars": 791,
+   "text": "**根因假设**  \n缺陷记录写入链路缺少强制校验：`defect ledger` 只保存 witness，不校验 `witness.status == proven` 及 red→green 证据；校验若存在也仅是展示/审计层，CI 全量测试未把「缺陷修复记录必须带 proven 见证」作为失败条件，因此非 proven/非红绿 witness 可直接落账。结果 §8「失败的检查才是约束」落空：没有会失败的检查，就没有约束。\n\n**最早可拦截点（shift-left）**  \n在记录写入边界同步拦截，而不是等 CI：  \n- `ledger append` 的 CLI/API/schema validator 拒绝写入，除非缺陷修复记录关联 witness 且满足：`status=proven`、包含 red→green 证据（先失败用例、修复后通过的命令/日志/摘要）。  \n- 更左可加 pre-commit/PR 预合并检查；CI 全量测试作为兜底，必须非零退出，不能只告警。\n\n**red→green 验证大纲**  \n1. **Red**：新增校验测试：写入一条缺少 witness、`proven=false` 或无 red→green 证据的缺陷修复记录，期望校验失败且不落账；同时增加 CI 全量测试用例，仓库中存在此类记录时测试必须失败。改前运行应失败，证明当前无门禁。  \n2. **Green**：实现写入边界 validator 与 CI 强制检查；重跑上述测试应通过。正向用例：`proven` + red→green 证据的记录可正常落账并通过 CI。  \n3. **防绕过回归**：覆盖 CLI/API/pre-commit/CI 路径，确认坏记录均被拒绝、好记录不被误杀；CI 对坏 fixture 必须返回非零退出码，确保形成真正约束。",
+   "coverage": 0.8077
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.713,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16594,
+    "completion_tokens": 2514,
+    "total_tokens": 19108
+   },
+   "text_source": "content",
+   "prompt_sha256": "7d517de6fb5e76bf7f39f6cc54d68fa9e988e15a9a4d7ace2cb04fd3253a43dc",
+   "prompt_chars": 45641,
+   "response_sha256": "b3df1c9df8753896d58a03643b176cd56d4257720a3c4e6cc0343586f718bbec",
+   "response_chars": 1073,
+   "text": "**根因假设**\n- 当前 shift-left 只是“记录器”，不是“闸门”：落账路径只校验记录格式/字段存在，未 fail-closed 地校验 `witness.proven == true` 以及 witness 是否包含完整红→绿证据；`unknown`/草稿/自报 `proven` 也能落账。\n- CI 全量测试未把该语义校验注册为必过 job，或校验器只存在于代码但未被调用/被路径过滤绕过，导致「缺陷修复必须带 proven 见证」只是声明，不是约束（§8 落空）。\n- 见证可能依赖提交者自报，缺少可机器核验的执行证据与时间顺序，无法证明“修复前红、修复后绿”。\n\n**最早拦截点（shift-left）**\n- 最早应在“shift-left 记录落账/提交”的写入入口或 pre-commit 阶段做 fail-closed 准入校验，早于 CI；同一校验器必须再注册进 CI 全量测试与 PR gate，防止绕过。\n- 准入规则：记录必须关联 defect；witness 必须 `proven=true` 且含 red 与 green 两阶段；red 必须为修复前失败（非零退出/失败输出），green 必须为修复后通过（零退出/通过输出），且提交/时间顺序为 red 早于 green；缺任一阶段、顺序颠倒、空证据、`unknown`、草稿态均不得落账，也不能作为缺陷修复见证。校验器缺失或执行异常应直接失败，不得 skip。\n\n**红→绿验证大纲**\n1. **Red（先写会失败的检查）**：新增 fixture/测试，覆盖：`proven=false` 仍可落账；只有 red 或只有 green；red/green 顺序颠倒；缺陷修复 PR 无 witness；以及 meta-test 确认 CI 全量测试实际调用了该闸门。当前应失败，并保留失败输出作为本次整改的 red 见证。\n2. **Green（实现并接线）**：实现准入校验器，接入落账入口/pre-commit 与 CI 必过 job；全量扫描所有记录，不能只扫变更路径；缺陷修复必须至少带一条有效 proven 红绿 witness；校验器不可用则 fail closed。\n3. **复验**：同一批非法 fixture 现在均被拒绝；合法红→绿 witness 通过；无 witness 的缺陷修复被 CI 拦截；修复带有效 witness 可通过；全量测试实际执行该闸门。历史未 proven/非红绿记录隔离或降级，不再计为已证明见证。",
+   "coverage": 0.7692
+  }
+ },
+ "delta_coverage": -0.03849999999999998,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

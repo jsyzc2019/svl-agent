@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:04Z",
+ "fold": "fold2",
+ "task_id": "SL-2c0d4989",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 11.756,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 174,
+    "completion_tokens": 2262,
+    "total_tokens": 2436
+   },
+   "text_source": "content",
+   "prompt_sha256": "1359ec3b1f97fa74f1cf22a856e2ce0f8cbd29358976486842834ef59a99df8d",
+   "prompt_chars": 510,
+   "response_sha256": "8ad0758dff2b9d27515a9eeb85842f5cf87aee448ef12588cc6aed3dcdde077e",
+   "response_chars": 1024,
+   "text": "**根因假设**\n- `build_readme_stats --write` 是“部分再生成”：只覆盖 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一次写入中重建 `RELEASE_MANIFEST`。\n- 整点调度与全量 `pytest` 共享同一工作区；当测试读取 `RELEASE_MANIFEST`/派生文档时命中调度写入的中间态，出现 manifest 中途失配，尾部 4 个用例因此假红。\n- 次因：多文件写入非原子、无锁，测试直接读取可变工作区而非隔离快照。\n\n**Shift-left（最早可拦截检查）**\n- 在 PR/CI 增加生成物一致性门禁：在临时 worktree 执行 `build_readme_stats --write`，随后运行 manifest 校验（如 `build_readme_stats --check` 或比对 manifest 中派生文件摘要/清单）；若 `--write` 后 `RELEASE_MANIFEST` 未同步更新或仍不一致则失败。\n- 同时补单测：断言 `--write` 的写入集合必须包含 `RELEASE_MANIFEST`，并验证锁/原子替换语义。该检查可在调度前捕获“只写派生文档、不重建 manifest”的缺陷。\n\n**Red→Green 验证提纲**\n1. **Red（确定性单测）**：临时仓库中修改输入并执行 `build_readme_stats --write`，断言 `RELEASE_MANIFEST` 已重建且摘要一致；当前实现应失败。\n2. **Red（并发复现）**：通过 barrier/可注入延迟让写入停在“已写派生文档、未写 manifest”窗口，同时运行读取 manifest 的 pytest 片段；当前应稳定复现 manifest 失配。或循环执行整点命令并跑全量 pytest，复现尾部假红。\n3. **Fix**：将 `--write` 收敛为统一再生成入口，派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 在同一锁内生成并原子替换；调度只调用该入口。测试读取隔离副本或共享同一锁。\n4. **Green**：上述单测与并发测试通过；再模拟整点调度并发运行全量 pytest，连续多次无 manifest 失配/尾部 4 用例假红，CI 生成物一致性门禁通过。",
+   "coverage": 0.8889
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 13.849,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15183,
+    "completion_tokens": 2407,
+    "total_tokens": 17590
+   },
+   "text_source": "content",
+   "prompt_sha256": "a8b37522ba77b1e69a1796a817af257845f6dd492cc21732358c65a0a25f4723",
+   "prompt_chars": 40436,
+   "response_sha256": "3e048bfd858ba03082585d1db06c349b306d8a360e559cdcb3c8bbe99881d3fb",
+   "response_chars": 1148,
+   "text": "**根因假设（按优先级）**  \n1. **主因：生成写集闭包不完整 + 非原子发布**。`build_readme_stats --write` 更新了 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，但未在同一构建 generation 中重建 `RELEASE_MANIFEST`；pytest 全量运行读到“新内容 + 旧 manifest”或半写状态，触发 manifest 中途失配，尾部 4 用例因此假红。  \n2. **次因：测试与定时写共享活工作区**，缺少单写者锁、快照隔离或原子指针切换，放大了竞态窗口。  \n3. **归因落点**：构建/发布脚本（框架逻辑）为主，测试隔离为辅；不是尾部 4 用例本身逻辑错误，也不应靠重试或忽略用例掩盖。\n\n**最早可捕获检查（shift-left）**  \n在 `build_readme_stats --write` 的**写前计划阶段**做“写集闭包断言”：从依赖图声明“修改 4 派生文档/LIVE_STATE_SNAPSHOT ⇒ 必须同批重建 `RELEASE_MANIFEST`”；不满足即 dry-run/入口校验失败，禁止进入写入。紧随其后在发布前做一次**独立内容哈希校验**（不复用生成器自证断言）。这比等全量 pytest 更早；测试侧应读取冻结快照，而非活工作区。\n\n**Red→Green 验证大纲**  \n1. **Red 复现**：在旧实现写入 4 文档和 snapshot 后、manifest 重建前注入 barrier/故障；并发运行 manifest verify 或受影响尾部 4 用例，应稳定出现 manifest mismatch。另加契约测试：执行 `--write` 后断言写集包含 `RELEASE_MANIFEST`，旧代码必红。校验基准须独立计算/冻结，避免“anchor 存在=内容有据”的自证。  \n2. **Green 修复**：让 `--write` 在同一事务/generation 中重建 manifest；采用临时文件/目录 + 原子 rename 或 generation 指针切换，失败回滚；加单写者锁，测试读取固定快照。契约测试转绿；在写窗口注入并发读取，manifest 始终一致；尾部 4 用例连续压力运行不再假红。  \n3. **防回归与停止条件**：CI/定时任务加入 preflight 写集闭包断言 + post-build 独立 manifest verify；加入“故意漏重建 manifest”应被最早检查拦截的对抗用例。固定压力轮次/预算内全绿且无复现即停止，不无限重试；不得通过放宽 manifest 校验或跳过尾部用例转绿。",
+   "coverage": 0.7778
+  }
+ },
+ "delta_coverage": -0.11109999999999998,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

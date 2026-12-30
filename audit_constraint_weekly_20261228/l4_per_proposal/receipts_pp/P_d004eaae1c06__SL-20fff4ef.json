@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:37Z",
+ "item_id": "KB-AUDIT101",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "0e44ba815f120b2a2ff3f4762f679571ae3ce9da4d2f9a67716f91c8bfef26b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.787,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 465,
+   "completion_tokens": 2293,
+   "total_tokens": 2758
+  },
+  "text_source": "content",
+  "prompt_sha256": "8c8b45c4353a2ff9fdec4cfeda13886d629b5ac0db8ff311bd32177792b1c552",
+  "prompt_chars": 1266,
+  "response_sha256": "b66d9f2c6f8d3dcfe8510d6f67fce8d2384ee4738cbbf80499d73cda37df5da8",
+  "response_chars": 934,
+  "text": "**根因假设**  \n该用例把“运行现场快照”当成 oracle：硬编码 B62 推送前 `pending_batch_count=23`、`last_section_pushed=826`，但未自行构造并隔离该前置状态，依赖全局/共享 DB 的最新推送进度。上批推送已把欠账清零（或前序用例已推进 B62），实际 `pending_batch_count=0`，导致最终断言假红。属测试快照式期望 + 共享可变状态/顺序依赖的结构债，不能简单把 23 改成 0 或跳过用例来“消红”。\n\n**最早可捕获检查（shift-left）**  \n在测试 `setup` 中、触发 B62 推送之前先加状态守卫：断言 fixture 显式 seed 出的 `pending_batch_count` 与 `last_section_pushed` 等于预期基线；不等立即报 `state drift`，而不是等推送后最终断言才暴露。配套评审/静态检查禁止测试硬编码全局 DB 快照计数，期望应由 seed 或 pre/post 差值推导；CI 最早加入隔离运行与随机顺序/污染探针（紧邻推送类用例后运行）。\n\n**红→绿验证**  \n1. **Red 复现**：单独运行目标用例并记录 pre 快照；再按“上一批推送→目标用例”顺序运行，确认红灯来自状态快照漂移而非产品逻辑。新增 setup 守卫应在当前状态先红。  \n2. **修复**：用例自行构造 B62 前欠账并 teardown 复位；断言改为推送前后差值：推送后 `pending_batch_count` 清零、`last_section_pushed` 按 B62 派生推进、无漏批；绝对快照只允许在显式 seed 的隔离 fixture 内出现。保留业务断言，不降级、不跳测。  \n3. **Green 多路径确认**：目标用例隔离跑绿；随机顺序/多 seed/重复运行绿；“上一批推送”后紧邻运行仍绿；全量 pytest 绿；检查相邻推送用例无状态泄漏。不要只用单一 full pytest 结果下结论，至少以隔离、乱序、全量三类独立证据确认；若结论翻转，继续按状态污染排查，不靠改常量/换字段名掩盖。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:57Z",
+ "item_id": "KB-AUDIT160",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "03fd4247fa66f8eaba6a76c91463d2933fc72b2c8454bc619518a8eadde587d8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.314,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 576,
+   "completion_tokens": 2464,
+   "total_tokens": 3040
+  },
+  "text_source": "content",
+  "prompt_sha256": "2af3c1f3036a459b2afc26377fe7c00b7aa6e23e57fe81b5eaf18771fb88b79c",
+  "prompt_chars": 1704,
+  "response_sha256": "a116eeb745c3d9bd5af06eb70003e6565561613faf2a32bc4c72421a38435d69",
+  "response_chars": 773,
+  "text": "**根因假设（先还原生成结构）**：不先归咎记录者“不认真”。当前缺陷账本 schema/写入入口未将 `witness=proven` 且具备 `red→green` 证据设为必填、可验证的不变量；CI 全量测试与账本准入解耦，导致未 proven/非红绿记录可落账。按 §8“失败的检查才是约束”，缺少会失败的准入检查即无约束。单纯增加测试量或记录量不能替代结构性门禁，应审计“哪些不合格记录被快速放行”。\n\n**最早拦截检查（shift-left）**：在记录创建/更新时（本地 pre-commit 或账本 admission hook）执行 fail-closed 校验，早于 CI：\n- `witness.status == proven`；\n- 必须存在同一测试的 `red`（失败）与 `green`（通过）证据引用（测试名/commit/run log 或 hash，且顺序可核验）；\n- 任一缺失即拒绝写入。CI 增加必需的 policy job 全量扫描作兜底，不能仅靠文档/清单。\n\n**红→绿验证 outline**：\n1. **Red**：加入违规 fixture（未 proven、缺 red 或缺 green）；先用当前流水线证明可落账且全量测试仍绿；再运行“应拒绝”策略测试，预期失败（红）。\n2. **Green**：实现写入校验 + CI required policy job；同一 fixture 被拒绝，合法 `proven + red→green` 记录通过；增加绕过 hook 后 CI 仍拦截的测试；策略检查自身加负向自测，确保“检查被跳过”也会红。\n3. **回归**：全量 CI + policy job 均通过；存量违规记录标记/quarantine，禁止新增；验收以“移除见证必红”为准。",
+  "coverage": 0.6923
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

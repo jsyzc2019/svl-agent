@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:49Z",
+ "fold": "fold0",
+ "task_id": "SL-d2415c39",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 19.806,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 189,
+    "completion_tokens": 1947,
+    "total_tokens": 2136
+   },
+   "text_source": "content",
+   "prompt_sha256": "5b8befa178339ff021df9c67ba83120d8d8c3cc5044fa464b2f0e1285050e9a7",
+   "prompt_chars": 521,
+   "response_sha256": "68073f9c013f3843135ac135d8d0c899d575fe7b4bb400abc8f095ed08b40150",
+   "response_chars": 871,
+   "text": "**根因假设**\n1. 单一真源被破坏：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，但未声明 canonical，写回时依赖人工同步，天然易漂移。\n2. SHA 钉属于派生数据却采用全仓手工散点替换，缺少生成器、所有权边界和行级保护；全局替换会误改历史行并制造假红。\n3. 写回流程非幂等、缺 dry-run 前置门禁，只能靠多轮同步兜底；与 `shift_left fingerprint 2ddc342e` 同类复发，说明缺少防复发契约测试/CI 门禁。\n\n**最早可拦截检查（shift-left）**\n在 pre-commit/PR 快速 CI 增加“单源一致性 + 生成物漂移”门禁：解析 `baselines.json`，断言顶层镜像与 `seven_piece` canonical 一致，或顶层镜像必须由生成器产出/删除；从 canonical 重生成 SHA 钉清单并执行 `git diff --exit-code`；对历史行/非生成区做保护路径或行级 allowlist 校验。KB 写回脚本应先跑同一检查的 dry-run，不一致即 fail-fast，不进入约 95 文件同步。该检查应早于任何写回编辑，秒级暴露问题。\n\n**红→绿验证**\n- **Red**：加入回归 fixture：顶层与 `seven_piece` 不一致、一个散点 SHA 过期、历史行含同 SHA；运行门禁应失败并定位 canonical/漂移/误改位置；写回 dry-run 应在修改 0 文件前中止。回放 `2ddc342e` 同类场景应红。\n- **Green**：确定唯一 canonical，删除顶层镜像或改为生成物；用生成器/幂等写回替代手工散点替换；历史行加保护；补契约测试并接入 CI。验证：门禁通过；仅改 canonical 不重生成会失败；手改历史行会失败；写回连续执行两次无 diff 且只改预期生成文件；`2ddc342e` 回归用例转绿；不再出现 4 类假红和历史行误改。",
+   "coverage": 0.8214
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.569,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10727,
+    "completion_tokens": 2614,
+    "total_tokens": 13341
+   },
+   "text_source": "content",
+   "prompt_sha256": "4db2e06340de86b4bd99c143d98c8a754fdd923059f14a1c2352237b8c9a6f05",
+   "prompt_chars": 27589,
+   "response_sha256": "4d8844670fa9ecca46744153f64ad338dfa43cbc1cc96a60c521d71ceb712c72",
+   "response_chars": 990,
+   "text": "**根因假设**  \nSHA 钉是派生数据，但被当作普通文本在 `baselines.json` 顶层镜像与 `seven_piece` 双处并存、全仓手工散点维护；缺少唯一 canonical 源、生成器和写入边界。CI 只做局部存在性/语法检查，未校验“顶层镜像 ↔ seven_piece ↔ 全仓 SHA 引用”一致性，也未限制变更范围，导致 6 轮同步、4 类假红和历史行误改。`shift_left fingerprint 2ddc342e` 复发说明原 shift-left 规则未转成阻断式回归检查；按 KB-SIM08 应 revise 而非 retain。\n\n**最早的 shift-left 检查**  \n在第一次编辑 SHA 前即可拦截：pre-commit/保存钩子运行 `check-baselines`，要求：  \n1. `baselines.json` 顶层镜像必须由 `seven_piece` 或独立 manifest 生成，二者不一致即失败；  \n2. 全仓 SHA 钉只能来自生成器/变量，禁止手写散点字面量；  \n3. `git diff` 若改动非生成区或历史行，直接失败；  \n4. 生成器幂等：重跑后 `git diff --exit-code`。  \n最早位置是“生成阶段/写入前”，早于 CI；CI 只做同一检查的兜底。\n\n**Red→Green 验证大纲**  \n- **Red**：新增回归用例，构造/回放 `2ddc342e` 三类故障：双处不一致、手工改单个 SHA 导致散点漂移、历史行被误改；现有流程应失败并明确报错。  \n- **Green**：选定唯一 canonical（如 `seven_piece`），顶层镜像改为生成产物；所有 SHA 钉由同一脚本生成，提供幂等 `sync-baseline`；pre-commit + CI 运行一致性、来源、范围、历史行守卫。  \n- **验证**：在最终合并的精确 commit 上复跑（KB-AUDIT05）：`make check-baselines` 绿；模拟改一条 SHA，只有 canonical 变更且生成物一致；重复生成无 diff；`2ddc342e` 回归集全部被同一检查拦截。验收指标：手工散点替换 0、同步 1 轮、假红 0、历史行误改 0。",
+   "coverage": 0.7143
+  }
+ },
+ "delta_coverage": -0.10709999999999997,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

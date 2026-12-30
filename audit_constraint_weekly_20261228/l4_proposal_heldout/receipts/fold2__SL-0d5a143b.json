@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:08Z",
+ "fold": "fold2",
+ "task_id": "SL-0d5a143b",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.604,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 157,
+    "completion_tokens": 1349,
+    "total_tokens": 1506
+   },
+   "text_source": "content",
+   "prompt_sha256": "ed5e5475352bd7951e96d593d23c6855ee945292697982ddb0a7ff396588aaf6",
+   "prompt_chars": 468,
+   "response_sha256": "ba2d2337d028d6326b81e1b506988fc83101f42cfd415919da337a5a9d99018b",
+   "response_chars": 618,
+   "text": "**根因假设**  \n缺陷台账只做了“记录”能力，缺少写入侧状态约束和策略门禁：`witness` 的 `proven` 状态及“红→绿”证据未被机器校验；CI 只跑功能测试，没有把“缺陷修复记录必须带 proven 见证”作为必过检查。因此非法记录可落账，§8 的“失败的检查才是约束”没有落地。\n\n**最早拦截点（shift-left）**  \n放在缺陷记录写入/更新入口做同步校验，并在 PR 合并前执行同一校验器：提交记录时即拒绝 `witness` 未 `proven` 或缺少红→绿证据的记录。pre-commit 可做快速反馈，但服务端/合并门禁才是不可绕过的约束；CI 全量扫描作为兜底。\n\n**红→绿验证大纲**\n1. **红**：新增校验器测试，构造 `witness.proven=false` 和“非红绿”证据记录，期望拒绝；当前系统会接受，测试失败。\n2. **红**：新增 CI 门禁测试，提交非法记录应使必需检查失败；当前 CI 仍绿，证明门禁缺失。\n3. **绿**：实现写入侧校验：要求 `witness` 为 `proven`，且证据包含修复前失败（红）与修复后通过（绿）的关联运行记录；非法则拒绝落账。\n4. **绿**：将同一校验器接入 PR 必需 CI 任务，并对存量记录做扫描/隔离或显式豁免。\n5. **回归**：合法记录通过；非法记录被拒；故意绕过写入校验提交非法记录时 CI 必须变红。",
+   "coverage": 0.7692
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 14.199,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15166,
+    "completion_tokens": 2372,
+    "total_tokens": 17538
+   },
+   "text_source": "content",
+   "prompt_sha256": "27d6527dcc405a68b13243c906a16f7f7ab92243909d6e4308c5405975857349",
+   "prompt_chars": 40394,
+   "response_sha256": "79d663f01cbff2370e4f09411d35248d12c29725afd52e5ef55ed5afe6ac1afa",
+   "response_chars": 1105,
+   "text": "**根因假设（先归 Harness，不先归 Prompt/记忆）**\n- 记录写入路径只做格式落账，未做 witness 语义门禁：`witness` 未 `proven`、缺少红/绿证据、或仅自写“已 proven”都能被接受。\n- CI 的“全量测试”只覆盖代码测试，未把“新增/修复缺陷记录必须带 proven 见证”接入必跑门禁；或者门禁未读取 ledger diff，导致失败检查不存在，§8『失败的检查才是约束』落空。\n- 归因按 [KB-STRUCT03] 落到 **Harness**：缺写入前校验 + CI 强制门禁。若后续发现生成端根本没要求补 witness，再单列 Prompt/Skill，并用 held-out/执行成功率验证，不混为一条。\n\n**最早可 shift-left 的检查**\n- 最早检查放在**记录落账 API/CLI 写入前**，本地 pre-commit 即拒绝：`witness.status == proven` 且必须存在可核验的红/绿证据（失败测试记录→修复后通过记录，含 commit/run_id/hash/命令结果）。\n- **不得信任记录自报的 `proven=true`**（anchor 存在≠内容有据），必须回查关联测试工件/哈希，避免自证恒真。\n- CI 再加不可绕过的 required check，对新增/修改缺陷记录复用同一 validator；用 schema/enum/语义字段判定，不用单一字面串匹配 [KB-AUDIT01]。本地拦截是 shift-left，CI 是兜底，二者都要有。\n\n**红→绿验证提纲**\n1. **Red**：增加 fixture：`unproven`、缺 red、缺 green、仅写“proven”但无证据。运行门禁应为非零；当前却通过，复现缺陷。另加合法 `proven+red+green` fixture 应通过，防误杀。\n2. **Green**：在写入路径和 CI 接入同一校验；重跑后非法 fixture 全失败、合法通过；完整 CI 在缺陷修复记录缺 witness 时必失败。\n3. **对抗回归** [KB-E02]：伪造 `proven` 空证据、red/green 指向同一运行或缺失先后关系、绕过本地直接改 ledger 等样例；门禁仍应拦截。\n4. **停止条件** [KB-E01]：一轮实现 + 对抗样例全过即停；若仍有漏拦，停止堆规则，记录为 Harness 缺口并升级。保留 predicted/fixed/missed 记录 [KB-SIM05]，便于证伪。",
+   "coverage": 0.7308
+  }
+ },
+ "delta_coverage": -0.03839999999999999,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

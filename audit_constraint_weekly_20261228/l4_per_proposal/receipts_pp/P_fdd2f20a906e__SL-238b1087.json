@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:06Z",
+ "item_id": "KB-E07",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "8f1e1fab1a160eb33af03d645a222d62736ae403a454183fad3e3699b73f7429",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.054,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 217,
+   "completion_tokens": 2361,
+   "total_tokens": 2578
+  },
+  "text_source": "content",
+  "prompt_sha256": "4034d2ef712c63a7404853b3954017814470af301dc2d0c7c8011febc675beb5",
+  "prompt_chars": 646,
+  "response_sha256": "ce95ea8a666617e17293ee0eeec8e50108ac2d3b2a390f9608403b2c3d5edb45",
+  "response_chars": 837,
+  "text": "**根因假设**\n\n- 直接原因：R5 写回批量替换未按行限定作用域，替换规则展开到全账本，误命中历史行 §4S855 补记十一；发现依赖人工，未在写回前阻断。\n- 系统性原因：「账本历史行零回改」只是纪律口号，未编码为可执行不变量；缺少封账历史行基线指纹、写回目标行白名单/冻结校验、提交前门禁。`shift_left fingerprint 2ddc342e` 同类复发说明上次教训未转为回归测试。\n- 放行缺陷：历史状态、封账时间戳或基线指纹缺失时默认继续，而非阻断。\n\n**最早可拦截检查（shift-left）**\n\n在 R5 写回生成补丁/diff 时、实际落盘或提交前执行 `immutable-history-guard`，早于批量替换执行：\n\n- 按预注册的封账时间戳和基线指纹清单判定历史行；\n- 补丁目标为历史行，或历史行指纹与基线不一致 → 阻断；\n- 时间戳缺失、指纹缺失、历史状态无法判定 → 返回 `UNKNOWN` 并 fail-closed，不得默认通过。\n\n**红→绿验证 outline**\n\n1. **预注册判据**：先固定封账 cutoff、§4S855 与 `2ddc342e` 同类指纹、期望错误码及允许修改的当前行样例，之后不改判据。\n2. **Red**：构造复现 R5 批量替换误改 §4S855 补记十一的 fixture，guard 必须失败并阻断；另加缺失时间戳/未知历史状态 fixture，必须返回 `UNKNOWN` 且阻断，而非通过。\n3. **Green**：实现行级写回作用域、不可变历史基线、时间戳门禁；同一 Red fixture 被阻断，合法当前行写回通过，历史行前后指纹严格一致。\n4. **盲测**：对实现者隐藏一个相似历史行/替换用例，验证不是针对 §4S855 特判。\n5. **门禁**：pre-commit/CI 强制运行；历史行变更、缺失基线、`UNKNOWN` 均红，仅全绿可合并。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:57Z",
+ "item_id": "KB-E01",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "a5734811b3f626c4eec0189afd1c36f80cd8bcf65022287a5d6ec5de218e97e3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.294,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 248,
+   "completion_tokens": 2083,
+   "total_tokens": 2331
+  },
+  "text_source": "content",
+  "prompt_sha256": "f9204647c91092f270c6c085a4118b899e2dca93a31c80c674318d580d47a152",
+  "prompt_chars": 753,
+  "response_sha256": "76ac48cd936b6a68451ae7dbd85cc1d1a837a3a01f697a0b6bfb87eae7141e55",
+  "response_chars": 1263,
+  "text": "**整改计划（中文，含 PDCA 停止条件）**\n\n**1. 根因假设**\n- 测试 `test_11_push_due_live_arrears_and_pushed_closure` 把 B62 推送前的可变现场快照硬编码为“23 批欠账、`last_section_pushed=826`”，未从 fixture/当前持久化状态构造或推导期望。\n- 上一批推送或全量 pytest 顺序导致 B62 已被推送，现场 `pending_batch_count=0`；测试未在 setup 阶段校验/重置前置状态，继续按旧快照断言，形成全量假红。\n- 本质是“共享状态未隔离 + 快照式期望”的结构债，与 PCC 快照式期望同族；孤立运行可能绿、全量顺序运行红。\n\n**2. 最左检查（Shift-Left）**\n- **最早应在 fixture/setup 完成后、测试主体执行前**增加前置不变量断言：B62 的 `pending_batch_count` 与 `last_section_pushed` 必须等于由状态构造器生成的期望；不满足立即报“前置状态污染/未清理”，而不是等到推送后断言失败。\n- 更左在 PR/测试编写阶段增加静态约束或 review 门禁：禁止测试直接硬编码 B62 的 `23`、`826` 等可变业务快照，必须通过 `seed_b62_arrears()`/builder 或被测状态推导。这样可在提交前或定向 CI 阶段拦截同族问题。\n\n**3. 红→绿验证大纲**\n- **红**：在“B62 已推送、`pending_batch_count=0`”的现场下运行目标和全量顺序用例，复现红并记录实际值；确认失败原因是前置状态不成立而非推送逻辑错误。\n- **绿**：\n  1. 将测试改为 hermetic：显式 seed B62 欠账与 `last_section_pushed`，或从实际初始状态推导期望；\n  2. 推送后断言 `pending_batch_count=0` 及 closure 不变量；\n  3. 增加 teardown/隔离，避免影响后续用例。\n- **验证矩阵**：目标用例孤立运行、带前置推送用例顺序运行、全量 `pytest` 均绿；新增前置断言在旧硬编码状态下应能快速失败并给出明确诊断。\n\n**4. PDCA 自动机与停止条件**\n- **P**：识别快照硬编码与状态泄漏，定义收敛标准：目标用例孤立/全量均绿、前置断言生效、同族硬编码扫描清零。\n- **D**：落地 builder、fixture 前置断言、清理与静态门禁。\n- **C**：跑红→绿矩阵及同族扫描。\n- **A**：将 helper/门禁固化到测试规范，清理 PCC 等同类快照期望。\n- **停止条件**：最多 2 个 PDCA 迭代或 1 小时预算；达到收敛标准即停止。若仍不能在预算内同时通过孤立与全量验证，停止补丁式修改，升级为测试状态隔离/期望生成器的结构债整改。",
+  "coverage": 0.7667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

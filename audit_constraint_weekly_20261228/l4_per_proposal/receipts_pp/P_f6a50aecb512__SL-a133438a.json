@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:35Z",
+ "item_id": "KB-AUDIT99",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "181fd08fd76d4922ca9959379cb05029d9fbc12e94d848d04a407e242e5f9094",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 40.175,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 585,
+   "completion_tokens": 3840,
+   "total_tokens": 4425
+  },
+  "text_source": "content",
+  "prompt_sha256": "a8d10129dbb0f250fd43f7c5fd661e09ec4a057e0448604e01609c377588db7e",
+  "prompt_chars": 1453,
+  "response_sha256": "fc1e83011ce7410b575dfb73c10081c42de896e549066c3e184401cf5737bc5f",
+  "response_chars": 1862,
+  "text": "## 1. 根因假设\n\n四类非绿不是单点 bug，而是“变更时未设门禁、事后全量自检兜底”的共性治理缺口，具体为：\n\n1. **boundary_attestation 性能反模式**：冷扫描路径把昂贵操作前置——逐行无条件 `re.split` + 全量 `fullmatch`，未先用字面前缀这个廉价必要条件剪枝；不是正则本身慢，而是谓词顺序错误。\n2. **live_regression NO_CONTRACT**：新增用例与主/二级契约登记解耦；manifest 未强制 `all_passed` 与契约 ID，导致缺失只在夜间/全量自检暴露。\n3. **地基互钉陈旧/级联**：再基线是局部、手工式更新，未按互钉图做全仓闭包重算；本轮 49 处未一次性扫齐，遗漏继续传播。\n4. **proof_claim_comparator 快照腐坏**：期望值硬编码为快照，与仓库合法增长耦合；结构脆弱性应挂 WORK_ITEMS，但短期必须以“源派生期望+不变量”替代。\n\n共性放大器：总体 `1551 通过 / all_consistent` 这类聚合值会掩盖子群差异；总体绿不能代表检查族、契约类型、前缀密度、模块钉链等子群均绿。该场景下应采用**分层门禁**，不把总体通过率折叠成唯一 verdict。\n\n## 2. 最早可左移的检查\n\n| 缺陷 | 最早检查点 | 失败即拦截 |\n|---|---|---|\n| ① 冷扫描超时 | PR lint/单测：断言“先字面前缀剪枝，再 split/fullmatch”；用前缀稀疏大样本做冷扫描微基准 | `fullmatch` 调用数应约等于前缀命中数，超时/调用数超预算即红 |\n| ② NO_CONTRACT | 新增 `live_regression` 的提交前/PR schema 校验 | manifest 必须含 `all_passed` + 主/二级契约 ID；缺失即红 |\n| ③ 钉链级联 | 改地基版本时 PR/pre-commit 强制全仓 pin 闭包扫描 | 49 处一次性重基线，剩任一陈旧 pin 即红 |\n| ④ 快照腐坏 | PR 增加仓库 proof claim 时运行 comparator 契约测试 | 合法增长应通过；真实矛盾才失败；硬编码快照不再作为仓库级期望 |\n\n统一左移入口应是提交前/PR 的 `mechanism_selfcheck quick + contract schema + pin closure + comparator invariant`，不等全量冷扫描事后发现。\n\n## 3. 红→绿验证大纲\n\n**先红：** 固化本轮 10 个非绿 ID，按检查族分层记录（boundary / live_regression / pin_graph / comparator），不得只记总数。\n\n1. **boundary**  \n   红：旧代码在代表性冷语料上超时或 `fullmatch` 调用量超预算。  \n   绿：输出与旧实现语义一致；仅前缀命中行走昂贵路径；冷扫描低于预算。补充前缀稀疏、前缀密集、长行、最坏时延分层，不用平均耗时掩盖坏子群。\n\n2. **live_regression**  \n   红：6 例报 `NO_CONTRACT`。  \n   绿：6 例均登记主/二级契约且 `all_passed=true`；增加元测试枚举所有 `live_regression`，负例删除任一契约 ID 必须立即红。\n\n3. **pin_graph**  \n   红：全仓扫描仍发现 3 处陈旧 pin。  \n   绿：一次性全仓扫钉并更新 49 处，闭包一致；再做人造级联变更测试，要求同一原子变更内全量更新，残留任一旧 pin 即红。\n\n4. **proof_claim_comparator**  \n   红：模拟仓库合法增长时旧快照误报。  \n   绿：期望由 claim 源/结构不变量派生，合法增长通过；篡改真实矛盾仍红。快照只保留于小 fixture，不再做仓库级期望。\n\n**最终绿门禁：** 全量 `mechanism_selfcheck` 在超时预算内完成；10 个原非绿全部转绿且无新增非绿。验收必须同时查看分层最差值（各检查族、契约类型、前缀分桶、模块钉链子群），任一子群红则整体不得判绿；总体 `all_consistent` 只能作汇总展示，不能替代分层裁决。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

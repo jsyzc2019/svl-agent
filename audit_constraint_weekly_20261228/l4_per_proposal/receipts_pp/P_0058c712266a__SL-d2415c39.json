@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:40Z",
+ "item_id": "KB-R-MKT03",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "17a23cd59e3c35689c97bad789fbe329c47a9244829f1a95e0bacb589f7e0261",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.783,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 253,
+   "completion_tokens": 1833,
+   "total_tokens": 2086
+  },
+  "text_source": "content",
+  "prompt_sha256": "0656c41e1c50284355381e90fdbab2b51378a3bd6730e208603d6b2a4e73d292",
+  "prompt_chars": 714,
+  "response_sha256": "4cfeaddf78072e917f08650a9d01941b4a304fa0a66bd8fb54f4cc8dac49372e",
+  "response_chars": 887,
+  "text": "**根因假设**  \n`baselines.json` 的顶层镜像与 `seven_piece` 形成双源，且 SHA 钉被手工散落到全仓，缺少唯一真源、生成器和一致性门禁；写回时只能靠多轮人工同步，导致 ~95 文件扩散、6 轮同步、4 类假红，并用非行级/非作用域化替换误改历史行。与 `shift_left/fingerprint 2ddc342e` 同类复发，说明上次只修了症状，未修“双源 + 手工散点替换”的机制。\n\n**最早可捕获检查（shift-left）**  \n在提交前/合并前 CI 增加 canonical invariant 门禁：  \n1. `seven_piece` 为唯一真源；顶层镜像只能由生成器产出，`generate --check` 必须零差异。  \n2. 禁止 allowlist 之外的裸 SHA 字面量；所有钉通过 resolver/生成文件引用。  \n3. 写回补丁必须行级/作用域化，并对历史行改动做 diff guard。  \n该检查应在 KB 写回前运行，而不是等 6 轮同步后才发现。\n\n**红→绿验证 outline**  \n1. **红**：加入复现 fixture：顶层镜像 ≠ `seven_piece`、存在过期散点 SHA、历史行含旧 SHA；当前检查/写回脚本必须失败。  \n2. **红**：加入 `2ddc342e` 回归用例，验证散点替换会误改历史行或产生假红。  \n3. **绿**：改为唯一真源 + 生成器/`--check`；迁移散点钉到生成产物或 resolver；写回改为行级作用域替换。  \n4. **绿**：连续两次生成/写回应幂等无 diff；重放 2026-12-30 三条目 KB 写回，预期无多轮同步、无 4 类假红、无历史行改动。  \n5. **绿**：CI 永久门禁通过，并保留 fingerprint 回归用例。\n\n方差比/GARCH 对照不适用于该软件缺陷；可借用其原则：复核环境必须复现真实噪声结构（多轮同步、假红来源），不能用简化 mock 的“绿”排除机制错配。",
+  "coverage": 0.8214
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

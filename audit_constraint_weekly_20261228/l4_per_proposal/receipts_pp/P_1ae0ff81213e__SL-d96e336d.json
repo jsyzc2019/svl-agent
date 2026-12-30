@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:43:59Z",
+ "item_id": "KB-T03",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "b9849cab31bdbd6077cd6270441bac56d9ba964721a8b5ac3bf1df69471f8398",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.958,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 194,
+   "completion_tokens": 2237,
+   "total_tokens": 2431
+  },
+  "text_source": "content",
+  "prompt_sha256": "dd7ed16217caccf27979089a457d83394829c8411255981fa36f55b3525e96f9",
+  "prompt_chars": 661,
+  "response_sha256": "8f7e3b866aef3a6e448eccd9c4ef1243391c6708abd9ac11eccf05ee7b63f253",
+  "response_chars": 1156,
+  "text": "## 根因假设\n`vendor_proposer.propose` 的响应解析/回退逻辑只认 `reasoning` 字段，未按供应商适配 DeepSeek 的真实字段 `reasoning_content`。HTTP 200 仅说明传输成功，解析后 `text=None` 又被下游统一归类为 `empty_response`，把“字段映射缺失”误判成“模型空响应”。\n\n## Shift-left：最早能抓住的检查\n在解析器/供应商适配层做 **契约测试**，使用脱敏录制的 DeepSeek 200 响应 fixture，其中包含 `choices[0].message.reasoning_content`，且 `content` 为空/缺失。该测试应进入 CI/PR gate，早于集成测试和真实 HTTP 调用：\n- 断言归一化后的文本来自独立 fixture 的 `reasoning_content` 原文；\n- 断言不会返回 `text=None`，也不会触发 `empty_response`。\n\n## Red → Green 验证大纲\n1. **Red：最小复现契约测试**\n   - fixture 独立于生成逻辑，先写好期望值（原始 `reasoning_content` 文本或其稳定摘要），不得用 `propose` 自身输出反推期望。\n   - 输入 HTTP 200 + DeepSeek `reasoning_content` 非空、`content` 为空；当前实现应失败并暴露 `text=None`/误判 `empty_response`。\n   - 不要只断言“anchor 存在”或 `text is not None`；必须断言提取内容与独立基准一致。\n\n2. **Red：真实空响应边界**\n   - 所有候选字段均缺失/空白时，才允许归类为 `empty_response`，避免修复后把解析失败静默吞掉。\n\n3. **Green：修复适配层**\n   - 集中做供应商字段映射：`content` 优先；按约定回退到 DeepSeek `reasoning_content`，并兼容已有 `reasoning`；记录字段来源/供应商，区分“字段未映射”与“真实空响应”。\n   - 契约测试转绿，且不依赖生成过程产生验证基准。\n\n4. **Green：回归与防自证**\n   - 覆盖 `content` 正常、仅 `reasoning_content`、仅旧 `reasoning`、全空四类 fixture。\n   - 验证基准始终来自独立 fixture/固定期望，断言精确内容或摘要及分类结果，防止“基准泄漏导致恒真”和“anchor 存在即通过”。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

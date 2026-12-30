@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:15Z",
+ "item_id": "KB-AUDIT108",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "a7617d7b5c8ee6ffcc166cb723c85a496afbb77ee107a66d39391d07e89300f5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.641,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 451,
+   "completion_tokens": 2771,
+   "total_tokens": 3222
+  },
+  "text_source": "content",
+  "prompt_sha256": "29cd9e617181216cc3a78bf0a0fcb51528ee0de8041ef317b40807e70d48ee40",
+  "prompt_chars": 1335,
+  "response_sha256": "32213eec13cad42f83c751248c2753d43d0ae189ac5bf0290a0d9e4c41d831e2",
+  "response_chars": 1032,
+  "text": "**根因假设**\n1. `build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 生命周期不一致：命令只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一事务中重建/更新 manifest，导致 manifest 仍指向旧内容。\n2. 写入非原子且无互斥：整点调度与全量 pytest 共用同一工作树；pytest 运行到中途时命中 writer，读到“新文档/旧 manifest”或半写状态的混合快照，manifest 校验失配，并污染后续 4 个用例产生假红。\n3. 测试直接读取可变的 live worktree，没有只读快照或调度隔离，使生产调度竞态进入测试判定。\n\n**最早可拦截检查（shift-left）**\n- CI/单测层加契约检查：在临时副本执行 `build_readme_stats --write`，断言“命令实际修改的文件集合 ⊆ `RELEASE_MANIFEST` 覆盖集合”，且 manifest 同步重建；当前缺陷会在全量 pytest 前直接红。\n- 再加确定性并发回归：用 barrier 控制 writer/reader 交错，断言 reader 只能看到旧一致快照或新一致快照，manifest 永不中途失配。\n- 不以“上次全量通过”背书；多个共享同一读取路径的相似断言不算独立有效验证，应分别覆盖文件集契约、原子快照、调度互斥三个失效路径。\n\n**Red→Green 验证**\n- **Red**：在临时 worktree 中固定时序启动 `build_readme_stats --write` 与 manifest 校验/reader，稳定复现 manifest mismatch；契约测试同时因 manifest 未重建而失败。\n- **Green**：将 4 文档 + `LIVE_STATE_SNAPSHOT` + manifest 生成到临时目录，全部完成后原子切换；或让 pytest 使用只读快照并使调度与测试互斥。统一文件清单来源，避免 writer 与 manifest 生成器各自维护列表。\n- **回归**：重复并发交错 N 次，并重跑原失败的全量 pytest 时序，要求零 manifest mismatch、尾部 4 用例真实通过、CI 工作树无脏。最终验收由用户裁定，不以单次绿色或历史通过替代独立核验。",
+  "coverage": 0.9259
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

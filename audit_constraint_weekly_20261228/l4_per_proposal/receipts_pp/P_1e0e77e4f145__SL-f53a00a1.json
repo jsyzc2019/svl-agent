@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:35Z",
+ "item_id": "KB-RSI03",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "56bc0a252354e38eeb9511f7eb786a59d68f989815ac737a80602f439802c233",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.514,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 344,
+   "completion_tokens": 2252,
+   "total_tokens": 2596
+  },
+  "text_source": "content",
+  "prompt_sha256": "9863739c47f3e9d354006b43ed5a7388b06cf6aad42187852a8496d8079a7d78",
+  "prompt_chars": 950,
+  "response_sha256": "66601e4291869392a13583bc765b49e8abe81e7ef4ff4ff5ba6e1edc9f133108",
+  "response_chars": 1331,
+  "text": "## 根因假设\n`setUpClass` 将 `prereg` JSON 挂在 `cls.prereg` 上作为可变共享 fixture。`test_01_prereg_pre_lock` 为构造“pre-lock/判据同步覆盖”场景，直接执行 `frozen[_k]=…` 原地改写共享字典，且未在 `tearDown` 恢复。`test_02_prereg_digest_intact_after_backfill` 再从同一 `cls.prereg` 重算 digest，于是读到被 `test_01` 污染后的结构，与锁定的 `6158d095` 对拍得到 `9bd919d2`，表现为测试顺序耦合假红。若 `frozen` 下还有嵌套结构，浅 `dict()` 仍会泄漏，应使用 `copy.deepcopy`。\n\n## Shift-left：最早可拦截点\n- 最近端：在 `test_01` 写入共享 fixture 前后做快照校验，断言 `cls.prereg` 的 digest/结构未变；或在 `setUpClass` 保存初始快照，`tearDownClass`/每个测试后校验未污染。该检查会在 `test_01` 当场失败，而不是等到 `test_02` 重算才假红。\n- 更左：fixture 工厂化为每个测试返回 fresh `deepcopy` 的 `prereg`，禁止测试直接写 `cls.prereg`；可加静态检查/CI grep 拦截 `cls.*` 共享可变对象的原地赋值。\n- CI 层：随机/反转测试顺序与单测隔离执行，捕获顺序耦合。\n\n## 红→绿验证\n1. **复现红**：同进程按 `test_01 → test_02` 执行，确认 `test_02` 重算 digest 为 `9bd919d2` 且不等于锁定值 `6158d095`；单独跑 `test_02` 或反序执行应通过，证明是共享态污染而非 digest 算法错误。\n2. **加护栏红**：在 `test_01` 中记录共享 `cls.prereg` 初始 digest，完成覆盖后断言其未变——当前应失败。\n3. **修复绿**：将 `test_01` 的覆盖改为局部副本，例如 `frozen = dict(cls.prereg[\"frozen\"])`；若存在嵌套则 `copy.deepcopy(cls.prereg)`。所有 `frozen[_k]=…` 只写局部副本；`test_02` 从原始 fixture/重新加载的 pristine JSON 重算，不读取被测试改写过的副本。\n4. **回归绿**：按 `test_01 → test_02`、`test_02 → test_01`、随机顺序及隔离进程分别运行两个测试文件；`test_02` 重算 digest 应稳定等于锁定值 `6158d095`，共享 fixture 快照校验通过，全量测试无顺序依赖。\n\n注：提案 guidance 中“年化标量/日度标准误量纲”问题在此缺陷中不适用；本缺陷是共享可变状态与测试顺序耦合，不是统计量量纲或 digest 数值量纲问题。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

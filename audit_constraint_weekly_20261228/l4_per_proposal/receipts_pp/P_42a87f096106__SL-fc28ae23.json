@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:43Z",
+ "item_id": "KB-AUDIT38",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "bb7f6d6ac887146759f3e9dd496d3d2bb302fc7d75f49ad1e8dbb3324425b908",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.326,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 541,
+   "completion_tokens": 1537,
+   "total_tokens": 2078
+  },
+  "text_source": "content",
+  "prompt_sha256": "18199ec42d22166483cc8dbc196524f6751cb42b284f041418bb54b08e8e69dd",
+  "prompt_chars": 1410,
+  "response_sha256": "a58ea8bf96975fbd5fa4fa1c25ff26f137c64a5905ae1f0a69aeacdb77d21dbc",
+  "response_chars": 722,
+  "text": "**根因假设（待验证）**  \n`memory_distiller.ingest` 的授权判定把“十天闭环原则授权”误当成充分条件，未解析更具体的 R2 信任根裁定优先级；KB 写回前缺少强制 preflight，未 grep/加载既有 writeback-readiness / trust-root 探针，也未校验七件套 KB 信任根字节哈希与不可逆标记，导致宽泛原则授权直接触发不可逆写回。\n\n**最早可拦截检查（shift-left）**  \n在代码合入前的 CI 策略测试中，断言所有 KB 写回路径必须引用统一 preflight；运行时在 `ingest` 产生任何写副作用前强制执行该门禁：扫描已注册 readiness/trust-root 探针，加载 R2 信任根清单，对目标七件套计算 SHA-256 并与基线/授权清单比对；若“原则授权”与具体信任根裁定冲突、探针缺失/失败或哈希不符，则 fail-closed。以实际探针退出码和哈希为证据，不采信自报通过。\n\n**Red→Green 验证**  \n- **Red**：在隔离副本保留 R2 信任根与既有探针，以十天闭环原则授权运行 `ingest`；断言必须阻断且 KB 字节不变。当前应失败：发生写回/哈希偏离，随后字节级还原 `0938b3df`。补充缺失探针、探针失败、宽泛授权单独使用三类失败用例。  \n- **Green**：接入强制 preflight 与授权冲突解析后，上述用例均阻断且哈希保持基线；仅当存在更具体 R2 裁定、探针通过且目标哈希符合授权时才允许写回，并记录探针结果/哈希/裁定来源；回归验证阻断场景零字节变化、显式授权场景可审计写回。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

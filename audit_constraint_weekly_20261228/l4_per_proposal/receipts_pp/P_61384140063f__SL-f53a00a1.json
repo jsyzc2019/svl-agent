@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:40Z",
+ "item_id": "KB-AUDIT148",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "10643cb2962661f96b0261aac691020633e134a08d405ddc5cfe34103a95b0fc",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.129,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 689,
+   "completion_tokens": 2966,
+   "total_tokens": 3655
+  },
+  "text_source": "content",
+  "prompt_sha256": "f3a7b38909d704c36cb4f28ff8ca01debf3fa758cab014ac15c8fa81e75bb23f",
+  "prompt_chars": 1981,
+  "response_sha256": "12a4a8f7eb0ca43ab1ea5a8695e47fc2315fa04e1262d1f264107b938848ce66",
+  "response_chars": 1092,
+  "text": "**根因假设**\n- `setUpClass` 把 JSON 解析结果放入共享 `cls.prereg`，其中 `frozen` 仍是可变 dict；`test_01_prereg_pre_lock` 取到该引用后直接 `frozen[_k] = …`，原地污染共享 fixture。\n- `test_02_prereg_digest_intact_after_backfill` 再从同一 `cls.prereg` 重算 digest，读到被改写值，出现 `9bd919d2 ≠ 6158d095`；单独运行或换序时不复现，属于测试顺序耦合假红。\n- 两个测试文件存在同模式，需一并修。\n\n**最早检查（shift-left）**\n1. 提交前静态/AST 规则：测试函数中对来自 `cls.*`/`setUpClass` 共享 fixture、且未经 `copy` 的可变容器做下标赋值即告警。\n2. 更直接：`setUpClass` 加载后把 `cls.prereg`/`frozen` 做只读包装（如 `MappingProxyType`，嵌套则递归只读）；任何原地写会在 `test_01` 首次执行时立即失败，早于 `test_02` 的 digest 对拍。\n3. CI 增加随机/反向测试顺序作为兜底。\n\n**修复**\n- 共享 fixture 只保留原始 JSON 字符串/路径或只读对象；每个测试使用 `prereg = copy.deepcopy(cls.prereg)`，至少 `frozen = dict(cls.prereg[\"frozen\"])`；若存在嵌套可变值用 `deepcopy`。\n- `test_01` 只改局部副本；`test_02` 重算 digest 也使用未污染副本。两个文件统一处理。\n\n**红→绿验证大纲**\n- **红**：原顺序运行 `test_01 → test_02`，复现 digest 分叉（`9bd919d2 ≠ 6158d095`）；单独运行 `test_02` 或反向顺序应通过，确认是共享态污染而非 digest 逻辑错误。\n- **绿**：修复后单独 `test_02` 通过；`test_01 → test_02` 通过；反向/随机顺序通过；重复多轮无残留；两文件相关测试全绿，重算 digest 稳定等于锁定值，不再随顺序分叉。\n- **防回归**：只读保护/静态规则生效——注入一次原地写会立即失败，移除后正常。\n- 不凭一次绿灯下结论；用不同顺序与重复运行复核，区分“断言通过”与“共享状态已隔离”。",
+  "coverage": 0.4706
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

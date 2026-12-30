@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:27Z",
+ "item_id": "KB-AUDIT158",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "56783c74f372a2d328978d0c8843710b039ef7dd9597b370d9a4be65e612a539",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 10.833,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 617,
+   "completion_tokens": 967,
+   "total_tokens": 1584
+  },
+  "text_source": "content",
+  "prompt_sha256": "f3824bf99d71e2222719a766cb743c72dcf117b6fff917ec91dac5a8b35415bf",
+  "prompt_chars": 1925,
+  "response_sha256": "810203ad0a4e9440f2cc83d8727fd88c261fcddaab12df63e0fc54c62f7bd4d0",
+  "response_chars": 906,
+  "text": "**根因假设**\n- `memory_distiller.ingest` 把“原则授权（十天闭环）”误当成对 KB 写回的充分授权，未识别更具体、更高优先级的 R2 用户裁定（七件套 KB 信任根改字节不可逆）。\n- 写回前缺少“既有 readiness/trust-root 探针与裁定”的发现/门禁：流程默认原则授权自动覆盖具体信任根约束，且未显式审计探针/裁定的依赖关系。原则授权只是共识式授权，不等于验证；当它与具体信任根先验/裁定冲突时，不能按多数或原则授权自动覆盖。\n- 已字节级还原 `0938b3df` 是事后缓解，不是修复。\n\n**最早可拦截检查（shift-left）**\n- 在 `ingest` 进入任何 KB 写回/判定态修改之前、生成写回计划阶段，增加强制前置门禁：\n  1. `grep`/枚举仓库既有 `readiness`、`trust-root`、R2、不可逆 KB 改字节类探针与裁定；\n  2. 若命中更具体裁定且与本次写回冲突，立即阻断，输出命中的探针/裁定路径与冲突原因，要求用户裁定；\n  3. 将检查放入计划生成和 CI 静态门，而不是写回执行时。\n- 关键原则：不得假设“原则授权显然覆盖探针”；必须显式发现并审计，而非依赖默认信任。\n\n**红→绿验证大纲**\n- **红**：构造“原则授权 + 存在 R2/信任根/不可逆探针”的用例，在未修复代码上运行 `ingest`，确认会继续写 KB 或未报告探针冲突。\n- **绿 1（阻断）**：同一用例修复后必须在写回前失败关闭：不触碰 KB 字节，输出命中的 readiness/trust-root 裁定和阻断原因。\n- **绿 2（放行）**：构造无冲突的普通写回用例，确认扫描通过后仍可正常写回，避免过度阻断。\n- **绿 3（不可逆保护）**：对目标 KB 做字节级快照/哈希断言，冲突用例前后不变；验证还原/回滚路径可用。\n- **绿 4（独立性/优先级）**：增加原则授权与具体信任根裁定并存的回归用例，断言具体信任根裁定优先，原则授权不能单独覆盖；并检查门禁不依赖“显然信号”，而是显式扫描结果。",
+  "coverage": 0.6818
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

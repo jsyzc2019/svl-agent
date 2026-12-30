@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:43Z",
+ "item_id": "KB-AUDIT190",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "aa276893046dc659cc5ff7bb71808fbe0b7b4ec209c984b9381e86c79c987972",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 39.696,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 802,
+   "completion_tokens": 3760,
+   "total_tokens": 4562
+  },
+  "text_source": "content",
+  "prompt_sha256": "3c162bdf6f92d3c8bd5b48a1b41b495fe8454696f53f7ec5309269e1cc31ad08",
+  "prompt_chars": 2572,
+  "response_sha256": "cc57b21ee370bba99ce3dbb6b7a635b34500881a590e687e49f335c5c870ce92",
+  "response_chars": 1079,
+  "text": "**根因假设**\n- 主因：`baselines.json` 缺少单一事实源——顶层镜像与 `seven_piece` 双处并存，SHA 钉又手工散点到约 95 个文件；写回流程没有“canonical manifest → 生成物”的强约束，导致 6 轮同步、4 类假红和 1 次历史行误改。\n- 诱因：批量替换未按目标条目/行做 diff 白名单，写回非事务、非幂等；历史行被全局替换误伤。\n- 复发原因：`shift_left fingerprint 2ddc342e` 上次只修单点，没有把“禁止双表示 + 禁止手工散点 pin + 历史行保护”固化为提交前门禁和回归测试。\n- 方法学边界：自动 grep/生成器只能作为“代理判据”，不能当真值；需保留独立的小规模金标准子集（3 个 KB 条目、受保护历史行、人工确认的 canonical manifest）做显式校准，且生成数据与验证数据不得重叠；全仓搜索仍有不可见遗漏，不能宣称自动校验“无偏”。\n\n**最早左移检查**\n在第一次修改/写回 `baselines.json` 前，保存时或 pre-commit 执行 `manifest_guard`：\n1. 顶层镜像与 `seven_piece` 只允许一个 canonical；另一处必须删除或由生成器产生并字节等价，默认禁止手工双写。\n2. 所有 SHA 钉必须从 canonical manifest 生成或校验；allowlist 外的手工 pin 直接失败。\n3. diff 仅允许目标条目；历史行/受保护行变更即失败。\n4. dry-run 连续两次无 diff；写回需事务/锁/幂等；假红按“源冲突、生成漂移、瞬态锁、外部不可用”给出确定性诊断，不能靠重试掩盖。\n5. 用独立 golden fixture 校准，并加入 `2ddc342e` 同类场景回归。\n\n**红→绿验证大纲**\n- **红**：构造双源并存、95 个散点 pin 中一个漂移、一个缺失/额外 pin、一条历史行被改、二次运行非幂等的 fixture；当前流程应复现“未拦截或需人工多轮同步”。新门禁测试此时必须失败。\n- **绿**：迁移到单一 canonical，生成全部 SHA 钉；事务化写回只改 3 个目标条目；历史行零变更；`manifest_guard` 全绿；两次运行零 diff；95 个引用全部可解析；4 类假红均产生明确诊断；CI/pre-commit 固化 `2ddc342e` 回归。人工复核 golden 子集后记录残余风险。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

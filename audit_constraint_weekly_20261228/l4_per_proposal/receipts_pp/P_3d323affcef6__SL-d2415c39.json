@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:46Z",
+ "item_id": "KB-T-SSQ04",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "40666ce6c5790a31b7eb1888d892338f1971738564b99f72ad113c7bd12ac8aa",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.853,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 255,
+   "completion_tokens": 1824,
+   "total_tokens": 2079
+  },
+  "text_source": "content",
+  "prompt_sha256": "9bed89a5da2cbd40ef8a0fe366baac854157208a061dd4d225c2e5c65d67667b",
+  "prompt_chars": 720,
+  "response_sha256": "04bbca6732a99e0e56aa09b788540b09e1e072c7b1ef16d08e50e0856de78e32",
+  "response_chars": 815,
+  "text": "### 根因假设\n- `baselines.json` 同时存在顶层镜像与 `seven_piece` 两处基线，缺少唯一真相源；SHA 钉又手工散落在约 95 个文件中。\n- 没有统一的生成器、校验器和原子更新流程，导致每次 KB 写回需要多轮同步，出现漂移、假红、重复修改以及误改历史行。\n- 同类缺陷以 `shift_left fingerprint 2ddc342e` 复发，说明此前修复只处理了症状，未消除“双源 + 散点手工替换”的结构性根因。\n\n### 最早左移检查（shift-left）\n在 **pre-commit / PR CI** 增加 `baseline-consistency` 门禁，早于 KB 写回执行：\n1. 解析 `baselines.json`，规范化后断言顶层镜像与 `seven_piece` 深比较一致。\n2. 由唯一 canonical 基线生成 SHA manifest，扫描全仓 SHA 钉：只允许 manifest 中的值，且只允许出现在生成区块或白名单。\n3. 对 diff 检查禁止手工改生成区外 SHA、禁止触碰历史行/注释中的历史记录。\n4. 固化 `fingerprint 2ddc342e` 回归夹具，保证同类问题直接阻断。\n\n### 红→绿验证大纲\n- **红**：在现有代码上加入夹具：顶层镜像与 `seven_piece` 不一致、一个散点 SHA 过期、历史行含相同 SHA 文本。运行新门禁应失败，并确认旧流程会复现假红/误改历史行。\n- **绿**：改为单一真相源：只保留 canonical 基线，`seven_piece` 镜像和所有 SHA 钉由脚本生成到受控区块；更新脚本支持 dry-run、幂等和原子写。同一门禁通过后，演练 3 条目 KB 写回，验证一次生成、0 手工散点替换、0 历史行改动、0 假红、无需多轮同步；重复运行无 diff。",
+  "coverage": 0.75
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

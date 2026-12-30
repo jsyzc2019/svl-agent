@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:24Z",
+ "item_id": "KB-SIM08",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "a6d982ba698ca26dee805b2a911c378c8967802d67b6f76b9b12db1c9765cddd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.331,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 241,
+   "completion_tokens": 2279,
+   "total_tokens": 2520
+  },
+  "text_source": "content",
+  "prompt_sha256": "f60cb3fcbe88755a28c8b54372dcac057bb28c3f603466d9ec720f46e9bb2718",
+  "prompt_chars": 718,
+  "response_sha256": "cd1a7de9ef95a09126f228f19d889e87c50ef96ea8c95384dc79f1db30cc0621",
+  "response_chars": 902,
+  "text": "**根因假设**  \n`build_readme_stats --write` 的写入集合不完整：它改写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，但未在同一生成事务中重建 `RELEASE_MANIFEST`。整点调度与全量 pytest 并发时，测试读取 manifest 后，工作区派生文件被调度改写，导致 manifest 校验中途失配，尾部 4 个用例假红。根因是“生成器职责分裂 + 多文件非原子发布 + 调度写入与测试读取无隔离”。\n\n**最早可拦截检查（Shift-left）**  \n在 PR/CI 增加生成器契约测试：在临时仓库执行 `build_readme_stats --write`，立即重算并校验 `RELEASE_MANIFEST` 与全部受控派生文件一致；再用 barrier/暂停点模拟“写完派生文档、尚未写 manifest”时并发读取，断言不会出现失配。该检查应在夜间全量 pytest 之前拦截，而不是依赖整点调度偶发命中。\n\n**红→绿验证**  \n1. **Red**：新增确定性回归用例，在临时目录启动写线程/进程，暂停于派生文档写入后、manifest 更新前；读线程校验 manifest，当前代码应稳定失败。另保留“执行 `--write` 后 manifest 未更新”的直接用例作红。  \n2. **Green**：让 `--write` 在同一生成事务中重建 `RELEASE_MANIFEST`；所有产物先写 staging，再原子发布/切换快照指针，保证读者看到完整版本。补充调度隔离：测试使用只读快照，或写任务与测试通过锁/独立 worktree 互斥。  \n3. 验证：回归用例转绿；全量 pytest 与整点调度并发压测不再出现 manifest 中途失配；原 4 个尾部用例保持真实断言，不 skip、不放宽。\n\n**迁移/保留约束**  \n任何候选修复须先在隔离上下文验证。若实测引入新 bug、导致预测落空或回归，必须显式记录并强制降级，修订后再考虑跨上下文迁移；不得因原上下文命中率高而直接 retain。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

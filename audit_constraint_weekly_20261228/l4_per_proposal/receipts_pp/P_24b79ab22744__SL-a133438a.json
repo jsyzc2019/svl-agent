@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:22Z",
+ "item_id": "KB-META02",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "bc115f3d4e83eff8361fec7187ea6c2fe7c8f569f8c4d73bf00bd4f78854bfc4",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.26,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 438,
+   "completion_tokens": 2861,
+   "total_tokens": 3299
+  },
+  "text_source": "content",
+  "prompt_sha256": "75767ea1b6f33e3673d4203bee6ed0d80b3c964191ae7107fc78224a066c5124",
+  "prompt_chars": 1064,
+  "response_sha256": "5121e27d1c76b7f667e61cd27a8dcdd592d768e6ed47099b4b75c965ef70d467",
+  "response_chars": 1233,
+  "text": "## 根因假设\n\n1. **boundary_attestation 超时**：扫描热路径缺少“必要条件前置”。`fullmatch` 的字面前缀本应先做廉价过滤，却对每行无条件 `re.split` 并放大到 77M 次 `fullmatch`，导致冷扫描 TIMEOUT。系统性根因是热路径未 fail-fast、未预编译/复用正则、未按候选集缩小。\n2. **live_regression NO_CONTRACT**：契约登记不是强制门禁。新增用例未同步登记主/二级契约，且缺少 `all_passed` 完整性校验，NO_CONTRACT 盲区随用例累积。\n3. **跨模块地基互钉陈旧**：再基线非原子、非全仓。局部更新钉点后依赖网络级联漂移，未一次性扫描并更新全仓 49 处。\n4. **proof_claim_comparator 快照腐坏**：测试 oracle 绑定硬编码快照，而不是结构/关系不变量；仓库合法增长被误判为回归，属结构脆弱性。\n\n## 最早可捕获检查（shift-left）\n\n- **设计/PR 阶段**：静态规则或单测断言“字面前缀过滤必须先于 `re.split/fullmatch`”；同时加轻量微基准门禁，防止 77M 级调用回退。\n- **用例提交阶段**：live_regression 登记校验器强制要求 `all_passed` + 主/二级契约 ID，缺一即 PR 失败。\n- **再基线提交阶段**：CI 执行全仓钉点扫描/漂移检查，禁止局部再基线通过。\n- **comparator 设计阶段**：用结构断言/生成清单替代裸快照，并加入“合法增长 fixture”回归测试。\n\n## 红→绿验证\n\n| 项 | Red | Green / 可证伪观测 |\n|---|---|---|\n| 冷扫描 | 合成大仓下当前实现超时；计数器显示非前缀行仍 split/fullmatch | 前缀预滤后预测 split/fullmatch 从 77M 降至仅候选集；观测耗时≤预算且超时消失 |\n| 契约 | 缺 `all_passed`/二级契约的 fixture 被放行或报 NO_CONTRACT | PR gate 在缺项时失败，补齐后通过；6 例存量清零 |\n| 互钉 | 故意改一处钉点，局部再基线后仍 drift | 全仓扫钉一次更新 49 处，CI drift=0；局部漏扫必失败 |\n| comparator | 合法增长 fixture 令硬编码快照失败 | 结构断言/生成清单通过合法增长；人为结构破坏仍失败 |\n\n**收尾双源汲取（非复述）**：task_content 侧四项均落到“前置必要条件、强制契约、原子全仓真源、结构 oracle”；process 侧坚持先复现红例、用调用计数+耗时双证据、一次性全仓扫钉。预测若前缀预滤后 77M 调用显著下降且冷扫达标则根因确认；否则回退假设。",
+  "coverage": 0.6234
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

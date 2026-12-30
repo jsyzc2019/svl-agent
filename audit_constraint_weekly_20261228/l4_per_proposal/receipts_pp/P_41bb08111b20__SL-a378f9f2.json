@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:57Z",
+ "item_id": "KB-AGI01",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "81b79a093cdd27545bb128884b668ad66866dc8e61867e41f9dcaf89896cd35a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.875,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 319,
+   "completion_tokens": 2474,
+   "total_tokens": 2793
+  },
+  "text_source": "content",
+  "prompt_sha256": "bbb6e2222aa8a2537ff434494fb47f2d82ef7631d62fbff160e0bc26b9eb4817",
+  "prompt_chars": 848,
+  "response_sha256": "93d67d06137023550490f01917a33e85f44ff605e625e5c1888068f1bfc05269",
+  "response_chars": 927,
+  "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把“当前仓库快照”写成了绝对期望：漂移/等价字段全集、剩余漂移数量均硬编码。仓库账本、测试、审计目录合法增长时，这些字面量必然过期；比较器本身未必退化，但测试把“数据规模变化”误判为“契约变化”，形成级联假红和手工同步债。根因是期望值没有来自独立、稳定的契约源（schema/manifest/允许清单），并且单测与 live 仓库状态耦合。\n\n**最早可捕获的检查（shift-left）**  \n在首次提交 `live_regression` 时增加一个基于临时 fixture 的“增长不变性”契约测试：构造基础账本，再合法追加一条 ledger/test/audit 记录，断言比较器只按独立 schema/manifest 计算期望，不因总数或字段全集变化而失败；同时加静态检查，禁止在 `test_11/12/20` 中硬编码绝对漂移数或字段全集。该检查在合入前即可暴露 snapshot 耦合。\n\n**Red→Green 验证大纲**  \n1. **Red**：新增失败用例：  \n   - 合法新增无关记录后，剩余漂移数不变，且不应产生新的字段全集漂移；  \n   - 注入一条真实非法漂移时，必须报出且计数为 1；  \n   - 字段集合由 schema/常量声明推导，而非测试字面量。当前实现应因硬编码集合/数量失败。  \n2. **Green**：重构 `live_regression`：字段全集从比较器 schema/声明源获取；剩余漂移数由 `实际漂移 - 独立允许清单` 计算；live 仓库只断言“所有漂移均被分类/允许”，不写死总数。`test_11/12/20` 改用合成 fixture，分别验证漂移、等价、增长、无关新增。  \n3. **回归防弱化**：运行目标测试与全量测试；再做变异验证——合法增长应绿，故意注入非法漂移必须红，确保不是把期望改成跟随实际输出而丧失检测力。\n\n注：proposal guidance 中的 essay 论证判据不适用于此工程缺陷；此处按代码契约、独立 oracle 与可复现测试处理。",
+  "coverage": 0.525
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

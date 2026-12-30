@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:19Z",
+ "item_id": "KB-STRUCT03",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "33bca14ef0e2910886610f1bb6ce956d9f676c81167f6673f6cfa2e001d9a815",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.101,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 272,
+   "completion_tokens": 2813,
+   "total_tokens": 3085
+  },
+  "text_source": "content",
+  "prompt_sha256": "2365e8929d06b2bb4bfd6454a4c6a924a35cec0e01ef7535fca984aef4b3484f",
+  "prompt_chars": 806,
+  "response_sha256": "ebd06e2f878a1d36fd0714abd56d567aec4765022553fb85ce3d66b7b68b1e59",
+  "response_chars": 1475,
+  "text": "## 根因假设与归因\n\n**主因归到 Skill（整点调度执行配方）/ Harness（测试隔离与一致性门禁），不归到 Prompt/Memory。**\n\n- **Skill：调度命令的生成物集合不完整。** `build_readme_stats --write` 的整点调度只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未把 `RELEASE_MANIFEST` 纳入同一次写入/重建步骤，也没有写后一致性校验。执行证据：调度脚本/命令中无 manifest 重建步骤；在临时工作区执行同一命令后，4 文档与 `LIVE_STATE_SNAPSHOT` 有 diff，而 `RELEASE_MANIFEST` 未变；随后读取 manifest 的测试出现 mismatch。  \n- **Harness：全量 pytest 未隔离并发写者，也没有测试前 manifest freshness 校验。** 执行证据：失败集中在全量 pytest 尾部 4 用例，且时间窗与整点写入重合；停止调度后重跑通过。说明测试运行期间暴露了中途失配，但没有在更早阶段快速失败。  \n- **Prompt/Memory：无证据。** 不列为本次缺陷归因。\n\n## 最早可捕获点（Shift-left）\n\n1. **最左移的契约测试**：在 PR/CI 中调用 `build_readme_stats --write` 于临时目录，断言“声明的全部生成物，包括 `RELEASE_MANIFEST`，均被重建且相互一致”。这是最早能发现配方缺步骤的检查。  \n2. **运行期最早门禁**：在整点调度命令写完派生文档后、任何 pytest 之前，立即执行 manifest 一致性检查；不一致则失败并阻断后续步骤，而不是等到全量 pytest 尾部假红。\n\n## 红→绿验证\n\n**Red（先复现失败）**\n- 在临时 clone 执行整点调度命令，检查 `RELEASE_MANIFEST` 是否仍为旧内容；应为不一致，失败。  \n- 加一个确定性并发回归：用 barrier 在 pytest 读取 manifest 前后触发同一写入；修复前应复现 manifest mismatch / 尾部用例假红。  \n- 记录执行证据：命令、生成物 hash/diff、失败用例与写入时间窗。\n\n**Green（修复后通过）**\n- **Skill 修复**：让 `build_readme_stats --write` 原子地重建/更新 `RELEASE_MANIFEST`，或由调度 wrapper 在同一事务中先重建 manifest 再发布；缺少该步骤时命令直接失败。  \n- **Harness 修复**：增加写后/测前 manifest 一致性检查，并把“并发写入期间测试”作为回归用例；必要时让测试使用稳定快照或加锁隔离。  \n- **验证方式按组件区分**：\n  - **Skill：执行成功率验证** — 连续运行调度命令 N 次，均 exit 0，且 4 文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST` 全部一致。  \n  - **Harness：回归验证** — barrier 并发用例在修复前红、修复后绿；全量 pytest 在注入写者时稳定通过，尾部 4 用例不再假红。  \n  - **Prompt/Memory：不改，无需 held-out/检索有效性验证。**",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

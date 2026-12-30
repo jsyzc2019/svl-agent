@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:46Z",
+ "item_id": "KB-AUDIT15",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "48d428f466303b9bb6bd222ee13ce73e2318a3cc5a144cf2e3b7151baa46a742",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.889,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 671,
+   "completion_tokens": 2658,
+   "total_tokens": 3329
+  },
+  "text_source": "content",
+  "prompt_sha256": "b1dc4fc74f0c3d1d3ff120afa705ef8329b351525ecd735a175fa82a71e51089",
+  "prompt_chars": 1763,
+  "response_sha256": "cd2a7cd5ed69517b35d23192d5226bda1cc0cf25bcf8fa0a9796b861da14b1b8",
+  "response_chars": 1005,
+  "text": "### 根因假设\n`setUpClass` 只加载一次 `cls.prereg`，`test_01_prereg_pre_lock` 通过 `frozen` 引用共享 dict 并原地执行 `frozen[_k]=…`，导致 `test_02_prereg_digest_intact_after_backfill` 重算 digest 时读到被污染的共享态；因此 `9bd919d2≠6158d095` 是测试顺序耦合的假红，而非真实 digest 回归。两个测试文件都需检查同类共享 fixture 写覆盖。\n\n### 最早拦截点（shift-left）\n最早应在 fixture 边界拦截，而不是等 `test_02` 对拍失败：\n- `setUpClass` 加载 canonical prereg 后保存其 digest 快照；autouse `tearDown`/fixture 校验共享对象 digest 未变。`test_01` 一改就会立刻失败，早于 `test_02`。\n- 测试设计上提供“只读 canonical + 每测 fresh copy/factory”，禁止测试直接写 `cls.prereg`。\n- CI 增加单测独跑与随机/反向顺序运行，提前暴露顺序耦合。\n\n### Red→Green 验证提纲\n1. **Red 复现**：按 `test_01 → test_02` 顺序运行，确认 digest 对拍失败；单独运行 `test_02` 应通过，证明是共享态污染；加入 teardown 共享 digest 不变断言后，`test_01` 后即失败。\n2. **修复**：两个文件中所有会写 `frozen` 的测试先做局部副本：`frozen = dict(...)`；若存在嵌套结构用 `copy.deepcopy`，不得只浅拷贝顶层。`test_02` 从 fresh canonical copy 或原始 JSON 重算 digest，不读被测试改过的 `cls.prereg`。\n3. **Green**：重新运行顺序对、反向对、随机顺序、各自独跑及整文件/相关套件；`test_01` 后共享 digest 不变，`test_02` 重算值与锁定值一致。\n\n说明：以上仅基于给定 defect ledger 的修复计划，不声称独立发现或已获额外主动介入授权。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

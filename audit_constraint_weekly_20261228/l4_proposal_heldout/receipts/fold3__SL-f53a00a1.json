@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:35Z",
+ "fold": "fold3",
+ "task_id": "SL-f53a00a1",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 23.258,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 277,
+    "completion_tokens": 2593,
+    "total_tokens": 2870
+   },
+   "text_source": "content",
+   "prompt_sha256": "6b09610946029ad527e351a791cb6acfa737e6f101e51dca970af6518541555f",
+   "prompt_chars": 761,
+   "response_sha256": "883278db249bd8eb78305434929632886c9cd1eb476b7c26ac998092fc228137",
+   "response_chars": 1019,
+   "text": "**根因假设**  \n`setUpClass` 加载的 `cls.prereg` 是跨测试共享的可变 dict；两个文件中的 `test_01_prereg_pre_lock` 对嵌套 `frozen` 做 `frozen[_k]=…` 原地覆盖且未回滚。`test_02_prereg_digest_intact_after_backfill` 复用同一 `cls.prereg` 重算 digest，读到被污染后的 `frozen`，因此得到 `9bd919d2`，与 prereg 锁定值 `6158d095` 对拍失败。根因不是 digest 算法，而是共享 fixture alias + 原地修改 + 测试顺序耦合。\n\n**最早可左移的检查**  \n在 `setUpClass` 加载后保存 `cls.prereg` 的 canonical digest/snapshot，并在 `tearDown`/fixture finalizer 中比对；一旦 `test_01` 原地改 `frozen`，就在该测试结束时立即失败，早于 `test_02`。更左移可将共享 baseline 设为只读映射（如 `MappingProxyType`）或在测试内强制 `deepcopy`，让原地写直接抛错；CI 再补充单测隔离、逆序/随机顺序执行作为兜底。\n\n**红→绿验证**\n1. **红**：同一进程先跑 `test_01_prereg_pre_lock` 再跑 `test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2≠6158d095`；单独跑 `test_02` 应通过，确认顺序耦合。\n2. **修复**：两个文件的 `test_01` 均改为局部副本，例如 `frozen = dict(cls.prereg[\"frozen\"])` 后再 `frozen[_k]=…`（多层嵌套用 `copy.deepcopy`），禁止回写 `cls.prereg`；共享 fixture 保持只读 baseline。\n3. **绿**：默认顺序、逆序、单测隔离、随机顺序均通过；`test_02` 重算 digest 等于 `6158d095`；`test_01` 前后 `cls.prereg` snapshot 不变。加入 fixture 完整性回归断言，防止再次污染。",
+   "coverage": 0.4706
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.715,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15355,
+    "completion_tokens": 2417,
+    "total_tokens": 17772
+   },
+   "text_source": "content",
+   "prompt_sha256": "59f8cfd2639a63391b2fe2392e324a020e06559ed520950ea14ffe72f7ab81a5",
+   "prompt_chars": 40251,
+   "response_sha256": "48be7c2215e282a5bf2b5aa96f88207aa76ecfcab4e799585d987e05edc65ea2",
+   "response_chars": 1118,
+   "text": "**根因假设**\n`setUpClass` 把同一个 `cls.prereg` 实例作为类级共享 fixture 挂载；`test_01_prereg_pre_lock` 对 `frozen[_k]` 原地写入，直接污染了该共享 dict；`test_02_prereg_digest_intact_after_backfill` 又从被污染的同一对象重算 digest，导致结果依赖测试执行顺序，出现 `9bd919d2≠6158d095` 的假红。根因是**共享可变 fixture + 重算断言未绑定不可变源**，不是 digest 算法本身错误。若 JSON 存在嵌套 dict/list，`dict()` 浅拷贝仍会共享子对象，应使用 `copy.deepcopy()`。\n\n**Shift-left：最早能拦住的检查**\n1. **fixture 不可变性检查（最早）**：`setUpClass` 保存 `baseline_json/hash`；每个测试 teardown 后断言 `cls.prereg` 序列化哈希未变。这样 `test_01` 一执行完就能拦截污染。\n2. **重算前快照对拍**：`test_02` 重算 digest 前，先断言当前 `cls.prereg` 与冻结快照一致，否则直接报“共享 fixture 被改写”，而不是给出误导性的 digest 不一致。\n3. **CI 顺序隔离**：最小复现矩阵跑 `test_01→test_02`、`test_02→test_01`、单文件隔离和随机顺序；正反序结果必须一致。这能在最早集成阶段暴露顺序耦合。\n\n**Red→Green 验证大纲**\n- **Red**：按 `test_01 → test_02` 执行，复现 `9bd919d2≠6158d095`；单独跑 `test_02` 或反序执行应通过/结果不同，确认是共享态污染而非逻辑错误。\n- **Green 修复**：`test_01` 中对共享 fixture 的“判据同步覆盖”改为局部副本，如 `local = copy.deepcopy(cls.prereg)`（顶层无嵌套时 `dict()` 亦可），只改 `local`；`test_02` 从不可变快照或重新加载的 prereg JSON 计算 digest。\n- **回归验证**：正序、逆序、单文件、随机顺序、全量 suite 均通过；`test_01` 后共享 fixture 哈希不变；`test_02` digest 稳定等于锁定值 `6158d095`；新增“fixture 不被测试原地改写”的回归断言。",
+   "coverage": 0.6275
+  }
+ },
+ "delta_coverage": 0.15689999999999993,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

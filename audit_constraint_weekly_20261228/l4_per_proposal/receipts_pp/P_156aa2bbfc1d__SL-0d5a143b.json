@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:15Z",
+ "item_id": "KB-AUDIT136",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "08acf9542c3f0edad592321cc817579fb0fbbe9005bce92e1cb929a17f61e51c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.484,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 555,
+   "completion_tokens": 1977,
+   "total_tokens": 2532
+  },
+  "text_source": "content",
+  "prompt_sha256": "f3c5aae9b24a7438a309fd92a0d944399af8a5aae32ca36ba15bfd98c85ce31e",
+  "prompt_chars": 1691,
+  "response_sha256": "dbb97f642900df9aa940f546e8a64feaab415b9663bbc724f50b31bc56b55205",
+  "response_chars": 1011,
+  "text": "**根因假设（待用负例验证）**  \n账本记录与合入门禁脱钩：witness 的 `proven` 与“先红后绿”只是可填字段，未绑定缺陷状态机；写入入口、pre-commit、PR required check、全量测试流水线均未把“修复/关闭必须带 proven 且红→绿见证”作为失败条件。注意：审计/提问本身不是中性观察，“有记录”不能推断“有约束”；需主动构造非法记录对照，分别走写入、提交、PR、全量测试入口定位漏点。外部元分析仅作类比，不作为本仓根因证据。\n\n**最早可捕获检查（shift-left）**  \n1. **最左：账本写入/CLI/API 的 schema+状态机校验**：`open` 可无 witness；任何“修复记录”或进入 `fixed/closed` 必须 `witness.status=proven`，且含 red 失败记录、green 通过记录、对应提交/基线；缺项立即拒绝写入。  \n2. **提交前 pre-commit**：对 ledger 变更运行同一校验器，非法 witness/非红绿直接阻断提交。  \n3. **PR required check**：新增 `ledger-gate`，只对账本状态与见证校验；全量测试流水线必须显式调用它，不能以测试通过替代。  \n4. 门禁自身纳入必跑测试，防止校验器空转或被绕过。\n\n**红→绿验证提纲**  \n- **红（复现缺陷）**：构造非法 fixture：①修复记录缺 `proven`；②缺 red/green；③red 未失败或 green 未通过；④缺陷置 `closed` 但无见证。分别运行写入校验、pre-commit、`ledger-gate`、全量流水线，期望当前基线出现“可落账/可合并”的漏放；记录具体漏点。  \n- **红（门禁自测）**：故意移除校验逻辑，确认负例测试变绿即失败，证明测试能约束门禁。  \n- **绿（实施后）**：同一负例在最早入口被拒；`open` 无见证仍可登记但不可关闭；合法正例（`proven`+red 失败日志+green 通过日志+提交）通过；PR 和全量测试中 `ledger-gate` 必跑且失败阻断合并。  \n- **防回归**：将负例/正例作为账本校验器集成测试，并保留 CI artifact；按不同入口分别验证，避免把单入口通过推断为全局受控。",
+  "coverage": 0.5769
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

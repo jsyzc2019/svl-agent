@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:38Z",
+ "item_id": "KB-AUDIT32",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "e1330508624240d51e0017b4e1f65d3fda145cde0958abc770af8863e854f42c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.715,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 447,
+   "completion_tokens": 2230,
+   "total_tokens": 2677
+  },
+  "text_source": "content",
+  "prompt_sha256": "b366e63e502961a9499b28f7a366835803244facf998df224d6aaab5611d4f0f",
+  "prompt_chars": 1111,
+  "response_sha256": "da4a4376486026015e8130df08f48a568329ca877faaccacf4315671b7c8ae9d",
+  "response_chars": 803,
+  "text": "**根因假设**\n- 缺陷账本把 `witness.status` 当成描述性元数据，而不是落账/合并的准入契约；写入路径没有校验器，CI 只跑产品测试，不检查“缺陷修复必须带 proven 见证”。\n- 缺少负例夹具，校验 oracle 未自审，导致“记录可落账 + 显式完成声明 + 语义检查未失败/未执行”的静默失败被当作成功。\n- 若只加提示或文档，不构成约束；需通过门禁消融确认阻断来自硬检查，而非反馈。\n\n**最早可拦截检查（shift-left）**\n- 在**记录写入/提交边界**拦截：本地 pre-commit 或账本服务端写入校验；服务端在 PR merge 前作为 required check。\n- 硬性校验：缺陷 ID 关联；`witness.status == proven`；必须存在 red→green 证据链（red 测试先失败、green 同一测试后通过，含测试标识/输出/提交）；任一缺失则非零退出，记录不可落账、PR 不可合并。\n- CI 全量测试作兜底 required job：修复提交引用缺陷但无 proven witness 时直接 fail，不能只是 warning。\n\n**红→绿验证**\n1. **Red**：加入负例——`unproven` witness、非红绿 witness；当前系统会接受（期望拒绝但实际放行），测试变红。同时加入正例（`proven` + red/green）作为控制。\n2. **Green**：实现写入校验器与 CI 门禁；负例被拒绝并阻断合并，正例通过；无 witness 的修复提交也被阻断。\n3. **自审与回归**：双向报告漏拒/误拒，用正负夹具审计 validator oracle；做一次“仅提示 vs 硬门禁”消融对照；历史未 proven 记录隔离/补齐。只有负例确实被门禁拦截后，才可声明该缺陷修复。",
+  "coverage": 0.6923
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

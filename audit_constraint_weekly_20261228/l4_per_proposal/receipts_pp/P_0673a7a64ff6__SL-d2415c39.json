@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:14:09Z",
+ "item_id": "KB-AUDIT151",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "5ec26603ba780cf2a62563c156423b4b4cf721f243febb06c61d2113bddf70b3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.329,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 512,
+   "completion_tokens": 1736,
+   "total_tokens": 2248
+  },
+  "text_source": "content",
+  "prompt_sha256": "ccb9db91937dfe64eebbb95fb12e1ab8f03647c3d634ffbc5b132daa858bda90",
+  "prompt_chars": 1496,
+  "response_sha256": "0df1d957c00224264cf654f866fdd0f8bbb8dab6e0b16990074192e5047c8d09",
+  "response_chars": 834,
+  "text": "**根因假设（待用负例验证，不凭“看起来一致”）**  \n缺陷本质不是某次替换失误，而是**缺少单一事实源与生成式传播**：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，SHA 钉又靠全仓手工散点替换；写回流程缺少结构化更新、路径/历史行保护和幂等 dry-run，CI 只验结果不验来源一致性。于是同步范围膨胀、假红与历史行误改反复出现；与 `2ddc342e` 同类复发说明此前反馈未固化为门禁。\n\n**最早可捕获的 shift-left 检查**  \n放在 **pre-commit / PR 静态检查**，早于 KB 写回：  \n1. 权威源唯一性校验：顶层镜像与 `seven_piece` 必须同源生成或严格相等，否则直接红；  \n2. 禁止手工 SHA pin：扫描非生成文件中的散点 SHA，白名单仅限生成产物；  \n3. 生成器 drift check：重新生成后 `git diff --exit-code`；  \n4. 写回前 dry-run：限制可改路径/结构化字段，并保护历史行。  \n这比运行后对账更早，因为缺陷在“表示与更新方式”阶段已产生。\n\n**红→绿验证大纲**  \n- **红**：构造三类负例——顶层与 `seven_piece` 不一致；在非生成文件手改 SHA；写回模拟触碰历史行。修复前门禁必须失败/复现，确认不是假绿。  \n- **绿**：改为单一事实源 + 生成器写入所有 SHA pin；删除或自动派生镜像；写回脚本仅改结构化字段，支持 dry-run、幂等和路径/历史行护栏；将上述检查接入 pre-commit/CI。  \n- **验收**：负例全部被拦、正例通过；重跑三条目真实写回，记录文件数、同步轮次、假红数和历史行 diff，较 40 分钟/~95 文件/6 轮显著下降且历史行零误改；把该模式挂到 `2ddc342e` 同类回归用例，使用外部指标校准而非主观自信。",
+  "coverage": 0.8214
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

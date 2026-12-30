@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:08Z",
+ "fold": "fold1",
+ "task_id": "SL-238b1087",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 7.933,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 164,
+    "completion_tokens": 1169,
+    "total_tokens": 1333
+   },
+   "text_source": "content",
+   "prompt_sha256": "f4bc53f0319aeca352969533199b61db3f8f791c57674dc22be7a2b39a93beaa",
+   "prompt_chars": 475,
+   "response_sha256": "07eae1836a1096fc7210dc2d46759510036f85855edcad0ff8eeec21179fdbdb",
+   "response_chars": 679,
+   "text": "**根因假设**\n- R5 写回批处理按内容/条件做批量替换时，受影响行集合未限定为“当前期/可写回行”，误把历史行 §4S855 纳入替换范围。\n- 更深层原因是“历史行零回改”仅停留在纪律要求，写回路径缺少可执行的不可变边界/白名单校验，测试也只验证目标行更新成功，未验证非目标历史行字节/指纹不变；因此与 `shift_left fingerprint 2ddc342e` 同类问题复发。\n\n**最早可捕获的检查（shift-left）**\n- 在写回批处理“生成受影响行集合之后、执行替换之前”加入 fail-closed 守护：仅允许白名单内的当前期行被替换；对历史行计算/比对指纹，发现任何历史行将进入变更集立即拒绝。\n- 开发期以同构单测左移：用包含 §4S855 历史行与当前行的 fixture 覆盖批量替换，断言历史行内容/哈希不变且非目标行不被更新。该检查应在 R5 写回实现提交前进入 CI。\n\n**红→绿验证大纲**\n1. **红**：新增回归用例，构造含 §4S855 历史行及 `2ddc342e` 同类指纹的账本；执行 R5 批量替换，断言历史行指纹不变、受影响集合仅含允许行。当前实现应失败并复现误改。\n2. **绿**：实现历史行不可变判定 + 受影响行白名单 + 写前指纹 diff；批量替换仅作用于当前期行，违规时拒绝写回并保留原状。\n3. **回归**：验证正常 R5 写回仍通过；新增“试图改历史行必须被拒绝”负例；将 §4S855 与 `2ddc342e` 指纹加入 CI 回归集，并保留写前检查作为运行期防线。",
+   "coverage": 0.64
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 11.06,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16601,
+    "completion_tokens": 1743,
+    "total_tokens": 18344
+   },
+   "text_source": "content",
+   "prompt_sha256": "3d42bd88201503b58586d7c056ac827994c73bf1b9cc90df4c65d4f50fbea7eb",
+   "prompt_chars": 45648,
+   "response_sha256": "831886b359acaea0ef3fc22a26eb13efde51be2e1324f1a1de8d3d504fc4a09c",
+   "response_chars": 718,
+   "text": "**根因假设**  \n不是单纯“手误”，而是写回路径缺少机器可执行的不可变契约：批量替换作用于全文/历史区，未限制为“仅追加新行或显式目标 diff”；历史行没有稳定指纹/前缀哈希校验；相关检查若存在也未接入写回与提交调用链（防止 KB-AUDIT03 式死代码）。因此“历史行零回改”只是口号，同类 `shift_left fingerprint 2ddc342e` 会复发。\n\n**最早可拦截检查（shift-left）**  \n在“生成候选写回后、落盘前”做 **历史前缀不变式校验**：读取上一版账本，对历史行做规范化后计算前缀哈希/逐行指纹；候选文件必须保持历史前缀逐行一致，任何改、删、重排即 fail-closed。更左一层：写回接口只接受 append-only 新行或带目标行 ID 的显式 diff，批量替换工具禁止跨历史区间。`§4S855 补记十一` 应以新增补记行引用方式落账，而不是回改历史行。该检查同时注册到写回路径和 CI/pre-commit，确保真实执行。\n\n**红→绿验证大纲**  \n1. **红**：回放本次缺陷与 `2ddc342e` 同类样本，对含 `§4S855` 的历史行执行批量替换；当前路径应写坏，测试断言“必须拒绝且不落盘”，先失败。  \n2. **绿**：实现历史前缀哈希校验 + 写回范围限制，并接入写回和 CI/钩子；误改历史行时非零退出、无文件变更。  \n3. **回归**：合法追加/新增补记行必须通过；改、删、重排历史行必须失败；验证检查有真实调用点而非死代码；记录候选 diff、失败输出与回滚点。  \n4. **验收**：同类样本自动阻断，人工发现不再是唯一防线。",
+   "coverage": 0.76
+  }
+ },
+ "delta_coverage": 0.12,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

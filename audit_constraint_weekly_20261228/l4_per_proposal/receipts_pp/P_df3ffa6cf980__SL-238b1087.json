@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:35Z",
+ "item_id": "KB-T-FACT03",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "8ba4324905269a2b1d625da00e961146149d48195eeb0086da239864ebff24f8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.237,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 232,
+   "completion_tokens": 2305,
+   "total_tokens": 2537
+  },
+  "text_source": "content",
+  "prompt_sha256": "4f581283d76027f9091a5c2b846bd1c5cf50aea59961f8ec1541b83709bb0fa0",
+  "prompt_chars": 680,
+  "response_sha256": "3c9595f337527218779f8d3256ec05d82b47ca3195ed4e841abe0306edda73f4",
+  "response_chars": 659,
+  "text": "**根因假设**\n- R5 写回批量替换的匹配范围未限定为“当期可写行”，历史行与当期行共用替换路径，导致 §4S855 补记十一被误改。\n- “账本历史行零回改”此前只有纪律要求，没有机器可执行不变量：缺少历史基线/哈希、写前断言和 CI diff 门禁，因此只能事后人工发现，并复发 shift_left fingerprint 2ddc342e 同类问题。\n\n**最早可拦截检查（shift-left）**\n- 最早运行时可拦截点：写回入口、批量替换执行前，用不可变历史基线（行 ID + 内容哈希/只读标记）与待修改行集合求交；命中历史行即中止。\n- 交付流程中再左移到 CI/PR 门禁：对账本 diff 执行同一校验，历史行内容变化即失败，合法追加和当期行更新放行。\n- 单测固化 §4S855 补记十一为历史哨兵行，直接覆盖 R5 批量替换路径；这是最早暴露该缺陷的自动化检查。\n\n**红→绿验证**\n1. **红**：用包含 §4S855 补记十一历史哨兵行及 shift_left fingerprint 2ddc342e 同类样本的夹具运行 R5 批量替换，断言历史行哈希不变；当前应失败。CI 门禁对人为改历史行也应失败。\n2. **绿**：写回前过滤/拒绝历史行，批量替换只作用于可写集合；提交前校验历史行哈希；合法追加和当期行更新仍通过。\n3. **回归**：重放缺陷场景，确认 §4S855 不再被改写；保留失败用例和 fingerprint 作为回归测试，验收“零回改”由可执行检查证明。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

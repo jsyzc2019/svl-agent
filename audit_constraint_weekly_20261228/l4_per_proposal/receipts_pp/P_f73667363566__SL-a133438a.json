@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:33Z",
+ "item_id": "KB-AUDIT185",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "b26d9d6705a847d9d62bd41ee8cffc87569ceae118c5fbf85cf3b2778d6be8df",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.869,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 844,
+   "completion_tokens": 3356,
+   "total_tokens": 4200
+  },
+  "text_source": "content",
+  "prompt_sha256": "1590096040ddebe48a33d134836fa4b27fb1a413e1fbc59e9cd1763953da8353",
+  "prompt_chars": 2648,
+  "response_sha256": "7f85f36944a8b6a5aaf544deef84befe513e2cc58ce1049fb4e45f9475670883",
+  "response_chars": 1372,
+  "text": "## 根因假设\n这不是 10 例孤立非绿，而是 `mechanism_selfcheck` 缺少四类契约化守门：\n\n1. **性能守门缺失**：`boundary_attestation` 冷扫描逐行无条件 `re.split` + 77M `fullmatch`，未把字面前缀等廉价必要条件前置，也无冷扫描预算/超时门 → 大仓退化为 TIMEOUT。\n2. **合同闭合缺失**：`live_regression` 新增未强制同步登记主/二级契约与 `all_passed`，导致 `NO_CONTRACT` 盲区累积。\n3. **再基线非原子**：跨模块地基互钉只做局部更新，未一次性全仓扫钉，产生陈旧钉级联。\n4. **期望结构脆弱**：`proof_claim_comparator` 用快照式硬编码期望，把仓库合法增长误判为回归，期望未来源化/不变量化。\n\n共同根因是：自查 verdict 的**判据口径与更新流程未显式契约化**；观察态输出与调整态结论混用会放大误判。\n\n## 最早可左移检查\n在 **PR/pre-commit 与 CI 入口**前置，而非等月度 selfcheck：\n\n- **scanner 性能/静态门**：字面前缀等必要条件必须在 `re.split/fullmatch` 前；大 corpus 微基准设冷扫描预算。\n- **live_regression schema gate**：新增条目必须同时有 `all_passed` 与主/二级契约登记，缺失即拒。\n- **pin 变更 gate**：跨模块钉变更必须由全仓 rebaseline 工具生成，并做 pin 图一致性检查。\n- **comparator 期望 gate**：fixture 必须来自 canonical registry/不变量，禁止手写全量快照。\n\n## 红→绿验证大纲\n1. **红：冻结 10 例清单**，复现 31s timeout、6 例 `NO_CONTRACT`、3 例陈旧互钉、comparator 漂移；记录**观察态**原始输出与**调整态**判定。\n2. **先写失败测试**：\n   - boundary：无字面前缀候选行不得进入 `re.split/fullmatch`；冷扫描超预算即红。\n   - live：缺二级契约或 `all_passed` 必红 `NO_CONTRACT`。\n   - pin：只改局部钉不全仓重基线必红；全仓扫钉 49 处后绿。\n   - comparator：模拟合法仓库增长，快照式期望红，不变量/来源化期望绿。\n3. **实现修复**：前缀预筛前置；补登 6 例主/二级契约；一次性全仓扫钉再基线；comparator 改为派生/不变量断言或自动生成 fixture，保留合法增长 diff 审阅。\n4. **绿门**：10 例全绿；冷扫描低于预算且远低于 timeout；负向测试均能红（删合同、留旧钉、合法增长、去掉前缀预筛）；全仓 CI 通过。\n5. **判据治理**：每个 verdict 显式标注“观察态/调整态”；多判据冲突不择一报绿，应并列呈现并触发假设回查，裁定权归用户；默认判据常用不免审。外部方法学仅作哲学镜像，不宣称本仓具有 NMA 结构。",
+  "coverage": 0.6494
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

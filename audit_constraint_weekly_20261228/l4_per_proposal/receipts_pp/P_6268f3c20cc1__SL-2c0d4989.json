@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:35Z",
+ "item_id": "KB-AUDIT125",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "8ada55b158e27488a6f28ad59ec5f0285a72ad69b4eac3a95019091d24b6fb91",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 32.565,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 486,
+   "completion_tokens": 3194,
+   "total_tokens": 3680
+  },
+  "text_source": "content",
+  "prompt_sha256": "842a38cdfb3984c09a974ffa3ae3e2e5570bbf4a0b2c5d6f17ee1e5645b6f573",
+  "prompt_chars": 1592,
+  "response_sha256": "36af91d34fc34c1f6170539b8379b58fda9a0678ded33d59ac324599d86fbe1f",
+  "response_chars": 955,
+  "text": "**根因假设**\n`build_readme_stats --write` 把相互约束的生成物分成了两次状态发布：先更新 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，但未在同一事务中重建 `RELEASE_MANIFEST`。整点调度与全量 `pytest` 共享同一工作树且无读写隔离，尾部 4 个用例在读取 manifest/文件一致性时命中“半更新窗口”，造成假红。需核对：manifest 校验是否在测试尾部重读工作树、调度写进程是否无锁；若 `LIVE_STATE_SNAPSHOT` 本不应进入 manifest，则修正契约，否则必须同批重建。\n\n**最早检查（shift-left）**\n增加 `build_readme_stats --write` 的“写入闭包”契约测试：在临时仓库执行后，立即校验 4 个派生文档 + `LIVE_STATE_SNAPSHOT` 与 `RELEASE_MANIFEST` 的条目/哈希/大小完全一致，并断言写模式同步重建 manifest。该检查单进程即可确定性捕获“只写部分生成物”，早于整点并发场景；更早可在构建命令退出前执行 postcondition 自检。\n\n**Red→Green 验证**\n- **Red**：临时副本运行 `--write` 后校验 manifest 失配 → 失败；再注入 barrier/pause 在“文档已写、manifest 未写”处暂停，运行原尾部 4 用例或 manifest 校验 → 稳定复现假红。\n- **Fix**：将全部派生文件与 manifest 写入 staging，持锁原子替换；读者使用共享锁或不可变快照；或让调度只写独立 worktree/artifact 目录，禁止写 `pytest` 工作树。若 `LIVE_STATE_SNAPSHOT` 属易变文件，则将其移出 manifest 契约。不因历史轮次已按旧方式运行而保留非原子路径。\n- **Green**：同一闭包测试与 barrier 竞态测试通过；后台循环运行 `--write` 同时跑全量 `pytest`（含尾部 4 用例）无假红；任何时刻 manifest 与生成物一致；单独调度后工作树状态干净一致。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

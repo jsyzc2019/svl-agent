@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:23Z",
+ "item_id": "KB-RSI01",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "8c6eec68ee11feabc77f5a6ad19fe2543c443205d3b2b1926541e48f59705ef0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.139,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 236,
+   "completion_tokens": 3009,
+   "total_tokens": 3245
+  },
+  "text_source": "content",
+  "prompt_sha256": "bc93a2689835fe7232163569b3df51077ed486d2828d6dffe751e7e2077f13c9",
+  "prompt_chars": 707,
+  "response_sha256": "f25803036b5af1953936e38ade5f6809dd433e44ef66397a4f1673ea7492455b",
+  "response_chars": 911,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的写入契约不完整且非原子：只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`；整点调度与全量 pytest 共用工作区，pytest 在写入中途读到新旧混合产物，manifest 校验失配，导致尾部 4 个用例假红。\n- 并发窗口存在于“派生文档/快照已写、manifest 未更新”之间。需先核实 `--write` 与全量生成是否调用同一个 manifest 重建实现/入口，并校验 manifest 当前条目和哈希与文件实际值一致；不能仅凭“调用了同名方法”判断实现等价。\n\n**最早左移检查**\n- 在 PR/CI 阶段增加隔离临时工作区的契约测试：执行 `build_readme_stats --write` 后断言产物集合包含 `RELEASE_MANIFEST`，且其条目/哈希与 4 个派生文档及 `LIVE_STATE_SNAPSHOT` 完全一致。\n- 同时在写路径发布点注入读侧/屏障，断言并发读只能看到完整旧快照或完整新快照，不能看到中间态。该检查早于全量 pytest 和整点调度。\n\n**红→绿验证**\n1. **Red**：临时仓库预置旧 manifest，执行 `--write` 后校验 manifest 已重建且匹配最新文件，当前应失败；用钩子暂停在“派生文档写完、manifest 未发布”处，启动 manifest 校验应稳定失败。\n2. **修复**：将 4 个派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 放入同一 staging 目录生成并校验，再原子替换或加锁发布；统一使用唯一的 manifest 重建实现；调度写入与测试工作区隔离或互斥。\n3. **Green**：上述测试通过；对比 `--write` 与全量生成得到的 manifest 字节/哈希一致；执行 writer+reader 并发压力测试无失配；模拟整点任务与全量 pytest 并行运行，尾部用例不再假红。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

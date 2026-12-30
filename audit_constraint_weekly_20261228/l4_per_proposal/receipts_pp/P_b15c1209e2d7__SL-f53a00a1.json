@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:39Z",
+ "item_id": "KB-AUDIT191",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "cd2628f2d5792092f8f63d4ae4a1ada4ca6f2b800bac5d6cd03ca14f2288eec1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.495,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 802,
+   "completion_tokens": 3189,
+   "total_tokens": 3991
+  },
+  "text_source": "content",
+  "prompt_sha256": "95de3507ac4780b68ee52ac4a64e9f54fc29266efd11070499d35b2fcb962311",
+  "prompt_chars": 2417,
+  "response_sha256": "bd5b9c5a6d887fa1ab2f4bcc46a250b17d975796645dccc0cc2f97e3e32eeefe",
+  "response_chars": 1087,
+  "text": "**根因假设**\n- 不是 digest 算法问题。`setUpClass` 只加载一次 `cls.prereg`；`test_01_prereg_pre_lock` 中 `frozen = cls.prereg` 或直接 `frozen[_k]=…` 使 `frozen` 与共享字典同引用，原地写污染后续 `test_02_prereg_digest_intact_after_backfill` 的重算输入，导致 `digest 9bd919d2≠6158d095`。`test_02` 单独跑或逆序跑应通过，即顺序耦合假红。\n- 同类问题应同时排查两个测试文件；若 `prereg` 有嵌套可变结构，浅 `dict()` 不够，需 `copy.deepcopy()`。按独立单元核验原则，同一进程内共享可变 fixture 等价于测试间“数据泄漏”，不能因多数测试这样共享而接受。\n\n**最早可捕获检查（shift-left）**\n1. pre-commit/CI 静态检查：禁止对 `cls.prereg` 等共享夹具做下标/属性原地赋值，除非显式本地副本。\n2. 单测夹具层守卫：在 `setUp`/`tearDown` 对 `cls.prereg` 做规范化 JSON 序列化 hash 快照，`tearDown` 断言 hash 未变；`test_01` 一改就立即红，早于污染 `test_02`。\n3. 合入门禁对变更测试做单测隔离、随机顺序、逆序运行，而不是只依赖全量套件默认顺序。\n\n**red→green 验证**\n- **Red**：同进程按 `test_01→test_02` 复现 `9bd919d2≠6158d095`；`test_02` 单独跑或逆序跑应绿，确认污染链。加 fixture hash 守卫后，未修复时应在 `test_01` 后立即红。\n- **Fix**：`test_01` 改为 `frozen = copy.deepcopy(cls.prereg)`（仅扁平结构可用 `dict(cls.prereg)`）后再写覆盖值，禁止写 `cls.prereg`；`test_02` 从原始或新副本重算。两个文件统一处理，可抽 `fresh_prereg()`/只读夹具。\n- **Green**：`test_01+test_02` 原顺序、逆序、随机顺序、各自独立进程全绿；fixture guard 断言共享 hash 不变；重算 digest 对拍回到锁定值 `6158d095`；全量套件重复/随机顺序无新增顺序失败。",
+  "coverage": 0.5098
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

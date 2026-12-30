@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:40Z",
+ "item_id": "KB-SIM10",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "0890aacfb45eb40ee7548c1a3df4ed63a56cee7dade6629905d8a436922fc802",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.883,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 331,
+   "completion_tokens": 2173,
+   "total_tokens": 2504
+  },
+  "text_source": "content",
+  "prompt_sha256": "394bf0e2c4e3d2932b80e246ea328ae682a160d268553011bc20fcd73fc511fe",
+  "prompt_chars": 912,
+  "response_sha256": "48941d44f620e5a26a605b6bd7eabbfc0129dc2b414b18e4aa70e4c112bbc5f8",
+  "response_chars": 898,
+  "text": "**根因假设**\n- 批量注入 prereg 冻结 SHA 覆盖块时使用了过宽/跨块的纯文本替换，未按文件、按语法节点定位；替换模式误匹配并删除了 6 个测试文件循环体内的 `assertEqual(_sha8(rel), sha)`，同时把相邻正向用例的 `v` 断言残片带入循环尾。\n- 缺少注入后的结构不变量校验（目标断言仍存在、循环体未空转、循环尾无残留断言），CI 只看“测试通过”，未做“篡改 SHA 必须失败”的负向验证，导致 `NameError` 或恒过未被拦截。\n\n**最早可拦截点（shift-left）**\n- 最左应在 codemod/注入脚本写文件前改为逐文件结构化编辑（AST/语法节点定位），并强制不变量：每个目标循环体恰好保留原 `assertEqual(_sha8(rel), sha)`；禁止删除既有断言；禁止循环尾出现相邻用例的 `v` 断言。\n- 若暂不能全结构化，至少在 pre-commit/CI 增加 AST 断言存在性检查 + diff 守卫（只允许新增冻结块，不允许删 assert）+ 临时篡改一个 SHA 的负向验证；测试绿色本身不能作为通过标准。\n\n**红→绿验证大纲**\n1. **红**：在副本上用当前注入逻辑复现 6 文件问题；守卫应失败于缺失 `/循环尾 v 断言/NameError`；再临时篡改一个 SHA，目标锁测试必须真实失败，若仍绿则判定为红。\n2. **加守卫**：加入逐文件 AST 检查与 diff 守卫，并恢复循环体内 `assertEqual(_sha8(rel), sha)`、清理循环尾 `v` 残留；在未修复版本上守卫必须先失败。\n3. **绿**：修复后守卫通过、目标测试通过；临时篡改 SHA → 测试失败；还原 SHA → 测试通过；再跑相关测试集确认无空转。\n4. **证据时序**：若将本次验证沉淀为经验库证据，先记录 `predicted`（预期失败点/命令），再记录 `observed`；若 `observed` 早于 `predicted`，按因果时序违规降级该证据，不得作为门禁依据。",
+  "coverage": 0.4783
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

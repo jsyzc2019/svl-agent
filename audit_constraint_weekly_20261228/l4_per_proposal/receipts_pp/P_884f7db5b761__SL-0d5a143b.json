@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:24Z",
+ "item_id": "KB-AUDIT119",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "c353d56e2d1a9452eb4aa224c4568718bfb870d6bba0698df839aee46a017041",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.497,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 500,
+   "completion_tokens": 2820,
+   "total_tokens": 3320
+  },
+  "text_source": "content",
+  "prompt_sha256": "7b2a26de706402d834965f54dae2637708fb5b9d588c2fbf19bbffdcef3b8f71",
+  "prompt_chars": 1820,
+  "response_sha256": "6f61a2f8e749103e194cfdb41a1a3923edf1c99f27df17e8638202f05fb26778",
+  "response_chars": 902,
+  "text": "**根因假设**  \n不是缺文档，而是缺“可失败”的准入约束：shift-left 记录模型/写入路径允许 witness 为空、仅自由文本、未 `proven` 或没有 red→green 证据仍落账；CI 全量测试只验证代码行为，不校验缺陷账本契约；门禁自身也缺负向用例，导致“有记录无门禁”路径从未被证伪。§8 因此只有倡导，没有约束。\n\n**最早拦截点（shift-left）**  \n在 shift-left 记录创建/更新时即做 fail-closed 校验：本地 pre-commit/schema lint 作为作者侧最早反馈，服务端 PR required check 防绕过。witness 必须含 `status=proven`、`red`（修复前失败测试命令/提交/日志摘要）和 `green`（修复后同一测试通过命令/提交/日志摘要），并关联 defect 与 fix commit；缺项、仅文本、非 proven、非红绿、复用同一 witness 均拒绝。CI 增加独立 `defect-witness-gate` 作为必需检查，不依赖全量测试是否通过。校验按 defect 单元进行，不以记录数/通过率聚合；同一 witness 复用不算独立证据；门禁规则本身用负向/变异用例检验，不把 `proven` 标签当迷信。\n\n**红→绿验证提纲**  \n1. **Red**：加入缺 witness、`proven=false`、仅自由文本、无 red/green、日志/提交不匹配、复用 witness 的坏记录；本地与 CI gate 均应失败。混合批次中即使多数记录合规，只要 1 条坏记录也必须失败，不能被聚合通过率掩盖。  \n2. **Green**：加入真实修复记录：修复前目标测试失败并有 red 证据，修复后同一测试通过并有 green 证据；gate 通过且全量测试通过。  \n3. **防绕过/回归**：关闭本地 hook 后走 PR，服务端检查仍失败；对 gate 做变异测试（删掉一条校验）应被负向用例捕获；审计并迁移/隔离存量非合规记录，使新门禁全绿。",
+  "coverage": 0.6538
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

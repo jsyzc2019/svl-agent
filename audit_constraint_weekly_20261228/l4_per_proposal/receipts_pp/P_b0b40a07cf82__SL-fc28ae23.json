@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:33Z",
+ "item_id": "KB-META199",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "fbec49404f9867b434c6bb651ca3808d566478a5711aa35645a29d5591a45041",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.577,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 449,
+   "completion_tokens": 2449,
+   "total_tokens": 2898
+  },
+  "text_source": "content",
+  "prompt_sha256": "69f3b415113987651910155880bac4dc005b9aaf820df18e59009ce4221021cc",
+  "prompt_chars": 1069,
+  "response_sha256": "7b4e391af3fade69b54b44b9c059c75bbabe95e0628232504420b8880a72ab94",
+  "response_chars": 762,
+  "text": "**根因假设**：`memory_distiller.ingest` 的 KB 写回路径把“原则授权/十天闭环”误当成可覆盖 R2 的宽授权，未实现“更具体裁定优先于原则授权”的优先级解析；同时写前缺少 trust-surface preflight，未按目标 KB 扫描并执行既有 readiness/trust-root 探针，也未对七件套 KB 信任根做不可逆字节保护与 fail-closed 门禁，导致直接改写信任根字节。\n\n**最早检查（shift-left）**：在任何 KB 写之前强制 preflight：识别目标是否属于 KB/判定态信任面，grep/加载并执行既有 readiness/trust-root/R2 探针，失败即拒绝写回。再左移到 PR/CI 的写路径契约检查与静态检查：所有 writeback 入口必须调用 preflight，禁止绕过，并覆盖“具体 R2 裁定 > 原则授权”的优先级。最早可捕获点是 CI 写路径契约检查；运行时最早是第一次写前 preflight。\n\n**Red→Green 验证**：\n- **Red**：构造带 R2 信任根哨兵/临时 KB 的用例，仅给原则授权、无具体 R2 裁定；调用 `ingest`。断言应非零退出、写前探针被调用、信任根字节 hash 不变（基线 `0938b3df`）。当前会写出/改字节，测试失败。\n- **Green**：实现 preflight、fail-closed 与授权优先级后，同一用例通过：拒绝写回、日志记录探针/R2、byte diff=0。再补正向用例：存在有效具体 R2 裁定且探针通过时，仅对临时 KB 允许写回，hash 与审计校验通过；CI 增加“绕过 preflight 的直接写入”静态/契约回归。",
+  "coverage": 0.5227
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

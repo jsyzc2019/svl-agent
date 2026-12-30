@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:20Z",
+ "item_id": "KB-AUDIT172",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "95283437a2de86046576cfedab5732abd91cf5e052dcfd2bc1b50fcc375ca359",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.281,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 611,
+   "completion_tokens": 2541,
+   "total_tokens": 3152
+  },
+  "text_source": "content",
+  "prompt_sha256": "b0aa33dd797838c53a75d916a67a38aab48608ef08795c224fca80dc56ee69b3",
+  "prompt_chars": 1915,
+  "response_sha256": "71070603d50ce56b751208240c72d11dfe8125ce8fb24e32a6fa197f550e2bb6",
+  "response_chars": 825,
+  "text": "**根因假设**\n- `witness`/`proven` 未形成机器可校验契约：只检查“有记录”，不校验 red 是否真失败、green 是否真通过、是否同一测试与提交顺序、是否 skip/xfail。\n- 门禁未接入落账路径：记录写入 API 或 ledger 合并只做格式检查/告警；CI 全量测试只跑代码测试，不校验 ledger 不变式，失败不阻断。\n- 缺少负向测试：没有“非法见证必须被拒”的失败用例，导致“能落账”被误当“合法落账”。设计期未把拒绝条件写入 schema/PR 模板与验收判据。\n\n**最早 shift-left 检查**\n最早拦截点应在**记录进入 ledger 前的构造/写入边界**：\n- 记录写入 API 同步校验；文件型 ledger 则在 pre-commit/PR diff 上做 schema + 语义 lint。\n- 强制 fail-closed：缺 `proven`、缺 red/green 证据、red 未失败、green 未通过、顺序错误、skip/xfail、无提交/测试标识，均拒绝写入。\n- 不只检查 `status==\"proven\"`，还要验证见证的实质红绿；CI 全量测试再运行 ledger validator 作兜底，任何非法记录非零退出。\n\n**红→绿验证**\n1. **红**：先加负向夹具——未 proven、red 未失败、green 未通过、红绿顺序错、skip/xfail、无证据——断言写入/CI 拒绝；当前实现接受，测试红。同时加合法 red→green 记录用例。\n2. **绿**：实现必填 schema、语义 validator、写入门禁与 CI 校验步骤；非法记录在写入与 CI 均被拒（非零），合法记录通过。\n3. **防空转**：保留故意非法 fixture，证明门禁会失败；修复记录本身必须附带上述红→绿输出作为 proven 见证，否则同样被拒。",
+  "coverage": 0.5769
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

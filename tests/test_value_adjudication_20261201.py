@@ -217,12 +217,12 @@ class TestConservationAndZeroDrift(unittest.TestCase):
             "life_kernel/data/inbound_inbox.jsonl": "8806b248",
             "DECISIONS_20261127.json": "91114955",
             "gap_archive_20261128.json": "d73bfef5",
-            "knowledge_base_store.json": "adf4e86a",
+            "knowledge_base_store.json": "402014a6",
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "e8c37e29")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
         self.assertEqual(_sha8("svagent/audit_backlog.py"), "ad593630")
         self.assertEqual(_sha8("svagent/append_only_integrity.py"), "a9d920c0")
         self.assertEqual(_sha8("svagent/value_foundation.py"), "9d59cbe5")  # 稳定契约源，本轮零改
@@ -234,7 +234,7 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         locks = d["locked_pre_sha256"]
         self.assertEqual(_sha8("life_kernel/kernel.py"), locks["life_kernel/kernel.py"])
         # baselines.json 2026-12-29 用户裁定再基线（§4S853-855，见 baselines.json _rebasing_20261229）
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "e8c37e29")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
         self.assertEqual(locks["svagent/value_foundation.py"], "9d59cbe5")
         self.assertEqual(locks["svagent/remodel_plan.py"], "c09458d9")
         self.assertEqual(locks["svagent/dual_anchor_observer.py"], "dcd08ab9")

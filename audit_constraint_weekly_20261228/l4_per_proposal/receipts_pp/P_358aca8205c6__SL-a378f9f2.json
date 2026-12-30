@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:49Z",
+ "item_id": "KB-AUDIT116",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "462f174522eb347976258d7d2369bc14921ae722c038365709246047fbf6723e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.778,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 587,
+   "completion_tokens": 2457,
+   "total_tokens": 3044
+  },
+  "text_source": "content",
+  "prompt_sha256": "d24ef0ee1db70c170daf3ddd667f05313a4bc1fb1735ad439d3409aac8cb0e30",
+  "prompt_chars": 1959,
+  "response_sha256": "4b6b41e8243ca3041f0bcdca94a7369c325654dea96f4816b8a0ffff0dcbcd03",
+  "response_chars": 1305,
+  "text": "## 根因假设\n- **验证预言机与可变仓库状态硬耦合**：`live_regression` 和 `test_11/12/20` 把“字段集合/剩余漂移数量”写成字面量，等于把某个历史仓库快照当作无偏基线；账本、测试、审计目录一旦合法增长，期望本身过期。\n- **缺少显式异质性与独立真相源**：账本项、测试文件、审计目录的字段集合和漂移语义并不相同，却被压成单一全局快照；期望靠人工同步，且可能与被测比较器共享同一套派生逻辑，存在“自动放宽后永远全绿”的自证风险。全绿比例异常高时不能直接庆祝，应保留独立基线和故障注入来识别筛选/放宽。\n- 因而修复方向不是继续更新数字，而是把**可变的仓库库存期望**从测试字面量中移出：测试用固定 fixture/golden 快照，`live_regression` 从独立解析的真相源按类别计算期望，并保留对未解释漂移的硬失败。\n\n## 最早可发现的检查（shift-left）\n- 在首次引入这些断言时，PR CI 就应有一个**库存契约测试**：用合成 fixture 合法新增一条 `WORK_ITEMS` 项/测试/审计目录后运行 `live_regression`，必须仍绿；注入缺失、字段漂移、非法新增必须红。\n- 更早可在测试设计评审/静态检查阶段要求：`tests/test_proof_claim_comparator_20261201.py` 与 `live_regression` 不得硬编码仓库库存集合或剩余数量；必须引用版本化 fixture/manifest 或独立 extractor。该检查应在任何修改账本/测试/审计目录的 PR 上触发。\n\n## Red→Green 验证提纲\n1. **Red 复现**：在 fixture 或当前分支加入一条合法新增项，运行现有 `test_11/12/20` 与 `live_regression`，确认失败仅因硬编码字段集合/剩余漂移数过期，并记录失败输出。\n2. **实现修复**：\n   - 建立版本化 manifest/schema 或独立 inventory extractor，按类别（账本/测试/审计、项类型）显式区分字段集合与漂移语义，不以单一均值或全局快照代替异质类别。\n   - `test_11/12/20` 改用固定 golden fixture，不读取真实仓库库存数；`live_regression` 用独立于比较器内部的路径派生期望，并输出逐类 diff。\n   - 剩余漂移数量由“独立期望 vs 比较器结果”计算，禁止在测试中写字面量；未解释漂移仍硬失败。\n3. **Green 验证**：\n   - 合法新增 fixture/当前仓库 → 全绿；\n   - 删除、非法字段、错误分类、额外漂移 → 必须红且给出可操作 diff；\n   - 静态检查确认无硬编码库存集合/数量残留；\n   - 做一次故障注入（让比较器少报/漏报漂移），确认测试会红，防止“期望自动等于观测”的假绿；\n   - 运行完整测试套件并保留零漂移基线 fixture 作为无偏参照。",
+  "coverage": 0.575
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

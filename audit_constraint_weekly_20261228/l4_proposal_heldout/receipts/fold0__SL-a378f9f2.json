@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:26Z",
+ "fold": "fold0",
+ "task_id": "SL-a378f9f2",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 16.621,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 214,
+    "completion_tokens": 2856,
+    "total_tokens": 3070
+   },
+   "text_source": "content",
+   "prompt_sha256": "b0c11018f607e78f60238d5bb334849e0dbf6e3f976da77671660f2c2db30148",
+   "prompt_chars": 602,
+   "response_sha256": "414737313836f48292a10ac6cde827db4640784a69c5b7538d5310bf227d9ac0",
+   "response_chars": 1007,
+   "text": "**根因假设**\n\n`live_regression` 把“当前仓库账本/测试/审计目录的发现结果”固化成了易变快照：硬编码漂移字段集合、等价字段集合及剩余漂移数量；`test_11/12/20` 又复制了一份同类字面量期望，形成多个真值源。目录合法增长会改变仓库库存，导致实现与测试同时失配并级联假红。本质上测试在检测“仓库当前快照”，而非 comparator 的稳定行为；缺少单一规范源和 hermetic fixture 隔离。\n\n**最早可拦截检查（shift-left）**\n\n在引入 `live_regression` 与 `test_11/12/20` 的最小 PR 阶段加入临时 fixture 契约/不变量测试：构造最小账本/测试/审计目录作为基线，分别合法新增一个条目，断言 comparator 不因硬编码集合或计数失配；期望值必须来自 fixture manifest 或显式小样本，不得复制仓库实际库存。同时加轻量静态/CI guard：禁止在这两处出现仓库条目数量、漂移字段集合的字面量快照。该检查可在本地单测/pre-commit 执行，无需等全仓集成测试。更左的评审门禁是：稳定 schema/等价字段集合只能有一个权威定义。\n\n**红→绿验证大纲**\n\n1. **红**：新增 `test_legal_growth_keeps_comparator_stable`，用 tmp 仓库 fixture 在基线后合法新增账本/测试/审计条目；沿 `test_11/12/20` 的断言路径运行，当前应因硬编码 set/count 失败。保留或新增 `test_real_drift_is_detected` 作为阴性对照，确认真实漂移仍会失败。\n2. **绿**：重构 `live_regression`：字段集合来自单一 schema/manifest/配置，漂移数量由实际 diff 结果计算，不再固化仓库总库存；将 `test_11/12/20` 改为参数化 fixture 用例，期望由 fixture 清单独立声明，删除仓库快照字面量；稳定字段集集中维护。\n3. **验证**：跑目标单测 → `proof_claim_comparator` 全套 → CI 全量；确认合法目录增长无需手工同步测试、真实漂移与等价字段规则仍被正确捕获；CI 可保留“合法增长模拟”防回归。",
+   "coverage": 0.675
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 10.925,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10752,
+    "completion_tokens": 1785,
+    "total_tokens": 12537
+   },
+   "text_source": "content",
+   "prompt_sha256": "cb42f572ec30257f41423dc1e0b49add7d2534551e9e845ae1ef5d3c64c19b8d",
+   "prompt_chars": 27670,
+   "response_sha256": "ad3832a3be7f4afb18732392183ccd51f57a61f132a4d2c46da96c4c81898947",
+   "response_chars": 871,
+   "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把“漂移字段集合、等价字段集合、剩余漂移数量”写成仓库当前状态的静态快照，而账本/测试/审计目录会合法增长；期望值没有从单一事实源动态派生，也没有显式快照更新门禁，因此每次新增条目都会造成级联假红和手工同步。\n\n**最早可捕获检查（shift-left）**  \n在单测/预提交层增加“合法增长不红”契约测试：用临时 fixture 向 ledger/test/audit 目录注入一条合法记录，断言 `proof_claim_comparator` 的漂移/等价字段集合与剩余计数按派生规则自动更新，而不是依赖硬编码。更早应在设计层规定期望值只能来自独立扫描器/schema 解析，禁止在测试和 `live_regression` 中维护两份魔法集合/计数。\n\n**红→绿验证提纲**  \n1. **红**：当前代码下注入一条合法账本/测试/审计条目，运行 `test_11/12/20` 与 `live_regression`，应因硬编码集合/计数不匹配而失败。  \n2. **最小修复**：抽取独立的 `collect_expected_*`（扫描目录 + schema/registry 解析）作为唯一派生源；`live_regression` 和测试改为比较“派生期望 vs 实际输出”；剩余漂移数改为派生集合基数计算，不再写死；等价字段集合从字段定义/注册表生成。  \n3. **绿**：同一合法增长 fixture 下测试与 `live_regression` 均绿，且现有仓库状态绿。  \n4. **负向防同义反复**：不能让测试期望由被测函数自身产出；加入删除字段、改名字段、重复记录、乱序记录等挑战，确认真正漂移仍红、合法增长不误红。  \n5. **门禁**：若必须保留人工快照，提供显式 `--update-snapshot` 流程，CI 检查快照与独立派生结果一致，并在最终合并 commit 上重跑（避免“验证后漂移”）。",
+   "coverage": 0.625
+  }
+ },
+ "delta_coverage": -0.050000000000000044,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

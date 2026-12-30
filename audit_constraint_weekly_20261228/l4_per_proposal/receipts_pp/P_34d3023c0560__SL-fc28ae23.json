@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:23Z",
+ "item_id": "KB-AUDIT42",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "64d0ef84cf430f39067a77a5bd17fccde4aa1113ee071e74ac238ce19d4ee83c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.542,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 526,
+   "completion_tokens": 1846,
+   "total_tokens": 2372
+  },
+  "text_source": "content",
+  "prompt_sha256": "1a2563a89be106617d743a51655b075f8dd2469127df151b31bb5955f0532e05",
+  "prompt_chars": 1266,
+  "response_sha256": "8f88db4966880be0dc2c110cd853b98d34f4ff517840f9b9c98d27f99c482e1d",
+  "response_chars": 974,
+  "text": "**根因假设（可检验）**  \n`memory_distiller.ingest` 的执行链把“原则授权（十天闭环）”当作 KB 写回的充分条件，未在写前 preflight 中查询既有 `readiness/trust-root` 探针及 R2 用户裁定；授权优先级未编码为“更具体信任根裁定 > 原则授权”，且写路径缺少不可逆字节保护/干跑拦截，导致直接触碰七件套 KB 信任根。\n\n**最早可拦截检查（shift-left）**  \n在 `ingest` 解析出“写 KB/判定态”意图之后、任何字节写之前，强制调用 `assert_kb_write_allowed(target, mode)`：  \n- grep/读取既有 readiness/trust-root/R2 探针与清单；  \n- 命中七件套信任根或不可逆字节范围则硬阻断；  \n- 原则授权只记录、不覆盖具体裁定。  \n该检查应同时进入 CI 静态门禁与单测，早于运行期授权执行。\n\n**修复动作**  \n1. 写入口统一加 preflight 门禁，禁止旁路写路径。  \n2. 固化授权优先级表：R2/信任根裁定优先于十天闭环原则授权。  \n3. 写前保存目标 hash/字节快照，命中不可逆面时返回 `blocked_by_trust_root` 并审计，不做 dry-run 后的真实写。  \n4. 将“先 grep 既有探针”做成注册表查询而非口头约定。\n\n**红→绿验证 outline**  \n- **Red**：冻结 fixture：目标命中 R2 七件套 KB 信任根，且带十天闭环原则授权；修复前运行 `ingest`，断言“零字节变化 + 阻断码 + 审计记录”，当前会写穿而失败。  \n- **Green**：修复后同一 fixture 必须阻断，字节 diff 为空，日志含探针/R2 标识；同时保留正控：非信任根 KB 写回在原则授权下仍可成功；另测其他写入口不能绕过 preflight。  \n- **独立性/防过拟合**：先冻结 fixture 哈希与断言（阻断码、零字节变化、审计字段）再实现修复，one-shot 评分，不复用开发样本自证；若设 canary，须与“字节不可变”断言同构，避免用逐字匹配的判据去测语义支撑导致概念不兼容误判。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

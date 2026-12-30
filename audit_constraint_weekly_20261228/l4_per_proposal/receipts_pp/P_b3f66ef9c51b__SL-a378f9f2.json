@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:34Z",
+ "item_id": "KB-AUDIT90",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "de46ffcc4357bc54313fc025dd55a477cdc602b9d8bc9b65f6934805b7d019f2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.715,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 564,
+   "completion_tokens": 2965,
+   "total_tokens": 3529
+  },
+  "text_source": "content",
+  "prompt_sha256": "a01c7a49683c4c6bc1bd36d73b22ceca9fb4cfdb7257d92850974680fc717c80",
+  "prompt_chars": 1583,
+  "response_sha256": "0bb91c1e2706be409793f5879054de2cff16f08e2438c6ce4e69e4eab2d1c3f8",
+  "response_chars": 1084,
+  "text": "**根因假设**\n\n- `live_regression` 将当前仓库快照中的“漂移/等价字段集合”和“剩余漂移数量”写成硬编码常量；`test_11/12/20` 又复制了同一份快照期望。它们实际是在固化“账本/测试/审计目录当前的瞬时枚举”，而不是稳定的行为契约。\n- 一旦这些目录合法增长，实际集合/计数变化但比较器语义未变，就产生级联假红；多处字面量需手工同步，形成重复劳动。\n- 更深层问题是**同一可变仓库状态既生成期望又充当验证对象**，属于 double-dipping：快照可复现不等于契约可确认。缺少“独立契约定义 + 动态库存发现 + 固定 fixture”的分离。\n\n**最早可拦截检查（shift-left）**\n\n- 在 PR/预提交 CI 中，对账本、测试、审计目录变更触发轻量 contract test：用临时仓库 fixture 增加一条合法新条目，断言 `live_regression` 仅更新发现库存并重新计算漂移，不因硬编码集合/计数报红。\n- 同时加元测试/静态检查：`live_regression` 与 `test_11/12/20` 不得再硬编码全仓字段集合或剩余漂移计数；期望值只能来自独立契约或固定 fixture。\n- 更早的 code review 检查点：任何测试期望是否来自当前仓库快照，而不是独立契约/固定输入。\n\n**Red→Green 验证大纲**\n\n1. **Red**：新增独立临时 fixture，模拟 `WORK_ITEMS.md` 合法新增条目、测试或审计文件，不改任何期望常量；运行现有 `test_11/12/20` 与 `live_regression`，确认因硬编码集合/计数出现假红并记录失败。不要通过“从当前仓库重新生成快照”来消除红，否则仍是同一数据既选期望又验证。\n2. **Green**：引入唯一权威契约（字段/等价关系允许列表）和唯一发现函数（从账本、测试、审计目录解析当前库存）；`live_regression` 动态计算集合与剩余漂移数；测试改为固定 fixture 的精确断言加结构不变量，删除 `test_11/12/20` 中的全仓硬编码；增加防回归元测试。\n3. **Verify**：原 Red 用例变绿；合法增长 fixture 通过；原有语义测试与全量套件通过；分别在“干净仓库”和“合法增长 fixture”两个独立输入上验证。CI 在 PR 阶段自动运行该 contract test。容器一键重跑只证明可复现，不替代独立确认集上的契约验证。",
+  "coverage": 0.625
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:34Z",
+ "item_id": "KB-AUDIT48",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "a1f010f3951084d5409a6db94887948931dae5737f6979a1575cc39e461a68b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.14,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 594,
+   "completion_tokens": 2143,
+   "total_tokens": 2737
+  },
+  "text_source": "content",
+  "prompt_sha256": "2f6124f63a692aaa371564f0a919d500e94fa6e85aa3c862f87ecc0f1a9ffaf6",
+  "prompt_chars": 1375,
+  "response_sha256": "84ae073c17ee99d85d20e8c9fa3cc0e28e0a78d79c5d8ce01b97503cf4d99077",
+  "response_chars": 1355,
+  "text": "**根因假设**  \n`setUpClass` 加载的 `cls.prereg` 是类级共享可变对象。`test_01_prereg_pre_lock` 直接执行 `frozen[_k]=…` 原地覆盖，导致 `cls.prereg` 被污染；随后 `test_02_prereg_digest_intact_after_backfill` 基于同一被污染 dict 重算 digest，再与 prereg 锁定值对拍，得到 `9bd919d2 ≠ 6158d095`。单独跑 `test_02` 应通过，按 `test_01 → test_02` 顺序跑则假红，说明是测试顺序耦合，不是 digest 算法错误。\n\n**最早可拦截的 shift-left 检查**  \n在 `setUpClass` 保存 `cls.prereg` 的原始快照/原始 digest（如 `copy.deepcopy` + baseline digest），并在每个测试入口或 `tearDown` 校验共享 fixture 未被修改：  \n- `assert cls.prereg == cls._prereg_snapshot`  \n- 或重算 digest 并断言仍等于锁定值 `6158d095`  \n这样 `test_01` 一发生原地改写，tearDown 立即报“共享 fixture 被污染”，而不是等到 `test_02` 才以 digest 不一致暴露。另可在测试运行器中启用随机顺序/单测隔离复跑作为补充探测。\n\n**修复要点**  \n- `test_01` 不写 `cls.prereg`；对需要“判据同步覆盖”的分支使用局部副本：`local_prereg = dict(cls.prereg)`；若 `frozen` 是嵌套 dict，用 `copy.deepcopy(cls.prereg)` 或至少 `frozen = dict(cls.prereg[\"frozen\"])` 后再写。  \n- 禁止测试直接持有并修改共享 fixture 内部 dict；必要时在 `tearDown` 恢复快照。  \n- 增加 fixture 不变性断言，防止回归。\n\n**Red→Green 验证**  \n1. **Red 复现**：先跑 `test_01_prereg_pre_lock`，再跑 `test_02_prereg_digest_intact_after_backfill`，应出现 `9bd919d2 ≠ 6158d095`；单独跑 `test_02` 应绿。  \n2. **应用修复**：`test_01` 改为局部副本覆盖，并加入 baseline 快照/不变性校验。  \n3. **Green 矩阵**：  \n   - `test_02` 单独跑绿；  \n   - `test_01 → test_02` 跑绿；  \n   - 反序 `test_02 → test_01` 跑绿；  \n   - 随机顺序/整文件/整套件跑绿；  \n   - 修复后 `test_01` 执行前后 `cls.prereg` digest 均保持 `6158d095`，且 teardown 不变性断言通过。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

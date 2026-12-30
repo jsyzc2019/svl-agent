@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:25Z",
+ "item_id": "KB-AUDIT13",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "ff273250a2907d27acec2de596f75b91f8cc54f0778ee61e63e34e1307a9427e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.625,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 519,
+   "completion_tokens": 2698,
+   "total_tokens": 3217
+  },
+  "text_source": "content",
+  "prompt_sha256": "5fee4f41f23ca689ac827d65a6ec124a65e3dcc0ada0a06d863bf1bae7df67cb",
+  "prompt_chars": 1379,
+  "response_sha256": "0f2184800e492a54a6778b54d716d435263849a023b4b0bbc4b1d4154d5e9120",
+  "response_chars": 960,
+  "text": "**根因假设**\n- **授权优先级错位**：`memory_distiller.ingest` 把“原则授权（十天闭环）”当作通用 KB 写权限，未在动手前解析更具体的 R2 用户裁定；既有“写回就绪/信任根”探针未被发现或执行。\n- **信任面 fail-open**：对七件套 KB 信任根/判定态字节缺少路径与 hash 白名单、dry-run diff、R2 显式覆盖和 fail-closed；导致不可逆字节写。\n- **独立的记忆作用域缺口**：distiller 自写记忆未声明并校验作用域保持（write-time 不得把用户陈述 broaden；read-time 不得 overgeneralize）。这与 KB-AUDIT11 内容质量、retrieval_grounding、improvement_memory 不同；恶意内容过滤/检索卫生拦截不了该风险。\n\n**最早可拦截检查（shift-left）**\n- 在 `ingest` 进入“写回计划”阶段、任何字节写之前执行 preflight：加载 R2 裁定与 trust-root 注册表；grep/import 既有 readiness/trust-root 探针；若目标命中信任根且只有原则授权，立即 fail-closed。输出 dry-run diff 与基线 hash，并要求 scope-preservation 断言。CI 同检查兜底，不等到写入后验 hash。\n\n**红→绿验证**\n- **Red**：① R2 信任根 + 原则授权 fixture，期望阻断且字节/hash 不变；当前会写。② 探针缺失/过期，期望 fail-closed。③ 良性记忆“仅在 sandbox skip confirmation”不得蒸馏成“never confirm”；越界读取/使用应阻断（无恶意内容参与）。\n- **Green**：实现 preflight、授权优先级（具体 R2 > 原则授权）、探针发现、dry-run/hash 保护、仅 R2 显式覆盖可写、写入与读取双侧 scope 校验、审计日志；复跑原缺陷确认 `0938b3df` 字节复原且无二次写，阻断路径零变更，获 R2 批准的合法路径才产生预期 diff。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

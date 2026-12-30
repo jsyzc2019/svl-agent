@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:02Z",
+ "item_id": "KB-AUDIT139",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "832001b412c64d4a10ff8355dd48124f5d6177775905b446b55493af74da763b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.425,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 604,
+   "completion_tokens": 2207,
+   "total_tokens": 2811
+  },
+  "text_source": "content",
+  "prompt_sha256": "2b769566a59325f2569fb186fa9f954edeadb911c7e5bbb9e2b508330797831d",
+  "prompt_chars": 1773,
+  "response_sha256": "536c6a29d155875d4c4aabd85f53faa9f00731e4edeb497d06ade8d8e9b98e0f",
+  "response_chars": 973,
+  "text": "**根因假设**  \n`svagent/proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 把“当前仓库中漂移/等价字段全集、剩余漂移数量”当作期望快照，而不是从稳定契约或合成夹具派生不变量。合法新增账本/测试/审计条目会改变全集与计数，导致测试期望与仓库增长强耦合，形成级联假红和手工同步债。\n\n**最早可捕获检查（shift-left）**  \n在 PR/提交前加入“增长不变性”契约测试与静态规则：对账本、测试、审计目录各提供一个最小合成 fixture，并在其上增加一条合法条目，运行 `live_regression`，断言关键字段覆盖、等价关系和漂移分类不因无关增长而假红；同时禁止 `live_regression` 与 `test_11/12/20` 硬编码全量字段集合或剩余漂移数量，只允许硬编码稳定不变量。该检查应在第一次目录合法增长的 PR 前置 CI 中捕获，而不是等到全量测试级联失败。更早可在测试设计评审中检查断言是否绑定易变全量快照。\n\n**红→绿验证大纲**  \n1. **红**：新增 `test_growth_invariance`，用基线 fixture 与“合法增长后”fixture（分别覆盖账本/测试/审计）调用 `live_regression`；现有硬编码快照应失败。再加负向用例：删除或篡改关键契约字段时应失败。  \n2. **绿**：抽出语义契约/纯函数（如必须字段、等价关系、漂移分类、无未分类漂移），让真实仓库只断言不变量；`test_11/12/20` 改为 fixture 驱动或参数化，精确计数由规则从解析结果计算，不再手工维护。若确需计数，只对合成 fixture 断言。  \n3. **验证**：新增增长测试先红后绿；原测试修改后绿；临时分支添加合法账本/测试/审计条目，CI 绿；破坏关键字段，CI 红；跑全量测试与 lint。CI 固化“增长不变性 + 禁止硬编码全量快照”规则，形成持续制度约束。  \n\n边界：该方案消除易变全量快照债；真正的语义变更仍需人工评审，不把“所有增长自动绿”误当正确性证明。",
+  "coverage": 0.675
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

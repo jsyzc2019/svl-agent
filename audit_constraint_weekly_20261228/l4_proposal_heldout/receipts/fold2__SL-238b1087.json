@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:58Z",
+ "fold": "fold2",
+ "task_id": "SL-238b1087",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 9.292,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 164,
+    "completion_tokens": 1626,
+    "total_tokens": 1790
+   },
+   "text_source": "content",
+   "prompt_sha256": "f4bc53f0319aeca352969533199b61db3f8f791c57674dc22be7a2b39a93beaa",
+   "prompt_chars": 475,
+   "response_sha256": "65bf59d79a7d8c931e28c910b9becd318dc67b37af6dceab42eea5d30b95f356",
+   "response_chars": 722,
+   "text": "**根因假设**\n- R5 写回使用批量替换，未把“历史区”与“新增/补记区”做机器可判定的隔离；历史行零回改只靠纪律，缺少可执行边界。\n- 缺少写回前 dry-run 影响集断言和写后历史行哈希校验，导致替换可命中历史行 §4S855；人工发现说明回归用例未覆盖“历史行含可替换文本 + 补记十一”的场景。\n- 与 `shift_left fingerprint 2ddc342e` 同源：同类批量替换机制未加不可变历史边界，故复发。\n\n**最早可捕获检查（shift-left）**\n- 在 R5 写回执行替换前做 dry-run：解析账本区块，标记历史行不可变；批量替换只允许作用于新增/待写区间；若影响集包含任何历史行（尤其 §4S855），立即失败且不落盘。\n- 等价地，在写回逻辑的单测/CI 中放置回归 fixture：构造含历史 §4S855 与补记十一的账本，调用写回，断言历史行字节/哈希不变。这是最早、最便宜的可执行检查；CI 的 append-only 哈希校验作为兜底。\n\n**红→绿验证**\n- **Red**：新增回归用例，旧代码执行 R5 批量替换后 §4S855 被改（或 dry-run 影响集含历史行仍放行），断言失败并关联 fingerprint。\n- **Green**：写回改为按区块解析，历史区只读；替换目标限定新增/补记范围；写前做 dry-run 无历史 diff 断言；写后校验历史行哈希/manifest，失败即中止。\n- **验证**：该回归用例通过；全量账本 append-only 哈希检查通过；正常补记十一可写；确认无需人工发现/回退，CI 能阻断同类 shift_left 复发。",
+   "coverage": 0.72
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 14.939,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15173,
+    "completion_tokens": 2378,
+    "total_tokens": 17551
+   },
+   "text_source": "content",
+   "prompt_sha256": "508df8225e91243a8dd3a8688745ae2f9f3c1b8766179345487faf3d5f8b483e",
+   "prompt_chars": 40401,
+   "response_sha256": "4ef5393ccf684d5183e9ef0dd54829ba72e50b5f5434bd50aeed83d8b7bde4f2",
+   "response_chars": 858,
+   "text": "**根因假设（先归因到组件）**\n- 主因在 **Harness/写回门禁**，次因在 **Skill/写回模板**：R5 把“零回改历史行”停留在纪律层，写回仍允许全账本批量替换，未把历史区编码为不可变约束。\n- 执行证据：`shift_left fingerprint 2ddc342e` 只留下记忆/指纹，未转成可执行检查与回归用例；`§4S855 补记十一` 被改后只能靠人工发现回退。\n- 检查器若采用单一字符串匹配会漏等价改写或自命中，应改为“历史水位 + 行 ID + 行哈希 + 结构化 diff”。\n\n**最早可拦截检查（shift-left）**\n1. **工具入口**：写回技能禁止全文批量 replace，只允许 append-only / 指定行 ID 补记。\n2. **落盘前 dry-run gate**：读取写前独立快照，锁定历史水位前所有行；任何历史行修改、删除、重排立即拒绝。  \n   这是最早可自动抓住本次缺陷的检查点：在 R5 生成补丁后、真正写回前即阻断，而不是事后人工审计。\n\n**红→绿验证**\n- **红**：用独立预写快照固定 `§4S855 补记十一` 原文，并加入 `2ddc342e` 同类批量替换坏样本；运行 R5 写回，当前应复现“历史行被改且未被拦截”，测试报红。\n- **绿**：实现 append-only writer + 历史水位/行哈希门禁；同一坏输入被拒绝并指出具体行 ID，历史区字节与哈希不变。\n- **正向**：合法新增“补记十一”成功，且 diff 只出现在文件尾/新增行。\n- **对抗**：等价替换、空白/全半角/Unicode、行序调整、伪造新行、修改历史补记等都必须拒绝；正常追加、重试、幂等必须通过。\n- **基准隔离**：期望哈希来自写前快照/人工 fixture，不得用 R5 自己生成的输出作基准，避免自证恒真。\n- **停止条件**：固定回归集与一轮对抗预算内全部通过、无历史区 diff、无正常追加假阳性即收敛。",
+   "coverage": 0.72
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

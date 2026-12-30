@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:52Z",
+ "fold": "fold3",
+ "task_id": "SL-20fff4ef",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 24.506,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 197,
+    "completion_tokens": 2483,
+    "total_tokens": 2680
+   },
+   "text_source": "content",
+   "prompt_sha256": "e28a20689d54d992dae1d00fa6f21fb34cb0fa530ff7359c398df1bf36693fbf",
+   "prompt_chars": 582,
+   "response_sha256": "8fb04ce737e790775c17a562f4b557bc9d5bfc812b6b3431e34d20d1390bbc64",
+   "response_chars": 986,
+   "text": "**根因假设**\n- `test_11_push_due_live_arrears_and_pushed_closure` 的 arrange/oracle 依赖历史现场快照：`pending_batch_count=23`、`last_section_pushed=826` 是 B62 推送前某次真实库状态，并非测试自建、可复现的 fixture 状态。\n- B62 推送执行后，共享/现场库的 `pending_batch_count` 已变为 `0`；测试仍按旧快照断言，导致全量 pytest 在推送后出现“假红”。\n- 本质是测试未隔离可变外部状态，把一次性现场快照当作期望值，而不是验证“推送前欠账 → 推送后闭合”的状态迁移不变量；上批推送后未同步旧钉值，与 PCC 快照式期望同族结构债。\n\n**最早可捕获的检查（shift-left）**\n- 在测试 setup/fixture 内加入失败前置断言：自建/种子状态后立即校验 `pending_batch_count`、`last_section_pushed` 符合本用例意图；不一致时在调用 push 前直接报“共享/现场状态漂移”。\n- 更左的防线：evolution 类用例统一使用 factory + 临时/隔离 DB；pre-commit/CI 增加静态检查，禁止将 `23`、`826` 这类现场快照常量作为 oracle，并以 fresh DB + 随机顺序运行。\n\n**红→绿验证**\n1. **Red**：用隔离库 seed“B62 推送前 23 批欠账、`last_section_pushed=826`”，先断言前置条件，再调用 push due；旧测试/旧快照应失败（实际 `pending_batch_count=0` 与期望 `23/826` 不符），或新增快照守卫先红。\n2. **Green**：改为从 fixture 读取变量，不写死快照；断言推送后 `pending_batch_count==0`、欠账闭合、`last_section_pushed` 按状态迁移不变量推进，而非固定 `826`。\n3. **Verify**：单测、全量 pytest、随机顺序、连续两次运行及 fresh DB 均绿；同时扫描并登记同族 PCC 快照式断言，防止同类结构债复发。",
+   "coverage": 0.8
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 19.477,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15275,
+    "completion_tokens": 1708,
+    "total_tokens": 16983
+   },
+   "text_source": "content",
+   "prompt_sha256": "3599a92235a845114eec8a0c8f97d2e40beee6561ed75c6804b135e353287eec",
+   "prompt_chars": 40072,
+   "response_sha256": "061daffe80e506c4bbe3038d8005c6066251ebc3dac0be21111a4328884352b5",
+   "response_chars": 958,
+   "text": "**根因假设**  \n该测试把“B62 推送前”的易变现场快照（`pending_batch_count=23`、`last_section_pushed=826`）硬编码为长期期望；B62 推送后现场已变为 `pending_batch_count=0`，但测试仍按旧快照断言，且测试未用 fixture/seed 隔离状态、未断言推送后的相对不变量。上批推送时又漏跑/漏钉全量 pytest，导致缺陷延迟暴露，属于“live 快照式期望”结构债，与 PCC 同族。\n\n**最早可拦截检查（shift-left）**  \n1. **测试编写/评审阶段**：检查是否对 live/共享状态做绝对快照硬编码；要求用固定 fixture/seed 构造欠账，或改为断言“推送后 pending 清零 + `last_section_pushed` 等于本次推送结果/增量推进”等相对不变量。  \n2. **CI 门禁阶段**：每个推送批次合并前至少运行该推送相关测试，并跑一次全量 pytest；对“硬编码现场计数/游标”的测试加静态/评审计分项，避免漏网钉。\n\n**红→绿验证 outline**  \n1. **锁红**：在当前 B62 推送后现场运行 `test_11_push_due_live_arrears_and_pushed_closure`，确认失败是硬编码期望 `23/826` 与现场 `0/...` 的口径不等，而非业务逻辑失败。  \n2. **修测试**：不要只把 `23` 改成 `0`；改为 fixture 构造“推送前 23 批欠账”，再执行推送，断言推送后 `pending_batch_count=0` 且 `last_section_pushed` 等于本次推送目标/按增量推进。  \n3. **先红后绿**：保留旧硬编码断言时在 fixture 下应红；替换为相对断言后目标测试绿。  \n4. **同族回归**：跑所有 push/arrears/closure 相关测试，再跑全量 pytest，确认无其他快照式期望漂移。  \n5. **反向保护**：分别构造“推送前有欠账”和“现场已无欠账”两种状态，测试均应通过；若跳过推送或未清零，则应失败，证明不是把硬编码换成另一个硬编码。",
+   "coverage": 0.7667
+  }
+ },
+ "delta_coverage": -0.033299999999999996,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

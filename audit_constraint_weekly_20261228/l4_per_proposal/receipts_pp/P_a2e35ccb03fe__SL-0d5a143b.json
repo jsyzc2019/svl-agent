@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:28Z",
+ "item_id": "KB-AUDIT179",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "f83bcbf5e693e881cf58ce23c6cb5e11073e5bdac3ca455d7fbc40fef85b1505",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.877,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 613,
+   "completion_tokens": 2100,
+   "total_tokens": 2713
+  },
+  "text_source": "content",
+  "prompt_sha256": "9f4d2572ce7b94795944645ca4edf765d698217c650ef8ef848eb397b019c0d0",
+  "prompt_chars": 2100,
+  "response_sha256": "0e4eae4a1fd7b5f6cbf97c20768782cdcc84142541ab6003ddbbd58bb7ecef17",
+  "response_chars": 811,
+  "text": "**根因假设**  \n缺陷不在单个 witness 字段，而在“落账入口”和“约束执行”解耦：shift-left 账本只校验记录可写/可解析，未把 `witness=proven 且具红→绿证据` 作为准入谓词；CI 全量测试只验证记录存在/格式，未对全部记录强制该谓词，且缺负例。按选择/对撞机偏差镜像审筛选：进入账本的记录集不是中性的，若只检查“已有 witness”或“已落账记录”，会条件化在可记录样本上并漏掉未 proven/非红绿；不能假设“筛选只影响记录代表性、不影响门禁结论”。此处仅作方法学镜像，不宣称本仓存在 collider 结构。\n\n**最早检查（shift-left）**  \n在记录写入/落账前（API/命令/持久化入口）执行统一 validator，非法即拒绝并返回原因；同一 validator 在 pre-commit/PR 与 CI 全量测试中复用。准入谓词至少包括：witness 存在；`status=proven`；含 red→green 证据（修复前失败、修复后通过）并绑定 defect/commit。CI 对账本全量重放该 validator，防绕过入口。\n\n**红→绿验证大纲**  \n- **红**：加入负例 fixture：无 witness、未 proven、仅红、仅绿、非红绿；断言落账入口拒绝且 CI 全量门禁非零退出；合法 `proven+红绿` 应通过。当前实现应红（非法可落账/CI 不失败）。  \n- **绿**：实现并接入同一 validator 到最早入口和 CI；负例全部被拒、合法通过；补测直接写账本/绕过入口仍被 CI 捕获；全量账本回归。  \n- **筛选敏感性**：对比“仅字段存在 vs 完整谓词”“只扫已落账 vs 全量”，确认筛选变化不改变门禁结论；记录 verdict 适用总体为所有 shift-left 缺陷修复记录，不外推。",
+  "coverage": 0.5
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

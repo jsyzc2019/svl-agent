@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:08Z",
+ "item_id": "KB-AUDIT07",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "4da54ee1b1d2684ef241bc0ffbe5f1d909d6ce9fe34fa31e038553fc13e83184",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.304,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 490,
+   "completion_tokens": 1912,
+   "total_tokens": 2402
+  },
+  "text_source": "content",
+  "prompt_sha256": "0249ec9ae4c1a497d6874dca2647cbaa111152215f6be249720bca908d7ec673",
+  "prompt_chars": 1181,
+  "response_sha256": "1f0f5267d9c408c32cf373badf4c0e3adc061a03e5b03cbf6562bb13da03e714",
+  "response_chars": 1230,
+  "text": "### 根因假设\n- **性能**：`boundary_attestation` 对每行无条件 `re.split` + 77M `fullmatch`，未先做廉价字面前缀必要条件过滤，冷扫描必然超时。\n- **契约盲区**：`live_regression` 契约登记依赖人工同步，测试发现阶段未强制校验 `all_passed` 与主/二级契约，缺口会累积成 `NO_CONTRACT`。\n- **基线级联**：跨模块地基互钉只做局部再基线，缺少全仓一致性扫钉，单点更新会留下 3 例陈旧钉。\n- **快照腐坏**：`proof_claim_comparator` 把期望硬编码为仓库快照，合法增长即失配，属结构脆弱而非真实缺陷。\n- **系统性**：自检/评价机制与被检对象同仓可改，且缺少“检测器不可被优化对象弱化/删除”的约束，存在 Goodhart 绕过面——不能只追求检查分数变绿。\n\n### 最早可拦截检查（shift-left）\n1. **PR/pre-commit 性能门禁**：用代表性大仓语料跑 `boundary_attestation` 冷扫描，设超时阈值；静态规则要求昂贵 `fullmatch` 前先有字面前缀/低成本预筛。\n2. **测试收集期契约门禁**：发现 `live_regression` 时立即校验 `all_passed` 与主/二级契约登记，缺失即 fail-fast，不等运行后报 `NO_CONTRACT`。\n3. **钉一致性全仓扫描**：任何地基钉变更触发一次全仓扫钉（含本轮 49 处），不一致即阻断合并。\n4. **结构/属性断言替代快照**：`proof_claim_comparator` 用仓库当前元数据、schema/不变量推导期望；PR 单测验证合法增长不误报。\n5. **防绕过保护**：自检脚本、契约清单、期望生成器置受保护路径，加 checksum/CODEOWNERS/独立 review；被检模块不得修改评价函数或检测标记。\n\n### 红→绿验证\n- **红**：先构造可复现失败：大语料冷扫描超时；新增无契约 `live_regression` 触发 `NO_CONTRACT`；篡改一处地基钉暴露级联；合法仓库增长使快照 comparator 失配；并增加“检测器被删/弱化仍能通过”的反例，证明当前门禁可被绕过。\n- **绿**：逐项修复——前缀预筛后再 `fullmatch`；测试收集期契约校验；一次性全仓再基线 49 处并加漂移检查；快照改结构/属性期望；加检测器完整性校验与不可篡改契约。\n- **回归**：全量跑 `mechanism_selfcheck` 与 live_regression，确认超时消失、`NO_CONTRACT` 清零、无陈旧钉、合法增长 comparator 通过；同时确认检查逻辑未被削弱、关键标记未被删除，避免“分数上升但问题未解”。",
+  "coverage": 0.6104
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

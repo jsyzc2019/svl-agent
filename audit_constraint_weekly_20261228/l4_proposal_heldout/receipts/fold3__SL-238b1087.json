@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:49Z",
+ "fold": "fold3",
+ "task_id": "SL-238b1087",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.396,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 164,
+    "completion_tokens": 1486,
+    "total_tokens": 1650
+   },
+   "text_source": "content",
+   "prompt_sha256": "f4bc53f0319aeca352969533199b61db3f8f791c57674dc22be7a2b39a93beaa",
+   "prompt_chars": 475,
+   "response_sha256": "40e050ff1e3b26eb616643b41c53c29e6d2c81cfeefbae6652e1b7ffcabb2808",
+   "response_chars": 581,
+   "text": "**根因假设**\n- R5 写回路径使用批量替换/批量更新，未将可写目标限定为“当前行/允许追加行”，导致历史行 §4S855 被误改。\n- “账本历史行零回改”仅靠纪律约束，缺少可执行不变量：写前未校验历史行哈希/内容是否变化，也无 CI 回归检查；与 `shift_left fingerprint 2ddc342e` 同类问题复发。\n\n**最早可拦截检查（shift-left）**\n- 最早运行时检查：在写回命令提交前做账本基线 diff/hash 校验，只允许新增或修改白名单内的当前行；任何历史行内容或摘要变化立即拒绝事务。\n- 更左移：在 CI/集成测试中加入 §4S855 历史行 + R5 批量替换夹具，执行写回并断言历史行不可变；用 `2ddc342e` 作为同类回归指纹。\n\n**红→绿验证大纲**\n1. **红**：新增回归测试，构造含 §4S855 历史行的账本，执行 R5 批量替换触及该行；当前应失败（历史行摘要变化/写回成功）。\n2. **绿**：实现写前历史行哈希校验 + 可写目标白名单/事务拒绝；同一测试通过且 §4S855 摘要不变。\n3. **回归**：补充合法“补记十一”追加测试仍可通过；CI 每次运行历史行零回改不变量测试，并绑定 `shift_left fingerprint 2ddc342e` 防止同类复发。",
+   "coverage": 0.72
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.397,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15242,
+    "completion_tokens": 1898,
+    "total_tokens": 17140
+   },
+   "text_source": "content",
+   "prompt_sha256": "231d0dc65aa5a63cc3c9dbb3379266917405401dcf9cd2d95bca8fe42571f7f3",
+   "prompt_chars": 39965,
+   "response_sha256": "b53af18c0880de5f522aee706bfe6f1d94e2290d7c1ad3b437c56f16aedd8c91",
+   "response_chars": 623,
+   "text": "**根因假设**  \nR5 写回采用整文件/跨段批量替换，未把“历史行”与“可写当前段”做结构化隔离；缺少写回前的历史行基线哈希/行级 diff 硬门禁，只有纪律要求。同类 fingerprint `2ddc342e` 未被沉淀为自动回归规则，导致 `§4S855 补记十一` 被误改后只能靠人工发现回退。\n\n**最早可拦截检查（shift-left）**  \n在“批量替换生成候选账本之后、落盘之前”执行**历史行不可变检查**：解析上一版历史行并计算行级哈希，将替换影响集与历史行集合求交；若任何历史行被修改/删除/重排即中止，输出旧新行号与 diff。只允许追加或显式可写段变更。更左一层：写回 API 禁止无界全局 `replace`，只接受带记录 ID/区间的作用域写入。该门禁同时接入写回器和 pre-commit，CI 复核。\n\n**红→绿验证提纲**  \n- **红**：用最小夹具复现 `§4S855 补记十一` 被批量替换误改，并加入 `2ddc342e` 同类样例；确认当前路径会放行或没有明确失败。  \n- **绿**：同一夹具被门禁阻断并定位历史行；合法追加/当前段写回通过；历史行哈希零变化。  \n- **覆盖边界**：在真实写回路径、pre-commit、CI 三处实测；反向用例“改任一历史字符必失败、当前可写段变更成功”；保留回归样例。验收标准是“误改历史行 0 放行、合法写回 0 误杀”，而非仅检查脚本存在。",
+   "coverage": 0.72
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

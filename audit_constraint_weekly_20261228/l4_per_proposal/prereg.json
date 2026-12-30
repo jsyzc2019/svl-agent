@@ -1,0 +1,47 @@
+{
+ "schema": "l4-per-proposal-prereg/v1",
+ "name": "L4b 按提案归因差分与持续负向淘汰（用户裁定 2026-12-30「按差分证据淘汰持续负向提案」）",
+ "prereg_locked_before_implementation": true,
+ "charter_authorization": "user-裁定-2026-12-30-按差分证据淘汰持续负向提案（承接 §4S858 补记一 L4 真实两臂差分 delta_mean=-0.0206，fold 级无法逐条归因）",
+ "design": {
+  "treatment_arm": "每臂只注入单条提案 mechanism（GUIDANCE_TMPL 同款拼接），消除整折注入稀释",
+  "baseline_arm": "空 guidance（仅缺陷任务文本），12 个 held-out 任务各 1 次、全提案共享",
+  "task_assignment": "确定性：h=int(sha256(item_id),16)；tasks=pool[(h+k)%12 for k in 0..3]，每提案 4 个互异任务",
+  "calls": "treatment 212×4=848 + baseline 12 = 860 次；deepseek-flash、temperature 0、单样本、失败如实记 failed 不补跑择优",
+  "scoring": "与 l4_execute 同款确定性词面覆盖（纯函数）；delta = treatment − baseline（按任务对拍共享 baseline）",
+  "reuse": "调用/评分/留痕通路继承 tools/l4_execute.py 与 tools/vendor_proposer.py（key 仅内存不打印不入仓）"
+ },
+ "pre_registered_retirement_criterion": {
+  "retired_negative_delta": "mean(delta) < 0 且 4 任务中 delta<0 的个数 ≥ 3（『持续』=跨任务一致性，非单点噪声）",
+  "watch": "mean(delta) < 0 且负向任务数 == 2 → 记 watch，不淘汰",
+  "keep": "其余一律维持 proposed",
+  "conservative_guard": "任一任务调用 failed 的提案一律不淘汰（证据不全不得下结论）",
+  "fixed_before_analysis": true
+ },
+ "acceptance": {
+  "frozen_five_unchanged": [
+   "b030e858",
+   "fe56291b",
+   "5f7a2584",
+   "0f3ccb13",
+   "b7a34ffd"
+  ],
+  "verdict_triplet": [
+   "GAP_INCONCLUSIVE",
+   false,
+   false
+  ],
+  "pinned_files_untouched": [
+   "life_kernel/data/evolution_proposals.jsonl（零改动，212 行保持）",
+   "life_kernel/data/evolution_consumption.jsonl（字节锁 266364 不变）"
+  ],
+  "retirement_records_append_only": "life_kernel/data/proposal_decisions.jsonl，schema proposal-decision/v1，decision=retired_negative_delta，逐条 proposal_id",
+  "no_in_place_status_edit": "先例裁定从不改 proposals.jsonl 行，淘汰同理只落决策台账"
+ },
+ "boundaries": [
+  "advisor-only：淘汰记录不进判定链、不写 KB、不自动采纳其它提案",
+  "凭据仅内存不打印不入仓不入留痕",
+  "结果如实：若淘汰数为 0 或全部为 watch，如实报告不凑数"
+ ],
+ "note": "淘汰判据在执行与分析前锁定；现场证伪则如实记录，不改规则放水。"
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:44Z",
+ "item_id": "KB-AUDIT186",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "990dd5eea8b88fcd6eb8cd086c02cc9d9cf34701f4afde82f3d09f5ccd776562",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.663,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 670,
+   "completion_tokens": 2291,
+   "total_tokens": 2961
+  },
+  "text_source": "content",
+  "prompt_sha256": "9a94e1b9992a493b62c81ec5fbd1cb99e0fe940f6afbcb2a290248c73cb45ac3",
+  "prompt_chars": 1971,
+  "response_sha256": "7bae7b5da2e8f0838d89dd963ed81551236e985c10cd22e685ef2874e4853fe8",
+  "response_chars": 1098,
+  "text": "## 根因假设\n`baselines.json` 同时保留“顶层镜像”和 `seven_piece` 两套可写副本，且全仓 SHA 钉依赖手工散点替换；缺少单一真源、生成边界和引用一致性门禁。于是每次 KB 写回都要跨约 95 个文件、6 轮同步，人工替换易产生幂等性差、历史行误改和 4 类假红。这与 `shift_left fingerprint 2ddc342e` 同类：上次只修了症状，没有消除“重复表示 + 手工传播”。\n\n## 最早拦截检查（shift-left）\n在提交/PR 入口而不是 KB 写回后检查：\n1. `baselines.json` 单一真源断言：顶层镜像与 `seven_piece` 只能有一个 canonical，另一处必须为生成物或删除；两者 SHA 不一致即 fail。\n2. 全仓 SHA 钉一致性扫描：从 manifest 生成预期引用，发现手工散点字面量与真源不一致、或新增裸 SHA 即 fail。\n3. 写回脚本 preflight/dry-run：只允许修改受管区域，禁止匹配历史行；任何歧义先失败不写入。\n\n最早可在 pre-commit hook 和 PR CI 的同一规则中拦截；pre-commit 更快，CI 防绕过。\n\n## Red→Green 验证\n**Red（修复前应失败）**\n- 构造最小 fixture：`baselines.json` 顶层 SHA 与 `seven_piece` SHA 不同，检查器非零退出并指出两处路径。\n- 构造散点 SHA 钉与真源不一致，检查器列出 `file:line`。\n- 模拟历史行含旧 SHA，写回 dry-run 必须拒绝或忽略，不得误改。\n- 连续执行两次写回/dry-run，第二次必须零 diff；修复前若出现重复同步或差异即红。\n\n**Green（修复后应通过）**\n- 选定唯一 canonical，另一处改为生成/删除；SHA 引用统一由 manifest 生成，删除手工替换路径。\n- 写回脚本幂等，只更新受管 JSON/生成块，历史行受保护。\n- pre-commit + CI 门禁在上述 fixture 上通过；复跑真实 95 文件场景应一次同步完成、无假红、历史行不变。\n- 增加回归测试与监控指标：重复源数量=0、手工 SHA 钉=0、二次写回 diff=0。\n\n按提案镜像，检查结果也不能当“单次真值”：用 dry-run + 实际写回 + 独立扫描重复测量噪声，避免系统性把“未检出”误判为无偏；跨层一致不等于无偏。外部 RDR 数值不搬作本仓错误率。",
+  "coverage": 0.7143
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

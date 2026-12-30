@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:57Z",
+ "item_id": "KB-AUDIT128",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "61a0143e69a8ee03d759e67d72773abd441dd10391afa28e967faf33e78fea64",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.831,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 629,
+   "completion_tokens": 2212,
+   "total_tokens": 2841
+  },
+  "text_source": "content",
+  "prompt_sha256": "47c3dc4ef8b1ce7d4c2c35f940de02369ebe9d90843995c02ae2041b9e1c18d3",
+  "prompt_chars": 2075,
+  "response_sha256": "5eeeee21d5e5a7923b0a3815f2696306adc4260ef589403f9a4f2eb9589880e6",
+  "response_chars": 1027,
+  "text": "**根因假设**\n- `proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 把当前仓库账本、测试、审计目录的可变清单固化成字面量期望：漂移/等价字段集合、剩余漂移数量。它们不是不变量，而是某次仓库状态的快照。\n- 测试期望与比较器输出缺少单一事实源；真实仓库合法增长后，比较器正确报告新字段/新漂移，但硬编码期望未同步，被误判为假红。聚合总数还会掩盖逐项变化，导致手工同步和重复劳动。\n- 不能把“比较器当前报告的数量”直接当作“应然期望”，必须区分观察结果与期望来源。\n\n**最早可拦截检查（shift-left）**\n- 在 pre-commit/PR 最小 CI 增加 fixture 驱动的契约测试：构造临时仓库，新增一个 drift/等价字段并新增一条账本/测试/审计记录，断言 `live_regression` 能从输入/manifest 动态推导期望，无需修改源码常量。\n- 同时加静态 guard：禁止 `live_regression` 与 `test_11/12/20` 硬编码漂移/等价字段集合及剩余漂移总数，要求从 manifest/schema/fixture 读取。\n\n**红→绿验证**\n1. **Red**：先加“仓库合法增长”fixture 测试；当前代码下运行目标测试，应因硬编码常量失败；静态 guard 应命中现有字面量。\n2. **Green**：抽出单一事实源（manifest/registry 或测试 fixture）。生产 comparator 只计算结构化结果；`live_regression` 从输入路径/manifest 推导期望；测试拆为：\n   - 固定 fixture：精确断言字段集合与计数；\n   - 真实仓库集成：只断言不变量（集合闭合、无重复、计数等于逐项汇总、非负），不硬编码会增长的总数；\n   - 增长回归：新增 fixture 条目后期望自动更新。\n3. **验证**：目标测试、全量 CI、模拟新增一条账本/测试/审计记录的 PR 均绿；确认无需再手工同步 `test_11/12/20` 或 `live_regression` 字面量。保留逐 fixture 断言，避免仅用聚合总数掩盖单次变化。",
+  "coverage": 0.725
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

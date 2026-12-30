@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:55Z",
+ "item_id": "KB-AUDIT39",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "2d782f33ecc58236d8388e67793198c27165b7db2611ebbd9adc8c41566e902b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.502,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 523,
+   "completion_tokens": 2475,
+   "total_tokens": 2998
+  },
+  "text_source": "content",
+  "prompt_sha256": "59ce463170f2928b60882d289b0385013946e04ed5cd68c15623301d205c38c1",
+  "prompt_chars": 1531,
+  "response_sha256": "d86cdb2d703b13ce910f9948fbbd585d42ceedfc8cd2f2a616d7419a7bb59626",
+  "response_chars": 891,
+  "text": "**根因假设**\n- 批量注入用无语法边界的文本/正则替换，匹配范围跨过 `test_03` 循环体，误删 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留带入循环尾。\n- 注入脚本缺少写盘前结构不变量校验、逐文件 diff 审查和“守卫仍是真断言”的负向验证；流程把注入后测试通过当成成功，未识别空转/`NameError` 风险。\n\n**最早可拦截检查（shift-left）**\n- 放在注入器生成候选 diff 后、写盘/提交前：按文件使用 AST/token 或精确 marker 边界编辑；解析候选文件，校验六个 `test_03` 循环体均至少包含一条 `assertEqual(_sha8(rel), sha)`，循环尾不含 `v` 断言，断言计数及目标 SHA 与模板一致，并通过语法/lint。\n- 同阶段对临时副本做负向自检：篡改一个 SHA，运行目标测试必须失败；否则拒绝写盘。这早于整套测试绿灯，直接防止“注入后通过但守卫已消失”。\n\n**red→green 验证大纲**\n1. **Red**：在当前树运行 AST 守卫应失败（六文件缺断言或含残留）；临时篡改一个 SHA 时，当前 `test_03` 仍绿或报 `NameError`，说明守卫无效。\n2. **修复**：结构化编辑恢复六个循环体内的 `assertEqual(_sha8(rel), sha)`，清除循环尾混入的 `v` 断言；重新注入并逐文件审 diff。\n3. **防回归**：将 AST 不变量和“篡改 SHA 必失败”的变异测试纳入注入器/CI，六文件逐一验证，不只跑聚合套件。\n4. **Green**：正常 SHA 下目标测试与全量套件绿；临时篡改任一 SHA 时目标测试红；AST/lint 守卫绿；diff 仅含预期覆盖块变化。\n5. **证据诚实性**：本次仅记为 task-local 修复，不据此声明 L2/L3 过程能力提升；除非有独立测试及受控 shared-start/matched-budget 证据。",
+  "coverage": 0.3913
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

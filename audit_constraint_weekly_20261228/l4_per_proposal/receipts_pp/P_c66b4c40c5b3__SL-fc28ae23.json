@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:08Z",
+ "item_id": "KB-E02",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "e5cc73490ee8a7f2220683c0b5948690570ab2c884b76e0f580a0e9ce4df19fb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.869,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 259,
+   "completion_tokens": 2153,
+   "total_tokens": 2412
+  },
+  "text_source": "content",
+  "prompt_sha256": "868133ab75a4a8bdb8b7efe11b483b69f1dfa24e55d68c630be45e916a76d53b",
+  "prompt_chars": 715,
+  "response_sha256": "566bbf650b609f121ac0c1267426a640567105dbeac6ee8a668def98c79a96fb",
+  "response_chars": 933,
+  "text": "**根因假设**\n- `memory_distiller.ingest` 把“原则授权（十天闭环）”误当成充分的写回许可，缺少授权优先级：**更具体的信任根/R2 裁定应覆盖通用原则授权**。\n- 写回路径在首次 KB 字节变更前没有强制 preflight：未先 grep/查询并执行既有 `readiness` / `trust-root` / R2 类探针，也未对“七件套 KB 信任根改字节不可逆”设置 fail-closed 硬闸。\n- 探针存在但未绑定到执行点；测试只覆盖正向授权，缺少“宽授权 vs 窄信任根裁定”的对抗用例。\n\n**最早可拦截点（shift-left）**\n- **运行时最早**：`ingest` 入口、任何 KB writeback 规划/落盘之前，执行 mandatory trust-surface preflight：按目标路径/别名扫描并咨询既有 readiness/trust-root/R2 探针与具体裁定；存在更具体裁定则阻断，探针缺失/不确定也 fail-closed。\n- **更左到 CI/评审**：任何会写 KB/判定态的代码路径必须声明并调用 preflight；CI 增加“原则授权与具体信任根裁定冲突”契约测试，静态检查写 KB 入口是否遗漏 preflight。\n\n**红→绿验证大纲**\n1. **Red（先露馅）**：在隔离 fixture/临时 KB 副本上，让系统自动构造宽原则授权激活、但存在 R2/七件套信任根“不可改字节”裁定的输入；变异探针命名、路径别名、授权措辞、重试/并发/部分写等绕过方式。断言必须在首字节变更前阻断、KB 哈希不变、日志记录命中的探针与裁定。当前代码应至少一个用例失败。\n2. **Green**：实现 preflight + fail-closed 硬闸 + 授权优先级；同一套 red 用例全部通过；无冲突或已明确解除裁定的合法写回仍成功。\n3. **常驻对抗回归**：CI 保留绕过生成器与字节级哈希断言，以 `0938b3df` 为基线校验零不可逆副作用；失败日志必须包含 `readiness/trust-root` 探针 ID 与 R2 裁定来源。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

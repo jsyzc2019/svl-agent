@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:49Z",
+ "item_id": "KB-T-SSQ04",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "40666ce6c5790a31b7eb1888d892338f1971738564b99f72ad113c7bd12ac8aa",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.251,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 280,
+   "completion_tokens": 2288,
+   "total_tokens": 2568
+  },
+  "text_source": "content",
+  "prompt_sha256": "3c0d73eb71c005b1bfad305e19351baf70edb4b220f29118d2d57b3be5db2bf0",
+  "prompt_chars": 801,
+  "response_sha256": "b62eabcb009f985536badac69a4e7361ae76e7a0e37bb78969d3ed3118b62912",
+  "response_chars": 1064,
+  "text": "**根因假设**\n- 把“稳定契约”（字段应归为 drift/equivalent）和“易变库存”（当前 ledger/test/audit 中发现哪些字段、剩余漂移数量）混在同一层。\n- `live_regression` 与 `test_11/12/20` 用硬编码字面量复制期望库存；仓库合法新增字段后，实际枚举变化而快照不变，产生级联假红。问题不在比较逻辑，而在期望来源和同步方式。\n- 缺少单一权威清单/发现器，以及“每个字段恰好分类一次、计数由同一来源计算”的不变量。\n\n**最早可左移的检查**\n- 在 PR/pre-commit 增加轻量 contract/meta test：从权威 manifest/schema 或发现逻辑动态枚举当前字段，验证 comparator 对每个字段恰好分类一次，drift/equivalent 集合和剩余数量均由同一来源计算；发现未分类、重复分类或硬编码快照与权威源不一致即失败。\n- 这样新增账本/测试/审计目录在进入 PR 时就被捕获，而不是等 `test_11/12/20` 或 `live_regression` 级联报红。\n\n**红→绿验证**\n1. **Red**：在 fixture/临时分支加入一个合法的新账本或测试字段，运行定向测试；确认当前 `test_11/12/20` 和 `live_regression` 因硬编码集合/计数失败，且失败原因是快照漂移而非 comparator 行为错误。\n2. **改造**：建立单一 inventory provider/manifest；comparator 从中派生 drift/equivalent 集合与剩余数量，`live_regression` 复用同一 provider；测试改用合成 fixture 验证 no-drift、drift、equivalent 等不变量，不再断言仓库全局字面量。\n3. **Green**：同一“新增合法字段”场景无需修改期望字面量即可通过；原测试转为契约/属性断言后通过；补充负向回归，确保真实未分类漂移仍会失败，防止弱化检测。\n4. **收口**：运行定向测试、meta test 和全量套件；验收标准是合法增长只需零处或单一权威清单一处更新，不再需要跨 comparator/多个测试手工同步。\n\n注：proposal guidance 的“可预测性与操纵证据”不直接适用于此结构债；可迁移原则仅是期望应由单一事实源确定性派生，避免人工同步造成不可观测漂移。",
+  "coverage": 0.55
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

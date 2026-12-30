@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:13Z",
+ "item_id": "KB-AUDIT94",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "0522e68d7dbad43ddd5edbbe1913cc574a26e1e8c78a41580ee83e00899f252b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.814,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 630,
+   "completion_tokens": 2503,
+   "total_tokens": 3133
+  },
+  "text_source": "content",
+  "prompt_sha256": "f117827dc953acf84c1e94a370262186de05eb0f6320ba37c202bed49195386a",
+  "prompt_chars": 1683,
+  "response_sha256": "53eed8bd9e3239baf1973e52f553cbb484dda41d00cbc6b26413a6c94469994c",
+  "response_chars": 1164,
+  "text": "**根因假设**\n`setUpClass` 加载的 `cls.prereg` 是类级共享可变 dict；`test_01_prereg_pre_lock` 里的 `frozen` 若直接引用 `cls.prereg`，随后 `frozen[_k]=…` 就是原地改写共享 fixture，且测试结束未恢复。`test_02_prereg_digest_intact_after_backfill` 再基于同一 `cls.prereg` 重算 digest，必然受前一测试污染，表现为执行顺序耦合的假红：`9bd919d2 ≠ 6158d095`。若两个测试文件复用同一 JSON/对象，也会放大为跨文件污染。\n\n**Shift-left 最早检查**\n在 fixture 边界就把共享结构设为只读（递归 freeze / `MappingProxyType`），让第一次 `frozen[_k]=…` 在 `test_01` 当场抛 `TypeError`，而不是等到 `test_02` 才 digest 对拍失败。若不能只读，则在每个测试 `setUp` 做 `deepcopy` 快照、`tearDown` 断言 `cls.prereg` 未变；这是最早能定位“谁改了共享态”的检查。不要新增只针对该 digest 的 canary/门禁；用“共享 fixture 不可原地改写”的结构不变量，避免评估器被样本化针对。\n\n**Red→Green 验证提纲**\n1. **Red 复现**：同进程按 `test_01_prereg_pre_lock → test_02_prereg_digest_intact_after_backfill` 运行，确认 `9bd919d2≠6158d095`；再逆序/随机顺序运行，确认顺序耦合。\n2. **红态定位**：加入 fixture 快照断言或只读包装；修复前运行 `test_01` 应因共享 dict 被改而失败，证明根因在 `frozen[_k]=…` 的原地覆盖。\n3. **修复**：在 `test_01` 中改为局部副本，如 `frozen = copy.deepcopy(cls.prereg)`（字段扁平可用 `dict(cls.prereg)`），所有覆盖只写副本；`test_02` 从原始 `cls.prereg` 或重新加载的 pristine JSON 重算。不要用 `tearDown` 回滚来掩盖共享可变态。\n4. **Green**：重跑 `test_01→test_02`、逆序、随机顺序及完整相关测试文件；digest 与锁定值一致（`6158d095`），快照/只读断言通过，且无新增针对该用例的专用门禁。是否保留本地防回归断言由用户裁定。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

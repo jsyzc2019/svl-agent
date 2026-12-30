@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:44Z",
+ "item_id": "KB-AUDIT143",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "05c20e489840498821654ab9a8ceb18a07f6ebfbb639f91f3aa4987170c4b356",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.155,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 533,
+   "completion_tokens": 2184,
+   "total_tokens": 2717
+  },
+  "text_source": "content",
+  "prompt_sha256": "fb6b7da3488ae368f09da338ca990ab58750e35d4c1e37999b9732f812a6fe95",
+  "prompt_chars": 1609,
+  "response_sha256": "d0470043446e19ffe86351ffbe47b7d379bb259ea0404d22daef2e1af2bb90d8",
+  "response_chars": 948,
+  "text": "**根因假设（按 §8 的规范基准判定，不把“CI 没跑全量测试”当唯一显然归因）**  \n表面差异是“记录能落账”与“CI 未强制”，但根因更可能是：约束只存在于记录字段/文档，未形成**同一权威校验器**。具体为：①账本写入入口/状态机允许 `witness` 未 `proven` 或非红→绿的记录进入正式账本，中间态与正式态未隔离；②CI 全量测试范围未包含账本/见证元数据校验，或校验结果非阻断；③“记录方”误把“有记录”当约束，“门禁方”误把“测试通过”当全量合规。需用多指标交叉验证：写入入口拒绝、CI 阻断、合并保护、存量扫描，不能只看单一报告。诚实边界：未查看代码，以上为待验证假设。\n\n**最早可拦截检查（shift-left）**  \n最早应在**账本写入/提交入口**拦截，而不是等 CI：  \n- 若经 API/服务写账本：写入服务校验状态机，正式账本仅接受 `witness proven` 且具备红→绿证据（绑定缺陷 ID、修复提交、失败测试→通过测试）；未 proven/非红绿只能进草稿区或直接拒绝。  \n- 若经文件提交：pre-commit/PR schema gate 执行同一校验器，失败非零退出。  \nCI 全量扫描作为不可绕过的 backstop，并设为必需检查、失败阻断合并。\n\n**红→绿验证大纲**  \n1. **红**：构造非法记录（缺 `proven`、缺红/绿证据、状态非红绿），确认当前可落正式账本且 CI 绿灯；修复后入口应拒绝（API 4xx 或 pre-commit 非零）。  \n2. **红（绕过本地）**：`--no-verify` 提交后开 PR，CI 全量账本检查必须失败并阻断合并；不能仅 warning。  \n3. **绿**：合法 `proven + 红→绿` 记录通过入口和 CI；非法记录不可入正式账本/仅草稿。  \n4. **存量与回归**：扫描历史记录，将非合规记录隔离/降级草稿并出修复清单；加入门禁退化测试（改坏 witness 状态、删除红绿证据、把 CI 改 warning 时测试必须红）。  \n5. **证据**：保留红/绿流水、拒绝日志、PR 阻断日志、存量清单，证明“失败的检查才是约束”。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

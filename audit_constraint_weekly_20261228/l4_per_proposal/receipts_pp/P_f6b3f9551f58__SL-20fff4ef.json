@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:00Z",
+ "item_id": "KB-STRUCT01",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "d26b820b7bd09fddb42acff6267b24a1075da14e1486ad8780f3013d04aaf925",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 34.097,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 347,
+   "completion_tokens": 3290,
+   "total_tokens": 3637
+  },
+  "text_source": "content",
+  "prompt_sha256": "c8662492fc671c7d5d5b10713358e14051291cb63569265346c43f6478db358a",
+  "prompt_chars": 905,
+  "response_sha256": "86aa7d58382cc394caee6c97c3b7fcdf959cd0b119a35ee1657b5b1a157ce680",
+  "response_chars": 1449,
+  "text": "**对象适配**：这是工程代码仓库缺陷，不套统计复算；按 claim-vs-code 一致性、状态声明可证伪性、审计谱系污染、对抗测试真实性与复现完整性审查。\n\n### 根因假设\n- **快照式 oracle 不是契约**：`test_11...` 把“B62 推送前 23 批欠账、`last_section_pushed=826`”当成硬编码期望值，但 Arrange 阶段没有在隔离夹具中构造该前态；B62 推送后现场 `pending_batch_count=0`，测试拿历史快照比对新现场，产生假红。\n- **共享可变状态未隔离**：测试依赖运行环境/执行顺序中的持久化状态，上一推送批漏掉夹具刷新或清理，形成审计谱系污染——结果不可从代码与固定 fixture 复现。\n- **claim-vs-code 不一致**：测试名/断言声称验证 B62 推送前欠账，代码却未 seed B62 前态、未断言前置条件；因此不能证伪“推送闭包正确”还是“现场被别的流程改了”，与 PCC 快照式期望同族。\n- **对抗测试失效**：硬编码历史数字不能证明推送逻辑会扣减欠账或更新 `last_section_pushed`。\n\n### 最早可捕获检查（shift-left）\n在**测试编写/PR 评审阶段**即要求：\n1. 所有持久化字段断言必须来自同一 fixture seed 或契约计算，禁止直接硬编码现场快照数字；加静态/评审规则检查 `pending_batch_count`、`last_section_pushed` 等字段旁的魔法数是否配套 seed。\n2. Arrange 中显式造态并断言前置条件（如 23 批欠账、`last_section_pushed=826`）；用临时库/事务回滚，禁止读共享现场。\n3. 快速 CI 在干净临时库跑该测试，并重复/随机顺序执行，捕获状态泄漏；同时增加推送闭包契约测试（推送后 pending 归零/按规则扣减，`last_section_pushed` 单调更新）。\n4. 若该测试依赖 B62 后态，应改成 post-push closure 场景并 seed 对应状态，而不是沿用旧快照。\n\n### 红→绿验证提纲\n- **红**：在隔离临时库中构造 B62 后态（`pending_batch_count=0`）跑 `test_11...`，复现当前硬编码 `23/826` 导致的失败；确认不是仅因本机现场脏。\n- **绿**：拆分/重构为两类测试：\n  - 推送前欠账：seed 23 批与 `last_section_pushed=826`，断言前置条件；执行 B62 推送；按契约断言欠账扣减/闭包与 `last_section_pushed` 更新规则。\n  - 推送后闭包：seed 或构造闭包状态，断言 `pending_batch_count=0` 及不变量。**不要只把 23 改成 0**，否则仍是快照债。\n- **验证**：目标测试通过；全量 pytest 在干净库和模拟 B62 后态均通过；重复运行/乱序运行通过；对抗变异验证——把 seed 改成 24 应失败、去掉 pending 扣减应失败、去掉 `last_section_pushed` 更新应失败。\n- **退出标准**：测试不依赖共享现场、期望可由 fixture/契约复现、claim 与代码一致、硬编码快照被清除，且变异能杀死测试。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

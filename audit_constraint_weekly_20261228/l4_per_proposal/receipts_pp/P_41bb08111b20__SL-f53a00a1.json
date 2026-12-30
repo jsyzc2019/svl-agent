@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:45Z",
+ "item_id": "KB-AGI01",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "81b79a093cdd27545bb128884b668ad66866dc8e61867e41f9dcaf89896cd35a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.316,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 382,
+   "completion_tokens": 2029,
+   "total_tokens": 2411
+  },
+  "text_source": "content",
+  "prompt_sha256": "6af5beafdcdc1a1be8f6e9c91611fcf7c72bf441030bf1b4f39bae770fb0868f",
+  "prompt_chars": 1007,
+  "response_sha256": "7fcb9e2b8144609cddc606fa37482523176857b0756187337f1bf0739727964f",
+  "response_chars": 993,
+  "text": "**根因假设**：`setUpClass` 加载的 `cls.prereg` 是类级共享可变对象；`test_01_prereg_pre_lock` 通过 `frozen[_k]=…` 对该对象原地写覆盖，未做隔离/恢复。`test_02_prereg_digest_intact_after_backfill` 随后基于同一被污染对象重算 digest，导致 `9bd919d2≠6158d095`。这属于测试顺序耦合与共享态污染，不是产品 digest 计算回归。注意 `dict()` 仅浅拷贝；若 `frozen` 含嵌套结构应使用 `copy.deepcopy`。\n\n**最早的 shift-left 检查**：\n1. 在 `setUpClass` 后对 `cls.prereg` 计算 canonical JSON digest（排序键）并保存；每个测试 `tearDown`/autouse fixture 断言 digest 未变。这样会在 `test_01` 写入后立即失败，而不是等 `test_02` 重算时才发现。\n2. 预提交静态规则：禁止对 `cls.prereg[...]` 或由它派生的 `frozen[...]` 原地赋值；共享 fixture 的“判据同步覆盖”必须先构造局部副本。\n3. CI 增加顺序变体：`test_01→test_02`、反向顺序、单独运行 `test_02`。本缺陷是确定性摘要等值与 fixture 不变式，不套统计检验。\n\n**Red→Green 验证**：\n- **Red**：按 `test_01→test_02` 同进程执行，稳定复现 `9bd919d2≠6158d095`；加入 fixture digest 守卫后，守卫应在 `test_01` 后先红。\n- **Fix**：在 `test_01` 中用 `frozen = copy.deepcopy(cls.prereg)`（扁平结构至少 `dict()`）建立局部副本，只改局部副本；不得写回 `cls.prereg`。保留/增加共享 fixture 不变式断言。\n- **Green**：同一顺序执行通过；`test_02` 单独执行和反向顺序均通过；重算 digest 与锁定值 `6158d095` 一致；守卫通过；全量测试及随机顺序无共享态泄漏。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

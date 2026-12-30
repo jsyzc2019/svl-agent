@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:19Z",
+ "item_id": "KB-AUDIT141",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "c25a4442950d61f58269c2fa54897dd7b849b9e9694784591f17cbce2dec0ef5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.241,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 541,
+   "completion_tokens": 2086,
+   "total_tokens": 2627
+  },
+  "text_source": "content",
+  "prompt_sha256": "81a7b4c52b7c43b0b9d4cd3faa8d1a897bc098b2f8ffe559571318faebba0c50",
+  "prompt_chars": 1673,
+  "response_sha256": "60febb1a7d1b7d000a553c0bc2e28866c4c95e6d3fa01d3dd771a90a424f06fe",
+  "response_chars": 809,
+  "text": "**根因假设**\n- R5 批量替换按文本/全表作用域写回，未按行 ID/时间段识别“历史冻结行”；“历史行零回改”未编码为可执行不变量，只靠纪律与人工发现。\n- 与 `shift_left fingerprint 2ddc342e` 同类复发，说明上次修复未落到写回入口、CI 契约或回归测试；需验证哪些写回路径能触达历史行（相关复发不等于因果定位）。\n- 不能把“默认禁止/流程提醒”当决定性杠杆：无显式冻结标记的路径处于信息真空，需单独识别；各写回路径要分别验证，避免假设同一措施普适有效。\n\n**最早可捕获检查（shift-left）**\n- 在批量替换生成 patch、提交写回前做 preflight：计算目标行集合与行级 diff，凡历史/冻结行 fingerprint 变化即拒绝；更左是让历史区只暴露追加 API，禁止更新/替换入口。\n- 加 CI 契约测试作为门禁。不要只加“默认检查”：须量化其覆盖的写回入口、实际拦截率与绕过路径。\n\n**红→绿验证**\n1. **Red**：构造含历史行 `§4S855` 与可写行的 fixture，执行等价 R5 批量替换命中 `§4S855`；断言写回被拒绝且历史 fingerprint 不变。当前应失败；同时加正例：仅追加/修改可写行成功。\n2. **Green**：在唯一写回入口实现 row-aware guard（行 ID/时间/冻结标记 + 历史 hash 基线比对），拒绝并报告冲突行；禁用到历史区的宽泛 replace；接入 CI。\n3. **Verify**：运行回归与性质测试（任何包含历史行的批量替换必须 0 修改）；临时禁用 guard 应使测试变红，证明检查有效而非装饰；统计 guard 覆盖率与绕过路径，并核对 `§4S855` 与 `2ddc342e` 指纹。诚实边界：仅证明本仓已覆盖写回路径防回改，不外推到未覆盖脚本。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:57Z",
+ "fold": "fold2",
+ "task_id": "SL-20fff4ef",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 16.668,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 197,
+    "completion_tokens": 2974,
+    "total_tokens": 3171
+   },
+   "text_source": "content",
+   "prompt_sha256": "e28a20689d54d992dae1d00fa6f21fb34cb0fa530ff7359c398df1bf36693fbf",
+   "prompt_chars": 582,
+   "response_sha256": "3eea75ec7ab3635b318f481214b9d24e0c8289cc99399a7f83e85602c65aedfb",
+   "response_chars": 1726,
+   "text": "## 根因假设\n\n- **直接原因**：`test_11_...` 把“推送前某一时刻的账本现场”当作字面量断言固化（`pending_batch_count == 23`、`last_section_pushed == 826`），测试不自行构造该状态，而是依赖 live ledger 的真实现场。B62 推送完成后现场已是 `pending_batch_count=0`，期望值与现场不一致，导致全量 pytest 误报失败（假红）。\n- **过程原因（漏钉）**：B62 推送这个批次改动了账本状态，但没有在同一提交/PR 内同步“钉住”受影响的快照期望常量，直到后续全量跑才暴露。\n- **结构原因（PCC 同族债）**：快照式期望缺少“生成—校验—更新”闭环：既没有 fixture 隔离，也没有版本化 snapshot 和自动更新命令，还缺少 CI 漂移门禁，所以每次推送都可能让一批测试误报失败。\n\n## 最早可拦截的检查（shift-left）\n\n按“越左越好”排序，优先做第 3、4 项：\n\n1. **测试内前置断言**（作者阶段，最弱）：断言行为前先 `assert pending_batch_count == 23 and last_section_pushed == 826`，让失败信息指向“现场前置条件被破坏”，而不是行为断言失败——仍会失败，只是定位更快。\n2. **测试确定性门禁**（提交期）：对新增/修改的测试文件做 fresh-seed、随机顺序、单独运行三次；一旦发现对 live 状态的隐式依赖就阻断。\n3. **静态 lint 门禁**（最早可自动化）：扫描测试中硬编码的账本快照字面量（`pending_batch_count\\s*=\\s*\\d+`、`last_section_pushed=\\d+` 等），要求其改为来自 fixture 或 checked-in snapshot 文件，否则 CI 失败。\n4. **推送与钉住原子化（根因层）**：推送 job 增加 snapshot dry-run——按推送后状态重新生成期望，若与已提交 snapshot 不一致且本次 PR 未同步更新，则**在 B62 推送提交上就失败**，而不是等后续全量 pytest 才发现“上批漏钉”。\n\n## 红 → 绿 验证提纲\n\n**红（基线复现）**\n- 现场固定为 B62 推送后状态，单独运行 `pytest tests/test_heartbeat_evolution_push_20261226.py::test_11_... -q`，记录 `pending_batch_count=0 vs 期望 23`（及 `last_section_pushed` 差异）。\n- 全量运行 `pytest` 确认仅该测试误报失败，排除其他连带失败。\n\n**绿（修复）**\n1. 改测试隔离：fixture 内显式构造 23 批欠账并设置 `last_section_pushed=826`，断言前先校验前置条件；删除对 live ledger 的依赖。若确需校验现场，则改用版本化 snapshot 文件加 `--update-snapshot` 命令，由推送 job 生成并随推送同一 PR 提交。\n2. 补齐 B62 漏钉的快照常量（保留 snapshot 方案时）。\n3. 加护栏：静态 lint 规则 + CI snapshot-drift dry-run 门禁 + 确定性检查的元测试。\n\n**验证判据**\n- 单独运行绿灯；按 fresh-seed、随机顺序、连续两次运行均绿灯。\n- 全量 `pytest` 绿灯。\n- 人为把现场置为 `pending_batch_count=0`，测试仍绿灯（证明已脱离 live 状态）。\n- 在推送 PR 上注入一次快照漂移，确认 CI **在推送提交即失败**（证明 shift-left 门禁生效）。\n\n**遗留**：按同一方法清扫 PCC 及其他快照式期望测试，登记结构性缺陷并分批迁移到“fixture 构造或 snapshot 加原子更新”模式。",
+   "coverage": 0.7667
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 20.633,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15206,
+    "completion_tokens": 1913,
+    "total_tokens": 17119
+   },
+   "text_source": "content",
+   "prompt_sha256": "9c9a2d79618aaf890d21c885f12350e3a586687057dfbc8959b8cc05236171d0",
+   "prompt_chars": 40508,
+   "response_sha256": "2c618cdae737276016268529653e1a3f8819384e8146187ec96788137089a7f3",
+   "response_chars": 965,
+   "text": "**根因假设**  \n测试把“B62 推送前现场快照”硬编码成期望：`pending_batch_count=23`、`last_section_pushed=826`，但实际运行依赖共享且可变的现场状态。上一批 B62 推送后现场 `pending_batch_count` 已为 0，测试未自行构造前置欠账，导致 Arrange 前提不成立而假红。属测试隔离/顺序耦合与快照式期望结构债，不是推送闭包逻辑本身失败。直接改数字为 0 只会把快照债后移。\n\n**最早可捕获检查（shift-left）**  \n最早应在测试 **Arrange 阶段** 加前置断言：夹具构造后必须满足 `pending_batch_count == 23 && last_section_pushed == 826`，否则以“fixture/setup 前置不满足”失败，明确区分环境过期与业务缺陷。更左可在 CI 门禁增加测试隔离检查：该测试在空库/临时库中单跑、随机顺序跑，并静态检查禁止测试直接读取共享现场快照或硬编码 `23/826` 这类历史值。\n\n**红→绿验证大纲**  \n1. **红**：在当前 B62 已推送现场或临时空库单跑 `test_11...`，确认失败点是前置欠账缺失/`pending_batch_count=0`，而非推送业务断言。  \n2. **构造隔离前置**：新增 `seed_b62_pre_push(pending_batches=23, last_section_pushed=826)` 夹具，用临时库/事务/工厂写入欠账，不读共享现场；夹具后先断言前置值。  \n3. **改测试断言**：执行 B62 推送，断言 `pending_batch_count` 清零、`last_section_pushed` 等于由产品逻辑/常量推导的 B62 闭包值，不硬编码现场快照。  \n4. **绿验证**：单测单跑、全量 pytest、随机顺序、重复两次均绿；teardown 清理且不污染后续用例。  \n5. **反证**：故意移除 seed 应转为 setup 红；现场 `pending_batch_count=0` 时测试仍应绿。最后把同类“快照式期望”纳入隔离性门禁清单，设预算/收敛停止条件。",
+   "coverage": 0.6
+  }
+ },
+ "delta_coverage": -0.16670000000000007,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

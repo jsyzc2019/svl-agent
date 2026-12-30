@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:14:54Z",
+ "item_id": "KB-AUDIT154",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "ae4b84808cb27ae02a1ac6feaf3094bc2a64aacebc1ed0ff0b0d0aa9b7198a5c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.02,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 672,
+   "completion_tokens": 2834,
+   "total_tokens": 3506
+  },
+  "text_source": "content",
+  "prompt_sha256": "256aa68f4c850b028bbe243af99c0635c08aeb30e9980a1c525ccafb0f33128d",
+  "prompt_chars": 1897,
+  "response_sha256": "05a4cffc8ebbc855623ded501d3d43801f8c77b02d77cf0e8b0991b350c4f494",
+  "response_chars": 1260,
+  "text": "## 根因假设\n- **直接根因**：批量注入 prereg 冻结 SHA 覆盖块时，把“覆盖块”当成同模式文本，用正则/字符串替换跨文件处理；替换边界未锚定到结构化块，误吞 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留混入循环尾。\n- **验收根因**：注入后只检查 pytest “通过”，没有检查“守卫是否仍是真断言”。循环体断言被删后，测试可能空转或 NameError，形成**假绿/静默空转**。\n- **过程根因**：多文件同模式注入未逐文件结构化编辑，也未做最小负向验证（篡改 SHA 应使测试失败）。\n- **行为机制镜像（非本仓实验证据）**：这是“达到看似合理值即停止”的 satisficing：看到注入后测试绿就停止调整，未继续搜索更准确的验证估计；且“通过”是自生成名义判据，不是外部 oracle。必须用真实失败（mutation/负向控制）作为独立确认，而非只看绿灯。\n\n## 最早可拦截检查（shift-left）\n最早应放在**注入脚本每写完一个文件之后、提交之前**：\n1. **结构化不变量检查**：用 AST/解析器定位每个 `test_03` 循环，断言循环体仍包含 `assertEqual(_sha8(rel), sha)`，且循环尾不含残留 `v` 断言；同时校验循环覆盖的 `rel` 集合非空/数量符合预期。\n2. **最小负向冒烟**：临时篡改一个 SHA 或 monkeypatch `_sha8` 返回错误值，运行该测试，**必须失败**；若仍通过、跳过、零用例或抛 NameError，直接阻断。\n3. 若无法进注入脚本，至少放到 pre-commit/CI 前置门禁；不能只靠全量 pytest 绿灯。\n\n## 红→绿验证提纲\n**Red（先证明当前是假绿）**\n- 在损坏状态新增上述 AST 守卫检查：应失败，报告 6 个文件缺失循环断言或存在残留 `v` 断言。\n- 做一次 SHA 篡改负向测试：目标测试应“不因断言失败而失败”（可能仍绿或 NameError），记录为红。\n- 确认未修复前“测试通过”不能作为验收信号。\n\n**Green（修复后必须可失败）**\n- 用 AST/字节偏移等结构化编辑逐文件修复：恢复 6 个 `test_03` 循环体断言，删除循环尾混入的 `v` 断言；逐文件审查 diff，确保覆盖块注入未越界。\n- 运行定向测试 + AST 守卫检查：通过且守卫存在性检查通过。\n- 对 6 个文件分别做变异验证：篡改对应 SHA 后 `test_03` 必须以 **AssertionError** 失败；恢复后通过。至少覆盖每个文件一次，最好参数化自动化。\n- 最后跑完整相关测试集/回归集，确认无 NameError、无空循环、无残留 `v` 断言；将“守卫存在性 + SHA 变异失败”固化为 pre-commit/CI 门禁。",
+  "coverage": 0.4928
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

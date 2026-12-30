@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:29Z",
+ "item_id": "KB-R-AUDIT02",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "51eba010620841e8274b6e4d0a6cfd4848e649bcf515b5d83955109da930a556",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.493,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 336,
+   "completion_tokens": 2206,
+   "total_tokens": 2542
+  },
+  "text_source": "content",
+  "prompt_sha256": "71268ad477f60309f99d018ac2d6b8271868d31c27a943db4be965b76b7a9b6e",
+  "prompt_chars": 941,
+  "response_sha256": "9762d529c813b0ed1dfdfaa9f1c66bbbd50bda1c63cbd0a08bc8071ad756b6f3",
+  "response_chars": 1048,
+  "text": "**根因假设**\n- `setUpClass` 将同一份 JSON 结构挂到 `cls.prereg`，测试间共享；`test_01_prereg_pre_lock` 直接对嵌套 `frozen[_k]=…` 原地改写，污染后续测试看到的 `cls.prereg`。\n- `test_02_prereg_digest_intact_after_backfill` 再基于该共享 dict 重算 digest，与 `prereg` 锁定值对拍，因此得到 `9bd919d2≠6158d095`。根因是测试隔离/顺序耦合，不是 digest 算法错误；“判据同步覆盖”必须改为 `dict()` 局部副本，避免写回共享 fixture。\n\n**Shift-left 最早检查**\n- 在 `setUpClass` 记录 `cls.prereg` 的规范化快照/digest，并用 autouse fixture 在每个测试后立即断言共享 fixture 未被原地修改；`test_01` 一旦覆盖 `frozen` 就当场失败，不必等到 `test_02` 才假红。\n- 更左：用只读包装/deepcopy 提供每测试独立视图，或加 AST/lint 规则禁止测试直接对 `cls.prereg` 嵌套 dict 赋值；CI 增加随机/反序执行以暴露顺序耦合。\n- 接口约定：若引入显式标记区分“共享 fixture 覆盖”，标记必须放在约定位置并显式文档化，避免因前 10 字符截断漏判；本修复优先采用结构化 fixture 完整性守卫，不依赖位置标记。\n\n**Red→Green 验证**\n- **Red**：同一进程先跑 `test_01_prereg_pre_lock` 再跑 `test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2≠6158d095`；单独或反序跑 `test_02` 通过。新增 fixture 不变性断言在 `test_01` 后失败。\n- **Green**：将 `test_01` 改为 `frozen = dict(cls.prereg[...])`（必要时 `copy.deepcopy`）后局部修改；`test_02` 继续基于未污染的 `cls.prereg` 重算。验证 fixture 守卫通过、正序/反序/随机序均通过、digest 与锁定值一致（`6158d095`）、全量测试套件通过。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

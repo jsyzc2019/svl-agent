@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:14Z",
+ "fold": "fold1",
+ "task_id": "SL-d2415c39",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 10.609,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 189,
+    "completion_tokens": 1856,
+    "total_tokens": 2045
+   },
+   "text_source": "content",
+   "prompt_sha256": "5b8befa178339ff021df9c67ba83120d8d8c3cc5044fa464b2f0e1285050e9a7",
+   "prompt_chars": 521,
+   "response_sha256": "b74379c0c2b71711c4cde4db85f05422d3d2bb8606b15ae2103d0c88f7f98a6e",
+   "response_chars": 817,
+   "text": "### 根因假设\n`baselines.json` 的顶层镜像与 `seven_piece` 段未收敛为单一事实源，迁移期兼容逻辑长期保留；SHA 钉仍靠全仓手工散点替换，缺少“生成—校验—diff 边界”约束。结果导致双处漂移、多轮同步、假红与历史行被全局替换误改；`shift_left fingerprint 2ddc342e` 同类缺陷复发，说明上次只修了数据，未固化不变量与回归检查。\n\n### Shift-left 最早检查\n在 **提交/PR 阶段（KB 写回前）** 增加契约检查：\n1. `baselines.json` schema/唯一性校验：顶层镜像与 `seven_piece` 不得同时作为可写源；若兼容并存，必须由同一 canonical 生成且 checksum 一致。\n2. SHA pin 校验：所有散点 pin 必须来自集中 manifest，`--check` 模式发现手工漂移即失败。\n3. diff 守卫：拒绝修改历史行/历史日期区间，禁止无作用域的全仓替换。\n4. 将 `2ddc342e` 注册为 fingerprint 回归用例，同类变更直接触发。\n\n### 红→绿验证大纲\n- **红**：构造 fixture/测试覆盖“双处并存且不一致”“散点 SHA 偏移”“历史行被改”“4 类假红”；新检查必须失败，并记录 `2ddc342e` 回归入口。\n- **绿**：选定单一 canonical 源；另一端改为生成只读镜像或删除；SHA pin 改为集中 manifest + 生成器/校验器；更新流程按条目/日期作用域执行，配合历史行 diff 守卫。\n- **验证**：连续两次生成/同步，第二次 diff 为空；仅影响目标三条目相关文件；历史行 diff 为 0；4 类假红用例全绿；记录 ~95 文件与 40 分钟耗时的下降；保留 fingerprint 回归测试防止复发。",
+   "coverage": 0.9643
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 19.362,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16626,
+    "completion_tokens": 3472,
+    "total_tokens": 20098
+   },
+   "text_source": "content",
+   "prompt_sha256": "17983f49e2988232f888fcf25f76c85810bf2157153ee13d846be3684c7243fe",
+   "prompt_chars": 45694,
+   "response_sha256": "e93a2f7146e886044d883aef196e9659a277b3b328299ce5b212cf793f52bef1",
+   "response_chars": 992,
+   "text": "**根因假设**  \n1. `baselines.json` 存在两个可写真相源：顶层镜像与 `seven_piece` 双处并存，缺少 canonical 约束，写回时只能双处同步。  \n2. SHA 钉采用全仓手工散点替换，没有集中注册/生成器和“钉来源”校验；导致 ~95 文件、6 轮同步、4 类假红。  \n3. 历史行误改说明写回非 append-only、无行级保护；40 分钟耗时说明流程不幂等。  \n4. 与 `shift_left fingerprint 2ddc342e` 同类复发：上次只在结果侧补检查，未在生成/提交最早入口加 invariant，且校验器可能未接入调用链（KB-AUDIT03）。需按 KB-RSI01 先保证 SHA 钉生成/校验实现唯一，按 KB-RETRO01 做量级自检。\n\n**最早可拦截检查（shift-left）**  \n在“写回生成器序列化前 + pre-commit”执行 invariant，而不是事后全仓 diff：  \n- `baselines.json` 只能有一个可写 canonical；另一处删除或改为只读派生，且逐字节一致。  \n- 所有 SHA 钉必须由集中注册表/生成器产出；diff 出现手工散点 SHA 替换即拒绝。  \n- 历史行 append-only/hash 不变。  \n- 校验器有量级 sanity（钉数/文件数非 0 且符合基线），并注册进写回脚本与 CI 调用链，避免死代码。失败时给出可操作差异和自动修复/回滚入口，形成闭环而非只有闸门（KB-T04）。\n\n**红→绿验证 outline**  \n- **红**：先冻结验收判据，写失败测试/校验器；当前仓库应报“双源不一致、手工钉、历史行可改”。当前 95 文件/6 轮/4 类假红由脚本动态采集，不硬编码（KB-AUDIT80）。  \n- **修**：定唯一 canonical；删除或派生镜像；SHA 钉集中生成；写回幂等且只改生成区；历史行保护；报告数字与证据同源；保留版本/成本/回滚记录（KB-STRUCT08）。  \n- **绿**：红测试全过；全仓一致性通过；连续两次写回 diff=0；模拟三条目写回一轮收敛、无多轮同步；假红为 0 或每类有归因；历史行 diff=0；负向注入仍能变红；文件数/耗时量级符合基线。",
+   "coverage": 0.9286
+  }
+ },
+ "delta_coverage": -0.035700000000000065,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

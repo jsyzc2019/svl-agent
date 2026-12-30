@@ -254,8 +254,10 @@ def test_h01_historical_audit_statistics_unchanged():
     # §4S847-855 新增 4 个审计目录 → total 178（RDB-39..42）；
         # §4S855 补记五（工具链充分性根治）+1 → 179
     # §4S855 补记八（darwin-skill 精研消融，prereg 22c71ae4）+1 → 181→182
+    # §4S855 补记十三（PCC 动态口径根治）+1 → 182→183，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
-        182, 34, 31, 30)
+    # §4S855 补记十五：+2 Safari 取料+精研审计目录
+        185, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

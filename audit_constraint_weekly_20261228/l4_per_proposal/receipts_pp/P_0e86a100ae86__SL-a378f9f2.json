@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:44Z",
+ "item_id": "KB-AUDIT28",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "e3855caf9eba26e254a61b3f55a3b011669d5348f926b43c612244b08c1efe2b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.91,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 464,
+   "completion_tokens": 2618,
+   "total_tokens": 3082
+  },
+  "text_source": "content",
+  "prompt_sha256": "74b36c8ab457be0b6a431729746ea2974a337fd5b6acaefbbb4e82ea2be5806b",
+  "prompt_chars": 1317,
+  "response_sha256": "b9916fa03e9f91d84052191f132e1d052925eb71fb0fe33a1f779b32d3381511",
+  "response_chars": 938,
+  "text": "**根因假设**\n`live_regression` 与 `test_11/12/20` 把“语义契约”（哪些字段算漂移/等价、剩余漂移如何计数）和“当前仓库库存快照”（字段全集、剩余数量）混在一起，并在三处硬编码。合法新增账本/测试/审计条目会改变库存但不改变契约，却触发集合相等或精确计数断言；重复硬编码又造成级联假红。根因不是数量变化，而是缺少 schema/policy 单一契约和可复算计数接口，测试复制了比较器逻辑。\n\n**Shift-left 最早检查**\n在最快单测/预提交层加 metamorphic/contract test：用临时仓库 fixture 追加一条合法 ledger/test/audit 条目，断言 `live_regression` 不新增漂移、旧分类稳定、计数由结果复算一致；同时注入一条未分类漂移字段，断言必须失败。再加静态守卫：测试不得硬编码漂移/等价字段全集和剩余数量，必须引用 schema/policy 或 fixture builder。\n\n**Red→Green 验证**\n1. **Red**：新增上述 fixture 测试，在当前代码上因硬编码集合/计数失败；negative control 也应红。固定同一基线修订并规范排序，避免顺序或历史差异混淆比较。\n2. **Green**：抽出 `DriftPolicy`/schema 与结构化结果：`known_drift_fields`、`known_equiv_fields`、`unresolved_items`、`remaining_count = len(unresolved_items)`；字段集合只由 schema 定义，计数由条目派生。`test_11/12/20` 改为断言契约不变量和 fixture 结果；遗留已知债放经评审基线，不写死全局精确数。按 drift/equivalence/count 机制隔离比较，不用一个全局 allowlist 或单一折中计数掩盖冲突。\n3. **Verify**：合法增长 fixture 绿；未分类新漂移、缺失已知字段、计数不一致仍红；全量测试和 CI 不再级联假红；基线更新必须显式 diff 评审。",
+  "coverage": 0.525
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

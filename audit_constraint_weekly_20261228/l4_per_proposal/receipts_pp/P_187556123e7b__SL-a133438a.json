@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:05Z",
+ "item_id": "KB-AUDIT103",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "4a21700772d621eca1cebb37c703410dc675409b3033ca8ddb8288b254e91774",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.869,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 652,
+   "completion_tokens": 2489,
+   "total_tokens": 3141
+  },
+  "text_source": "content",
+  "prompt_sha256": "f21bb4b06005b5dc09f5ff543103f84f9d01ff609416588b6a97c2978d837be3",
+  "prompt_chars": 1812,
+  "response_sha256": "88dedb934b6b3f33a7aa4b53e744f3c1dcf00ffeee75786d2faddf78706d64f9",
+  "response_chars": 1822,
+  "text": "## 一、根因假设（机制层，不靠标签）\n\n| 项 | 根因假设 | 直接后果 |\n|---|---|---|\n| ① boundary_attestation | 扫描器把 `re.split` + `fullmatch` 放在逐行主路径，未先做字面前缀必要条件短路；CI 无扫描器性能预算/调用次数约束 | 77M 次 fullmatch → 31s TIMEOUT |\n| ② 6 例 live_regression | 主/二级契约登记是“可选旁路产物”，缺失时被当作 skip/unknown 而非 fail-closed；`all_passed` 非强制 schema | NO_CONTRACT 盲区累积，且报告缺少聚合判定 |\n| ③ 跨模块地基互钉 | 再基线只做局部钉更新，缺全仓 pin manifest 与依赖闭包扫描；未把 49 处作为一次原子变更 | 陈旧互钉潜伏，再基线时级联爆红 |\n| ④ proof_claim_comparator | 期望值是快照式硬编码产物，不是从仓库当前结构推导的不变量；比较的是“旧总量”而非语义关系 | 仓库合法增长即假红，结构脆弱 |\n\n## 二、Shift-left：最早能拦截的检查\n\n1. **本地/pre-commit（最早）**\n   - ① 静态规则：逐行循环内出现 `re.split`/`fullmatch` 且无字面前缀前置守卫 → 直接告警/阻断；提交前跑轻量 perf 单测。\n   - ② 契约 schema lint：新增/修改 `live_regression` 时，校验主+二级契约 ID 与 `all_passed` 字段存在且非空；缺失 fail-closed。\n   - ④ comparator 单测要求用“生成式增长夹具”而非固定快照，发现硬编码总量即阻断。\n\n2. **PR 必需 CI（合并前）**\n   - ① 确定性调用计数断言（候选行数 == fullmatch 调用次数上限）+ 宽松时间预算；不以单次墙钟分数作唯一判据。\n   - ② 将 6 例 live_regression 纳入契约注册表一致性检查，并校验 `all_passed` 由实际子结果聚合计算，不是常量。\n   - ③ 任何 pin/基线文件变更触发**全仓 pin 闭包扫描**（覆盖本轮 49 处），要求单次原子更新后零陈旧；不等 nightly。\n\n3. **合并队列/定时**\n   - ③④ 周期性全仓 pin 一致性与 comparator 不变量回归，防“新增消费方漏扫”和“合法增长再次甩开期望”。\n\n## 三、红→绿验证大纲\n\n**红（先复现，fail-closed）**\n- ① 大仓/合成多行夹具 + 无字面前缀命中：当前路径超时或 fullmatch 调用数线性爆炸 → 红。\n- ② 6 例缺 `all_passed` 或二级契约：检查必须报 NO_CONTRACT/缺字段 → 红，不得 skip。\n- ③ 在 pin 网络植入 1 处陈旧消费方：局部再基线后全仓扫描仍红 → 复现级联。\n- ④ 仓库合法增长夹具（新增文件/条目）：快照比较器误红 → 复现腐坏。\n\n**绿（机制修复后）**\n- ① 前缀守卫前置：fullmatch 仅对候选行调用；断言调用计数 ≤ 候选数且耗时在预算内 → 绿。**消融**：临时移除守卫应重新红，证明绿来自机制而非标签。\n- ② 新增 live_regression 未登记即红；登记主/二级契约且 `all_passed` 由子项聚合后绿。**负控**：空契约名/硬编码 `all_passed=True` 仍红。\n- ③ 一次性全仓更新 49 处并记录 manifest 哈希；闭包扫描零陈旧 → 绿。**负控**：回写任一旧 pin 立即红。\n- ④ 改为结构不变量/从仓库状态推导期望；合法增长绿。**负控**：改变语义而非规模时应红，防止“只会跟随增长”的过拟合。\n\n**跨项判定原则**\n- 判据不是“检查返回 ok”或分数；必须验证**机制**：调用计数、pin 实际相等、契约内容与测试 ID 对应、comparator 语义断言。\n- 预注册红/绿预期与消融项；阈值/期望不得为过关而调参；缺证据按失败处理（fail-closed），避免用“已登记/已通过”名字替代证据。",
+  "coverage": 0.5974
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

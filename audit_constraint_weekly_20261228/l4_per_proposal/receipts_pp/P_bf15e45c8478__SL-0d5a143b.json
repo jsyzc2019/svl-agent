@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:26Z",
+ "item_id": "KB-AUDIT141",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "c25a4442950d61f58269c2fa54897dd7b849b9e9694784591f17cbce2dec0ef5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.956,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 534,
+   "completion_tokens": 2166,
+   "total_tokens": 2700
+  },
+  "text_source": "content",
+  "prompt_sha256": "f43a87d2195f529a811a653e737b0933e6d2793b650a8f961107b55d19c0438a",
+  "prompt_chars": 1666,
+  "response_sha256": "b095507f15806cdc2543b950fed6bb2a8d7ded943a24366ddb7901dff91870fa",
+  "response_chars": 782,
+  "text": "**根因假设**：缺陷记录缺少 fail-closed 的账本校验与状态机，而不是缺少字段。`witness.proven` / `red_green` 可为空、为 false 或未知仍被接受；记录模板/默认值被误当成门禁。CI 只跑代码测试，未把“缺陷记录不变量”纳入强制必需检查，分支保护也未强制该检查。按提案 guidance 的镜像提醒：默认/记录模板只在信息真空处起作用且效应有限，不能替代显式拒绝；缺失或未知 witness 状态必须判失败，不能用默认放行。\n\n**最早可捕获检查（shift-left）**：缺陷记录创建/更新边界即校验，而不是等到全量 CI。若账本是代码仓库文件，用 pre-commit + PR 校验；若为服务，用写入 API 的 schema/状态机校验。规则：`witness.proven == true` 且具备红→绿见证（修复前失败用例、修复后通过用例）；缺失、未知、非红绿一律拒绝落账。\n\n**红→绿验证大纲**：\n1. **红**：构造非法记录 fixture：无 witness、`proven=false`、非红绿/缺失红绿证据；运行本地校验与 CI 账本门禁，应失败；当前系统却接受，复现缺陷。\n2. **实现**：增加 fail-closed 校验器与状态转换约束；CI 增加强制 job，校验新增/变更记录及全量账本不变量；分支保护设为 required check，禁止绕过。\n3. **绿**：非法记录在 pre-commit/PR/CI 均被拦截；合法 `proven + 红→绿` 记录可落账；干净仓库全量 CI 通过。\n4. **反证/回归**：将合法记录改为 `unproven` 或临时禁用门禁，CI 必须变红并阻止合并；以负例证明门禁有效，而非以“记录存在率”推断有效（避免相关当因果）。",
+  "coverage": 0.6154
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

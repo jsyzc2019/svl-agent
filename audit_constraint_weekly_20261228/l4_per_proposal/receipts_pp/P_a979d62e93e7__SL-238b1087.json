@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:19Z",
+ "item_id": "KB-AUDIT31",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "965e9d6193018cdc78ab260edfd679b1b7bd5be07c641d828950c91f79267980",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.743,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 381,
+   "completion_tokens": 2091,
+   "total_tokens": 2472
+  },
+  "text_source": "content",
+  "prompt_sha256": "6e6746392ebbf8b1f0b3f8bcb474d051c2744dbfffb2bcfaf5882719b35a2eab",
+  "prompt_chars": 1146,
+  "response_sha256": "7b253f3007a8f71825f69dfd6b3b68da31c21ae576c0d653510ddb41d2530d65",
+  "response_chars": 858,
+  "text": "**根因假设**\n- 账本历史行缺少机器可执行的“不可回改”边界；R5 写回采用批量替换，但作用域未限定在本次新增/待写回区段，导致历史行也被命中。\n- 同类缺陷 `shift_left fingerprint 2ddc342e` 未被沉淀为自动化回归检查，说明修复停留在个案回退，而非机制约束。\n- 发现依赖人工审查/事后回退，说明写回前、提交前和 CI 均缺少对冻结历史区段的哈希或 ID 白名单校验。\n\n**最早可左移的检查**\n- 最左移到写回函数执行前：fail-closed 的 scope guard，按冻结标记/section ID/行号校验候选 diff；任何触及历史行（含 `§4S855 补记十一`）即拒绝写入，不做部分写入。\n- 再左移到 pre-commit 与 CI：对冻结历史区段计算指纹，staged/PR diff 改变历史指纹即失败。\n- 设计上优先改成 append-only 写回接口，使历史行在类型/API 层不可成为可写目标。\n\n**Red→Green 验证**\n1. **Red**：构造含冻结历史行 `§4S855 补记十一` 与当前可写行的 fixture；执行会批量替换的 R5 写回，断言命令拒绝且历史行逐字节/指纹不变。当前代码会改动历史行，测试失败；同时加入关联 `shift_left fingerprint 2ddc342e` 的回归用例。\n2. **Green**：实现写回范围白名单/冻结行保护/append-only 接口及 pre-commit+CI 指纹门禁；重跑用例，验证历史指纹不变、拒绝时无部分写入、当前区段仍可正常更新，并补 dry-run+apply 幂等与事务回滚测试。\n3. **防复发**：任何 PR 改动冻结历史指纹即 CI 红；保留变异测试覆盖“全局批量替换误触历史行”。验收不以人工回退为通过条件。\n\n**边界说明**：该检查只约束受控账本写回路径和已声明冻结的历史行，不宣称覆盖手工直改存储等旁路；旁路需另设权限与审计。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

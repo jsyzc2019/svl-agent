@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:49Z",
+ "item_id": "KB-AUDIT133",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "6ca48f6ca21a30f5e38afa5e8aad6547568e2eaff2dde951585297d3192382d3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.285,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 562,
+   "completion_tokens": 2450,
+   "total_tokens": 3012
+  },
+  "text_source": "content",
+  "prompt_sha256": "83ff33d9a975c3cfc3047da1ea418a38b1deb9074e0e8006d435947cd706f435",
+  "prompt_chars": 1540,
+  "response_sha256": "ae55150595effb9fd803e4a3e84f9d7e1040b5a87b1bd54f017dde2fdfd8547b",
+  "response_chars": 1254,
+  "text": "**根因假设（按主因收敛，不堆叠判据）**  \n1. **双处并存导致可漂移冗余**：`baselines.json` 顶层镜像与 `seven_piece` 未声明唯一权威源，也无生成/一致性约束，形成双写入口。  \n2. **SHA 钉散点手工替换**：~95 文件无统一 manifest/生成器，替换靠全仓文本操作，缺少作用域与历史行保护，导致 6 轮同步和 1 次历史行误改。  \n3. **复发原因**：`shift_left fingerprint 2ddc342e` 同类缺陷上次只修点位，未把“禁止第二写入口/散点 pin/历史行替换”固化为门禁与回归测试。  \n4. **4 类假红**：校验入口分散、错误分类和依赖顺序未编码，缺少 dry-run 与幂等预检，导致误报和重复同步。  \n5. 注意：不能因“顶层+seven_piece+散点SHA+多类检查”同时出现就认为方案更可信；根因是**单源真值与生成链缺失**。也不以首个报错/首个文件决定根因，须用三条目/多文件批次验证。社会心理学镜像仅作审查偏误提醒，不外推个案。\n\n**最早可拦截点（shift-left）**  \n在第一次写回 KB/执行替换前的 **pre-commit 或 PR 只读预检** 即拦截：  \n- 检查 `baselines.json`：顶层与 `seven_piece` 同时存在且无 `generated` 标记/生成关系 → `DUP_SOURCE` 失败。  \n- 检查 SHA pin：凡不在集中 manifest/allowlist 的散点 pin → `UNMANAGED_PIN` 失败并列出文件。  \n- 检查替换作用域：历史行/注释/非目标 JSON 路径命中 → `OUT_OF_SCOPE_MUTATION` 失败；要求先 dry-run 再原子写入。  \n- 将 `2ddc342e` 指纹转成回归用例，防止同类复发。\n\n**红→绿验证大纲**  \n- **红**：构造最小 fixture：顶层镜像与 `seven_piece` 并存、2–3 个散点 SHA、1 条历史注释行含同 SHA；运行新门禁必须快速失败，分别报 `DUP_SOURCE`/`UNMANAGED_PIN`/`OUT_OF_SCOPE_MUTATION`。四类假红各留最小复现 fixture，期望正确分类而非误报。  \n- **绿**：声明唯一权威源，镜像由生成器产出或删除；SHA 集中到 manifest 后生成/更新；替换改为按 JSON 路径/allowlist 的有作用域更新，支持 dry-run 与幂等重跑。验证：三条目一批完成、~95 文件一次生成、第二轮无 diff、历史行快照不变、4 类假红均有明确分类、CI 全绿。  \n- **防复发**：重新引入双源或手写散点 pin 时回归测试必须变红；验收指标为 0 双源、0 未登记 pin、0 历史行误改、同步轮次由 6 降为 1。",
+  "coverage": 0.9286
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:05Z",
+ "item_id": "KB-AUDIT17",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "b96c5fe7551b86a4cb575415c7e8ab71634a4cd756cf95dc25e0208a73941c37",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.318,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 700,
+   "completion_tokens": 2528,
+   "total_tokens": 3228
+  },
+  "text_source": "content",
+  "prompt_sha256": "b92f3cbe4028c81633e270e815835268f2e27266c2d0f46935c16b4e9e180564",
+  "prompt_chars": 1765,
+  "response_sha256": "ad0e15d3813cbcb64555525960d0c67cdfdb152bf42e115c58b7feb5dcc95dc7",
+  "response_chars": 1462,
+  "text": "## 根因假设\n\n**共性根因**：`mechanism_selfcheck` 把“验证条件”实现成了隐式约定/静态快照，而不是可执行不变量；缺少前置必要条件、契约闭合、原子再基线和动态期望，导致仓库合法增长后四类脆性同时暴露。\n\n1. `boundary_attestation`：冷扫描逐行无条件 `re.split` 后再做 77M 次 `fullmatch`，未把字面前缀等必要条件前置，也没有冷扫描性能预算/短路，31s TIMEOUT 是必然结果。\n2. `live_regression`：缺少 `all_passed` 且未登记二级契约，测试收集阶段没有“live_regression ↔ 主/二级契约注册表”的闭合校验，形成 `NO_CONTRACT` 盲区。\n3. 跨模块地基互钉：基础钉变更后没有全仓一次性扫钉和原子再基线，局部修补导致级联陈旧。\n4. `proof_claim_comparator`：用快照式硬编码期望代替从仓库当前结构/不变量推导的期望，合法增长即腐坏。\n\n## Shift-left：最早可拦截检查\n\n- **PR/测试收集前（最早）**：\n  - `live_regression` schema 门禁：必须含 `all_passed`，且主/二级契约均已在注册表登记；先枚举再比对，未登记直接 `NO_CONTRACT`，不进入执行。\n  - 地基变更门禁：检测到 foundation 变更即运行全仓 pin-closure 扫描，要求所有受影响互钉一次性再基线，禁止局部通过。\n  - comparator 门禁：禁止裸快照期望，要求期望可从当前仓库不变量/结构推导；对合法增长样例做前置验证。\n- **性能门禁（PR/CI）**：\n  - 静态/微基准检查：`fullmatch` 前必须有字面前缀等必要条件过滤；禁止无条件先 `re.split`。\n  - 冷扫描时间预算和超大输入短路测试，超预算即红，不依赖外层 31s timeout 才发现。\n- **评审边界**：不以“人工已评审”替代上述自动证据；修复后仍保留可复现的独立信号，避免监督能力前提被工具使用侵蚀。\n\n## Red→Green 验证大纲\n\n1. **Red 基线**：固定复现 10 例非绿；分别保留 31s 超时、`NO_CONTRACT`、陈旧互钉、合法增长导致 comparator 漂移的最小失败用例。\n2. **boundary_attestation 转绿**：实现“字面前缀必要条件前置 + 仅必要条件满足后 split/fullmatch”；做新旧结果等价性校验；冷扫描低于预算；加入合成大行输入性能回归测试。\n3. **live_regression 转绿**：补齐 6 例 `all_passed` 和二级契约登记；注册表闭合校验通过；注入一个未登记 live_regression 必须仍红。\n4. **互钉转绿**：用全仓扫钉工具一次性再基线本轮全部受影响处（如 49 处）；pin-closure 通过；人为制造单点陈旧必须红；恢复后绿。\n5. **comparator 转绿**：改为不变量/动态推导期望；当前仓库绿；合法增长 fixture 绿；破坏不变量 fixture 红。\n6. **收口**：`mechanism_selfcheck` 冷/热各跑一遍，10/10 全绿；上述 PR/CI 门禁全部固化，禁止以放宽 timeout、忽略失败或人工签字替代。",
+  "coverage": 0.6104
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

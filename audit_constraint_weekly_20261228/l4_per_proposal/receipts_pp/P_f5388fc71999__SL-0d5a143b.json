@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:10Z",
+ "item_id": "KB-META198",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "68ccd35da3bc565bd509f33b24ea952a1eb84d68caedd88f5ab748fcbb282f7f",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.887,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 396,
+   "completion_tokens": 1602,
+   "total_tokens": 1998
+  },
+  "text_source": "content",
+  "prompt_sha256": "59b45996b973f0296282ad8acff3bb9bcf166594eb3ad31a5d1041bd33f9d2a9",
+  "prompt_chars": 1006,
+  "response_sha256": "2a0c7b97f871b331ec915f1fb706b31b1351dfbb19726f075b29b8a8a7d0e5ce",
+  "response_chars": 960,
+  "text": "**根因假设**  \n把“shift-left 记录”当成了文档/账本写入，而不是可执行契约：  \n1) witness 状态与红→绿证据没有强 schema/必填校验；  \n2) 缺陷记录与 witness、测试用例未强制绑定；  \n3) CI 全量测试未把 ledger gate 设为 required check；  \n4) 缺少“未 proven/非红绿必须失败”的负例测试，导致空门禁无人发现。  \n本质是“有记录、无约束”，§8『失败的检查才是约束』落空。\n\n**最早可捕获的检查（shift-left）**  \n在 **PR 打开/更新时的 required CI 检查**（提交钩子可做同规则快速 lint，但不能替代）运行 `shift-left ledger gate`：  \n- 新增/修改缺陷记录必须关联 witness ID 与缺陷 ID；  \n- witness 状态必须为 `proven`；  \n- 必须含可复现的 red→green 证据：修复前失败测试/日志 + 修复后通过记录；  \n- 缺失、非 proven、非红绿、仅记录无测试关联 → 直接 fail，阻断合并。  \n同时把该 gate 纳入 CI 全量测试的必需项，不能只 warning。\n\n**红→绿验证大纲**  \n1. **红**：加入负例 fixture——缺陷记录引用未 proven witness/只有记录无红绿；运行 gate，期望非零失败，当前应暴露缺口。  \n2. **绿**：实现 schema + gate；同一 fixture 改为 `proven + red→green` 后通过。  \n3. **负例矩阵**：缺 witness、状态非 proven、缺 red、缺 green、仅文档记录、测试未关联，全部必须 fail；正例必须 pass。  \n4. **CI 强制验证**：故意提交坏记录，确认 PR required check 被阻断；好记录可落账。  \n5. **回归**：历史坏记录标记/迁移，不得静默通过；gate 纳入全量测试防回退。  \n\n功能性落点：把“可宣称的记录”改成“不可否认的证据 + 约束合并的门禁”；不宣称主观本体意识，只做可证伪、约束行为的功能性同一性。",
+  "coverage": 0.8077
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

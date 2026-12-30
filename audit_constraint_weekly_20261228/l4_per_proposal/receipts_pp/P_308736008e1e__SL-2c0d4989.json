@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:48Z",
+ "item_id": "KB-AUDIT96",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "1c199b9dad52198b671b80f44bdadfa7792092545da4911457762337846148d9",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.913,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 434,
+   "completion_tokens": 2792,
+   "total_tokens": 3226
+  },
+  "text_source": "content",
+  "prompt_sha256": "f1dfdf7f07ffc6c2e7dbbef40236f095241233735c34b221c4a5920a95ee28a8",
+  "prompt_chars": 1274,
+  "response_sha256": "fc3f4e0ddf01def0d2402f429ee67e5904f58d5c59d6c4d97dec0acd4f9ce57e",
+  "response_chars": 1255,
+  "text": "## 根因假设\n\n`build_readme_stats --write` 的写集不闭合且非原子：它只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未在同一事务中重建 `RELEASE_MANIFEST`；同时多文件可能顺序落盘。整点调度与 2026-12-30 全量 pytest 并发时，读侧会看到“旧 manifest + 新派生文档/快照”或相反组合，形成 torn read/TOCTOU，导致 manifest 中途失配，尾部 4 个用例按执行时序假红。核心不是用例本身，而是写侧缺少一致性边界，且没有读侧一致性校验/重试。\n\n## 最早可左移的检查\n\n在 `build_readme_stats --write` 的快速契约测试中先卡住，而不是等全量 pytest：\n\n1. **写集闭合契约**：在临时工作区执行 `--write`，断言所有 manifest 追踪产物（含 `RELEASE_MANIFEST`）均被更新，且 manifest 中的版本/hash 与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 一致。\n2. **原子性/并发读检查**：写侧执行时并发读侧循环校验 manifest 与产物；任何一次不一致即失败。用测试钩子在“文档已写、manifest 未写”处强制交错，使旧实现稳定红。\n3. **静态守卫（可选）**：任何写入 manifest 追踪文件的路径必须进入同一事务/原子发布函数；CI 对写目标集合做检查。\n\n这比全量 pytest 更早、更确定，能在提交前捕获“漏重建 manifest”和“非原子写”。\n\n## 红→绿验证大纲\n\n- **红**：在旧提交上运行上述契约测试，强制交错后断言出现 manifest/文档版本不一致；再跑受控并发全量 pytest，复现尾部 4 用例假红，并记录具体 mismatch 与交错点。\n- **修复**：将 `--write` 改为 staging generation：先在临时目录生成全部派生文档 + 快照 + manifest，最后原子切换 manifest/current 指针；读侧只读 manifest 指向的 generation。若必须固定路径，则写读共用锁并加有界重试与 manifest hash/version 校验；测试侧另用临时副本隔离整点调度写入，作为防御而非主修复。\n- **绿**：同一契约测试不再出现 mismatch；并发读压力下只观察到完整旧版本或完整新版本；全量 pytest 与调度写入并发运行（或确定性交错）时尾部 4 用例稳定通过；旧提交红、新提交绿可重复。\n- **裁定**：不把“Agent 自报已修复”或调度器标签当信任依据，以可重复 red→green、manifest/hash 审计和并发读零失配为准；证据完整才 `adopt`，部分证据 `verify`，歧义 `escalate`，仍有失配则 `reject`。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

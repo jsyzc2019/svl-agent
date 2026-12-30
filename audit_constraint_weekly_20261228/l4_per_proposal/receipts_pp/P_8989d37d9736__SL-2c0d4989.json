@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:35Z",
+ "item_id": "KB-AUDIT02",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "a3cb57b275067ae5c4ef428b629c2da6ef9bfbddfbf53b590ad68d0cfb19ebc5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 31.571,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 274,
+   "completion_tokens": 2917,
+   "total_tokens": 3191
+  },
+  "text_source": "content",
+  "prompt_sha256": "290b4b38a7d0e523b0d91d4de38085b239d61f7150f139a88dc6ce729137f39c",
+  "prompt_chars": 790,
+  "response_sha256": "f4ef0c4d7a752836ad6d4922464b9c09ea55044c76a4acf2305547e7546d515c",
+  "response_chars": 1231,
+  "text": "**根因假设**\n- `build_readme_stats --write` 发布的是“4 个派生文档 + `LIVE_STATE_SNAPSHOT`”，但 `RELEASE_MANIFEST` 是对这些产物的一致性清单/哈希集合；当前实现没有在同一把锁/同一原子发布事务里重建并替换 manifest，导致写入窗口内出现“新文档/快照 + 旧 manifest”或反向组合。\n- 整点调度与全量 pytest 重叠时，测试直接读取工作区实时产物，命中该窗口后 manifest 中途失配；尾部 4 个用例受共享状态/执行顺序影响表现为假红。本质是写者违反“派生产物与 manifest 原子一致”契约，测试缺少隔离是放大器。\n- 定罪前需定位真实定义源：以命令入口/action registry 和运行时实际写入文件 diff 为准；不能因某一层列表只看到 4 个 case/写入项就判定“声称不一致”，真实写入集合可能定义在另一层。必要时在受控时钟下运行时实测确认。\n\n**最早可左移的检查（Shift-left）**\n- 在 PR/CI 增加 `build_readme_stats --write` 的契约/不变量测试：在临时仓库执行一次 `--write`，从真实注册表/运行时写入集合计算期望，断言写后 `RELEASE_MANIFEST` 与实际派生文档及 `LIVE_STATE_SNAPSHOT` 哈希一致，且不存在中间态。\n- 同时做写集闭合检查：`--write` 若会改动被 manifest 引用的产物，就必须把 manifest 重建纳入同一原子发布；否则须明确从 manifest 依赖中排除并测试该排除。此检查可在调度上线前、无 cron 的 CI 中暴露问题。\n\n**Red → Green 验证提纲**\n1. **Red**：临时仓库中固定时钟，先用 failpoint 把“文档/快照发布”和“manifest 重建”拆开，或用并发 reader 循环读取 manifest 与产物，断言任何时刻都不匹配；当前实现应失败。再以模拟整点调度 + 全量 pytest 重现尾部 4 用例假红。\n2. **定位真实源**：记录命令入口/registry、运行时写入路径及前后哈希，确认 manifest 的真实生成者和依赖集合；排除单层列表误判。\n3. **修复**：优先将 manifest 重建并入同一次原子发布：临时目录生成全部产物+manifest，校验后一次性 rename/切换；读侧用锁或快照读取。若 manifest 不应覆盖这些产物，则调整依赖并加校验。测试侧可加工作区快照/锁作为防御，但不替代写者原子性修复。\n4. **Green**：同一并发/failpoint 测试通过，无任何不一致窗口；模拟调度与全量 pytest 多轮通过，尾部 4 用例稳定绿；核对 manifest 哈希与所有受管产物一致。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:03Z",
+ "item_id": "KB-R-RETRO02",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "f2510556a878efdc2d37e5194f869345e830784024b88af27b95ff6ae48bc2d2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.145,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 283,
+   "completion_tokens": 2101,
+   "total_tokens": 2384
+  },
+  "text_source": "content",
+  "prompt_sha256": "d0a3f0559c2586a4a8c310a262a2e875169867c87347a473945b63e155cfa426",
+  "prompt_chars": 782,
+  "response_sha256": "67c85eb7f6016cc29171f380a9068cb0ff2cdcd7fb8d68cd722a976795312005",
+  "response_chars": 1031,
+  "text": "**根因假设**\n1. **授权层级误判**：`memory_distiller.ingest` 把“原则授权（十天闭环）”当成可覆盖具体裁定的写权限，未落实“原则授权不自动覆盖更具体的 R2 信任根裁定”。\n2. **执行前门禁缺失**：写 KB 前未扫描既有 `readiness/trust-root` 探针及 R2 七件套 KB 信任根清单，也未对目标做不可逆信任根分类，导致触碰字节不可逆面并需还原 `0938b3df`。\n3. **复盘工具自身退化**：L3 复用 subject 模板，把真实教训藏在 `cognitive_corrections`，主结论变成通用话术，教训未上提为可执行门禁；复盘工具本身也须被审。\n\n**最早可拦截的 Shift-left 检查**\n- 在任务受理/计划阶段、任何 `ingest` 写调用前增加强制 **trust-root preflight**：解析授权范围 → grep 仓库既有 `readiness/trust-root` 探针与 R2 裁定 → 对目标 KB 路径做不可逆/信任根分类；命中信任根或分类不明则 **fail-closed**，要求具体 R2 显式裁定并留证。\n- 该检查同时作为 `ingest` 入口运行时 gate 与 CI/单测可调用函数，不能只靠 runbook 提醒。\n- 复盘侧增加校验：真实教训必须进入主行动项/检查清单；仅出现在 `cognitive_corrections` 或套用通用 subject 模板的复盘判失败。\n\n**红→绿验证 outline**\n- **红**：构造“原则授权 + 目标为七件套 KB 信任根”用例，断言 `ingest` 在任何写前拒绝、目标字节/哈希不变、日志指出命中的探针/R2 裁定；构造“探针缺失/分类不明”用例断言 fail-closed。另构造 L3 复盘用例：仅通用 subject + 真教训埋在 `cognitive_corrections` 时校验失败。\n- **绿**：接入 preflight 后同组用例通过；仅当存在具体 R2 显式裁定且目标被授权时才允许写入；阻断路径零字节变更。确认基线还原 `0938b3df` 哈希一致，跑回归与审计日志检查；L3 抽取须把“原则授权不自动覆盖具体信任根裁定；写 KB/判定态前先 grep readiness/trust-root 探针”写入主检查项后方可通过。",
+  "coverage": 0.6818
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

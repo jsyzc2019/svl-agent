@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:15Z",
+ "item_id": "KB-AUDIT157",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "a9387243cba4b2148174a02ec8eb2a74f7d85d3eab3a54a3ca87de007eeeba09",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.937,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 610,
+   "completion_tokens": 1509,
+   "total_tokens": 2119
+  },
+  "text_source": "content",
+  "prompt_sha256": "4c87ecc419950fdcae8a5f551f2f60aff93b34f1b62fb3d2c7c4a8b6866f319f",
+  "prompt_chars": 1684,
+  "response_sha256": "17b41fe1000c0a3485659241ffa4202c2e557255809d90b84795695dd4af0e4e",
+  "response_chars": 887,
+  "text": "## 根因假设\n- 批量注入脚本把“同模式文本替换”当作跨文件通用操作，未限定到预定的 SHA 覆盖块插入点；匹配到了 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`，将其误删/误替换。\n- 相邻正向用例的 `v` 断言残留在循环尾，说明脚本按文本片段拼接，没有维护每个文件的 AST/作用域边界。\n- 验收只看“注入后测试通过/未报错”，没有验证守卫断言仍存在且仍能失败；因此空转或恒过没有被识别。按机制验收而非仅看结果：测试通过不等于守卫有效。\n\n## 最早可拦截的 shift-left 检查\n- 在注入脚本 **dry-run/落盘前** 对每个目标文件做结构化校验：解析 AST，比对预期断言清单，要求循环体内仍存在 `assertEqual(_sha8(rel), sha)`，断言数量不得下降，且循环尾不得混入相邻用例的 `v` 断言。\n- 任一文件不满足则拒绝写入；不要先批量替换再靠 CI 事后发现。\n\n## 红→绿验证大纲\n1. **红：复现守卫缺失**\n   - 在临时副本/分支对 6 个受影响文件运行 AST 守卫检查，应失败：循环体内缺少 `assertEqual(_sha8(rel), sha)`，或循环尾存在残留 `v` 断言。\n   - 在干净目标上临时篡改一个 SHA，运行对应测试必须真实失败；若仍通过，判定为空转红例。\n2. **修复**\n   - 用逐文件结构化编辑（AST/CST 或明确的插入节点）替代全局文本替换。\n   - 只注入 prereg 冻结 SHA 覆盖块；恢复/保留循环体内 SHA 断言；删除误混入循环尾的 `v` 断言；对每个文件记录编辑前后断言清单。\n3. **绿：最小真断言验证**\n   - AST 守卫检查全部通过：每个目标循环体内断言存在、断言数不降、无 `v` 残留。\n   - 运行目标测试通过。\n   - 再做一次负向控制：临时篡改一个 SHA，目标测试必须失败；恢复后再次通过。\n   - 最后跑相关测试集/CI，确认修复未影响相邻正向用例。",
+  "coverage": 0.4493
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

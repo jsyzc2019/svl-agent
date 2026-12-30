@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:32Z",
+ "item_id": "KB-META201",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "1fafc1c8bddb040898be3bdd0604aec1f343e1cf28b2974af349ac27f2c204af",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.192,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 740,
+   "completion_tokens": 1784,
+   "total_tokens": 2524
+  },
+  "text_source": "content",
+  "prompt_sha256": "7c2c5622cf39e9ea9d60a3511d77fe3ca73274dac0a722eec220f4e3ba326889",
+  "prompt_chars": 1778,
+  "response_sha256": "f5d70f0efcd29ef7dc2265ef65cc9c0803b28e43d7f5d28cd92151d96a05b58f",
+  "response_chars": 833,
+  "text": "**根因假设**  \n批量文本替换/正则注入 prereg 冻结 SHA 覆盖块时匹配范围过宽，未做结构化定位与括号/循环体边界保护，导致 6 个 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被吞掉，并把相邻正向用例的 `v` 断言残留写入循环尾。测试要么因 `NameError` 失败，要么循环体空转/恒过；流程只检查“注入后测试通过”，缺少“守卫仍执行真断言”的验证，形成假绿。\n\n**最早可拦截点（Shift-left）**  \n在批量注入后的**提交前/CI 最早阶段**做逐文件硬门禁，而不是等全量测试：  \n1. `ast.parse/py_compile` 检查语法；  \n2. AST 断言守卫检查：每个目标 `test_03` 循环体内必须存在 `assertEqual(_sha8(rel), sha)`，循环体非空，且无 `v` 断言残留到错误位置；  \n3. diff 白名单：注入变更只能新增覆盖块，禁止删除既有断言行；  \n4. 最小 mutation 哨兵：临时篡改一个 SHA，测试必须真实失败。  \n\n**红→绿验证**  \n- **Red**：在临时副本对单个 SHA 做篡改并运行对应 `test_03`。若仍通过或仅报 `NameError`，即证明守卫空转；同时 AST 检查应报告缺失断言行/非法残留。  \n- **修复**：改用 AST/libcst 等结构化编辑逐文件注入，恢复 6 个循环体内的 `assertEqual(_sha8(rel), sha)`，清除循环尾混入的 `v` 断言；逐文件审核 diff。  \n- **Green**：`py_compile`/AST 守卫检查通过；临时篡改 SHA 必须触发 `AssertionError`；恢复 SHA 后相关 `test_03` 及父目录测试全绿；CI 固化“篡改一个 SHA 必须失败”的守卫验证。",
+  "coverage": 0.4783
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

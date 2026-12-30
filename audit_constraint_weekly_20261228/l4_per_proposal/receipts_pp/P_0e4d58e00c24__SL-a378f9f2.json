@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:01Z",
+ "item_id": "KB-AUDIT40",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "8afe7977c1653be58ae046397b19745e5f645a9902882443c19c7d35c8706680",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.577,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 490,
+   "completion_tokens": 1842,
+   "total_tokens": 2332
+  },
+  "text_source": "content",
+  "prompt_sha256": "06677104dc186963b51851939f64489a907f3ee801429ad3a4d372be7f5d4a1c",
+  "prompt_chars": 1354,
+  "response_sha256": "9f4a34aa3cd9d1b8b589a93e3a9dcdbbe6e6cc96bd108b9489cf9f1f8e605b32",
+  "response_chars": 1021,
+  "text": "**根因假设**  \n`live_regression` 与 `test_11/12/20` 把两类东西混在一起：稳定的比较器契约（字段类别、漂移/等价判定规则）与易变的仓库库存快照（当前账本/测试/审计目录中的字段集合、剩余漂移数量）。后者被写成字面量，导致任何合法新增都触发级联假红；同时没有单一真相源，也没有区分“必选契约字段”与“允许追加字段”。\n\n**最早可拦截的检查（shift-left）**  \n在新增第一条账本/测试/审计条目的 PR 阶段，用小型临时 fixture 增加一个“合法新增字段/条目”运行针对 `proof_claim_comparator` 的契约测试，而非等到全仓 `live_regression`。同时加静态/CI 检查：禁止测试或 `live_regression` 硬编码从仓库目录实时推导出的集合与计数；只能引用集中声明的必选字段 schema，或从权威清单动态计算。\n\n**red→green 验证提纲**\n\n1. **Red（复现）**  \n   构造临时仓库 fixture：在现有合法字段集合上追加一个新字段/新目录条目。运行 `test_11/12/20` 与 `live_regression`，确认失败原因仅是硬编码集合或剩余数量，而不是比较逻辑本身。\n\n2. **Green（修复）**  \n   - 抽出单一 schema/清单：区分必选字段、可选可追加字段、未知字段。  \n   - `live_regression` 只断言稳定不变量：必选字段完整、未知字段报错、漂移/等价分类一致；允许已登记追加，不比较整仓字面量集合。  \n   - 剩余漂移数改为从权威账本/分类结果动态计算，并校验计数一致性或范围，不写死具体数字。  \n   - `test_11/12/20` 改用 fixture 注入与参数化；实时仓库检查只做契约不变量，不把全仓快照当 oracle。\n\n3. **负向防回归**  \n   增加两类 fixture：合法新增应通过；未登记字段、真实漂移或等价关系破坏应失败。确保修复没有把真回归一并放过。\n\n4. **完成判据**  \n   同一组测试在老 fixture 和合法增长 fixture 上均绿；负向 fixture 稳定红；当前仓库全量测试及 `live_regression` 通过，且代码中不再存在需随目录增长手工同步的字面量集合/计数。",
+  "coverage": 0.625
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

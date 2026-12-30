@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:00Z",
+ "item_id": "KB-AUDIT40",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "8afe7977c1653be58ae046397b19745e5f645a9902882443c19c7d35c8706680",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.088,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 473,
+   "completion_tokens": 3114,
+   "total_tokens": 3587
+  },
+  "text_source": "content",
+  "prompt_sha256": "83d66bee11a849976b3792261e999209b50d26e134c10e782dc38f05e837b6ed",
+  "prompt_chars": 1334,
+  "response_sha256": "09d0b4cbb2dfc5e35593aa6f38ffa8df238ce437a6d24ccd75cc2e2528d063e9",
+  "response_chars": 1189,
+  "text": "**结论：这是测试夹具隔离/快照式期望缺陷，不是 B62 推送逻辑回归。** 不应把硬编码的 `23`、`826` 改成当前现场值，否则会把顺序依赖固化。\n\n### 根因假设\n- `test_11_push_due_live_arrears_and_pushed_closure` 依赖共享的 live/DB 状态，并硬编码历史快照：推送前应有 23 批欠账、`last_section_pushed=826`。\n- 全量 pytest 中，前序推送测试（“上批推送漏网钉”）已把 B62 欠账清空，导致本测试进入时 `pending_batch_count=0`；测试未自行构造/校验前置状态，于是产生顺序依赖的假红。\n- 与 PCC 快照式期望同族：把某次运行现场当契约，而不是把场景前置条件显式 fixture 化。实际产品行为是否应清空到 0 需由该测试的 postcondition 单独表达，不能靠硬编码 pre-state 兼任。\n\n### Shift-left：最早可拦截检查\n- 在 fixture 构造完成、调用 B62 推送动作**之前**立即断言前置契约：`pending_batch_count == 23` 且 `last_section_pushed == 826`；不满足应 fail-fast 为“前置状态未建立”，而不是在推送后暴露为模糊假红。\n- CI 侧最早防线是**干净库单测 + 随机/逆序执行邻近推送测试**；同时禁止测试直接引用未由 fixture 产生的历史快照常量（可加静态检查或 review checklist）。\n\n### 修复要点\n- 为测试建立独立 DB/tenant 或事务回滚夹具，显式 seed 23 批 pending 欠账及 `last_section_pushed=826`。\n- 期望值从 seed/场景推导；推送后只断言该场景应产生的闭包结果（如 due 批被推送、pending 归零/剩余量符合 fixture），并清理状态。\n- 若 23/826 无业务契约意义，应改为构造可变数量并断言不变量，而非保留魔数。\n\n### Red→Green 验证\n1. **Red**：在干净库单独运行该测试，复现实际 `pending_batch_count=0`；确认不是 B62 推送实现错误。\n2. 加入显式 seed 与推送前前置断言；先验证前置断言在未 seed 时立即失败。\n3. **Green**：目标测试通过；连续运行两次，并与邻近推送测试随机/逆序组合运行，均通过。\n4. 全量 `pytest` 通过；移除 seed 的负向验证应在前置断言处快速失败，而非再次产生 B62 后置假红。\n\n注：所附“改进者增益受控验证”四边界框架针对 RSI 声明，与本测试夹具缺陷无关，不改变上述方案。",
+  "coverage": 0.7667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

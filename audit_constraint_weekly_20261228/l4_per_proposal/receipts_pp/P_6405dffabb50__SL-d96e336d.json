@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:29Z",
+ "item_id": "KB-AUDIT131",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "5876c5c96ec2111cf1e16cdfb56a722ef13435364d2b16ce101ca001b100ce2f",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.932,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 487,
+   "completion_tokens": 2154,
+   "total_tokens": 2641
+  },
+  "text_source": "content",
+  "prompt_sha256": "cacd6ff1c682dac742cb442186f84365fc5980450e544d84cbbff86698d25823",
+  "prompt_chars": 1358,
+  "response_sha256": "7c47c940936e54bd30b9239e36af024f35c03d3a772aba16ad6aa34afbc9f9bb",
+  "response_chars": 1075,
+  "text": "**根因假设**\n- `vendor_proposer.propose` 的响应归一化使用了错误的 DeepSeek 字段契约：回退读取只读/旧字段 `reasoning`，但 DeepSeek 实际返回 `reasoning_content`。\n- HTTP 200 时提取结果 `text=None`，下游实验单元把“字段映射缺失”误判为模型 `empty_response`；静默 fallback 掩盖了 schema 不匹配。\n- 按幸存者偏差/Wald 视角，不能只统计成功解析样本；必须审计被归为 `empty_response` 的“淘汰样本”及其原始字段键分布，否则会系统性漏掉此类可见性盲区。\n\n**最早可捕获的检查（Shift-left）**\n- 在 PR/CI 的 provider adapter 契约测试层，用脱敏/录制的真实 DeepSeek HTTP 200 fixture（仅含 `reasoning_content`、不含 `reasoning`）断言：归一化提取非空，且不得产生 `empty_response`。\n- 对缺失关键内容字段返回显式 schema/contract error（如 `missing_provider_content_field`），禁止静默回退到 `None`。该层早于实验单元和下游空响应判定。\n\n**Red→Green 验证**\n1. **Red**：新增失败契约测试：mock HTTP 200 JSON `{\"choices\":[{\"message\":{\"reasoning_content\":\"...\"}}]}`，断言 `propose` 能按 DeepSeek 语义提取内容且不标记 `empty_response`；当前实现因 `text=None` 失败。\n2. **Green**：实现 vendor/model 级提取器，DeepSeek 明确读取 `reasoning_content` 并映射到 canonical 字段；仅当已按已知字段集合提取后仍为空，才允许判定 `empty_response`。\n3. **回归与审计**：保留其他 vendor fixture 回归；增加量化指标/日志（provider、model、HTTP 状态、缺失字段键，不记录正文），审计 HTTP 200 且 `text=None` 的样本；将该失败模式显式命名入 KB（如 silent-fallback schema blindness），持续提醒不要只看通过样本。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

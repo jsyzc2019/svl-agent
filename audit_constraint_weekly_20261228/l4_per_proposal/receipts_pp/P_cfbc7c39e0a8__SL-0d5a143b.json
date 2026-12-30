@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:56Z",
+ "item_id": "KB-META197",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "ee8da28a51222b4cd8f3348abe5bd076c2f5c89768af95e8ca7332f65fa8e5df",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.592,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 400,
+   "completion_tokens": 1533,
+   "total_tokens": 1933
+  },
+  "text_source": "content",
+  "prompt_sha256": "66c65f0585b0b432fc586f355598481b48aa1e3d3972997c65b58e90b50ee115",
+  "prompt_chars": 999,
+  "response_sha256": "397c72d2a77367bd854e8f26b902ea313e7e269d19ea085fe30ece2d37004bb9",
+  "response_chars": 1047,
+  "text": "## 根因假设\n1. **账本入口缺不变量**：`shift-left` 记录写入/合并路径只校验“有记录”，未强制 `witness.status == proven` 且具备可核验的 red→green 证据；字段可空或默认通过。\n2. **CI 只跑测试，不做记录门禁**：全量测试没有对缺陷账本做独立策略校验，导致坏记录不触发非零退出。\n3. **缺少负向用例**：没有“未 proven / 非红绿 witness 必须被拒绝”的 fixture，所以门禁缺失不会被测试暴露。\n4. **状态机缺失/宽松**：record 可直接落为“已修复/已接受”，未要求先进入候选态并通过 witness 校验。\n\n## 最早可拦截检查（shift-left）\n最早应在**记录写入/提交边界**拦截，而不是等 CI 全量测试：\n- 在 ledger append/API/schema 校验中执行 fail-closed 校验：缺 `proven` 或缺 red→green 证据即拒绝落账。\n- 在 pre-commit/PR 必需检查中复用同一 validator，防止绕过写入 API。\n- CI 增加独立 `shift-left-ledger-gate` 必需状态检查，任何 invalid record 使 job 非零退出；仅告警不算约束。\n- 对存量记录做一次扫描：不合格记录隔离/回填，不参与“已修复”统计。\n\n## 红→绿验证大纲\n**红：**\n1. 增加负向 fixture：`witness.status=unproven`、缺 red 证据、缺 green 证据、red/green 非可核验序列；断言当前可落账且 CI gate 不失败（复现缺陷）。\n2. 增加 CI 集成用例：注入坏记录，期望 `shift-left-ledger-gate` 退出码非 0；当前应失败。\n\n**绿：**\n1. 实现统一 validator 并接入写入路径 + pre-commit/PR + CI gate；坏 fixture 全部被拒绝，CI 非零退出。\n2. 正向 fixture：`proven` + 完整 red→green 证据可落账，CI 退出 0。\n3. 变异验证：删除 witness 证明或把 green 改成无证据，门禁必须变红；恢复后变绿。\n4. 将 `shift-left-ledger-gate` 设为分支保护必需检查，确保“失败的检查才是约束”落地。",
+  "coverage": 0.7308
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

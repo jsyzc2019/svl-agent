@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:40Z",
+ "item_id": "KB-AUDIT49",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "cf568ca56b599430d03bf51195f79b15cce99999e3b4b6d1758a552af40e4b49",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.408,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 554,
+   "completion_tokens": 2283,
+   "total_tokens": 2837
+  },
+  "text_source": "content",
+  "prompt_sha256": "b7f47a97b2cc8e230050ae4328e2bfe1ba566608f378facc4036dcde5583fb93",
+  "prompt_chars": 1308,
+  "response_sha256": "ab32226039787553350f517db95c1863302bd23978863a7d0ef70fb501803b7f",
+  "response_chars": 1037,
+  "text": "## 根因假设\n`proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 把“当前仓库账本/测试/审计目录的漂移字段集合、等价字段集合、剩余漂移数量”当成稳定契约硬编码；但这些值本质上是随合法仓库增长而变化的聚合快照。缺少单一事实源和“合法增长不应要求改测试”的元测试，导致每次合法新增都先级联假红，再手工同步多处字面量。\n\n## 最早可拦截检查（Shift-left）\n在首次引入这些硬编码的同一变更中加入一个 CI/pre-commit 元测试：用临时 fixture 构造最小仓库，注入一条合法新增的账本/测试/审计记录，调用 `live_regression` 及 `test_11/12/20` 依赖的公共入口，断言“合法增长不要求修改测试中的集合/计数”。当前实现会立即红，早于真实仓库增长后的假红。可再加静态门禁：禁止在测试或 `live_regression` 中新增仓库聚合计数/集合字面量，或要求从 canonical manifest/helper 派生。\n\n## 红→绿验证\n1. **Red**：先加上述 growth meta-test；当前硬编码期望会失败。再以 fixture 新增一条合法记录复现级联假红。\n2. **Refactor**：抽取 `discover_inventory` / `classify_drift` 等 helper 作为单一事实源；`live_regression` 只校验不变量与“无未知漂移类别”；`test_11/12/20` 对精确字段集合/数量改用小型合成 fixture（固定输入→精确输出）；真实仓库集成测试只校验语义分类，不校验易变总数。若必须保留全量清单，则改为 canonical manifest + 生成/校验脚本，由 CI 自动检查同步，禁止手工改三处。\n3. **Green**：运行定向测试、growth meta-test 和全量测试；再模拟“新增合法条目但不改测试”应保持绿；同时确认删除、篡改、未知漂移仍会红，防止过度放宽断言。\n4. **Guard**：把 growth meta-test 设为常规 CI；任何 `ledger/tests/audit` 目录变更自动运行 comparator 合同测试。",
+  "coverage": 0.675
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

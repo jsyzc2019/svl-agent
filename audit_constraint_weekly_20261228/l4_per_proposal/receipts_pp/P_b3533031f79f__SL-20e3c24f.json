@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:32Z",
+ "item_id": "KB-R03",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "2f2835ca037f98c157931e90e91ab7c60a658be9fbfd878a5031927cd661568b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.993,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 308,
+   "completion_tokens": 2137,
+   "total_tokens": 2445
+  },
+  "text_source": "content",
+  "prompt_sha256": "2c173cd300e1cfb3df8f12ecf73e6b1ae45ddb9113974e418927d692e0cd63fa",
+  "prompt_chars": 877,
+  "response_sha256": "3d4b77ca05b20f5442a6098f625780f35b6c93cb485e82ed6e0a0904eb0be6b1",
+  "response_chars": 982,
+  "text": "**根因假设**  \n批量注入 prereg 冻结 SHA 覆盖块时，使用了过宽的同模式文本替换，替换匹配跨越了 `test_03` 循环体中的 `assertEqual(_sha8(rel), sha)` 与相邻正向用例的 `v` 断言；结果 6 个文件的循环体断言被删、循环尾混入残留 `v` 断言。补丁脚本未逐文件做结构化编辑，注入后验证只看测试是否通过，未检查“循环体仍含真断言、非空、无串入语句”，导致断言缺失后空转恒过或因残留变量出现 `NameError`，而“全绿”未能暴露守卫失效。\n\n**左移最早检查**  \n在补丁生成阶段、提交前即用 CST/AST 结构化替换而非文本替换，并对每个受影响文件做注入后自检：  \n1. 目标 `test_03` 循环体中必须存在 `assertEqual(_sha8(rel), sha)`；  \n2. 循环体不得为空；  \n3. 该循环尾不得出现 `v` 断言残留；  \n4. 除指定覆盖块外 AST 结构不变。  \n该检查可在补丁脚本或 pre-commit 中执行，早于 CI 跑测试，能直接拦住本次误删。\n\n**红→绿验证**  \n- **红**：先对当前缺陷状态跑“守卫清单”检查，应失败：报告 6 个文件缺少目标断言/循环体异常/存在 `v` 残留；再临时篡改一个冻结 SHA，现有测试应不因 `assertEqual` 失败（或仅 `NameError`/恒过），证明守卫未生效。  \n- **绿**：逐文件用结构化编辑恢复 6 处 `assertEqual(_sha8(rel), sha)` 并移除循环尾 `v` 残留；重跑守卫清单通过；跑目标测试通过；再篡改一个 SHA，测试必须真实失败并命中 `assertEqual`，恢复 SHA 后通过；最后跑全量测试，并对受影响文件至少做一次 SHA 篡改活性检查（或参数化覆盖全部 6 个文件）。  \n- **回归门禁**：把 AST 断言存在性检查与 SHA 篡改活性检查加入 CI，防止只验证“注入后通过”。\n\n**度量提醒**  \n本缺陷不涉及模型校准，但同理可迁移：不能把“测试全绿”当作断言守卫有效性的校准；通过/失败状态是辨别信号，守卫活性需单独度量（如篡改 SHA 后必须失败的 kill 率），类似 AUC 不能替代 ECE。",
+  "coverage": 0.5072
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

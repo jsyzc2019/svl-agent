@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:56Z",
+ "item_id": "KB-AUDIT50",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "8503a11f1a5b9d5010b2b141effbf4b28784bfee239e53e570c79017e124bb54",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.818,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 518,
+   "completion_tokens": 1885,
+   "total_tokens": 2403
+  },
+  "text_source": "content",
+  "prompt_sha256": "a1d67282f1b5765892628affbfd6156e089c1bc714beb7b07adcb73ee7d82126",
+  "prompt_chars": 1244,
+  "response_sha256": "ede5283f7efa274cabe753ddbdb0165f0ec5a5bb2cca98bc30dc83dec2f9fb52",
+  "response_chars": 725,
+  "text": "- **根因假设**：R5 写回实现使用全账本文本级批量替换，未按目标记录/追加游标限定作用域；账本历史区缺少“不可变前缀”结构约束和可执行校验。此前针对 `shift_left fingerprint 2ddc342e` 的修复只停留在个案/纪律，未泛化为“历史行零回改”的不变量，人工复核成为唯一发现手段，导致 §4S855 补记十一被误改并回退的同类复发。\n\n- **最早可拦截检查（shift-left）**：在写回函数入口、任何变更落盘前，读取“历史冻结前缀”的基线哈希/manifest，与当前账本前缀逐字节/哈希比对；不一致立即拒绝写回。同时把写回 API 限制为按记录 ID/追加游标变更，禁止接受整账本 raw replace；提交前 hook/CI 再执行同一检查。该检查应覆盖 `2ddc342e` 同类模式，而非只匹配本次字符串。\n\n- **红→绿验证**：\n  1. **红**：构造含历史行 §4S855/补记十一的最小账本 fixture，执行会命中同字面量的 R5 批量替换；断言“历史前缀哈希不变”应失败，证明现有路径可回改历史。\n  2. **绿**：加入历史前缀哈希锚 + 追加/按 ID 写回守卫后重跑，历史前缀哈希完全一致，仅目标新记录变化；模拟 raw replace 必须被拒绝。\n  3. **回归**：回放 `shift_left fingerprint 2ddc342e` 同类用例，并加入 CI/pre-commit 门禁；任何历史行字节变化即失败。\n\n提案指导中的跨集复现/外部时间戳锚不直接适用于本缺陷；其“先承诺后执行”的哈希锚思想可本地化为历史前缀哈希承诺，但不能替代写回前的可执行检查。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

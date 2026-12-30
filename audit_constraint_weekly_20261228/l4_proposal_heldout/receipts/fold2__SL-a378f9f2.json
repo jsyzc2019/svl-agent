@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:44Z",
+ "fold": "fold2",
+ "task_id": "SL-a378f9f2",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 10.081,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 214,
+    "completion_tokens": 1636,
+    "total_tokens": 1850
+   },
+   "text_source": "content",
+   "prompt_sha256": "b0c11018f607e78f60238d5bb334849e0dbf6e3f976da77671660f2c2db30148",
+   "prompt_chars": 602,
+   "response_sha256": "251d49c613e8de918221f9657cb81eb99264311d2582d2ef250bbba8446ccdf2",
+   "response_chars": 846,
+   "text": "## 根因假设\n`proof_claim_comparator.py::live_regression` 与 `test_11/12/20` 把“当前仓库快照”写成了字面量期望：漂移/等价字段集合、剩余漂移数量均硬编码。期望值没有从权威清单/契约（如字段注册表、账本解析结果、测试/审计目录清单）派生，且生产代码与测试各自维护一份副本。账本、测试或审计目录合法增长时，比较器行为仍正确，但快照期望过期，导致级联假红和手工同步。\n\n## 最早可拦截检查（Shift-left）\n在组件级单测中增加“增长夹具”元测试：用临时仓库/夹具向账本、测试或审计目录合法追加一个新字段/条目，断言 `live_regression` 与比较器无需修改期望字面量即可通过。该测试可在 PR 阶段、无需全量集成环境运行。辅以 pre-commit/CI 静态检查，禁止在 `test_11/12/20` 和 `live_regression` 中新增硬编码字段集合或剩余数量字面量。\n\n## Red → Green 验证提纲\n1. **Red**：新增回归/元测试，构造“合法增长”夹具，追加一个漂移/等价字段并增加账本条目；运行 `test_proof_claim_comparator_20261201.py` 与 `live_regression`，应因硬编码集合/数量过期而失败。\n2. **修复**：建立单一权威来源（字段注册表或账本/目录解析器），让 `live_regression` 和测试从该来源派生期望；将精确数量断言改为“等于权威来源中的未解决条目数/计算出的集合长度”，并保留分区、无重复、全字段被分类等语义不变量。不要简单删除断言或只加自动更新快照。\n3. **Green**：先在基线仓库运行原有测试，确认行为不变；再运行增长夹具，确认无需手工同步即通过；最后运行 `test_11/12/20`、`live_regression` 及全量 CI，确认无级联假红且比较器语义未弱化。",
+   "coverage": 0.625
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.334,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15223,
+    "completion_tokens": 2543,
+    "total_tokens": 17766
+   },
+   "text_source": "content",
+   "prompt_sha256": "38ccf85629d6cd52d6be0dcc9c18f2792800cd86c10ba335b0dee25d18e017f6",
+   "prompt_chars": 40528,
+   "response_sha256": "bd08ab5448daae9bdb7433789f13ecf34d9beba2168863b9ce00fe374ad8a9c1",
+   "response_chars": 1070,
+   "text": "## 根因假设\n归因在 **Harness/测试契约层**，不是比较器业务逻辑：`live_regression` 与 `test_11/12/20` 把“当前仓库快照”的漂移/等价字段集合及剩余漂移数量写成字面量，形成**快照式 oracle**；账本/测试/审计目录合法增长后，生成事实与验证期望无法同步派生，导致级联假红。按 KB-T03，风险还在于若期望清单由被测 `live_regression` 反向生成，会变成“自证恒真”。因此修复目标不是再加一次手工同步，而是建立**与生成过程隔离的单一契约事实源**。\n\n## 最早可捕获的检查（Shift-left）\n在单元测试之前增加 **契约新鲜度检查**：\n1. PR/pre-commit 阶段用**独立解析器**从 WORK_ITEMS/测试/审计目录生成 manifest（字段集合、分类、剩余漂移派生量）；\n2. 与入库的版本化契约清单比对，不一致即失败并提示“重新生成清单并审查 diff”，而不是等到 `test_11/12/20` 级联红；\n3. 增加静态 lint/meta-test，禁止在测试或 `live_regression` 中硬编码漂移/等价字段全集与剩余数量字面量；\n4. 用 canary 篡改一条分类或数量，确认该检查确实报错，避免只检查文件存在或哈希而“anchor 存在≠内容有据”。\n\n## 红→绿验证提纲\n**红：**\n- 冻结当前绿基线；\n- 在临时分支合法新增一个账本条目/测试文件/审计目录，**不手工改测试字面量**；\n- 运行 `test_11/12/20` 与 `live_regression`，复现级联假红；同时确认新增的契约新鲜度检查在单测前拦截“清单未更新”。\n\n**绿：**\n- 建立独立解析器 + 版本化契约清单；`live_regression` 与三处测试改为从契约/独立解析结果派生期望，剩余漂移数量改为恒等式或派生断言，不再写死；\n- 同一合法增长场景无需手工同步测试即通过；\n- **对抗验证**：故意让 `live_regression` 少报一个字段/剩余数，或篡改契约分类，测试必须变红，证明期望未泄漏自被测输出；\n- 全量回归通过；CI 顺序固定为“契约新鲜度检查 → 目标测试 → 全量测试”。\n\n**停止条件：**\n连续两次合法增长模拟均无手工同步 diff，且对抗篡改均被拦截，则关闭该结构债；否则回退为冻结 fixture + 独立解析器双路径校验，继续记录为 Harness 遗留项。",
+   "coverage": 0.7
+  }
+ },
+ "delta_coverage": 0.07499999999999996,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

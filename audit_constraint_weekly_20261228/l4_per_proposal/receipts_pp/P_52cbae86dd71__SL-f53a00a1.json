@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:08Z",
+ "item_id": "KB-R-AIDET03",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "50e2074cf33678373c827df9139d672bf4d974527125ffaf91ee9f59e16c6ddb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.97,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 357,
+   "completion_tokens": 2126,
+   "total_tokens": 2483
+  },
+  "text_source": "content",
+  "prompt_sha256": "87690406a1de8c24295f9c3e5eeedab3b518c1dcefec1d3e16806e9f244684a8",
+  "prompt_chars": 972,
+  "response_sha256": "34f6abd2caef4ea5cdead0c94ce56c89bb111edb0e09fae9f27d514b7b3e0605",
+  "response_chars": 936,
+  "text": "**根因假设**\n- `setUpClass` 加载的 `cls.prereg` 是跨测试共享的可变 JSON 结构；`test_01_prereg_pre_lock` 对其中 `frozen` 做原地写 `frozen[_k] = …`，未复制、未恢复。\n- `test_02_prereg_digest_intact_after_backfill` 继续用同一个 `cls.prereg` 重算 digest，读到被污染的 `frozen`，因此出现 `9bd919d2 ≠ 6158d095`。\n- 单独执行或改变顺序时结果可能不同，属于测试执行顺序耦合的假红。修复不能只调断言/顺序，必须消除对共享 fixture 的原地写。\n\n**最早左移检查**\n- 在 fixture 的 `setUp`/`tearDown` 中计算 `cls.prereg` 的规范化 digest，断言前后一致；一旦被改立即失败并定位污染测试。\n- CI 增加测试隔离与顺序随机/反向执行；至少保证 `test_02` 可单独运行且通过。\n- 静态规则/评审拦截测试中对共享 fixture 的直接下标写，如 `cls.prereg[...] =`、`frozen[...] =`。\n\n**红→绿验证**\n1. **红**：按 `test_01` → `test_02` 顺序运行，复现 digest `9bd919d2≠6158d095`；单独跑 `test_02` 通过，确认共享态污染。\n2. **改**：`test_01` 内先取局部副本再写，例如 `frozen = copy.deepcopy(cls.prereg[\"frozen\"])`（至少 `dict(...)`；有嵌套则必须深拷贝），后续判据覆盖只作用于副本，禁止改 `cls.prereg`。\n3. **守卫**：加入 fixture digest 前后一致性断言，以及随机顺序/隔离执行测试。\n4. **绿**：单跑、正序、反序、随机 seed 多次均通过；`test_02` 重算 digest 稳定等于 `6158d095`；共享 fixture digest 无变化，不再出现 `9bd919d2` 假红。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

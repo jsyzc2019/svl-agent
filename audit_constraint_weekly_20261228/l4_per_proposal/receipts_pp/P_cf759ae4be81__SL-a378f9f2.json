@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:15Z",
+ "item_id": "KB-AUDIT29",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "d8ccfecada35b7fedbc844924ad9bb9aba7188aecb3c404a8dcd2fbb15cf6de1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 31.258,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 428,
+   "completion_tokens": 3105,
+   "total_tokens": 3533
+  },
+  "text_source": "content",
+  "prompt_sha256": "6b5591ce2d271729a60638056d27766a047d9ee626d24fe734a6d47a7dd2e84a",
+  "prompt_chars": 1244,
+  "response_sha256": "d57cc614b2c1d0c072251a5a19b1d9ce1638da863731d53e6053a92671929c2d",
+  "response_chars": 1346,
+  "text": "**根因假设**\n- `svagent/proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 把“当前仓库库存”写成了契约：漂移/等价字段集合、剩余漂移数量均为字面量快照。账本、测试或审计目录合法增长后，库存变化而 oracle 不变，产生级联假红。\n- 同一组字段/计数在实现与测试多处复制，缺少单一权威 schema/registry 和“合法增长不破坏测试”的不变量，导致每次手工同步。\n- 若“剩余漂移数量”是质量门禁，应表达为“未知/未允许漂移为 0 或显式预算策略”，而不是当前条目总数的快照。\n\n**最早可捕获检查（Shift-left）**\n- 在单测层加入“合法增长模拟”契约测试：向 fixture 增加一个合法 drift/equivalence 字段及 audit 条目，但不修改 comparator/test 常量，断言 `live_regression` 与 `test_11/12/20` 仍通过且能报告新发现项。\n- 该测试应在首次引入字面量库存快照的 PR 就失败；CI 中与相关测试同跑。可辅以静态检查，禁止在 comparator/tests 新增仓库库存字面量集合或计数。\n\n**Red→Green 验证提纲**\n1. **Red**：加入增长 fixture（新合法字段/audit 项），现有 `live_regression` 与 `test_11/12/20` 因集合/计数不一致失败；同时加入负向 fixture（未知漂移）应失败。\n2. **Green**：\n   - 建立 canonical schema/registry（字段、等价类、允许漂移），作为唯一来源；comparator 输出动态 discovered/classified 结果。\n   - `live_regression` 删除硬编码期望集合/数量，改为结构不变量：discovered ⊆ schema/allowlist、未知漂移=0、等价类完整且不交、remaining count 由分类结果动态计算（预算单独配置）。\n   - `test_11/12/20` 改为 fixture 驱动/参数化，期望由 fixture 元数据独立计算，不复制生产常量；删除 magic numbers。\n   - 保留负向测试：注入未知字段、未允许漂移或非法等价类必须红，防止动态断言退化为同义反复。\n3. **验证通过标准**：增长模拟通过；未知漂移负例失败；`pytest ... -k 'test_11 or test_12 or test_20'` 与 `live_regression` 通过；新增/删除合法账本条目无需修改测试常量。\n\n计算饱和诚实性指南不适用于本缺陷本身；若 comparator 后续审计 scale/训练收益声明，应将 `saturation_reported`、`loss_vs_downstream_split` 等作为可扩展 schema 字段，而非快照常量。",
+  "coverage": 0.725
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

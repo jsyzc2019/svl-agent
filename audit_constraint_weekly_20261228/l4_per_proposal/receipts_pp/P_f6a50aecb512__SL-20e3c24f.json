@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:12Z",
+ "item_id": "KB-AUDIT99",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "181fd08fd76d4922ca9959379cb05029d9fbc12e94d848d04a407e242e5f9094",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.268,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 533,
+   "completion_tokens": 1439,
+   "total_tokens": 1972
+  },
+  "text_source": "content",
+  "prompt_sha256": "5162f08e8c303eafd417a399560df9edb459de7f42bb74e0e4267ceaf417d20c",
+  "prompt_chars": 1391,
+  "response_sha256": "9de61a92b2bff8b0b6450b054cc20fba575cf997b653bb331a69ee763fef3266",
+  "response_chars": 989,
+  "text": "## 根因假设\n批量注入 prereg 冻结 SHA 覆盖块时，使用了跨文件、上下文不敏感的文本替换/正则替换；替换范围过宽或锚点过松，导致：\n- `test_03` 等 6 个测试文件循环体内的 `assertEqual(_sha8(rel), sha)` 被整行误删；\n- 相邻正向用例的 `v` 断言残留被拼进循环尾，造成 `NameError` 或恒过/空转；\n- 注入后只检查“测试通过/总体通过数”，未验证守卫断言仍存在且仍能失败，因此被总体结果掩盖。\n\n本质是：**多文件同模式文本注入未逐文件结构化编辑，且缺少“断言存在 + 可失败”的守卫验证**；同时单一总体通过指标不可折叠，会掩盖文件级/断言级退化。\n\n## Shift-left 最早拦截点\n在注入补丁进入测试执行前，于预提交/PR 门禁增加三层检查：\n1. **结构化编辑**：禁止跨文件文本 replace；按文件用 AST/精确 patch 注入，并校验循环体内目标断言节点仍存在。\n2. **差异不变量检查**：每个目标文件必须保留 `assertEqual(_sha8(rel), sha)`；禁止 `v` 断言落入循环尾；断言数量/位置符合预期。\n3. **最小可失败验证**：对每个目标文件临时篡改一个 SHA（或让 `_sha8` 返回错值），测试必须真实失败；仅看注入后通过不算通过。\n\n## Red→Green 验证大纲\n- **Red（复现）**：在临时副本中篡改任一 prereg SHA 后运行目标测试；当前因断言被删会恒过或 `NameError`。静态检查同时报告 6 个文件缺失循环体 `assertEqual(_sha8(rel), sha)`。\n- **Green（修复）**：改用逐文件结构化补丁/AST 插入，保留循环体断言，清理循环尾 `v` 残留；重跑静态断言清单，确认 6 个文件均存在目标断言。\n- **守卫验证**：逐文件执行“篡改 SHA → 必须失败；恢复 SHA → 必须通过”；再跑 focused tests → 分层文件级测试 → 全量测试。\n- **报告要求**：按文件、按断言类型分层报告通过/失败与断言计数，不能只报全量通过数或 `all_consistent`；总体 flag 可能落在子群之外，无法代表每个测试文件仍具真实守卫能力。",
+  "coverage": 0.5217
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

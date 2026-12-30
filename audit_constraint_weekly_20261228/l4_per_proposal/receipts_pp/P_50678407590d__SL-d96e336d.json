@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:14Z",
+ "item_id": "KB-AUDIT13",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "ff273250a2907d27acec2de596f75b91f8cc54f0778ee61e63e34e1307a9427e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.181,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 451,
+   "completion_tokens": 1696,
+   "total_tokens": 2147
+  },
+  "text_source": "content",
+  "prompt_sha256": "c88923dd7ef6fce09a7da2ce7c85dd0213f491909d82ba926e34583a5897776f",
+  "prompt_chars": 1313,
+  "response_sha256": "8066bd5a40e1a9308c78ee0b98cc7b0c04850c8a0f9ca1874488997521f3f505",
+  "response_chars": 921,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应归一化只兼容/回退到 `reasoning` 字段，未识别 DeepSeek 实际返回的 `reasoning_content`。当 HTTP 200 且正文 `content/text` 为空时，抽取结果为 `text=None`，实验单元据此误判为 `empty_response`。本质是 vendor 响应 schema 映射缺失 + 适配器边界缺少真实响应夹具测试。\n\n**Shift-left 最早可捕获检查**  \n在适配器边界增加 DeepSeek 契约/单元测试：用录制的 HTTP 200 响应夹具（含 `reasoning_content`、无 `content`/`reasoning`）调用 `vendor_proposer.propose`，断言归一化后的 `text` 非空且不会落入 `empty_response`。该检查应放在 CI 的 adapter contract test 中，早于实验单元。\n\n**Red → Green 验证提纲**  \n1. **Red**：新增失败测试 `deepseek_200_reasoning_content_only`：响应仅含 `reasoning_content`，断言 `propose` 返回 `text` 非 `None`、不标记 `empty_response`；当前实现应失败。  \n2. **Green**：修正抽取逻辑，按 provider/schema 归一化回退顺序：`content/text` → `reasoning_content` → `reasoning`；保留原始字段并区分“仅 reasoning 内容”与“真空响应”。测试通过。  \n3. **回归**：覆盖 `reasoning` 回退仍可用、`content` 存在时不改变行为、所有字段均缺失时仍正确返回 `empty_response`；再跑 DeepSeek 响应 schema 契约测试与完整实验单元测试。  \n\n注：提案中的记忆作用域指导与本字段兼容缺陷无关，不纳入本次修复范围。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:22Z",
+ "item_id": "KB-AUDIT162",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "0bb8449902e3391ba4f1f656449b5eb69d042a1843d0d34a2147dc9d58c46ee8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.336,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 699,
+   "completion_tokens": 3059,
+   "total_tokens": 3758
+  },
+  "text_source": "content",
+  "prompt_sha256": "eefeee4e9f791e82d5231c57c9e8dd447fdbfba0678995109240b02dfac21226",
+  "prompt_chars": 1809,
+  "response_sha256": "ff1bc3eb123a12db3b2c63a9cbcdc1357a7328e1d23e5b4d5b5fb74d1b47419f",
+  "response_chars": 1289,
+  "text": "## 根因假设\n\n**共同根因**：自检机制缺少“可执行契约 + 单一事实源 + 变更传播”，导致盲区靠人工登记、基线靠局部复制、期望靠快照硬编码；同时扫描器未按成本做必要条件前置。\n\n- **① boundary_attestation 超时**：fullmatch 是昂贵操作，但扫描器每行无条件先 `re.split` 再跑 77M 次 fullmatch，缺少字面前缀等廉价必要过滤；也无冷扫描性能预算测试。\n- **② 6 例 NO_CONTRACT**：`live_regression` 的 `all_passed` 和主/二级契约登记不是 schema 必填，新增用例可绕过注册；NO_CONTRACT 被当作可接受状态。\n- **③ 3 例地基互钉陈旧**：跨模块 pin 多点复制，再基线只改局部，未按依赖图做全仓扫钉与传递失效，导致级联。\n- **④ comparator 快照腐坏**：期望硬编码为快照而非从仓库合法增长的事实源派生，结构变化后必然漂移。\n\n## 最早左移检查\n\n- **① 编码/PR 阶段**：静态规则要求“昂贵 fullmatch 前必须先做字面前缀/必要前置条件”；CI 增加代表性冷扫描微基准和超时/调用次数预算。\n- **② PR/schema 阶段**：`live_regression` 条目强制 `all_passed` 且主/二级契约 ID 存在；缺字段或伪契约直接失败。\n- **③ rebaseline 前/CI**：全仓 pin 图扫描 + 传递闭包一致性检查；必须一次扫全仓（本轮 49 处），局部更新即红。\n- **④ PR 阶段**：`proof_claim_comparator` 期望由 canonical manifest/registry 动态生成或校验，合法增长自动重算，禁止手写快照作为唯一期望。\n\n## 红→绿验证\n\n- **红**：固化可复现失败：①冷扫描触发超时并记录 `re.split`/fullmatch 次数；②6 例均报 NO_CONTRACT；③3 处 stale pin 且局部 rebaseline 后仍有级联；④合法增长样本使快照 comparator 失败。\n- **绿**：①改为先字面前缀/必要过滤，再分词/fullmatch，冷扫描在预算内且 fullmatch 次数显著下降；②6 例登记主/二级契约并带 `all_passed`；③一次全仓扫钉覆盖 49 处、零 stale、重复执行幂等；④动态 comparator 对合法增长通过、对非法 proof 变更失败。\n- **负例注入门禁**：分别注入“无契约 live_regression、fullmatch 前置缺失、局部 pin 更新、合法仓库增长”四类负例，左移检查必须拦截；全部通过后 `mechanism_selfcheck` 10 例转绿。\n\n**防“解释深度错觉”**：每个修复必须附可执行反例测试和机制说明；仅“看起来解释得通”或把存量改绿不算完成，必须由测试证明破坏时能红、修复后能绿。",
+  "coverage": 0.5974
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

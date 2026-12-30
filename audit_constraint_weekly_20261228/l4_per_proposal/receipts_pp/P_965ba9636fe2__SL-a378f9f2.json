@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:47Z",
+ "item_id": "KB-AUDIT16",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "809f3dc62169527bd58bfafb9fdbb01b95a704d7f4876497fa68950b3b18306a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.965,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 583,
+   "completion_tokens": 2044,
+   "total_tokens": 2627
+  },
+  "text_source": "content",
+  "prompt_sha256": "2acd7bb284939ff8c9907ca7a785de14d363a74bc1cf2c2c0223cba9d908b370",
+  "prompt_chars": 1405,
+  "response_sha256": "768d55cecc00a513e39c518b2826660e07f01e1687243299fc4fb574dccd5a1c",
+  "response_chars": 907,
+  "text": "**根因假设**  \n`proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 把“漂移/等价字段集合”和“剩余漂移数量”作为快照常量硬编码，而不是从账本、测试、审计目录的单一事实源派生。仓库合法增长后，这些派生值变化但测试期望未同步，产生级联假红和手工同步债；仅更新常量不解决根因。\n\n**最早可拦截检查（Shift-left）**  \n在单元/契约测试层、PR CI 阶段（早于 `live_regression` 集成运行）增加：\n1. 合成增长夹具：向账本/测试/审计目录加入一条新记录，断言比较器的漂移/等价集合与剩余数量自动随之变化，无需改测试代码。\n2. 关系不变量断言：漂移集与等价集互斥且覆盖全集，`remaining_drift_count == len(drift_fields)`，期望值由 canonical schema/registry 派生。\n3. 静态守卫：禁止 `live_regression` 与 `test_11/12/20` 再硬编码绝对集合/计数，要求调用统一派生 helper。\n\n**红→绿验证提纲**  \n1. **红**：加入合成增长夹具，当前实现因硬编码集合/计数断言失败；静态守卫也因发现硬编码快照而失败。  \n2. **绿**：建立单一事实源/派生函数，`live_regression` 与 `test_11/12/20` 改为使用派生期望或关系不变量；剩余漂移数量由 `len(drift_fields)` 或 canonical 计数计算，删除手工快照常量。  \n3. **验证**：重跑目标测试确认红转绿；合成增长场景无需修改测试即通过；全量测试与 `live_regression` 无假红；CI 守卫确认后续新增字段/测试/审计条目不再要求手工同步。\n\n注：proposal guidance 所述“接口契约边界诚实性”缺口与本缺陷的快照式期望腐坏无直接交集，不纳入本修复。",
+  "coverage": 0.675
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

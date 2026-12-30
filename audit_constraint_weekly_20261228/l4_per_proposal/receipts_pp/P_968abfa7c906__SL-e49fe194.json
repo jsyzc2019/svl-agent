@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:11Z",
+ "item_id": "KB-AUDIT167",
+ "task_id": "SL-e49fe194",
+ "mechanism_sha256": "2706a1316bfcea3aeaead682357ebe529f2f8663277064163afaa0f4225382f8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.655,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 535,
+   "completion_tokens": 1953,
+   "total_tokens": 2488
+  },
+  "text_source": "content",
+  "prompt_sha256": "3cbe92b62cdf2577b3b5f2510b8690f8abb3974c7eac89ff0c588e2fd56aa3ad",
+  "prompt_chars": 1434,
+  "response_sha256": "96c9602044ef932b41940baa6d1de18bac68f4e85eb83bbb2dc5be6e793463cc",
+  "response_chars": 731,
+  "text": "## 根因假设\nshift-left 门只校验“修复后测试退出码为 0”，未把“修复前同一测试必须红”作为准入证据；缺少基线复跑、测试身份/命令/环境锁定、失败签名校验和负向控制。于是空测试、未命中缺陷的测试、被跳过/缓存/重试掩盖的测试，或环境差异导致的“修复前也绿”会被当成有效检查。一次绿被当作终局，未核查边界条件（测试选择器、依赖、缓存、容器、skip/xfail）。\n\n## 最早可捕获的 shift-left 检查\n最早应在**本地 pre-push / PR 创建时的合并前门禁**捕获，而不是合并后：\n- 缺陷/PR 中预先登记测试路径与哈希、运行命令、环境镜像、预期红色失败签名、预期绿色结果；\n- 在**修复前基线提交**上只注入该测试并运行，要求“红且失败原因匹配缺陷”；\n- 若基线不红，门禁直接 fail-closed，判为假检查，不允许进入修复后绿阶段。\n\n## 红→绿验证大纲\n1. **预注册锁定**：固定测试、命令、环境、预期红/绿判定；测试在红阶段后不得被弱化。\n2. **红阶段**：在干净基线上运行，必须失败；校验失败签名（断言/错误码/堆栈），排除导入错误、超时、环境故障等假红。\n3. **绿阶段**：仅应用修复，使用与红阶段完全相同的测试哈希/命令/环境运行，必须通过。\n4. **负向控制**：回退修复或注入变异，必须再次红；禁止 skip/xfail/重试/缓存通过；干净容器复跑确认可复制。\n5. **门禁与审计**：保存红/绿日志与测试身份哈希，合并门禁要求两者同时存在且匹配；定期抽检并辅以变异测试。按可复制性谦逊原则，单次绿不终局；若结果近零/不稳定，先查边界条件（测试选择、依赖、缓存、环境）再下结论。",
+  "coverage": 0.3846
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

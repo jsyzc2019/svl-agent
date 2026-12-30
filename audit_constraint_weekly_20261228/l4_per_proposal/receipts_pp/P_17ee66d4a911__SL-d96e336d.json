@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:16Z",
+ "item_id": "KB-AUDIT14",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "5a92b54f74a5532ea94cd86915947889e1d6362b92ed94d54f5e85bf8c608e7a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 10.747,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 489,
+   "completion_tokens": 1040,
+   "total_tokens": 1529
+  },
+  "text_source": "content",
+  "prompt_sha256": "d1a9666e61d322afa3ba6f35e8f65a4f13767971972b4c3cdba3fd0ec2786779",
+  "prompt_chars": 1307,
+  "response_sha256": "2cd6e76a0a653f561f5a0375745aba94348934953c32bfe5f64e96b6e07eb30a",
+  "response_chars": 795,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应归一化/回退解析只识别 `reasoning` 字段，未按供应商适配 DeepSeek 实际返回的 `reasoning_content`。当 `content` 缺失或为 `None` 时，回退路径返回 `text=None`；上层实验单元未区分“字段缺失/解析失败”和“真实空响应”，于是误判为 `empty_response`。\n\n**最早可捕获检查（Shift-Left）**  \n在解析层增加供应商响应契约测试：用脱敏的 DeepSeek HTTP 200 夹具（含 `reasoning_content`、无 `content`/`reasoning`）直接调用 `vendor_proposer.propose`，断言能按供应商映射提取文本且不归类为 `empty_response`。该测试应位于 CI 的 parser/provider contract 层，早于实验单元执行。\n\n**红→绿验证大纲**  \n1. **红**：新增测试复现 DeepSeek 200 响应；当前代码得到 `text=None` 或触发 `empty_response`，测试失败。  \n2. **绿**：在字段归一化中增加显式供应商映射：DeepSeek 回退读取 `reasoning_content`，同时保留 `reasoning` 兼容；记录实际命中的字段来源。  \n3. **分类修正**：仅当所有允许字段均缺失/为空且解析成功时才判 `empty_response`；字段解析失败单独标记，避免误归类。  \n4. **回归**：覆盖 OpenAI `content`、`reasoning`、DeepSeek `reasoning_content`、真正空响应、缺失字段等夹具，确认旧行为不退化。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

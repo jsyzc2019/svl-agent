@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:51Z",
+ "item_id": "KB-AUDIT28",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "e3855caf9eba26e254a61b3f55a3b011669d5348f926b43c612244b08c1efe2b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.471,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 447,
+   "completion_tokens": 2779,
+   "total_tokens": 3226
+  },
+  "text_source": "content",
+  "prompt_sha256": "8ad5745e6438b75794b1bf0a095adc9699cf4cd843b2ef04556122cb4ec2263a",
+  "prompt_chars": 1297,
+  "response_sha256": "ea5612aa7d2aab755af4bf67eaf454285e70d74d18bfbda850465c41868447be",
+  "response_chars": 939,
+  "text": "**根因假设**  \n该测试把“可变现场快照”写死成断言：假定共享/持久库中 B62 尚未推送，因而存在 23 批欠账且 `last_section_pushed=826`；但前置推送已真实消费 B62 欠账，现场 `pending_batch_count=0`。测试夹具没有自建并回滚 B62 前置状态，导致结果依赖全局执行顺序，形成假红。它与 PCC 快照式期望同族：验证的是现场残留而非测试自有的不变量。这里存在两种冲突状态——“推送前欠账”和“推送后闭合”——不能用单一硬编码快照或简单改 `23→0` 折中，必须做场景隔离。\n\n**最早可拦截的 shift-left 检查**  \n在测试夹具初始化阶段、早于业务断言，检查前置状态由测试自己构造：B62 欠账数、`last_section_pushed` 必须来自 seed/factory，而不是 live DB；并在 PR CI 用“全新库 + B62 已推送库”两种隔离状态各跑一次相关测试，再重复运行一次验证无顺序依赖。最早可执行的拦截点是夹具契约断言与隔离库运行，而非等全量 pytest 暴露。\n\n**红→绿验证提纲**  \n1. **红**：在全新隔离库和当前已推送 B62 的库中复跑该测试，确认在“推送前 23/826”断言处因实际 `pending_batch_count=0` 失败；补一个夹具契约检查，暴露测试读取共享可变状态。  \n2. **修复**：用独立事务/租户或临时库 seed B62 前置状态（`last_section_pushed=826`、23 批欠账），并在测试结束回滚；拆成两个用例：`push_due_live_arrears` 验证欠账被消费至 0 且闭合状态正确，`pushed_b62_closure` seed 已推送且 `pending=0` 的状态验证幂等/闭合。期望值由 seed 推导，不读现场历史数字。  \n3. **绿**：目标测试在 fresh 库、已推送 B62 库、连续重复运行下均通过；随后跑全量 pytest。做负向确认：故意改 seed 欠账数应使测试失败，证明不是松断言、skip/xfail 或把 `23` 改成 `0` 掩盖冲突。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

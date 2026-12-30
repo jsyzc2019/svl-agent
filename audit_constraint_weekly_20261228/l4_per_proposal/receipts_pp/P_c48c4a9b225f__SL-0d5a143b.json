@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:12Z",
+ "item_id": "KB-AUDIT108",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "a7617d7b5c8ee6ffcc166cb723c85a496afbb77ee107a66d39391d07e89300f5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.462,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 434,
+   "completion_tokens": 2203,
+   "total_tokens": 2637
+  },
+  "text_source": "content",
+  "prompt_sha256": "0141e9c9480b76d305b4c83c69f80575fecb8b9dbda3a652b693e1cad5357319",
+  "prompt_chars": 1293,
+  "response_sha256": "e0ba0a482a43fb62cbbe1b7f6805d42292da619d75120d6e6a10963d4f4eb15a",
+  "response_chars": 1100,
+  "text": "**根因假设**  \n约束只存在于流程文档/记录模板，未成为可执行门禁：shift-left 记录写入路径接受 `witness` 为空、`unproven` 或非红绿（无“先失败、后通过”）的证据；CI 只跑全量测试，不校验“缺陷修复必须携带 proven 见证”。因此“有记录/上次通过”被误当作“已验证”，形成标准随部署累积而侵蚀。多份 witness/多判据若同源或自报，也不能算独立验证。\n\n**最早可拦截的检查（shift-left）**  \n在记录**首次落账前**设置 fail-closed 的 admission validator，并作为 PR 必需检查（pre-commit 可更早提示）：\n- 必填并校验：缺陷 ID、同一测试标识的 red 失败日志/提交、green 通过日志/提交、`status=proven`、修复提交、可重放命令/环境、独立验证签名或可机器复核证据、锁定 policy version。\n- 缺失、未知状态、`unproven`、仅 green 无 red、red 未实际失败、test-id 不匹配、自报无证据 → **拒绝写入并拒绝合并**；不得用环境变量/旁路开关绕过。\n- 多条 witness 不按条数计独立性；只接受可独立重放/独立执行的证据，防止把同一错误重复计票。\n- CI 全量测试仅作 backstop；必需门禁必须显式失败，不能由“历史通过”背书，并定期独立复核以防规则时间漂移。\n\n**red→green 验证提纲**  \n1. **Red**：先加会失败的测试/夹具，证明当前系统会放行：\n   - 无 witness 记录可落账；\n   - `unproven` 记录可落账；\n   - 只有 green、无 red 失败证据可落账；\n   - red 日志未失败 / green 不在修复后 / test-id 不一致仍可落账；\n   - 绕过写入 API 或关闭检查仍可合并；\n   - 删除必需 PR 检查后全量 CI 仍显示通过。  \n   断言应为“必须拒绝且 ledger 不产生记录/PR 合并被阻断”，当前实现下这些测试应红。\n2. **Green**：集中实现唯一 admission validator，所有写入路径与 PR required check 共用；校验失败原子拒绝并留审计日志；分支保护强制该检查。重跑上述 red 用例应全绿。\n3. **正对照**：提交带真实 `red→green→proven` 见证的缺陷记录应通过并落账；随后验证移除门禁/伪造见证会再次变红，证明约束实际生效。",
+  "coverage": 0.6923
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:55Z",
+ "fold": "fold1",
+ "task_id": "SL-20e3c24f",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 9.773,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 262,
+    "completion_tokens": 1718,
+    "total_tokens": 1980
+   },
+   "text_source": "content",
+   "prompt_sha256": "a674ab14a3b87037007bc7f4cb7a8073f34d7bea693aed14fcad731b77600989",
+   "prompt_chars": 705,
+   "response_sha256": "0678dd8ad2a622f14855150b4f8b9ed97381c1eaab0e656fd7b455d8017db86a",
+   "response_chars": 670,
+   "text": "**根因假设**\n- 批量注入脚本使用跨行/过宽的正则或文本替换，未按函数/循环边界做结构化定位，导致替换块覆盖了 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留拼入循环尾。\n- 缺少逐文件结构化编辑与断言完整性校验；测试只验证“退出码为绿”，没有验证断言仍存在且被执行，因此 `NameError` 或恒过未被发现。\n\n**最早左移检查**\n- 在注入脚本/提交前阶段逐文件做 AST 校验：`test_03` 循环体内必须存在 `assertEqual(_sha8(rel), sha)`，`rel` 集合/数量符合预期，无未定义名称，且循环尾无异常 `v` 断言；不满足即中止，禁止继续多文件文本替换。更早应在生成补丁时要求逐文件结构化 patch 并审查 diff。\n\n**红→绿验证**\n1. **Red 复现**：临时篡改一个 prereg 冻结 SHA，运行受影响 `test_03`；必须真实失败（断言失败或 `NameError`）。若仍通过/静默跳过，即证明空转。\n2. **Red 守卫**：新增最小守卫测试/静态检查，校验上述 6 个测试文件的 AST 结构；坏版本应红。\n3. **Green 修复**：用结构化编辑逐文件恢复 6 个断言行，删除混入循环尾的 `v` 断言；运行守卫与受影响测试全绿。\n4. **绿后突变验证**：再次临时篡改一个 SHA，确认受影响测试因该断言真实失败；恢复 SHA 后全绿，再跑相关套件/CI。",
+   "coverage": 0.4638
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.667,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16699,
+    "completion_tokens": 2526,
+    "total_tokens": 19225
+   },
+   "text_source": "content",
+   "prompt_sha256": "d014a14201dcd5a8b93036f0d5f340522b9af422d6d6dab7bb0e8d439c637730",
+   "prompt_chars": 45878,
+   "response_sha256": "bbb2b25f3a04aa143ceb6b812a1c84936f374ecc3f6199daf52264e91d951102",
+   "response_chars": 940,
+   "text": "### 根因假设\n批处理脚本用无锚定/过宽的文本替换或正则做多文件同模式注入，未限定在 `test_03` 循环体内，导致目标 `assertEqual(_sha8(rel), sha)` 被删，并把相邻正向用例的 `v` 断言残留粘入循环尾。事后只检查“注入后测试通过”，未验证断言节点仍存在且真实执行，于是缺断言/残留断言造成 `NameError` 或恒过，测试成为未接线死断言（对应 KB-AUDIT03）。门禁缺少失败回滚与返工闭环。\n\n### 最早可拦截点（Shift-left）\n在**写回每个文件前**用 AST/CST 结构化定位 `test_03` 循环并只改目标节点；写回前立即校验结构不变量：\n- 受影响的 6 个文件数正确；\n- 每个循环体含且仅含预期 `assertEqual(_sha8(rel), sha)`；\n- 无 `v` 断言混入循环尾，循环体非空，语法/收集通过。\n\n紧随其后在 pre-commit/CI 注入闸门做最小动态验证：临时篡改一个冻结 SHA，目标测试必须真实失败；否则阻断并回滚。不能只等全套测试绿。\n\n### 红→绿验证大纲\n**红：**\n1. 增加“守卫仍在真断言”结构测试：解析 6 个文件，预期 6 个目标断言节点、无残留 `v` 断言；损坏版本应失败。\n2. 运行 mutation probe：临时改动一个冻结 SHA 或期望值，跑目标 `test_03`；健康状态应因真实断言失败而红，当前若仍绿/未执行/异常被吞，记录为红灯。\n3. 检查目标断言实际执行数非零，排除收集通过但断言未执行。\n\n**绿：**\n1. 用结构化编辑逐文件重放修复，恢复 6 处循环体内断言，移除混入的 `v` 断言；逐文件 diff 审核。\n2. 结构守卫通过：断言数量、形状、位置正确，无外来断言，语法/收集通过。\n3. Mutation probe 通过：篡改 SHA → 目标测试真实失败；恢复 → 绿。至少覆盖每个受影响文件或建立逐文件矩阵。\n4. 跑目标测试与全套测试，并确认断言执行数非零。\n5. 将结构守卫 + mutation probe 注册进注入闸门；失败自动回滚/阻断，形成返工闭环，而非一次性“通过即结束”。",
+   "coverage": 0.4638
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

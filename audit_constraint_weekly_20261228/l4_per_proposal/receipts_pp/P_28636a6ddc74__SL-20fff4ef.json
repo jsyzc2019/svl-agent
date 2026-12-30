@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:28Z",
+ "item_id": "KB-AUDIT03",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "80cdfd056ecc25b21d2a52fb6e41d1c7d8c32be99b41824fe50c785a297542f3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.636,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 312,
+   "completion_tokens": 1615,
+   "total_tokens": 1927
+  },
+  "text_source": "content",
+  "prompt_sha256": "2a026b76fb2951f6452f044c269bb863669652b3f7c73524327d0c056614a34b",
+  "prompt_chars": 886,
+  "response_sha256": "fa65589ce92fb6b681dfd146fe6b5d352de0a6416ecb5ad63f359ebea7c89dc5",
+  "response_chars": 961,
+  "text": "**根因假设**  \n该用例把一次历史运行现场当成稳定前置/期望：硬编码“B62 推送前 23 批欠账、`last_section_pushed=826`”。B62 实际推送后现场已变为 `pending_batch_count=0`，导致快照式期望与真实状态脱节。本质是测试未自建隔离状态、依赖共享现场，且上一批推送后未同步“钉点”，与 PCC 快照式期望同族结构债。  \n另需防范“判据存在但未接线”：新增的状态校验/自检若未注册进 fixture、setup 或 CI 调用链，就是死代码，仍会提供虚假安全感。\n\n**最早可拦截的 shift-left 检查**  \n1. 测试 PR 阶段静态检查/评审规则：禁止在用例中硬编码批次欠账数、`pending_batch_count`、`last_section_pushed` 等现场快照值，要求通过 fixture/工厂显式构造前置状态。  \n2. pytest `setup` 阶段前置断言：断言 fixture 构造出的状态确实满足“推送前”条件；并在 CI 中校验目标测试被收集且实际执行，避免只存在未接线。  \n3. 每次批次推送 PR 的定向 CI 先跑相邻推送测试，而不是等全量 pytest 暴露漂移。\n\n**红→绿验证**  \n1. **红**：在 B62 已推送、`pending_batch_count=0` 现场执行该用例，确认按预期失败并记录硬编码钉点。  \n2. **修复**：移除 23/826 硬编码；用 fixture 显式插入 B62 前欠账和 `last_section_pushed` 状态，或按事件序列重放到目标状态；推送后只断言相对不变量/差分结果，如 `pending_batch_count=0`、`last_section_pushed` 正确推进、账目闭合。  \n3. **接线**：把前置状态校验注册进 fixture/setup，并在 CI 中断言该测试真实执行；仅新增辅助函数不算完成。  \n4. **绿**：同一用例在修复后通过；再跑 B62 推送后现场的全量 pytest 及相邻推送测试。  \n5. **反证**：临时删除 fixture 初始化或恢复硬编码期望，用例应再次变红，证明判据有效且已接线。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

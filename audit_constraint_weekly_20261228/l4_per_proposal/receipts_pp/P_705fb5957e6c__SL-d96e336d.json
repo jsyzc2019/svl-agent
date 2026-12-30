@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:46Z",
+ "item_id": "KB-AUDIT123",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "12c4936b49bd896176f75862abe4442fa313bd3b3ef585bfb51e32bd2a4e1117",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.494,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 531,
+   "completion_tokens": 1323,
+   "total_tokens": 1854
+  },
+  "text_source": "content",
+  "prompt_sha256": "7740fa208557b9ea3f61a24d10d130901884288063260591971243ab6de2be55",
+  "prompt_chars": 1652,
+  "response_sha256": "b985ea2278cc4541a4c1773a15b9c7bc46820522ada4018c6f1008303f13bb11",
+  "response_chars": 948,
+  "text": "**根因假设（待证）**  \n`vendor_proposer.propose` 的响应文本规范化/回退链按通用字段 `reasoning` 读取，但 DeepSeek 实际返回 `reasoning_content`；HTTP 200 且 `content` 为空时，代码得到 `text=None`，实验单元再把 `None` 误判为 `empty_response`。本质是 provider 协议字段映射缺失 + “字段缺失/文本为空/仅有 reasoning_content”语义未区分。\n\n**最早左移检查**  \n在 **provider adapter 的响应解析/规范化单元测试** 就拦截，而不是等到实验单元：用脱敏 DeepSeek 真实 200 响应夹具（`content: null`、`reasoning_content` 非空）断言 `propose` 提取出的 `text` 非空且来源正确；同时在 HTTP 200 解析后立即做 schema/字段契约校验，并区分 `missing_field` 与 `empty_response`。\n\n**红→绿验证大纲**  \n1. **红**：新增失败测试：DeepSeek 200 响应仅 `reasoning_content` 非空、`content` 为空，调用 `propose` 应返回非空 `text` 且不标 `empty_response`；当前因只读 `reasoning` 得到 `None` 而失败。  \n2. **绿**：修复字段映射/回退顺序：DeepSeek 优先读取 `reasoning_content`，通用回退不得覆盖 provider 特定字段；记录 `field_source`，仅当规范化文本确实为空且无可用 reasoning 字段时判 `empty_response`。  \n3. **回归与分层验证**：补多 provider 字段映射契约测试；增加负例——真正空响应仍判 `empty_response`，缺字段报 schema/解析错误；跑实验单元端到端夹具确认不再误判。  \n4. **校准**：按上述反馈回路逐层验证；不承诺固定工时/轮次，预留缓冲，避免计划乐观。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

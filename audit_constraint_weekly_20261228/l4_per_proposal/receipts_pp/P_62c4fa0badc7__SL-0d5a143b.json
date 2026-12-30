@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:04Z",
+ "item_id": "KB-AUDIT183",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "bb40924ec8683139ecc6969be78c6aed3d7307973c1aa22b98197a78e67e3936",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.094,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 563,
+   "completion_tokens": 1996,
+   "total_tokens": 2559
+  },
+  "text_source": "content",
+  "prompt_sha256": "9f57ebc630415e235390be78c5fa9883c858f0105181d5cfb1fa5b01e1755318",
+  "prompt_chars": 1871,
+  "response_sha256": "d6d0f9b24aac395bb8eb48d4ce383f78177c8f66dd08fa7ba81290abcc77aace",
+  "response_chars": 850,
+  "text": "**根因假设**\n- 记录写入路径只校验“存在 witness/存在记录”，未把 `witness=proven` 且证据为“红→绿”作为强制门禁。\n- CI 以全量测试聚合绿作为通过依据，未逐条 defect 记录强制断言，导致聚合层通过被误当成单案达标；反向也可能用单条样例通过推断全量达标。\n- 缺少门禁自身的负例测试，检查不会失败，§8“失败的检查才是约束”落空。\n\n**最早可拦截的 shift-left 检查**\n- 在缺陷记录写入/提交时增加 policy validator（pre-commit + PR required check），**逐条 defect 记录判定**，显式声明判定层级为“单条记录”；缺 witness、非 `proven`、非红绿、或仅提供聚合 CI 绿均拒绝落账/PR 变红。\n- CI 全量测试前运行 ledger gate：扫描全部记录，任一条不合格即失败；聚合汇总不得替代逐条 verdict。\n\n**红→绿验证 outline**\n1. **Red**：构造负例夹具：无 witness、witness 非 `proven`、只有绿无红、只有全量 CI 绿但无单案红绿证据；最早门禁必须非零失败/拒绝落账。再加反例：单条 `proven` 不应让全量 gate 放过其他不合格记录（防“以个代整”）。\n2. **Green**：实现逐记录 schema+policy 校验；补一条真实 `proven` 红→绿 witness（失败命令/日志/提交 + 修复后通过证据）；门禁输出逐条 verdict 与汇总；仅当每条记录逐条合格且全量测试通过才绿。\n3. **回归**：将负例纳入必跑测试，断言“全量测试绿但一条记录不合格 => CI 红”；正例通过；保留门禁失败路径作为约束。\n4. **层级边界**：单案门禁与全量测试分别判定、互不替代，同时防“以整代个”和“以个代整”。外部方法学仅作层级不可混推镜像，不宣称本仓存在对应流行病学层级数据。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

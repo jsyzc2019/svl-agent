@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:11Z",
+ "item_id": "KB-AUDIT30",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "7e295042f030b1d379326266bcfbf1ac43e6e3574bd60e1b3251b21fa506bacd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.264,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 435,
+   "completion_tokens": 1932,
+   "total_tokens": 2367
+  },
+  "text_source": "content",
+  "prompt_sha256": "49eedf5e086012ee011b937ff397f9227aa884ef8a45632fe0fe92f1dbf7d3b8",
+  "prompt_chars": 1277,
+  "response_sha256": "e89ec7981d63d6258d7c78f7ce7ad1664ddd971bba6e4a115e26925c44d221b1",
+  "response_chars": 854,
+  "text": "**根因假设**\n- 单一事实源缺失：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，SHA 被当作手工散点钉写入 ~95 个文件；更新依赖全局替换/多轮同步，导致 4 类假红和历史行误改。\n- 门禁缺失：`shift_left fingerprint 2ddc342e` 同类检查未成为 pre-commit/CI 阻断项，复发未被最早拦截。\n- 直接诱因：三条目 KB 写回时未通过生成链统一派生，而是对散点 SHA 做人工替换。\n\n**最早可拦截检查（shift-left）**\n在编辑前/PR 打开时执行静态守卫，而非等测试红：\n1. **唯一事实源检查**：SHA 只能存在于一个 canonical 字段；另一处镜像必须删除或由脚本生成，且字节一致。\n2. **散点 literal 扫描**：禁止 allowlist 生成文件之外出现手工 SHA 字面量。\n3. **生成漂移检查**：运行确定性生成器，若派生文件与仓库不一致即失败。\n4. **历史行保护**：对不可变历史行做行级 hash/allowlist diff 守卫。\n5. 把 `2ddc342e` 同类缺陷固化为回归指纹用例。\n\n**Red→Green 验证**\n- **Red**：在临时分支只改 canonical SHA 或重新引入双处镜像/手工散点；守卫应失败并给出重复路径、漂移文件、误改历史行。模拟全局替换历史行时也应失败。\n- **Green**：确定唯一 canonical 源；另一处改为生成物或删除；用幂等脚本派生全部 SHA 引用；加入 pre-commit/CI 守卫。执行三条目 KB 写回，检查仅预期生成文件变化、历史行未变、生成器连跑两次 diff 为零、回归指纹通过、无散点 SHA。验收以“单次同步、零假红、零历史误改”为准，不以单点替换通过宣称通用修复。\n\n注：提案指导中的模型归纳结构审计与本缺陷无直接关系；仅借用“不以单点通过宣称通用修复”的验证原则。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

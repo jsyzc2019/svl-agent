@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:01Z",
+ "item_id": "KB-SIM05",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "9a2c4c318e940d1e3d266ed8133e77ad9f60ade4c23ae074e33184120fb771ae",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.567,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 298,
+   "completion_tokens": 2349,
+   "total_tokens": 2647
+  },
+  "text_source": "content",
+  "prompt_sha256": "fc939efa09f200da20738b9bc308ca97fd53a2e3b5997febc4004d4fbda50e94",
+  "prompt_chars": 807,
+  "response_sha256": "0399a253c3045a7c827e372bc0c42329a7fbb2b9d12718e632c89cbe81c826ed",
+  "response_chars": 873,
+  "text": "### 根因假设\n`memory_distiller.ingest` 的授权解析把“原则授权（十天闭环）”当作写回充分条件，缺少“更具体裁定优先”的裁决合并与写前门禁；在提交 KB 写回计划前未发现/比对既有 `writeback readiness / trust-root` 探针，也未按路径与字节范围检查 R2 七件套 KB 信任根，导致不可逆字节写入。\n\n### 最早可左移的检查\n在 `ingest` 的授权解析之后、任何 KB 写入计划提交之前增加 fail-closed 预检：\n- 强制扫描既有 readiness/trust-root 探针（grep/注册表均可），探针缺失或不可读即阻断；\n- 将目标路径与字节范围与 R2 七件套信任根裁定比对；\n- 命中时要求“更具体、显式、可审计”的用户裁定覆盖；原则授权不得自动覆盖。\n更左一层可在 CI 加静态门禁：涉及 KB/判定态写回的变更必须携带探针发现结果与授权特异性检查。\n\n### 红→绿验证\n- **红**：构造七件套 KB 信任根 fixture 和既有 trust-root 探针，仅给宽泛十天原则授权调用 `ingest`；断言必须在写前阻断且字节哈希不变。当前代码应因发生写入/字节变化而失败。\n- **绿**：实现上述预检与特异性优先级后，同一用例通过：写前阻断、零字节变更、日志记录命中的探针与 R2 裁定；并断言字节级基线还原到 `0938b3df`。\n- **回归**：补充探针缺失 fail-closed、非信任面不误阻断、显式具体覆盖可审计放行等用例；保留失败/未修好的回归尝试，不因未通过而删除。\n\n### 经验沉淀（按提案指导）\n将该修复记录为可证伪记忆：写清 `predicted`（应阻断）、`fixed`（实测阻断/无字节变更）、`missed`（仍漏检的探针或场景），并保留失败尝试；用 `carried_from=0938b3df`、`aliases=readiness/trust-root/R2 七件套信任根` 追溯来源与合并别名。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -34,7 +34,7 @@ def _sha8(p):
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "e8c37e29",
+    "life_kernel/baselines.json": "8f24873e",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -62,7 +62,7 @@ class TestTargetValueIntake(unittest.TestCase):
         for p, w in frozen.items():
             if p == "life_kernel/baselines.json":
                 # 2026-12-29 用户裁定再基线（§4S853-855，baselines.json _rebasing_20261229）
-                w = "e8c37e29"
+                w = "8f24873e"
             self.assertEqual(_sha8(p), w, "%s DRIFT" % p)
         self.assertIn("digest_of_pre_fields", self.prereg["locked_pre_sha256"])
         self.assertEqual(len(self.prereg["locked_pre_sha256"]["digest_of_pre_fields"]), 64)

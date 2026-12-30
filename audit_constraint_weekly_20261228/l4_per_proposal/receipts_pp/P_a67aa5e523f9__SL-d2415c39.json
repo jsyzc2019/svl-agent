@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:50Z",
+ "item_id": "KB-AUDIT165",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "d6ee957da0b26f2301cdbd378ad47dd1c98fb813ebe80636bafb567b98d06e36",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.359,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 574,
+   "completion_tokens": 1689,
+   "total_tokens": 2263
+  },
+  "text_source": "content",
+  "prompt_sha256": "2b6e31a12ff8468a251402aa001f738380efc8cdf86bd24880120f8d310e58a9",
+  "prompt_chars": 1497,
+  "response_sha256": "62e136ad102fc10a4eb7e74768e4ed997209dcd94a9a848ec36dc02a65d555a4",
+  "response_chars": 896,
+  "text": "**根因假设（按优先级）**\n1. **缺少单一事实源**：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，且无生成器/派生关系，任何一边更新都会漂移。\n2. **SHA 钉为手工散点文本**：缺少结构化引用与自动派生，导致全仓替换遗漏/误替换；历史行误改说明替换未排除历史区/归档区/注释区。\n3. **校验滞后且不完整**：CI/预检只做局部存在性，不做“跨文件一致性 + 生成物幂等 + 历史行 diff 守卫”，于是出现 6 轮同步、4 类假红。\n4. **同类缺陷复发**：`shift_left fingerprint 2ddc342e` 的旧修复未沉淀为可执行规则，只修了实例未封模式。\n\n**最早可捕获的 shift-left 检查**\n在写回前、`pre-commit`/PR gate 增加一个“baseline 单源一致性”检查：\n- `baselines.json` 顶层镜像必须等于 `seven_piece` 的派生结果；\n- 所有 SHA 钉必须可从单一源索引解析，禁止全仓自由文本替换；\n- 生成物幂等校验：重复生成无 diff；\n- **历史行守卫**：历史/归档区行禁止被非追加式修改，除非显式白名单；\n- 将 `2ddc342e` 同类模式做成回归规则，而不是一次性修复。\n\n**红→绿验证大纲**\n- **红**：回放最小样本，分别注入“双处不一致、散点 SHA 漏改、历史行误改、生成物不同步”，预检必须失败并定位到具体键/行；同时确认 4 类假红可被分类而非混为真失败。\n- **绿**：落地单一源 + 生成器；迁移去重顶层镜像与 `seven_piece`；SHA 钉改为生成输出或引用解析；加入全仓一致性与历史行守卫。重跑三条目 KB 写回，期望：手工散点替换=0、同步轮次由 6 降至 1、假红=0、历史行 diff=0、幂等重跑无 diff，且 `2ddc342e` 同类回归规则通过。\n\n注：所附框架效应综述与本工程缺陷无直接因果，不套用其结论；仅采用其“具体测、分层验证、不预设改表述即有效”的纪律。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

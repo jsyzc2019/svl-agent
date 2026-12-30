@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:42Z",
+ "item_id": "KB-AUDIT106",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "d088567ae39e884007ac15b0e14eb2dae66fe76ecc3106394b87f2a8d021bcd7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.033,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 406,
+   "completion_tokens": 1896,
+   "total_tokens": 2302
+  },
+  "text_source": "content",
+  "prompt_sha256": "404eb6680e0fad14c126d709029b5537ba99cc0d5e10e691b574b527881a0635",
+  "prompt_chars": 1268,
+  "response_sha256": "42b23454bf467d0a5566d5b23bbf8e53dbb61d16c4b1fff65ccafdd8b3af214b",
+  "response_chars": 1180,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的 provider 响应适配层把回退字段硬编码/误认为 `reasoning`，但 DeepSeek 实际返回 `reasoning_content`；当 `message.content` 为空时，适配层未读取 `reasoning_content`，导致 `text=None`。下游实验单元又把“解析不到文本”直接归因为 `empty_response`，混淆了“模型真空响应”和“响应 schema/字段映射不匹配”。HTTP 200 只说明传输成功，不能证明文本字段已正确提取。\n\n**最早可拦截检查（shift-left）**  \n在 **provider adapter 契约测试/CI** 层，用真实 DeepSeek HTTP 200 响应 fixture（`content=null`、`reasoning_content` 非空）断言 `propose` 的输出契约：要么提取到文本，要么返回明确的 `schema_mismatch/unsupported_field`，绝不能静默变成 `text=None` 并被实验单元判为 `empty_response`。该检查应早于实验单元集成测试，并覆盖各 provider 字段映射表。\n\n**红→绿验证 outline**  \n1. **红**：新增失败测试：DeepSeek fixture 下 `content=null`、`reasoning_content=\"...\"`，断言 `propose` 返回非空文本或显式 schema 错误；同时断言实验单元不得记录 `empty_response`。  \n2. **红**：新增负向测试：`content=null` 且 `reasoning_content` 缺失时，应返回“真实空响应/需升级”的明确状态，而不是无差别 `empty_response`；保留人工裁定/升级/弃答选项。  \n3. **绿**：修正适配层字段映射，将 DeepSeek 回退字段改为 `reasoning_content`，并集中维护 provider 字段别名；输出结构化状态（`text`、`parse_status`、`raw_field_presence`）。  \n4. **绿**：跑回归：`content` 正常、仅 `reasoning_content`、两者皆空、其他 provider 响应均符合预期；CI 中启用契约 fixture 测试。  \n5. **校准与裁定**：用固定 fixture 集统计字段映射误报/漏报率来校准“空响应”判定阈值，不依赖模型口头置信度；对无法确定的空文本保持弃答/升级，不自动误判为 `empty_response`。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

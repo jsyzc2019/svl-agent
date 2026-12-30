@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:13Z",
+ "item_id": "KB-R-AIDET02",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "e466dfe46c10f643e46cef4a824b77c727948cb45983297f94e21dfa12df3d7e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.128,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 261,
+   "completion_tokens": 2939,
+   "total_tokens": 3200
+  },
+  "text_source": "content",
+  "prompt_sha256": "0c4909826a1a6d6b05d7086ea0727361569feb8869be565079e9a53751969fd2",
+  "prompt_chars": 736,
+  "response_sha256": "57337d107d60aa480a85251f1bc2acb349eb8863a49c86c650383044c5c4ab13",
+  "response_chars": 912,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 的依赖闭包不一致：只原地重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`。\n- 写入缺少原子发布/互斥；整点调度与全量 `pytest` 并发时，测试可能读到“新派生文档/快照 + 旧 manifest”或半更新状态，竞态窗口命中后尾部 4 个用例假红。根因是生成契约与并发读写边界缺失，不是这 4 个用例本身。\n\n**修复方向**\n- 让 `--write` 以完整事务发布：若修改 manifest 覆盖的文件，必须同次重建 `RELEASE_MANIFEST`；否则禁止写入这些文件。\n- 先写临时目录，完成一致性校验后原子替换，或使用锁/版本化快照；测试读取冻结快照，不直接读调度任务的可变工作区。\n- 在命令入口增加写前校验：写集合必须包含 manifest 依赖闭包，不满足直接失败。\n\n**最早可捕获检查（shift-left）**\n- 在 PR CI 增加契约测试：在临时仓库执行 `build_readme_stats --write`，用独立校验器重算并比对 `RELEASE_MANIFEST` 与全部派生文档；同时做读写并发压力测试，断言读者永远看不到半更新状态。\n- 该检查早于整点调度和全量 `pytest`，可在合并前暴露问题。判据不要复用生成器自身逻辑“自证”，应使用独立哈希/契约校验和固定夹具，避免结构性自利偏差。\n\n**red→green 验证提纲**\n1. **Red**：新增临时仓库契约测试，当前代码因 manifest 未重建而失败；新增并发读者/写者测试，当前代码出现 manifest 中途失配。\n2. **Green**：实现完整写入集合 + 原子发布/锁；定向契约测试与并发测试通过。\n3. **回归**：在循环执行 `--write` 的同时跑全量 `pytest`，确认尾部 4 用例不再假红；保留严格 manifest 断言，不通过跳过、重试或弱化校验“变绿”。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

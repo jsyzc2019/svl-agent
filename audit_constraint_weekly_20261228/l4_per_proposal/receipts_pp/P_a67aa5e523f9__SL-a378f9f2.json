@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:59Z",
+ "item_id": "KB-AUDIT165",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "d6ee957da0b26f2301cdbd378ad47dd1c98fb813ebe80636bafb567b98d06e36",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.477,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 599,
+   "completion_tokens": 3231,
+   "total_tokens": 3830
+  },
+  "text_source": "content",
+  "prompt_sha256": "e839cc96b66b24993edc11ae9debc8294ea7eba2360ec78803a9daa8f9be0a29",
+  "prompt_chars": 1578,
+  "response_sha256": "a725e20b0ecf4afee164445e435803589b8c23dd91092401b1354ed57e9bb91d",
+  "response_chars": 940,
+  "text": "**根因假设**\n- `proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py::test_11/12/20` 把“漂移/等价字段集合”和“剩余漂移数量”写成字面量快照；这些是随账本/测试/审计目录合法增长的派生数据，不是稳定契约。仓库增长后快照过期，比较器按旧值判红，造成级联假红和手工同步。\n- 深层原因：缺少单一权威发现器/清单；未区分“不可变契约字段”和“可增长库存字段”；测试缺少合法增长 fixture；没有防止硬编码快照的元测试。\n\n**最早可捕获检查（shift-left）**\n- 在提交前/CI 最快 job 增加 contract test：用临时 fixture 在账本、测试、审计目录中合法新增一条记录，调用发现器和比较器，断言不会因硬编码字段集合或计数而失败。\n- 增加元测试/静态检查：禁止 `live_regression` 与 `test_11/12/20` 对可增长库存使用字面量集合或计数；仅允许稳定契约白名单显式硬编码。\n- 该检查应在完整 `live_regression` 之前运行，最早在测试编写阶段即暴露快照腐坏。\n\n**红→绿验证**\n1. **红**：新增 `test_snapshot_growth_is_not_false_red`：基线 fixture 加一条合法新条目，现有实现因旧字段集合/剩余数失败；同时记录当前 `test_11/12/20` 的假红。\n2. **改**：抽取权威发现/解析函数，从账本/测试/审计目录计算字段集合和未解决漂移 ID/计数；生产与测试共用。可变集合/计数改为派生断言；稳定契约字段保留精确断言。加入负向控制：真实未授权漂移或等价破坏仍必须失败，禁止用宽松 `>=` 或空集合掩盖。\n3. **绿**：增长 fixture 测试通过；未改仓库时 `test_11/12/20` 与 `live_regression` 通过；全量测试通过。再执行“增长演练”：临时加合法条目无需改测试即绿，删除后恢复；负向控制仍红。最后将硬编码元测试纳入 CI，防止回归。",
+  "coverage": 0.65
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:36Z",
+ "item_id": "KB-AUDIT22",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "eea4e3de01c86a1711c75ec7b5eb1aeb2c7149b233aef1e2af02239e12cd4de3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 12.642,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 614,
+   "completion_tokens": 1147,
+   "total_tokens": 1761
+  },
+  "text_source": "content",
+  "prompt_sha256": "160ee8b4056949f359e3bda683133f03d66aef174aa89b6e24a6f682171681d9",
+  "prompt_chars": 1935,
+  "response_sha256": "913d26e11cfc3b8c7d33122432936508e6ada6d01dc6ace08314067fa893d958",
+  "response_chars": 710,
+  "text": "**根因假设**\n- `witness` 只是记录字段，不是强制状态：落账入口缺少 schema/状态机约束，`unproven`、非红绿证据也能写入。\n- 缺陷修复记录的校验是人工/局部检查，未接入写入路径与 CI required check。\n- CI 全量测试只验证代码测试，未验证“缺陷修复必须携带 proven 见证”这一流程约束，导致 §8「失败的检查才是约束」落空。\n\n**最早能抓住的检查（shift-left）**\n- 在 ledger 写入入口做同步校验：缺陷修复记录必须含 `witness.status=proven` 及可复核的红→绿证据（失败测试/日志 + 修复后通过证据/命令/commit）。\n- 同一校验前移到 pre-commit / PR 阶段运行 `ledger-lint`，不等全量测试；并把该检查设为 CI required check，防止绕过。\n\n**红→绿验证大纲**\n1. **红**：加入不合格 fixture（`witness=unproven` 或缺红绿证据），调用落账/PR 检查，期望失败；当前应能复现“误通过”。\n2. **绿**：实现写入时校验 + `ledger-lint`，负样本被拒绝，错误信息明确指出缺失的 proven/red-green 证据。\n3. **正样本**：`proven` 且红绿证据完整的记录应通过。\n4. **CI 门禁**：全量测试流程强制运行 ledger gate；缺陷修复记录缺 proven 见证时 CI 失败。\n5. **回归**：扫描存量 ledger，不合格记录标记/隔离或补证；确保门禁不误伤合法历史记录。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:51Z",
+ "item_id": "KB-AUDIT39",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "2d782f33ecc58236d8388e67793198c27165b7db2611ebbd9adc8c41566e902b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.158,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 538,
+   "completion_tokens": 1485,
+   "total_tokens": 2023
+  },
+  "text_source": "content",
+  "prompt_sha256": "a8afc969b1d4be3cabfa5b620ae49cfc3f9099189604885e5dd29d87dfe56821",
+  "prompt_chars": 1587,
+  "response_sha256": "d3cd125a4c411d32a9fc026c6e07e480380a984117d987a117f5fb193364825f",
+  "response_chars": 1262,
+  "text": "## 修复方案（简洁版）\n\n**根因假设**\n`setUpClass` 将 prereg JSON 加载为类级共享对象 `cls.prereg`；`test_01_prereg_pre_lock` 对其 `frozen` 子字典原地赋值（`frozen[_k]=…`），污染了同进程后续测试可见的共享态。`test_02_prereg_digest_intact_after_backfill` 用被污染的 dict 重算 digest，与锁定值对拍得到 `9bd919d2 ≠ 6158d095`。因此单独跑 `test_02` 通过、按类/文件顺序跑失败，属测试执行顺序耦合的假红，而非 digest 算法或锁定值本身错误。\n\n**最早能捕获的检查（shift-left）**\n1. **fixture 层不变式**（最早、最便宜）：`setUpClass` 末尾记录 `cls.prereg` 的规范化快照（含 digest）；每个测试 teardown 比对快照，任何原地改写立即失败。\n2. **基线自检**：fixture 加载后即算一次 digest 并断言等于锁定值，在 `test_01` 之前就把基线钉死，污染无法\"顺延\"到 `test_02` 才暴露归因。\n3. **只读化**：`cls.prereg` 用 `MappingProxyType` / 冻结结构暴露，下标写入在 `test_01` 当场报错，而不是静默污染。\n4. **门禁层**：CI 默认单独执行每个测试文件 + 随机顺序（如 `pytest-randomly`）跑一次；单独 `test_02` 与顺序跑结果不一致即红灯，可最先暴露顺序耦合。\n\n**红 → 绿验证大纲**\n- 🔴 Red：当前代码上跑两步复现——`pytest -k test_02` 绿；`pytest -k \"test_01 or test_02\"` 红（`9bd919d2 ≠ 6158d095`）。加 fixture 不变式断言后，`test_01` 结束时即红。\n- 🟢 Fix：`test_01` 对 `frozen` 的写入改为局部副本（`dict()` / `deepcopy`），共享 `cls.prereg` 只读（或 `MappingProxyType`）；`test_02` 只读共享态。不改对拍期望常量。\n- 🟢 Green：顺序跑 `test_01 → test_02` 绿；`test_02` 单独跑绿；倒序/随机顺序跑绿；digest 仍等于锁定值 `6158d095`；fixture 不变式断言在全部测试后保持成立。\n\n**证据边界（诚实性）**\n本次属 **L0 task-local adaptation**：仅证明本仓测试顺序耦合被消除、共享 fixture 不变式成立；不宣称 L1/L2 过程能力提升，也不构成 L3 所需的 shared learner starts + matched budgets 受控验证。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

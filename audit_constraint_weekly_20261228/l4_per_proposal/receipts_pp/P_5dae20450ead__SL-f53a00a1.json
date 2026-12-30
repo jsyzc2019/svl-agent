@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:36Z",
+ "item_id": "KB-AUDIT168",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "358fe9ecddecca73afcc0469a6d1c3154697cf18b2a2ae33bc4e20666e08bc04",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.865,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 702,
+   "completion_tokens": 2609,
+   "total_tokens": 3311
+  },
+  "text_source": "content",
+  "prompt_sha256": "72f16f1f4a3bddcee28ba5da1cd540b13c3367e0663c452ad84915290802bbb5",
+  "prompt_chars": 2052,
+  "response_sha256": "11dc6284c3faed5fb90873ba54a6357e69ad8f7207dec8a0c44b6e20200554b8",
+  "response_chars": 1240,
+  "text": "## 根因假设\n`setUpClass` 把同一可变 `dict`（`cls.prereg`）作为类级共享 fixture 加载；`test_01_prereg_pre_lock` 对其中键原地写 `frozen[_k]=…`，污染后续测试。`test_02_prereg_digest_intact_after_backfill` 再基于已被污染的 `cls.prereg` 重算 digest，与锁定值对拍即出现 `9bd919d2≠6158d095` 的假红。本质是**测试夹具共享态 + 原地改写 + 执行顺序耦合**，不是 digest 算法本身错。\n\n## 最早可拦截点（shift-left）\n1. **变更期静态拦截**：pre-commit/CI AST 规则禁止测试内对 `cls.*`/`setUpClass` 共享 fixture 做 `[...] =`、`update`、`setdefault` 等原地写。\n2. **fixture 运行期早检**：在 `setUp/tearDown` 记录 `cls.prereg` 的快照/hash，若测试后变化立即 fail，早于 digest 对拍。\n3. **隔离 smoke**：最早跑“单测独立执行 + 反向/随机顺序”小集，专门暴露共享态污染。\n\n## 修复方案\n- `setUpClass` 只保留**只读基线**；测试需要改写时使用局部副本：`frozen = dict(cls.prereg)`，并禁止回写 `cls.prereg`。\n- 若存在嵌套结构，`dict()` 浅拷贝不足，改用 `copy.deepcopy`。\n- `test_02` 从原始基线/独立加载的 JSON 重算 digest，不依赖 `test_01` 留下的对象。\n- 保留“判据同步覆盖”语义时，覆盖只发生在局部副本，断言仍对锁定值。\n\n## 红→绿验证\n1. **红**：按 `test_01 → test_02` 顺序运行，复现 `9bd919d2≠6158d095`；同时断言 `test_01` 后 `cls.prereg` 快照已变；`test_02` 单独运行应通过。\n2. **修复后绿**：\n   - `test_02` 单独运行通过；\n   - `test_01 → test_02`、`test_02 → test_01`、随机顺序均通过；\n   - `test_01` 后 `cls.prereg` 快照/hash 不变；\n   - 重算 digest 与锁定值一致，不再出现该差异。\n3. **防回归**：加入共享 fixture 不可变断言与静态扫描；若使用 xdist/重复运行，仅作补充，不替代隔离验证。\n\n边界提醒：不要线性假设“多跑几次/多查几层就更稳”；本缺陷正说明结论依赖执行顺序与共享态条件。验证应分层看：**状态未污染、digest 正确、顺序无关**，不能混为一个断言。",
+  "coverage": 0.6275
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

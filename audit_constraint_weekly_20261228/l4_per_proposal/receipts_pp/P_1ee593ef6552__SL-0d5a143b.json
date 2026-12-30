@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:02Z",
+ "item_id": "KB-AUDIT134",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "f5f118c9a5cb8a2a398012ee01bfd6b26bd144339a2a80d1fd3350c1338c80c8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.309,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 595,
+   "completion_tokens": 2127,
+   "total_tokens": 2722
+  },
+  "text_source": "content",
+  "prompt_sha256": "040d3502da221196fce656826fe3ce55a57d11030f48e22720870c694f19ac9c",
+  "prompt_chars": 1974,
+  "response_sha256": "bfb732339de81b8e0e01b564447896c2b0bde4898546c10bbaf63584ef2a87aa",
+  "response_chars": 878,
+  "text": "**根因假设（可验证）**\n- §8 只是文档规则，未编码为可执行门禁：ledger 写入只校验“有记录/有字段”，不校验 `witness.status=proven` 及 red→green 证据链；CI 全量测试也不含 ledger 合规元测试。\n- “proven”定义弱：可能只是自报字符串，缺少 red 失败证据、green 通过证据及关联提交/测试标识；默认接受与豁免策略未显式化。\n- 核心偏差：把“记录里写了 witness”当成“证据驱动了修复结论”。必须用拒绝性负例验证约束，而不是假设给了证据就会被采纳。\n\n**最早可拦截检查（shift-left）**\n- 在记录落账的写入口校验：本地 pre-commit/入库 validator 即最早；对 defect-fix 类型记录 fail-closed，缺少 `proven` 或 red/green 任一证据即拒绝写入。\n- CI 全量 audit 作为兜底，扫描所有 defect-fix 记录并失败退出；不能只告警。\n\n**红→绿验证提纲**\n1. **Red**：先加负例 fixture/测试：无 witness、`status=unproven`、`proven` 但无 red 失败证据、无 green 通过证据、仅自报字符串无链接。断言写入被拒且 CI audit 非零退出。当前会接受/通过，故为红；同时保留合法 `proven + red/green` fixture 作为绿例。\n2. **Green**：定义机器可判 witness schema（状态、red 证据、green 证据、提交/测试定位）；实现写入口校验与 CI 元测试，任何未 proven/非红绿记录使构建失败；豁免须显式 owner/期限，默认拒绝。对存量不合规记录隔离/补证/显式豁免，不静默放行。\n3. **验收**：负例全部 fail-closed，合法例通过，CI 全量测试包含该 audit；增加伪造 `proven` 字符串的负例，证明“写了证据”不等于“门禁被证据驱动”。",
+  "coverage": 0.5385
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

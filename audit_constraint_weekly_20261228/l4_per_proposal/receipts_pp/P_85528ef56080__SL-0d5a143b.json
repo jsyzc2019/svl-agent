@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:54Z",
+ "item_id": "KB-AUDIT92",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "46363ebded94d789cab9763f179620b4cc157a2d89a9f6658a04e0a52bc2a8c3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.671,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 431,
+   "completion_tokens": 2113,
+   "total_tokens": 2544
+  },
+  "text_source": "content",
+  "prompt_sha256": "6c1ad4f433784d45bebaf1b6038427f849bbdc7e7c87bebe0e7715003ae0f45f",
+  "prompt_chars": 1181,
+  "response_sha256": "2377801e880ff3927a011dbd545e956eb93fe41db9d69b0c3e018335fe2cf7b9",
+  "response_chars": 969,
+  "text": "**根因假设**\n- 记录链路只做“落账”不做“约束”：shift-left 记录/witness 缺少 fail-closed 校验，`proven=false`、缺少红阶段失败证据、缺少绿阶段通过证据、或红绿不对应同一缺陷/用例时仍可写入。\n- CI 只执行全量测试，没有把“缺陷修复必须携带 proven 的 red→green witness”做成强制元门禁，导致 §8“失败的检查才是约束”没有落地。\n- 流程上“证据采集”和“门禁判定”解耦，缺少写入时校验、PR 必过检查和 branch protection。\n\n**最早可拦截点（shift-left）**\n- 最早应在 shift-left 记录**生成/落账入口**拦截：记录写入 API/CLI/文件校验器即拒绝非 `proven` 或非 red→green 的 witness。\n- 前移到本地 pre-commit 与 PR 检查复用同一校验器；CI 再把该检查设为必过 job，失败即阻断合并/发布，而不是仅记录日志。\n- 按 RTM 提醒：不能把“重跑后偶然变绿”当证据；red 必须能在修复前基线稳定复现，green 必须在同一固定用例/环境通过，禁止挑选极端失败样本后重测冒充改善。\n\n**red→green 验证提纲**\n1. **Red**：新增校验器单测与 CI 集成测试：提交 `witness.proven=false`、缺 red 输出、缺 green 输出、红绿用例不一致四类记录，期望被拒绝；当前实现会接受，测试失败，作为缺陷见证。\n2. **Green**：实现 fail-closed 状态机/校验：必须绑定缺陷 ID、修复前失败命令与输出/提交、修复后通过命令与输出/提交，且状态为 `proven` 的 red→green；非法记录返回非零并阻止落账。\n3. **门禁回归**：在 CI 增加必过 `validate-shift-left-witness` job；故意用非法记录开 PR 必须被阻断，合法 proven red→green 记录可通过。\n4. **防假通过**：用固定 fixture 和确定性测试验证，避免脆弱/偶发通过；确认 branch protection 强制该 job，不能通过跳过或仅记录方式绕过。",
+  "coverage": 0.7308
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

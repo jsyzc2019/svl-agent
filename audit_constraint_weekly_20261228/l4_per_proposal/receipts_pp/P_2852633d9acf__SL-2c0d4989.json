@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:01Z",
+ "item_id": "KB-AUDIT107",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "b06dc8eba443da011cd49fb8ea36e5a2182597be7e075788d71deee28ee55c35",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.936,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 454,
+   "completion_tokens": 2839,
+   "total_tokens": 3293
+  },
+  "text_source": "content",
+  "prompt_sha256": "af69b80e6e879cd15b9114fe54c577be49e7c47917687425a779fa3ff8ba6d88",
+  "prompt_chars": 1454,
+  "response_sha256": "b5d062ce50ecafe80e7d7f479dc3c4800938d1feb02f8e489f2913697c2d3bae",
+  "response_chars": 852,
+  "text": "### 根因假设\n`build_readme_stats --write` 的写集缺少 `RELEASE_MANIFEST`，且“派生文档 + `LIVE_STATE_SNAPSHOT` → `RELEASE_MANIFEST`”不是同一事务发布。整点调度在 pytest 读取活工作区期间先改写派生文档，manifest 尚未重建，读者便看到新旧混合版本，触发 manifest 中途失配；尾部 4 例是并发时序导致的假红，不是业务回归。测试也未对调度写入做快照/锁隔离。\n\n### 最早可发现检查（Shift-left）\n不等到全量 pytest：在生成器契约测试/PR CI 中用临时工作区执行 `--write`，断言：\n1. 写集必须包含 `RELEASE_MANIFEST`；\n2. manifest 中 hash 与 4 份派生文档及 `LIVE_STATE_SNAPSHOT` 完全一致；\n3. 注入“文档已写、manifest 未写”延迟并并发读取时，不得出现混合版本。\n另加静态检查：调度入口不得绕过事务写集直接更新文档。不要只用同一生成器/同一 manifest 反复自证；增加独立 hash 校验器，避免同源判据共享盲点。\n\n### 红→绿验证\n- **Red**：临时仓库预置旧 manifest，在文档写入与 manifest 重建之间注入延迟；并发启动 manifest 读取/相关 pytest。修复前应稳定复现 hash 失配和尾部假红。\n- **Green**：将 4 份文档、快照、manifest 全部写入 staging；manifest 最后按 staged 内容生成；通过版本目录+原子切换（或读写锁）发布；测试读取冻结快照/持共享锁；调度使用同一事务路径。\n- **验收**：上述红用例转绿；并发压力下无混合版本；全量 pytest 与整点调度并发时尾部 4 例不再假红。固定用例与次数，不靠轮询重试刷绿；若保留重试仅作观测并计入错误预算，不作为通过依据。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

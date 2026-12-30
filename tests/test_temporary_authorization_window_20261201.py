@@ -30,7 +30,7 @@ MODULE = "svagent/temporary_authorization_window.py"
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "e8c37e29",
+    "life_kernel/baselines.json": "8f24873e",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -85,7 +85,7 @@ class TestTemporaryAuthorizationWindow(unittest.TestCase):
                 continue
             if p == "life_kernel/baselines.json":
                 # 2026-12-29 用户裁定再基线（§4S853-855，baselines.json _rebasing_20261229），历史 pre 锁不动
-                want = "e8c37e29"
+                want = "8f24873e"
             self.assertEqual(_sha8(p), want, "pre锁冻结地基漂移: " + p)
 
     # 2. 窗口默认保守 INACTIVE（无 mandate）

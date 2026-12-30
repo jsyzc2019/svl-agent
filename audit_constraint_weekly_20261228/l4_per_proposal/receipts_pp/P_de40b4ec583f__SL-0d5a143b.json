@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:15Z",
+ "item_id": "KB-AUDIT46",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "a589f32fb3e2a68c1180a538a644060db83b7d5ab663faed39c53aa255f467f8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.42,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 492,
+   "completion_tokens": 2766,
+   "total_tokens": 3258
+  },
+  "text_source": "content",
+  "prompt_sha256": "2e8ceec4ffea5996f74c4fcc98101d72fd121aeb825899bacd323b930309fab6",
+  "prompt_chars": 1161,
+  "response_sha256": "d365ab22978b87aaf51ff476430b513cc8f9ae6a4f7c9bb41706d27c085f45e5",
+  "response_chars": 1305,
+  "text": "**根因假设**\n- shift-left 记录链路只有“写入/落账”能力，缺少对 witness 的域不变量校验：`witness.status` 未强制为 `proven`，也未强制存在完整红→绿证据，导致 `unproven`、缺红相、缺绿相、skipped/flaky 等记录可直接落账。\n- CI 全量测试只执行测试，不把“缺陷修复必须带 proven 见证”作为 required check；校验逻辑即使存在也未接入写入口和 CI 门禁，因此 §8 的“失败的检查才是约束”落空。\n- 另一个风险是把字段名语义当成判据（如 `claim/evidence` 隐含支撑方向），但未固化为机器可验的状态、退出码和提交引用；门禁必须依赖显式校验函数，而不是字段命名暗示。\n\n**最早可拦截检查（shift-left）**\n- 在 `shift-left record` 的 CLI/API/schema 写入前校验，落账前拒绝非法记录：要求 `witness.status == proven`；同时具备 red 与 green 两相证据；red 相为修复前失败（非 0/失败日志），green 相为修复后通过（0/通过日志）；包含可复现命令、提交引用、输出引用。`pending/unproven/skipped/flaky` 或缺失任一相一律拒绝。该 validator 与 CI 共用，避免两套判据漂移；历史记录可 baseline 豁免，但新增/更新记录必须过门禁。\n- 次早防线是 pre-commit/PR 检查；最终 CI 必须有独立 required job 扫描缺陷记录/PR，失败即阻断合并。\n\n**红→绿验证提纲**\n1. **Red（先写失败用例）**\n   - 写入 `witness.status=unproven` 的记录：期望写入被拒且 ledger 不新增；当前实现应接受 → 测试失败。\n   - 写入缺 red 相/缺 green 相/红绿证据非真假对应的记录：期望拒绝；当前实现应接受 → 测试失败。\n   - 构造含非法 witness 的 ledger fixture，运行 CI witness gate：期望 exit 1；当前全量测试 exit 0 → 测试失败。\n2. **Green（实现后）**\n   - 实现统一 validator，并接入写入入口、pre-commit 与 CI required job；禁止从字段名推断有效性，使用中性、显式字段（如 `witness_status`、`red_exit`、`green_exit`、`red_ref`、`green_ref`、`command`、`log_ref`）。\n   - 同一组测试转为通过：非法记录被拒、合法 `proven + red→green` 记录被接受；CI 对非法 fixture 必失败，对合法 ledger 通过。\n   - 验证分支保护：witness gate 为 required check，不能仅作 advisory；确认绕过该 job 时合并不通过。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

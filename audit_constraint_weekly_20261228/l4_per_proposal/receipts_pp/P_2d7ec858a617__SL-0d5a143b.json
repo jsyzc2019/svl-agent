@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:50Z",
+ "item_id": "KB-R06",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "1c1efecbd59f4e8510d6db1ef161c1d9f06cbabc3c20decc94fa062c5ff2189c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.999,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 199,
+   "completion_tokens": 1879,
+   "total_tokens": 2078
+  },
+  "text_source": "content",
+  "prompt_sha256": "d5f24fc09eb1cb80e945acb087f0a57fe1c7e0390830264aed86d0027256fcb9",
+  "prompt_chars": 644,
+  "response_sha256": "4eb8c6028690e8f3ee304c6e73657bb054dc1e1ea8c44e4d72c2821d13f02785",
+  "response_chars": 913,
+  "text": "### 根因假设\n- 这是框架层缺陷，不是某条记录/某个研究对象的问题：shift-left 记录模型与写入校验只保证“字段可落账”，未强制“缺陷修复记录必须带 proven 见证且具备红→绿证据”。\n- 写入路径（CLI/API/持久化）缺少语义校验，导致 `witness=unproven` 或缺少 red/green 证据的记录可直接落账。\n- CI 全量测试只覆盖研究对象行为，未把“ledger 完整性审计”作为全量测试的一部分和阻断门禁，§8『失败的检查才是约束』未落到框架执行层。\n\n### Shift-left 最早拦截点\n- **落账前校验**：在 shift-left 记录写入/提交边界（CLI/API + schema/semantic validator）立即拒绝不满足不变量的记录；同类规则前置到 pre-commit。\n- **并行的不可绕过门禁**：CI 全量测试中增加 ledger audit 步骤，发现无 proven 见证或非红绿记录即失败并阻断合并。最早能抓住的是写入时校验；CI 是防绕过兜底。\n\n### 红→绿验证提纲\n1. **红**：先加框架级测试（不绑定具体 subject）：\n   - 构造 `witness=unproven`、缺 red 证据、缺 green 证据的缺陷修复记录，断言写入/校验被拒绝且不落账；\n   - 构造含非法记录的 ledger fixture，运行 CI audit，断言返回非零并阻断。\n   当前实现应接受/放行 → 测试失败，确认红。\n2. **实现**：在记录模型/校验器加入不变量：缺陷修复记录必须 `witness.status=proven` 且 red/green 证据齐全；写入路径调用校验；CI 全量测试注册并强制运行 ledger audit，失败即阻断。增加元测试确保该门禁步骤确实被注册且不可跳过。\n3. **绿**：重跑上述测试全部通过；合法 proven+红绿记录可通过，非法记录均被拒绝；CI 对非法 fixture 失败、对干净 ledger 通过。对既有未 proven 记录做迁移/隔离并加回归测试。",
+  "coverage": 0.7308
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

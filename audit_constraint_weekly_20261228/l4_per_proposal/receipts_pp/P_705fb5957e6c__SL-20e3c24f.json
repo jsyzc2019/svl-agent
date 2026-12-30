@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:03Z",
+ "item_id": "KB-AUDIT123",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "12c4936b49bd896176f75862abe4442fa313bd3b3ef585bfb51e32bd2a4e1117",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.139,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 648,
+   "completion_tokens": 1709,
+   "total_tokens": 2357
+  },
+  "text_source": "content",
+  "prompt_sha256": "e13aa0d31f847cdd65b2e3a1b7e67a1b7136df45d32c4616e2d55cf046a3ec1c",
+  "prompt_chars": 1869,
+  "response_sha256": "fafa2a32c9816712c7fbc4d97c428d2cb3fd03ac608481d763f6a39b2ffa24dd",
+  "response_chars": 836,
+  "text": "**根因假设**：批量注入采用过宽文本/正则替换，未按文件、按作用域做结构化编辑；匹配到 `test_03` 循环体，误删 6 个文件中的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留插入循环尾。测试缺少“循环内真断言仍在”的存在性/数量守卫，且异常可能被吞或表现为 `NameError`/恒过，导致 prereg 锁测试静默空转。按计划谬误校准：跨 6 文件的注入与验证工作量、收敛轮次默认会低估，应设分文件反馈检查点，不能以“套件通过”作为完成信号。\n\n**最早可拦截检查（shift-left）**：在注入脚本写盘前做 dry-run + 逐文件不变量校验：解析/定位每个目标文件的 `test_03` 循环，要求其中存在预期数量、预期位置的 `assertEqual(_sha8(rel), sha)`；替换结果不得删除或移动该断言，只能改覆盖块，且不得把 `v` 断言混入循环尾。任一文件不满足立即失败。更早的预提交/CI 守卫是“负控”：临时篡改一个 SHA，锁测试必须真实失败；只跑正向通过不算。\n\n**Red→Green 验证提纲**：\n1. **Red**：在临时分支仅跑相关测试，确认缺失断言的 6 个文件出现 `NameError` 或改 SHA 后仍通过；记录每文件循环内断言计数/AST 位置为失败基线。\n2. **修复**：逐文件结构化编辑（AST 或精确块替换），恢复循环内 `assertEqual(_sha8(rel), sha)`，删除循环尾混入的 `v` 断言残留，保留正向用例 `v` 断言原位。\n3. **Green**：逐文件运行目标测试；校验每文件循环内断言数量/位置；对 6 个文件分别临时篡改一个 SHA，期望对应测试失败（红），恢复后通过；最后跑相关目录与全量套件。报告按文件/循环断言/正向 `v` 断言分维度，不只看总通过数；每轮验证反馈用于校准后续工时估计。",
+  "coverage": 0.4348
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

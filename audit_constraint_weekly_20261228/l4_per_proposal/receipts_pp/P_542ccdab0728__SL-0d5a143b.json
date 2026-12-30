@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:50Z",
+ "item_id": "KB-AUDIT133",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "6ca48f6ca21a30f5e38afa5e8aad6547568e2eaff2dde951585297d3192382d3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.126,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 530,
+   "completion_tokens": 2006,
+   "total_tokens": 2536
+  },
+  "text_source": "content",
+  "prompt_sha256": "7c461534c83bd7056732a432874e7e899107d3647a5d22f359e6ec31ec875d43",
+  "prompt_chars": 1487,
+  "response_sha256": "3f6a26f308bed4579a32e020a06e1ac969648d7c9d392c40e33e5bbf47bfda5a",
+  "response_chars": 825,
+  "text": "**根因假设**\n- “缺陷修复必须带 proven 见证”只停留在文档/模板，没有编码成可执行门禁：ledger schema 允许 witness 状态非 `proven`、缺少 red/green 证据；CI 全量测试只跑产品测试，未包含 ledger/门禁的负例测试；PR/merge 无 required check，因此“有记录即可落账”。\n- 本质是策略与流水线解耦，不是单个测试遗漏。\n\n**最早可拦截检查（shift-left）**\n- 在记录创建/更新时即时校验：通过 tracker workflow/API schema 或 pre-commit hook 强制 `witness.status=proven` 且包含可追溯的 red 失败证据与 green 通过证据（test/commit/run ID）；不满足直接拒绝落账。\n- 其次在 PR 阶段设 required status check 校验新增/修改记录；不要等到全量测试。\n- 设为单一硬门槛，避免把多个软性字段堆叠成“看起来合规”；以可验证字段和实际测试结果为准。\n\n**红→绿验证大纲**\n1. **红**：加入无效 fixture（`unproven`、缺 red、缺 green），断言应被拒绝；当前实现能落账，测试失败。\n2. **红**：加入有效 `proven + red/green` fixture，断言应通过，防止误杀。\n3. **绿**：实现 schema/validator + pre-commit/PR required check；非法记录拒绝、合法记录通过；CI 增加该 policy test 并设为必过。\n4. **回归**：验证 unproven、非红绿、缺证据均失败；完整证据通过；尝试绕过 hook 时 PR/CI 仍拦截；历史记录迁移或显式标记。\n5. 以正负样例的可执行结果判定，不以记录数量或判据堆叠推定可靠。",
+  "coverage": 0.6538
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

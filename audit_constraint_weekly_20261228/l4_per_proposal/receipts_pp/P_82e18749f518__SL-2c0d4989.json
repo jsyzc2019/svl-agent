@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:39Z",
+ "item_id": "KB-AUDIT37",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "b687fe85ec4eac81803278ed01a9c96d24a3a962301c4ad1cea6c7261caa575a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.645,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 438,
+   "completion_tokens": 2210,
+   "total_tokens": 2648
+  },
+  "text_source": "content",
+  "prompt_sha256": "86e129ad9f1834b9c23911b4d0a339720e2c5a322304565c4a40a614b4e7755b",
+  "prompt_chars": 1158,
+  "response_sha256": "1c2472d2c92df28a7b13f35c1164a59fafa9f42dee5952aed87789ad376cd1c0",
+  "response_chars": 1087,
+  "text": "### 根因假设\n`build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 的输入集合不一致：`--write` 只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却不重建 manifest。整点调度与全量 pytest 并发时，测试读取到“新派生文件 + 旧 manifest”的中间态，尾部 4 个依赖 manifest 一致性校验的用例成为受害者，表现为假红。本质是**写路径未事务化、manifest/派生物发布非原子、调度写与测试读缺少互斥或快照隔离**。\n\n约束来源应以仓库现有“生成物—manifest 契约”和调度器 operator policy 为准；不得由 agent 自设“允许 partial 写”目标。若必须保留 partial 写，需人工审批并显式标记，且测试/发布不得消费中间态。\n\n### 最早可左移的检查\n在 PR 阶段加**写集契约测试**，而不是等全量 pytest：\n- 断言 `build_readme_stats --write` 的实际输出集合 == manifest 输入集合；或任何 partial 模式必须显式声明且不触发 manifest 校验消费者。\n- 调度 preflight 执行 `build_readme_stats --check`：写后立即校验 manifest 与所有生成物 hash 一致；不一致则拒绝发布/告警。\n- 最小并发回归：在 manifest 校验读取期间注入一次 `--write`，断言不存在中间态。\n\n### 红→绿验证大纲\n1. **红**：固定 fixture 构造旧 manifest；调用当前 `--write` 更新 4 文档+快照；并行/顺序执行 manifest 校验，复现失配并关联尾部 4 用例。用 fake clock/monkeypatch 模拟整点调度，不依赖真实时间。\n2. **绿**：将 manifest 重建纳入同一写事务；采用临时目录+原子 rename/文件锁，确保读者只见旧版或新版；或禁止 partial 写发布。测试侧读取一致快照或加调度互斥。\n3. **回归**：并发 writer/reader 压力重复 N 次无失配；模拟整点写期间全量 pytest 通过；校验 manifest 与全部派生文档 hash 一致。\n4. **可归责**：调度日志记录触发源、写集、manifest 版本、锁获取结果；失败用例按假红 quarantine，不掩盖为真实产品失败。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

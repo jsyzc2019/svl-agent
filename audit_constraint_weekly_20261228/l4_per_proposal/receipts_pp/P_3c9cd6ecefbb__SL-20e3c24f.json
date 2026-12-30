@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:50Z",
+ "item_id": "KB-AUDIT192",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "32ad85fc31c32e53731e72b35cfb0ad87c9a4af09e5586239dd3e3887695e779",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.603,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 845,
+   "completion_tokens": 2070,
+   "total_tokens": 2915
+  },
+  "text_source": "content",
+  "prompt_sha256": "cc8bf0e04ba2e1cf8954f45d058e3e5a460e649fb13cb5021b8c3c0f513b9119",
+  "prompt_chars": 2457,
+  "response_sha256": "c7a4b4dd2d9f6320f2c3936b552861b8ef33c481b975532a6b1347a5c4774f39",
+  "response_chars": 751,
+  "text": "**根因假设**\n- 批量注入采用了跨文件、上下文不敏感的文本/正则替换，而非逐文件结构化编辑；锚点误命中 `test_03` 循环体及相邻正向用例边界，删除 `assertEqual(_sha8(rel), sha)`，并把 `v` 断言残留在循环尾。\n- 注入后只验证“测试通过/文件已改”，未验证守卫断言仍存在且能真实失败；空循环、错误缩进或 NameError 场景可表现为静默空转/恒过。\n\n**最早可捕获检查（shift-left）**\n- 在注入脚本每文件写回后立即执行 AST/CST 结构断言（不必等到 CI）：每个目标循环体必须包含 `assertEqual(_sha8(rel), sha)`，且循环尾不得含相邻正向用例的 `v` 断言。\n- 紧接着对单文件做最小负控：临时篡改一个冻结 SHA，测试必须在对应断言处失败。该检查可放入 codemod 后置钩子/pre-commit。\n\n**Red→Green 验证**\n1. **Red**：在当前坏文件上运行结构守卫与负控，应报“循环体缺少断言”或“篡改 SHA 后仍通过”，证明能捕获静默空转。\n2. **Green**：用 AST/CST 或逐文件显式补丁恢复 6 个断言、移除混入的 `v` 断言；结构守卫全绿，目标测试通过。\n3. **负控复验**：再次临时篡改一个 SHA，确认测试在 `assertEqual(_sha8(rel), sha)` 处真实失败；还原后全绿。\n4. **回归固化**：将 AST 断言存在性检查加入 CI，并保留一次负控 smoke；最后跑全量测试。\n\n注：proposal 中非劣效界值/MCID 镜像与本缺陷无直接适用关系，本缺陷是注入脚本与测试守卫完整性问题，不引入外部阈值数值。",
+  "coverage": 0.3913
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:36Z",
+ "item_id": "KB-AUDIT86",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "3bfdf3ba9b74e128418b446db01d738cffb70ca8e32d46a8284a3aff686b9175",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.334,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 438,
+   "completion_tokens": 1415,
+   "total_tokens": 1853
+  },
+  "text_source": "content",
+  "prompt_sha256": "49827b5bc6830f483faed843f69add3e1dcf86d6e6a267b423a5d79ed1a98a18",
+  "prompt_chars": 1220,
+  "response_sha256": "f5659eb6fc83ee710ccd187e20a8ba57abcc74367d590d71ff66ba034c7833e3",
+  "response_chars": 839,
+  "text": "## 根因假设\n1. defect ledger 的写入路径只校验“记录存在/字段存在”，未校验 `witness.proven == true` 以及 red→green 证据完整。\n2. CI 全量测试只跑代码测试，没有把“扫描全部 ledger 记录并验证 witness 不变量”挂到测试/门禁入口，因此坏记录可落账。\n3. 缺少与写入路径共享的单一 validator，导致本地、PR、CI 校验不一致；也没有负向用例覆盖 `proven=false`、非红绿 witness。\n\n## 最早可拦截的 shift-left 检查\n在记录落账前执行 **ledger validator**：本地 pre-commit / 写入 API 校验，PR 阶段复用同一脚本。必须 fail-closed：\n- `witness.proven === true`\n- red→green 证据完整：修复前失败证据 + 修复后通过证据（含命令/日志/提交引用）\n- 缺失或非红绿直接拒绝写入/拒绝合并\n\nCI 全量测试入口再挂载 `ledger-validate --all`，防止绕过本地检查。\n\n## red→green 验证大纲\n1. **Red**：加入测试夹具记录：\n   - `witness.proven = false`\n   - witness 缺少 red 或 green 证据\n   运行 validator 与 CI 全量测试，期望失败，并定位到具体记录与缺失字段。\n2. **Green**：补齐 validator 与 CI 门禁后：\n   - 上述非法记录仍失败\n   - 合法记录（proven + 修复前失败/修复后通过证据）通过\n3. **回归**：在临时 PR 中删除某条记录的 proof 或红绿证据，CI 必须变红；恢复后变绿。\n4. **存量处理**：对历史不合规记录执行迁移/补证；未补证前门禁保持失败，避免“只记录不门禁”再次出现。",
+  "coverage": 0.5769
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

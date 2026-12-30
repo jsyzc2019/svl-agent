@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:52Z",
+ "item_id": "KB-AUDIT170",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "06fead7677c41fcbedaaaa23e3c14bd59f0d18d1da673f3b9743c6eae0bc5335",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.276,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 611,
+   "completion_tokens": 2483,
+   "total_tokens": 3094
+  },
+  "text_source": "content",
+  "prompt_sha256": "885c1aa36da3cb316fda928cc9ee4bf608c5e9167aef07d85f085590f03e1d42",
+  "prompt_chars": 2017,
+  "response_sha256": "b1f30721433b99b659eb423e58f141caf59b4c1bcdedd6f02ef2077475f39f46",
+  "response_chars": 1008,
+  "text": "**根因假设**\n- `live_regression` 与 `test_11/12/20` 把当前仓库的可变清单（漂移/等价字段集合、剩余漂移数量）固化成快照常量，测试 oracle 与账本、测试、审计目录的增长直接耦合。\n- 缺少“合法增长无需改测试”的契约/不变量测试：新增条目先触发硬编码常量失配，形成级联假红。根因是期望值来源错误，应从单一 schema/registry 动态派生，而非手工快照。\n\n**最早可捕获检查（shift-left）**\n- 在 PR 的单元测试层、早于 `live_regression`/全量仓库扫描，加入“合成合法增长”契约测试：向 fixture 添加一个新合法字段/漂移项/审计目录条目，断言 comparator 无需修改测试常量即可通过；同时注入未知字段或非法漂移，断言仍失败。\n- 将该测试作为 CI 快速门禁（可前置到 pre-commit/PR job）：禁止期望集合与剩余计数以硬编码快照形式提交。\n\n**红→绿验证**\n1. **红**：先加入上述契约测试，当前实现因硬编码字段集合/剩余计数与合成增长数据不一致而失败；或添加合法 dummy 条目后 `test_11/12/20`/`live_regression` 假红。\n2. **绿**：在 `proof_claim_comparator.py` 建立唯一规范字段来源（schema/registry），`live_regression` 动态计算实际集合、drift/equivalence 分类及 `remaining_drift_count = len(drift_items)`；未知字段单独报错，不混入剩余数。\n3. 改写 `test_11/12/20`：删除硬编码集合和计数，改为断言不变量——drift/equivalence 分区且互斥、并集覆盖已知字段、计数等于实际条目数、合法新增不导致失败、非法漂移必失败，使用 fixture/参数化。\n4. **全量回归**：靶向测试 → 完整 CI；再做“合法增长”和“注入真实漂移”双向验证。验收标准：新增账本/测试/审计目录无需手工同步仍绿，真实漂移仍红；输出漂移明细、数量、分类及判据假设，而非仅 pass/fail（借用提案中“避免单一二元裁定、附可解释量与敏感性”的原则；其中 p 值/贝叶斯统计内容本身不适用于本工程缺陷）。",
+  "coverage": 0.65
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

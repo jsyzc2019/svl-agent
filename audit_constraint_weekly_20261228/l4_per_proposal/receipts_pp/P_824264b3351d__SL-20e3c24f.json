@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:22Z",
+ "item_id": "KB-R-MKT01",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "00486b3f2fe78b7d1f72a2b054b2eb1d4d5a3c155c74763b758c80822e638d60",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 6.837,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 332,
+   "completion_tokens": 1168,
+   "total_tokens": 1500
+  },
+  "text_source": "content",
+  "prompt_sha256": "b9c3577ac7f9d86c5371becb061341ed77f132b4006288b223a1d94091a9c07e",
+  "prompt_chars": 900,
+  "response_sha256": "eff528658825a4610e132a0d52095e98167f9f26df5256be0f24bdff05a1dda1",
+  "response_chars": 1259,
+  "text": "## 说明\nproposal guidance 中关于回测前视偏差（t-1 信号 / t 日执行）的内容与本缺陷无关，属于无关注入，不纳入本方案。\n\n## 根因假设\n- 为批量注入 prereg 冻结 SHA 覆盖块，使用了全局/非锚定的文本替换（正则或 `str.replace`），匹配模式过于宽松且跨文件复用，命中了 `tests/.../test_aei_verification/` 下 6 个测试文件 `test_03` **循环体内部**的 `assertEqual(_sha8(rel), sha)` 行并将其一并删除；\n- 同一替换还越界吞并/错位了相邻正向用例的 `v` 断言，使其残留在循环尾部，形成孤立的 `v` 引用（NameError）或使循环体为空/仅剩无断言语句（恒过空转）；\n- 直接后果：prereg 锁测试不再真正校验 SHA，注入后测试“通过”是假绿。\n\n## 最早能拦住它的检查（shift-left）\n1. **注入方式本身**：逐文件结构化编辑（AST/libcst 或唯一锚点 patch），禁用无锚点跨文件正则；生成逐文件 diff 供人工确认。\n2. **提交前守卫（最快、成本最低的真实拦截点）**：\n   - 断言计数不变量：注入前后每个测试文件的 `assert` 数量不得下降（6 个文件各 -1 即报警）；\n   - AST 结构校验：`test_03` 的循环体（for/while body）必须包含 ≥1 条对 `_sha8(...)` 与 `sha` 的断言；循环尾不得出现无来源的 `v` 标识符；\n   - 禁止空循环 / 无断言循环（pytest 收集到的断言数为 0 视为失败）。\n3. **“守卫还在真断言”最小验证**：临时篡改任一冻结 SHA，测试必须真实失败。这是唯一能区分“真绿”与“空转绿”的检查，应在 PR 门禁自动执行（mutation check），而非仅看注入后测试是否通过。\n\n## 红→绿验证\n**Red（复现缺陷）**\n- 在当前缺陷版本上篡改一个冻结 SHA：测试仍通过或抛 NameError → 证明为空转/残断言；\n- 对比注入前后断言数，6 个文件各少 1 条，且循环尾出现 `v` 残留。\n\n**修复**\n- 用结构化编辑逐文件恢复 6 条 `assertEqual(_sha8(rel), sha)`，移除循环尾混入的 `v` 断言；\n- 重新校验 `test_03` 循环体 AST 含 SHA 断言、文件断言计数 ≥ 注入前基线。\n\n**Green（通过判据）**\n- 正确 SHA 下全部用例通过；\n- 篡改任一 SHA 后对应用例**必须失败**，恢复后再次通过；\n- CI 门禁：断言计数不下降 + 循环体断言存在 + 无孤立 `v` 引用，全部满足。\n\n**教训固化**：多文件同模式文本注入必须逐文件结构化编辑，并跑“篡改一个 SHA 看是否真失败”的最小验证，不能只看注入后是否通过。",
+  "coverage": 0.6377
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

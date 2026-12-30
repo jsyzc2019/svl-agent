@@ -1,0 +1,34 @@
+{
+ "schema": "l4b-baseline/v1",
+ "ts": "2026-12-30T07:43:35Z",
+ "task_id": "SL-a378f9f2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.324,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 214,
+   "completion_tokens": 1947,
+   "total_tokens": 2161
+  },
+  "text_source": "content",
+  "prompt_sha256": "b0c11018f607e78f60238d5bb334849e0dbf6e3f976da77671660f2c2db30148",
+  "prompt_chars": 602,
+  "response_sha256": "e1ab7e7de730cda92b1158b4829cc0475af1d3d0996e706b4626b2f5797c9eab",
+  "response_chars": 1197,
+  "text": "### 根因假设\n- `live_regression` 将“漂移/等价字段集合”和“剩余漂移数量”固化成了当前仓库状态的快照常量；`test_11/12/20` 又重复固化同一套快照。\n- 期望值不是从账本/测试/审计目录的权威清单动态推导，而是与当前仓库规模强绑定。合法新增条目会改变集合与计数，导致生产逻辑和测试同时假红，必须手工同步。\n- 本质是 **测试 oracle / 期望值来源设计缺陷**：把可变仓库清单当成稳定契约，且缺少“合法增长不应要求改常量”的回归测试。\n\n### 最早可拦截检查（Shift-Left）\n在单元测试层/PR CI 增加一个快速契约测试：用临时仓库 fixture 构造基线清单，再合法新增一条账本/测试/审计条目，断言 `live_regression` 能自动从权威清单推导集合与剩余计数，且无需修改任何硬编码常量。  \n同时加轻量静态守卫：禁止在 `proof_claim_comparator.py` 和对应测试中继续写入字段集合/剩余数量的字面量快照。该检查应在完整集成测试前运行，可在 PR 阶段最早暴露问题。\n\n### 红→绿验证提纲\n1. **红：复现**\n   - 在临时 fixture 中加入一条合法账本/测试/审计条目，不改现有快照常量。\n   - 运行 `pytest tests/test_proof_claim_comparator_20261201.py -k 'test_11 or test_12 or test_20'`。\n   - 预期 `test_11/12/20` 或 `live_regression` 因集合/剩余计数不匹配而失败，确认失败来自快照腐坏而非业务逻辑错误。\n\n2. **绿：修复**\n   - 引入单一权威来源（manifest/扫描器/loader）生成字段集合与剩余漂移计数；`live_regression` 从该来源推导，不再硬编码快照。\n   - 若确需快照，改为独立生成产物，提供更新脚本并在 CI 做 fresh-diff 校验，不把快照写进生产逻辑和手写测试。\n   - 将 `test_11/12/20` 改为基于派生期望、集合不变量或合成 fixture 断言，例如“剩余数 = 派生总数 - 已解决数”“漂移/等价集合互斥且覆盖完整”。\n   - 新增回归测试：合法增长 fixture 后无需改常量仍全绿。\n   - 增加静态守卫，防止重新引入硬编码集合/计数。\n\n3. **验收**\n   - 目标测试通过；新增合法条目场景通过；全量 `proof_claim_comparator` 测试及 CI 通过。\n   - 验收标准：仓库合法增长时，只更新权威清单/数据，不需要手工同步 `live_regression` 和 `test_11/12/20` 中的快照。",
+  "coverage": 0.65
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

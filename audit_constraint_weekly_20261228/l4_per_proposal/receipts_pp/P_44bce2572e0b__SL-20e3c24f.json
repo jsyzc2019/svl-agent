@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:16Z",
+ "item_id": "KB-AUDIT156",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "97bf5b4066fd5967ea64d1081623d1c50e7776eb335c80835d91282cca0fa2c0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.543,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 674,
+   "completion_tokens": 2543,
+   "total_tokens": 3217
+  },
+  "text_source": "content",
+  "prompt_sha256": "1f9d6a3b8eb47c3ce7137ce642783374ba5c12782e6c3e50862133554bd5bdf8",
+  "prompt_chars": 1937,
+  "response_sha256": "0d6a13f336d804c07a48100d65aafe1d5fbf16564de51a997db84179914ca464",
+  "response_chars": 988,
+  "text": "**根因假设**\n- 批量注入用文本替换跨 6 个文件套同一模式，未按 AST/缩进/循环作用域限定替换边界；误把 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 当作可删/可替换片段，同时把相邻正向用例的 `v` 断言按错误锚点落进循环尾。\n- 校验只看“注入后测试是否通过”，没有证明守卫仍有判别力：`v` 未定义时表现为 `NameError`，在作用域内时可能恒过，导致 prereg 锁测试静默空转。循环内断言属于“低显著度、易被全局改写”的判据，编辑前后未保留断言数量/作用域变化记录。\n\n**最早可拦截点（shift-left）**\n- 在写回每个文件前后立即拦截，而非等 CI/全量测试：改用结构化编辑（AST/libcst 或按函数/循环节点替换）；写回前若目标断言计数下降则拒绝。\n- 写回后逐文件解析确认：`test_03` 循环体至少包含 `assertEqual(_sha8(rel), sha)`，循环尾无 `v` 断言，且作用域正确。\n- 紧接做单文件 SHA canary：临时把预期 SHA 改 1 位，要求对应测试真实失败；失败日志保留为可检测的变更记录，不靠“通过”掩盖反例。\n\n**红→绿验证**\n1. **红（结构）**：运行 AST 守卫，6 个目标文件应失败：循环体缺 `sha` 断言或混入 `v` 断言；保存输出。\n2. **红（判别力）**：在未修复文件上临时篡改一个 SHA 运行 `test_03`；期望因 `sha` 断言失败，实际若通过/`NameError`/其他断言失败，即确认空转或作用域污染。\n3. **修复**：逐文件结构化恢复 `assertEqual(_sha8(rel), sha)` 到循环体正确层级，移除循环尾 `v` 断言；diff 核对断言数量与作用域，避免再次跨文件统一文本替换。\n4. **绿**：结构守卫通过；恢复原 SHA 后目标测试通过；再次篡改 SHA 必须由 `sha` 断言真实失败，还原后通过；对每个改动文件执行 canary；最后跑全量测试与提交前门禁。\n5. **防复发**：注入脚本增加幂等检查、断言降级拒绝和变更清单；CI 定期跑 SHA mutation canary，确保低显著度守卫每次都能被察觉，而非一次性检查。",
+  "coverage": 0.4783
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

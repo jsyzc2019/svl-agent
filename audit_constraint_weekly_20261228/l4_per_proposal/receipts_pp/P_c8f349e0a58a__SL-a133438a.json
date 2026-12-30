@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:15Z",
+ "item_id": "KB-AUDIT130",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "c36e61fe27b0d6ed9d0aaeee1b873e90de01257d09fdf7e54924cc571735821b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.868,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 699,
+   "completion_tokens": 1950,
+   "total_tokens": 2649
+  },
+  "text_source": "content",
+  "prompt_sha256": "03f21d3a4cc9bff320e57ca6362c29bc0d60003de9ee942f617e94507dfeee29",
+  "prompt_chars": 1965,
+  "response_sha256": "2a44f0109781692e9aafec3d529ab672515b5fa890bca6c5a5a3494fab2c18a7",
+  "response_chars": 1206,
+  "text": "## 根因假设\n四条非绿共享“门禁缺位 + 期望脆弱”，不是单点实现错：\n1. **boundary_attestation 性能**：扫描器对每行先无条件 `re.split`，再对 77M 做 `fullmatch`；成本随全仓行数线性放大，且未把“字面前缀命中”这一必要条件前置为廉价预过滤，冷扫描必然超时。\n2. **live_regression NO_CONTRACT**：新增用例与主/二级契约登记未做成同一原子变更；检查器遇缺登记直接判 `NO_CONTRACT`，导致 6 例无 `all_passed` 的盲区累积。\n3. **跨模块地基互钉陈旧**：再基线采用局部更新而非全仓扫钉；一处基线变化未级联到全部互钉点，本轮暴露 49 处中的 3 处陈旧。\n4. **proof_claim_comparator 快照腐坏**：把合法增长后的期望硬编码为快照；仓库正常增长即打破精确匹配，属于结构脆弱而非真实回归。\n\n## 最早可拦截检查（shift-left）\n- **扫描器**：PR 阶段静态规则 + 大语料单测/微基准：未做字面前缀预过滤不得进入 `split/fullmatch`；CI 设冷扫描时延预算，超预算即红。\n- **契约**：新增/修改 `live_regression` 的同一提交强制校验 `all_passed` + 主/二级契约登记；PR 模板/清单静态门禁，缺一不合并。\n- **互钉**：任何基线变更触发 pre-commit/CI 全仓扫钉，提交必须带全量扫钉结果；禁止局部再基线。\n- **proof 比较器**：用“仓库合法增长”夹具做契约测试；期望应由结构不变量/生成清单推导，禁止硬编码全量快照。\n\n## 红→绿验证大纲\n1. **红**：在旧实现上分别复现：大语料扫描超预算；缺 `all_passed`/二级契约报 `NO_CONTRACT`；全仓扫钉检出 3 处陈旧；合法增长夹具打挂硬编码快照。必须因预期原因失败，而非环境噪声。\n2. **绿**：\n   - 扫描器：先字面前缀预过滤，仅在必要条件下分词/fullmatch；大语料冷扫描低于预算且结果不变。\n   - 契约：补齐 6 例登记与 `all_passed`；新增缺登记负例仍应红，正例绿，`NO_CONTRACT=0`。\n   - 互钉：一次性全仓再基线 49 处；全仓扫钉 0 陈旧，重复触发无级联。\n   - 比较器：合法增长通过，真实漂移/损坏仍失败；不再依赖静态全量快照。\n3. **防“回归均值”伪改善**：失败后复测天然回落，不能对按基线失败挑出的子样本单次复测即宣判通过。采用全量 10 例/全仓复测、预锁通过阈值、多次运行取中位数/P95 并估计运行噪声；保留未改动对照或历史分布。若改善只出现在失败子集复测、在全量或重复运行中消失，则视为 RTM/噪声，不算绿。",
+  "coverage": 0.5974
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

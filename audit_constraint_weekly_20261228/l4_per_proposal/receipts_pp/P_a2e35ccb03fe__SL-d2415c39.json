@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:18Z",
+ "item_id": "KB-AUDIT179",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "f83bcbf5e693e881cf58ce23c6cb5e11073e5bdac3ca455d7fbc40fef85b1505",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.422,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 645,
+   "completion_tokens": 2420,
+   "total_tokens": 3065
+  },
+  "text_source": "content",
+  "prompt_sha256": "f570271c493e674864b0aad1f681543b239a3073b411895659df19f0d1990c36",
+  "prompt_chars": 2153,
+  "response_sha256": "98848330f77ed024101b7fc76d3fbd82da6d39c89b0190941521090a49d1d91d",
+  "response_chars": 993,
+  "text": "**根因假设**\n- 单一事实源缺失：`baselines.json` 顶层镜像与 `seven_piece` 双处并存且都可手工编辑，散点 SHA 钉遍布约 95 个文件，未由 canonical 源生成或引用。\n- 因此 KB 写回必须多轮同步（约 40 分钟、6 轮），双处不一致制造 4 类假红，全仓手工替换又误改历史行。\n- `shift_left fingerprint 2ddc342e` 同类复发说明上次只修了实例，未修“重复指纹/散点手工 SHA 钉”这一类，且缺 repo-wide 门禁。\n\n**Shift-left 最早检查**\n- 在 pre-commit/IDE 阶段、最迟 PR CI 执行“单一事实源 + 禁散点手工钉”检查：\n  - 加载 `baselines.json`，断言顶层镜像与 `seven_piece` 不能同时作为手工源；若双存，则一处必须为生成物且逐字段相等。\n  - 扫描全仓 SHA/fingerprint 钉，非 allowlist 生成文件或非 canonical 引用即失败。\n  - 对历史行/受保护路径加 diff guard，只允许生成或追加变更。\n- 该检查应在写回脚本运行前失败，而不是等 6 轮同步后暴露。\n\n**红→绿验证**\n1. **红**：加入回归 fixture：顶层与 `seven_piece` 同存且一处漂移；散点文件手工改一个 SHA；预期 pre-commit/CI 立即失败。同时记录当前 40min、~95 文件、6 轮、4 类假红基线。\n2. **绿**：收敛 `baselines.json` 为单一 canonical（删除顶层镜像，或标记为生成物并自动派生）；散点 SHA 钉改为引用 canonical key 或由生成脚本产出；写回脚本先 dry-run、幂等、禁止改历史行；CODEOWNERS/保护路径限制手工编辑；把 `2ddc342e` 同类规则加入 lint/test。\n3. **验证**：CI 全绿；写回 dry-run 受影响文件显著下降且无历史行变更；连续多轮同步无新增 diff；注入一次手工 SHA 改动确认在 pre-commit/CI 最早失败。验收：双处不可同时手工编辑、零非 allowlist 手工 SHA 钉、假红为 0、同类缺陷有回归测试。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

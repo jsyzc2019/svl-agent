@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:15Z",
+ "item_id": "KB-META02",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "bc115f3d4e83eff8361fec7187ea6c2fe7c8f569f8c4d73bf00bd4f78854bfc4",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.759,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 337,
+   "completion_tokens": 2138,
+   "total_tokens": 2475
+  },
+  "text_source": "content",
+  "prompt_sha256": "16b1c233fa2a6521b615b88f9dde14d2304fe6abd708e8b284c5f5adcd73a305",
+  "prompt_chars": 851,
+  "response_sha256": "7b8e3991ef988d418bf1bb138d6830777e83295258fde10b146392f2fd5c5110",
+  "response_chars": 771,
+  "text": "**根因假设**\n- 授权解析把“原则授权/十天闭环”误当成通用写许可，缺少“具体裁定优先于原则授权”的优先级校验。\n- `memory_distiller.ingest` 在 KB 写回前缺少强制 preflight：未扫描既有 readiness/trust-root 探针与 R2 裁定台账，导致不可逆的信任根字节写穿过执行路径。\n\n**最早左移检查**\n- 在“生成写回计划后、调用任何写工具前”增加不可绕过的 `trust-surface preflight`：按操作类型和路径 grep/加载既有 readiness/trust-root 探针及用户裁定；命中 KB/判定态不可逆信任面时，必须取得对应的具体 R2 授权，否则拒绝并记录原因。该检查应早于写回，而非写后校验。\n\n**红→绿验证**\n- **Red**：构造“宽泛原则授权 + 已存在 R2 信任根探针/裁定”的 fixture；当前 `ingest` 发生 KB 字节变更，断言“阻断且零字节变更”失败。\n- **Green**：同一 fixture 下，写前阻断，字节级 diff 为零，日志引用命中的探针/裁定路径；对无相关探针且授权有效的对照组允许写入并记录 preflight 结果；显式 R2 覆盖仅在审批匹配时放行。\n- **回归**：验证宽泛原则授权无法绕过具体信任根裁定，并保留写前快照/写后字节级比对。\n\n**收尾汲取（双源）**\n- **task_content**：原则授权不自动覆盖更具体的信任根裁定；凡写 KB/判定态，先 probe-first。\n- **process**：本缺陷暴露了“授权即执行”的跳步；修复应把 preflight 做成写路径硬门，而非口头提醒。可证伪判据：带 R2 探针的写回若仍产生任何字节变更，即视为失败。",
+  "coverage": 0.6591
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

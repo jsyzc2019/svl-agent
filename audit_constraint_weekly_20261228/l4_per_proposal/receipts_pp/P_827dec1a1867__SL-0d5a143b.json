@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:59Z",
+ "item_id": "KB-AUDIT171",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "842333f49b3637abd41e8dd377dc77c2db073e8e3a9b106b3a20e0b7354b3283",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.634,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 553,
+   "completion_tokens": 1845,
+   "total_tokens": 2398
+  },
+  "text_source": "content",
+  "prompt_sha256": "0df492c22add04b8281d4157fc80e5fb6ed2b0eb00951bc4f2268bbf8f6e7e8c",
+  "prompt_chars": 1617,
+  "response_sha256": "39b254c4b38baae612456666d4db9984be552896ba5f8d5c65705ad36d114174",
+  "response_chars": 890,
+  "text": "## 根因假设\n- **落账路径缺少状态门禁**：记录写入/提交只校验“有记录/字段存在”，未校验 witness 是否 `proven`、是否具备红→绿证据（修复前失败、修复后通过）及方向正确性。\n- **CI 只跑测试、不做证据契约强制**：全量测试未把 defect ledger 的 witness 完整性作为必过门禁，导致非法记录可落账，§8“失败的检查才是约束”落空。\n- 借用 Type S/M 镜像：**不能把单一“有记录/通过”布尔当唯一判据**；`proven` 是必要条件而非充分条件，还需校验红→绿方向、证据完整性与弱证据/不确定性标注。\n\n## 最早可抓住的检查（shift-left）\n- **记录落账前校验**：在 defect ledger 的写入入口（CLI/API/writer）和提交前钩子中执行 schema + 状态机校验，拒绝无 witness、未 `proven`、非红→绿记录。\n- **PR 预合并契约检查**：对新增/变更记录强制校验 witness 关联、red/green 日志、commit/test 标识、时间戳与证据强度字段。\n- **CI 全量必过 job**：将同一 validator 接入全量测试并设为阻塞门禁；失败即不可合并，不能仅告警或记录。\n\n## 红→绿验证提纲\n1. **红**：新增契约测试构造三类非法记录——无 witness、witness 未 `proven`、witness 非红→绿（缺 red 或 green、方向反）——经真实落账路径提交，断言必须被拒绝/CI 失败。当前系统接受则测试失败，证明门禁缺失。\n2. **绿**：实现统一 validator 并接入所有落账入口与 CI 必过 job；非法记录被拒绝且 CI 阻塞，合法 `proven` 红→绿记录可通过。\n3. **防伪/回归**：覆盖篡改状态、只有通过无基线、只有基线无通过、复制日志、弱证据未标注、缺外部锚定/评审裁定等场景均失败；输出证据强度与不确定性，不以单一 `proven` 布尔替代方向与证据充分性检查。",
+  "coverage": 0.6923
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

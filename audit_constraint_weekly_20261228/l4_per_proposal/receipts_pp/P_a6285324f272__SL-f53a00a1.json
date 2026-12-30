@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:03Z",
+ "item_id": "KB-AUDIT188",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "58faa4c2750a1092f8814f2f4887cf48cf04cd0910c37c14450d50167e803f5e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.684,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 823,
+   "completion_tokens": 2116,
+   "total_tokens": 2939
+  },
+  "text_source": "content",
+  "prompt_sha256": "79527e4bcaa3336d5aa105c380c63036cd7f50c3c9eb188d50679a6aaaffd748",
+  "prompt_chars": 2490,
+  "response_sha256": "756a574a84d0e47fec008ad5d55c247a48d5ae2540d93222cef8176c9906dde5",
+  "response_chars": 883,
+  "text": "## 根因假设\n高概率根因是测试共享态污染：`setUpClass` 加载的 `cls.prereg` 是可变 dict，`test_01_prereg_pre_lock` 中 `frozen` 若为 `cls.prereg` 的别名，则 `frozen[_k]=…` 会原地改写类级共享对象；`test_02_prereg_digest_intact_after_backfill` 再从同一 `cls.prereg` 重算 digest，导致执行顺序耦合的假红（`9bd919d2≠6158d095`）。两个测试文件均需排查同类 `frozen` 别名写入。\n\n## 最早可捕获检查（Shift-left）\n在 fixture 层加“逐测试不可变快照”守卫：每个测试前后对 `cls.prereg` 做规范化 JSON/hash 快照，测试结束即断言未变；这样 `test_01` 第一次原地写时就失败，早于 `test_02` 的 digest 对拍。CI 侧再辅以反向/随机顺序运行或 AST/规则禁止 `cls.prereg[...] =`。\n\n## 红→绿验证\n1. **红**：按 `test_01 → test_02` 顺序运行，复现 `9bd919d2≠6158d095`；单独运行 `test_02` 应通过，确认顺序依赖。\n2. **修**：`test_01` 改为 `frozen = dict(cls.prereg)` 局部副本（若 JSON 有嵌套则 `copy.deepcopy`），不得写回 `cls.prereg`；增加上述 fixture 快照守卫/回归断言。\n3. **绿**：分别按正序、反序、单测、随机顺序运行两个测试文件，digest 均与 prereg 锁定值一致；守卫通过；全量相关测试通过。\n\n> proposal guidance 的二分/样本量方法学不直接适用于本测试污染缺陷；仅保留其“判据对齐真实决策单元”原则：此处决策单元是单个测试的局部 fixture 副本，隔离判据应落在逐测试快照，而非全局顺序假设。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

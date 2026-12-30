@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:01Z",
+ "item_id": "KB-E01",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "a5734811b3f626c4eec0189afd1c36f80cd8bcf65022287a5d6ec5de218e97e3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.239,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 240,
+   "completion_tokens": 2347,
+   "total_tokens": 2587
+  },
+  "text_source": "content",
+  "prompt_sha256": "2d63967d29efc843e16f1151b06fe639840b03f56ed91ea6504ecac54a116f6f",
+  "prompt_chars": 692,
+  "response_sha256": "38e3b31be19ba0774282c032b0989a145557f61696dec3ecf7e3fc04e56eaa9e",
+  "response_chars": 1081,
+  "text": "### 根因假设\n不是单次 SHA 替换失误，而是**缺少单一真相源与生成式约束**：\n1. `baselines.json` 顶层镜像与 `seven_piece` 双处并存，且无唯一 canonical owner，读写路径可能各取一份，导致同步漂移。\n2. SHA 钉仍靠手工散点替换，批量替换未限制变更闭包，误伤历史行；写回非幂等，才出现 6 轮同步、~95 文件、40 分钟与 4 类假红。\n3. `shift_left` fingerprint `2ddc342e` 复发说明上次只修了数据点，没有把“禁止双源/禁止散点手工 SHA/生成物新鲜度/历史行保护”变成强制门禁。\n\n### 最早可拦截检查（Shift-Left）\n在**编辑前/提交前及 KB 写回脚本第一步**加入 `baselines` 严格检查：\n- 断言仅有唯一 canonical 源；顶层 mirror 若保留则必须由生成器产生且与 canonical 字节一致。\n- 断言所有派生 SHA 钉均由生成器产出；禁止 allowlist 外的散点 SHA 字面量。\n- dry-run 计算变更闭包，超出预期路径或命中历史行即失败。\n- 将 `2ddc342e` 固化为回归 fixture，防止同类复发。\n\n### Red → Green 验证\n**Red：**\n- 构造“顶层镜像与 `seven_piece` 不一致 + 历史行含 SHA 字面量”的 fixture，运行严格检查应失败并给出明确错误码。\n- 构造一次写回 dry-run，若未在写入前拒绝、或变更闭包越界，测试判红；确认能复现 `2ddc342e` 同类失败。\n\n**Green：**\n- 选定唯一 canonical 源，另一处改为生成物或删除；所有 SHA 钉由生成器统一物化，禁止手工散点替换。\n- 接入 pre-commit/PR CI 与写回 preflight 双门禁；保护历史行，变更闭包必须可解释。\n- 连续执行生成器两次：第二次必须零 diff（收敛）；严格检查、回归测试、相关写回演练全绿；历史行未改、无越界文件、无假红类别。\n\n### PDCA 停止条件\n- 单次写回预算：**≤ 10 分钟且仅限生成清单路径**；超过即停止并回滚。\n- 自动收敛最多 **2 轮**；第二轮仍有 diff、或出现历史行改动/越界文件，立即停止，禁止继续手工 `sed` 扩散，转人工评审。\n- 上线后一个周期内若门禁被绕过或同类 fingerprint 再现，则升级为阻断式门禁并重开 PDCA。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

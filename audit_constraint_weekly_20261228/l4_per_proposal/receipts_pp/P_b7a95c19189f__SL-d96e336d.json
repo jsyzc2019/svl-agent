@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:09Z",
+ "item_id": "KB-AUDIT80",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "f5f0ed7028dea5a99b4832ee38d51ffde2e6ec244bccce5aa1a7f3cebbe66cf5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.478,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 265,
+   "completion_tokens": 2141,
+   "total_tokens": 2406
+  },
+  "text_source": "content",
+  "prompt_sha256": "80b44175ebf9a8b8af0fa18f8481d108a1b9288d13fd9e95c2dee18ad1780733",
+  "prompt_chars": 774,
+  "response_sha256": "b6a439413a04718a1a999a10ac473842450464125f6048f1a74016590ebc427f",
+  "response_chars": 1394,
+  "text": "## 根因假设\n1. DeepSeek 响应适配字段映射不完整：`vendor_proposer.propose` 的回退逻辑只读取/依赖 `reasoning`，而 DeepSeek 实际返回 `reasoning_content`；HTTP 200 被当作成功路径，但抽取出的 `text=None`。\n2. 错误分类过粗：`propose` 未在响应解析边界抛出结构化 `ProviderResponseSchemaError`，实验单元把 `None` 直接归类为 `empty_response`，混淆了“字段映射/协议不匹配”和“真实空响应”。\n3. 证据同源风险：即使解析器修好，若实验单元或报告层仍硬编码 `empty_response`、字段名或统计结论，会出现“诊断已修、报告层复发”的 wrong-evidence。分类和报告必须从同一个结构化证据对象生成，而不是各自拼结论。\n\n## 最早可拦截检查（shift-left）\n在 `propose` 的 HTTP 响应解析边界、进入实验单元之前增加契约测试/校验：\n- 用录制的 DeepSeek 响应 fixture：HTTP 200，仅含 `reasoning_content`，不含 `reasoning`；断言 `propose` 返回非空 `text`，且 `field_used=reasoning_content`。\n- 对未知/缺失字段立即抛结构化 `ProviderResponseSchemaError`，携带 provider、raw keys、期望字段；只有确认内容字段存在且为空时才允许分类为 `empty_response`。\n- CI 中按 vendor 响应 fixture 跑解析契约测试；该检查早于实验单元分类和报告生成。\n\n## Red→Green 验证 outline\n**Red**\n- 新增失败测试：DeepSeek fixture（HTTP 200 + `reasoning_content`）调用 `propose`，当前得到 `None` 或被判 `empty_response`，断言失败。\n- 新增失败测试：无已知文本字段的响应应抛 `ProviderResponseSchemaError`，当前却落入 `empty_response`，断言失败。\n- 新增报告证据测试：给定 `schema_mismatch` 结构化结果，报告必须输出 schema mismatch 且计数由证据动态计算；当前硬编码/错误归类导致失败。\n\n**Green**\n- 更新适配器字段映射：DeepSeek 显式支持 `reasoning_content`；回退顺序明确；无法抽取文本时抛结构化错误，不静默返回 `None`。\n- 实验单元按结构化 `error_code` 分类：`empty_response` 仅用于真实空内容；schema/parse 错误单独归类。\n- 报告层只消费同一结构化证据对象（`field_used`、`raw_keys`、`error_code`、`text_present`），动态生成结论与计数，禁止硬编码“empty_response”或统计值。\n- 先跑新增红→绿用例，再跑全量契约/回归；确认报告中的原因和计数与实测证据逐项一致。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

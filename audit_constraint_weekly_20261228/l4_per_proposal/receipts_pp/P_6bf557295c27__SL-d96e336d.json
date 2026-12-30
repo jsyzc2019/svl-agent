@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:26Z",
+ "item_id": "KB-SIM10",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "0890aacfb45eb40ee7548c1a3df4ed63a56cee7dade6629905d8a436922fc802",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.678,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 214,
+   "completion_tokens": 1659,
+   "total_tokens": 1873
+  },
+  "text_source": "content",
+  "prompt_sha256": "2d05bf89b188c751f8d1886e686ff0637a45195d843749dc1776c5abb8ea2bf8",
+  "prompt_chars": 695,
+  "response_sha256": "949560761184056f86cd46682c299e6c6dfab6627179c5024b499896e0725e89",
+  "response_chars": 991,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应归一化层只回退读取 `reasoning`，而 DeepSeek 返回 `reasoning_content`；当 `content` 为空且仅含 `reasoning_content` 时，归一化后 `text=None`。实验单元把“归一化字段缺失”与“模型真实空响应”混为一类，HTTP 200 被误判为 `empty_response`。次要根因是缺少 provider 响应字段契约校验与 200 响应内容校验。\n\n**最早可拦截检查（shift-left）**  \n在适配器/归一化层的 CI 契约测试中用真实 DeepSeek 200 响应夹具（含 `reasoning_content`、无有效 `content`）断言 `propose` 输出 `text` 非空且不产生 `empty_response`。更早可在进入实验单元前做“HTTP 200 必须存在至少一个已识别文本字段”的入口校验，将字段缺失标为 `provider_schema_mismatch` 而非 `empty_response`。\n\n**红→绿验证**\n1. **红**：新增 DeepSeek 夹具测试，期望 `text == reasoning_content` 且非 `empty_response`；当前代码应失败于 `text=None`。\n2. **红**：补充优先级/回归测试：`content` 优先，其次 `reasoning_content`，再 `reasoning`；空白 `content` 但存在 `reasoning_content` 不得判空。\n3. **绿**：归一化层按候选字段提取并把字段缺失与真实空响应区分；仅所有候选字段均缺失/空白才报 `empty_response`，附带缺失字段诊断但不记录敏感原文。\n4. **绿**：运行既有 provider 回归、真正空响应仍报 `empty_response`、HTTP 错误不误分类，并回放实验单元确认不再误判。\n5. **证据门禁**：记录该 shift-left 门禁证据时须满足 `predicted_at ≤ observed_at`；若为事后补测，标注 post-hoc 并降级，不得回填时间冒充事前预测。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

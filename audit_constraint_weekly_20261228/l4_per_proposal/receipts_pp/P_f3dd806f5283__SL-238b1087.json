@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:37Z",
+ "item_id": "KB-AUDIT86",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "3bfdf3ba9b74e128418b446db01d738cffb70ca8e32d46a8284a3aff686b9175",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.317,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 445,
+   "completion_tokens": 1559,
+   "total_tokens": 2004
+  },
+  "text_source": "content",
+  "prompt_sha256": "4942be5b24294d3702db56e2b06135e7c48a4d1fa6a035c99a7302513e0e7d58",
+  "prompt_chars": 1227,
+  "response_sha256": "2951e940dd220c14a4d763a3210a0051f6c010638f909939c59abf8d06c9654c",
+  "response_chars": 677,
+  "text": "**根因假设**\n- “账本历史行零回改”仅靠纪律，写回链路没有可执行不变式：R5 批量替换对全账本做文本匹配后回写，未区分“历史区”和“追加区”，误改历史行 `§4S855 补记十一`；事后靠人工发现回退，说明防线在事后。\n- 与 `2ddc342e` 同类复发：缺少 append-only 保护。次因是替换/检测按全局字符串而非精确行 ID、行首锚点或段边界执行，存在跨段命中及自命中风险（参考 guidance 的 self-pollution 教训：扫描前剔除自身函数/测试体，按精确签名判定）。\n\n**最早 shift-left 检查**\n- 放在写回入口/提交前，而非事后 CI：读取 base 账本，计算历史前缀 hash；候选写回必须满足“历史前缀逐字节不变、仅尾部追加或显式修订区”。不满足即拒绝。\n- 批量替换只允许作用于新增/待追加区；不得全账本替换。CI 再补一道 diff 检查：历史行被修改/删除即 fail。\n\n**Red→Green 验证**\n1. **Red**：构造含历史行 `§4S855` 的临时账本，运行 R5 批量替换目标字符串；断言历史行被改动，复现缺陷。\n2. **Green**：加历史前缀 hash/append-only guard 与精确行首/段边界替换；同 fixture 下历史行 hash 不变，写回被拒绝或仅追加区变化。\n3. **回归**：补 `2ddc342e` 同类用例；补新增补记含相同字符串不误触发历史回改；若检测器扫描源码/测试，先排除自身函数体并按精确签名匹配，防止自命中。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

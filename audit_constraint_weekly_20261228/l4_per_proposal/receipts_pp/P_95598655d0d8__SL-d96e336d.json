@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:46Z",
+ "item_id": "KB-AUDIT43",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "b7667d9874c8a037713e80c0410a6e07d8f9116dbe16bde37b3c28d6d7f6548c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.735,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 462,
+   "completion_tokens": 3034,
+   "total_tokens": 3496
+  },
+  "text_source": "content",
+  "prompt_sha256": "5569ea932a7b3d382f728a10ee201e9c2ccb0cf324d2f20a240ed280b8a2e84f",
+  "prompt_chars": 1282,
+  "response_sha256": "faf911c29c1a4315c847691615ec5a2d0c67233efd9417db153e60c4d907c5c5",
+  "response_chars": 1160,
+  "text": "**根因假设**\n- `vendor_proposer.propose` 的响应归一化/回退路径只读取 `reasoning`，未按 provider 映射 DeepSeek 的 `reasoning_content`。DeepSeek 返回 HTTP 200 时可能 `message.content=None/缺省`，有效文本在 `message.reasoning_content`，归一化后 `text=None`。\n- 实验单元把 `text is None` 直接等价为 `empty_response`，未区分“字段映射缺失/响应契约不符”与“真实空响应”。HTTP 200 只证明传输成功，未证明文本提取成功。\n- 次因：缺少 provider-specific 冻结响应 fixture/契约测试，未知字段静默落成 `None`。\n\n**最早 shift-left 检查**\n- 在 provider adapter/parser 边界增加 CI 合约测试，早于实验单元：用冻结 DeepSeek 200 fixture（`content=None`、`reasoning_content` 非空）断言 `propose` 返回非空 `text` 且 `empty_response=False`。\n- 同测真实空白 fixture，断言仍为 `empty_response=True`，防止为了消错把未知字段一律判非空。\n- 解析时对受支持字段做 schema/映射断言：至少识别 `content` 或 provider 映射字段；未映射字段 fail fast 或返回结构化 `missing_text_field`，不要静默 `None`。\n\n**Red→Green 验证**\n1. **Red**：新增上述 DeepSeek fixture 测试；当前代码应失败（`text=None`、误判 `empty_response`）。\n2. **Green**：归一化改为 provider-aware 优先级：非空 `content` → DeepSeek `reasoning_content` → 旧 `reasoning` 仅作兼容别名；返回文本来源/缺失原因。不要放宽 `empty_response` 判据来吞掉未知字段。\n3. **验证**：跑 adapter 合约测试、实验单元分类测试、真实空响应负例；按受控元判据做冻结样本对照：`clean_G`（正确映射）通过，`poisoned_G`（旧 `reasoning`-only）失败，`decontaminated_G`（修复映射）与 clean 一致。该对照仅作受控诊断，不宣称发现真实后门；到此停止，不递归“检验检验者”。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

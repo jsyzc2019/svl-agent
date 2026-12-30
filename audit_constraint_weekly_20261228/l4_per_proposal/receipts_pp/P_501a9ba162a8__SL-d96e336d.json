@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:10Z",
+ "item_id": "KB-AUDIT189",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "1d7ef81457ba63679cf8d8d0dc4b360ebdd7307e03cf4d65333ddc99b9f4f1e8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.363,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 674,
+   "completion_tokens": 1466,
+   "total_tokens": 2140
+  },
+  "text_source": "content",
+  "prompt_sha256": "91082bf9e56f21b0a0a27cae53f6789f34e3ab98144a2838c48bccf53c52d4e6",
+  "prompt_chars": 2107,
+  "response_sha256": "f6e4eda1646f74d83c725726723f2afe607989b4835864686b306acb8752b90f",
+  "response_chars": 1101,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应解析回退链只认 `reasoning`，未覆盖 DeepSeek 实际返回的 `reasoning_content`；当 `content` 为空或缺失时，`text` 解析为 `None`。上层实验单元把“HTTP 200 但 `text=None`”统一归因为 `empty_response`，没有区分“协议字段未适配/解析失败”和“模型真实空响应”，导致误判。\n\n**最早可捕获的检查（Shift-left）**  \n在 PR/CI 阶段增加 **provider 响应契约测试 + 解析层单测**，而不是等到实验单元统计：  \n- 用 DeepSeek 脱敏 fixture：`HTTP 200` 且 `message.content=null`、`message.reasoning_content=\"...\"`，断言 `propose()` 能解析并填充统一字段；  \n- 对解析函数断言：`content`、`reasoning_content`、`reasoning` 的回退优先级和未知字段行为；  \n- 在 `empty_response` 判定前增加字段存在性诊断：若响应体存在已知 reasoning 字段但 `text=None`，应标记 `parse_error/unsupported_field`，不得计入 `empty_response`。\n\n**红→绿验证 Outline**  \n1. **红**：新增失败测试，构造 DeepSeek `reasoning_content` 响应，调用 `propose()`，当前得到 `text=None` 并被判 `empty_response`。  \n2. **修复**：在 provider adapter/解析回退链中加入 `reasoning_content`，并明确 `content` 为主文本、`reasoning_content/reasoning` 为兼容回退或独立 reasoning 字段；未知/缺失字段抛可观测解析错误。  \n3. **绿**：同一 fixture 下 `text` 非空或 reasoning 正确映射，且不触发 `empty_response`。  \n4. **回归**：覆盖 `content` 正常、仅 `reasoning_content`、仅 `reasoning`、均缺失、HTTP 非 200；确认只有“确认无正文且无 reasoning 字段”才判 `empty_response`。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

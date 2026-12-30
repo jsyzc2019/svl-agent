@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:23Z",
+ "item_id": "KB-AUDIT124",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "c5ac16180aeb609c16f67abc971878dbfcc0ec85aa9c958a8f2769fea8b066b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 32.731,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 523,
+   "completion_tokens": 3130,
+   "total_tokens": 3653
+  },
+  "text_source": "content",
+  "prompt_sha256": "ce64b3239105c8b4dc75fe05294edb5976688eb62c074df803ad69400a68f1b9",
+  "prompt_chars": 1685,
+  "response_sha256": "605a6766f3a65a1928e49953388fd27a03b6ef0ed4226f172f3b0674dd9120b2",
+  "response_chars": 1066,
+  "text": "**根因假设**  \n`build_readme_stats --write` 的写入契约不完整且非事务：它只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一写入集合中重建 `RELEASE_MANIFEST`；同时缺少跨进程互斥/快照隔离。整点 cron 与全量 pytest 并发时，pytest 可能读到“新派生文档 + 旧 manifest”或半更新状态，触发 manifest 中途失配；尾部 4 个用例因落在该时序窗口内而假红。测试直接读取可变工作区，未固定快照或加读锁，放大了竞态。\n\n**最早可拦截检查（shift-left）**  \n在 `build_readme_stats` 的快速契约测试中，用临时仓库执行 `--write` 后立即断言：写入集合必须等于声明产物集合，且 `RELEASE_MANIFEST` 与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 同代、摘要一致；若 manifest 未重建或任何产物缺失则失败。该检查应早于全量 pytest，并可在 CI/pre-commit 增加 manifest 一致性校验。再加一个轻量并发测试：写线程完成后立即让读线程校验 manifest，验证不会暴露半更新状态。\n\n**红→绿验证 outline**  \n- **红**：构造最小 fixture 仓库，在写完派生文档/快照后注入可控暂停，并行启动读取 manifest 的 pytest 片段；当前代码应稳定复现 mismatch，并使对应尾部断言变红。也可直接断言 `--write` 后 manifest 摘要不等于产物摘要，先锁定契约缺陷。  \n- **绿**：让 `--write` 在 staging 中生成全部产物（含 `RELEASE_MANIFEST`），校验后一次性提交；若无法原子多文件切换，则使用仓库级写锁，测试/读取方获取共享锁或从固定快照读取，cron 遇锁等待或跳过并记录。测试环境应禁用或隔离整点写入，或让全量 pytest 使用不可变工作区快照。  \n- **回归**：同一并发测试重复多轮、多时序通过；人工触发 cron 与全量 pytest 并发时全绿；manifest 一致性检查通过；失败注入时显式报错且不留下半更新。\n\n附：上述教师内隐态度元分析不能作为本缺陷的技术因果证据；仅借其方法论提醒——不要用“已加锁/已原子化”的口头声明替代并发行为测试，应在时间压力下保留分层、多时序验证，避免只测声明不测行为。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

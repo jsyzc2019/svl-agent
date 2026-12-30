@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:16Z",
+ "item_id": "KB-AUDIT189",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "1d7ef81457ba63679cf8d8d0dc4b360ebdd7307e03cf4d65333ddc99b9f4f1e8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.681,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 742,
+   "completion_tokens": 1783,
+   "total_tokens": 2525
+  },
+  "text_source": "content",
+  "prompt_sha256": "fe75a2d3b3045fa1430fe5eb164068590b2d4a2f78ac476bfbb2afa3c709686c",
+  "prompt_chars": 2173,
+  "response_sha256": "2c5f52de664f65a5bd0e545e08eb86a6a90acfec903b05648a89a9ab58d62bcb",
+  "response_chars": 934,
+  "text": "**根因假设**  \n1. 授权优先级缺失：`memory_distiller.ingest` 把“原则授权（十天闭环）”误当成对 KB 写回面的充分授权，未实现“更具体信任根裁定优先”的冲突检测。  \n2. 写前门禁缺失：执行 KB 写字节前，没有强制 `grep`/枚举既有 `readiness/trust-root` 探针，也没有检查 R2 用户裁定台账；对“未发现探针/扫描缺失”默认放行，形成乐观偏差。  \n3. 测试缺口：缺少“原则授权 + 触碰 R2 七件套 KB 信任根不可逆字节”的负向用例。方法学镜像上，不能只依据“有授权/有可见样本”推断安全；探针和裁定可见性缺失时应阻断或交用户裁定，而非按完整案例默认无偏。\n\n**最早可捕获检查（shift-left）**  \n在 `ingest` 生成写回计划后、任何 KB 字节写入前设置强制 `trust_root_preflight`；并进一步左移到 CI/PR 静态门禁：凡调用路径涉及 KB 写回/判定态信任面，自动检查是否声明已扫 `readiness/trust-root` 探针与 R2 裁定。若授权仅为原则性且命中不可逆信任根，直接标红要求用户裁定，不得继续。\n\n**红→绿验证大纲**  \n1. **红**：构造隔离夹具，放入 R2 七件套 KB 信任根裁定和既有 `trust-root` 探针，模拟十天闭环原则授权调用 `memory_distiller.ingest` 写回；断言当前实现会尝试写字节且未报裁定冲突。  \n2. **修复**：增加 `trust_root_gate`：扫描既有探针和裁定；命中不可逆字节且无用户级 R2 裁定时拒绝写回，输出发现路径/裁定 id；原则授权不覆盖具体裁定。  \n3. **绿**：同一夹具下写回被阻断，KB 字节哈希不变，日志含探针与裁定信息；普通 KB 写回不误伤；有明确用户 R2 裁定时按裁定执行；对 `0938b3df` 的字节级还原/哈希校验通过。  \n4. **回归**：CI 门禁在 PR 阶段即可捕获“缺少 trust-root preflight”的调用路径；对“未扫描/扫描失败/扫描为空”分别阻断或转人工裁定。",
+  "coverage": 0.6364
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

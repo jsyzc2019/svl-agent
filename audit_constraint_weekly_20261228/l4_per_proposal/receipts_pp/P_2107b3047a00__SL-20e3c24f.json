@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:44Z",
+ "item_id": "KB-STRUCT02",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "92c96c42376b9e6fe9f75988038740d970e224c7735a0b3a6cfa749997525a83",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 9.557,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 414,
+   "completion_tokens": 1533,
+   "total_tokens": 1947
+  },
+  "text_source": "content",
+  "prompt_sha256": "7d6f41c28a2af0fc2eb00a93fd2528e3170ad0178e13c502f6ff03b6dec7dfc8",
+  "prompt_chars": 1062,
+  "response_sha256": "428889c800342fb229e62f2b154ac7247da40acd62c766894033e4000507fb48",
+  "response_chars": 950,
+  "text": "**根因假设**  \n批量注入脚本用脆弱的文本替换/行拼接定位插入点，未按 AST/作用域限定“循环体外插入覆盖块”，导致把 6 个测试文件循环体内的 `assertEqual(_sha8(rel), sha)` 当作可替换上下文删掉；随后相邻正向用例的 `v` 断言残留被带入循环尾，造成 `NameError` 或循环空转/恒过。缺失的防护是：逐文件结构化编辑、替换前后 diff 校验、目标断言存在性检查、以及“篡改 SHA 必须失败”的变异验证。  \n按提案提示：不能把“注入后测试全绿”当作独立佐证——同批脚本生成的测试同源/同构，不代表断言仍在；需显式标注来源并打折，用独立检查交叉判定。\n\n**最早可捕获的检查（Shift-left）**  \n在批量注入脚本的 dry-run 阶段即做：①按文件输出 unified diff；②用 AST/语法树断言目标 `assertEqual(_sha8(rel), sha)` 仍位于对应循环体内且数量为 6；③禁止循环体内出现残留 `v` 断言/未解析名；④对每个文件做一次临时 SHA 篡改的 mutation smoke，要求测试真实失败。此检查应在提交前/CI 注入步骤中执行，而不是只跑绿色测试。\n\n**红→绿验证大纲**  \n1. **红**：在隔离分支复现当前状态；确认 6 个文件循环内目标断言行缺失或残留 `v` 断言；临时篡改任一 SHA，目标测试若仍通过或仅 `NameError` 被吞，即记录为红。  \n2. **修复**：从 VCS 恢复被删断言行；改用逐文件结构化编辑（AST/libcst/带锚点模板）重放覆盖块，限定只插入循环外，不改循环体；生成逐文件 diff 审查。  \n3. **绿**：AST/脚本检查 6 个目标断言均在循环体内且模式正确、无残留 `v` 断言；运行目标测试通过；再做 mutation 验证——临时篡改一个 SHA 必须真实失败，恢复后通过；最后跑全量测试。  \n4. **防回归**：CI 增加注入脚本 dry-run diff、断言存在性计数、禁止残留断言检查、mutation smoke；批量同模式修改必须逐文件结构化编辑并保留可审计谱系，不以“全绿”单独作为验证通过依据。",
+  "coverage": 0.4348
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

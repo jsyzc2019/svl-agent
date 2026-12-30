@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:50Z",
+ "item_id": "KB-AUDIT133",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "6ca48f6ca21a30f5e38afa5e8aad6547568e2eaff2dde951585297d3192382d3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.956,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 537,
+   "completion_tokens": 2363,
+   "total_tokens": 2900
+  },
+  "text_source": "content",
+  "prompt_sha256": "ea311b5ae8c24440d44d2fd761f39ad774a0cdd2d3a8593cca6810cc51de3566",
+  "prompt_chars": 1494,
+  "response_sha256": "d5c14bda6f7abee87c86738307d7bc528ca3c4cd072b5f14ae84144ae1874c86",
+  "response_chars": 774,
+  "text": "**根因假设**  \n“历史行零回改”只停留在纪律/review 层，写回工具没有机器可执行的不变量：R5 批量替换以全文或过宽范围做文本替换，未在应用前区分“已封存历史行”和“当前可写行”，缺少行级不可变标记、目标范围校验、dry-run diff 拒绝及 CI 回归门禁。手工发现后回退说明检测发生在写入之后；`shift_left fingerprint 2ddc342e` 同类复发说明该路径未被测试固化。\n\n**最早检查（shift-left）**  \n- 开发期：为写回器增加回归/属性测试，任何批量替换都不得改变历史行。  \n- 生产路径最早拦截点：在 R5 写回生成或应用补丁前做目标范围与 diff 校验；只要 hunk 触及历史行、旧修订或封存区，默认 fail-closed。批量替换 API 应只接受显式可写范围/行 ID，不提供全账本自由替换。\n\n**红→绿验证**  \n1. **红**：构造含历史行（模拟 §4S855 补记十一）与当前可写行的 fixture，运行 R5 批量替换并断言历史行字节/哈希不变；修复前测试应失败并复现误改。  \n2. **绿**：实现“历史行只追加不可改”；写回仅限显式可写范围；预检 dry-run diff，命中历史行即拒绝且不产生部分写入。  \n3. **回归**：将 `2ddc342e` 与 §4S855 场景纳入 CI；负例必须拒绝，正例只改当前行；记录拒绝原因。用多组历史行/替换样本验证，直到旧红例转绿。\n\n**防误判**  \n不要把“文档+review+多个检查同时存在”当作已修复；合取堆叠不等于可执行保障。硬判据应是“任何历史行 hash/diff 不变，否则写回失败”。新增证据必须体现为旧红例转绿，而非只增说明；单一样本通过不能外推全量，结论仅限账本写回路径。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

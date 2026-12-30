@@ -1,0 +1,34 @@
+{
+ "schema": "l4b-baseline/v1",
+ "ts": "2026-12-30T07:43:49Z",
+ "task_id": "SL-2c0d4989",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.006,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 174,
+   "completion_tokens": 2254,
+   "total_tokens": 2428
+  },
+  "text_source": "content",
+  "prompt_sha256": "1359ec3b1f97fa74f1cf22a856e2ce0f8cbd29358976486842834ef59a99df8d",
+  "prompt_chars": 510,
+  "response_sha256": "c79b613519649aeb53bded93d368bf3a4e078751799567c24d8e46d85cfe8567",
+  "response_chars": 994,
+  "text": "## 根因假设\n- `build_readme_stats --write` 的写集合不完整：只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，没有在同一快照/同一事务内重建 `RELEASE_MANIFEST`，导致 manifest 与当前派生文档不一致。\n- 整点 cron 与全量 pytest 共享同一工作区并发运行；写入又非原子、无锁，pytest 可能在“文档已更新、manifest 尚未更新”的窗口读取状态，触发 manifest 中途失配，表现为尾部 4 个用例假红。更根本的是定时写任务与测试读取共享可变工作区且缺少原子发布/互斥。\n\n## Shift-left 最早检查\n- 在 `build_readme_stats` 的写路径加秒级契约测试：在临时仓库/临时副本中执行 `--write`，随后立即校验 `RELEASE_MANIFEST` 与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 来自同一快照且校验和一致；同时断言写入是原子的、重复执行幂等。\n- 再加 CI/pre-commit 的只读检查：`build_readme_stats --check` 验证 manifest 与派生文档一致。该检查早于全量 pytest 和定时任务，可直接暴露“只重写部分产物”的缺陷。\n\n## Red → Green 验证\n1. **Red**：新增上述契约测试；修改一个统计输入后执行 `--write`，断言 `RELEASE_MANIFEST` 已按新快照重建。当前代码应失败。另加确定性并发测试：writer 在 barrier 后写文件，reader 循环校验 manifest 与文档一致性，应能稳定复现失配。\n2. **修复**：统一生成产物列表和快照输入；`--write` 同时重建 4 个派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST`；先写临时文件/临时目录，再原子替换，并加文件锁避免定时任务与 pytest 并发；测试尽量使用隔离副本或只读模式。\n3. **Green**：同一契约测试和并发测试通过；`--write` 两次后无 diff；后台循环执行 writer 的同时跑全量 pytest，尾部 4 个用例不再假红；CI 的 `--check` 通过。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

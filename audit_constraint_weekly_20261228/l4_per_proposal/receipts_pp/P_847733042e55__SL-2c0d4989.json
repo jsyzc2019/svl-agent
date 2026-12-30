@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:29Z",
+ "item_id": "KB-AUDIT115",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "2b5ad866debfa47a20aa27750b03260ae6bd702d7ac2237ce9e6674082ed36fa",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.697,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 564,
+   "completion_tokens": 2561,
+   "total_tokens": 3125
+  },
+  "text_source": "content",
+  "prompt_sha256": "813dc51c7580548a61c3ef41887b32f08da9542d2bbe8444b0edfe0665bf08d2",
+  "prompt_chars": 1515,
+  "response_sha256": "6cf2d8e58f21e3757516122e89573bedc056f5071ef13d0bd66cce2926f7232f",
+  "response_chars": 860,
+  "text": "**根因假设**\n- `build_readme_stats --write` 是非事务的部分发布：原地重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，但不重建 `RELEASE_MANIFEST`，也没有 generation、锁或原子快照切换。\n- 全量 pytest 与调度器共享同一工作树：测试进程先读 manifest，随后读到被改写的派生文件/快照，出现 manifest 与文件集版本偏斜；尾部 4 个晚读用例因此假红。缺失 manifest 重建是根因，非原子发布是竞态放大器。\n\n**最早可左移检查**\n- 在 `build_readme_stats` 的单元/契约测试（pre-commit 或 PR CI，早于全量 pytest）加不变量：任何 `--write` 若修改 manifest 跟踪的派生文件，必须在同一代重建 `RELEASE_MANIFEST`，否则拒绝写入。\n- 加确定性交错测试：写入首个派生产物后暂停，读者仍必须看到旧代一致快照；同时静态检查调度命令走完整发布路径，而非只写子集。\n\n**红→绿验证**\n1. **红**：在首个派生文件写入后、manifest 重建前注入 barrier；运行契约测试/全量 pytest，应复现 manifest 失配及尾部 4 用例假红。若不复现，说明交错点未覆盖。\n2. **修复**：将全部输出（含 manifest）写入临时 generation，校验 hash，再通过版本目录+symlink/rename 或单一 pointer 原子发布；读者只解析一个 generation；无法版本化时加读写锁。调度器调用完整发布器。\n3. **绿**：同一 barrier 测试通过；在反复触发调度写入的同时跑全量 pytest，断言无 manifest 失配、无半写文件、manifest hash 与当前 generation 一致；把并发 smoke 纳入 CI 回归。用多轮独立环境确认，不把单次全绿当结论。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

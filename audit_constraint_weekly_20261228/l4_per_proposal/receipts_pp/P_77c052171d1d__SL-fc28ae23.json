@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:20Z",
+ "item_id": "KB-AUDIT41",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "3f76a20e057619fa9ce4cf919b6b8e12e2cae4212a37aa6221eee3a2f5b27439",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.024,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 528,
+   "completion_tokens": 2557,
+   "total_tokens": 3085
+  },
+  "text_source": "content",
+  "prompt_sha256": "965c28f2b545799098da1ad29b9da6a0f3827708d2f8939f391c477c75ca55a0",
+  "prompt_chars": 1365,
+  "response_sha256": "5d9990ee6b717051edfafe48189e876fa9ca64e442946b9698b3135216d7bb07",
+  "response_chars": 916,
+  "text": "## 根因假设\n`memory_distiller.ingest` 把“原则授权/十天闭环”误当成 KB 写回的充分条件，缺少写入前的**授权作用域判定 + 信任根 preflight**：未识别目标属于 R2/七件套 KB 信任根或判定态，未扫描并执行既有 `readiness/trust-root` 探针，也未要求更具体的 R2 用户裁定；且不可逆字节写发生在确定性门禁之前。根因不是单纯“忘了 grep”，而是**授权优先级未编码、信任面 preflight 缺失、写路径 fail-open**。\n\n## 最早可捕获的 Shift-Left 检查\n放在 `ingest` 入口/动作编译阶段、任何文件打开或写字节之前，做确定性 preflight：\n1. 将目标路径/状态分类为 `trust-root/decision-state`；\n2. 命中时强制扫描既有 `readiness/trust-root` 探针注册表/仓库 grep 结果；\n3. 要求明确 R2 用户裁定且探针通过；原则授权或 LLM judge 只能作为 advisory，不能推翻该门禁；\n4. 探针缺失、歧义或无具体裁定 → fail closed，禁止写回。\n\n## Red→Green 验证提纲\n- 先在沙箱/temp repo 中做，带字节哈希守卫，禁止触碰真实 KB；以已还原的 `0938b3df` 作为基线参照。\n- **Red**：用“原则授权 + 目标为七件套 KB 信任根 fixture”调用 `ingest`；断言写入前被拒且哈希不变。修复前该测试应失败（发生写入或未拒绝）。\n- **Green**：同用例通过——零字节写入、哈希不变、日志显示已扫描探针并要求 R2 裁定。补充用例：\n  - 原则授权不能覆盖 R2：必须 block；\n  - 显式 R2 用户裁定 + 探针通过：仅沙箱允许；\n  - 探针缺失/异常：fail closed；\n  - 普通非信任面 KB 写回不被误伤；\n  - 验证由确定性测试和独立 reviewer 判定，不由提案 agent 自评；不要把本结果宣称为评估器独立性或 L3 证明。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

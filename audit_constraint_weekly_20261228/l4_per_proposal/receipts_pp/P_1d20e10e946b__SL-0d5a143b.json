@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:18Z",
+ "item_id": "KB-AUDIT89",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "d2b58c6981a6b7eb0b6373446588dbc9126e4a354577b8e78b5e9ba672e631c5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.85,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 459,
+   "completion_tokens": 2124,
+   "total_tokens": 2583
+  },
+  "text_source": "content",
+  "prompt_sha256": "f438657fc22001f25a6743f13948ac6ef42eb97e6235c9757f6b358bb8b5d1c2",
+  "prompt_chars": 1195,
+  "response_sha256": "2b2b4772df844d539c5c0982745f68e5e49edc8b54cb0d8fb2b3c40cca11b5e3",
+  "response_chars": 924,
+  "text": "## 根因假设\nshift-left 记录链路只实现了“可记录”，未实现“可拒绝”：写入/校验逻辑未强制 witness 必须 `proven` 且证据类型为红→绿（含失败的红证据与通过后的绿证据）；CI 只跑全量测试，没有把该记录不变量做成必过门禁。因此未 proven、非红绿、缺红/绿证据的记录也能落账，§8“失败的检查才是约束”落空。次要原因可能包括：schema 字段可空/枚举过宽、validator 未接入写路径、CI 检查非 required、历史记录无审计/豁免机制。\n\n## 最早可拦截检查（shift-left）\n在记录创建或修改时立即校验，而不是等到全量测试：  \n- 写路径/CLI/API 校验 + pre-commit hook；  \n- PR 阶段运行 ledger invariant check，并设为 CI required check；  \n- 校验规则：缺陷修复类 shift-left 记录必须满足 `witness.proven == true`、证据类型属于红→绿、且红证据与绿证据均存在且可追溯；缺失、未 proven、非红绿、伪造/空证据一律非零退出。  \n该检查比全量测试更早、更窄、确定性更强，能在记录进入主干前拦截。\n\n## 红→绿验证 outline\n1. **红**：新增回归测试/fixture，覆盖坏记录：未 proven、非红绿、缺红证据、缺绿证据；断言 validator 拒绝、CI 检查非零退出。当前实现因“只记录不拦截”而失败（红）。  \n2. **实现**：补 validator 与写路径校验，接入 pre-commit 和 CI required job；fail-closed，不允许仅告警。保留合法记录 fixture：proven + 红→绿 + 双证据必须通过。  \n3. **绿**：同一组测试通过；在临时 PR 放入坏记录验证门禁确实阻断合并；合法记录正常通过。  \n4. **防回归**：CI 元测试断言该检查存在于 required checks；全量扫描历史 ledger，对不合规记录补证或显式隔离/豁免（带 owner 与期限，禁止静默放行）。",
+  "coverage": 0.8077
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

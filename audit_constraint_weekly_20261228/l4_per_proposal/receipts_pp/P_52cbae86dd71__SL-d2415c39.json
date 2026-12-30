@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:18Z",
+ "item_id": "KB-R-AIDET03",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "50e2074cf33678373c827df9139d672bf4d974527125ffaf91ee9f59e16c6ddb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.298,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 269,
+   "completion_tokens": 2208,
+   "total_tokens": 2477
+  },
+  "text_source": "content",
+  "prompt_sha256": "677a369404d9bb6b9b7c78af4de4ecf0853c22d387e4e57203544fb7bc727fc2",
+  "prompt_chars": 732,
+  "response_sha256": "36fe27fc1f49ca337d77aa8683572b728688a1a2f82a391526f21857a227ebed",
+  "response_chars": 1031,
+  "text": "## 根因假设\n1. **双源真相未收敛**：`baselines.json` 的顶层镜像与 `seven_piece` 均可写，缺少 canonical/generated 标记和幂等生成校验，导致 6 轮同步、4 类假红。\n2. **SHA 钉散点治理缺失**：~95 文件靠手工替换裸 SHA，无统一引用/生成器；替换缺少上下文锚点，导致历史行误改。\n3. **同类缺陷未固化为回归判据**：`shift_left fingerprint 2ddc342e` 的同类问题没有转成自动化 guard，现有检查偏表面，未覆盖跨文件语义不变量和历史行保护。\n\n## 最早可捕获检查（shift-left）\n在首次修改 `baselines.json` 或任何 SHA 钉前，由 **pre-commit / PR 第一个 job** 运行秒级 `check-baselines`：\n- **单一事实源校验**：`baselines.json` 顶层与 `seven_piece` 仅一处可编辑，另一处必须生成/只读；重新生成后 `git diff` 为空。\n- **SHA 引用校验**：禁止裸 SHA 字面量（allowlist 除外），所有 SHA 必须引用 canonical manifest 且可解析。\n- **历史行保护**：对受保护历史行做上下文锚点/签名校验，拒绝按行号或全局替换造成的误改。\n- **回归 fixture**：绑定 `2ddc342e`，把本次 4 类假红和 1 次历史行误改编成样例。\n\n这能把发现问题从 KB 写回后约 40 分钟提前到提交前。\n\n## 红→绿验证大纲\n1. **Red**：加入失败用例——顶层镜像与 `seven_piece` 不一致、散点 SHA 钉漂移、历史行被误改；当前检查必须失败。\n2. **Green**：选定唯一 canonical 源，另一侧改为生成物；用生成器批量更新 ~95 文件并替换手工 SHA 钉；历史行改为锚点保护/显式变更清单。\n3. **Green gates**：`check-baselines` 通过；重新生成无 diff；所有 SHA 引用可解析；变异测试中“改历史行 / 改重复源 / 加裸 SHA”均能失败；`2ddc342e` 回归通过。\n\n判据需分层：**浅层格式/生成一致性 + 深层跨文件语义不变量 + 历史行锚点审计**，不能只靠表面文本或正则检查。",
+  "coverage": 0.7857
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

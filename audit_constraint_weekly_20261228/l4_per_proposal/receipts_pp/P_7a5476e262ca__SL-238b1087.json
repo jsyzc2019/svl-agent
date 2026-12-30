@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:52Z",
+ "item_id": "KB-AUDIT05",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "f8b8539b434a2e553bd1cceb1205024f00f4f403d43fc277b56bd55e4e99aa5e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.352,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 362,
+   "completion_tokens": 2164,
+   "total_tokens": 2526
+  },
+  "text_source": "content",
+  "prompt_sha256": "ae874fb754afaaf9a1181bf54ce6a55b2a2b301a701ba3e7ab780720c2b6501a",
+  "prompt_chars": 936,
+  "response_sha256": "b18419a2cbe2dd77d3818a7db7b55a5a9cc9deda4d09c157c48076b9886fb227",
+  "response_chars": 869,
+  "text": "**根因假设**\n- 直接原因：R5 写回/批量替换没有把“账本历史行只追加、不可回改”实现为可执行不变量；替换范围未受历史行集合约束，也缺少历史行哈希基线，导致可静默改写 §4S855 等历史行，只能靠人工发现后回退。\n- 机制原因：该约束长期只是纪律口号，检查缺失或过晚；且验收结论未绑定最终落地对象。即使 commit A 已签字/CI 绿，PR 被 override 合并或 agent 继续 push 到 commit B 后，验证对象已变，历史行回改仍可在 B 重新进入。这是“验证后漂移”，与 shift_left fingerprint 2ddc342e 同类复发。\n\n**最早可拦截检查（shift-left）**\n1. **写回命令落盘前预检（最早）**：以目标分支账本为基线，对既有历史行做逐行规范化 SHA256/摘要；对批量替换先生成 dry-run diff，命中任何历史行（含 §4S855）即中止并报错，不写入。\n2. **pre-commit/PR CI 同样断言**：相对目标分支只能追加新行，既有历史行字节级/哈希不变；例外须走显式迁移审批。门禁必须在**最终要合并的精确 commit SHA（含 merge commit/tree）**上重新执行并锁存该 SHA；签字或 CI 通过后 SHA 再变化即失效重跑，防止 override 合并或后续 push 绕过。\n\n**红→绿验证**\n- **红**：在含 §4S855 的 fixture 上用旧逻辑跑批量替换，确认历史行被改且“历史行不变”检查失败/门禁红；再模拟 commit A 通过后 push commit B 修改历史行，确认合并门禁因 SHA 不匹配而拒绝或强制失效。\n- **绿**：加入落盘前预检与 CI 守卫后，同一批量替换在写入前被拒绝，文件/历史行哈希不变；合法追加新行通过；在最终精确 commit 上重跑通过并锁存 SHA，任何新 push/override 产生新 SHA 后自动重跑，历史行哈希仍不变方可合并。",
+  "coverage": 0.68
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:20Z",
+ "fold": "fold1",
+ "task_id": "SL-20fff4ef",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 24.772,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 197,
+    "completion_tokens": 2342,
+    "total_tokens": 2539
+   },
+   "text_source": "content",
+   "prompt_sha256": "e28a20689d54d992dae1d00fa6f21fb34cb0fa530ff7359c398df1bf36693fbf",
+   "prompt_chars": 582,
+   "response_sha256": "e6f3ca3182e98d3527f8fc64a40e7df12ce75c5235d4ff1d3d81091c27092f9d",
+   "response_chars": 943,
+   "text": "**根因假设**\n- `test_11_push_due_live_arrears_and_pushed_closure` 没有在 Arrange 阶段构造 B62 推送前状态，而是依赖现场/共享账本快照，把“23 批欠账、`last_section_pushed=826`”写死为测试常量。\n- B62 推送后现场已合法闭包为 `pending_batch_count=0`，测试仍按旧快照断言，导致非 hermetic 的假红；同时该用例实际已不再覆盖“欠账推送”路径，与 PCC 快照式期望属同族结构债。\n- 需先确认 B62 后 `pending=0` 是否为预期闭包：若是，则测试期望错误；若不是，则保留断言并修实现。修复方向均是让测试自建前置状态。\n\n**最早可发现检查（shift-left）**\n- 在测试 Arrange 阶段增加前置契约断言：fixture 必须返回 `pending_batch_count==23` 且 `last_section_pushed==826`，不满足立即失败/跳过 live 用例，而不是等 push 后误报。\n- 在 PR/本地最小测试层用隔离账本运行目标用例，并增加 hermeticity 检查：同一用例在“干净库”和“B62 已推送库”下都应可重复通过；静态扫描禁止测试体直接硬编码可变账本快照值。\n\n**红→绿验证大纲**\n1. **红**：在 B62 已推送环境（`pending_batch_count=0`）运行原用例，复现 `expected 23 / actual 0` 失败；或新增隔离回归用例，证明原测试依赖外部状态。\n2. **绿**：用 `LedgerStateBuilder`/fixture 显式 seed B62 推送前状态（23 批欠账、`last_section_pushed=826`），执行推送后断言 `pending_batch_count==0` 及闭包标记；将“欠账检测”和“推送闭包”拆成两个确定性用例。\n3. **回归**：在干净库与 B62 后库分别跑目标用例均通过；全量 pytest 通过；做负向变异（跳过 push 或保留 1 批 pending）应重新变红，恢复后变绿。",
+   "coverage": 0.7667
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.543,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16634,
+    "completion_tokens": 2052,
+    "total_tokens": 18686
+   },
+   "text_source": "content",
+   "prompt_sha256": "ebc01ab513f4897556b19958c8349e9d1c8940c3e73007cd2a6ce146bc0106a5",
+   "prompt_chars": 45755,
+   "response_sha256": "64582068379224da300833ff4c70d3f4eb8ed5f3ed4f84ab9e83f6dbac2e105d",
+   "response_chars": 1070,
+   "text": "**根因假设**  \n`test_11_push_due_live_arrears_and_pushed_closure` 把“B62 推送前现场快照”（23 批欠账、`last_section_pushed=826`）硬编码为断言输入/期望，但测试未自建隔离现场；上一批推送已合法把共享现场推进到 `pending_batch_count=0`，导致测试读到历史无关状态而“假红”。本质是 live-state 快照式期望 + 缺少测试夹具隔离，与 PCC 快照式期望同族结构债；不应通过把 23 改成 0 来治标，否则下次推送仍会漂移。\n\n**最早可拦截检查（shift-left）**  \n1. **测试设计/评审门禁**：凡断言 `pending_batch_count`、`last_section_pushed` 等运行现场字段的测试，必须由 fixture 构造初始状态并声明所有权，禁止读取或硬编码共享 live 快照。  \n2. **CI 最早静态检查**：在 pytest 前扫描测试文件，对硬编码 live-state 数值或直接依赖共享目录/DB 的用例报错，要求走 factory/tmp_path/临时库。  \n3. **测试 setup 前置断言**：若暂时无法隔离，至少在 setup 显式断言测试拥有的初始现场；不满足即明确报“现场漂移/夹具缺失”，而不是在业务断言处假红。\n\n**红→绿验证大纲**  \n1. **红**：记录当前失败，确认共享现场 `pending_batch_count=0` 与硬编码 `23/826` 不一致；新增最小隔离性检查（静态扫描或“测试不得读共享 live 状态”用例）先失败。  \n2. **改夹具**：使用临时 DB/目录和显式 fixture 构造 B62 前状态（23 批欠账、`last_section_pushed=826`），执行 B62 push，再断言闭包不变量（如 `pending_batch_count=0`、`last_section_pushed` 按实际闭包推进、不倒退）；删除对真实现场的读取和魔法数依赖。  \n3. **绿**：该单测单跑通过；在“已推送现场”和“干净现场”两种外部状态下均通过；全量 pytest 连续跑两遍通过。  \n4. **防复发**：CI 固化“状态型测试必须隔离+禁止硬编码 live 快照”门禁，并顺手审计/修正同族 PCC 快照式测试；评审清单要求快照期望改为“由测试构造状态推导出的相对断言/不变量”。",
+   "coverage": 0.7667
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

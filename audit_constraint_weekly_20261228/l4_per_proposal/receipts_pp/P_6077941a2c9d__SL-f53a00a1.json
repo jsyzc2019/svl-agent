@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:46Z",
+ "item_id": "KB-AUDIT142",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "d258a06dce1aac60489ef0485229de7e41a7567910ea9d0221346eb2184097e0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 39.36,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 696,
+   "completion_tokens": 4421,
+   "total_tokens": 5117
+  },
+  "text_source": "content",
+  "prompt_sha256": "ea61afbaaa7d7ef6f4ad6cda0798644fd9dc0edf3356c3674eae1f2c480f8ffa",
+  "prompt_chars": 2108,
+  "response_sha256": "b16d798bd621792c4a2c2b9ba5787a659aaa3135b1e0903eda3dae061808b54d",
+  "response_chars": 1153,
+  "text": "### 根因假设\n`setUpClass` 加载的 `cls.prereg` 是类级共享可变 dict；`test_01_prereg_pre_lock` 通过 `frozen[_k]=…` 原地覆盖其中判据/冻结值，未做局部副本；`test_02_prereg_digest_intact_after_backfill` 随后从同一个 `cls.prereg` 重算 digest 并与锁定值对拍，于是读到被 `test_01` 污染后的结构，产生顺序耦合假红（`9bd919d2≠6158d095`）。若 `test_02` 单跑或反序通过，即可确认。\n\n### Shift-left 最早拦截点\n- 在 `setUpClass` 加载后保存 `baseline_digest = digest(cls.prereg)`，每个测试 teardown 断言 `digest(cls.prereg) == baseline_digest`，在 `test_01` 结束即红，不等 `test_02`。\n- 更左：将共享 fixture 只读化/递归冻结，使 `frozen[_k]=…` 在写入点当场 `TypeError`；或强制 `test_01` 先 `local = copy.deepcopy(cls.prereg)`。注意：`dict()` 仅浅拷贝，若 `frozen` 是内层 dict，必须 `deepcopy` 或显式复制 `frozen`。\n- CI 增加反序/随机顺序运行（如 `pytest-randomly`）作为门禁。\n\n### 红→绿验证\n1. **红**：按 `test_01 → test_02` 运行，复现 `9bd919d2≠6158d095`；单跑 `test_02` 或反序应通过，证明顺序耦合。\n2. **加守护仍红**：加入 baseline digest/teardown 断言或只读 fixture 后，`test_01` 在写入点或 teardown 立即失败。\n3. **修复**：`test_01` 改为局部副本上覆盖（`copy.deepcopy(cls.prereg)`，或 `dict()` 加复制内层 `frozen`）；`test_02` 始终从原始 `cls.prereg`/锁定值重算，不读取被覆盖值；不得把 golden 改成 `9bd919d2`。\n4. **绿**：单跑、正序、反序、随机顺序多 seed 均通过；`test_02` 重算 digest 恒等 `6158d095`，共享 fixture 摘要不变，守护不触发。\n5. **收尾**：保留最小检查集——fixture 摘要不变守护 + 顺序随机化，不堆叠额外判据。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

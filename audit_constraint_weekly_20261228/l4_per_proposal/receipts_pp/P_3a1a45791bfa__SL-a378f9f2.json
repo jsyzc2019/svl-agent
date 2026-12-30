@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:54Z",
+ "item_id": "KB-AUDIT117",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "66d611422e0652a857ff8dc5e485b4b15b8e856d5a08dc747a02390f92a00b13",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.466,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 586,
+   "completion_tokens": 2413,
+   "total_tokens": 2999
+  },
+  "text_source": "content",
+  "prompt_sha256": "6f0039499f7dd7ae3f19d8cecfcb71abf5fdf721dbe10ef6c9030d69956b9fc1",
+  "prompt_chars": 1887,
+  "response_sha256": "c0e14e9809285c66c1883b66f397fa56f226afcee2d82587db7ea497a16a96b8",
+  "response_chars": 1361,
+  "text": "## 根因假设\n- `svagent/proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py::test_11/12/20` 把“当前仓库内容”的漂移/等价字段集合、剩余漂移数量写成字面量快照；这些值会随 `WORK_ITEMS.md`、账本、测试、审计目录合法增长而变化。\n- 缺少单一权威派生源：生产 helper 与测试各自维护一份可变 oracle，且没有“oracle 新鲜度/防硬编码”门禁，因此每次合法增长都产生级联假红和手工同步。\n- 深层问题是自指裁判：比较器用自身过期快照判断正确性，无法识别自身期望已腐坏；需外部独立派生确认，不能把 `live_regression` 的自报通过当作唯一裁判（工程化的“自评不可作唯一裁判/元认知失败”镜像）。\n\n## 最早可拦截检查（shift-left）\n- 在 PR/提交前增加“oracle 新鲜度 + 防硬编码”检查：从权威源（`WORK_ITEMS.md` 账本、审计目录、测试清单/schema）独立派生期望漂移/等价集合与计数，并与 `live_regression` 及测试实际使用的期望比较；不一致即失败。\n- 同时对 `live_regression`、`test_11/12/20` 做静态/架构检查：禁止硬编码可变集合或剩余漂移数量，必须调用统一派生函数或使用固定 fixture。\n- 触发范围：任何账本/测试/审计目录变更的 PR 都运行该检查；更早可在代码评审阶段拦截“复制快照”设计。\n\n## 红→绿验证\n1. **Red：复现假红**  \n   在临时分支/fixture 中新增一条合法账本/测试/审计记录，不手工改常量；运行 `pytest tests/test_proof_claim_comparator_20261201.py -k 'test_11 or test_12 or test_20'` 与 `live_regression`，确认出现级联假红。\n2. **Red：锁定腐坏 oracle**  \n   新增守卫测试：断言期望集合/计数来自独立派生源，且当前实现不得含硬编码字面量；当前代码应失败。再用最小 fixture 改变漂移/等价数量，证明失败来自字面量计数而非真实语义回归。\n3. **Green：单一派生源重构**  \n   提取权威派生函数/加载器（如 `derive_expected_claim_sets()`），由 `live_regression` 与测试共同消费；将字面量集合/计数替换为不变量断言（子集/划分/等价关系）加固定 fixture 的精确断言；独立于比较器自身计算期望。\n4. **Green：验证非空洞**  \n   重复“合法增长不手工同步”场景应通过；删除/篡改一条记录的负向 mutation 必须失败；守卫测试通过；全量相关测试与 `test_11/12/20` 通过。\n5. **护栏**  \n   CI/pre-commit 固化 oracle 新鲜度与防硬编码检查；失败时机械报错而非自评通过，确保后续增长不再依赖手工同步。",
+  "coverage": 0.75
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

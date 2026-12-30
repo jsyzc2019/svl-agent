@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:32Z",
+ "item_id": "KB-AUDIT180",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "fa4cda87539e218f8581a6367020f74d200ec4319035f3528a130af39a2756ca",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.825,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 696,
+   "completion_tokens": 2071,
+   "total_tokens": 2767
+  },
+  "text_source": "content",
+  "prompt_sha256": "3ae216dcd7288e289e438e1006b8e44027579c6d16fe4d8d0b2aa5605a8da5c1",
+  "prompt_chars": 1978,
+  "response_sha256": "f4ea42a99e2baf4cd74ba30bc83cf4d04eb21aec9b2cbefac9359a6b3bb35516",
+  "response_chars": 963,
+  "text": "## 根因假设（多机制并列，不独占）\n1. **授权特异性/优先级解析缺失**：`memory_distiller.ingest` 将“原则授权（十天闭环）”误当全局放行，未让更具体的 R2 信任根裁定覆盖。\n2. **写回前预检缺位**：在生成 KB 写回计划前，未统一枚举/查询既有 `readiness/trust-root` 探针与 R2 裁定；`grep`/注册表检查不在执行路径上。\n3. **负向测试与 fail-open 缺口**：缺少“存在 R2 不可逆信任根时必须在任何字节写入前阻断”的回归用例，导致触碰七件套 KB 信任根。\n\n须显式条件化验证：按“授权类型 × 信任面 × 探针存在性”分层；宽授权下的“通过”在条件于 R2 信任根存在时可能反转，不能把表面通过当作无选择偏差结论。\n\n## 最早可捕获的 shift-left 检查\n在 **ingest 入口、授权解析之后、任何写回计划/字节写入之前**（并前移到 PR CI 的架构测试）加入 fail-closed 预检门：\n- 提取授权 scope 与特异性；\n- 扫描/查询既有 `readiness/trust-root` 探针及 R2 裁定（含别名）；\n- 命中 R2 字节不可逆信任根或探针元数据缺失即阻断并审计；\n- 明确“原则授权不得自动覆盖更具体信任根裁定”。\n\n## 红→绿验证提纲\n**Red（先复现失败）**\n- 回放缺陷：十天闭环授权下，目标 KB 命中既有 R2 信任根探针；当前应观察到预检缺失/放行/字节变更。\n- 增加别名探针、探针缺失、宽授权非信任面等用例；断言阻断发生在写前且审计原因含“R2 特异性覆盖”。\n\n**Green（修复后通过）**\n- 同一回放：零字节写入，哈希/字节与 `0938b3df` 还原基线一致；返回阻断而非静默成功。\n- 条件化矩阵全绿：原则授权仅放行非信任面写回；命中 R2 信任根一律硬阻断，不自动升级为“允许”。\n- CI 增加写路径静态检查与变异测试，强制预检调用；缺失探针 fail-closed。\n- 证据三层：机制模拟（预检逻辑）、缺陷回放实证、偏差分析（排除仅因样本未含 R2/探针缺失而“通过”的选择偏差）；保留多机制解释，不宣称外部流行病学证据与本仓结构同构。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

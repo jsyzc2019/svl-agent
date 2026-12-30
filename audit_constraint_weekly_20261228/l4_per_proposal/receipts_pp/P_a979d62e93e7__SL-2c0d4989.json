@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:51Z",
+ "item_id": "KB-AUDIT31",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "965e9d6193018cdc78ab260edfd679b1b7bd5be07c641d828950c91f79267980",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 41.813,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 391,
+   "completion_tokens": 4066,
+   "total_tokens": 4457
+  },
+  "text_source": "content",
+  "prompt_sha256": "a2a1ec543838a07e3061449a295ad47217f202a353356665aaea8e355444bb74",
+  "prompt_chars": 1181,
+  "response_sha256": "6aa198272086bcaf5cd8c9cd8f6d4fa9f6e2db78ec5c82597718505a0bd57e4a",
+  "response_chars": 1198,
+  "text": "**根因假设（可验证）**  \n`build_readme_stats --write` 的写入集合不完整且缺少跨产物原子性：整点调度只更新 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未在同一次生成中重建 `RELEASE_MANIFEST`，导致 manifest 与同批文档/快照不属于同一 generation。全量 pytest 与写入并发时，测试在读取多个文件之间跨过写入窗口，看到“新文档 + 旧 manifest”的混合态，从而 manifest 中途失配，尾部 4 用例假红。并发竞态是触发条件，核心缺陷是部分写入 + 无快照隔离。\n\n**最早可拦截点（shift-left）**  \n在 CI 契约测试（最好同时放到 pre-commit 的 `--check`）中，用临时目录执行与整点调度完全相同的入口 `build_readme_stats --write`，随后立即断言写后不变量：`RELEASE_MANIFEST` 必须被重建，且其中条目/摘要与 4 个派生文档及 `LIVE_STATE_SNAPSHOT` 完全一致；写集合必须包含 manifest。该检查早于调度运行和全量 pytest。若需覆盖竞态，再加确定性并发测试：reader 读完 manifest 后用 barrier 触发 writer，再继续读文档，要求 reader 固定同一 generation 或等待锁，不能出现 manifest mismatch。\n\n**红→绿验证提纲**  \n- **Red**：新增上述契约测试与确定性交错测试；修复前，精确调度入口执行后 manifest 仍为旧 generation 或缺失，测试失败；交错测试稳定复现 manifest mismatch（可顺带复现尾部 4 用例假红）。  \n- **Green**：将 `--write` 改为 staging generation：先把 4 派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 全部写入临时 generation 并计算摘要，再通过原子指针/目录切换发布；manifest 与同批产物同版本。若暂不引入 generation，至少让 manifest 纳入同一写路径，并用共享/独占锁使 pytest reader 与调度 writer 隔离。不要仅靠“避开测试时间窗”掩盖。  \n- **验收**：契约测试、并发交错测试、强制在多个偏移点触发整点调度的全量 pytest 均通过；尾部 4 用例不再假红，且任何时刻 reader 只能看到完整旧 generation 或完整新 generation。  \n\n注：所附 proposal guidance 讨论模型上下文覆盖/分类边界，与本工程缺陷无关，不纳入修复或验收条件。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

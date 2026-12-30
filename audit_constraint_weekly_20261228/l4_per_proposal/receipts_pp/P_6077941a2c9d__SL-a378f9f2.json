@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:32Z",
+ "item_id": "KB-AUDIT142",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "d258a06dce1aac60489ef0485229de7e41a7567910ea9d0221346eb2184097e0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.642,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 633,
+   "completion_tokens": 1980,
+   "total_tokens": 2613
+  },
+  "text_source": "content",
+  "prompt_sha256": "41e59d89ebab09db640fc0afb4a9dee44ac0845eefe410e06095dd6f6ea2d1a7",
+  "prompt_chars": 1949,
+  "response_sha256": "a88163f8b3afa4ea5b760134b281cd003a6c75a436c55ace1b36f5a33dac462a",
+  "response_chars": 872,
+  "text": "**根因假设**  \n该缺陷不是“期望值过期”，而是测试预言（oracle）把**可增长仓库清单**当成了稳定快照：`live_regression` 与 `test_11/12/20` 硬编码漂移/等价字段集合及剩余漂移数量，导致合法账本、测试、审计目录增长时，测试与实现同时需要手工同步。根因是缺少单一事实源和“增长不变性”契约；手工同步只是后期补偿，会掩盖早期设计耦合。修复应主动简化判据集，不靠继续堆硬编码期望或白名单。\n\n**最早可拦截的 shift-left 检查**  \n在 comparator 契约/单元测试层、PR 阶段就应拦截：  \n- 增加“增长不变性”单元测试：在临时仓库夹具中追加合法 ledger/test/audit 条目后，不修改 comparator 与测试常量，`live_regression` 仍应通过。  \n- 增加静态/约定检查：禁止对可增长目录的字段集合和数量使用字面量快照；仅允许稳定契约显式声明，可增长项必须由发现函数或单一清单派生。  \n这样可在最早设计/编码阶段暴露快照耦合，而不是等全量回归假红后人工同步。\n\n**红→绿验证提纲**  \n1. **红**：用临时夹具构造基线并运行 `live_regression` 通过；随后仅追加一条合法 ledger/test/audit 记录，不改代码与测试。当前因硬编码集合/数量而失败，捕获缺陷。  \n2. **绿**：引入单一发现/清单源，动态计算漂移/等价字段集合及剩余漂移数量；`live_regression` 与 `test_11/12/20` 共用该源。测试改为断言不变量与关系（集合包含、计数等于过滤后长度、幂等、无未解释差异），而非字面量快照；稳定契约才显式保留。  \n3. **两端校准验证**：合法增长夹具连续追加后仍绿；同时注入一条真实未批准漂移，必须变红，防止修复退化为“忽略增长/放宽判据”。  \n4. **回归**：跑 focused tests 与全量 CI；确认无新增手工同步步骤，且硬编码快照常量数量下降。",
+  "coverage": 0.625
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

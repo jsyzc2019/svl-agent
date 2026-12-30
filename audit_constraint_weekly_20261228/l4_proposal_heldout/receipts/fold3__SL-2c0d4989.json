@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:47Z",
+ "fold": "fold3",
+ "task_id": "SL-2c0d4989",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 13.678,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 174,
+    "completion_tokens": 2416,
+    "total_tokens": 2590
+   },
+   "text_source": "content",
+   "prompt_sha256": "1359ec3b1f97fa74f1cf22a856e2ce0f8cbd29358976486842834ef59a99df8d",
+   "prompt_chars": 510,
+   "response_sha256": "305b56d60dac0aea667c5b419c5c010d65a5ab0fe8d8343a634035bd7858d820",
+   "response_chars": 947,
+   "text": "**根因假设**  \n`build_readme_stats --write` 的生成物集合与 `RELEASE_MANIFEST` 的校验契约不一致，且写路径缺少原子性与并发隔离：整点调度只更新 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未在同一次写入中重建/同步 `RELEASE_MANIFEST`。全量 pytest 运行期间直接读取 live 工作区，命中了“跨代混合”的中间状态，导致 manifest 中途失配，尾部 4 个用例假红。根因不是单个用例，而是生成物缺少统一事务边界，测试与调度器共享可变工作区。\n\n**最早可拦截检查（shift-left）**  \n在 build 脚本的契约测试/CI 最前阶段增加检查：  \n1. `build_readme_stats --write` 必须重建 manifest 声明的完整生成物集合，写后 manifest 一致性校验通过；  \n2. 注入延迟或并发读，模拟“writer 写到一半、reader 校验 manifest”的场景。  \n该测试应在当前实现上直接红，早于整点调度和全量 pytest 暴露问题。若 `RELEASE_MANIFEST` 本不应随小时变化，则应在同一检查中强制其与易变文件解除强一致校验关系。\n\n**红→绿验证 outline**  \n- **Red**：临时 workspace 中运行 writer，在写完 4 个派生文档 + `LIVE_STATE_SNAPSHOT` 后暂停；并发 reader 校验 manifest，复现 manifest 失配失败。  \n- **Fix**：把 `RELEASE_MANIFEST` 纳入同一次重建；生成物先写 staging/temp，再原子替换或原子目录切换；或 writer 持排他锁、测试/校验读共享锁或只读快照。测试不得直接依赖被调度器改写的 live 工作区。  \n- **Green**：同一并发测试通过；连续执行 `build_readme_stats --write` 后 manifest 校验通过；并发触发 write 时全量 pytest 无假红；注入写中断时旧 bundle 保持完整，不出现半代状态。",
+   "coverage": 0.8889
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 11.794,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15252,
+    "completion_tokens": 1871,
+    "total_tokens": 17123
+   },
+   "text_source": "content",
+   "prompt_sha256": "f2154454e750a54c55a1a62bca8aeaa2ca6ae6e7d6416995a4df9deed069e389",
+   "prompt_chars": 40000,
+   "response_sha256": "945210869c9021e0ee060ee4c4b24ed24a7fe7df84a355cddf23a78d2c1e904f",
+   "response_chars": 1194,
+   "text": "### 根因假设\n`build_readme_stats --write` 的写集与发布边界不一致：它只原地重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未把 `RELEASE_MANIFEST` 纳入同一代发布；同时 pytest 读取 manifest 与派生文档时没有固定同一“代”快照。整点调度恰好落在全量 pytest 尾部时，读者可能先读到旧 manifest、再读到新派生文档（或反之），造成 manifest 中途失配，尾部 4 个用例假红。主因是**多文件非原子发布 + manifest 未随写集重建**，不是测试本身断言错误。\n\n### 最早可拦截的 Shift-Left 检查\n在 `build_readme_stats --write` 的单元/集成测试和 CI 入口立即加“发布一致性”断言，而不是等到全量 pytest 尾部：\n1. 任意 `--write` 完成后，`RELEASE_MANIFEST` 必须已重建，且其 generation/hash 与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 完全一致；\n2. 模拟“写者运行中读者读取”，断言读者只能看到旧代或新代的完整集合，不能看到混合代；\n3. 调度任务启动/结束各做一次 manifest 新鲜度校验，失配即失败并停止发布。\n\n该检查可在构建脚本自测或 pre-commit/CI 阶段捕获，早于全量 pytest 运行期暴露。\n\n### Red → Green 验证大纲\n1. **Red 复现**：加一个确定性并发测试：一边循环执行 `build_readme_stats --write`，一边按 pytest 尾部路径读取 manifest 与派生文档；当前应稳定出现 manifest 与文件集不一致（或尾部 4 用例假红）。另加单元测试断言 `--write` 后 manifest 已随写集重建，当前应失败。\n2. **Green 修复**：把所有输出（4 派生文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST`）先写入临时 generation 目录，计算并写入同一 manifest，再通过原子目录切换/指针替换发布；读者固定读取一个 generation 或持有读写锁。禁止原地逐个覆盖；若必须保留根路径文件，用临时文件 + 原子 rename，并保证 manifest 与内容同代可见。\n3. **回归验证**：并发写读压力测试重复运行均无混合代；在发布中途 kill 写者，旧 generation 仍完整可读、manifest 不失配；全量 pytest 在整点调度并发下通过且尾部 4 用例不再假红；CI 的 manifest 新鲜度检查通过。不得用重试、跳过或放宽断言掩盖竞态。",
+   "coverage": 0.8519
+  }
+ },
+ "delta_coverage": -0.03700000000000003,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

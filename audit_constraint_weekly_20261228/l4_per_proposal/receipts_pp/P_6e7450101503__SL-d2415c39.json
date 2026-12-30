@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:53Z",
+ "item_id": "KB-AUDIT176",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "2462126fdfcde593f545aae449ddd25dd07e2acfc6817fbc1dc58f3b19860599",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.424,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 702,
+   "completion_tokens": 2185,
+   "total_tokens": 2887
+  },
+  "text_source": "content",
+  "prompt_sha256": "79f2a593cc623de9320f7c32145a7f3e94a36c7e14efe94c0fc6fdcac90761a3",
+  "prompt_chars": 1916,
+  "response_sha256": "656ee9789bec913acafca1b3bb739b7e06f0d0c572d855713ecec80e24ded3f9",
+  "response_chars": 1210,
+  "text": "### 根因假设\n1. **双真相源**：同一 SHA 钉同时存在于 `baselines.json` 顶层镜像与 `seven_piece`，未定义唯一权威源，导致同步面扩大、遗漏与漂移。\n2. **手工散点替换**：全仓 ~95 文件靠文本散点替换，缺少结构化生成/校验，容易把注释、历史行、非目标文件计入“替换支持面”，造成 1 次历史行误改和 4 类假红。\n3. **门禁未固化**：与 `shift_left fingerprint 2ddc342e` 同类复发，说明此前 shift-left 检查未进入 PR/预提交门禁，或仅局部抽样，未做全仓钉一致性与幂等校验。\n4. **口径偏差风险**：类比“永恒时间偏差”的镜像，需审查“计数口径/分母”是否把镜像副本、注释、历史行等不可能/非目标情形算进通过面，从而系统性抬高“通过态”。\n\n### 最早可捕获检查（shift-left）\n在 **pre-commit / PR 最早阶段** 增加固定、全量、可审计门禁：\n- `baselines.json` schema 断言：顶层镜像必须是 `seven_piece` 的投影，或直接禁止顶层镜像；二者不一致即失败。\n- 全仓 SHA 钉扫描：仅允许唯一清单中的结构化字段，发现散点钉、重复键、注释/历史行命中即失败。\n- 生成器幂等检查：从单一权威源生成全部钉，二次运行后 `git diff` 必须为空。\n- 历史行保护检查：只允许结构化目标字段变更，历史行/注释/非目标文件变更即失败。\n- 固化 `2ddc342e` fingerprint 回归用例，防止同类复发。\n\n### 红→绿验证大纲\n**Red（旧仓必须失败）**\n- 构造顶层镜像与 `seven_piece` 不一致用例。\n- 注入散点 SHA 钉、重复键、历史行误改、注释命中用例。\n- 运行生成器后产生非空 diff。\n- 重放 `2ddc342e` fingerprint 回归用例。\n- 对“替换面/计数口径”做敏感性对照：含/不含镜像、含/不含注释与历史行；任何口径选择导致通过态翻转即视为红。\n\n**Green（修复后通过）**\n- 只保留单一权威源；镜像若保留则明确为生成物并由 CI 强制一致。\n- 所有 SHA 钉由结构化生成器产出，禁止手工全仓替换；迁移脚本只改目标字段。\n- 全仓扫描零散点、零重复、零历史行误改；生成器二次运行零 diff。\n- 三条目 KB 写回走自动流程，目标文件变更可审计，6 轮同步降为 1 轮，4 类假红均有负向测试覆盖并清零。\n- CI 固定全量审计清单与规则版本，不抽样、不静默豁免；通过态不因口径/纳入方式变化而翻转。\n\n**诚实边界**：外部医学 meta 证据仅作“口径构造偏差”的类比，不宣称本仓存在同类生存分析机制；本计划只落地唯一源、全量门禁、敏感性对照与可审计验证。",
+  "coverage": 0.8214
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

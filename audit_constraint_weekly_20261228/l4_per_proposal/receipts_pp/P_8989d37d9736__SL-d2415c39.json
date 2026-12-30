@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:09Z",
+ "item_id": "KB-AUDIT02",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "a3cb57b275067ae5c4ef428b629c2da6ef9bfbddfbf53b590ad68d0cfb19ebc5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 11.796,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 289,
+   "completion_tokens": 1159,
+   "total_tokens": 1448
+  },
+  "text_source": "content",
+  "prompt_sha256": "5569f4c59e5dc99ad6e801a6bb81220e0f23ef3b7436dafe2c1f0682894af68e",
+  "prompt_chars": 801,
+  "response_sha256": "4b3d588fd7d3acf1388d4f283d4637cdc4237ba2d6d24534c2958ff266a30160",
+  "response_chars": 911,
+  "text": "## 根因假设\n- 存在多个事实源：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，缺少“唯一生成源 + 派生同步”约束。\n- SHA 钉以手工散点方式维护在全仓约 95 个文件，更新依赖多轮人工同步，导致耗时、假红、历史行误改。\n- 与 `shift_left fingerprint 2ddc342e` 同类复发，说明此前只修了单点数据，未建立防复发的一致性守卫和幂等生成流程。\n\n## 最早 shift-left 检查点\n- 在提交前/CI 最左端增加“单一事实源 + 派生一致性”守卫：\n  1. 解析 `baselines.json`，校验顶层镜像与 `seven_piece` 重复字段必须由同一生成源派生且完全一致；\n  2. 扫描全仓 SHA 钉，要求全部来自集中生成清单/生成器输出，禁止散点手改；\n  3. 对 KB 写回执行 dry-run，校验幂等、仅允许目标行变更、历史行不可变。\n- **避免单点误判**：claim-vs-code/一致性检查不能因某一层视图不符就直接定罪；必须先定位真实定义源或运行时实测（例如不能仅凭 view 层 switch 只有 4 个 case 就否定 9 个工具，需查 action registry/运行时枚举）。否则会把“局部视图差异”误报为缺陷，继续制造假红。\n\n## 红→绿验证大纲\n- **红**：\n  - 构造顶层镜像与 `seven_piece` 漂移、散点 SHA 钉未生成、历史行被改写、重复写回不幂等四类用例；\n  - 构造“局部视图 4 case、真实 registry 9 action”的误报用例，断言守卫不得误红；\n  - 将 `2ddc342e` 同类模式固化为回归指纹用例。\n- **绿**：\n  - 统一 `baselines.json` 单一生成源，删除或自动派生顶层镜像/`seven_piece`；\n  - SHA 钉集中生成、一次性同步，禁止手工散点替换；\n  - KB 写回幂等，单轮完成，历史行零变更；\n  - CI 守卫与回归用例全绿，并记录耗时、文件数、同步轮次、假红数下降。",
+  "coverage": 0.8214
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

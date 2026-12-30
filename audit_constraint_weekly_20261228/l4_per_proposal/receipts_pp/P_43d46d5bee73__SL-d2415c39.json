@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:17Z",
+ "item_id": "KB-AUDIT47",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "ce819c2ae67b1916283b6b0fba23b704aea0406c375c8337b18ee6fa367e8946",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.508,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 577,
+   "completion_tokens": 1788,
+   "total_tokens": 2365
+  },
+  "text_source": "content",
+  "prompt_sha256": "c5b3abcd2537fd7ed42f4e3502773666b8e22f3e6c56431f5831159cb5f13812",
+  "prompt_chars": 1249,
+  "response_sha256": "fec5790227fed8d02db60466b380924609d29f31b335f4f3cf720ac2107f3b62",
+  "response_chars": 1003,
+  "text": "### 根因假设\n- **权威源缺失**：`baselines.json` 的顶层镜像与 `seven_piece` 双处都可写、都可被消费者读取，但未定义唯一 canonical source 与优先级，形成同源数据两份表示。\n- **SHA 钉无生成边界**：SHA 以手工字面量散落全仓（约 95 文件），更新靠 grep/替换传播，非幂等、非事务，导致 6 轮同步与 4 类消费者口径不一致的假红。\n- **历史行语义未隔离**：当前有效行与历史行共用同一替换模式，缺少 frozen/effective_at/version 约束，导致历史行误改。\n- **复发本质**：与 `shift_left fingerprint 2ddc342e` 同类——上次只改数据，未补“唯一源 + 派生校验 + 历史不可变”不变量。不能只归因于“顶层字段 vs seven_piece 字段名”差异；真正决定行为的是权威源和“哪些行可改”的语义取向，字段名消融本身不解决。\n\n### 最早可拦截点（shift-left）\n在 **PR 编写/提交前（pre-commit）+ CI 同一契约检查**：\n1. 解析 `baselines.json`，断言顶层镜像与 `seven_piece` 仅一处为权威，另一处必须由生成器投影且完全一致；\n2. 从 canonical baseline 计算 SHA，逐一比对所有钉值；禁止手工散点 SHA 字面量，或要求带 generated 标记；\n3. 断言历史/冻结行不可被当前更新路径改写。\n首次修改 baseline 时即失败，而不是等 95 文件替换、6 轮同步后暴露。\n\n### 红→绿验证大纲\n- **红**：构造最小 fixture：镜像与 `seven_piece` 分叉、一个散点 SHA 过期、历史行含旧 SHA。运行新检查应失败，并精确指出 canonical 值、漂移文件/行与历史行误改。\n- **绿**：只改 canonical baseline 一次 → 生成器重算派生钉 → 检查通过；断言预期当前行变更、历史行零变更、所有消费者读同一 SHA。\n- **回归/变异**：分别篡改镜像、单个散点钉、历史行，均应红；将 `2ddc342e` 指纹场景固化为测试。验收：无需全仓手工替换，写回仅一轮生成/校验，假红为 0，历史行误改为 0。",
+  "coverage": 0.75
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

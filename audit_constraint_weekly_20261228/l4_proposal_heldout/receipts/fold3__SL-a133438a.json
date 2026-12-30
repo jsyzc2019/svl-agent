@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:56:22Z",
+ "fold": "fold3",
+ "task_id": "SL-a133438a",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.461,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 314,
+    "completion_tokens": 1564,
+    "total_tokens": 1878
+   },
+   "text_source": "content",
+   "prompt_sha256": "3985462ed8d04d5d8c601d0b3f520c2502f9fa0871ae78c282553b5602b12d8c",
+   "prompt_chars": 767,
+   "response_sha256": "7d88cd1d8da4686b3acc8c94e94911ea5ef83de195a0c2bcb7a6772852c1384a",
+   "response_chars": 925,
+   "text": "### 根因假设\n1. **boundary_attestation 性能**：扫描器缺少廉价前置条件，逐行无条件 `re.split` 后对 77M 做 `fullmatch`；字面前缀本可先过滤，导致冷扫描 31s TIMEOUT。\n2. **live_regression NO_CONTRACT**：新增用例未强制携带 `all_passed` 及主/二级契约登记，契约元数据与用例生命周期未绑定。\n3. **跨模块地基互钉陈旧**：再基线采用局部更新，未全仓一次性扫钉，造成 49 处依赖网络级联漂移。\n4. **proof_claim_comparator 脆弱**：以快照式硬编码期望表达仓库状态，仓库合法增长即腐坏，缺乏结构不变量。\n\n### 最早可拦截点（Shift-Left）\n在 **PR/提交前门禁** 增加 `mechanism_selfcheck` 快速校验：\n- 扫描器单测断言：无字面前缀行不得触发 `re.split/fullmatch`，并设冷扫描耗时阈值；\n- 用例收集钩子强制校验 `all_passed` 与主/二级契约登记，否则直接失败；\n- 提交/PR 执行全仓 pin 图一致性扫描，禁止局部再基线；\n- comparator 用“模拟仓库合法增长”的不变量测试替代快照断言。\n\n### 红→绿验证\n1. **红**：为 10 例非绿各落回归测试，复现 TIMEOUT、NO_CONTRACT、3 处 pin 漂移及合法增长下 comparator 失败。\n2. **绿**：\n   - boundary 增加字面前缀预检，命中后才 split/fullmatch；\n   - live_regression 元数据强制 `all_passed` + 主/二级契约；\n   - 全仓一次性扫钉并重基线 49 处，加入 pin 图一致性检查；\n   - comparator 改为仓库结构不变量/派生期望，并登记 `WORK_ITEMS` 跟踪。\n3. **验收**：10 例全绿、无 TIMEOUT、契约覆盖 100%、pin 图一致、合法增长下 comparator 稳定，并纳入 PR 门禁防回归。",
+   "coverage": 0.6104
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 15.322,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15392,
+    "completion_tokens": 2569,
+    "total_tokens": 17961
+   },
+   "text_source": "content",
+   "prompt_sha256": "6ebb1cf436451353b59afe2ee36cf45196447033eb3c47d996edd1734b27ff33",
+   "prompt_chars": 40257,
+   "response_sha256": "dc5ec7a481fba56a1e8f4118f489329cd54f02773ed39325405653096222576a",
+   "response_chars": 1138,
+   "text": "## 根因假设（待验证）\n不是四个孤立缺陷，而是**自检体系缺少“可执行契约 + 全局失效传播”的前置约束**：\n1. 扫描器未把 `fullmatch` 的必要条件前置，导致逐行无条件 `re.split`+77M 次匹配，冷扫描 31s 超时。\n2. `live_regression` 注册机制未强制 `all_passed` 与主/二级契约，形成 `NO_CONTRACT` 盲区。\n3. 跨模块地基互钉无“全仓原子重算”协议，局部再基线导致 3 处陈旧并级联。\n4. `proof_claim_comparator` 用易腐快照硬编码期望，仓库合法增长即失效；属结构性脆弱，不是普通用例失败。\n\n## 最早可拦截点（Shift-left）\n**前移到变更提交/PR 阶段，而非 nightly selfcheck**：\n- **设计/编码前**：扫描器变更必须带“必要条件预筛”检查；性能 microbenchmark 纳入 CI，超阈值即红。\n- **注册时**：`live_regression` 新增/修改必须通过 schema gate，强制 `all_passed`、主/二级契约字段；缺字段直接拒绝。\n- **任意模块/契约变更时**：CI 触发全仓互钉一致性检查，禁止只局部更新基线。\n- **比较器变更/仓库结构增长时**：用结构不变量测试替代快照更新，合法增长测试应保持绿、真实回归测试应保持红。\n\n## Red→Green 验证大纲\n1. **Red 基线固化**：记录 10 例非绿及 ④ 的失败日志/耗时/匹配计数；先写回归测试，确认当前必红。\n2. **① 扫描器**：构造含大量非候选行的冷扫描用例，断言在超时前完成且 `fullmatch` 次数不再随全行数线性爆炸；修复为字面前缀/候选集前置过滤，复用编译正则。Green 需同时验证边界结论与原实现语义等价。\n3. **② 契约**：对 6 例补 `all_passed` 与二级契约登记；新增负例：缺契约必须报 `NO_CONTRACT` 并阻断。Green 后 6 例通过且门禁生效。\n4. **③ 互钉基线**：一次全仓扫描 49 处互钉点并原子再基线；验证 3 处陈旧消失、二次再基线无 diff、无级联变更。\n5. **④ 比较器**：把快照硬编码改为由契约/结构不变量推导的期望；新增“合法增长不红、真实回退必红”双向测试，关闭 `WORK_ITEMS` 结构脆弱项。\n6. **总验收**：冷/热扫描均不超时，`mechanism_selfcheck` 10 例全绿；CI 门禁覆盖上述四类负例。验收边界仅证明本轮 10 例与新增门禁有效，不宣称全仓已无同类潜在问题。",
+   "coverage": 0.5844
+  }
+ },
+ "delta_coverage": -0.026000000000000023,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

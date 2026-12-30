@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:43Z",
+ "item_id": "KB-AUDIT181",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "2bd903cd2efdc5f7b931858d9f634ac0979d174d6bb8500b96b8de0ff66f96e1",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.282,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 632,
+   "completion_tokens": 2182,
+   "total_tokens": 2814
+  },
+  "text_source": "content",
+  "prompt_sha256": "0a8b3558350af7ef681ea0933880246bd824335d4561671e87d17ca8dd21b322",
+  "prompt_chars": 1838,
+  "response_sha256": "a0c5e7d051ac419d860b6f6d73977a76042bb8724b5dec2d1eff66f636ef39d1",
+  "response_chars": 1096,
+  "text": "**根因假设（高置信）**\n- `build_readme_stats --write` 的调度写路径只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，没有在同一事务中重建/更新 `RELEASE_MANIFEST`，导致 manifest 仍指向旧哈希或旧条目。\n- 整点调度与全量 pytest 并发时形成 TOCTOU：pytest 中途读取 manifest 与派生文件，命中“文档已更新、manifest 未更新”或非原子写入的中间态，尾部 4 个用例因 manifest 失配假红。\n- 需顺带确认是否存在未加锁读、非原子替换、manifest 与产物发布顺序不一致；若有，属同一根因面。\n\n**左移最早检查**\n- 在 `build_readme_stats --write` 的契约测试/CI 前置阶段增加“写后一致性”检查：临时仓库执行一次 `--write`，立即校验 `RELEASE_MANIFEST` 是否覆盖并匹配 4 个派生文档 + `LIVE_STATE_SNAPSHOT` 的哈希/条目；manifest 陈旧即失败。\n- 更左可放到 pre-commit 或本地单测：调用同一写路径后运行 manifest check，不必等到整点调度与全量 pytest 才暴露。\n\n**修复方向**\n- 将调度写路径改为单一事务：生成全部产物到临时目录 → 生成并校验 manifest → 加锁/原子替换发布；禁止“只写文档、不重建 manifest”。\n- pytest 读取侧使用发布快照或读锁，确保 manifest 与产物同版本。\n\n**红→绿验证**\n1. **红**：新增契约测试，在临时仓库运行 `--write` 后断言 manifest 与产物一致；当前应失败。\n2. **红**：新增确定性并发回归（barrier 控制 writer 写完文档、尚未更新 manifest 时让测试读取），当前应复现 manifest mismatch。\n3. **绿**：实现事务发布后，上述测试通过，manifest 校验返回 0。\n4. **绿**：并发压力运行 writer 与全量 pytest 多次（如 50–100 轮），无 manifest mismatch，尾部 4 用例不再假红。\n5. **绿**：加负向用例，故意制造缺失/陈旧 manifest 时检查必须失败，防止通过跳过校验实现“假绿”。\n\n该缺陷不涉及发表偏倚/元分析结论；验证上采用多判据交叉（契约、并发复现、压力、负向失败），不只看 pytest 最终绿色。",
+  "coverage": 0.9259
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

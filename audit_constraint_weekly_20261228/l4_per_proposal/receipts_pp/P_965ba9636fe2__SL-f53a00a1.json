@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:39Z",
+ "item_id": "KB-AUDIT16",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "809f3dc62169527bd58bfafb9fdbb01b95a704d7f4876497fa68950b3b18306a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.669,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 646,
+   "completion_tokens": 1564,
+   "total_tokens": 2210
+  },
+  "text_source": "content",
+  "prompt_sha256": "3c6fc7e89f49944381f1f443d69b08d13911dadb57f53ad7850cfd14a3562db2",
+  "prompt_chars": 1564,
+  "response_sha256": "d031666c6fd14d32405c3a3281ddfe03095ff13033a418126f1a98ddeebf675a",
+  "response_chars": 1103,
+  "text": "**根因假设**\n- `setUpClass` 只加载一次 `cls.prereg`，该 dict 被同一测试类内多个用例共享。\n- `test_01_prereg_pre_lock` 直接对共享结构原地写：`frozen[_k] = ...`，实际污染了 `cls.prereg`。\n- `test_02_prereg_digest_intact_after_backfill` 再基于已被改写的同一 dict 重算 digest，导致与锁定值对拍失败（`9bd919d2 ≠ 6158d095`）。\n- 本质是测试执行顺序耦合：`test_02` 单独跑或反序跑可能通过，先跑 `test_01` 则假红。\n\n**最早可拦截检查（Shift-Left）**\n1. **静态/AST 检查（最早）**：在 pre-commit/CI lint 中禁止测试方法对 `cls.*` 共享 fixture 做原地赋值/下标写，要求先 `dict(cls.prereg)` 或 `copy.deepcopy`。\n2. **运行时 fixture 守卫**：`setUpClass` 记录 `cls.prereg` 的规范化 digest/哈希；每个测试 `teardown` 后断言共享结构未变。这样 `test_01` 一污染就立刻失败，不必等到 `test_02`。\n3. **CI 顺序扰动**：对相关测试执行随机顺序、反序和单测隔离，尽早暴露顺序耦合。\n\n**红→绿验证提纲**\n- **红**：按 `test_01 → test_02` 顺序运行两个用例，复现 `digest 9bd919d2 ≠ 6158d095`；同时确认 `test_02` 单独运行通过，证明是共享态污染而非 digest 逻辑错误。\n- **修复**：在 `test_01` 中改用局部副本，例如 `frozen = dict(cls.prereg)`（嵌套结构用 `deepcopy`），所有覆盖只写副本；禁止写 `cls.prereg`。必要时将共享 fixture 改为每测试新鲜副本或只读结构。\n- **绿**：验证 `test_01 → test_02`、`test_02 → test_01`、各自单独运行、整文件运行及随机顺序均通过；断言 `test_01` 后 `cls.prereg` 哈希不变，`test_02` 重算 digest 稳定等于锁定值 `6158d095`。\n- **回归防护**：保留共享 fixture 哈希守卫，并加入上述静态规则，防止后续再次对 `cls.prereg` 原地写入。",
+  "coverage": 0.549
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

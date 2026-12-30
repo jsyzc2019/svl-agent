@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:04Z",
+ "item_id": "KB-AUDIT118",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "e2f2d619d43558e61b10040cf405028fc734e6f979fd66125c3e647643530cf2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.257,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 725,
+   "completion_tokens": 2479,
+   "total_tokens": 3204
+  },
+  "text_source": "content",
+  "prompt_sha256": "602ed7c89cf61c0312602acbbc8a16f562d70270b3d1dfbffd449ddef9f77042",
+  "prompt_chars": 1909,
+  "response_sha256": "cd9ed540776a3d54a25d3f222ad9e237a7982850ea55eee280e50ae25c520fbc",
+  "response_chars": 1348,
+  "text": "## 根因假设\n- `setUpClass` 加载的 `cls.prereg` 是类级共享可变 JSON 对象；`test_01_prereg_pre_lock` 在 `test_01` 中用 `frozen[_k]=…` 原地覆盖，污染了该共享 dict。\n- `test_02_prereg_digest_intact_after_backfill` 随后用同一被污染 dict 重算 digest，再与 prereg 锁定值对拍，导致测试顺序耦合的假红（`9bd919d2≠6158d095`）。\n- 本质不是 digest 算法错误，而是“判据同步覆盖”未使用局部副本，且 absence of isolation：共享 fixture 缺失不可变/还原保护。\n\n## 最早可拦截检查（Shift-left）\n1. **fixture 完整性守卫（最早可执行）**：在 `setUpClass` 计算 `cls.prereg` 的规范化 digest；每个 test 结束（或 fixture finalizer）断言该 digest 未变。这样 `test_01` 一原地写就立刻红，不必等 `test_02`。\n2. **PR 门禁顺序扰动**：CI 增加单测隔离 + 显式反序/随机顺序运行（如 `pytest-randomly`），并至少跑一次 `test_01 → test_02` 与 `test_02` 单独运行。\n3. **可选静态守卫**：扫描 `setUpClass`/类级 fixture 相关的 `cls.*[...]=` 原地写，提示改用 `deepcopy`/fixture factory。\n\n## Red→Green 验证大纲\n**Red（复现与守卫）**\n- 显式顺序运行：`test_01_prereg_pre_lock → test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2≠6158d095`。\n- 单独运行 `test_02` 应通过；反序/随机顺序暴露顺序耦合。\n- 加入 fixture digest 守卫后，`test_01` 后立即失败，证明守卫能提前拦截。\n\n**Green（修复与回归）**\n- 两个文件中的 `test_01` 改为局部副本：扁平结构 `local = dict(cls.prereg)`；含嵌套则 `copy.deepcopy(cls.prereg)`；只改 `local`，digest 重算也基于未污染源/本地副本。\n- 将 `cls.prereg` 改为每次测试返回 fresh copy 的 fixture factory，或只读包装；并保留 per-test digest 不变断言。\n- 重跑：`test_01→test_02`、`test_02` 单独、反序、随机顺序多次；全部通过，digest 与锁定值一致，fixture digest 始终不变。\n\n> 方法学镜像：先把“干净 fixture”当基线，防止把顺序污染造成的假信号归因于机制；判据同步覆盖属于观察者改写，必须局部化；digest 锁定值即前置锁，必须对未污染源对拍。",
+  "coverage": 0.5882
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

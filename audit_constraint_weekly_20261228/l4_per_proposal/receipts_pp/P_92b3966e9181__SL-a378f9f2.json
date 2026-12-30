@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:16Z",
+ "item_id": "KB-AUDIT93",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "dfd4bea738a13a81feb847097ffb69845462e989384b79bb8b35e18d825d22b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 38.791,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 481,
+   "completion_tokens": 3836,
+   "total_tokens": 4317
+  },
+  "text_source": "content",
+  "prompt_sha256": "3ee512c300d9fc1079611f17483b413c7962660bc1c15585c674a1a2d6e200d2",
+  "prompt_chars": 1363,
+  "response_sha256": "20c1eae44ce49733153e4ac153ec9f8e46f1de5c6a6079e87284310fc538ea19",
+  "response_chars": 1362,
+  "text": "## 根因假设\n\n- `live_regression` 与 `test_11/12/20` 把“当前仓库库存快照”误当成稳定契约：硬编码漂移/等价字段集合及剩余漂移数量。账本、测试、审计目录合法增长会改变集合与计数，于是产生级联假红。\n- 期望值存在多源真值：comparator、`live_regression`、测试各自维护字段清单和计数，没有 canonical manifest/registry 与派生函数，导致每次增长都要手工同步。\n- 测试断言的是绝对集合/数量，而非不变量（如 `remaining == len(actual_drift_set - expected_drift_set)`、每条漂移必须有分类/原因）。若为变绿而过滤失败样本，只保留 verdict/pass，会形成仓内“文件抽屉偏差”：负例、漂移、等价失败不入账，能力被高估。\n\n## 最早可捕获检查（shift-left）\n\n- **单元/契约测试 + pre-commit 门禁**：用 baseline fixture 构造一次“合法增长”（新增一个账本字段、测试文件或审计目录项），调用 `live_regression` 及 `test_11/12/20` 的入口；断言期望集合/计数由 canonical source 动态派生，增长后仍应通过。当前硬编码实现会在该测试首次增长时即红。\n- **更左的静态门禁**：AST/关键字扫描禁止 `live_regression` 和 `test_11/12/20` 中出现硬编码字段清单、剩余漂移计数常量；要求引用 manifest/registry。PR 阶段即可拦截。\n\n## 红→绿验证大纲\n\n1. **Red**\n   - 新增失败测试：baseline + 合法增长，且不修改 comparator/tests；期望值从 canonical manifest 计算。当前实现因硬编码集合/计数不匹配而红。\n   - 增加“反文件抽屉”断言：报告/账本必须保留全部漂移、等价失败和已知负例（如 `tamper=0.0`、`core=0.5`、`canary_fp=0.667` 类负例），不能只统计 pass/verdict；若当前实现过滤负例，该断言红。\n2. **Green**\n   - 建立单一 canonical manifest/registry 定义漂移/等价字段集合；comparator 从账本/测试/审计目录动态发现 actual，expected 来自 manifest，剩余漂移数由集合差计算，不在代码/测试中写字面量。\n   - `live_regression` 消费计算结果；`test_11/12/20` 改为参数化 fixture + 派生期望；若需快照，只快照稳定 schema/不变量，不快照可变库存数量。\n3. **验证通过**\n   - 跑目标测试与 `live_regression`；再执行第二次合成合法增长（新增字段 + 文件/目录项），不手工改测试仍全绿；报告包含全部负例/漂移且计数自洽；最后跑全量 CI。\n   - 验收标准：合法增长无需手工同步；只有契约违规才红；负例与失败结果如实入账，不因追求绿色而被隐藏。",
+  "coverage": 0.675
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:26Z",
+ "item_id": "KB-AUDIT35",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "a133f727ef30005708757aaf5b8fe3c089a2c14dcad2793647799ac3530dee50",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 35.019,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 438,
+   "completion_tokens": 3570,
+   "total_tokens": 4008
+  },
+  "text_source": "content",
+  "prompt_sha256": "77a307f0dadd223e8ee1b6575a679e68a15307c840f30c80684e29d2dcb572ec",
+  "prompt_chars": 1422,
+  "response_sha256": "c46a6bfbfd43e845484206ea93b7505b3f461641fe041c34a00ccd522b1eb8d1",
+  "response_chars": 1074,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 维护集合不一致：只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`。\n- 写入不是跨文件原子的，也没有写锁/代际快照。全量 pytest 与整点调度并发时，读者可能看到“旧 manifest + 新派生文件”或半写状态，触发 manifest 哈希/条目失配，导致尾部 4 用例假红。根因是跨文件一致性不变量未被单事务维护，而非测试断言本身。\n\n**最早检查（shift-left）**\n- PR 级最小契约测试：调用 `build_readme_stats --write` 后断言 `RELEASE_MANIFEST` 中 4 个派生文档 + `LIVE_STATE_SNAPSHOT` 的条目/哈希均已更新；再加写读并发测试，在“写派生文件后、写 manifest 前”注入暂停点，断言读者不得观察到混合代际。\n- 运行时最早 fail-fast：`--write` 在写任何文件前校验“本次写入集合 ⊆ manifest 重建集合”；不满足立即报错，禁止静默只写派生文档。\n\n**红→绿验证**\n1. **红**：新增确定性并发测试，writer 执行 `--write` 并在写 manifest 前暂停，reader 读取 manifest 并校验对应文件哈希；当前代码应复现 mismatch。另加 `--write` 后 manifest 已重建的断言，当前应失败。\n2. **绿**：将 4 文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST` 作为同一代在临时目录生成，校验后原子发布（目录 rename/代际指针切换）；或至少用同一写锁序列化 writer，并让 reader 在锁内读取一致 manifest 快照。`--write` 必须重建 manifest，或显式拒绝不重建模式。\n3. **回归**：红测试转绿；并发循环执行 `build_readme_stats --write` 与全量 pytest 多轮，尾部 4 用例零假红；manifest 校验全通过；确认派生文档内容与 CLI 行为无回归。临时可让测试使用独立 artifact 根或暂停整点任务，但不能替代根修复。\n\n说明：该缺陷不涉及红队/防御增益声明，提案指导中的 ASR/utility 指标不适用。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

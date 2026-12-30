@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:00Z",
+ "item_id": "KB-AUDIT160",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "03fd4247fa66f8eaba6a76c91463d2933fc72b2c8454bc619518a8eadde587d8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 31.264,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 593,
+   "completion_tokens": 2873,
+   "total_tokens": 3466
+  },
+  "text_source": "content",
+  "prompt_sha256": "e66abf8eb414e873cad02f56c51b3023ec3c128e0d891edc3d2ad858166ff178",
+  "prompt_chars": 1746,
+  "response_sha256": "11b0032d399f4b892c52d212906cb8c41d81fbd6a1e1207807d7f6f5073d1fa1",
+  "response_chars": 1150,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的写入集合与 `RELEASE_MANIFEST` 的输入闭包不一致：它更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却不重建 manifest；而 manifest 仍引用旧哈希/旧快照。\n- 整点调度与全量 pytest 并发时，测试读到“新派生文件 + 旧 manifest”的混合状态，尾部 4 个依赖 manifest 一致性的用例假红。\n- 这是结构性竞态，不是随机 flaky；不能靠重跑或增加样本量消除。评审中应避免把“偶发”快速归类为测试问题而排除“调度只写一半”的假说。\n\n**最早可拦截的检查（Shift-left）**\n- 在 PR/提交阶段加入构建器契约测试：在临时仓库执行 `build_readme_stats --write`，断言其写入目标集合包含 manifest 所需全部输入，并校验 `RELEASE_MANIFEST` 中每个哈希与磁盘文件一致。\n- 更早可在 builder 写前做 preflight：若 manifest 覆盖 `LIVE_STATE_SNAPSHOT`/派生文档，则 `--write` 必须同时重建 manifest，否则 fail closed；或明确将 `LIVE_STATE_SNAPSHOT` 从 manifest 输入中移除并同步契约。\n- 该检查应在全量 pytest 之前、CI 快速阶段运行，避免等到整点调度与长测试重叠才暴露。\n\n**红→绿验证大纲**\n1. **红（确定性复现）**：新增契约测试，准备旧 manifest + 已知派生文件，运行 `--write`，断言 manifest 哈希覆盖 4 派生文档及 `LIVE_STATE_SNAPSHOT`；当前代码应失败。\n2. **红（并发交错）**：用 barrier/monkeypatch 在写 `LIVE_STATE_SNAPSHOT` 后、写 manifest 前暂停；让读者执行 manifest 校验，应稳定复现失配，替代依赖整点窗口的偶现复现。\n3. **修复**：将完整输出集放入同一事务/锁：生成 staged 文件，重建 manifest，最后在 exclusive lock 下提交；读者（测试）使用 shared lock 或读取不可变 generation 快照。若 manifest 不应包含 snapshot，则调整契约而非只补写。\n4. **绿**：上述两项测试通过；运行相关用例，再运行一次与调度重叠的全量 pytest，确认尾部 4 用例不再假红；CI 保留“写入集合 = manifest 输入闭包”的回归门禁。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

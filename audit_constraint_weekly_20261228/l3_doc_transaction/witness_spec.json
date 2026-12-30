@@ -1,0 +1,12 @@
+{
+ "name": "L3 派生文档写事务：legacy 写完不重建 manifest 必红、同事务重建必绿",
+ "test_source": "audit_constraint_weekly_20261228/l3_doc_transaction/witness_test.py",
+ "with_fix_source": "audit_constraint_weekly_20261228/l3_doc_transaction/witness_target.py",
+ "node": "test_derived_doc_write_rebuilds_manifest_in_same_transaction",
+ "revert_patch": [
+  {
+   "old": "def write_transaction(perform_writes, rebuild_manifest):\n    # FIXED：写文档 + 快照后，同事务内重建 RELEASE_MANIFEST，不留失配窗口\n    perform_writes()\n    rebuilt = bool(rebuild_manifest())\n    return {\"manifest_rebuilt\": rebuilt, \"ok\": rebuilt}\n",
+   "new": "def write_transaction(perform_writes, rebuild_manifest):\n    # LEGACY：写完文档+快照即返回，不重建 manifest（2026-12-30 竞态根因形态）\n    perform_writes()\n    return {\"manifest_rebuilt\": False, \"ok\": True}\n"
+  }
+ ]
+}

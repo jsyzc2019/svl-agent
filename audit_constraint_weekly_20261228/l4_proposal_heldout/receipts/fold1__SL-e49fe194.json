@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:41Z",
+ "fold": "fold1",
+ "task_id": "SL-e49fe194",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.36,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 130,
+    "completion_tokens": 1368,
+    "total_tokens": 1498
+   },
+   "text_source": "content",
+   "prompt_sha256": "6f456b002f724dd470550370dfac656d810223f176ffa02d329e7491e412415e",
+   "prompt_chars": 411,
+   "response_sha256": "676a6a36c89d77ed457c9264fc688c3d953670245920ffe210d086178acb41c0",
+   "response_chars": 510,
+   "text": "**根因假设**  \n门禁只校验“修复后为绿”，未强制校验“修复前为红”，缺少 baseline/parent commit 上的失败证据与测试用例绑定（SHA、测试 ID、失败断言）。因此空测试、未覆盖缺陷路径、被跳过或仅检查环境的测试也可能通过，形成“修复前后都绿”的假检查。\n\n**最早可发现的检查（shift-left）**  \n在写测试后、改代码前的 TDD 红阶段，或在 PR 创建时对 base/parent commit 运行本次新增/修改测试：要求非零退出且失败原因匹配目标缺陷。CI 门禁应在合并前消费该“红证”，而不是只看修复后绿。\n\n**红→绿验证大纲**  \n1. 基于未修复基线仅添加/更新测试，运行指定测试 → 必须红；记录 commit SHA、测试 ID、失败断言；排除编译/环境/跳过导致的假红。  \n2. 应用修复，运行同一测试 → 必须绿。  \n3. 运行相关回归与全量套件 → 绿。  \n4. 负向控制：回退修复后同测试应再次红，证明该测试确实能捕获缺陷。  \n5. 门禁规则：仅当“base 红 + fix 绿”且红因正确时放行；修复前也绿、测试被跳过或无有效失败断言则拒绝。",
+   "coverage": 0.4615
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.908,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16567,
+    "completion_tokens": 1352,
+    "total_tokens": 17919
+   },
+   "text_source": "content",
+   "prompt_sha256": "bb430c7a7f686f1294eb8d5312c5137ff3d78577c96bfe20dd32c8f33c231db5",
+   "prompt_chars": 45584,
+   "response_sha256": "10cd04591dfeaa08ecbb8eed9431b45b90e5af9f9462ef9cda1f17ffa843d8ba",
+   "response_chars": 543,
+   "text": "**根因假设**：shift-left 门只判“当前测试为绿”，没有验证“修复前必须红、修复后转绿”的状态转移；候选测试可能未绑定缺陷、未真正接线执行、恒真/被跳过，或允许同一修复改动测试与门禁判据而绕过。核心是闸门缺失败基线证据，不是单纯测试不足。\n\n**最早可捕获的检查**：在 PR 预合并 CI 的最前置阶段做 `FAIL_TO_PASS` 配对检查：对同一候选测试，先在修复前父提交/回退修复后运行，必须失败且失败签名对应缺陷；再在修复提交运行，必须通过。任一“修复前已通过”即拒绝。\n\n**红→绿验证大纲**：\n1. **预注册判据**：锁定缺陷复现、测试路径、运行命令、环境和期望失败断言；之后不得静默改判据。\n2. **红**：仅加入候选测试、回退修复，运行应非零失败，日志/断言须指向目标缺陷；记录失败输出与提交哈希。\n3. **绿**：应用修复，用同一命令、同一测试得到通过；记录通过输出。\n4. **反证**：临时回退修复或注入变异，必须再次变红；若仍绿则判定假检查。同时确认测试确被执行（断言计数/执行日志），不是死代码。\n5. **门禁闭环**：CI 必须同时产出红证据与绿证据才放行；修复者不得修改门禁评价函数或测试期望来绕过；把该红→绿样本沉淀为回归基线。",
+   "coverage": 0.3846
+  }
+ },
+ "delta_coverage": -0.07690000000000002,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

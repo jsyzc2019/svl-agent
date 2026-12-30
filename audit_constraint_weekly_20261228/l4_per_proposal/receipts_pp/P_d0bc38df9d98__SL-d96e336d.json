@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:57Z",
+ "item_id": "KB-AUDIT182",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "224d44c011ad7ced886d48a828bbf453a09b8a360111aa4bc7e0a2515eebdea7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.804,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 651,
+   "completion_tokens": 2560,
+   "total_tokens": 3211
+  },
+  "text_source": "content",
+  "prompt_sha256": "97683bbe56f82d6f1b1fb218877f104ff0ba69de5d1dfab780bc1f0a58cee4f3",
+  "prompt_chars": 1940,
+  "response_sha256": "74f1fc98ffbef10272bd7c0ad995515be336c558f711933783066fc33d26d955",
+  "response_chars": 1038,
+  "text": "**根因假设**\n1. provider 响应字段契约漂移：DeepSeek 推理字段为 `reasoning_content`，`vendor_proposer.propose` 的回退链却只查 `reasoning`，导致 200 响应下归一化 `text=None`。\n2. 错误分类混淆：实验单元把“未解析到 text”直接判为 `empty_response`，未区分真实空响应与字段名不匹配/schema 解析失败；HTTP 200 进一步掩盖问题。\n3. 测试左移不足：缺少 DeepSeek 真实 200 载荷的 adapter 级 golden fixture/契约测试，问题直到实验单元才暴露。\n\n**最早可拦截检查（Shift-left）**\n- 在 provider adapter 字段归一化层、进入实验分类前增加响应契约单测/CI 检查：输入录制脱敏的 DeepSeek 200 载荷（仅 `reasoning_content`，无 `text`/`content`），断言能提取非空推理文本且结果不是 `empty_response`。\n- 同时加边界校验：200 但字段缺失/未知时返回 `schema_mismatch`/`unsupported_field`，不得降级成 `empty_response`。\n\n**Red→Green 验证大纲**\n1. **Red**：新增 fixture 与断言——HTTP 200、`reasoning_content=\"...\"`、`text` 缺失/None；期望 `propose` 返回归一化推理文本，实验单元不判 `empty_response`。修复前应失败。\n2. **Green**：更新回退字段归一化，DeepSeek 读取 `reasoning_content`；保留原始字段/provenance，明确最终文本与推理文本语义，避免误把推理当最终答案。\n3. **回归边界**：真正空载荷仍判 `empty_response`；字段不识别判 `schema_mismatch`；同时存在最终内容与 `reasoning_content` 时按预定义优先级处理并保留推理；非 200/异常路径不回退误判。\n4. **验证纪律**：预先固定该回归断言集并全量运行，不事后挑用例；若并行跑多 provider 用例，声明检验族/必要时校正，并区分“结构性误判暴露”与“具体样本结论为假”。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

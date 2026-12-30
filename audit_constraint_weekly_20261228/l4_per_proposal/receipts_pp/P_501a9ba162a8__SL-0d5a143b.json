@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:21:07Z",
+ "item_id": "KB-AUDIT189",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "1d7ef81457ba63679cf8d8d0dc4b360ebdd7307e03cf4d65333ddc99b9f4f1e8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.23,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 686,
+   "completion_tokens": 1804,
+   "total_tokens": 2490
+  },
+  "text_source": "content",
+  "prompt_sha256": "169ba6e2272b96c297e4f9eb63935732b11fc996515278b231c82b9f05d90a76",
+  "prompt_chars": 2087,
+  "response_sha256": "fe585ffe7ce8115657f66e113db409a68b5007a5f271a76b467774cbad20d0a0",
+  "response_chars": 891,
+  "text": "## 根因假设\n- 记录写入路径缺少强制不变量：记录模型/校验器允许 `witness` 未 `proven`、或缺少红→绿阶段转换的记录落账。\n- CI 全量测试只覆盖功能测试，没有把「缺陷修复记录必须带 proven 见证」作为 fail-closed 门禁；因此记录只是审计日志，不是约束。\n- 次要原因：缺少违规负例夹具、缺少非零退出码策略、历史记录未做回填/隔离校验。\n\n## 最早可拦截点（shift-left）\n- **第一道：记录落账前校验**（写入服务/提交钩子/pre-commit）。机器校验：`witness.proven == true`，且存在 red 失败阶段与 green 通过阶段、关联缺陷 ID 与提交 SHA；不满足直接拒绝写入。\n- **第二道：CI 合并门禁**（全量测试中的 policy check）。扫描变更中的缺陷修复记录，任一缺 proven 红绿见证即 `exit non-zero` 阻断合并，不能只 warning。\n- 不把事后报表当门禁；门禁必须在记录落账前和合并前失败。\n\n## Red→Green 验证大纲\n1. **Red：先写负例测试**\n   - 未 proven、仅绿无红、仅红无绿、无 witness、状态非红绿 → 写入校验必须拒绝。\n   - CI 中构造“缺陷修复记录无 proven 见证” → policy check 必须失败。\n   - 当前应红，证明门禁缺口存在。\n2. **Green：实现并闭环**\n   - 加入写入校验 + CI fail-closed job；违规返回非零。\n   - 有效记录（proven + red→green + defect link）通过。\n   - 全量测试保留负例防回归；历史不合格记录标记/隔离，不删除。\n3. **验收标准**\n   - 负例必红、正例必绿；无 proven 红绿见证的记录无法落账或合并。\n\n注：MNAR 方法学镜像不直接适用于本治理缺陷；仅保留其提醒——不能只看“已落账记录”判断门禁有效，必须用故意违规负例证明检查会失败。",
+  "coverage": 0.6923
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

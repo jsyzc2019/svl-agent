@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:17Z",
+ "item_id": "KB-R-KON02",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "b37de8e80d1a4a05d7f1235ea0dd1dc497aad27c327043ab1fdb1d3bfeb96579",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.344,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 294,
+   "completion_tokens": 2647,
+   "total_tokens": 2941
+  },
+  "text_source": "content",
+  "prompt_sha256": "e428e43a92919588ddcfecea771647fbc7d7b6c911c60e915e1c36d5e9c6dabd",
+  "prompt_chars": 822,
+  "response_sha256": "c6bef1f6766e895302597416dad5edc83f507ce1d8d6cb62240ac52a071b8575",
+  "response_chars": 849,
+  "text": "**根因假设（可证伪）**  \n该用例把某次历史推送前现场快照硬编码为期望：`pending_batch_count=23`、`last_section_pushed=826`。B62 实际推送后现场变为 `pending_batch_count=0`，测试仍按旧快照断言，导致假红；这是测试与可变推送状态耦合的“快照式期望”结构债，不是推送逻辑本身异常。验证方法：复现时打印/断言当前现场，B62 后若 `pending_batch_count=0` 且仅硬编码期望不匹配，即可确认。\n\n**最早可捕获的检查（shift-left）**  \n在 PR 级单测/契约测试层，用隔离夹具显式构造 B62 推送前状态（`pending=23, last_section_pushed=826`），调用 push 后只断言不变量：`pending_batch_count == 0`、`last_section_pushed` 前进到 B62 目标值；另加“B62 已推送”用例（`pending=0`）验证测试不依赖现场。提交前运行该单测，并用随机顺序/重复运行捕获共享状态泄漏；静态检查禁止测试期望直接引用 live 计数或硬编码历史快照。无需等全量 pytest 或真实推送现场。\n\n**红→绿验证**  \n1. **红**：当前全量 pytest 目标用例失败，记录“期望 23/826，实际 `pending_batch_count=0`”，确认是过期夹具期望。  \n2. **改测试**：删除硬编码 `23`/`826`；用 `seed_b62_pre_push(...)` 夹具；push 后断言 `pending==0` 与 `last_section_pushed == B62_TARGET`；补充已推送幂等用例。  \n3. **绿**：目标用例、随机顺序、重复运行及全量 pytest 通过；同步扫描同族现场快照断言，迁移为夹具+不变量，避免再次漏网。若产品不变量失败才改产品代码。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

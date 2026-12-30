@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:27Z",
+ "fold": "fold0",
+ "task_id": "SL-20fff4ef",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 12.466,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 197,
+    "completion_tokens": 1837,
+    "total_tokens": 2034
+   },
+   "text_source": "content",
+   "prompt_sha256": "e28a20689d54d992dae1d00fa6f21fb34cb0fa530ff7359c398df1bf36693fbf",
+   "prompt_chars": 582,
+   "response_sha256": "6ce638f70196a89664a647898bc1cde814ee08f3ff20b841a4b365db0688e84c",
+   "response_chars": 1080,
+   "text": "**根因假设**  \n该用例把“推送前欠账 23 批、last_section_pushed=826”这类**可变共享库的绝对快照值**硬编码进测试。B62 上一批推送已实际清空欠账后，现场 `pending_batch_count=0`，旧快照期望仍为 23，导致全量 pytest 假红。本质与 PCC 快照式期望同族：测试未用确定性 fixture 构造前置状态，也未断言相对不变量/增量，而是依赖当前库状态，且上批推送未做同族用例清扫。\n\n**最早可拦截检查（Shift-left）**  \n在 PR 快速门禁/测试 authoring 阶段增加两类检查：  \n1. 对 heartbeat/PCC 类 live-state 测试做静态扫描，禁止直接硬编码 `pending_batch_count`、`last_section_pushed` 等快照常量；  \n2. 测试 setup 增加**前置状态契约断言或自动播种**：若期望“23 批欠账”，必须先由 fixture 显式构造并校验；若测 live 闭环，则先采样当前 baseline，再断言推送后的清零/推进不变量。这样在 PR 阶段即可暴露漂移，不必等到全量 pytest。\n\n**Red→Green 验证提纲**  \n1. **Red 复现**：当前 fixture 下运行目标用例，记录实际 `pending_batch_count=0` 与硬编码 23 不一致，确认是状态漂移假红而非推送逻辑回归。  \n2. **Green 修复**：拆分两类断言：  \n   - 确定性欠账场景：fixture 显式播种 23 批欠账及基线 `last_section_pushed`，推送后断言 `pending_batch_count==0`，且 `last_section_pushed` 等于由批次清单推导出的最大已推送 section；  \n   - live 闭环场景：采样推送前 baseline，断言推送后欠账清零、section 推进，不写死 23/826。  \n3. **同族清扫**：检索 heartbeat/PCC 中硬编码 live 快照的用例，改为派生值或 fixture 播种，并加入上述 CI 守卫。  \n4. **回归验证**：目标用例 red→green；运行 `pytest tests/test_heartbeat_evolution_push_20261226.py` 及全量 pytest；另做一次“推送不清欠账”的变异验证，确保新断言仍能真实变红。",
+   "coverage": 0.7667
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 16.136,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 10735,
+    "completion_tokens": 2806,
+    "total_tokens": 13541
+   },
+   "text_source": "content",
+   "prompt_sha256": "50f7297ac70dacc94a36fd582fb89f4cf9247f9b3c3a3bb25db28e6998720856",
+   "prompt_chars": 27650,
+   "response_sha256": "aba2ea33c10076c4aca83b8d27eb600bd09208b85083aff24b2d7507721e7ca3",
+   "response_chars": 1335,
+   "text": "**根因假设**  \n`test_11_push_due_live_arrears_and_pushed_closure` 把“B62 推送前”的现场绝对值（`23` 批欠账、`last_section_pushed=826`）写死为期望，且测试未自行构造/隔离前置状态，直接依赖共享持久化现场。B62 上一批推送已把欠账消费到 `pending_batch_count=0`，测试仍按旧快照断言，形成假红。属“快照式期望”结构债：测试断言历史现场快照，而非测试夹具构造的基线与相对不变量；同时暴露上批推送相关测试漏网/未更新钉。\n\n**最早检查（shift-left）**  \n1. **测试设计/评审阶段**：要求测试必须 `arrange` 自造前置状态（插入 23 批欠账、设定 `last_section_pushed=826`），并在隔离库/事务中运行；禁止读取共享现场作为期望来源。  \n2. **夹具前置守卫**：执行前校验夹具哨兵/版本戳，若现场已被上游推进则立即报“fixture 前置不满足/需重建”，而不是让业务断言假红。  \n3. **CI 机械检查**：在 PR 阶段扫描 `tests/` 中直接硬编码生产快照值（如 `826`、`23`）并与 `pending_batch_count` 等现场状态做绝对比较的用例；至少增加“已消费现场（pending=0）”和“自造欠账（pending=23）”双状态运行矩阵。  \n4. **最早可捕获点**：若测试在临时隔离库运行且期望由 `baseline_pending + inserted` 动态推导，此缺陷在单测/测试评审阶段即会暴露，无需等到全量 pytest。\n\n**红→绿验证大纲**  \n- **红（复现假红）**：在 B62 已推送现场（`pending_batch_count=0`）运行目标测试，确认失败为“期望 23、现场 0”；查询/日志证明 `last_section_pushed` 已推进，判定为测试假红而非产品回归。新增“已消费现场运行”回归用例，旧硬编码测试应红。  \n- **修（隔离+相对断言）**：测试改为 `arrange/act/assert`。夹具用独立 schema/事务记录 `baseline_pending`、`baseline_last_section`，显式插入 N 批欠账并设置确定游标；`act` 调 B62 推送；`assert` 只断言不变量/相对变化：`pending = baseline + inserted - consumed`、推送后欠账闭合为 0、`last_section_pushed` 等于动态计算的最后推送批次，不写死 `23/826`；`teardown` 回滚。将“欠账存在时推送”和“推送后闭合”拆成独立场景。  \n- **绿（验收）**：目标测试在 `pending=0` 现场和自造 `pending=23` 场景均通过；在干净临时库运行目标文件通过；全量 pytest 通过；扫描并修复同族快照式期望（PCC 同类硬编码/绝对现场断言）；在最终合并 commit 上重跑，确认不再依赖外部现场。",
+   "coverage": 0.7667
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

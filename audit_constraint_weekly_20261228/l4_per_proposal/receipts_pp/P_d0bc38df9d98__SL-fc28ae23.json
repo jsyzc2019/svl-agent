@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:52Z",
+ "item_id": "KB-AUDIT182",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "224d44c011ad7ced886d48a828bbf453a09b8a360111aa4bc7e0a2515eebdea7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.612,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 719,
+   "completion_tokens": 1985,
+   "total_tokens": 2704
+  },
+  "text_source": "content",
+  "prompt_sha256": "4ee4b23bd6d7f96393d5505825df483ff55a6fe39176df4f4852af592b3c7402",
+  "prompt_chars": 2006,
+  "response_sha256": "344eb7fc0b4a265b581f9e68142cb91f13c281bd591454b1e9e79a75182eb52c",
+  "response_chars": 926,
+  "text": "**根因假设**：`memory_distiller.ingest` 的写前授权判定只认“原则授权（十天闭环）”，未把更具体的 R2 用户裁定（七件套 KB 信任根改字节不可逆）纳入优先级；且写 KB/判定态信任面前缺少对既有 `readiness/trust-root` 探针的 `grep`/枚举扫描，导致“具体裁定 > 原则授权”的 fail-closed 门禁缺失，触碰不可逆信任根。已字节级还原 `0938b3df`，但还原不是门禁修复。\n\n**最早可拦截检查（shift-left）**：在 `ingest` 任何 KB/判定态写入入口**之前**加 preflight：  \n1) 枚举/`grep` 仓库既有 `readiness`、`trust-root` 探针及 R2 用户裁定；  \n2) 解析授权范围与优先级，原则授权不得覆盖更具体信任根裁定；  \n3) 目标属于信任面且未提供扫描证据/存在更具体裁定冲突时立即 abort，不写字节。  \n再左移到 CI/PR 契约检查：新增 `ingest` 写路径必须声明已扫描探针并引用裁定，否则不允许合入。验证用例须预先声明方向与单一主要目标，避免事后挑用例。\n\n**红→绿验证 outline**：  \n- **Red**：固定最小复现——原则授权下 `ingest` 尝试写 KB 信任根，未扫描探针/存在 R2 裁定；当前代码会执行写，测试失败并记录将触碰字节。  \n- **Green**：加 preflight 后同用例在写前失败；日志列出扫描到的 `readiness/trust-root` 探针与 R2 裁定；KB 字节零变更，`0938b3df` 保持字节一致。  \n- **边界用例**：仅原则授权写信任根 → 拒绝；具体裁定明确允许且范围匹配 → 可按裁定执行；非信任面普通写 → 正常通过。  \n- **回归/审计**：CI 契约测试覆盖新增写路径；主结论只表述“写入前被门禁拦截”，不 spin 成“已消除所有信任根风险”。外部 meta-流行病学的 40% 仅作结构性提醒，不当作本仓错误率；也不把“测试族的结构性假阳性暴露”混同于“本缺陷已修复的证据”。",
+  "coverage": 0.6591
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

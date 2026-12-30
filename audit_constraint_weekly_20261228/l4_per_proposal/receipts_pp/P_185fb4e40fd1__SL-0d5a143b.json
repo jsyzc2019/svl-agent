@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:17:39Z",
+ "item_id": "KB-AUDIT169",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "a7f2e56f3b06762b5f709cccdf91bae281da364a0b55ca47ab5380c5dc4a9f5d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.094,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 590,
+   "completion_tokens": 2400,
+   "total_tokens": 2990
+  },
+  "text_source": "content",
+  "prompt_sha256": "c899977684b40070098d3b231a6867f663e2e79a369883fde47f4bd21c46cee9",
+  "prompt_chars": 1883,
+  "response_sha256": "d33c57af133d39a954c6e6af0041d60bc3e7d3b425c33a9e0b4752a7862de13f",
+  "response_chars": 1105,
+  "text": "### 根因假设\n- **落账入口无状态机/证据校验**：`witness` 只是可写字段，`proven` 可自报；缺少“必须已有可复现 red→green 见证”的强制状态转换。\n- **记录与门禁解耦**：CI 只跑全量测试，不校验 defect ledger 变更，也没有 required check/branch protection；坏记录可合并落账。\n- **因此没有“失败的检查”**：§8 的约束落空——不是测试覆盖不足，而是“缺陷记录完整性/见证有效性”未成为独立、必过的失败门禁。\n- **附带风险**：历史坏记录可能静默保留；`proven` 这类单布尔 verdict 易被误读，失败信息必须显式列明缺哪项证据。\n\n### 最早可拦截的 shift-left 检查\n1. **记录写入/提交入口（pre-commit + PR ledger lint）**：最早检查点。校验必填字段、状态转换和证据引用；缺 witness、非 `proven`、无 red/green 两阶段、命令/提交不匹配、手工置 `proven=true` 均 fail closed。\n2. **语义证明必须由 PR CI 复核**：静态 lint 不能证明红绿；CI 对 ledger 变更执行/重放 witness：在修复前 commit 必须红，修复后 commit 必须绿，环境与缺陷关联匹配。\n3. 将该 CI job 设为 **required status**，与全量测试同一合并约束；失败输出逐项说明缺失证据，不只显示布尔状态。\n\n### Red→green 验证大纲\n- **Red**\n  - 增加负例：无 witness、仅 green、未 `proven`、red 命令未关联缺陷/提交、日志缺失、手工 `proven=true`、非红绿见证。\n  - 在现有门禁前提交这些记录，应能落账/通过 CI——证明缺陷可复现；新增校验测试此时失败。\n  - 用当前 ledger 跑新门禁，应至少检出一条坏记录并被拦截。\n- **Green**\n  - 实现记录 schema/状态机：`proven` 只能由验证器依据证据计算/写入，禁止自报；缺少 red→green 任一阶段即拒绝。\n  - CI job 重放 witness 并验证 red/green 提交、命令、输出与环境；不匹配即失败。\n  - 将 job 设为 required，确认坏记录 PR 无法合并；合法完整见证记录可正常落账。\n  - 对历史坏记录执行隔离/补证流程，不允许静默通过；保留审计日志与明确失败原因。",
+  "coverage": 0.7308
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

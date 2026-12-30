@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:56Z",
+ "item_id": "KB-AUDIT102",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "eec3563b3643afc77081923532be1ca0767aec01f3d6da988162fc36bbc907b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.863,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 439,
+   "completion_tokens": 2008,
+   "total_tokens": 2447
+  },
+  "text_source": "content",
+  "prompt_sha256": "6023329d39d64125f979a8d46a838cce4465443cf2cc35e078df01b51ae5c5bf",
+  "prompt_chars": 1140,
+  "response_sha256": "aeff0cd02d33051cfbab8281a6a436106419d6547a07fb6d6ca6658d4d8f8c8c",
+  "response_chars": 834,
+  "text": "**根因假设**\n- 落账路径“只写不验”：缺陷修复记录写入时未强制调用 witness 校验，`proven` 与 red→green 证据只是可填字段，不是落账前置约束。\n- CI 全量测试只覆盖功能用例，没有把 ledger invariant 作为 required check；校验失败不阻断合并，导致 §8“失败的检查才是约束”退化为文档约定。\n- 判据未预注册且可被“有记录”替代“有证明”，容易出现事后换判据或按记录数量虚假通过。\n\n**最早 shift-left 检查**\n- 在缺陷修复记录创建/更新入口（ledger writer/schema validator）和本地 pre-commit 做 fail-closed 校验：仅对“缺陷修复”记录要求必须存在 `witness_id`、`witness.status=proven`、red→green 双阶段证据（修复前失败、修复后通过）及关联提交；任一缺失即拒绝落账。\n- CI 增加 required gate 作为防绕过兜底；验收判据在修改前预注册为可执行测试，不事后切换，也不以“记录数”作为成功指标。\n\n**红→绿验证**\n1. **Red**：先加入非法 fixtures：缺 witness、witness 未 proven、无 red/green、仅 green；运行 pre-commit/validator 与 CI gate，必须失败并阻止落账/合并；确认当前代码下确实失败。\n2. **Green**：实现校验与 required CI job 后，同一批非法 fixture 仍失败；合法 fixture（proven + 真实 red→green 证据）通过。\n3. **回归**：分支保护将 gate 设为必需；带非法记录尝试合并应被拒；CI 全量测试包含该 gate，并留存 red/green 输出作为修复 witness。不得事后改判据或用记录计数刷分。",
+  "coverage": 0.6154
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

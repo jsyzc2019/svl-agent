@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:58Z",
+ "item_id": "KB-AUDIT46",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "a589f32fb3e2a68c1180a538a644060db83b7d5ab663faed39c53aa255f467f8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.751,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 509,
+   "completion_tokens": 1374,
+   "total_tokens": 1883
+  },
+  "text_source": "content",
+  "prompt_sha256": "5c1797191c37396e4894909ef475888312fd360b5e0495b7660aa4a0137b555f",
+  "prompt_chars": 1203,
+  "response_sha256": "411ade8423485accec400be00bcc9a6325601cbf7a6cea880c4cda40105f409b",
+  "response_chars": 786,
+  "text": "**根因假设**\n- 直接原因：`build_readme_stats --write` 的写路径只重建 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，漏掉 `RELEASE_MANIFEST`，导致 manifest 引用的内容与实际文件不一致。\n- 放大原因：多文件更新非原子、且整点调度与全量 pytest 无同步；pytest 在写入中途读取，看到“文档已新、manifest 仍旧”的瞬时混合状态，尾部 4 个依赖 manifest 的用例因此假红。属于写路径契约缺失 + 并发可见性竞态，而非 4 个用例本身缺陷。\n\n**最早可左移检查**\n- 在本地/CI 增加一个隔离临时目录的契约测试：执行 `build_readme_stats --write` 后断言 `RELEASE_MANIFEST` 被重建，且 manifest 中每条 hash/路径与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 实际内容一致。\n- 再加一个确定性并发读检查：在写路径中人为暂停，读者不得观察到 manifest 与文件不一致的中间态。该检查可在 cron 上线前拦截，不必等到整点调度 + 全量 pytest。\n\n**红→绿验证**\n1. **红**：用 monkeypatch/暂停点模拟“派生文档已写、manifest 未更新”，并发读者校验 manifest；当前实现应稳定报失配，复现假红。\n2. **绿**：将 `RELEASE_MANIFEST` 纳入同一次写入批次，并通过临时目录/文件 + 原子 rename（或与读者共享锁）发布；再跑同一并发检查，应为 0 失配。\n3. **回归**：重复运行“全量 pytest + 并发 `--write`”压力场景，确认尾部 4 用例不再假红，并把上述契约/并发检查固化进 CI。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

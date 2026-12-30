@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:11Z",
+ "item_id": "KB-AUDIT25",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "4ff73d2a10dedfeb5f7e61b5c97a0376fc21e94593e851393064ebfb02e583fd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.161,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 505,
+   "completion_tokens": 2121,
+   "total_tokens": 2626
+  },
+  "text_source": "content",
+  "prompt_sha256": "3c091f7191f9fe00aba167a41b35c5cef5b8d3943b754c19c0a370df001a2a28",
+  "prompt_chars": 1617,
+  "response_sha256": "df13960787231dbff624f8f225b3798a5e322592fe7968022c5c75db7e115984",
+  "response_chars": 752,
+  "text": "**根因假设**\n- 缺陷账本写入路径只做记录/序列化，未把 witness 作为落账准入不变量：`proven` 缺失、状态非 `proven`、或缺少 red→green 见证仍可写入。\n- 规则仅存在于文档/模板，未实现为写入入口与 CI 的失败检查，导致 §8「失败的检查才是约束」没有执行器。\n- 写入校验与 CI 校验未复用，事后全量测试也不强制「缺陷修复必须带 proven 见证」。\n\n**最早可拦截检查（shift-left）**\n- 在缺陷记录**落账前**的写入入口（CLI/API/ledger writer，最好由 pre-commit 调用）执行统一校验：修复类记录必须满足 `witness.status == proven`，且包含可核验的 red→green 见证（失败检查→通过检查）。不满足则拒绝持久化/合并。\n- CI 复用同一校验作为兜底，而不是等全量测试结束后才发现。\n\n**红→绿验证**\n1. **Red**：增加负例测试——缺 witness、`witness=unproven`、`witness=proven` 但无 red→green 证据的修复记录应被拒绝且不落账；当前实现接受，测试变红。CI 增加 fixture，确认非法记录会使检查失败。\n2. **Green**：实现写入入口门禁与 CI 兜底；正例（`proven` + red→green）通过，三类负例均拒绝且不产生记录；CI 对变更记录运行同一校验并失败于非法记录。\n3. **回归**：全量测试通过，并证明非法记录在本地/pre-commit 即被拦截，CI 能独立拦截绕过本地的提交。\n\n注：技能准入校准提案针对技能库演化，不适用于本缺陷账本门禁；本修复不应引入技能准入逻辑。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

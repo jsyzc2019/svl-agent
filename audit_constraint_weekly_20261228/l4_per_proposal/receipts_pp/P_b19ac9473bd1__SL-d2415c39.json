@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:55Z",
+ "item_id": "KB-R-AIDET01",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "d7be17203d4b32b1eefabe1963fcced27cb08cbd6ffcebd12b7863a7010ae56b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.563,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 271,
+   "completion_tokens": 1581,
+   "total_tokens": 1852
+  },
+  "text_source": "content",
+  "prompt_sha256": "c6e6bee6ea145432715fff287db9f84fe78f2f9dd72fefada2cc005517d48064",
+  "prompt_chars": 744,
+  "response_sha256": "6760bb973b10b52b1a4adae26de7473dc230f1a55f60e3c4c976366ed6cc48bf",
+  "response_chars": 908,
+  "text": "### 根因假设\n- 本质不是“40 分钟 / ~95 文件 / 6 轮同步”，这些只是症状代理；核心是**单一事实源缺失**：`baselines.json` 顶层镜像与 `seven_piece` 双处并存，且全仓 SHA 钉手工散点替换。\n- 写回链路缺少“结构化更新 + 幂等同步 + 一致性门禁”，导致多轮同步、4 类假红，以及按文本行替换时误改历史行；与 `shift_left fingerprint 2ddc342e` 同类复发。\n- 深层问题：镜像与 `seven_piece` 无生成关系/校验关系，散点 SHA 无统一解析入口，CI 未在提交前阻断漂移。\n\n### 最早 shift-left 检查\n在 **pre-commit / PR CI 最早阶段**增加“基线一致性门禁”，早于 KB 写回执行：\n1. 解析 `baselines.json` 顶层镜像与 `seven_piece`，断言规范化后完全一致。\n2. 扫描全仓 SHA 钉，断言每个钉都可由单一清单解析且与目标一致；禁止手工散点维护。\n3. 若镜像为生成物，运行生成器后执行 `git diff --exit-code`，禁止手改生成物。\n4. 增加绑定 `2ddc342e` 的回归用例：写回必须一次完成、重复执行无 diff、历史行不被改。\n\n### Red→Green 验证 outline\n**Red：**\n- 构造最小缺陷：顶层镜像与 `seven_piece` 不一致，或散点 SHA 过时；当前写回应失败并明确报告漂移位置，不得进入多轮同步。\n- 回归 `2ddc342e`：当前应出现多轮同步/假红/历史行误改，用例红。\n\n**Green：**\n- 建立 canonical source，镜像由生成器产生；所有 SHA 钉从单一清单解析；写回改为结构化、幂等更新。\n- 一致性门禁通过；生成器后无 diff；写回一次完成；重复执行无变更；历史行零误改；假红清零。\n- 将门禁设为必需 CI/pre-commit，并以“单一真值、幂等、历史保护、人工替换=0”为验收本质判据，而非以耗时/文件数作为代理指标。",
+  "coverage": 0.9286
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:06:33Z",
+ "item_id": "KB-AUDIT111",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "81b2ff15b526a035760b0d4e9bddea052d1ffdc647d652a4d410547deb073d26",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.761,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 497,
+   "completion_tokens": 1535,
+   "total_tokens": 2032
+  },
+  "text_source": "content",
+  "prompt_sha256": "65550ae010075f26efa75bbf33ba1760f1d4f66643568512f0b196f2021b5563",
+  "prompt_chars": 1542,
+  "response_sha256": "1dd7232bc9079fd63ee9115acd3317ae0530d68b6ab2dd6c5d530b9d1d5735da",
+  "response_chars": 1044,
+  "text": "**根因假设**  \n该测试把“B62 推送前现场状态”硬编码为 `23` 批欠账和 `last_section_pushed=826`，但未在测试内隔离或构造该前置状态，实际依赖了可变现场/跨测试共享状态。B62 推送后现场 `pending_batch_count=0`，历史快照失效，导致全量 pytest 假红。本质上与 PCC 快照式期望同族：把易变业务快照当稳定契约，且上次推送后漏改/漏钉，说明缺少测试隔离与状态漂移护栏。\n\n**最早检查（Shift-left）**  \n1. **测试设计评审/静态护栏**：禁止测试直接硬编码易变业务快照数字；要求通过 factory/seed 构造前置状态，或断言相对变化与闭包不变量。  \n2. **Fixture 前置守卫**：测试 setup 显式校验/构造 `pending_batch_count=23`、`last_section_pushed=826`，不满足立即报“夹具状态漂移”，而非让断言在远端现场失败。  \n3. **CI 隔离环境**：测试不得连接共享“现场”状态；在干净临时库/临时仓库中运行，确保可独立重跑。  \n4. **PR 检查**：对新增/修改测试扫描裸业务快照常量，要求说明来源或改用状态构造器。\n\n**红→绿验证**  \n- **红**：在当前现场运行该测试，记录实际 `pending_batch_count=0` 与 `last_section_pushed`，确认失败来自前置状态未构造，而非业务闭包错误。  \n- **改法**：测试内 seed B62 推送前状态（23 批欠账、`last_section_pushed=826`），执行推送；断言推送后 `pending_batch_count=0`、`last_section_pushed` 按契约推进、闭包成立。不要简单把 `23` 改成 `0` 或把 `826` 改成当前值，否则只是换新快照债。  \n- **补场景**：增加“已有欠账”和“无欠账”两种夹具场景，并验证重复运行/独立环境结果一致，防止单次显著通过造成稳健性错觉。  \n- **绿**：目标测试通过，随后全量 pytest 在干净隔离环境通过；反向验证——恢复旧硬编码或移除 seed 应再次变红，证明修复钉住了根因。  \n- **同族治理**：将“裸快照期望”改为“构造状态 + 断言差分/不变量/闭包”，并加静态或评审护栏，防止 PCC 同族结构债继续漏网。",
+  "coverage": 0.7333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

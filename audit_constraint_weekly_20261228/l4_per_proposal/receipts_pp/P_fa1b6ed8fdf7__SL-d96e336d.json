@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:22Z",
+ "item_id": "KB-AUDIT20",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "7aef4f263447567009293fa4189e318b1f0b3d6a6c590f2e32bf1da8f3a38532",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.054,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 562,
+   "completion_tokens": 1543,
+   "total_tokens": 2105
+  },
+  "text_source": "content",
+  "prompt_sha256": "aa581d4eb10105098e9d2653d30df8fcdfb0711070cdfcb6fbc8ffc2ea71e669",
+  "prompt_chars": 1532,
+  "response_sha256": "703733610268393b012092937d0fa8523fbe859ce89593f3ee42cdaecd33fa6f",
+  "response_chars": 757,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应归一化层未做供应商字段适配：DeepSeek 返回 `reasoning_content`，但回退路径只读取旧的 `reasoning` 字段，导致 `text=None`；同时成功判据仅依赖 HTTP 200，实验单元又把 `None` 归类为 `empty_response`，掩盖了协议/解析错误。\n\n**最早检查（Shift-left）**  \n在 `propose` 适配层的契约测试/CI 中加入录制或仿真的 DeepSeek 响应 fixture：HTTP 200、含非空 `reasoning_content`、无 `reasoning`，断言 `propose` 返回非空 `text` 且不产生 `empty_response`。更早可在供应商响应 schema 契约测试中要求“至少存在一个可提取文本字段”。\n\n**红→绿验证提纲**  \n1. **红**：新增上述 fixture 测试；当前应失败，表现为 `text=None` 或误报 `empty_response`。  \n2. **修复**：在供应商适配器显式映射 DeepSeek `reasoning_content`，保留旧 `reasoning` 兼容；提取不到任何文本时抛出/标记供应商响应格式错误，而不是静默 `empty_response`。  \n3. **绿**：同一测试通过；补充回归用例覆盖 `reasoning_content`、`reasoning`、正式 `content`、全空、HTTP 200 但无文本，并确认仅真实空内容才进入 `empty_response`。日志记录响应字段名与文本长度（不记录内容）便于后续定位。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

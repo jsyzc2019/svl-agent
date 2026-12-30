@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:39Z",
+ "item_id": "KB-AUDIT117",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "66d611422e0652a857ff8dc5e485b4b15b8e856d5a08dc747a02390f92a00b13",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.009,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 634,
+   "completion_tokens": 1684,
+   "total_tokens": 2318
+  },
+  "text_source": "content",
+  "prompt_sha256": "e90cd1909b471ed6db33b622362b95eecdea734797ff56b8b15593b0c5eb8bf6",
+  "prompt_chars": 1990,
+  "response_sha256": "fa77baa2ad33b7c0310d9358fd4484d767e7a5cb737b5778eebebdadfb2d4315",
+  "response_chars": 836,
+  "text": "**根因假设**  \n批量注入脚本用宽泛文本替换/模板拼接，未将修改限定在目标 AST 节点，跨边界吞掉了 6 个测试文件循环体内的 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留粘到循环尾。随后仅以“注入后测试通过”自评，未机械确认守卫断言仍存在，导致静默空转（`NameError` 或恒过）未被识别。\n\n**最早可发现检查（shift-left）**  \n在批量注入“生成补丁后、写回文件前”增加逐文件 AST/结构化校验：  \n- 每个目标文件的循环体内必须存在 `assertEqual(_sha8(rel), sha)`；  \n- 循环尾不得出现来自相邻用例的 `v` 断言残留或未定义 `v`；  \n- 拒绝文本替换式补丁，改用结构化编辑并逐文件输出 diff；  \n- 由独立脚本/CI 输出“断言存在性计数”证据，不依赖作者自评“已注入且通过”。\n\n**红→绿验证提纲**  \n1. **红**：先在当前坏树上运行守卫检查，应明确失败：6 个文件缺少循环内 `assertEqual(_sha8(rel), sha)`，或存在 `v` 残留/未定义变量；再临时篡改一个 SHA 跑对应测试，坏树应表现为不真实失败（恒过或 `NameError`），确认测试空转。  \n2. **修复**：逐文件用结构化编辑恢复循环体内 `assertEqual(_sha8(rel), sha)`，删除混入循环尾的 `v` 断言残留；逐文件 diff，禁止继续用同模式文本替换。  \n3. **绿**：守卫检查通过（每个循环体内断言存在、无 `v` 残留、无未定义变量）；正常测试通过；再次临时篡改一个 SHA，测试必须真实失败，恢复 SHA 后必须通过。  \n4. **防回归**：把上述 AST 守卫与“篡改 SHA 必红”的最小变异检查加入 pre-commit/CI，并要求评审查看独立脚本证据，而非只看全绿。",
+  "coverage": 0.4928
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:02Z",
+ "item_id": "KB-AUDIT138",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "99afcd91d4a646b48213bb2c48c7d894a12db8af09106147ee26a35f3e0a6f2b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 33.145,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 730,
+   "completion_tokens": 3146,
+   "total_tokens": 3876
+  },
+  "text_source": "content",
+  "prompt_sha256": "d9c9575f12894a9d63413cbb03fbd118b164adfb1c51c5badd4c7cfd59b16866",
+  "prompt_chars": 2181,
+  "response_sha256": "9b0ac0493c4dc2629bd16b083326ff9631848491274df3b9765b848cc10e33fb",
+  "response_chars": 1379,
+  "text": "## 修复原则\n\n不把 selfcheck 的汇总绿/多数票当作根治证据；按四类缺陷分层修复、逐例留痕。平均通过率不能替代 6 个 live_regression、3 个 pin 的真实个案；工具输出供审，最终裁定仍归用户。\n\n## 根因假设\n\n1. **boundary_attestation 超时**：扫描热路径对每行无条件 `re.split` 后再 fullmatch，缺少“字面前缀不存在则快速拒绝”的前置必要条件；冷缓存下 77M 行放大为 31s TIMEOUT。\n2. **6 例 NO_CONTRACT**：live_regression 新增流程缺少强制契约登记检查；`all_passed` 与主/二级契约只在执行期暴露缺失，未在 PR/落盘时阻断。\n3. **3 例跨模块互钉陈旧**：再基线按模块局部执行，未对全仓互钉网络一次性枚举扫描；局部更新引发级联陈旧。\n4. **proof_claim_comparator 快照腐坏**：用硬编码期望值作 oracle，把仓库合法增长误判为失败；缺少结构/不变量契约与增长感知边界。\n\n## 最早可拦截点（shift-left）\n\n1. **① 在代码审查/扫描器单测层**：静态规则要求昂贵 fullmatch 前有字面前缀快速拒绝；单测断言非候选行零次 `re.split/fullmatch`，并加入冷扫描预算微基准。\n2. **② 在 live_regression 落盘/PR 前**：pre-commit/CI 枚举检查，每个 live_regression 必须含 `all_passed` 及主/二级契约 ID；缺一即失败。\n3. **③ 在再基线命令生成时**：基线工具必须全仓枚举并原子更新所有 pin 引用（本轮 49 处）；PR CI 增加 pin 图一致性检查。\n4. **④ 在测试设计/评审时**：禁止对可增长仓库使用纯快照 oracle；要求不变量、schema、动态派生期望或显式冻结版本；静态检查 comparator 中的硬编码期望。\n\n## Red→Green 验证提纲\n\n- **Red 基线留证**：复现冷扫描 31s 超时；记录 6 例 NO_CONTRACT；记录 3 处陈旧 pin；用合法仓库增长复现 comparator 失败。\n- **① Green**：加入字面前缀前置快速拒绝；冷扫描低于预算；测试证明非候选行不触发分词/fullmatch；正向/负向 attestation 用例仍正确。\n- **② Green**：补齐 6 例 `all_passed` 与主/二级契约；完整性测试枚举全部 live_regression；注入缺失契约的负例必须失败；selfcheck 中 NO_CONTRACT=0。\n- **③ Green**：执行一次全仓 49 处再基线；pin 图检查全绿；注入单个陈旧 pin 的负例必须失败；再次再基线无级联漂移。\n- **④ Green**：将快照期望改为不变量/结构契约或显式版本边界；合法增长用例通过；篡改 proof claim 的负例仍失败；禁止靠批量更新快照“变绿”。\n- **总验收**：10 例非绿清零；④ 有回归护栏；四类缺陷各自可独立失败/通过，不以汇总分数掩盖单例失败。",
+  "coverage": 0.6234
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

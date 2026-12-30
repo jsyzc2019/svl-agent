@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:58:40Z",
+ "item_id": "KB-AUDIT37",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "b687fe85ec4eac81803278ed01a9c96d24a3a962301c4ad1cea6c7261caa575a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.083,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 428,
+   "completion_tokens": 2460,
+   "total_tokens": 2888
+  },
+  "text_source": "content",
+  "prompt_sha256": "40cc339e165f88748fc53e4237c8bd8dd3ea7edfb2f12aba898e9ffa4ef5e4ca",
+  "prompt_chars": 1123,
+  "response_sha256": "ec1bdc9292c8aed570682dbe3c551962bc392252cfbc110dcf3f7205742caa16",
+  "response_chars": 899,
+  "text": "**根因假设**\n- 直接原因：R5 写回采用批量替换时未按行身份/行哈希区分历史行与新增行，误改 §4S855 补记十一等历史记录。\n- 系统原因：“账本历史行零回改”只是纪律口号，缺写回前可执行不变量；缺行级 provenance（`row_id`、基线 `content_hash`、`source`、`change_id`）；自生成批量写回/豁免未进入治理门禁、人审或 quarantine。与 `2ddc342e` 同类复发，说明上次未沉淀回归用例和强制检查。\n- 来源诚实约束：修复规则应可追溯至 operator policy/缺陷账本规则，不得由 agent 自设、自授权；每次写回及豁免须归因到来源与审批状态。以上为基于缺陷记录的假设，需用 R5 diff/日志核实；不声称框架性修复已验证有效。\n\n**最早可拦截检查（shift-left）**\n- 在写回批次生成后、持久化/commit 之前执行“历史行不可变”预检：加载基线历史行的 `row_id + content_hash`，分类拟变更；任何旧行 update/delete 直接拒绝并 quarantine；只允许新增行或追加式更正，例外须 operator 审批 + `change_id` + 原因。\n- 该检查比 CI/人工发现更早，能在 §4S855 被改写前拦截；同步将含“历史行 + 批量替换”的 fixture 加入 CI 作为自动化门禁，并禁止 agent 自授权豁免。\n\n**红→绿验证**\n- **红**：用 §4S855/R5 与 `2ddc342e` 构造回归 fixture，运行批量替换；断言“历史行哈希不变且批次被拒/隔离”。修复前应失败，复现历史行被误改。\n- **绿**：实现预检、隔离和追加更正路径后，同一 fixture 通过：历史行哈希不变、违规批次被拒且审计含 `source/change_id`；合法追加及经审批更正仍可通过；`2ddc342e` 回放转绿。\n- **收口**：把该预检设为写回必经门禁并保留 CI 回归；仅报告测试范围内结果，不夸大为框架性有效性证明。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

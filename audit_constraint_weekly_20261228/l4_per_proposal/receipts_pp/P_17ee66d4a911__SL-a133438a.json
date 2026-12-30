@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:33Z",
+ "item_id": "KB-AUDIT14",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "5a92b54f74a5532ea94cd86915947889e1d6362b92ed94d54f5e85bf8c608e7a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.577,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 658,
+   "completion_tokens": 2972,
+   "total_tokens": 3630
+  },
+  "text_source": "content",
+  "prompt_sha256": "d315bab25f5f44c05f5c547404e553d8e4a627adb52eb5cfe0a2dd4c4ce18ddd",
+  "prompt_chars": 1586,
+  "response_sha256": "219038d8ac4a2ccbc0e364b45ad2b1e5013e64a3a5e50859573b11f5e9cdfc9c",
+  "response_chars": 1344,
+  "text": "## 根因假设\n\n四类根因，非单一故障；共性是把约束放在存量冷跑阶段而非提交前：\n\n1. **boundary_attestation**：热路径顺序错误且无性能预算。每行先 `re.split` 再对 77M 做 `fullmatch`，未先用字面前缀做廉价否定剪枝；冷扫描缺超时/微基准门禁。\n2. **live_regression**：测试注册与契约登记未强制耦合。缺 `all_passed`、未登记主/二级契约时被记为 `NO_CONTRACT` 而非阻断，盲区累积。\n3. **跨模块地基互钉**：再基线非全仓事务，未一次扫描全部互钉（本轮 49 处），局部更新留下陈旧反向/传递钉，级联失败。\n4. **proof_claim_comparator**：把可合法增长的仓库状态做成全量快照硬编码期望，缺少结构/语义不变量，合法增长即腐坏。\n\n## 最早可捕获检查（shift-left）\n\n**PR/CI 前置门禁（提交时）**，不等存量 `mechanism_selfcheck` 冷跑：\n\n- 扫描器单测/微基准：断言先字面前缀预判再 `split/fullmatch`，并设代表性输入耗时与 `fullmatch` 次数预算。\n- 契约 registry lint：每个 `live_regression` 必须声明 `all_passed` 与主/二级契约，缺失即失败。\n- 互钉全局一致性检查：单 job 扫全仓互钉，任一反向钉陈旧即失败。\n- comparator 结构测试：禁止全量快照硬编码，改为校验必需声明/schema 与允许增长清单。\n\n## 红→绿验证 outline\n\n**红**：先固化失败用例——冷扫描 31s TIMEOUT；6 例 `NO_CONTRACT`；3 例互钉陈旧；合法仓库增长使 comparator 快照差异；`mechanism_selfcheck` 10 例非绿。\n\n**绿**：\n\n1. **boundary_attestation**：字面前缀预判前置，非前缀行不进入 `re.split/fullmatch`；正例仍全部通过，冷扫描低于预算且无 TIMEOUT。\n2. **live_regression**：为 6 例补 `all_passed` 并登记主/二级契约；新增缺契约夹具必须被 lint 拦截；`NO_CONTRACT=0`。\n3. **互钉**：一次性全仓再基线 49 处；全仓互钉一致性检查绿；人为制造陈旧钉夹具必须失败。\n4. **proof_claim_comparator**：以结构/schema + 允许增长 manifest 替代快照；合法增长夹具通过，必需声明缺失/改名失败。\n5. **总验收**：`mechanism_selfcheck` 10/10 绿，无 TIMEOUT、`NO_CONTRACT`、陈旧互钉；同时跑正/负例防假绿。\n\n注：proposal guidance 针对 zkSNARK/Lean 证明边界披露诚实性，与本缺陷四类机制自检问题无直接对应，不纳入本轮；若 `proof_claim_comparator` 实际承担该类证明声明，应另立边界披露检查项。",
+  "coverage": 0.5714
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

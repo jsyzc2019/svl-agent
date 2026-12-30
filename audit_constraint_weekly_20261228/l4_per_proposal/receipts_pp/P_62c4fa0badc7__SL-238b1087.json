@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:06Z",
+ "item_id": "KB-AUDIT183",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "bb40924ec8683139ecc6969be78c6aed3d7307973c1aa22b98197a78e67e3936",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.996,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 570,
+   "completion_tokens": 2240,
+   "total_tokens": 2810
+  },
+  "text_source": "content",
+  "prompt_sha256": "b9942549a939ecbcd66712be287c0c150093c4c741337e2f79a87562f09113cf",
+  "prompt_chars": 1878,
+  "response_sha256": "738a0b4ff5fd232bf2f59ba8ce8a7332cf17f4b552effb28a94c63591fe863c6",
+  "response_chars": 697,
+  "text": "**根因假设**\n- 直接原因：R5 写回批量替换未先生成逐行写集并区分“历史只读行/可写回行”，替换作用域覆盖到历史行 §4S855 补记十一。\n- 系统原因：账本“历史行零回改”只是纪律口号，未编码为写路径上的可执行不变量；缺少写入前逐行 before/after 校验及覆盖 `shift_left fingerprint 2ddc342e` 同类复发的回归夹具，因此仅靠人工发现和回退。\n\n**最早检查（shift-left）**\n- 最早可执行闸门应放在**写集生成/dry-run 预检、任何持久化之前**：逐行比较 before/after；凡目标行属于历史受保护区且任一字段变化，立即 fail-closed，禁止部分写入。再左移一层，把同一断言固化为 batch writer 的合同测试/单测，合入前运行。\n- 层级须显式：判定发生在“单行写操作→批次写集”。不得用全局汇总/计数通过替代逐行真实未改（防“以整代个”），也不得用单行通过推断整批通过（防“以个代整”）。\n\n**红→绿验证**\n1. **红**：构造含只读历史行 §4S855 补记十一与普通可写行的夹具，让批量替换文本同时命中两者；修复前测试应因历史行被改（或无拒绝闸门）而失败，并标注 `2ddc342e` 复发回归。\n2. **绿**：修复后写前预检拒绝整批，0 字节落盘；历史行逐字段保持完全一致；记录被拒行 ID/字段；普通可写行仍可正常更新；追加新行不受影响；单行与批次层检查均通过，且移除守卫可使测试重新变红。\n3. 回退仅作止血，验收以“无部分提交 + 历史行逐行不变 + 同类回归常驻”为准。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

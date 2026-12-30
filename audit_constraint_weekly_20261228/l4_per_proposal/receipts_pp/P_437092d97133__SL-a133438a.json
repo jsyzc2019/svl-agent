@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:36Z",
+ "item_id": "KB-AUDIT147",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "7a26a184ac10a4c6883320ee59211abd107cd5954b1805cd8278ebf9e22e7129",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 33.78,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 700,
+   "completion_tokens": 3120,
+   "total_tokens": 3820
+  },
+  "text_source": "content",
+  "prompt_sha256": "fa9781217d2ea1c2431285fcc349cacf5403316d046a3995e9bec24cf18eb9ca",
+  "prompt_chars": 1792,
+  "response_sha256": "5982ad232b3e6a78d68c3db46caa96a8c8cc75e50f1e0ba981e9db3e796fca8e",
+  "response_chars": 1311,
+  "text": "## 根因假设\n1. **boundary_attestation 性能**：必要条件未前置；逐行先 `re.split` 再做 `fullmatch`，缺少“字面前缀命中才进入正则”的候选过滤，且无调用预算/早停，导致冷扫描按全量行而非候选行放大到 31s TIMEOUT。\n2. **6 例 live_regression → NO_CONTRACT**：live_regression 创建/登记缺少强 schema；`all_passed` 与主/二级契约登记不是 fail-closed 必填，`NO_CONTRACT` 被当作可跳过状态，盲区随新增用例累积。\n3. **3 例跨模块地基互钉陈旧**：再基线只按局部模块更新，未做全仓钉图闭包重算；缺少“任一地基变更触发全仓扫钉”的原子门禁，导致级联漏更新。\n4. **proof_claim_comparator 快照腐坏**：比较器把可变仓库状态硬编码为精确快照，未区分“合法增长”与“回归漂移”；无稳定不变量/刷新协议，合法增长即甩开期望。\n\n## 最早可拦截点（shift-left）\n- **本地/PR 静态门禁**：扫描器规则要求字面前缀前置；禁止无条件逐行分词；对无前缀行断言零 `re.split/fullmatch` 调用，并加合成大样本微基准。\n- **用例登记 schema 门禁**：live_regression 必须含 `all_passed`、主契约、二级契约；缺失即失败，`NO_CONTRACT` 不得静默放行。\n- **钉图重算门禁**：任何地基/互钉变更自动全仓重算并比对全部钉点（本轮 49 处），禁止仅局部更新。\n- **比较器契约测试**：禁止裸快照作为唯一期望；以结构不变量/派生期望为主，快照仅作显式刷新且有合法增长模拟用例。\n\n## 红→绿验证\n**红（旧实现必失败）**\n- 构造无前缀大样本：监控 `re.split/fullmatch` 调用数>0 且超时预算；旧版红。\n- 构造缺 `all_passed` 或二级契约的 live_regression：旧版放过/`NO_CONTRACT`；门禁红。\n- 注入 1 处跨模块陈旧钉：局部扫描通过但全仓重算应失败；旧流程红。\n- 模拟合法仓库增长新增期望项：旧硬编码快照失败；非法漂移应失败、合法增长应通过。\n- 复现现有 10 例非绿全部为红基线。\n\n**绿（修复后）**\n- 无前缀行零分词/零 fullmatch，冷扫描低于预算且超时消失。\n- 6 例补齐 `all_passed` 与主/二级契约，缺失即 fail-closed。\n- 全仓扫钉重算后 49 处一致，3 例陈旧清零。\n- comparator 在当前仓库与合法增长样例均绿；非法漂移仍红。\n- 全量回归：10 例非绿转绿，并保留上述红例作为永久回归测试。\n\n**持续约束**：修复不等于永久清除；仓库合法增长后须重复跑旧缺陷与增长样例，不以提出者自证或“补充细节”替代独立 CI 实测。外部传播心理证据不作为本工程缺陷根因，仅采用其“一次澄清需持续复验、避免自证加固”的可迁移约束。",
+  "coverage": 0.5974
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

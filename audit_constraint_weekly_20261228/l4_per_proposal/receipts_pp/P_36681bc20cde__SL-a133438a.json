@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:10Z",
+ "item_id": "KB-AUDIT23",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "7eadcec7730b999c5d80c7520ab446ad881c5c38113eb791f8455776eabce8d8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 32.25,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 724,
+   "completion_tokens": 3069,
+   "total_tokens": 3793
+  },
+  "text_source": "content",
+  "prompt_sha256": "e901300ec082c2261b54a870e0eec8a7af313be763f371448b78ab4c1b8b1b00",
+  "prompt_chars": 2111,
+  "response_sha256": "60661e6c72a44860738cf13b266c74db6cd6f754615518eec70b058904c30790",
+  "response_chars": 1364,
+  "text": "## 根因假设\n四类缺陷共享一个结构性原因：**自检基线缺少单一真源，登记/再基线不是原子操作，且没有把廉价必要条件前置到提交阶段**。\n1. **扫描器性能**：热循环逐行无条件 `re.split` 后再 77M 次 `fullmatch`，未先用字面前缀/廉价 prefilter 排除；无冷扫描预算基准测试。\n2. **NO_CONTRACT**：`live_regression` 注册 schema 未强制 `all_passed` 产出及主/二级契约登记，创建时无校验，盲区累积。\n3. **地基互钉陈旧**：再基线只改局部 pin，未对全仓互钉闭包一次性扫钉（本轮 49 处），导致级联残留。\n4. **快照硬编码**：比较器期望是字面快照而非从仓库 canonical 事实/结构不变量推导；合法增长即腐坏。\n5. **跨切面**：基线/期望缺可恢复溯源（source-of-truth 路径、生成命令、版本/时间、更新与回滚路径），只能靠人工记忆维护。\n\n## 最早可拦截点（shift-left）\n**最早拦截在 PR 提交/合并前（pre-commit/CI），不能等 nightly 自检超时或 NO_CONTRACT 暴露。**\n- 热循环静态规则：禁止未前置字面条件/预过滤的 `re.split`+`fullmatch`；加代表性冷扫描 microbenchmark 时间预算。\n- 注册即校验：新增 `live_regression` 必须同时声明 `all_passed` 产出与主/二级契约 ID，缺失即失败。\n- 再基线门禁：提供并强制单一全仓扫钉命令；提交必须使全仓 pin 闭包一致，拒绝部分更新。\n- 比较器契约：以“仓库合法增长”夹具测试；期望必须解析到源指针或结构谓词，禁止硬编码计数/快照。\n- 溯源作为表示属性：每条基线/期望随对象保存来源、生成命令、版本时间与回滚路径，不作为可选元数据。\n\n## 红→绿验证提纲\n1. **性能红**：大语料 + 字面前缀密集行夹具，记录 split/fullmatch 次数并断言冷扫描预算；当前超时/超阈。**绿**：先字面前缀过滤，仅候选行再分词/fullmatch；断言调用数与耗时受控。\n2. **契约红**：缺 `all_passed` 或契约登记的夹具在当前报 `NO_CONTRACT`。**绿**：注册阶段 fail-fast；补登 6 例主/二级契约并产出 `all_passed`，自检 `NO_CONTRACT=0`。\n3. **互钉红**：全仓 pin 闭包审计复现 3 处陈旧。**绿**：一次全仓扫钉更新 49 处；加“地基变更→全部消费者 pin”级联回归测试，闭包陈旧数为 0。\n4. **比较器红**：合成仓库合法增长后当前硬编码快照失败。**绿**：比较器改为从 canonical 源推导或校验结构不变量；同一增长夹具通过且无未解释漂移。\n5. **总验收**：干净检出后跑完整 `mechanism_selfcheck`：无 TIMEOUT、`NO_CONTRACT=0`、pin 陈旧 0、比较器在合成增长下绿；保留变更前基线/操作日志以支持审计回滚。以上四类门禁固化进 PR CI，防止回退。",
+  "coverage": 0.5325
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

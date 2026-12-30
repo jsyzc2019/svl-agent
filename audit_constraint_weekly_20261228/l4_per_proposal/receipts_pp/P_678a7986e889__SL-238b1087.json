@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:52Z",
+ "item_id": "KB-AUDIT160",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "03fd4247fa66f8eaba6a76c91463d2933fc72b2c8454bc619518a8eadde587d8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.393,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 583,
+   "completion_tokens": 2189,
+   "total_tokens": 2772
+  },
+  "text_source": "content",
+  "prompt_sha256": "f6b76481699acacc375be22103c0696ca72fb36ae4d808a34528b928b5a3437b",
+  "prompt_chars": 1711,
+  "response_sha256": "d4e622c67c82d67eb4abd30c529f5601028da5d5f15ee987610f230a7e90dc43",
+  "response_chars": 668,
+  "text": "**根因假设**  \n直接根因：R5 写回“批量替换”按文本命中执行，未把历史行排除在可写集之外，误改 §4S855 补记十一；随后又缺少写回前的历史行不可变校验，只能靠人工发现后回退。系统性根因是“账本历史行零回改”仅停留在纪律口号，没有可执行不变量；与 shift_left fingerprint `2ddc342e` 属同一失效模式复发。人工复核受有限记忆和非对称注意影响，只能抓显眼模式；静默历史改写不能靠增加数据量或加强口号解决，必须落成结构性检查。\n\n**最早可捕获检查（shift-left）**  \n在 R5 写回补丁生成后、任何落盘/提交前，做历史行快照哈希比对：历史行内容/哈希任一变化即中止写回，并输出被改行 ID 与命中替换范围。设计上再左移一步：批量替换接口只接受显式可变行白名单/行 ID，禁止对全账本做文本替换，使历史行在接口层不可达。\n\n**红→绿验证提纲**  \n1. **Red**：新增回归夹具，账本含可变行与历史行 §4S855，二者含同一替换命中文本；执行 R5 写回批量替换，断言必须拒绝写入且历史行哈希不变。当前实现应失败（历史行被改）。同时复用 `2ddc342e` fingerprint 用例作第二红例。  \n2. **Green**：实现“可变行白名单 + 写回前历史哈希守卫 + 失败不落盘/事务回滚”；红灯用例转绿。  \n3. **回归**：跑全量账本历史行哈希校验与允许集 diff 校验，确认只有白名单可变行变化；将守卫接入写回入口及提交前检查，避免人工复核成为唯一防线。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

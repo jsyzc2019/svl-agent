@@ -64,7 +64,7 @@ def test_02_frozen_five_and_invariants_live():
     # §4S855 补记六：+1 审计目录（BBM 精研消融）→ 179→180
     # §4S855 补记七：+1 审计目录（Hamel 基准精研消融）→ 180→181
     # §4S855 补记八：+1 审计目录（darwin-skill 精研消融）→ 181→182
-    assert inv["audit_all_exact"] == [182, 34, 31, 30]
+    assert inv["audit_all_exact"] == [185, 34, 31, 30]  # §4S855 补记十五：+2 Safari 取料+精研审计目录
     assert inv["gap_schema_exact"] == {
         "total_question_marks": 13, "NO_TOPLEVEL_VERDICT": 13,
         "misread_count": 0, "misread_rate": 0.0}
@@ -155,7 +155,7 @@ def _rebased_plan_path(tmp_path):
     monkeypatch），负向路径仍由 test_09 守护。"""
     plan = json.loads(CURRENT_PLAN.read_text(encoding="utf-8"))
     plan["expected_before"] = {
-        "audit_all_exact": [182, 34, 31, 30],
+        "audit_all_exact": [185, 34, 31, 30],  # §4S855 补记十五：+2 Safari 取料+精研审计目录
         "gap_schema_exact": {"total_question_marks": 13, "NO_TOPLEVEL_VERDICT": 13,
                              "misread_count": 0, "misread_rate": 0.0},
         "decision_digest_exact": {"gap_clusters": 42, "total_decisions": 44}}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:44Z",
+ "item_id": "KB-AUDIT186",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "990dd5eea8b88fcd6eb8cd086c02cc9d9cf34701f4afde82f3d09f5ccd776562",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.639,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 645,
+   "completion_tokens": 2020,
+   "total_tokens": 2665
+  },
+  "text_source": "content",
+  "prompt_sha256": "53590cdf6b928789c8641aa6612a3d18759c97464b5941bff0ec17762a0dc16c",
+  "prompt_chars": 1925,
+  "response_sha256": "41d423ffedeacb361c5a7297c14f84398f9b4cf5de7cf9ed78f6d2fa754066f5",
+  "response_chars": 764,
+  "text": "**根因假设**\n- R5 写回链路缺少“行级作用域 + 历史行不可变”门禁：批量替换在账本文本/字段上全局生效，未区分可改当前行与不可改历史行（如 §4S855 补记十一）。\n- “历史行零回改”仅停留为纪律要求，未编码为提交前/写回前/写回后的可执行断言；`shift_left fingerprint 2ddc342e` 同类复发说明先前只靠人工发现回退，未固化回归用例。\n- 单次人工抽查会系统性低估漏检：不能因“本次回退了”或“各层看似一致”认定无偏；需用写前基线、写后复核、CI 多次独立观测，但不把外部 RDR 数值当作本仓错误率。\n\n**最早的 shift-left 检查**\n1. 在生成候选更新、实际写回之前，按稳定历史行键（账本条目 ID/§ 标记/历史区间，而非行号）计算规范化指纹，与基线快照比对；任一历史行差异非空即拒绝写回。\n2. 同一断言前置到 pre-commit/PR CI：任何 diff 命中历史行即失败；写回入口仍保留运行时守卫，防止绕过 CI 的脚本写回。\n3. 批量替换限定可改行白名单/字段白名单；历史行只允许追加不改写，并用 `2ddc342e` 作为回归锚点。\n\n**红→绿验证大纲**\n- 红：加入 R5 复现夹具（含 §4S855 历史行及 `2ddc342e` 同类指纹）；运行当前写回工具，断言历史行指纹变化 → 守卫测试应失败；用已知坏 diff 跑 CI 检查也应失败。\n- 绿：实现历史行锁定与写前拒绝后，同一测试通过；非法批量替换被拒绝且有日志；合法当前行更新仍通过；写后再次比对历史行指纹零差异；重复多轮批量替换无漂移。\n- 回归：将“历史行零回改”纳入 CI 必跑，覆盖历史行/当前行分层与正反例；确认不是仅一次人工回退，而是可重复、可阻断、可审计的检查。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

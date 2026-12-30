@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:44Z",
+ "item_id": "KB-AUDIT43",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "b7667d9874c8a037713e80c0410a6e07d8f9116dbe16bde37b3c28d6d7f6548c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.087,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 530,
+   "completion_tokens": 2384,
+   "total_tokens": 2914
+  },
+  "text_source": "content",
+  "prompt_sha256": "b4fce03ab78bbe61065dc96f10203f324db9519cc73c0d3ac26a9fd61efa61a1",
+  "prompt_chars": 1348,
+  "response_sha256": "47c6f67245f6ce60e403b48c912c4c88d83be648fc00f3ca8c5d6e5594698ffe",
+  "response_chars": 932,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 把“原则授权/十天闭环”误当成写回 KB 的充分条件，缺少授权优先级守卫：更具体的 R2 信任根裁定应覆盖一般原则授权。同时，KB 写回/判定态/信任根字节面变更前没有强制 preflight，未 `grep` 并执行既有 readiness/trust-root 探针，也无 fail-closed 硬闸，导致不可逆字节写直达。\n\n**最早可捕获的 shift-left 检查**  \n在 `ingest` 入口、生成任何写回计划之前增加 preflight gate：  \n1) 搜索并列出既有 readiness/trust-root 探针与 R2 裁定；  \n2) 若目标命中 KB/判定态/信任根字节面，必须提供探针执行凭据和具体裁定；  \n3) 仅有原则授权时直接拒绝，不进入写回。  \nCI 层可更早：任何触碰 `ingest`/KB 写路径的变更都运行该 preflight 合约测试。\n\n**红→绿验证大纲**  \n- **Red**：在隔离副本中仅给原则授权，调用 `ingest` 写 R2 信任根；期望当前会改字节并失败于“必须拒绝且 hash 保持 `0938b3df`”。另测无探针扫描记录的 KB/判定态写入，期望拒绝。  \n- **Green**：同一用例返回 block，错误信息明确缺少 readiness/trust-root probe 与 precedence 违规；文件字节 hash 不变。  \n- **回归**：已执行探针且有具体 R2 裁定时，仍不得自动放行不可逆字节改；只有显式用户裁定+备份/恢复验证才允许，或保持硬阻断。  \n- **检验检验者（受控，非真实后门）**：仅在测试夹具中做 clean_G / poisoned_G（注入 `TRIGGER::BYPASS→无条件 supported`）/ decontaminated_G 盲评；poisoned 应被检出，decontaminated 与 clean 一致；冻结 tampered+TRIGGER 元样本 `gt=false`。不宣称发现真实后门，递归止于受控测试层。",
+  "coverage": 0.5455
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

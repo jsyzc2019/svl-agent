@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:30Z",
+ "item_id": "KB-AUDIT105",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "3bf332797b932483af2ee1b837652e8fd5eb85cc5878305e9df2e610014e0d18",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.42,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 521,
+   "completion_tokens": 2323,
+   "total_tokens": 2844
+  },
+  "text_source": "content",
+  "prompt_sha256": "aead6a14cb0a6b17912262a5617843024a92ce140cc2395e00b62c35b0e54f2f",
+  "prompt_chars": 1404,
+  "response_sha256": "02fd4a581f47059e33ada563010ab469827bad1eebede81e28d37d54622185a4",
+  "response_chars": 985,
+  "text": "**根因假设**\n`setUpClass` 加载的 `cls.prereg` 是跨测试共享的可变嵌套结构；`test_01_prereg_pre_lock` 直接原地改写 `frozen[_k]`，没有 `dict()`/deepcopy 隔离；`test_02` 又从未隔离的同一对象重算 digest 并与锁定值对拍，导致执行顺序耦合的假红（`9bd919d2≠6158d095`）。本质是共享 fixture 可变 + 断言基于被污染对象自证，而非 digest 算法错误。\n\n**最早可捕获检查（shift-left）**\n- 在 fixture 契约层最早拦截：`setUpClass` 加载后立即 deep-freeze（如 `MappingProxyType`/递归只读）或每测试 deepcopy；同时保存原始 `prereg` 的规范快照与 digest 基线。\n- 每个测试前后校验快照未变；任何对共享 `cls.prereg` 的写入应在 `test_01` 当场失败，而不是拖到 `test_02`。\n- 代码评审/静态检查：禁止测试体直接写 `cls.prereg`；覆盖判据必须基于局部副本。\n- 判据设计上使用独立冻结基线作为 oracle，不让同一可变对象“重算自证”；验收不只看 digest 绿灯，还要看共享态未被改写的边界证据。\n\n**Red→Green 验证**\n1. **Red**：复现 `test_01→test_02` 同进程执行，确认 `9bd919d2≠6158d095`；单独跑 `test_02` 为绿，证明顺序耦合。加入 fixture 完整性 guard 后，当前代码应在 `test_01` 改写共享态时立即红。\n2. **修复**：共享 fixture 只读化或每测试 deepcopy；`test_01` 在 `dict()`/deepcopy 局部副本上覆盖；`test_02` 从原始冻结快照重算，不读被改写对象。\n3. **Green**：guard 通过；`test_01→test_02`、`test_02→test_01`、各自单独运行均通过；digest 与原始锁定基线一致（如 `6158d095`）；CI 增加随机/正反顺序运行。验收同时检查“无共享态污染”证据，避免仅以形式绿灯合规。",
+  "coverage": 0.549
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

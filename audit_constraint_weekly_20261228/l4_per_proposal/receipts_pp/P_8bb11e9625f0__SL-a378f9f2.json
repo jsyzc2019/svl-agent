@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:35Z",
+ "item_id": "KB-AUDIT127",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "ece26ea3c67e61891732cf0694af9eb2717f87c8f3d4bfd4338c1ef0e6df5181",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.598,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 554,
+   "completion_tokens": 1498,
+   "total_tokens": 2052
+  },
+  "text_source": "content",
+  "prompt_sha256": "6c28dc0f697b9b77967391a885a7302ef19a03dc7ca926f248c34163323b8aa7",
+  "prompt_chars": 1785,
+  "response_sha256": "cf29bf33f9d74dfcf6b6491e87417272ddf85c53351ef8da7f6dbfea8cd8c4a3",
+  "response_chars": 890,
+  "text": "## 根因假设\n\n`proof_claim_comparator.py::live_regression` 与 `test_11/12/20` 把“仓库当前合法状态”的**漂移/等价字段集合、剩余漂移数量**写成静态快照。它们测的是可变仓库清单的**某一时刻截面**，而非比较器的语义契约；因此账本、测试或审计目录一旦合法增长，快照即过期，产生级联假红和手工同步债务。  \n同类风险还在于：只用合并后的“剩余漂移数量”作判据，会掩盖不同类别/不同机制（漂移、等价、未分类、显式例外）的分布差异；应分层校验，不能仅看总数。旧快照只代表当前问题空间一角，不能外推为长期合法集合。\n\n## 最早可拦截的检查（Shift-left）\n\n在**提交前/CI 最快单元测试**增加“合法增长”契约检查：用合成账本/测试/审计清单在运行前动态增删一条合法条目，调用 `live_regression` 及对应测试。若实现依赖硬编码快照，立即红；若从权威清单/分类规则推导期望，则绿。  \n同一阶段加静态守卫：禁止在比较器和测试中新增可变仓库清单的字面量集合/计数快照；要求期望值来自 manifest、动态发现或显式规则。\n\n## Red → Green 验证大纲\n\n1. **Red 复现**：构造“原清单 + 1 条合法新条目”的 fixture，运行旧 `test_11/12/20` 与 `live_regression`，确认因硬编码集合/计数而假红，且语义分类未变化。\n2. **Green 重构**：改为从权威 manifest/目录动态发现并分类；测试断言语义不变量：所有条目均被分为漂移/等价/显式例外/未分类，未分类或非法项必须失败；计数由分类结果计算。按类别分层输出与断言，不用单一总数替代分布。\n3. **反例保护**：注入未分类、非法漂移或错误等价项，确认仍能红；避免“放宽断言”式修复。\n4. **增长验证**：同一 fixture 增删多条合法条目后无需改测试即通过；运行全量测试与当前仓库 `live_regression` 为绿，并确认无硬编码清单/计数残留。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:42Z",
+ "item_id": "KB-AUDIT175",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "9a993ae9c9901289f041b815ca922487ba0357eee747d9719ea814294c28b280",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.959,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 602,
+   "completion_tokens": 1943,
+   "total_tokens": 2545
+  },
+  "text_source": "content",
+  "prompt_sha256": "5754deffc0448732eb9c7cb90b28b06e45ffe1c034c987518846f8fe8fa0ae9b",
+  "prompt_chars": 1746,
+  "response_sha256": "276734014541d450534dfe9b6ccbfe3ffbf9e695af00e70fe3ab3608381bb2e7",
+  "response_chars": 974,
+  "text": "### 根因假设\n`build_readme_stats --write` 的写入集合不完整：只覆盖 4 个派生文档与 `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`。整点调度与全量 pytest 共享同一可变工作树时，pytest 读到“派生文件已更新、manifest 仍为旧值”的中间态，导致 manifest 校验失败；尾部 4 个用例因执行时点恰好命中该窗口而假红。这是写入契约缺失 + 并发隔离缺失的竞态，不是被测功能回归。\n\n### 最早可拦截的 shift-left 检查\n在 `build_readme_stats --write` 的写路径契约测试中拦截，而不是等全量 pytest：\n- 断言 `--write` 的产物集合必须包含 `RELEASE_MANIFEST`；\n- 在临时仓库中执行写入后立即校验所有派生文档、快照与 manifest 哈希一致；\n- CI 增加静态/契约检查：写目标注册表变更必须覆盖 manifest 重建，或明确声明该 writer 不允许单独运行。\n该检查可在毫秒级单测/CI 阶段暴露问题，早于整点调度与全量 pytest 并发。\n\n### Red→Green 验证提纲\n1. **Red 确定性复现**：临时仓库基线化 manifest；运行 `build_readme_stats --write`；断言 manifest 已重建且与文档/快照一致。修复前应失败（manifest 未变或哈希不匹配）。\n2. **Red 并发复现**：测试中在派生文档写入后、manifest 校验前注入暂停，启动 manifest 一致性测试；修复前应观察到中间态失配。\n3. **修复**：让 `--write` 统一生成全部产物；先写临时目录/临时文件，计算并生成 manifest 后原子替换；调度写与 pytest 使用锁或独立工作树/快照隔离。\n4. **Green**：同一契约测试与并发测试通过；模拟整点调度并发跑全量 pytest 多次（如 10 轮），尾部 4 用例不再假红；manifest 与文件哈希始终一致。\n\n自审边界：不预设“竞态一定存在”或“判定者期望已污染结论”；先以确定性复现证明失配，再以可复制并发运行量化修复效果。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:31Z",
+ "item_id": "KB-E07",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "8f1e1fab1a160eb33af03d645a222d62736ae403a454183fad3e3699b73f7429",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 36.77,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 227,
+   "completion_tokens": 3552,
+   "total_tokens": 3779
+  },
+  "text_source": "content",
+  "prompt_sha256": "38ce5259f5e5cd770ea15fff5f77c54a6a9b9099a850b989ea787fd21d6fb0f7",
+  "prompt_chars": 681,
+  "response_sha256": "13a1b602e206e1275ed39f47e4bc23e66746555976c6d869232b43a5538b2b98",
+  "response_chars": 1201,
+  "text": "**根因假设**\n`build_readme_stats --write` 的写入闭包不完整：它只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却未在同一发布单元内重建 `RELEASE_MANIFEST`，且 writer/reader 间无 generation 边界或互斥。整点调度落入全量 pytest 中段时，测试先读 manifest、后校验文档，观察到“旧 manifest + 新文档”（或反向）的跨代组合，导致尾部 4 例哈希/时间戳失配假红。未登记的 manifest 消费者先标为 unknown，不假定只有这 4 例。\n\n**最早 shift-left 检查**\nPR/CI 增加秒级“写闭包契约测试”：临时仓库固定 baseline，执行 `build_readme_stats --write`，断言 `RELEASE_MANIFEST` 被原子重建或显式失效，且 manifest 中每个 artifact 的 hash/size/generation 与磁盘一致。命令自身加 preflight：若 `--write` 会修改 manifest 的任一输入、却不把 manifest 纳入同一事务重建，则直接失败。该检查早于全量 pytest，也早于并发窗口。\n\n**红→绿验证大纲**\n- **预注册判据**：① writer 后 manifest 与全部输入一致；② 并发 reader 读取前后 generation/timestamp 不变，不得跨代；③ 强制整点 writer 下全量 pytest 尾部 4 例稳定绿；④ unknown 消费者已登记，不纳入“已安全”结论。\n- **盲测/红**：由未参与修复者按上述判据在旧代码上执行，不告知具体触发点；固定 seed、强制时钟触发 writer 与 pytest 重叠。预期先失败：单独 writer 后 manifest 不一致，并发时出现 generation 变化或跨代失配。若未复现，记 unknown 并扩大触发，不判绿。\n- **修复**：writer 将全部产物写入 staging generation，重建 manifest 后原子 rename/切换 generation；reader 读取前后校验 generation timestamp，变化则重读或报“并发变更”而非真实性断言；调度与全量 pytest 共享锁/租约。若 manifest 本不应包含这些文档，则反向修正 manifest 输入集并保留契约测试。\n- **绿**：同一预注册用例、盲测 runner、并发重复压测及强制整点全量 pytest 全绿；时间戳门禁验证 manifest 不早于其输入 artifact 且 generation 单调。记录 unknown 项与后续消费者审计。",
+  "coverage": 0.7407
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

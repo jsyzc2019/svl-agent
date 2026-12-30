@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:15:40Z",
+ "item_id": "KB-AUDIT157",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "a9387243cba4b2148174a02ec8eb2a74f7d85d3eab3a54a3ca87de007eeeba09",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 38.054,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 625,
+   "completion_tokens": 4407,
+   "total_tokens": 5032
+  },
+  "text_source": "content",
+  "prompt_sha256": "2376e2a5852576a97e0a332918886625f3f9ff8439f40e2d8388c6bb61d79364",
+  "prompt_chars": 1740,
+  "response_sha256": "04df6505ba90200886ce0a962a0071ba64e211bc8c76215d3bf09637ed2138a0",
+  "response_chars": 1209,
+  "text": "## 根因假设（机制层）\n\n`setUpClass` 暴露的可变共享对象 `cls.prereg` 被 `test_01_prereg_pre_lock` 原地改写：`frozen` 与 `cls.prereg` 指向同一 dict，执行 `frozen[_k]=…` 后未恢复；`test_02_prereg_digest_intact_after_backfill` 再从该 dict 重算 digest，与锁定值对拍得到 `9bd919d2 ≠ 6158d095`。这是测试顺序耦合的假红，不是 digest 算法或锁定值错误。两个测试文件中的同名 `test_01` 都需排查；共享 fixture 的“判据同步覆盖”必须用局部副本：浅层用 `dict(cls.prereg)`，涉及嵌套结构用 `deepcopy`。\n\n## 最早拦截点（shift-left）\n\n最早应在共享 fixture 的写入口拦截，而不是等到 `test_02` 的 digest 对拍：\n\n- 将 `cls.prereg` 设为只读映射（如顶层 `MappingProxyType`，或提供返回副本的 getter），使 `test_01` 首次执行 `frozen[_k]=…` 时立即失败。\n- 增加 autouse 快照守卫：每个测试后断言 `cls.prereg == cls._prereg_snapshot` 且 `digest(cls.prereg) == cls._baseline_digest`。\n- CI 的随机顺序/反向顺序/单测隔离作为补充，不作为最早拦截。\n\n## 红→绿验证\n\n1. **红**：固定执行 `test_01_prereg_pre_lock → test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2 ≠ 6158d095`；单独运行 `test_02` 应通过，证明顺序耦合。\n2. **修**：`test_01` 改为 `frozen = dict(cls.prereg)`（嵌套用 `deepcopy`），禁止写回 `cls.prereg`；两个测试文件同样处理；fixture 返回副本或只读视图。\n3. **绿**：同一顺序、反向顺序、随机顺序、单跑及并行执行均通过；`test_02` 重算 digest 与锁定值一致，不再出现 `9bd919d2 ≠ 6158d095`。\n4. **回归**：新增守卫测试，验证 `test_01` 前后共享 `cls.prereg` 的快照/digest 不变；或将只读映射写入应抛异常纳入 CI。\n\n> 按 proposal guidance 的“表象 vs 机制”原则：digest 不一致是表象，共享 dict 原地写是机制；群体极化条件分层不直接适用于此缺陷，不硬套。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

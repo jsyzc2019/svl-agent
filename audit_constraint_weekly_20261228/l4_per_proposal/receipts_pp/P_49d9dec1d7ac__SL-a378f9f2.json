@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:32Z",
+ "item_id": "KB-R-SSQ02",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "6e702073d3c2ce0e7e0981c6f5a10aa071920c5091dfb2111f1329d42820eced",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.987,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 274,
+   "completion_tokens": 1715,
+   "total_tokens": 1989
+  },
+  "text_source": "content",
+  "prompt_sha256": "864f5b7c44fddc3a3441626f8ec60b9fe2bdeab1791fff915b4ca5ec2c2265b2",
+  "prompt_chars": 785,
+  "response_sha256": "517c9ea937a3e34fbfcb17678de9afa725af229068b84ca8602caad98cdaab5d",
+  "response_chars": 1121,
+  "text": "### 根因假设\n- `live_regression` 与 `tests/test_proof_claim_comparator_20261201.py::test_11/12/20` 把“当前仓库账本/测试/审计目录的字段集合与剩余漂移数量”当作静态快照写死，测试 oracle 与仓库合法增长耦合。\n- 缺少单一事实源或生成机制：漂移字段、等价字段、剩余漂移数应由当前账本与声明的等价/豁免规则计算，而不是手工同步字面量。\n- 因此每次合法新增字段或目录都会改变实际集合，但硬编码期望不变，造成级联假红和重复维护。\n\n### 最早可拦截的检查（Shift-Left）\n- 在单元测试/提交前门禁加入“合成仓库增长”测试：用最小 fixture 构造账本，向其中合法新增漂移/等价字段及审计目录，断言 `live_regression` 仍按不变量通过，而不是依赖仓库当前快照。\n- 增加架构/静态检查：禁止 `proof_claim_comparator.py` 与该测试文件硬编码仓库级字段集合和剩余数量；期望必须来自 canonical manifest/schema 或由实际集合计算。\n- 测试改为断言关系型不变量，例如：`remaining_drift_count == len(actual_drift_fields - declared_equivalent_fields)`，而不是断言旧字面量。\n\n### Red→Green 验证大纲\n1. **Red**：新增回归测试，在临时 fixture 中模拟一次合法仓库增长（新增 drift/equivalence 字段或 audit 目录）。当前实现/旧测试应因硬编码快照失败；同时保留一个“真实非法漂移”用例，确保不会把真红一起吞掉。\n2. **Green**：引入单一事实源（schema/manifest/声明式豁免表），让 `live_regression` 从当前账本与规则动态计算漂移集合和剩余数量；删除 `test_11/12/20` 中写死的集合与计数，改为 fixture 驱动和关系型断言。\n3. **验证**：\n   - 定向运行新增增长用例 + `test_11/12/20`；\n   - 运行全量测试；\n   - 做变异检查：合法新增字段应保持绿，非法新增/删除必需漂移字段应保持红；\n   - CI 中检查无残留硬编码快照计数/集合。\n4. **统计断言注意事项**：若验证过程中使用随机抽样或统计对照，零分布必须匹配抽样机制；无放回抽样不能直接套教科书 χ²，应采用同机制重采样/模拟对照，并固定随机种子与判定阈值；否则改用确定性集合断言。",
+  "coverage": 0.65
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:20Z",
+ "item_id": "KB-AUDIT141",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "c25a4442950d61f58269c2fa54897dd7b849b9e9694784591f17cbce2dec0ef5",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.02,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 566,
+   "completion_tokens": 2645,
+   "total_tokens": 3211
+  },
+  "text_source": "content",
+  "prompt_sha256": "5ce52abb352f083df14f9071ece54344d3786f4862004fef14b8196876b995b0",
+  "prompt_chars": 1719,
+  "response_sha256": "2e6603ecec49d24ffa838c38eaed599d093e75afb8e30111196755cf09e98798",
+  "response_chars": 891,
+  "text": "**根因假设**：`baselines.json` 同时存在顶层镜像与 `seven_piece` 两个可写 SHA 钉真值，而 KB 写回仍依赖全仓文本散点替换；缺少“唯一权威源→生成/校验→禁止手改散点”的约束，导致 ~95 文件、6 轮同步、4 类假红及历史行误改。双处并存是放大器，不是充分因果；与 `shift_left fingerprint 2ddc342e` 复发说明既有检查未覆盖写回路径和派生一致性。需区分权威字段与生成物/历史只读区，不能假设一个通用默认检查普适有效。\n\n**最早 shift-left 检查**：在写回脚本 `dry-run`/pre-commit（第一次手工替换前）增加 `check_baseline_single_source`：\n1. `baselines.json` 顶层镜像与 `seven_piece` 必须一致或明确派生；\n2. 全仓 SHA 钉必须来自权威清单，报告未登记散点；\n3. 写回 `dry-run` 幂等，重跑 diff=0；\n4. 历史行/只读区白名单保护；\n5. 回放 `2ddc342e` 缺陷夹具并阻断提交。  \n同时度量捕获率/误报率，按目录/历史区采用异质策略，避免“同一检查普适有益”的假设。\n\n**红→绿验证大纲**：\n- **红**：构造夹具——顶层与 `seven_piece` 不一致、出现未登记 SHA 钉、历史行被改；运行新检查/写回 dry-run 应失败并输出差异文件数；`2ddc342e` 回归复现失败。\n- **修**：选定唯一权威源（如 `seven_piece`），顶层镜像改为生成或删除；写回脚本从权威源原子生成全仓钉；禁止散点手改；历史行结构化/白名单；CI/pre-commit 接入检查。\n- **绿**：新检查通过；写回重跑 diff=0；~95 文件一次生成完成；无假红、历史行零误改；`2ddc342e` 回归通过；记录修复前后耗时、文件数、误报与捕获边际。  \n诚实边界：这是仓库内机制镜像，不能仅由“双处并存”推出全部耗时，需以修复前后度量验证真实边际。",
+  "coverage": 0.8571
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:47Z",
+ "item_id": "KB-AUDIT98",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "1199478224b95c1d7136a36c326e0945b85536e63818a19507273c80308c27e6",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.36,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 463,
+   "completion_tokens": 1214,
+   "total_tokens": 1677
+  },
+  "text_source": "content",
+  "prompt_sha256": "07d49b7ff289d785c06dc7dc13d9dfe1f728913e596412c5cbb097ccf2d3a1ba",
+  "prompt_chars": 1072,
+  "response_sha256": "c8d708773af282e1fef4db6e7d4a45a6a18169e8ad558dcca93348a03c1bb2d7",
+  "response_chars": 814,
+  "text": "**根因假设**  \n“历史行零回改”只存在于纪律文本，未编码为写回链路的可执行不变量。R5 写回/批量替换按文本模式或整表范围生效，缺少“只允许追加/修改当前目标行、历史行指纹不得变化”的写入前校验，导致 §4S855 补记十一被误改；且检测依赖人工发现后回退。与 shift_left fingerprint `2ddc342e` 同类复发：控制点落在事后人工复核，而非写回源头。\n\n**最早可拦截检查（shift-left）**  \n把检查前移到**写回执行前入口**，并在 pre-commit/CI 复用同一断言：  \n1. 对账本既有历史行计算行级 SHA256/指纹，与冻结基线或 witness 比对；  \n2. 写回计划先 dry-run，若 mutation 命中任何历史行（修改/删除/替换）立即拒绝；  \n3. 批量替换必须限定目标行 ID/区间白名单，禁止全表模式匹配；  \n4. 合法路径仅允许追加新行或更新当前未冻结行。  \n该检查应早于落盘和人工复核；CI 只是第二道门，不是唯一门。\n\n**red→green 验证提纲**  \n- **Red**：构造含已冻结历史行（含 §4S855 场景）的账本 fixture，执行 R5 批量替换并触发写回前 guard；修复前应出现“历史行指纹变化但未被拒绝/CI 未拦截”，复现 `2ddc342e` 同类缺陷。  \n- **Green**：实现 append-only 写回接口 + 写回前指纹校验 + 批替换作用域限制；同一 fixture 必须 fail-closed，账本历史行指纹不变，且返回明确拒绝原因。  \n- **回归**：覆盖直接改历史行、批量替换命中历史行、删除历史行均应失败；合法追加/当前行更新应成功；将历史行指纹基线/SHA256 provenance 纳入 CI 门禁。验收以“源头上不可写入”而非事后回退或人工发现为准。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:40Z",
+ "item_id": "KB-AUDIT96",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "1c199b9dad52198b671b80f44bdadfa7792092545da4911457762337846148d9",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.639,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 457,
+   "completion_tokens": 2671,
+   "total_tokens": 3128
+  },
+  "text_source": "content",
+  "prompt_sha256": "c17f0037c8f6acb26c859efe628b1ac329a5342de18624f72d29e3481b476540",
+  "prompt_chars": 1346,
+  "response_sha256": "ed60e16ad2753c29125662a68cfddcb978682b17a689c280d5906f0ba2fe7b01",
+  "response_chars": 1014,
+  "text": "**根因假设**\n- `test_11...` 把 B62 推送前的历史现场（23 批欠账、`last_section_pushed=826`）当作永久 oracle；B62 已推送后现场 `pending_batch_count=0`，测试仍按旧快照断言，导致全量 pytest 假红。\n- 次级根因：测试未自建/重置 fixture，依赖共享或执行顺序现场；“上批推送漏网钉”说明 push 逻辑变更未同步该测试。与 PCC 快照式期望同族：以历史快照替代不变量/关系断言。\n\n**最早可拦截检查（shift-left）**\n- 最早在 fixture setup 后立即做 precondition check：确认“B62 推送前 23 批欠账、last=826”是否成立；不成立即报 `stale snapshot/state pollution`，避免跑到业务断言才误判。\n- 更左移到 PR：按 push 路径强制跑该相关测试；测试审查/静态规则禁止硬编码 live `pending_batch_count` 与 `last_section_pushed`，要求来自 fixture seed 或相对 before/after 断言。\n\n**红→绿验证**\n1. **Red**：在当前现场复现目标测试，记录 before/after 实际 `pending_batch_count`、`last_section_pushed`，确认失败是过期 oracle 而非 push 回归；若无法复现则 escalate。\n2. **Fix**：用 fixture 显式 seed B62 推送前状态（23 pending、last=826）；或改动态 oracle：读取推送前实际值，断言推送后 `pending` 从 23→0、closure(pushed) 为真、`last_section_pushed` 跨过 B62 契约边界，不把 826/23 写成 live 期望。\n3. **Green**：目标测试单独通过；全量 pytest 通过；随机/重复顺序运行验证无共享状态污染。\n4. **Guard/证据**：保留红绿日志和实际快照，加入 precondition stale 检查；以可机械审计证据裁定，不以“已修复”标签替代。若现场不可控且无法 seed，不弱化断言，升级给测试隔离/环境 owner。",
+  "coverage": 0.7667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

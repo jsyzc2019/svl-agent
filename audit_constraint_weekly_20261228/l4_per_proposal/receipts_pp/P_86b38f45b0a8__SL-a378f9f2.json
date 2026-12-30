@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:39Z",
+ "item_id": "KB-AUDIT27",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "e6205b12a434ae17bc318a41082cf6cfde54852ed203034db5505c7b717d9a00",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.982,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 447,
+   "completion_tokens": 2774,
+   "total_tokens": 3221
+  },
+  "text_source": "content",
+  "prompt_sha256": "758483a963fcdddb04cdf68d43f0614c0a6dd7b2decfafd85d0a6ef751cc5947",
+  "prompt_chars": 1232,
+  "response_sha256": "c76a010e7a7858c0b3dfd700cf514174505fc91be913f20759f19b868750b4a3",
+  "response_chars": 1133,
+  "text": "**根因假设（待验证）**\n- `svagent/proof_claim_comparator.py::live_regression` 与 `tests/test_proof_claim_comparator_20261201.py` 的 `test_11/12/20` 把“当前仓库快照”当成契约：硬编码 drift/equivalence 字段集合及剩余 drift 数量；这些值会随 `WORK_ITEMS.md`、测试、审计目录的合法增长而变化。\n- 生产逻辑与测试各自维护一份快照期望，缺少单一 canonical schema/fixture 来源；测试实际在测仓库规模快照，而不是比较器语义，因此合法增长会级联假红并需要多处手工同步。\n\n**最早左移检查**\n- 在比较器单元/契约层用 `tmp_path` 构造最小仓库：baseline + 合法新增一条 ledger/audit/test 条目，调用 `live_regression`，断言合法增长不会改变 drift/equivalence 的语义分类，且计数由 fixture/扫描结果推导，无需修改生产常量或测试字面量。该检查应放入 PR/pre-commit 的单元测试，早于全仓集成回归。\n- 可加轻量静态检查：禁止 `live_regression` 和 `test_11/12/20` 直接硬编码全量字段集合与绝对“剩余漂移数”。\n\n**红→绿验证**\n1. **红**：新增 `test_live_regression_valid_repo_growth`，在临时仓库中合法新增条目；当前代码应因硬编码字段集合/剩余计数失败。同时保留负例：非法 drift 字段仍必须报错，防止修复变成放宽断言。\n2. **绿**：\n   - drift/equivalence 字段集合改为从 canonical schema、常量或 parser 元数据派生，单一来源；`live_regression` 不再依赖仓库当前规模。\n   - 剩余漂移数量改为由扫描/账本计算，或断言关系不变量；精确值只在小型固定 fixture 中校验。\n   - 重构 `test_11/12/20` 使用共享 fixture/factory，不复制仓库快照；若确需精确 baseline，则版本化存储并提供更新脚本，但默认使用不变量。\n3. **验证**：新增 growth 测试转绿；非法 drift 负例仍红；运行 `pytest tests/test_proof_claim_comparator_20261201.py` 及相关全量套件通过；在临时副本中合法新增条目无需改代码/测试即可保持绿。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

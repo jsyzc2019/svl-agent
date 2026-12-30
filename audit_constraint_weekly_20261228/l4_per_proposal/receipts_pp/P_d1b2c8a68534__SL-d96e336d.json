@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:31Z",
+ "item_id": "KB-AUDIT26",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "1b045a53f0de87957d45fac0869d81c7b4f612b200565e21489c6a38e3588c56",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.422,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 397,
+   "completion_tokens": 2167,
+   "total_tokens": 2564
+  },
+  "text_source": "content",
+  "prompt_sha256": "dd2aed7f45a1f1f2df44450c2f8215d90910ee6ba0340ccecd3b088644883bd9",
+  "prompt_chars": 1259,
+  "response_sha256": "2eac8cc0b9a4a900d613d9acefe960c15b3689402b6703efa845c91c225e3db5",
+  "response_chars": 969,
+  "text": "**根因假设（需受控 fixture 验证）**  \n`vendor_proposer.propose` 的响应归一化/回退链只接受 `reasoning`（或只读该字段），未识别 DeepSeek 实际字段 `reasoning_content`。当 HTTP 200 且 `content` 缺失/为空、`reasoning_content` 非空时，`text` 被归一为 `None`，实验单元随后把“字段解析失败”误判为 `empty_response`。这是适配器解析缺陷的上游级联，不是实验单元真实空响应；不能仅凭 HTTP 200 与 trace 共现直接断言因果。\n\n**Shift-left 最早检查**  \n在 adapter/响应归一化边界增加基于录制 DeepSeek HTTP 200 响应的契约测试，早于实验单元和端到端：已知 `reasoning_content` 非空而 `content` 为空时，必须映射出非空 `text`，或显式报 `missing_text_field`，不得静默 `text=None` 后进入 `empty_response` 分类。\n\n**Red → Green 验证大纲**  \n1. **Red**：fixture 为 HTTP 200、`content` 为空、`reasoning_content` 非空；断言 `propose().text` 非空且实验单元不判 `empty_response`。当前应失败。  \n2. **受控对照**：另设 `content` 与 `reasoning_content` 均为空的 fixture，仍应判真实 `empty_response`；`content` 非空 fixture 行为不变。以此区分解析缺陷与真实空响应。  \n3. **Green**：修正回退顺序为 `content` → `reasoning_content` → 兼容 `reasoning`；无任何受支持文本字段时返回显式解析/缺失字段错误并记录所用字段，不映射为 `None`。  \n4. **回归**：覆盖 DeepSeek 字段矩阵及其他 vendor fixture；将该契约测试纳入 CI 的 adapter 层，先于 e2e 运行。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

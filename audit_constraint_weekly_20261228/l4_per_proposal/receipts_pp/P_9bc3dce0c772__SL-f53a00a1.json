@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:51:34Z",
+ "item_id": "KB-STRUCT07",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "5b242f3c473785ac6b74c0d2063df4a841c4c2b1a317f17e0719ac00d3a2c1e2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.89,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 361,
+   "completion_tokens": 2197,
+   "total_tokens": 2558
+  },
+  "text_source": "content",
+  "prompt_sha256": "8ce84af1bd81fe9687a57b2d0e3a62babc0e706f3e41195c84207808ea0b6fd0",
+  "prompt_chars": 989,
+  "response_sha256": "6350710aa431a3b65888f2f116a058b2feeea2c9ab2d0b2a8888ea99ee7f2e30",
+  "response_chars": 964,
+  "text": "**根因假设**  \n`setUpClass` 只加载一次可变的 `cls.prereg`（含嵌套 `frozen`），而 `test_01_prereg_pre_lock` 执行 `frozen[_k]=…` 原地改写共享对象。随后 `test_02_prereg_digest_intact_after_backfill` 基于被污染的 dict 重算 digest，再与 prereg 锁定值对拍，导致执行顺序耦合的假红。若 `frozen` 是嵌套结构，`dict(cls.prereg)` 仅是浅拷贝，仍会共享嵌套对象。\n\n**左移最早检查**  \n在测试夹具层加“共享 fixture 不变性守卫”：每个测试前对 `cls.prereg` 做规范化 JSON/摘要快照，`tearDown` 断言摘要未变；失败时直接指出污染测试。更早可在测试工厂/评审规则中禁止对 `cls.*` 共享 fixture 做下标赋值，统一通过 `copy.deepcopy` 或重建函数返回局部副本。将该守卫和隔离/随机顺序运行放入合入前快速测试通道。\n\n**修复原则**  \n`test_01` 不得写回 `cls.prereg`；在测试内用 `copy.deepcopy(cls.prereg)`（或显式重建 `frozen`）生成局部对象后覆盖判据。必要时将 fixture 改为不可变映射/冻结数据类，并保留 `tearDown` 摘要断言。\n\n**红→绿验证**\n1. **红**：同进程固定顺序运行 `test_01_prereg_pre_lock` → `test_02_prereg_digest_intact_after_backfill`，复现 `9bd919d2≠6158d095`；单独运行 `test_02` 应通过，确认顺序耦合。\n2. **修复后绿**：同一测试批次、同一运行器版本下，正向顺序、反向顺序、随机顺序及独立进程均通过；重算 digest 与未污染基线/锁定值一致。\n3. **回归**：全量运行相关测试，并确认夹具摘要守卫在 `test_01` 后未报警。不要以多个测试文件或多次重复运行的一致通过作为独立佐证——它们可能共享同一 `cls.prereg`；独立性应来自隔离进程/独立副本。",
+  "coverage": 0.5686
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

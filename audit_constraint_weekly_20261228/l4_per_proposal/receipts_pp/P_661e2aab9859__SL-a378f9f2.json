@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:29Z",
+ "item_id": "KB-AUDIT94",
+ "task_id": "SL-a378f9f2",
+ "mechanism_sha256": "0522e68d7dbad43ddd5edbbe1913cc574a26e1e8c78a41580ee83e00899f252b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 34.298,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 567,
+   "completion_tokens": 3152,
+   "total_tokens": 3719
+  },
+  "text_source": "content",
+  "prompt_sha256": "9ec105d838cca2245d3beb8fd996015a3cf6aaaaf894d9d2f06c69301d71d276",
+  "prompt_chars": 1524,
+  "response_sha256": "fa8590731a56eb36df8a42a6c1524c57b4e67f12295fc74a05d5de99988f43b7",
+  "response_chars": 1060,
+  "text": "**根因假设**\n- `live_regression` 与 `test_11/12/20` 把“当前仓库的漂移/等价字段集合 + 剩余漂移数量”当成契约快照，但账本、测试、审计目录增长是合法变化；这是把**数据清单**误当**稳定契约**。\n- 字段集合在实现与测试中多处复制，剩余漂移数是全局聚合量；缺少单一权威源（schema/registry）。任何合法增长都会改变快照，导致级联假红和手工同步。根因是快照式 oracle 设计，而非 comparator 分类逻辑本身。\n- 按 Goodhart 提示，不能简单换一套新快照/新 canary 继续当硬门禁；否则仍会被针对，需以权威源 + 不变量 + 人工裁定替代。\n\n**最早的 shift-left 检查**\n- 在首次“新增字段/新增测试或审计目录”的 PR 单测阶段加入**合成增长契约测试**：构造含新增 drift/equiv 字段及额外目录的 fixture，断言 comparator 无需修改任何硬编码常量即可按权威 schema/registry 分类。\n- 同时加入反向 mutation fixture：把一个字段错误归类时测试必须红，防止修复退化为“放宽断言”。\n- 字段分类变更只允许通过单一 schema/registry 并经人工 review 裁定，避免评估器本身成为可优化目标。\n\n**Red→Green 验证提纲**\n1. **Red**：新增合成增长 fixture；旧实现因硬编码集合/剩余计数失败。新增错误分类 mutation 测试，确认旧测试不是靠删断言变绿。\n2. **Green**：建立单一权威字段 registry/schema，`proof_claim_comparator` 从中派生期望集合；`live_regression` 计算当前漂移/等价集合与剩余数，只断言不变量（与 registry 投影一致、`count == len(drift_set)`、无重复/未分类），不再断言字面量。`test_11/12/20` 拆为“固定小 fixture 的精确行为测试”和“合成增长的属性测试”；移除重复硬编码常量。若需全局库存报告，只输出报告，不把全局计数当契约。\n3. **验证**：合成增长测试无需改测试即绿；字段错分 mutation 必红；增删无关测试/审计目录不影响契约；全量测试绿；确认无残留硬编码字段集合/剩余计数；schema 变更走人工裁定，避免新 canary 被针对性绕过。",
+  "coverage": 0.625
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

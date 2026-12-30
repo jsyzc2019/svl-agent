@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:05Z",
+ "fold": "fold1",
+ "task_id": "SL-a133438a",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 14.921,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 314,
+    "completion_tokens": 2583,
+    "total_tokens": 2897
+   },
+   "text_source": "content",
+   "prompt_sha256": "3985462ed8d04d5d8c601d0b3f520c2502f9fa0871ae78c282553b5602b12d8c",
+   "prompt_chars": 767,
+   "response_sha256": "48407f0565d505180e04ddcc587407a2c25005cd795b206c5ebf8f32e3f0a75c",
+   "response_chars": 1294,
+   "text": "## 根因假设\n\n1. **boundary_attestation 超时**：扫描器缺少廉价必要条件前置，逐行无条件执行 `re.split` 并对 77M 做 `fullmatch`；冷扫描路径无性能预算/快速过滤，导致 31s TIMEOUT。根因是“先分词再判定”的大仓扫描反模式。\n2. **6 例 live_regression NO_CONTRACT**：产物未强制 `all_passed`，且主/二级契约登记未与 live_regression 新增同门禁，形成 NO_CONTRACT 盲区。\n3. **3 例跨模块地基互钉陈旧**：再基线按局部/增量处理，未对全仓互钉网络一次性扫钉，导致陈旧 pin 级联；本轮需一次覆盖 49 处。\n4. **proof_claim_comparator 腐坏**：比较器采用快照式硬编码期望，把仓库合法增长误判为回归；缺少结构不变量/动态期望，结构脆弱性已由 WORK_ITEMS 跟踪。\n\n## 最早可捕获的检查（Shift-left）\n\n- **扫描器性能**：PR 阶段静态 lint/代码审查要求“字面前缀预过滤”先于 `re.split`/`fullmatch`；CI 增加大样本冷扫描预算与调用次数断言，禁止非前缀行触发昂贵分词。\n- **契约完整性**：live_regression 生成/登记时做 schema 校验：必须含 `all_passed`，必须登记主/二级契约；缺项即 `NO_CONTRACT` 失败，早于合入。\n- **地基互钉**：任何 baseline/pin 变更触发 pre-commit/PR 全仓 pin 一致性扫描；禁止只做局部再基线。\n- **比较器**：提交前用“仓库合法增长”fixture 自测比较器，并审查是否新增硬编码快照；以结构不变量替代快照期望。\n\n## 红→绿验证大纲\n\n- **红**：固化失败门禁，复现 10 例非绿：冷扫描超预算/超时；校验器报 6 例缺 `all_passed`/契约；全仓扫钉报 3 例陈旧及 49 处 pin；增长 fixture 使快照 comparator 失败。\n- **绿**：\n  1. 在 `split/fullmatch` 前加字面前缀前置过滤；保留正/负语料，验证非前缀行不触发昂贵路径，冷扫描在预算内且 0 TIMEOUT。\n  2. 为 6 例补齐 `all_passed` 并登记主/二级契约；校验器通过且 `NO_CONTRACT=0`。\n  3. 一次性全仓再基线 49 处 pin；全仓一致性检查 0 mismatch，确认无级联。\n  4. 将 comparator 改为结构/不变量比较；合法增长 fixture 通过，真实回归 fixture 仍失败；残余脆弱性登记 WORK_ITEMS。\n- **最终门禁**：`mechanism_selfcheck` 冷跑 P0 全绿，满足超时预算、`NO_CONTRACT=0`、pin mismatch=0、comparator 增长/回归用例均符合预期。",
+   "coverage": 0.7273
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 21.485,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16751,
+    "completion_tokens": 3562,
+    "total_tokens": 20313
+   },
+   "text_source": "content",
+   "prompt_sha256": "e1e6e97b5a245090c6db13caa5d360bd1e2c80dd8df6101bc674496481669974",
+   "prompt_chars": 45940,
+   "response_sha256": "08983ef0d5623e0db085ad92d5f51a6cfe1844b890fdb4bed1234b1eb0608a69",
+   "response_chars": 1251,
+   "text": "## 根因假设\n\n- **直接根因**：①扫描器把“字面前缀”这个必要条件放在昂贵操作之后，逐行无条件 `re.split`/`fullmatch`；②`live_regression` 的 `all_passed` 与二级契约登记未形成原子约束，缺项仍能入库；③跨模块互钉只做局部再基线，没有全仓扫钉；④comparator 把仓库快照当期望，合法增长即腐坏。\n- **系统根因**：selfcheck 被当作“顺序闸门”而非闭环：代码变更未强制同步契约、钉与期望；判据可能未接入调用链；大仓冷扫与仓库增长场景没有前移测试。\n\n## 最早可前移的检查（shift-left）\n\n前移到**提交前静态规则 + PR/CI 门禁**，不等冷扫描或自检超时：\n\n1. **静态/AST 规则**：boundary 扫描中，字面前缀预筛必须先于 `re.split`/`fullmatch`；违规则拒绝。\n2. **微基准**：用大仓代表性冷扫语料（可缩放）设硬时间预算，并断言 `fullmatch`/`split` 调用次数随候选行而非总行数增长。\n3. **注册表 lint**：每个 `live_regression` 必须显式带 `all_passed` 并登记主/二级契约，否则 PR 直接报 `NO_CONTRACT`。\n4. **钉一致性检查**：从 canonical manifest 生成全仓钉检查；地基再基线必须一次性扫全仓钉（本轮 49 处），禁止局部更新。\n5. **comparator 契约**：禁止硬编码快照期望，期望从当前 canonical evidence/claim 动态计算；加入“仓库合法增长”夹具。\n6. **接线检查**：确认 `mechanism_selfcheck` 被 CI 调用并汇总 non-green；未接线不算通过。\n\n## Red → Green 验证提纲\n\n- **Red 基线**：先固化当前失败：冷扫超时、6 例 `NO_CONTRACT`、3 例陈旧钉级联；另加 comparator 合法增长失败夹具。禁止通过调大超时、跳过断言或把期望改成当前快照来“转绿”。\n- **Green 验收**：\n  1. 前缀预筛前置后，冷扫在预算内且候选正确性/边界用例与旧实现等价；调用计数达标。\n  2. 6 例 live_regression 补齐 `all_passed` 与二级契约，注册表 lint 通过；缺项负例仍被拒。\n  3. 一次性扫钉更新 49 处，全仓钉校验通过且重跑幂等；局部漏钉负例仍报错。\n  4. comparator 对合法增长夹具通过，对真实证据不匹配夹具仍失败；期望不落死快照。\n  5. `mechanism_selfcheck` 在 CI 调用链中实际执行并聚合 non-green；存量 10 例转绿。失败必须回开契约/钉/期望登记并重跑全链，形成返工闭环；验证结论由实际运行证据生成，不手写“已修复”。",
+   "coverage": 0.5455
+  }
+ },
+ "delta_coverage": -0.18179999999999996,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

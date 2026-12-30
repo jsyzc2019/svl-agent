@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:12Z",
+ "item_id": "KB-AUDIT146",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "b9b499e5e6a9cbb7a13a16f009c7d94cba8c138cea72411184a8b453b585ba9a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.393,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 552,
+   "completion_tokens": 2209,
+   "total_tokens": 2761
+  },
+  "text_source": "content",
+  "prompt_sha256": "7f2e74b58ec09c2628f6aa45c7e5352869f040a74d6890646401fe4f05ac7c8f",
+  "prompt_chars": 1621,
+  "response_sha256": "ef124a0f4690ace17a1b0543c9a59d03bbfb91921e2538407ef0fd1ecbf4c0a3",
+  "response_chars": 768,
+  "text": "**根因假设**：shift-left 被实现成“记录字段/报告”而非“可失败门禁”。witness 状态缺少强约束，落账写入路径未校验 `proven` 与红→绿证据；CI 只跑全量测试，没有针对缺陷修复记录的 policy 断言，因此非法 witness 可写入且无退出码。本质上仍是“改形式不改实质”：增加 witness 记录不等于约束，必须让检查真实失败并阻断。\n\n**最早可捕获的检查（shift-left）**：在缺陷修复记录写入/更新入口做同步校验（schema constraint + service validator），并在 pre-commit/PR 阶段复用同一 validator；CI 再设必跑的 policy gate。最早应在本地提交/PR 验证时拒绝，最晚在写库前拒绝，而不是等全量测试后。\n\n**红→绿验证大纲**：\n1. **红**：先加失败用例/策略测试：未 `proven`、缺 red run、缺 green run、只有 green 无 red、witness 非红绿状态，均应写失败或 CI 非零退出；当前实现应观察为红。\n2. **实现**：定义 witness 必填结构（`status=proven`、red_run、green_run、defect_id）；写入口拒绝非法记录；CI required check 扫描缺陷修复记录并断言，报告/告警不能替代非零退出。\n3. **绿**：合法红→绿 witness 记录通过；非法记录被拒；故意注入非法记录使 CI 失败且 PR 阻塞；全量测试通过。负向控制证明门禁真实生效。\n4. **回归/度量**：验证 pre-commit、PR、CI 使用同一规则源；统计拒绝与 break-glass 绕过并审计；确认无合法记录误杀。",
+  "coverage": 0.6538
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

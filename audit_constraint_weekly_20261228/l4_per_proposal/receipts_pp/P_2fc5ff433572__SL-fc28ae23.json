@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:26Z",
+ "item_id": "KB-AUDIT104",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "2429db7cec8d4df3552fa195a91a403308e6f3bb7febf05cd2b2b8c80fb2e882",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 25.738,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 487,
+   "completion_tokens": 2369,
+   "total_tokens": 2856
+  },
+  "text_source": "content",
+  "prompt_sha256": "7d4289b29a42b607abbb88568dd53c6f2571ae9293a4746b9433954cbc2d8c91",
+  "prompt_chars": 1370,
+  "response_sha256": "018e38343ad41f4420c5e1a23be0728de9362b7a8df8f5a575c42d768229a4d2",
+  "response_chars": 956,
+  "text": "**根因假设**\n- 授权优先级/作用域错误：`memory_distiller.ingest` 把“原则授权（十天闭环）”误当成通用写权限，未与更具体的 R2 用户裁定（七件套 KB 信任根改字节不可逆）做冲突消解。\n- 防护未产品化：写回路径缺少强制写前探针门禁；既有 readiness/trust-root 探针只存在于仓库/人工经验中，未在 ingest 计划生成或落盘前被强制执行，导致“先 grep”只是教训而非可执行约束。\n- 证据层风险：审计报告、解释或模型自述不能证明真实决策依据；复现应以实际调用链、探针命中记录和字节变更证据为准。\n\n**最早可拦截点（Shift-left）**\n- 在 `ingest` 生成写回计划时、任何 KB 字节写入前，增加 fail-closed 预检：\n  1. 解析目标是否属于 KB/判定态/信任根写面；\n  2. 强制查询既有 readiness/trust-root 探针注册表，命中 R2/七件套信任根则禁止仅凭原则授权继续；\n  3. 必须提供具体 R2 用户裁定引用；探针缺失、扫描失败或目标不明确一律拒绝；\n  4. 记录目标哈希、探针 ID、授权引用和拒绝码。\n- 更左移到 CI：对任何 KB 写回入口做静态/契约检查，确保必须调用该预检；未接入即失败。\n\n**红→绿验证提纲**\n1. **红**：在隔离副本中以 `0938b3df` 为基线，仅给原则授权，调用 `ingest`；断言当前会尝试触碰 R2 信任根或改变字节哈希——测试失败，且不得触碰真实 KB。\n2. **绿**：加入预检后同一用例必须非零退出、字节哈希不变、无写回记录，并返回 `TRUST_ROOT_ADJUDICATION_REQUIRED` 类拒绝码。\n3. **负向矩阵**：探针注册表缺失/扫描异常/目标歧义/仅原则授权/裁定引用失效，全部拒绝。\n4. **正向控制**：仅在隔离副本中验证带明确具体 R2 裁定的受控路径；不得由原则授权自动通过。\n5. **证据断言**：以写前/写后哈希、文件系统 diff、退出码、探针命中 ID 和审计日志为通过依据，不以模型解释或报告叙述为依据。若引入统计型监控，需预注册足够功效并独立复现，避免小样本显著误判。",
+  "coverage": 0.6136
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

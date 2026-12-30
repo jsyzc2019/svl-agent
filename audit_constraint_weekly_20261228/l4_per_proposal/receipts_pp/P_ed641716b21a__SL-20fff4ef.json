@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:00Z",
+ "item_id": "KB-R-AIDET02",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "e466dfe46c10f643e46cef4a824b77c727948cb45983297f94e21dfa12df3d7e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.832,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 284,
+   "completion_tokens": 1952,
+   "total_tokens": 2236
+  },
+  "text_source": "content",
+  "prompt_sha256": "157831a8b311195e614658c646e95821d1ea2180f859c6827c1699e1ead6dd31",
+  "prompt_chars": 808,
+  "response_sha256": "89f5e39853b547a87ac0a65623c3d3cab23c80b41d1de405c3e5f0d04ec62de5",
+  "response_chars": 1019,
+  "text": "**根因假设**  \n`test_11_push_due_live_arrears_and_pushed_closure` 把 B62 推送前的易变现场快照（23 批欠账、`last_section_pushed=826`）写死为断言/前置条件，而不是从 fixture 或生产契约派生；B62 推送后实际 `pending_batch_count=0`，说明上一批推送已清账/漏钉/数据被复用，测试仍按旧快照期望，导致全量 pytest 假红。与 PCC 快照式期望同族：测试判据绑定“当时写入者看到的现场”，不是稳定不变量。需先判定 `pending=0` 是 B62 正确闭环还是上批推送漏钉；但测试本身不应硬编码该快照。\n\n**Shift-left 最早拦截点**  \n1. PR/测试编写阶段的静态检查或 AST lint：禁止在断言中硬编码 `pending_batch_count`、`last_section_pushed` 等易变计数器/快照值；要求由 fixture/API 计算期望，或断言状态迁移差值。  \n2. 聚焦测试的 fixture preflight：在 B62 推送前先断言“前置状态满足契约”，并派生推送后期望；不满足时在单测层快速失败，不等全量 pytest。  \n3. 判据作者与样本/期望生成者分离：不要由同一人/AI 自写快照当 oracle；用独立计算的生产契约或 DB/fixture 不变量生成期望，避免结构性自利偏差。\n\n**红→绿验证大纲**  \n- **红**：单独运行该测试并记录实际状态，确认失败点为硬编码 23/826 与现场 `pending_batch_count=0` 不一致；同时加临时 fixture 日志区分“测试过期”与“生产漏钉”。  \n- **修**：若 B62 应清账，删除 23/826 硬编码，改为断言迁移：`pre_pending` 由 fixture 派生、推送后 `pending_batch_count==0`、`last_section_pushed` 按契约推进；补齐测试隔离/重置。若生产不应清零，则修生产逻辑并保留回归断言。  \n- **绿**：先跑该聚焦测试，再跑 heartbeat/push 相关测试，最后全量 pytest；新增一条“B62 从 N 批欠账推送后 pending=0”的回归测试，并落地防快照硬编码的静态检查。",
+  "coverage": 0.7667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

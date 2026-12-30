@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:38Z",
+ "item_id": "KB-AUDIT33",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "9e41a965cdf2b8ec7a04447b155c484df3154eb4b8e129fc31c060e46e61214c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.549,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 409,
+   "completion_tokens": 1913,
+   "total_tokens": 2322
+  },
+  "text_source": "content",
+  "prompt_sha256": "f419bfef317e53a0e87ea1ce2fe6a52b63402ac24051fb86ebb3496f6b53d664",
+  "prompt_chars": 1223,
+  "response_sha256": "63a9b320a810a3a558a120afa427078541b2014369538d54970d7078211883a0",
+  "response_chars": 1007,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应解析契约与 DeepSeek 实际返回不一致：DeepSeek 在 HTTP 200 下返回 `reasoning_content`，但回退逻辑只读取 `reasoning`，导致 `text=None`；实验单元又把 `text=None` 直接归类为 `empty_response`，未区分“无最终正文但有推理字段”和“真正空响应”。次要原因是缺少按供应商录制的响应契约测试。\n\n**最早可拦截点（shift-left）**  \n在 `vendor_proposer` 适配层/响应归一化层的单元测试或契约测试阶段拦截，而不是等到实验单元集成后。用录制的 DeepSeek HTTP 200 fixture 覆盖 `content=null`、`reasoning_content=\"...\"`、无 `reasoning` 的响应，断言解析结果与实验单元分类正确；CI 中按 provider 跑 fixture 契约套件。\n\n**red→green 验证大纲**  \n1. **Red**：新增 fixture：DeepSeek 200，`message.content=null`，`message.reasoning_content=\"...\"`。断言 `propose` 回退/归一化后推理字段非空，且实验单元不判 `empty_response`。当前实现应失败。  \n2. **Red 负例**：`content=null` 且无 `reasoning_content`/`reasoning` 时仍判 `empty_response`，防止修成“永不空响应”。  \n3. **Green**：在响应归一化层显式映射 `content`、`reasoning_content`、`reasoning`，定义回退优先级并保留原始字段；实验单元仅在候选字段均缺失/空白时判 `empty_response`，并记录字段来源。  \n4. **回归**：跑适配层单测、录制 fixture 回放及 DeepSeek 端到端用例；确认 `text` 不再因字段名不一致为 `None`，日志/指标中 `empty_response` 不再误计。  \n\n注：该修复声明仅限定于解析契约与回归验证，不外推为模型或递归改进能力提升。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

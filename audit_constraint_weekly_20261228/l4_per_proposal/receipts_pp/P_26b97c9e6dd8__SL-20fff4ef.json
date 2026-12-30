@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:09Z",
+ "item_id": "KB-AUDIT30",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "7e295042f030b1d379326266bcfbf1ac43e6e3574bd60e1b3251b21fa506bacd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.614,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 443,
+   "completion_tokens": 2349,
+   "total_tokens": 2792
+  },
+  "text_source": "content",
+  "prompt_sha256": "1484e3a23050879cba54cc127b40b596cdb2f078c2b5859d28953572d82eb69d",
+  "prompt_chars": 1338,
+  "response_sha256": "a6fe059792ff6d1b45a0d1eec438b1c8d462e7d1da0ad3f754c749b795e20e1a",
+  "response_chars": 862,
+  "text": "**根因假设**\n- 用例把 B62 推送前的共享现场（23 批欠账、`last_section_pushed=826`）写成字面量期望，但未在 setup/arrange 中固定或断言该前态；上一批推送漏网后现场已推进到 B62 后态，`pending_batch_count=0`，全量 pytest 复用该状态导致假红。\n- 本质是“快照式断言”结构债：测试记住了单次个体状态，未压缩为推送状态转移不变量；同时缺少夹具隔离和前置条件断言，形成顺序依赖/共享状态依赖。\n\n**最早可拦截检查（shift-left）**\n- 运行时最早：在用例 setup 阶段 fail-fast 断言前态必须为 B62 前态（`pending_batch_count==23`、`last_section_pushed==826` 且未执行 B62 推送）；不满足即报“夹具漂移”，避免下游误报业务回归。\n- 更左一步：PR/CI 静态守卫与评审规则禁止对可变批次数和游标写死快照；期望值从夹具/源数据推导，并让该用例在独立临时库/隔离事务中运行，阻断全量顺序依赖。\n\n**红→绿验证**\n1. **红**：强化/新增前态断言与后态契约：B62 推送后 `pending_batch_count==0`，`last_section_pushed` 等于实际已推送最大段/相对前态单调推进，且无重复欠账。当前现场运行应红，并明确显示 `pending=0` 与硬编码 23 冲突。\n2. **修复**：二选一——独立 seed B62 前态（23 欠账、826）再执行推送；或将断言改为转移不变量：推送前由夹具导出期望，推送后欠账闭合、游标推进、重复推送幂等。移除硬编码 23/826 和全局共享状态依赖。\n3. **绿**：目标用例通过；跑同文件及相邻 heartbeat/push 用例；再跑全量 pytest 确认无顺序依赖。补一条参数化/契约回归守卫覆盖 B62 前后态。范围仅限该状态转移不变量，不据此宣称全局泛化结构已验证。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

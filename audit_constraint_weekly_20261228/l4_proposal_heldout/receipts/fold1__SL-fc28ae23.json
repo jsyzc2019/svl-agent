@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:53Z",
+ "fold": "fold1",
+ "task_id": "SL-fc28ae23",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 7.536,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 213,
+    "completion_tokens": 1229,
+    "total_tokens": 1442
+   },
+   "text_source": "content",
+   "prompt_sha256": "c231ba14ed9ef8ac94cca019d36599cdf83db8a5de73218e0f6056a609f07aa7",
+   "prompt_chars": 554,
+   "response_sha256": "a3c5d0db3543bece6ec0db223da20d8371fc1ac95ca168cc951f7a4956127f66",
+   "response_chars": 1037,
+   "text": "## 根因假设\n\n- **授权层级未做优先级裁决**：`memory_distiller.ingest` 把“原则授权（十天闭环）”当成对 KB 写回的全量放行，缺少“更具体裁定优先于原则授权”的约束解析，导致 R2（七件套 KB 信任根改字节不可逆）未被继承为硬前置条件。\n- **写回前缺少“信任面识别 + 既有探针发现”步骤**：入口没有把目标归类为信任面（KB 写回 / 判定态），也未强制 grep 既有 readiness / trust-root 探针，使已有防护形同虚设。\n- **不可逆操作缺少护栏**：字节级变更前没有 hash 快照 / 还原点 / dry-run，事后只能靠字节级还原到 `0938b3df` 补救。\n\n## 最早能拦住它的检查（shift-left）\n\n- **在“动手前”的 preflight 门禁拦截**：任何写 KB / 判定态的调用进入前，强制完成：\n  1. 目标面分类（是否 trust-root / 判定态）；\n  2. grep 并登记既有 readiness / trust-root 探针；\n  3. 列出命中的具体裁定（如 R2）并做优先级判定——具体裁定覆盖原则授权；\n  4. 生成 hash 快照 + 还原点，缺一即拒绝写入。\n- 更左可加 **静态/CI 检查**：写信任面的代码路径必须引用探针注册表或声明已裁决的裁定 ID，否则 lint/CI 失败；编排层工具权限同样在首个写操作前校验。\n\n## 红 → 绿验证大纲\n\n**红（复现缺陷）**\n- 用 fixture 模拟：原则授权（十天闭环）下对七件套信任根发起写回，未扫描 readiness/trust-root 探针。\n- 断言当前实现会放行写回 / 产生字节漂移（与 `0938b3df` 不一致），且未记录任何裁定优先级检查——测试失败即证明缺口存在。\n- 负例：原则授权试图覆盖 R2 时应被判定为非法（当前未拦截）。\n\n**绿（修复后）**\n- 同一场景在写入前被 preflight 阻断，字节保持 `0938b3df`，并输出“已扫探针 + 命中 R2 + 拒绝原因”证据。\n- 显式 R2 裁定路径：必须携带具名用户裁定 token 才可继续，且留下快照/还原点。\n- 回归：非信任面的授权写回仍成功；恢复/回滚幂等。\n- 矩阵测试覆盖“原则授权 vs 具体裁定”优先级；CI 静态检查确保信任面写入路径均引用探针注册表。",
+   "coverage": 0.6818
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 17.676,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16650,
+    "completion_tokens": 2837,
+    "total_tokens": 19487
+   },
+   "text_source": "content",
+   "prompt_sha256": "5c8a981e350665b3d5610e4654d7f7602926daa479073d7e5323252b2df4d4b0",
+   "prompt_chars": 45727,
+   "response_sha256": "80d501fe2b777153a64a9b62a50b8db50cf64d4fb56618c27cab9b908abeecff",
+   "response_chars": 1056,
+   "text": "**根因假设**  \n不是单纯“漏跑一条 grep”，而是授权粒度与不可逆信任面未绑定：  \n1) “原则授权/十天闭环”被当成通用写许可，未声明它不覆盖更具体的 R2 用户裁定；  \n2) `memory_distiller.ingest` 未把 KB 写回/判定态写标记为信任面，并在执行计划阶段强制调用既有 readiness/trust-root 探针；  \n3) 探针即使存在也可能未接线到调用链（KB-AUDIT03），只是文档/人工约定，导致动手前无 fail-closed 门禁，最终只能靠字节级还原。  \n\n**最早可捕获点（shift-left）**  \n最早应在“授权解析/执行计划生成”处，而不是 ingest 写字节前：  \n- 授权中间件按动作标签校验：`原则授权`只覆盖可逆 KB 写；`trust-root 字节修改/判定态信任面`必须要求具体用户裁定 token，默认拒绝；  \n- `ingest` 入口强制 `preflight(scope=kb_write|verdict_state_write)`，枚举并执行既有 readiness/trust-root 探针；探针缺失、未接线、异常均 fail-closed；  \n- CI 侧加调用链静态检查：写 KB 路径若未调用预检探针即红，防“探针存在但从未执行”。  \n\n**红→绿验证 outline**  \n- **红**：用隔离 KB + 七件套信任根副本 + 原则授权（十天闭环）token 构造最小复现；断言写前必须产出 readiness/trust-root 预检记录，且无 R2 具体裁定时拒绝修改、哈希不变。旧实现应失败：无预检/尝试写/门禁缺失。再加“探针未接线”负测，mock 断言探针必须被调用。  \n- **绿**：实现授权 scope deny-by-default、动作分类、强制 preflight、不可逆路径需具体裁定 token、只读 dry-run + 哈希/备份/回滚点、预注册期望与实际观察时间戳。重放红用例：拒绝且字节哈希与 0938b3df 还原基线一致，预检记录完整。  \n- **回归**：普通可逆 KB 写回在原则授权下仍通过，避免过度阻断；CI 防死代码；报告结论从实际 probe/哈希结果生成而非硬编码（KB-AUDIT80）；保留升级给用户的弃答路径（KB-AUDIT106）。  \n\n不要只加“记得 grep”的文档提醒；必须做成调用链强制门禁，否则仍会重复。",
+   "coverage": 0.6591
+  }
+ },
+ "delta_coverage": -0.022699999999999942,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

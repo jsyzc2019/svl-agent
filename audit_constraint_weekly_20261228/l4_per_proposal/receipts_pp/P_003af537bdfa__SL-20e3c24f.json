@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:59Z",
+ "item_id": "KB-AUDIT118",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "e2f2d619d43558e61b10040cf405028fc734e6f979fd66125c3e647643530cf2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.189,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 710,
+   "completion_tokens": 1860,
+   "total_tokens": 2570
+  },
+  "text_source": "content",
+  "prompt_sha256": "03c046e39520c45585e157c18f7251cbcfcad3e44fc04085924736c2b25e3c40",
+  "prompt_chars": 1853,
+  "response_sha256": "c1f3f4789f2aa73552f701dbf8ddfd91ac088abcc7d97b4f4ef9ac6e45e359fc",
+  "response_chars": 1064,
+  "text": "**根因假设**  \n批量注入 prereg 冻结 SHA 覆盖块时，使用了过宽的文本/正则替换而非结构化编辑，替换区间覆盖了 6 个测试文件循环体内的 `assertEqual(_sha8(rel), sha)`；同时相邻正向用例的 `v` 断言残留被拼入循环尾。替换后只检查 pytest “通过”，没有验证循环内守卫断言仍存在、仍被执行、仍能因错误 SHA 失败；6 个文件被聚合结果掩盖，形成 NameError/恒过型静默空转。\n\n**最早可拦截检查（shift-left）**  \n在写文件前/生成补丁时对每个文件建立预注册式断言清单：目标循环体 AST 路径、`assertEqual(_sha8(rel), sha)` 必需计数、SHA 输入集合、禁止把相邻断言移入循环。编辑工具只允许按 AST/作用域替换，禁止裸文本替换。替换后立即做 AST diff：循环内守卫断言数不得减少、无新增未解析名、无跨用例断言串入。最早放在补丁生成后的 pre-commit/CI 前置门禁；再加最小负向 smoke：临时篡改一个 SHA，对应测试必须真实失败。该检查比全量 pytest 更早、更能防“通过即正确”的观察者偏倚。\n\n**Red→Green 验证大纲**  \n1. **Red 基线**：对 6 个文件逐一记录当前循环内守卫断言计数、AST 位置和测试结果；确认存在计数为 0/不在循环体、篡改 SHA 不失败或 NameError。同时记录通过/跳过/断言执行数作为背景噪声基线，不能把“全绿”归功于注入机制。  \n2. **Green 结构恢复**：逐文件用结构化编辑把 `assertEqual(_sha8(rel), sha)` 恢复至原循环体，清除混入的相邻 `v` 断言；生成 manifest 并校验每文件断言计数与预注册基线一致。  \n3. **Green 负向验证**：逐文件分别临时篡改一个 SHA，运行对应测试必须失败且错误指向 `_sha8(rel)==sha`；恢复后通过，要求 6/6 文件逐一通过，不聚合。  \n4. **Green 观察者/背景对照**：保留未篡改基线运行，比较通过/跳过/断言执行计数；任何背景失败、跳过或时间漂移作为上下文显式记录，不当作噪声丢弃。  \n5. **CI 门禁**：提交前执行“AST 断言清单 diff + 每文件 SHA 篡改 smoke + pytest”；若守卫断言数下降、循环内 guard 缺失或篡改 SHA 不失败，直接阻断合并。",
+  "coverage": 0.4783
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

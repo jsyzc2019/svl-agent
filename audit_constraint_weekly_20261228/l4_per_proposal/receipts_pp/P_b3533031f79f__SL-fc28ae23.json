@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:32Z",
+ "item_id": "KB-R03",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "2f2835ca037f98c157931e90e91ab7c60a658be9fbfd878a5031927cd661568b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.006,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 259,
+   "completion_tokens": 2686,
+   "total_tokens": 2945
+  },
+  "text_source": "content",
+  "prompt_sha256": "7f1531624e7a01ef58ac928d002957cff67d21dc7b77b17112942ddc836ddf05",
+  "prompt_chars": 726,
+  "response_sha256": "4df004464dd8bed98cab63104bd7d86349a2ed688c5e83c40b476be1e78450a8",
+  "response_chars": 734,
+  "text": "**根因假设**  \n1. **授权优先级缺失**：`memory_distiller.ingest` 把“原则授权/十天闭环”误当充分条件，未实现“更具体的 R2 信任根裁定优先于一般原则授权”。  \n2. **探针未接线**：仓库已有“写回就绪/信任根”探针，但未作为 KB 写回前的强制 preflight，依赖人工 grep。  \n3. **不可逆字节缺保护**：七件套 KB 信任根缺少写前字节/哈希基线校验（`0938b3df`）与 deny gate。\n\n**最早可拦截检查（shift-left）**  \n- **PR/CI 阶段**：凡改动 `memory_distiller.ingest` 或 KB 写回路径，运行策略优先级 lint/单测：grep `readiness|trust-root|R2` 既有探针，断言“具体裁定 > 一般授权”；缺失即失败。  \n- **运行时 fail-fast**：任何 KB 写回前执行 preflight：扫描探针与 R2 裁定、解析授权优先级、比对目标字节/hash 与 `0938b3df`；命中信任根且无显式用户裁定则先阻断再写。\n\n**红→绿验证**  \n- **红**：新增测试“仅原则授权 + R2 信任根目标”必须阻断；断言未发生写、字节仍为 `0938b3df`；静态 lint 在未扫描探针时失败。  \n- **绿**：实现授权优先级解析、强制探针扫描、字节/哈希写前门禁与审计日志；上述测试通过；再跑允许的非信任根写回路径确认不回归；最终校验 `0938b3df` 字节一致。  \n- 备注：若探针含概率评分，AUC 只表示辨别力，校准须单独用 ECE；本缺陷门禁应为确定性阻断规则。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

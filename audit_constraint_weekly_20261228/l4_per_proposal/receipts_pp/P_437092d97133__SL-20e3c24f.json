@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:27Z",
+ "item_id": "KB-AUDIT147",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "7a26a184ac10a4c6883320ee59211abd107cd5954b1805cd8278ebf9e22e7129",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.713,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 648,
+   "completion_tokens": 1828,
+   "total_tokens": 2476
+  },
+  "text_source": "content",
+  "prompt_sha256": "9358cc32ac06e62b67c8750cf78b51b2b3ce7e750803b8f94c41404d755ce57e",
+  "prompt_chars": 1730,
+  "response_sha256": "41477bb65162856b0a420c2b159d6fc53e9f73d9a9b3500690ae5a4ba5fd2659",
+  "response_chars": 827,
+  "text": "**根因假设**：批量注入时对多文件用了过宽文本替换/正则，未按 AST 结构定位；替换模式误命中 `test_03` 循环体内的 6 条 `assertEqual(_sha8(rel), sha)`，并让相邻正向用例的 `v` 断言残片混入循环尾，导致循环空转、`NameError` 或恒过。验证只检查“注入后测试通过”，未检查“断言是否还在且仍能失败”。\n\n**最早可拦截点（shift-left）**：在生成补丁的本地/预提交阶段，禁止裸文本替换测试代码，改用结构化编辑（AST/LibCST codemod）；同时做文件级断言清单 diff：`test_03` 循环体内 `assertEqual(_sha8(rel), sha)` 必须精确为 6 条、循环体内不得出现 `v` 断言；随后立即跑最小 mutation smoke：临时篡改一个 prereg SHA，目标测试必须真实失败。该检查应在提交前暴露问题，而不是等完整测试通过。\n\n**红→绿验证**：\n1. **红**：加结构守卫/临时 mutation 检查；当前代码应显示守卫失败，且篡改 SHA 后测试仍不失败或报非预期 `NameError`。\n2. **修**：逐文件结构化恢复 6 条 `_sha8(rel)` 断言，移除混入的 `v` 断言，避免再次全局文本替换。\n3. **绿**：目标测试通过；恢复正确 SHA 后通过、篡改单个 SHA 时必失败；AST 断言计数=6 且无残留 `v` 断言；全量测试通过；diff 仅含预期文件/行。\n4. **留守卫**：把 AST 断言清单和最小 SHA mutation 检查纳入预提交/CI，后续修复不能只看一次“通过”，要持续验证旧缺陷模式未回潮。\n\n按该经验，补充说明或“看起来通过”不等于缺陷清除；应以可执行守卫、结构化 diff 和篡改 SHA 的净效应测试为准。外部传播心理证据仅作方法论镜像，不替代工程验证。",
+  "coverage": 0.4928
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

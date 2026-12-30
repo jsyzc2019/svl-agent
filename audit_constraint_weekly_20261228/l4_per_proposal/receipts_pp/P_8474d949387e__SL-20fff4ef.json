@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:10Z",
+ "item_id": "KB-AUDIT124",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "c5ac16180aeb609c16f67abc971878dbfcc0ec85aa9c958a8f2769fea8b066b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.214,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 546,
+   "completion_tokens": 2613,
+   "total_tokens": 3159
+  },
+  "text_source": "content",
+  "prompt_sha256": "f54c899abe44aab037ba6fb7405fd5027f3578e6f8ea39e6b80d5c71a11bc85c",
+  "prompt_chars": 1757,
+  "response_sha256": "0b759c476c93710d7d9277f1e06075c540199e570837575ba4ed3a320afebc93",
+  "response_chars": 1127,
+  "text": "**根因假设**\n- `test_11_push_due_live_arrears_and_pushed_closure` 把 B62 推送前的易变现场量（`pending_batch_count=23`、`last_section_pushed=826`）写成硬编码快照断言；B62 推送后现场已变为 `pending_batch_count=0` 并推进 `last_section_pushed`，测试未隔离状态、未按推送前后迁移关系计算期望，导致全量 pytest 假红。\n- 直接原因是上批 B62 推送漏改该测试；结构原因是“快照式期望 + 共享 live 状态”，与 PCC 快照式期望同族。不能只把 `23` 改成 `0`，否则下次推送仍会复发。\n\n**最早可拦截检查（shift-left）**\n- 测试设计/PR 评审：禁止对可变计数器、`last_section_pushed` 写死推送前快照；要求测试自建前置状态（fixture/seed）并用相对断言或状态迁移不变量。\n- 最早自动化：pre-commit/CI 静态扫描测试中的 `pending_batch_count == <字面量>`、`last_section_pushed == <字面量>` 等快照断言；B62 变更 PR 强制跑关联测试文件及全量 pytest，防“漏网钉”。\n- 测试隔离门禁：测试若读取共享/实时状态而非隔离 fixture，应直接失败；同族 PCC 快照期望一并纳入扫描。\n\n**红→绿验证**\n1. 红：在当前 B62 推送后状态运行 `pytest -q tests/test_heartbeat_evolution_push_20261226.py::test_11_push_due_live_arrears_and_pushed_closure`，确认失败为期望 `23`/`826` 与实际 `0`/推进值不一致。\n2. 改测试：在测试内显式构造“推送前 23 批欠账、`last_section_pushed=826`”的隔离现场；执行 B62 推送；断言推送后 `pending_batch_count==0`、`last_section_pushed` 等于由输入推导的推进值、欠账闭合；增加 0 欠账参数场景，避免依赖生产现场。\n3. 绿：目标测试通过；跑同文件及 heartbeat/push 相关测试；跑全量 `pytest`。\n4. 回归：清理同族硬编码快照（含 PCC），保留静态扫描和 CI 全量门禁；验证旧快照断言放回时会被拦截。\n\n注：所附教师内隐态度元分析指引与本代码缺陷无直接技术关联，不纳入整改项。",
+  "coverage": 0.9
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

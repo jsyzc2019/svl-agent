@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:12:07Z",
+ "item_id": "KB-AUDIT140",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "5cd5391c8e302b7ad6fdda574de95feef45d4ea4c24d8147949a21546d201dd2",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.537,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 559,
+   "completion_tokens": 1514,
+   "total_tokens": 2073
+  },
+  "text_source": "content",
+  "prompt_sha256": "62cd8b2d214914c125cfa0324974867d8f5cf5571d8febbc94841a70bf380930",
+  "prompt_chars": 1790,
+  "response_sha256": "7ff71bea1f314d2e554aeb12ee0bbc6c1300e3d000a7a547125144a72df9f4e9",
+  "response_chars": 996,
+  "text": "**根因假设（暂定）**\n`build_readme_stats --write` 的写集合不完整：它只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却没有在同一事务内重建 `RELEASE_MANIFEST`，也没有与全量 `pytest` 读取方共享锁/快照隔离。因此定时任务命中时，manifest 与磁盘上的派生文档处于“半更新”状态；pytest 在中途读到失配的 manifest，导致尾部 4 个用例假红。核心不是用例本身，而是**写入边界与一致性判据未对齐**。\n\n**最早可拦截点（shift-left）**\n在 `build_readme_stats --write` 发生任何文件修改前的 preflight 中做契约校验：写入集合必须与 `RELEASE_MANIFEST` 的输入/输出集合一致；若包含派生文档或 `LIVE_STATE_SNAPSHOT`，必须同时重建 manifest，否则 fail fast。再左移到 CI/单测：加一个“写路径契约测试”，调用 `--write` 的干跑/临时目录模式，断言所有被写文档都被 manifest 覆盖且 manifest 可重新生成。注意先校准判据本身：用故障注入验证“manifest 一致性检查”确实能抓到半更新，而不是只检查文件存在。\n\n**红→绿验证提纲**\n1. **红**：加确定性回归测试，用 barrier/测试钩子在写完第一个派生文档后暂停 `--write`，此时运行 manifest 一致性检查或受影响的 pytest 子集；应稳定复现“manifest 失配 + 尾部用例假红”。用重复并发压力跑确认不是偶发。\n2. **绿**：把 4 个派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 纳入同一写事务：加仓库级锁或版本化快照，先写临时文件，按最终内容重建 manifest，再原子替换；读取方在锁内取快照或在读取前后校验 manifest。保留 preflight 契约校验。\n3. **回归**：并发执行 `build_readme_stats --write` 与全量 `pytest` 多轮，manifest 始终一致、无尾部假红；同时跑普通全量 pytest。若仍失败，检查是否还有未纳入事务的派生写入路径。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

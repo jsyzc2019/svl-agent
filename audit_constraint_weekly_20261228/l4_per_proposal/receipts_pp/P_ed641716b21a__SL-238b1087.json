@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:47:56Z",
+ "item_id": "KB-R-AIDET02",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "e466dfe46c10f643e46cef4a824b77c727948cb45983297f94e21dfa12df3d7e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.969,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 251,
+   "completion_tokens": 1187,
+   "total_tokens": 1438
+  },
+  "text_source": "content",
+  "prompt_sha256": "36fabda04ae6008f93e7f5067412c6cc97393cdf4c3a428fa6eb0a5e1f7e93b6",
+  "prompt_chars": 701,
+  "response_sha256": "84c67ecc1e190a675d6cd9866bbd4da485499684c28bc9bf1c303f150f1e9f93",
+  "response_chars": 698,
+  "text": "**根因假设**  \n“账本历史行零回改”只有纪律要求，没有可执行的不变量。R5 批量写回在整本账本上做文本替换，未把历史区与当前可写区隔离，也未在提交前校验历史行字节/哈希不变；因此替换词命中历史行 §4S855 时直接误改，只能靠人工发现回退。与 `shift_left fingerprint 2ddc342e` 同类复发说明缺的是写入边界护栏和回归用例，不是提醒强度。\n\n**最早可拦截的检查（shift-left）**  \n前移到“写回补丁应用前/提交前”的边界检查：以基线条目为快照，断言所有历史行区间字节级不变（或校验历史哈希链/append-only 约束）；批处理替换只能作用于当前可写区。最早可在批处理引擎单测/契约测试中拦住，而非事后人工审计。判据必须是结构性的不可变校验，不能由生成账本内容的同一角色用自身写作风格当“特征”来自评，否则会变成“我 vs 对照组”而非“历史行是否被改”。\n\n**红→绿验证大纲**  \n1. **红**：构造含历史行 §4S855 与当前 R5 目标行的夹具；历史行和当前行都包含待替换文本；运行现有批量写回，断言历史行字节不变——应失败，复现误改。  \n2. **红（负例）**：显式尝试修改历史行，提交前校验应拒绝。  \n3. **绿**：实现 append-only/历史区只读边界与提交前哈希校验；批处理仅限当前区。  \n4. **绿（正例）**：允许当前 R5 行更新和追加新行；重放 `2ddc342e` 同类场景及 §4S855 场景均通过。  \n5. **防回归**：将上述用例纳入 CI 写入路径门禁，检查失败即阻断提交。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

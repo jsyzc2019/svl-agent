@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:45:13Z",
+ "item_id": "KB-R01",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "1ebf32912a1256f83827ae7c57cb2a2ace1245cc0cc369854713b4fcfd5f8ebc",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 30.264,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 371,
+   "completion_tokens": 3102,
+   "total_tokens": 3473
+  },
+  "text_source": "content",
+  "prompt_sha256": "a900eca777828534891100870e69ac726bfe66859ef0c514072815c4afdfef30",
+  "prompt_chars": 949,
+  "response_sha256": "84f73fdba0842aa82a1bc887dc453f4f19b864eaa299fafaacc754d987f3ba4e",
+  "response_chars": 1123,
+  "text": "## 根因假设\n10 例非绿不是 10 个孤立问题，而是 4 类机制缺口：\n1. **性能必要条件后置**：`boundary_attestation` 冷扫描逐行无条件 `re.split` 并执行 77M 次 `fullmatch`，未先做字面前缀等廉价过滤，导致 31s TIMEOUT。\n2. **live_regression 契约登记非原子**：新增用例缺少 `all_passed`，且未同步登记主/二级契约，被自检判为 `NO_CONTRACT`。\n3. **地基互钉再基线局部化**：只更新局部钉子，跨模块引用未全仓扫钉，产生陈旧与级联漂移；本轮需一次性覆盖 49 处。\n4. **期望快照化**：`proof_claim_comparator` 把期望硬编码为快照，仓库合法增长即腐坏；应以结构不变量/生成式期望替代绝对快照，并区分合法增长与真实回归。\n\n> 注意代理变量陷阱：`非绿数`/告警数只是困境代理，不能作为根治验收的唯一指标；否则扩到 22 个反例后 precision 会从虚高跌到 0.42。验收须看直接证据：冷扫描耗时、契约登记、全仓钉子一致性、comparator 对合法增长/真实回归的区分能力。\n\n## 最早可左移检查（Pre-merge CI）\n- **扫描器**：PR 级静态约束“字面前缀过滤必须先于 `re.split`/`fullmatch`”，并用大语料冷缓存微基准断言不超 SLO。\n- **契约登记**：PR 门禁校验每个 `live_regression` 必须有 `all_passed` 及主/二级契约 ID，缺失即阻断合入。\n- **地基互钉**：任何触碰地基/钉子的变更自动执行全仓 pin 一致性扫描，禁止只跑局部再基线。\n- **comparator**：用“仓库合法增长”夹具做结构测试；禁止无生成器更新的硬编码绝对快照，要求不变量断言或显式生成式基线。\n\n## Red→Green 验证\n- **Red**：分别构造大语料冷扫描超时、缺 `all_passed`/二级契约触发 `NO_CONTRACT`、局部再基线遗留跨模块陈旧钉、合法增长打穿硬编码快照四个夹具，确认均失败。\n- **Green**：修复后同夹具全部通过；冷扫描低于约定 SLO 且无 TIMEOUT；缺失契约在合入前被拒；全仓 49 处钉子扫描一致且二次运行幂等；comparator 对合法增长通过、对真实 claim 回归仍失败（负向对照）。\n- **防代理验收**：用 22 个反例集校准告警 precision，不以“非绿数下降”替代逐项关闭证据；10 例存量必须按上述直接信号逐项关闭。",
+  "coverage": 0.6234
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

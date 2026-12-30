@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:18Z",
+ "fold": "fold1",
+ "task_id": "SL-2c0d4989",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 10.53,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 174,
+    "completion_tokens": 1943,
+    "total_tokens": 2117
+   },
+   "text_source": "content",
+   "prompt_sha256": "1359ec3b1f97fa74f1cf22a856e2ce0f8cbd29358976486842834ef59a99df8d",
+   "prompt_chars": 510,
+   "response_sha256": "ae400e9bd493d3fd39e6db47a3094b98e8c248b4e99c83aa4abb7e6592d46e61",
+   "response_chars": 1340,
+   "text": "## 根因假设\n\n`build_readme_stats --write` 的**写入集合与 `RELEASE_MANIFEST` 的覆盖集合不一致**（缺少依赖闭包）：它只重算 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，却没把 `RELEASE_MANIFEST` 纳入同一次写入；同时写入是逐文件非原子的、与测试读者之间无互斥。于是整点调度与全量 pytest 重叠时，读者在写者\"改了一半\"的窗口里读到新派生文件 + 旧 manifest 哈希，命中即校验失配，表现为尾部 4 个依赖 manifest 校验的用例假红（时序相关、非真实缺陷）。\n\n附带风险点：即便补上 manifest，逐文件 `write_text` 仍有可观测中间态；缺少锁会让竞态从\"必然失配\"变成\"偶发失配\"。\n\n## 最早能拦截的检查（shift-left）\n\n1. **生成器契约单测（毫秒级，随 PR 跑）**：在临时目录执行 `build_readme_stats --write`，立即调用 `verify_release_manifest()`，并断言\n   - 写集 ⊇ manifest 追踪的文件集（闭包检查）；\n   - 所有追踪文件的哈希与 manifest 一致。\n   这条检查不依赖全量 pytest，也无需调度参与，能在合并前直接拦住\"写集不完整\"。\n2. **CI 门禁**：`build_readme_stats --write && git diff --exit-code`（或 `--check` dry-run），任何生成物与 manifest 漂移即失败；可再下沉为 pre-commit hook。\n3. **原子性/并发约束的静态检查**：生成器声明 `write_targets` 集合，单测断言其必须包含 manifest 或显式声明\"manifest 由下游派生\"。\n\n## 红 → 绿验证大纲\n\n**Red（先复现，两条独立用例）**\n- A 确定性：临时目录跑 `--write` 后校验 manifest → 当前失败（manifest 未重建）。\n- B 竞态：读线程循环 `verify_release_manifest()`，主线程反复 `--write` ≥50 轮 → 当前出现失配；另跑一次\"全量 pytest + 中途触发调度\"复现尾部 4 用例假红。\n\n**修复**\n- `--write` 的产物集合扩展为闭包：派生文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST` 一次生成（或 manifest 改为读时按当前文件派生）。\n- 全部产物 `temp file + rename` 原子替换，并在写路径加文件锁（flock）或写-读快照隔离，使读者只能看到完整旧态或完整新态。\n\n**Green**\n- A、B 稳定通过；B 的并发回归循环 0 失配（建议保留为 CI 偶发回归用例）。\n- 修复后在调度触发窗口内跑全量 pytest，尾部 4 用例不再假红。\n- 新增契约单测与 `--write --check` 门禁进入 CI，作为长期左移防线。",
+   "coverage": 0.8889
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 14.923,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16611,
+    "completion_tokens": 2418,
+    "total_tokens": 19029
+   },
+   "text_source": "content",
+   "prompt_sha256": "08bc761c6430a03747c3101d18dc8340732fee26140a0bbf37ea09645e90bc46",
+   "prompt_chars": 45683,
+   "response_sha256": "7e61acfdd74d608d153e06a3ffd2ecb0f366f52a6cb65ffc6c7eefb639a9ac2c",
+   "response_chars": 1068,
+   "text": "**根因假设**\n1. **写入集合不闭合**：`build_readme_stats --write` 只更新 4 份派生文档与 `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`，导致 manifest 指向旧版本/旧哈希。\n2. **发布非原子**：逐文件覆盖且无统一临时目录、原子替换、文件锁或版本快照；全量 pytest 并发读取时可能看到“部分新、部分旧”的混合状态。\n3. **表现放大**：尾部 4 用例依赖这些产物/清单校验，命中写入窗口即假红；不是用例本身缺陷。\n4. **门禁缺口**：一致性判据未在写入路径或 pytest 启动早期执行/接线，属于事后才暴露的并发竞态。按 KB-AUDIT03，检查必须真正进入调用链，不能是死代码。\n\n**最早可捕获检查（Shift-Left）**\n- **生成器契约单测 / pre-commit（最早、秒级）**：断言 `build_readme_stats --write` 的声明写集合必须包含 `RELEASE_MANIFEST`，且 manifest 记录的所有派生文档/快照哈希与实际文件一致；缺一项即失败。\n- **写前预检 + 写后一致性门禁**：入口检查“本次将写的产物是否完整”；写后校验“manifest 与文件同版本、哈希全匹配”。\n- **pytest session 启动早期检查（conftest/session fixture）**：开始全量测试前校验产物一致性，失败直接报“产物版本失配”，避免尾部 4 用例假红；并验证该检查已注册执行。\n\n**红→绿验证大纲**\n- **红**：新增并发回归测试，在写入 4 派生文档后、重建 manifest 前注入 barrier/failpoint；并发启动读取/相关 pytest。旧实现应复现 manifest 中途失配与尾部 4 用例假红，测试失败。\n- **绿**：统一生成全部产物到临时目录，计算哈希并生成 `RELEASE_MANIFEST`，加锁后原子切换/发布；失败回滚并告警；读端固定同一发布版本。同一测试应通过，读到状态只能是“全旧”或“全新”。\n- **压力验证**：重复并发写入/读取 50–100 次，零混合版本；调度写入期间跑全量 pytest 通过；尾部 4 用例不再假红；manifest 校验全匹配。\n- **接线与可复现**：确认一致性检查确实在调用链中执行，记录版本/哈希/时间戳；禁止仅用 sleep/重试掩盖竞态。",
+   "coverage": 0.8519
+  }
+ },
+ "delta_coverage": -0.03700000000000003,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

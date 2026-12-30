@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:51Z",
+ "item_id": "KB-AUDIT23",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "7eadcec7730b999c5d80c7520ab446ad881c5c38113eb791f8455776eabce8d8",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.626,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 623,
+   "completion_tokens": 1452,
+   "total_tokens": 2075
+  },
+  "text_source": "content",
+  "prompt_sha256": "b951d85002f50d0a8e73f04714ec91ad3264fd465bb328fb4daf6e629be72c33",
+  "prompt_chars": 1898,
+  "response_sha256": "1df25c8e3a4b502ec4aa6150df0941eb3df2961327e014487a2095c767459d2c",
+  "response_chars": 735,
+  "text": "**根因假设**  \n`memory_distiller.ingest` 的 KB 写回路径缺少“写前裁定/探针门禁”：把“原则授权（十天闭环）”误当成可覆盖更具体的 R2 信任根裁定，且未在生成写回计划前强制扫描既有 `readiness/trust-root` 探针；授权优先级未按“具体裁定 > 原则授权”解析，测试也未覆盖“原则授权 + 更具体信任根裁定”冲突场景。本质是写回操作未把授权来源、裁定版本、探针结果和回滚点作为表示/操作的一部分（provenance-by-design 缺失）。\n\n**最早可捕获检查（shift-left）**  \n最左可放到 PR/CI 静态门禁：凡代码路径触碰 KB/判定态信任面，必须证明调用既有 readiness/trust-root 探针并加载 R2 类裁定。针对本缺陷最早有效拦截点是 `ingest` **生成写回计划前**的强制 preflight：扫描既有探针、解析裁定优先级、校验目标是否属于不可逆信任根；命中即拒绝写入，仅输出冲突与只读/ dry-run 结果。\n\n**红→绿验证大纲**  \n- **红**：用原则授权 + R2 信任根裁定冲突构造写回用例（以 `0938b3df` 相关路径/字节为 fixture）；断言当前实现会尝试触碰信任根，或未记录探针/裁定来源。  \n- **绿**：加入 preflight 与裁定优先级后，断言写回被阻断、零字节改动、目标哈希前后一致；日志包含授权来源、裁定 ID/版本、探针扫描结果、回滚点。  \n- **回归**：普通 KB 写回仍通过；不可逆信任根写必须显式人工确认/二次裁定；补字节快照/操作日志可审计回滚验证，确保“可恢复溯源”而非仅事后还原。",
+  "coverage": 0.5682
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

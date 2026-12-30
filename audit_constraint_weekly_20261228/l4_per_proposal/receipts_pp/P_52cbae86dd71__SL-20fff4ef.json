@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:15Z",
+ "item_id": "KB-R-AIDET03",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "50e2074cf33678373c827df9139d672bf4d974527125ffaf91ee9f59e16c6ddb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.383,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 277,
+   "completion_tokens": 1855,
+   "total_tokens": 2132
+  },
+  "text_source": "content",
+  "prompt_sha256": "4e11ad1f6578d6293ffb4f3defa8f890bcd40da5a3a87fccaef11e40ff3ae535",
+  "prompt_chars": 793,
+  "response_sha256": "bb06d9d18e6933f2c7f69f8e962288b9726ffa5c32283bb04d7f0575af340914",
+  "response_chars": 994,
+  "text": "**根因假设**\n- 测试把某次历史现场当作固定事实：B62 推送前 `pending_batch_count=23`、`last_section_pushed=826`，并直接对可变持久化状态做精确快照断言。\n- 测试前置状态未隔离/未钉住；B62 已被上一轮推送推进后，现场变为 `pending_batch_count=0`，但测试仍按旧快照期望执行，导致全量 pytest 假红。\n- 本质不是业务逻辑回归，而是“共享状态 + 硬编码快照期望 + 缺少前置条件校验”的测试结构债，与 PCC 快照式期望同族；简单把 23 改成 0 或更新 `last_section_pushed` 只是表层改写，会继续漏钉。\n\n**最早可拦截点（Shift-Left）**\n1. **测试夹具前置断言**：在调用推送前校验种子状态，例如 `pending_batch_count == 23 and last_section_pushed == 826`；不满足时立即以 setup/precondition 错误失败，而不是进入业务断言后才假红。\n2. **测试评审/静态门禁**：禁止对 live DB 快照做硬编码精确相等；要求每个测试使用独立夹具显式 seed 状态，断言差量/不变量而非魔法数。\n3. 更早可在测试编写时增加“已推送/未推送”两态用例，保证 B62 推送后再次运行仍确定。\n\n**红→绿验证纲**\n1. **红**：在当前 B62 已推送现场运行目标测试，确认失败点是 `pending_batch_count=0` 与硬编码 23 不符，定位为前置状态漂移。\n2. **修夹具**：为测试创建隔离数据库/状态工厂，显式 seed B62 推送前现场；加入前置断言，脏现场快速报 setup 错。\n3. **改断言**：去掉 23/826 等 live 快照常量，改为基于 seed 计算期望并断言不变量，如推送后 `pending_batch_count==0`、`last_section_pushed` 推进到 B62 对应值、重复推送幂等。\n4. **绿**：目标测试在干净库、B62 已推送库、随机顺序和重复运行下均通过；全量 pytest 同条件通过。\n5. **防回归**：加入 CI 静态检查/评审规则，拦截 live 快照精确断言与未隔离硬编码期望。",
+  "coverage": 0.6333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

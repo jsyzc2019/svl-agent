@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:10:37Z",
+ "item_id": "KB-AUDIT132",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "923b7730d7ff24accaae49229b72824df8fce84c73afd4a6bfd3d3ae6a919283",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.356,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 667,
+   "completion_tokens": 2416,
+   "total_tokens": 3083
+  },
+  "text_source": "content",
+  "prompt_sha256": "755216d8510cd49cc350da88198436776427ebc56763275e7619d2ac8e3ae1e9",
+  "prompt_chars": 1971,
+  "response_sha256": "21dde2ee3fc5a053d0684f08c4fd082c5209e44bbf2deed7fd2667e103d0d5ce",
+  "response_chars": 934,
+  "text": "**根因假设**\n- 注入脚本对多个测试文件使用非唯一文本/正则替换，未按 AST/CST 识别 `for` 循环体边界，导致覆盖块吞掉循环体内 `assertEqual(_sha8(rel), sha)`，并把相邻正向用例的 `v` 断言残留到循环尾。\n- 失败判据是“注入后测试通过”，而不是“守卫仍在做真断言”。断言被删后测试可能空转、恒过，或 `NameError` 被路径掩盖；这相当于用“通过”作为内生判据，缺少外生锚点。\n- 缺少逐文件结构化编辑、断言计数/diff 门禁和 SHA 变异验证。\n\n**最早可捕获检查（shift-left）**\n- 注入前对每个目标文件做 AST 预检：要求循环体内存在 `assertEqual(_sha8(rel), sha)`，且插入锚点唯一；非唯一即拒绝。禁止对测试文件做全局 `str.replace`。\n- 注入 dry-run 输出逐文件 diff 与断言计数，断言数不得下降；先对一个 canary 文件注入并验证。\n- pre-commit/CI 增加“守卫还在真断言”检查：临时篡改一个冻结 SHA，目标测试必须失败；同时检查无游离 `v` 断言和未定义名。AST 检查与变异测试是外生强锚，单看测试通过是弱锚。\n\n**红→绿验证大纲**\n1. **红**：从版本控制恢复 6 个文件原断言；构造/运行门禁，使缺陷版本被标红：检测到循环内 `assertEqual(_sha8(rel), sha)` 缺失或存在游离 `v` 断言；临时改错一个 SHA 时测试应失败。\n2. **修**：逐文件用结构化编辑恢复 `assertEqual(_sha8(rel), sha)`，清除混入的 `v` 断言，再重放冻结 SHA 覆盖块；每文件单独 diff 审查。\n3. **绿**：恢复正确 SHA 后目标套件通过；AST 断言计数与基线一致；再次临时篡改 SHA 必须失败，撤销后通过；确认无 `NameError`/空转。\n4. **防回归**：将“AST 断言存在性 + SHA 变异必失败 + 禁止全局文本替换”加入 pre-commit/CI，并对同模式文件全量扫描，明确未覆盖边界，不宣称穷尽。",
+  "coverage": 0.5217
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

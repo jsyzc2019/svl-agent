@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:53Z",
+ "item_id": "KB-AUDIT117",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "66d611422e0652a857ff8dc5e485b4b15b8e856d5a08dc747a02390f92a00b13",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.245,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 569,
+   "completion_tokens": 2056,
+   "total_tokens": 2625
+  },
+  "text_source": "content",
+  "prompt_sha256": "df2fd2efa16bd2e5730e186fd9a2b054ff90b3cf84e018f72606cdf06ac08159",
+  "prompt_chars": 1867,
+  "response_sha256": "d813b4e32b776d136152ad927461f510f5110fda6e3393c5e7fb3670a5f33af4",
+  "response_chars": 862,
+  "text": "**根因假设**  \n该用例把 B62 推送前的现场派生快照硬编码成断言常量：欠账 23 批、`last_section_pushed=826`。但测试未隔离/重建该现场，复用了被上一批推送推进过的共享状态；B62 推送后 `pending_batch_count=0` 是正确结果，旧快照期望因此过期，造成全量 pytest 假红。本质是顺序依赖 + 快照式期望结构债，与 PCC 同族：断言了派生状态而非契约不变量。期望值应由事件账本/状态机机械导出，不能依赖当前现场或测试自评。\n\n**最早可捕获检查（shift-left）**  \n1. 在测试夹具 `setup` 阶段加前置不变量断言：进入 B62 前必须由临时库/工厂重建出 `pending_batch_count=23` 且 `last_section_pushed=826`；不满足立即失败并标记“场景未隔离”，不要等到后段假红。  \n2. 更左：pre-commit/静态检查禁止测试断言中出现这类派生状态魔法数（如 `23`、`826`），要求从账本计算或使用夹具构造的命名常量；CI 增加单测隔离运行与随机顺序/重复执行，捕获顺序依赖。最早捕获点是夹具前置断言与静态规则，而非全量套件末尾。\n\n**红→绿验证大纲**  \n- **红**：保留当前污染现场单独运行该用例，确认失败日志显示前置 `pending_batch_count=0`；新增回归场景：先执行会清空 pending 的“上批推送”，再运行本用例，修复前应因夹具检测到未隔离而失败。  \n- **绿**：每测试使用独立临时库/事务回滚；夹具按账本重建 B62 前 23 批欠账并断言 `last_section_pushed=826`；期望值由账本动态推导。执行 B62 推送后仅断言 `pending_batch_count=0`、closure 及契约不变量。验证单测、随机顺序、全量 pytest 均绿；静态检查无硬编码快照；同步把 PCC 同族快照式期望改为不变量/动态推导。",
+  "coverage": 0.6333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

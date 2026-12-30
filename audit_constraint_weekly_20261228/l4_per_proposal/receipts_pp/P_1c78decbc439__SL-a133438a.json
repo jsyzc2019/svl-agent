@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:13:00Z",
+ "item_id": "KB-AUDIT144",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "895e22689515be99a93d769876f5c74109893a83be8c35f8a320fe81de2f02c0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.968,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 702,
+   "completion_tokens": 2504,
+   "total_tokens": 3206
+  },
+  "text_source": "content",
+  "prompt_sha256": "0c3afa49147073733b60fe81a9573e939b0479684ebbac030b834f13af7a5d89",
+  "prompt_chars": 1952,
+  "response_sha256": "fdb0e65d7c23a55a1715815cce9b94f79652766da3bc8d232e2212e77884be04",
+  "response_chars": 1281,
+  "text": "## 根因假设（按缺陷域分别裁定，不用总体“绿/无差异”掩盖）\n- **性能域**：`boundary_attestation` 将昂贵 `re.split`+`fullmatch` 置于必要条件（字面前缀）之前，冷扫描无 short-circuit，77M 次调用放大为 31s TIMEOUT。\n- **契约域**：`live_regression` 新增与主/二级契约登记未原子绑定，缺 `all_passed`/契约时无门禁，累积成 `NO_CONTRACT` 盲区。\n- **基线域**：跨模块互钉网络按局部再基线，未做全仓 pin 图一致性扫描，导致陈旧互钉级联（3 例；本轮 49 处）。\n- **期望域**：`proof_claim_comparator` 以仓库快照硬编码期望，把合法增长当成回归；判据对结构变化脆弱。\n- **共性**：selfcheck 若只看总体结果或单次快照，会掩盖各域异质失效；须分域设判据、显式标注比较框架与适用边界，并以多源证据接受。\n\n## Shift-left：最早能拦住的位置\n1. **代码审查/CI 静态门禁**：要求昂贵正则/`fullmatch` 前必须有字面前缀短路；附大仓 canary 微基准与 spy 断言“非匹配行零次 split/fullmatch”。\n2. **PR 契约清单校验**：新增 `live_regression` 必须在运行前具备 `all_passed` 及主/二级契约 ID，否则直接失败。\n3. **再基线工具/CI 全仓扫钉**：任何 pin 变更 PR 必须执行全仓 pin 图扫描并原子更新，禁止只改局部模块。\n4. **Comparator 自测**：在单测/变异测试中注入“合法仓库增长”与“契约破坏”两类变更，验证结构不变量，而非快照字面值。\n\n## Red→Green 验证提纲\n- **Red（先复现失败）**\n  - 大仓夹具：无前缀行触发 `re.split/fullmatch` 调用并超预算。\n  - 契约夹具：缺 `all_passed`/二级契约的 `live_regression` 得到 `NO_CONTRACT`。\n  - Pin 夹具：单点更新后暴露全仓陈旧互钉/级联。\n  - Comparator 夹具：合法新增条目导致硬编码快照失败。\n- **Green（修复后通过）**\n  - 前缀预过滤后再分词/匹配；非匹配行调用数为 0，大仓冷扫描满足预算且不再 TIMEOUT。\n  - 契约完整性门禁生效；6 例补齐 `all_passed` 与主/二级契约并可重复校验。\n  - 一次性全仓再基线并原子扫钉（覆盖本轮 49 处），干跑 diff 仅含预期变更。\n  - Comparator 改为语义/结构不变量与仓库派生期望：合法增长通过，真实契约破坏失败。\n- **回归接受**：运行完整 `mechanism_selfcheck`，按四域分层报告，逐域设阈值与证据；不得仅凭总体通过宣布无问题，并记录判据框架与适用边界。",
+  "coverage": 0.6234
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:11Z",
+ "item_id": "KB-AGI05",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "78e205480220a4568492bcfeba1ad877f9389d2edcca8cc311ef5085b4f12ade",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.682,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 287,
+   "completion_tokens": 1985,
+   "total_tokens": 2272
+  },
+  "text_source": "content",
+  "prompt_sha256": "355f11c762f1e0f0139b3de4e206c26591a22147e3e388be529290b7a34d8c2f",
+  "prompt_chars": 768,
+  "response_sha256": "7e9b80e4a80dd7e386b8530e922e35d9cdad99a7d3875f31e890622d9312147d",
+  "response_chars": 914,
+  "text": "**根因假设**：`baselines.json` 未确立单一事实源，顶层镜像与 `seven_piece` 双处并存且靠人工保持一致；SHA 钉允许全仓手工散点替换，缺少生成器、schema/一致性校验和 diff 范围保护。`shift_left fingerprint 2ddc342e` 同类复发说明上次只修了实例，没有把“唯一真源 + 机械校验 + 受控写回”固化为可回归的自动 invariant，导致 95 文件、6 轮同步、4 类假红和历史行误改。\n\n**最早拦截点（shift-left）**：在写回工具生成 patch 前、以及 pre-commit/CI 第一道门禁做 fail-fast 静态校验：\n1. `baselines.json` schema 禁止双处并存；若镜像为派生，必须由 generator 生成并校验与 `seven_piece` 的 hash/内容一致。\n2. 全仓 SHA 钉扫描：只允许出现在工具生成的标记区/清单中，禁止手写散点替换。\n3. diff scope guard：KB 写回只允许目标条目路径，历史行设为受保护区域，任何改动直接失败。\n4. 固化 `2ddc342e` 回归用例，作为同一 fingerprint 的防复发规则。\n\n**红→绿验证**：\n- **红**：先加失败测试/门禁——双处并存应 fail；手写散点 SHA 应 fail；历史行被改应 fail；旧流程跑三 KB 写回应复现多轮同步/假红/超范围改动。\n- **绿**：改为 SSOT + generator，迁移全部 SHA 钉到生成区，写回一次生成、一次校验、一次提交；CI 全绿且 `2ddc342e` 回归用例通过。\n- **验收指标**：手工散点替换 0、同步轮次 ≤1、历史行误改 0、假红 0、改动文件仅限生成集与目标 KB 条目、耗时显著下降。\n\n**可扩展性**：本缺陷域属于可自动验证域（schema、hash、引用完整性、diff scope 均可机器判定），不应依赖人工评审扩量；把上述检查作为独立可扩展性验收维度，人工仅处理例外，才能支撑更多 KB 条目的强结论。",
+  "coverage": 0.8929
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

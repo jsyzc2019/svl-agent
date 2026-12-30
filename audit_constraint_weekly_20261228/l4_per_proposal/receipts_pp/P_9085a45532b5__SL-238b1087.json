@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:54:06Z",
+ "item_id": "KB-AUDIT12",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "4838b44430faf75231a0031dba9f273cc39fcf4b764aa56169d3c888dcfcc619",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.379,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 413,
+   "completion_tokens": 1189,
+   "total_tokens": 1602
+  },
+  "text_source": "content",
+  "prompt_sha256": "bc17307b0e15c2faa83cfe85642feeae5ebb38099e3b21cd63d01b3d29cacbf2",
+  "prompt_chars": 1142,
+  "response_sha256": "357d13f0479af90964631c1a38b492cbb46c684312cccb33bcfe15c54d537f50",
+  "response_chars": 736,
+  "text": "提案 guidance 的“后台/异步委派生命周期”与本缺陷无直接关系，不适用；本缺陷是账本历史行不可回改的可执行约束缺失。\n\n**根因假设**\n- 批量写回工具按全文/大范围替换，未把“仅允许追加或修改当前轮次区域”固化为机器可校验的不变量。\n- “历史行零回改”只是人工纪律，缺少写回前预检、行级 fingerprint/校验和、以及 CI 历史前缀 diff 门禁。\n- 因此 R5 写回可误命中 §4S855 等历史行，只能靠人工发现回退，并与 `shift_left fingerprint 2ddc342e` 同类复发。\n\n**最早可拦截检查（shift-left）**\n- 在写回命令执行前、任何文件变更前做 preflight：解析目标行/区间，要求全部落在当前轮次可写区域；对历史前缀逐行计算 fingerprint 并比对基线。\n- 任一历史行将被修改/删除即 fail-closed 中止，并报出具体行号与 fingerprint。CI 历史前缀 diff 检查作为后置兜底，而非最早拦截点。\n\n**红→绿验证大纲**\n1. **Red**：构造含历史行 §4S855 与当前 R5 区域的账本 fixture，执行会命中历史行的批量替换；断言写回被拒绝且文件字节不变。当前实现应失败，复现“历史行被改”。\n2. **Green**：在写回路径加入当前轮次范围校验 + 历史前缀 fingerprint 校验；同一用例通过，历史行零改动。\n3. **正例控制**：追加当前轮次内容、修改当前轮次行应成功；修改/删除历史行必须失败。\n4. **回归门禁**：CI 对历史前缀做确定性 diff/hash 检查，覆盖 `2ddc342e` 同类复发场景。",
+  "coverage": 0.72
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

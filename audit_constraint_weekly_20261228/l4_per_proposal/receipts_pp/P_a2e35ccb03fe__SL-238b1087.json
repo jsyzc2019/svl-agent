@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:29Z",
+ "item_id": "KB-AUDIT179",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "f83bcbf5e693e881cf58ce23c6cb5e11073e5bdac3ca455d7fbc40fef85b1505",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.81,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 620,
+   "completion_tokens": 1802,
+   "total_tokens": 2422
+  },
+  "text_source": "content",
+  "prompt_sha256": "40415472ef86ad56ea3f6177965ba8f847be95290b6c253ee286cb562a71308c",
+  "prompt_chars": 2107,
+  "response_sha256": "ed9c43db37e8c3b2451c0eef72f80a9bbec0fe0685ffee33ccc593b46256548a",
+  "response_chars": 732,
+  "text": "**根因假设**  \nR5 写回批量替换按文本匹配直接改写账本，未把“历史行只追加、零回改”变成可执行不变量；目标行集合由匹配模式隐式选出，未审计是否包含受保护历史行。§4S855 被误改说明：历史行没有机器可识别的 immutable 标记/哈希保护，替换前无 diff 预检，测试也未覆盖“当前行与历史行同时匹配”的场景。人工发现回退只是事后兜底，不能替代门禁。需注意筛选机制本身不中性：不能假设“批量替换只影响当前行/不影响历史行”，必须显式校验被选中的行集合。\n\n**最早可捕获的 shift-left 检查**  \n在写回命令生成替换计划后、实际落盘前做 preflight：计算匹配行与受保护历史行集合的交集；只要命中历史行即 fail-closed，不写入，并输出被拒绝的目标行审计日志。其次早的兜底是 pre-commit/CI 的“历史行哈希不变”检查；但最早应在写回预检阶段拦截，而不是提交后人工发现。\n\n**红→绿验证提纲**  \n- **红**：构造账本 fixture，含历史行 §4S855 与当前行均匹配同一替换模式；运行 R5 批量替换，断言命令应失败且历史行字节/哈希不变。当前实现会改写历史行 → 测试红。另加入 `shift_left fingerprint 2ddc342e` 同类回归用例。  \n- **绿**：实现受保护历史行集合、替换计划审计与 preflight 交集拒绝；确认红用例转为“拒绝写入、历史行不变、当前行按预期更新”。补充负例：仅当前行匹配时仍可写；历史行无匹配时不误报。  \n- **门禁**：将历史行哈希校验接入 pre-commit/CI 作为后备；记录匹配行数与拒绝原因，避免再次依赖人工回退。",
+  "coverage": 0.6
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

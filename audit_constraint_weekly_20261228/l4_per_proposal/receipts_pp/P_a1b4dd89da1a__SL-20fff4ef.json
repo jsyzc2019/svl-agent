@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:35Z",
+ "item_id": "KB-R-MS01",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "28ec89e8e0318498c21a2c3218eed50758c370cd24dee5c4d9fe3afe2985236d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.747,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 285,
+   "completion_tokens": 1567,
+   "total_tokens": 1852
+  },
+  "text_source": "content",
+  "prompt_sha256": "935c3608147d11290fe744b422efbdc92aa4a77cbfca4fc104ccf00be3717cda",
+  "prompt_chars": 811,
+  "response_sha256": "4fbc1c7b15286b56e8978bf5f9410aea97513ed30ff0f49c51aeef8215cd3bcd",
+  "response_chars": 884,
+  "text": "**根因假设（先核验再定性）**\n- 该测试把 B62 推送前现场状态硬编码为“23 批欠账、`last_section_pushed=826`”，但未用夹具构造隔离状态；B62 推送后现场已合法推进到 `pending_batch_count=0`，断言仍按旧快照执行，形成假红。\n- 需先确认 `pending_batch_count=0` 是否为 B62 推送后的正确业务不变量：若是，则归为测试对 live/可变现场状态的快照式期望债；若不是，则是产品漏推，不能只改测试。\n- 同族风险：其他测试也可能硬编码现场计数、游标、批次号或 PCC 快照值，应一并扫描治理。\n\n**最早可拦截点（shift-left）**\n1. 测试设计/评审阶段：禁止对 live 可变状态写绝对计数和游标；要求用 fixture/factory 自建“B62 推送前”状态，断言相对不变量（推送后欠账闭合、游标推进、批次关闭）。\n2. PR 流水线最早阶段：在隔离数据库/固定快照上先跑目标测试，检查是否依赖外部现场；加静态扫描规则，拦截“表号/批次号 + 硬编码计数/游标”类断言。\n3. 全量 pytest 之前增加测试隔离检查：重复运行、乱序运行、空库运行，确认无顺序依赖和现场快照依赖。\n\n**红→绿验证大纲**\n- **红**：在受控环境复现 B62 推送后 `pending_batch_count=0`，运行目标测试失败；同时用独立业务校验证明推送后欠账闭合、游标推进符合预期，确认失败来自过期硬编码而非漏推。若业务校验不通过，转产品缺陷修复。\n- **改**：测试改为自建 B62 前欠账与游标夹具，调用推送后断言：欠账批次数归零、相关批次关闭、`last_section_pushed` 按夹具推导值推进；不再硬编码 23/826。同步扫描并修复同族快照式期望。\n- **绿**：目标测试在隔离环境通过；参数化覆盖 `pending=0/非0` 两类初始现场仍通过；重复/乱序运行通过；全量 pytest 通过；保留一条对真实漏推的负向用例，确保不是简单删断言。",
+  "coverage": 0.6333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

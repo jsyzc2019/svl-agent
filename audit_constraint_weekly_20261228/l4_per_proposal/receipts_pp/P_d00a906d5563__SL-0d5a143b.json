@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:27Z",
+ "item_id": "KB-AUDIT163",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "e4ce577c753490b166b4673a2f2a70577476477c0a6b7ab91880c3bb7ede4e79",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.702,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 602,
+   "completion_tokens": 1615,
+   "total_tokens": 2217
+  },
+  "text_source": "content",
+  "prompt_sha256": "cc71cc6eb988aa9e75d90e87a20ae87d6b92610d0c885615491b69970bcd7557",
+  "prompt_chars": 1651,
+  "response_sha256": "c6d7b1b233e6f70d07d3e40cd4e7754228c813f67d1223e75236e7480780f89a",
+  "response_chars": 944,
+  "text": "**根因假设**\n- 主因：缺陷账本只有“记录”能力，没有写入不变量与门禁；`witness` 状态是可由写入者自报的普通字段，未 `proven`、缺红/缺绿的记录也能落账。\n- CI 全量测试只验证产品行为，未校验 ledger/witness；§8“失败的检查才是约束”因此落空。\n- 次因：流程依赖作者/审查者自觉和事后审计。按盲点镜像，不能假设更高能力/更专业审查者能消偏，也不能把“已声明/已记录”当“已约束”；必须外部化、制度性拒绝，并用独立 canary/审计验证门禁真实有效。\n\n**最早可捕获检查（shift-left）**\n- 在**记录写入时**拦截：ledger API/CLI/pre-commit 校验新增或变更的 shift-left 记录必须 `witness.status=proven`，且同时具备 red 与 green 证据（失败命令/日志、通过命令/日志、commit/test id、时间、hash），否则拒绝落账。\n- PR 入口的 `ledger-gate` 作为第二道：diff 中任何新增/修改记录不满足即 fail；CI 全量测试 job 必须依赖该 gate，不能并行绕过。\n- 用独立 canary 变更定期验证 gate 会红；作者、reviewer、ledger owner 权限分离，避免同人自证。\n\n**红→绿验证大纲**\n1. **Red**：加入 fixture——未 proven、pending、仅 red、仅 green、空证据、过期/无关证据；运行写入校验与 PR gate，当前应能落账或 CI 不失败，记录为失败用例。\n2. **Green**：实现 schema 必填/枚举/证据完整性校验；写入路径和 PR gate 均拒绝上述负例；合法 `proven` 红绿记录通过；CI 全量测试强制依赖 `ledger-gate`。\n3. **回归/防绕过**：覆盖直接改文件、伪造/复制无关日志、静默豁免；历史记录迁移或例外必须显式批准且到期；canary 定期跑确保 gate 不是纸面检查。\n4. **验收**：故意提交未 proven 记录必红；合法记录绿；全量测试无法绕过 ledger gate。",
+  "coverage": 0.8077
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

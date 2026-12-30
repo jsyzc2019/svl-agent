@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:53Z",
+ "item_id": "KB-AUDIT49",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "cf568ca56b599430d03bf51195f79b15cce99999e3b4b6d1758a552af40e4b49",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.192,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 504,
+   "completion_tokens": 1859,
+   "total_tokens": 2363
+  },
+  "text_source": "content",
+  "prompt_sha256": "a636db8163e91b3cd21b4542665525f64c8c0bfe57da4280b2345d60eccf2d79",
+  "prompt_chars": 1181,
+  "response_sha256": "bda71b0037f1e1ea18c3a9bb579c950b593a5cea3ac5a359d00f4a56cad7e04b",
+  "response_chars": 873,
+  "text": "**根因假设**  \n“历史行不可回改”只是纪律口号，没有执行层不变量：写回批替换按文本命中目标，未在落库前校验目标行是否属于历史/已关闭记录，也未校验行级 fingerprint/version；同时缺少 pre-commit/CI 账本 diff 守卫，且 `shift_left fingerprint 2ddc342e` 同类问题未沉淀为回归用例，导致 §4S855 补记十一被误改后只能人工发现回退。\n\n**最早可拦截的 shift-left 检查**  \n在写回工具生成替换计划后、实际落库/提交前做“目标行白名单 + 历史行 fingerprint 不变”校验：历史行/补记行只允许 append，禁止 update/delete；任一行 fingerprint 变化即中止并原子回滚。次早防线是 PR/pre-commit/CI 对账本 diff 执行同一不变量检查，不能以人工复核作为首道防线。\n\n**Red→Green 验证提纲**  \n1. **Red**：构造含历史行 §4S855 的 fixture，让批量替换命中其中文本；当前实现会改动或缺少拒绝守卫，测试断言“应中止且历史行不变”，先失败。加入 `shift_left fingerprint 2ddc342e` 同类回归夹具。  \n2. **Green**：实现历史行不可变标记/append-only 写回 API + 写前目标白名单与 fingerprint 校验 + CI diff 守卫；命中历史行时明确报错且无部分写入，测试转绿。  \n3. **边界回归**：合法追加新行可通过；混合批次含任一历史行则整批拒绝；历史行删除/重排/重格式化均拒绝，除非显式审计迁移；canary 行 fingerprint 不变。  \n4. **固化**：将失败夹具和 CI 守卫纳入每次 PR 必跑，防止再次退化为纪律口号。  \n\n（提案 guidance 中的独立确认集/预注册方法学与本工程缺陷无直接映射；仅可迁移其“先锁定不变量与独立回归夹具，再验证”的原则。）",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:01Z",
+ "item_id": "KB-META197",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "ee8da28a51222b4cd8f3348abe5bd076c2f5c89768af95e8ca7332f65fa8e5df",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.026,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 417,
+   "completion_tokens": 2264,
+   "total_tokens": 2681
+  },
+  "text_source": "content",
+  "prompt_sha256": "f310022d85179ababd199f8d99f1e40654c3320963383cd5af7434a3efac1918",
+  "prompt_chars": 1041,
+  "response_sha256": "bcba90ee435c539ce76da24fbad07b796d0f6df7ff602e441ff2157dc4327d9f",
+  "response_chars": 978,
+  "text": "**根因假设**  \n`build_readme_stats --write` 的发布边界不完整：它只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，却未在同一事务/锁内重建 `RELEASE_MANIFEST`。定时调度与全量 pytest 并发时，pytest 会读到“内容文件已更新、manifest 仍是旧版/半写”的中间态，导致尾部 4 个用例 manifest 校验失败，形成假红。次要因素：逐文件非原子覆盖、写方无发布锁、读方直接读取可变工作树。\n\n**最早可捕获检查（Shift Left）**  \n1. 在 `--write` 命令内部加发布门禁：写完立即重算实际产物哈希并校验 `RELEASE_MANIFEST`；写入集合与 manifest 声明不一致则命令非零退出，调度命中当场暴露，不等到 pytest 尾部。  \n2. 更早的 CI 契约单测：在临时仓库执行 `build_readme_stats --write`，断言输出集合必须包含 `RELEASE_MANIFEST`，manifest 最后提交，且具备发布锁/临时目录原子交换；并断言 pytest 读方使用共享锁或只读快照。该检查可在秒级捕获遗漏。\n\n**红→绿验证大纲**  \n1. **红**：构造确定性并发测试——写方在派生文档写完、manifest 重建前设 barrier，读方按 pytest 路径读取 manifest；当前版本应出现 mismatch。再用调度窗口循环复现尾部 4 用例假红。  \n2. **修复**：将 4 派生文档 + `LIVE_STATE_SNAPSHOT` + `RELEASE_MANIFEST` 纳入同一发布单元；写临时 generation，最后原子替换 manifest/整目录；写方持独占发布锁，pytest 读方持共享锁或只读快照。  \n3. **绿**：同一并发测试通过；`--write && verify_manifest` 通过；并发压力 N 次无失配；调度窗口内全量 pytest 尾部 4 用例全绿；负例篡改任一派生文件后 manifest 校验必须失败。\n\n注：proposal guidance 中的 `affect_budget` 与本并发缺陷无直接关联，不纳入本次补救。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

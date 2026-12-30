@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:52:49Z",
+ "item_id": "KB-AUDIT04",
+ "task_id": "SL-20e3c24f",
+ "mechanism_sha256": "7884b49e2061333a9bbb23040349bfec68a827520965e0f29c74cf61f495e152",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.869,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 432,
+   "completion_tokens": 2288,
+   "total_tokens": 2720
+  },
+  "text_source": "content",
+  "prompt_sha256": "1d4c9ff4800c28ca7a06127bf12589c6f0f1375dfb8834fa60255b855e3f9ef1",
+  "prompt_chars": 1072,
+  "response_sha256": "dbb79a10b1f4f48566ca37a167aae61f065c8d7fb83dac32b5ce6e2ae5470858",
+  "response_chars": 1058,
+  "text": "## 根因假设\n批量注入 prereg 冻结 SHA 覆盖块时使用了跨文件、过宽的文本/正则替换，未以测试函数或 AST 节点为边界，导致 `test_03` 循环体内的 `assertEqual(_sha8(rel), sha)` 被误删；相邻正向用例的 `v` 断言又因替换边界错误残留在循环尾。验证只依赖“注入后套件通过”，没有确认每条守卫断言仍存在且仍会真实失败，因此出现空循环/恒过或 `NameError` 被掩盖。\n\n## 最早拦截点（shift-left）\n在**第一个目标文件编辑完成后**就拦截，而不是全部注入后看退出码：\n\n1. 用 AST/结构化解析检查该文件中 `test_03` 循环体内 `assertEqual(_sha8(rel), sha)` 的数量与位置，必须与注入前清单一致。\n2. 对该文件临时篡改一个 SHA，目标测试必须真实失败且失败点正是该断言；若通过、`NameError` 或其他错误，立即阻塞。\n3. 审核 diff：循环体不得缺失断言，不得混入相邻正向用例的 `v` 断言。\n\n**对象与口径必须对等**：检查对象必须是完整的目标文件集合（6 个完整文件），期望值与实际值都限定在“同一文件、`test_03` 同一循环 AST 节点”内统计；不得用全仓 grep 数、部分文件、diff 片段或跨作用域字符串计数代替。\n\n## 修复与 Red→Green 验证\n- **修复**：从已知正确提交恢复 6 个测试文件，或按 AST/块级结构逐文件重新注入；清除循环尾残留的 `v` 断言；建立文件清单及每文件期望断言数/位置。\n- **Red（先证明能抓缺陷）**：在临时副本/修复前状态运行守卫检查——若任一文件循环内断言行缺失、数量不符、出现 `v` 残留，或文件集不完整，则失败；对每个文件篡改一个 SHA 运行目标测试，必须失败于 `_sha8(rel)` 断言，若通过或报 `NameError` 则判红。\n- **Green（修复后通过）**：逐文件结构化编辑后，AST 不变量校验通过；diff 仅含预期覆盖块且无循环体误删/串入；篡改 SHA 仍触发真实断言失败（随后还原）；正确 SHA 下目标测试与全量测试通过。\n- **CI 固化**：加入“守卫还在真断言”的元测试/脚本，至少保留一个临时 SHA 篡改的 mutation smoke；批量同模式注入改用 codemod/块级替换并强制 parse+断言清单校验，禁止跨文件裸文本替换。",
+  "coverage": 0.5217
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

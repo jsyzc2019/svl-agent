@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:02:50Z",
+ "item_id": "KB-AUDIT92",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "46363ebded94d789cab9763f179620b4cc157a2d89a9f6658a04e0a52bc2a8c3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.476,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 448,
+   "completion_tokens": 2054,
+   "total_tokens": 2502
+  },
+  "text_source": "content",
+  "prompt_sha256": "0c10846d18fbd9a9cbc20916e94d48680737e2c4e7e4e57e1fe0ee5c42928f87",
+  "prompt_chars": 1223,
+  "response_sha256": "cc66ac68543ae8a676e3eff1806b9ac7ab0f747a02c76908565fe6d53188d25a",
+  "response_chars": 1006,
+  "text": "### 根因假设\n`build_readme_stats --write` 的生成物写集合契约不完整且非原子：只重写 4 个派生文档与 `LIVE_STATE_SNAPSHOT`，未同步重建 `RELEASE_MANIFEST`。整点调度与全量 `pytest` 重叠时，测试可能读到“新文档/快照 + 旧 manifest”或写入中间态，触发跨文件哈希/代际失配，导致尾部 4 个依赖产物一致性的用例假红。次因是缺少统一 generation、写锁或原子切换，读者也没有一致性重试。\n\n### 最早可左移的检查\n在 `build_readme_stats` 变更的提交前/CI 契约测试中检查：\n1. 执行 `--write` 后，输出集合必须包含 `RELEASE_MANIFEST`；\n2. manifest 中记录的哈希与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 全部一致；\n3. 仅允许预期生成物 diff；\n4. 增加并发 reader/writer 的 barrier 测试，在单测阶段复现“读到中间态”，不必等全量 `pytest` 或整点调度。\n\n### Red → Green 验证 outline\n- **Red**：用测试钩子/barrier 在快照写完后暂停 `--write`，并发执行 manifest 一致性校验；或让 `--write` 循环与校验读者并发。断言出现 manifest 失配，并确认尾部 4 用例可稳定假红。不能把“重跑变绿”当修复，重跑通过可能只是时序波动。\n- **Green**：将生成物作为一个事务：加独占写锁，在临时 generation 目录生成 4 文档 + 快照 + `RELEASE_MANIFEST`，校验通过后原子重命名/切换指针；读者固定 generation，或检测到切换后重试。`--write` 必须重建 manifest，调度拿不到锁时等待/跳过而非半写。\n- **回归验证**：契约测试通过；barrier 并发测试重复运行稳定通过；全量 `pytest` 运行期间并发触发 `--write` 不再出现 manifest 中途失配和尾部 4 假红；缺 manifest 时应快速失败而非静默使用旧值。此缺陷是并发一致性，不适用把自然回落/重跑改善当能力的 RTM 解释；应以同步并发对照和重复压力验证为准。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:19:11Z",
+ "item_id": "KB-AUDIT178",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "5b08f04dcc9a1be24fade05ad731a9d303f487ed0c4986391c515bffee0d767a",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.43,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 674,
+   "completion_tokens": 2098,
+   "total_tokens": 2772
+  },
+  "text_source": "content",
+  "prompt_sha256": "f3f5ac900b18f2ebf7ba58035165a318f8ef6cff7372e956a68823132a46b305",
+  "prompt_chars": 2221,
+  "response_sha256": "52090403485456b792c8d5ee4ff49e006bc33f231edf83e16733186479156750",
+  "response_chars": 895,
+  "text": "**根因假设**\n- 该测试把“B62 推送前的现场快照”当成固定期望：硬编码 23 批欠账和 `last_section_pushed=826`，但未在 fixture 中显式构造该前置状态。上批推送推进现场后 `pending_batch_count=0`，测试仍按旧快照断言，导致全量 pytest 假红。\n- 同族结构债是“快照式期望 + 跨测试共享现场 + 硬编码业务批次/计数”，不是必然的生产回归。需先确认上批推送是否真的漏了行为钉；若是，另补行为测试，不能只改硬编码值。\n\n**最早能捕获的检查（shift-left）**\n1. 在测试 `setup` 增加前置状态断言：`pending_batch_count == 23` 且 `last_section_pushed == 826`；不满足立即报“前置状态未构造”，避免进入业务断言产生误导性假红。\n2. 加静态检查/评审规则：禁止测试直接硬编码 `B62`、批次数、游标号；要求通过测试工厂或参数化构造状态。\n3. CI 跑最小状态矩阵：空欠账、23 批欠账、已推送后三种前置状态各跑一次目标测试；提交前至少跑受影响测试。\n\n**红→绿验证大纲**\n1. **红**：在当前 B62 推送后现场运行目标测试，确认失败仅因 `pending_batch_count=0`，记录实际前置状态与日志。\n2. **改测试**：用 factory/repository 显式构造 B62 推送前状态（23 批欠账、`last_section_pushed=826`）；或改为由 fixture 动态推导期望。断言状态转移而非绝对快照：推送后 `pending_batch_count=0`、`last_section_pushed` 按规则推进。\n3. **绿**：目标测试通过；在空欠账、23 欠账、已推送后三种状态参数化均通过，证明不依赖共享现场。\n4. **防回归**：保留前置状态断言和硬编码 lint；全量 pytest 通过；确认未通过放宽生产断言掩盖真实漏钉。若确认上批推送漏掉行为钉，单独补一条行为级回归测试。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

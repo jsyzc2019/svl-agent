@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:33Z",
+ "item_id": "KB-AUDIT115",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "2b5ad866debfa47a20aa27750b03260ae6bd702d7ac2237ce9e6674082ed36fa",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.345,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 535,
+   "completion_tokens": 2676,
+   "total_tokens": 3211
+  },
+  "text_source": "content",
+  "prompt_sha256": "3bd1f78665ab19a31afc62a21972b7977f5cf9894e94a407c22436df1ffa1e02",
+  "prompt_chars": 1493,
+  "response_sha256": "acaebed2082244f3bb80199057212a832af29c916deb8f5289f760b141649161",
+  "response_chars": 1149,
+  "text": "**根因假设**\n- `vendor_proposer.propose` 的响应解析按通用/旧字段 `reasoning` 回退，但 DeepSeek 实际返回 `reasoning_content`；字段别名未按 provider 归一化。\n- 解析器对 HTTP 200 响应未做响应形状校验，缺失目标字段时静默得到 `text=None`；实验单元把“字段未命中/仅 reasoning”与“真实空响应”混为一类，误判 `empty_response`。\n- 测试缺口：缺少 DeepSeek HTTP 200 + `content` 为空 + `reasoning_content` 存在的录制 fixture。\n\n**最早可拦截点（Shift-left）**\n- 在 **adapter/normalizer 边界、实验单元分类之前** 增加 provider 契约校验：按 provider/model 声明字段别名，要求响应形状命中预期字段；未知形状返回 `contract_error`，不得进入 `empty_response` 分类。\n- CI 最早用 **录制的 DeepSeek 响应 fixture 契约测试** 拦截；运行时同一断言作为响应形状门禁。HTTP 200 不等于解析成功。\n\n**红→绿验证**\n1. **Red**：新增 fixture：`choices[0].message = {content: null, reasoning_content: \"...\"}`；断言 `propose` 能归一化出规范 reasoning（若 fallback text 是契约行为则 `text` 非空），且实验单元状态不是 `empty_response`。当前应因 `text=None` / `empty_response` 失败。\n2. **Green**：实现 provider 字段别名表，DeepSeek 映射 `reasoning_content -> reasoning`；仅在显式契约允许时再回退到 `text`。分离 `reasoning_only`、`contract_error`、`empty_response`，并记录原始字段名集合而非仅记录空值。\n3. **回归**：覆盖标准 `content`、DeepSeek `reasoning_content`、两者皆空、未知 provider/未知字段、旧 `reasoning` 字段；确认真实空响应仍为 `empty_response`。分类结果应在独立确认 fixture/盲评下复核，不由单一实验单元自评裁定；保留 flag 分层和原始证据，避免把解析契约缺陷误当成模型空输出。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

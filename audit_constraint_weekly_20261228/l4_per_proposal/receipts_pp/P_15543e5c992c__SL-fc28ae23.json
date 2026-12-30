@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:57Z",
+ "item_id": "KB-R-KON01",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "36e2c613ab7d4eb2090497af34deb83f34111253e565d16e9b65e9a00729d94e",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.29,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 299,
+   "completion_tokens": 2044,
+   "total_tokens": 2343
+  },
+  "text_source": "content",
+  "prompt_sha256": "5ef3aa5024b2463d8b9199ccf3af1203e26483a64551a3d1a95795de7241898c",
+  "prompt_chars": 789,
+  "response_sha256": "88a792d4b9a562074c04ed3944954ef21c23e0cb1e60ed991f76e9508f4d82c0",
+  "response_chars": 777,
+  "text": "**根因假设（区分触发与系统因）**\n- 触发：`memory_distiller.ingest` 在“十天闭环”原则授权下直接进入 KB 写回，写前未枚举/加载既有 readiness/trust-root 探针。\n- 系统因：授权裁决缺少“具体 R2 信任根裁定 > 通用原则授权”的优先级模型；KB/判定态写路径没有 fail-closed 的强制 preflight，把“有授权”误当成“可写”。仅补一次 grep 是症状修复，不能防止同类绕过。\n\n**最早可拦截检查（shift-left）**\n- 在授权合成/`ingest` 写前入口加入强制 preflight：若目标属于 KB 信任根或判定态，先加载 trust-root manifest/readiness 探针和 R2 裁定；存在冲突、探针缺失或未显式 R2 批准则拒绝写并返回阻断原因。\n- 更左移到契约/CI：在 PR 阶段用 contract test 验证该 preflight；运行时复用同一检查作为最后防线。探针和信任根 surface 应机器可读注册，不依赖人工记忆 grep。\n\n**红→绿验证**\n- 红：构造“仅有十天闭环原则授权 + 目标为七件套 KB 信任根”的 fixture，执行门禁/dry-run，断言拒绝且字节不变；当前应失败（未阻断/发生写）。以 `0938b3df` 为基线做字节级哈希快照。\n- 绿：实现授权优先级、preflight 和 manifest/probe 加载后，同一测试通过：拒绝写、日志指出命中 R2 信任根裁定/探针、目标哈希仍等于基线。\n- 回归补充：普通 KB 写（非信任根且探针就绪）在原则授权下仍可通过；信任根缺 manifest/探针缺失时 fail-closed；该 contract test 进入 CI。",
+  "coverage": 0.5909
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

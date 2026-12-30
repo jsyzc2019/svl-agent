@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:05:41Z",
+ "item_id": "KB-AUDIT105",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "3bf332797b932483af2ee1b837652e8fd5eb85cc5878305e9df2e610014e0d18",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.639,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 441,
+   "completion_tokens": 2358,
+   "total_tokens": 2799
+  },
+  "text_source": "content",
+  "prompt_sha256": "bd5623c482d03eb80403e34772b09f188c5d3dd470e25a4516ae6f0197c28d86",
+  "prompt_chars": 1225,
+  "response_sha256": "7391bd77705cc7b3cfb28f8b053185677ac066e9705c65148525cbb4962f0c34",
+  "response_chars": 1014,
+  "text": "**修复计划（中文）**\n\n1. **根因假设**\n   - 目标测试把共享现场的历史快照当成常量：硬编码“B62 推送前 `pending_batch_count=23`、`last_section_pushed=826`”。\n   - B62 推送后现场已变为 `pending_batch_count=0`、游标推进，测试未通过 fixture 显式构造“推送前”前置状态，也未断言相对变化/闭合不变量，导致读取真实/共享状态时假红。\n   - 上批推送漏网说明同类“快照式期望”缺少隔离与统一治理，与 PCC 快照式期望同族结构债；先确认这不是生产推送缺陷，而是测试期望与现场状态耦合。\n\n2. **最早可捕获检查（shift-left）**\n   - 最早在**测试编写/评审阶段**：禁止测试直接依赖共享现场绝对批次/游标；要求用隔离 fixture 构造推送前状态，并断言“推送前欠账→推送→欠账清零/闭包”的状态迁移不变量。\n   - 可执行的最左检查：在 **pre-commit/本地单测** 用临时库运行目标测试并扫描硬编码现场快照；至少应在**上一批推送的合并前 CI 全量 pytest** 中捕获，而非等到当前全量运行。\n   - 加一条回归门禁：测试中出现 `pending_batch_count=23`、`last_section_pushed=826` 这类现场快照常量需说明来源或改用 fixture/参数化。\n\n3. **红→绿验证大纲**\n   - **红**：在隔离临时现场复现 B62 推送后 `pending_batch_count=0`，运行目标测试，确认失败确为硬编码 23/826 与现场不符；保存失败断言。\n   - **改造**：测试显式构造“推送前”状态（fixture 设置欠账/游标），再执行推送并断言 `pending_batch_count=0`、闭包条件成立、游标按事件推进；必要时参数化多批欠账，删除对真实共享现场的依赖。\n   - **绿**：目标测试通过；重复运行、随机顺序运行、相关测试类与全量 pytest 通过。\n   - **反证/独立确认**：把推送后欠账改为非 0 或破坏闭包，测试必须重新失败，证明不是“把 23/826 改成 0/新值”的形式合规；由未参与修改者按状态迁移契约独立复核期望，避免设计者兼任裁判，验收不以修改者自跑绿为准。",
+  "coverage": 0.7667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

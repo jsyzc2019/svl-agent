@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:01:03Z",
+ "item_id": "KB-AUDIT50",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "8503a11f1a5b9d5010b2b141effbf4b28784bfee239e53e570c79017e124bb54",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.598,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 528,
+   "completion_tokens": 2372,
+   "total_tokens": 2900
+  },
+  "text_source": "content",
+  "prompt_sha256": "9197fd5258a709b957d3e4870928001ec04eee803e09d2654865069f8d26e96b",
+  "prompt_chars": 1279,
+  "response_sha256": "a337d0546536038b88a77d5866635c859b01a4d895ef8de1b0a7bfe16747854d",
+  "response_chars": 907,
+  "text": "**根因假设（高置信）**  \n`build_readme_stats --write` 的写集合不闭合：它只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一事务中重建 `RELEASE_MANIFEST`。整点调度与全量 pytest 并发时，pytest 中较早读到的 manifest 与中途被改写的派生文件/快照校验和失配，尾部 4 个依赖 manifest 一致性的用例因此“假红”。次因是写文件非原子/无快照隔离：即使补上 manifest，若顺序写入，读者仍可能看到半更新状态。\n\n**最早可左移的检查**  \n在 `build_readme_stats` 的单测/CI 早门禁加“生成物闭包契约”检查：临时仓库执行一次 `--write`，断言输出集合严格等于注册的派生集合，且 `RELEASE_MANIFEST` 必须同步重建并能校验所有生成文件哈希；任何生成文件变化而 manifest 未变化即失败。再加一个并发读者/写者微测试：读者校验 manifest 时注入 writer，断言不可见非原子中间态。这样在进入全量 pytest 前即可捕获遗漏，而不是等尾部用例暴露。\n\n**红→绿验证纲**  \n- **红**：临时仓库预注册期望产物哈希、测试脚本哈希，并写入 CI/服务器时间戳锚（承诺先于执行）；在两个独立场景复现：①单次 `--write` 后 manifest 未更新；②读者已读旧 manifest 后触发写入，出现 manifest 失配。确认失败是环境竞态而非业务断言。  \n- **绿**：将 `RELEASE_MANIFEST` 纳入同一生成事务；临时目录生成后原子替换整组产物，或用生成锁+manifest 最后发布+读者重试。重跑闭包契约、并发微测试和“注入整点写”的全量 pytest；要求 manifest 前后一致、无中途失配、尾部 4 用例不再假红。用已提交锚回放校验未被事后改写。  \n- **边界**：压力测试只能证明已覆盖的交错，不证明所有文件系统/调度下绝对无竞态；外部时间戳只证明“承诺先于执行”，不证明执行者独立。",
+  "coverage": 0.8148
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

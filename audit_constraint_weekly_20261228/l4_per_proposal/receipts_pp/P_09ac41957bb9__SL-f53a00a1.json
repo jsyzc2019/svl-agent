@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:58Z",
+ "item_id": "KB-AUDIT97",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "a0bae74904d5bab994b7397d8928d7143876e2a32b29836e602528158ff31a70",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.268,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 547,
+   "completion_tokens": 3141,
+   "total_tokens": 3688
+  },
+  "text_source": "content",
+  "prompt_sha256": "cd1fd228245347904993872f61592a5a58e314388bffda02685604a635df976e",
+  "prompt_chars": 1437,
+  "response_sha256": "6e2e94560507e0f7e6023b2cc0646ea87f3892f3fd1468838361da6827d525cb",
+  "response_chars": 1138,
+  "text": "**根因假设**  \n`setUpClass` 把 `cls.prereg` 作为类级共享可变 dict 加载；`test_01_prereg_pre_lock` 为了同步判据，对 `frozen[_k]=…` 做了原地写（`frozen` 是 `cls.prereg` 的别名/引用）。该写入污染了同一类后续 `test_02_prereg_digest_intact_after_backfill` 读取的 `cls.prereg`，导致其重算 digest 时使用了被改写后的 JSON，和 prereg 锁定值对拍出现 `9bd919d2≠6158d095`。单独跑 `test_02` 或改变执行顺序会改变结果，属于共享 fixture 污染造成的顺序耦合假红。\n\n**Shift-left 最早检查**  \n在 fixture 边界加“共享态完整性”断言：`setUp` 记录 `cls.prereg` 的 canonical digest 快照，`tearDown` 断言 digest 未变；同时把这两条用例的“正序/反序/单跑”纳入 pre-commit 或单测阶段。最早应在 `test_01` 执行后立刻抓住原地写，而不是等全量套件或集成阶段。另可静态检查禁止 `cls.prereg[...] =` / 别名原地写。\n\n**红→绿验证**  \n1. **红**：修复前按原顺序跑 `test_01` 后 `test_02`，复现 `9bd919d2≠6158d095`；单跑 `test_02` 应通过，证明是共享态污染而非 digest 算法错误。  \n2. **修复**：`test_01` 开头用 `prereg_local = dict(cls.prereg)`（嵌套则 `copy.deepcopy`）做局部副本，只改副本并传给判据；禁止修改 `cls.prereg` 或其别名。必要时将 `cls.prereg` 冻结为只读映射或改为每测例工厂。  \n3. **绿**：正序、反序、单跑均通过；`test_01` 后 `cls.prereg` 的 canonical digest 不变，`test_02` 重算值稳定对拍 `6158d095`；全量受影响套件通过。  \n4. **门禁**：CI 增加顺序置换/隔离进程执行，防止“6/6 冻结样本绿”掩盖共享态污染再次回归。\n\n**判定边界**  \n不要把冻结样本上的 6/6 通过或单次绿当作修复效用；那只是该样本上的判别力，不等于开放执行环境下的有效性。验收看终局指标：顺序独立、隔离执行、共享态 digest 不变、锁定值对拍一致；裁定权留给 CI 门禁/用户，不以单次通过率代替。",
+  "coverage": 0.5294
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

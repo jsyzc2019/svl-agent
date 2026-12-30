@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:05Z",
+ "item_id": "KB-AUDIT161",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "07ed226de6ac24cfd44102e785338251cc6bad14558622fcf393769258cc5c89",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.246,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 571,
+   "completion_tokens": 1841,
+   "total_tokens": 2412
+  },
+  "text_source": "content",
+  "prompt_sha256": "085cab54be534e21286eb48ac3f941041e52b1e4b3eec3ac792b01869f337ea5",
+  "prompt_chars": 1744,
+  "response_sha256": "66880eca061f2de007f9b883fc2f16dc9da77806d27d7120a04f2f04c5680e29",
+  "response_chars": 741,
+  "text": "## 根因假设\n- **直接因**：R5 写回/批量替换作用于整本账本，未把已发布历史段当作不可变区；替换范围缺少机器可验证约束。\n- **系统因**：“历史行零回改”只是纪律口号，缺少外部诊断线索（历史前缀哈希/逐行摘要、追加区边界、写回前差异定位），只能靠人工事后发现。与 `2ddc342e` 同类复发说明单纯要求“更谨慎/少主观替换”无效，必须补可执行校验。\n\n## 最早 shift-left 检查\n在**写回补丁生成、落盘之前**执行 append-only 校验，而不是等 review/CI：\n- 以旧账本为冻结基线，要求新账本=旧账本历史前缀逐字节不变+仅允许的追加区新增。\n- 对历史冻结段做逐行哈希/前缀哈希；任何历史区间增、删、改立即拒绝并输出定位（行号、旧/新摘要、涉及 § 编号）。\n- 该检查同时作为写回工具硬护栏和 pre-commit/CI 必过项；对 `§4S855 补记十一` 这类场景只允许尾部/指定追加区写入。\n\n## 红→绿验证大纲\n**红**\n- 用冻结账本基线复现 R5 批量替换误改历史行 `§4S855`，并纳入 `2ddc342e` 指纹回归样本。\n- 断言：写回前校验失败、账本不落盘、错误定位到被改历史行。\n- 区分力检查：不仅看“整体是否失败”，还要区分“历史被改必拒”与“正常追加补记十一必过”，避免笼统报错掩盖漏检。\n\n**绿**\n- 加入前缀哈希/逐行哈希护栏后，同一误改样本被拦截且不落盘；正常追加补记十一通过；历史前缀哈希全等。\n- 临时关闭护栏，红样本应绕过并失败（证明测试有效）；恢复后红转绿。\n- 审计输出同时报告整体拦截准确率与区分能力（误改历史行 vs 正常追加），不把“禁止回改”停留在纪律或培训上。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

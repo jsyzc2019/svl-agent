@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:03:13Z",
+ "item_id": "KB-AUDIT93",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "dfd4bea738a13a81feb847097ffb69845462e989384b79bb8b35e18d825d22b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.528,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 464,
+   "completion_tokens": 3023,
+   "total_tokens": 3487
+  },
+  "text_source": "content",
+  "prompt_sha256": "2a6cfac289a191bb1fe51c64696e28e267e7a3e4905dcebe057cf1a29731fc72",
+  "prompt_chars": 1343,
+  "response_sha256": "77ee37f0cb6f588e64636bb41ceae24949d04060d50e6806ca831061ebab52fa",
+  "response_chars": 1091,
+  "text": "**根因假设**\n- 测试把**可变的现场/账本快照**写死为期望：B62 推送前 `pending_batch_count=23`、`last_section_pushed=826`。B62 推送后现场欠账已清空为 `pending_batch_count=0`，但用例仍断言旧快照，导致全量 pytest 假红。\n- 本质不是推送逻辑回归，而是**测试非 hermetic、与活状态耦合**的结构债；与 PCC 快照式期望同族。上批“推送后钉住/回归检查”漏掉了这类硬编码活状态断言。\n\n**最早可拦截检查（Shift-Left）**\n- 在 pre-commit/PR 阶段增加**测试卫生/架构检查**：禁止测试对活账本写死历史快照或批次号，如 `pending_batch_count == 23`、`last_section_pushed == 826`、`B62` 等；要求使用临时 DB/seed fixture，或只断言不变量。\n- 对受影响测试做**状态无关性检查**：同一用例在 seeded 空/非空快照、重复运行、随机顺序下运行；一旦依赖外部 live 状态即失败。这比全量 pytest 更早暴露，且可在作者本地执行。\n\n**Red→Green 验证提纲**\n1. **Red 基线**：在 B62 推送后现场运行目标用例，记录实际 `pending_batch_count=0` 与失败输出；明确标记为“假红”并写入缺陷/KB negative ledger，不把负结果藏进抽屉。新增上述 guard 后，现有硬编码断言应先触发红灯。\n2. **修复**：改测试为隔离 fixture：显式 seed 23 批欠账与 `last_section_pushed=826`（或参数化任意 n），执行 push 后断言 `pending=0` 且 pushed closure；真实 live 集成路径只断言“推送后 pending=0/closure 不变量”，不写死 B62、23、826。避免简单把 23 改成 0。\n3. **Green**：目标用例在隔离 DB 通过；全量 pytest 通过；重复运行、随机顺序、不同种子（pending=0 与 >0）均通过；模拟下一次 push 后仍稳定通过。\n4. **Negative control**：临时恢复 23/826 硬编码，guard 必须红；将 live pending 分别置为 0 和非零，测试仍应按其语义稳定判定而非假红。最后把修复、假红案例和负例记录回 KB，作为反文件抽屉的对照。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

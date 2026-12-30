@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:13Z",
+ "item_id": "KB-AUDIT125",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "8ada55b158e27488a6f28ad59ec5f0285a72ad69b4eac3a95019091d24b6fb91",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.579,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 509,
+   "completion_tokens": 1876,
+   "total_tokens": 2385
+  },
+  "text_source": "content",
+  "prompt_sha256": "903aec9be5d38673674b1a584f29403df073b090bd915fff259921a0f6c9c169",
+  "prompt_chars": 1664,
+  "response_sha256": "3bf05212fd406dbecef4af55992c6741e7635a03c43d5a2fba6b3c8c7e93084b",
+  "response_chars": 769,
+  "text": "**根因假设**  \n`test_11_push_due_live_arrears_and_pushed_closure` 把“B62 推送前”的现场快照（23 批欠账、`last_section_pushed=826`）写死为断言期望，但测试读取的是共享/持久化现场而非自建夹具。全量 pytest 时现场已推进到 B62 推送后，`pending_batch_count=0`，历史快照与当前现实不一致，形成顺序耦合/快照式结构债；与 PCC 同族。不能因前轮已写死这些数值就继续保留，应以当前可构造证据为准。\n\n**最早左移检查**  \n在测试 Arrange/夹具初始化后立即做前置条件断言：现场必须满足 `pending_batch_count=23` 且 `last_section_pushed=826`，否则明确报 setup 状态漂移；同时在单测 CI 阶段用隔离临时库运行该用例。更早可在测试评审/静态检查中禁止对持久化现场绝对历史值硬编码，要求测试自包含构造前置状态。\n\n**红→绿验证大纲**  \n1. **红**：在 B62 已推送现场单跑原测试，确认失败点为实际 `pending_batch_count=0` 与硬编码 23/826 不符；再以空现场、已推送现场各复现一次。  \n2. **修复**：改为临时 DB/租户夹具，显式插入 23 批欠账并设置 `last_section_pushed=826`；执行 B62 推送；断言 `pending_batch_count=0` 且相关游标/闭包结果相对构造值正确。移除对共享现场和历史绝对值的依赖。  \n3. **绿**：单测通过；同族快照断言审计并改为相对不变量或生成式期望；单跑、随机顺序、全量 pytest 均通过；在 B62 后现场重跑不再假红。",
+  "coverage": 0.7
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

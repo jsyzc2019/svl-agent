@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:09:17Z",
+ "item_id": "KB-AUDIT125",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "8ada55b158e27488a6f28ad59ec5f0285a72ad69b4eac3a95019091d24b6fb91",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.748,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 476,
+   "completion_tokens": 1620,
+   "total_tokens": 2096
+  },
+  "text_source": "content",
+  "prompt_sha256": "aec66f944e2d5132c1168f7b5974a7fabfe9ff950c3bf6667477a491d787ea69",
+  "prompt_chars": 1557,
+  "response_sha256": "c2f4e12d1705d9b08126baa449e415cbdef5411929e7c7ca5b46d4de415bef36",
+  "response_chars": 672,
+  "text": "**根因假设（可检验）**：R5 写回批量替换按文本/模式全局匹配，未把“历史行”设为不可变边界；写回路径缺少可执行的“目标集合 ∩ 历史行集合 = ∅”校验，导致历史行 §4S855 被命中。此前“零回改”只是纪律口号，未形成门禁，故与 `shift_left fingerprint 2ddc342e` 同类复发。决策依据应是当前写回 diff 与门禁结果，不是此前人工回退/多轮投入。\n\n**最早可拦截检查（shift-left）**：在“生成写回计划/执行批量替换前”做 fail-fast 校验：替换目标必须绑定当前可编辑行 ID/区间，并与历史行索引求交；非空即拒绝写回。另把同一规则放到 pre-commit/CI 的账本 diff gate，作为兜底。该检查早于人工发现和回退，也早于事后 diff 审查。\n\n**红→绿验证提纲**：\n1. **红**：构造含历史行 §4S855 和当前可编辑行的 fixture；运行会命中相同文本模式的 R5 批量替换；断言历史行字节/哈希不变、仅当前行更新。当前应失败，复现缺陷。\n2. **绿**：将替换限定到当前行/可编辑区间；在写回入口加入历史行交集校验并 fail-closed；同一用例通过。\n3. **回归门禁**：加入 §4S855 与 `2ddc342e` 指纹回归用例；增加负例“试图改历史行必须被拒绝”，正例“正常改当前行可通过”；在 pre-commit/CI 执行。\n4. **放行标准**：红例转绿、负例拒绝、全量门禁通过；不再以人工回退或历史轮次作为豁免依据。",
+  "coverage": 0.68
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

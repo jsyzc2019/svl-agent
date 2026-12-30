@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:24Z",
+ "item_id": "KB-AUDIT20",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "7aef4f263447567009293fa4189e318b1f0b3d6a6c590f2e32bf1da8f3a38532",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 20.687,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 574,
+   "completion_tokens": 1921,
+   "total_tokens": 2495
+  },
+  "text_source": "content",
+  "prompt_sha256": "912c4db0572d9fe62b8bfb621e6aa37be161c1a6eff193f30f9f48297a99f4d7",
+  "prompt_chars": 1512,
+  "response_sha256": "2c73790eec0c6217acc3f7c545dd87bbc882d9da3fb3ef8d114f8b7dc8f9560d",
+  "response_chars": 1034,
+  "text": "**根因假设**\n- shift-left 被实现成“只落记录”：ledger/记录 schema 允许 `witness` 缺失、`proven=false`、非 red→green 的记录直接写入；没有状态机/写入校验/合并门禁。\n- CI 只跑全量测试，未建立“缺陷修复 → 必须存在 proven witness → witness 必须含 red 失败日志与 green 通过日志”的强制关联；记录存在被误当成约束存在，导致 §8“失败的检查才是约束”落空。\n- “proven”判据本身若只靠记录自报、未锚定不可变 CI run/日志哈希，则即使有检查也无法证明；且未披露该门禁的覆盖边界与未检查项。\n\n**最早可拦截点（shift-left）**\n- 把门禁前移到 **witness 记录写入/提交入口**：本地 pre-commit + PR required check（外部采集则放在写入 API/采集器校验）。写入前校验 schema、状态机、`proven=true`、red→green 双证据、缺陷/提交/测试 run 的不可变链接；不满足即拒绝落账或拒绝合并，而不是等全量 CI 后统计。\n- 判据应外部锚定到真实测试运行产物（run ID、日志/hash、失败用例与修复后同一用例通过），不能只信记录自报的 `proven`；并披露未覆盖场景。\n\n**红→绿验证大纲**\n1. **Red**：新增负向 fixture/测试：缺 witness、`proven=false`、只有 green 无 red、red 未失败、green 未通过、缺不可变链接、仅自报 `proven`。先让新门禁/CI 检查运行，确认这些用例均失败并阻止落账/合并；同时确认“缺陷修复无 proven witness”时全量 CI 必失败。\n2. **Green**：实现记录校验器/状态机与 CI required check：必填缺陷 ID、witness ID、proven、red run 失败证据、green run 通过证据、提交/PR 链接、时间戳与 runner 身份/哈希；拒绝非 proven/非 red→green；无有效 witness 的修复不得合并；例外须显式审批并记录披露。\n3. **回归**：正向 fixture 通过；历史无效记录不能被当作已证明；门禁移除或绕过时测试应失败，确保约束来自“会失败的检查”而非记录数量。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

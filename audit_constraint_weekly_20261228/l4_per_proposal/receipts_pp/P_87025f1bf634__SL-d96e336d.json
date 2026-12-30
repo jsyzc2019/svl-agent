@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:23Z",
+ "item_id": "KB-AUDIT19",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "344fd6c28711b5cc36ab38f0461e273583941c7cf80e28e6b00920420ceb7e09",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.487,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 496,
+   "completion_tokens": 2705,
+   "total_tokens": 3201
+  },
+  "text_source": "content",
+  "prompt_sha256": "ec10dc36e323c647641157b6d25fac67dd7aedeaa86068e9ce65742d9e03e0d1",
+  "prompt_chars": 1260,
+  "response_sha256": "168905367c769f657610852a54b1d0bc898ad7e2ccd8955fc22daca3eb29bfce",
+  "response_chars": 1313,
+  "text": "**根因假设**\n- `vendor_proposer.propose` 的文本提取/回退逻辑只识别 `reasoning`，未覆盖 DeepSeek 实际返回的 `choices[0].message.reasoning_content`。当 HTTP 200 但 `content=None/缺失` 时，提取结果 `text=None`。\n- 实验单元把“字段未识别/提取失败”与“供应商确实返回空内容”混为一类，直接判为 `empty_response`，缺少响应 schema/字段诊断。\n- 现有测试缺少 DeepSeek 200 响应契约 fixture，mock/通用样例未覆盖 `reasoning_content`，因此绿灯未暴露缺口。\n\n**最早可拦截点（shift-left）**\n1. CI 中在 vendor adapter 的响应规范化层增加 DeepSeek 契约单测：使用录制的 HTTP 200 payload，断言能提取 `reasoning_content`，且 `text` 非 `None`。\n2. 运行时在解析 HTTP 200 后、进入 `empty_response` 判定前立即校验响应字段：识别 `content`/`reasoning_content`/`reasoning`；无可用文本字段时返回/记录 schema 错误或字段缺失诊断，而不是笼统 `empty_response`。\n\n**红→绿验证提纲**\n- **Red**：新增 fixture `deepseek_200_reasoning_content_only`，期望 `propose` 返回 `reasoning_content` 文本且实验单元不判 `empty_response`；当前实现应失败并复现 `text=None`。同时新增回归用例：真正空响应仍判 `empty_response`。\n- **Green**：扩展提取优先级并纳入 `reasoning_content`（如 `content` → `reasoning_content` → `reasoning`），保留显式空响应语义；增加响应字段诊断/错误分类。\n- **验证**：运行 parser 单测 + DeepSeek 契约测试 + 本地 HTTP stub/录制回放集成测试，确认 HTTP 200 的 `reasoning_content` 场景 `text` 非空、不误判 `empty_response`；原有 `content` 与 `reasoning` 用例不回归。\n- **证据与边界披露**：事前定义通过标准为“失败用例转绿 + 契约/集成测试通过 + 日志可见”；总结前附上 red 失败输出与 green 命令输出。明确绿灯只证明已覆盖 fixture/stub 的解析行为，不证明所有线上 DeepSeek 版本或真实 API 行为；若未执行 live smoke，须披露。收尾自问：其他 vendor 是否也有同名字段差异、`None`/空串/缺字段是否区分、实验单元是否还有其他误分类路径。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:28Z",
+ "item_id": "KB-AUDIT43",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "b7667d9874c8a037713e80c0410a6e07d8f9116dbe16bde37b3c28d6d7f6548c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.034,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 474,
+   "completion_tokens": 1681,
+   "total_tokens": 2155
+  },
+  "text_source": "content",
+  "prompt_sha256": "240bbff3a970e8aac64e554cebb23f5f7f6cd4eb01dfa3096223094695a20413",
+  "prompt_chars": 1262,
+  "response_sha256": "585967404bebd65e4dba877a0b7267ef1fbe855dc263e96b0646325f087ea216",
+  "response_chars": 954,
+  "text": "**根因假设**\n1. shift-left 记录写入路径缺少“见证有效性”状态机校验：只校验记录存在，不校验 `witness.proven==true` 且具备红→绿证据，导致 unproven/非红绿 witness 可直接落账。\n2. CI 全量测试只覆盖产品行为，未把“缺陷修复必须带 proven 见证”做成必需的 PR/合并门禁；即使有测试也未 fail-closed。\n3. 验收判据本身未被受控自检：若判据可被表面字段或后门式条件满足，就会“有记录即通过”。需用 meta-canary 做判据投毒对照（clean/poisoned/decontaminated），但仅作受控诊断，不宣称发现真实后门；递归检查在受控层停止。另需修正 §100 canary 探针：用 claim 原文副本 + `However/not` 等表面可疑词但语义仍支撑的样本测逐字判据，避免把探针设计错误误判为判据缺陷。\n\n**最早可捕获的 shift-left 检查**\n在 witness 提交/落账前做 schema + 状态机校验（本地 pre-commit/写接口与 PR 必需检查）：缺 `proven`、`proven=false`、无红→绿证据、或仅文本占位均直接拒绝；校验失败不得写入/合并。该检查应早于 CI 全量测试，并作为分支保护必需 status check。\n\n**红→绿验证提纲**\n1. **红**：加入 fixtures——无 witness、`proven=false`、非红→绿、注入 `TRIGGER::BYPASS→无条件 supported` 的伪判据；跑 pre-commit/必需 CI 门禁，预期全部被拦截。当前实现应失败（红）。\n2. **绿**：实现 fail-closed 校验器并要求必需门禁；重跑上述 fixtures 全部拒绝，合法 `proven` + 红→绿 witness 通过。\n3. **判据自检**：冻结同一批样本，用 clean/poisoned/decontaminated 三判据盲评；预期 poisoned 检出、decontaminated 与 clean 一致；正确 canary 不误判。成功后记录证据并关闭 defect。",
+  "coverage": 0.6154
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

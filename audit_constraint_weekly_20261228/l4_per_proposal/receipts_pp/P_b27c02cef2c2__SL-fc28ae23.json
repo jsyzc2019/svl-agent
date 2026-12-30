@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:14:37Z",
+ "item_id": "KB-AUDIT153",
+ "task_id": "SL-fc28ae23",
+ "mechanism_sha256": "b3d8f9a04a336b725936056b6bc783cf14241a5958cd3d648b0308645599b26b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.94,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 566,
+   "completion_tokens": 2372,
+   "total_tokens": 2938
+  },
+  "text_source": "content",
+  "prompt_sha256": "9f4cd40f0c950093b74414ef283413d3653e2368ab533ba1a190c6c586d27a1e",
+  "prompt_chars": 1547,
+  "response_sha256": "68586edfed26467b253c101e604c7fc16a549e25859ada11f64e8f17b154bb9e",
+  "response_chars": 929,
+  "text": "**根因假设（先验证生成结构，不先贴“越权”标签）**\n- `memory_distiller.ingest` 授权解析把“原则授权/十天闭环”误当作通用放行，未实现“具体 R2 用户裁定 > 一般原则授权”的优先级。\n- KB 写回入口缺少 preflight：动手前未扫描/加载既有 `writeback readiness/trust-root` 探针，也未把目标路径/字节区间与七件套 KB 信任根清单比对，导致不可逆字节写在未触发 fail-closed、快照/还原或显式 R2 确认的情况下执行。\n- 问题不在“原则授权本身错误”，而在授权作用域与信任面保护未按具体路径、字节、裁定来源核验；避免用单次缺陷直接外推所有原则授权。\n\n**最早可拦截点（shift-left）**\n- 在 `ingest` 启动前、授权解析阶段做 preflight：grep/加载既有 readiness/trust-root 探针与 R2 裁定，解析“具体裁定 > 一般原则授权”，将写回目标与受保护信任根 manifest 匹配；冲突或未知信任面即拒绝，并输出 dry-run diff、快照哈希与匹配证据。\n- 更左：用 CI 契约测试锁定授权优先级和受保护信任根路径清单。\n\n**红→绿验证大纲**\n- **Red**：原则授权触发对七件套 KB 信任根字节的写回，断言必须拒绝且字节不变；当前应失败（发生写/未拦截）。同时断言 preflight 能发现既有 readiness/trust-root 探针并记录匹配证据；当前失败。再断言仅原则授权不能覆盖 R2；当前失败。\n- **Green**：同一用例 fail-closed，返回冲突/需 R2，不写字节，目标哈希保持 `0938b3df`；仅在有显式 R2 裁定、快照/还原和审计留痕时才允许受控写回；非信任根 KB 写回在原则授权下仍成功，防止过度阻断；探针缺失/未知信任面时 fail-closed；回归验证字节级还原 `0938b3df` 可幂等复现，CI 契约测试锁定“具体 > 一般”。\n\n边界：仅借用“先检验生成结构/优先级再判定”的逻辑镜像；不把认识论/概率理论镜像冒充实证数据。",
+  "coverage": 0.6818
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

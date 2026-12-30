@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:20:31Z",
+ "item_id": "KB-AUDIT185",
+ "task_id": "SL-f53a00a1",
+ "mechanism_sha256": "b26d9d6705a847d9d62bd41ee8cffc87569ceae118c5fbf85cf3b2778d6be8df",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.583,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 807,
+   "completion_tokens": 2485,
+   "total_tokens": 3292
+  },
+  "text_source": "content",
+  "prompt_sha256": "72cff56fb524aa900bf015cfe46c5a6f13ea3760909d324dd3c1e5cb663ded6e",
+  "prompt_chars": 2642,
+  "response_sha256": "8791107626b7869d75c05c4a245a09ce3f2c1c963465f938432f0a80f95762e0",
+  "response_chars": 2275,
+  "text": "## 根因假设\n\n- **直接机理**：`setUpClass` 只把一份 `prereg` JSON 解析成一个 dict 对象并挂到 `cls.prereg` 上，全类测试共享同一个对象引用。`test_01_prereg_pre_lock` 为构造“预锁覆盖”场景，对 `frozen[_k]` 做原地赋值，等于改写了共享对象本身，而不是改测试自己的局部视图。`test_02_prereg_digest_intact_after_backfill` 再从 `cls.prereg` 重算摘要，与锁定值对拍时拿到的是已被污染的状态，于是报 `digest 9bd919d2 ≠ 6158d095`。\n- **本质归类**：这不是产品缺陷，而是**测试间状态污染 + 执行顺序耦合**（假红）。判据同步覆盖写错了作用域：应当用 `dict()` / `copy.deepcopy()` 建立局部副本后再写入覆盖值，不能写到共享 fixture 的 dict 中。\n- **判据口径混淆（对应镜像要点①）**：同一份 `prereg` 上同时存在两种合理读数——**观察态**（原始锁值的重算摘要，应用于 `6158d095` 对拍）和**调整态**（施加 override 后的重算摘要，`9bd919d2` 是它的正常结果）。当前测试把调整态结果拿去和观察态锁值比较，等于拿 ANCOVA 的调整结论去对 t 检验的观察结论，冲突本身是“判据口径没声明”的信号，而非数值缺陷。修好后两态必须**并列断言、各自声明假设**（要点②③），不能只保留一种结论。\n- **为何长期未暴露（要点④）**：“共享 `cls.prereg` 大家都这么用”是流行度，不是隔离性证明，默认夹具形态也应免审。\n\n## 最早可拦截点（shift-left）\n\n1. **最左——写时静默检查（AST / lint）**：加一条规则禁止测试函数内对 `cls.<name>[...]` / `self.<name>[...]` 之类的类级夹具做下标赋值或 `.update()` / `setdefault`。这类写法在提交时就能被拒，早于任何一次运行。\n2. **次左——夹具返回时即冻结**：`setUpClass` 加载完成后把 `cls.prereg` 换成只读包装（`types.MappingProxyType` 递归化，或自定义 `__setitem__` 抛 `TypeError` 的 wrapper）。任何原地写会在**污染发生的那一次调用**立刻炸掉，而不是等下游测试重算时炸。\n3. **运行时护栏——conftest 逐测试不变量**：在 `conftest.py` 中注册 autouse fixture，在测试前后对类级夹具做深拷贝快照并比对摘要；一旦某测试结束后快照变了就判该测试失败。这把检出点从“test_02 报假红”前移到“test_01 根本不允许改共享态”，且与执行顺序无关。\n4. **最便宜的现场确认手段**：单独 `-k test_02` 跑一次（应通过），再按文件顺序跑 `test_01 → test_02`（应失败）。顺序敏感即坐实顺序耦合，不需要读代码。\n\n## 红→绿验证\n\n**红（先立护栏、再复现）**\n- 新增“顺序无关”回归：同一份代码分别在 `test_02` 单独跑、`test_01→test_02` 正向跑、反向跑三种顺序下应得一致结论；当前正向跑 `9bd919d2 ≠ 6158d095` 失败、单跑通过，即为红。\n- 新增夹具不变量测试（第 3 条护栏）在 `test_01` 上失败，证明护栏能截住污染。\n\n**绿（改法）**\n- `test_01` 改为 `local = copy.deepcopy(cls.prereg)`（或至少 `dict(cls.prereg)` + 需要时嵌套深拷），所有覆盖写只落 `local`，`cls.prereg` 保持只读；同时把 `cls.prereg` 冻结（第 2 条），使再次误写直接报错而非静默污染。\n- 显式分态：观察态断言 `recompute(cls.prereg) == 6158d095`（锁值对拍）；调整态断言只基于 `local` 计算，并断言其等于预期调整值（含 `9bd919d2` 对应场景），**两条断言互不串用**，并在测试名/docstring 里标明是观察判据还是调整判据、各自假设是什么。\n\n**验证清单**\n- [ ] `pytest` 正向 / 反向 / 随机顺序（`pytest-randomly` 固定多种 seed）三态全绿\n- [ ] 各测试单独运行全绿\n- [ ] 冻结后任何原地写触发 `TypeError`（负向回归仍存在有效）\n- [ ] conftest 快照不变量全绿，且能在人为注入一次原地写时变红（护栏自证有效）\n- [ ] 裁判权与口径：报告中同时列出观察态与调整态摘要及各自假设，分歧时判“假设被违背 / 测试隔离被违背”而非择一报绿\n\n## 诚实边界\n\n镜像中的 t 检验/ANCOVA 与基线模型/对比模型是统计方法学层面的类比，只借用“观察 vs 调整两套判据不可混用、分歧本身是假设违背的警报、两者都不可独断”这三条原则；不宣称本仓存在等价于 NMA/CBM/BM 的结构或 transitivity 假设。本缺陷的全部内容仍是测试夹具的共享可变状态隔离问题。",
+  "coverage": 0.6471
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

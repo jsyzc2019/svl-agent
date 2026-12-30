@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:23Z",
+ "item_id": "KB-R-FACT01",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "fc7a1dc0aa736b9b2c06830f78f34e3a430260f50094000c355521bd98687a9d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 17.418,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 274,
+   "completion_tokens": 1814,
+   "total_tokens": 2088
+  },
+  "text_source": "content",
+  "prompt_sha256": "d2387217a183bdf319d61e7a0320935052ac6db17378f190083d59fa83305fc7",
+  "prompt_chars": 752,
+  "response_sha256": "6e955d50de062c073831486eb10c0cbd5af4438e8b00603ed74771bb8fee8dce",
+  "response_chars": 935,
+  "text": "**根因假设**\n- `build_readme_stats --write` 是“部分发布器”：只重写 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一发布单元内重建 `RELEASE_MANIFEST`。\n- 写入过程缺少跨进程互斥/原子切换。整点任务与全量 pytest 重叠时，测试尾部读到“新派生文件 + 旧 manifest”的中间态，触发 manifest 校验失配，表现为 4 个用例假红。本质是发布一致性契约缺失，而非测试逻辑偶发错误。\n\n**最早可捕获的 shift-left 检查**\n- 在 PR/CI 阶段增加 `build_readme_stats --write` 合约测试：在临时仓库执行后，断言输出集合必须包含 `RELEASE_MANIFEST`，且 manifest 中记录与 4 个派生文档、`LIVE_STATE_SNAPSHOT` 的实际内容/hash 完全一致。\n- 再加一个轻量并发回归：writer 与 manifest reader 并行执行，断言 reader 任意时刻只能看到完整旧版本或完整新版本，不能看到中间态。pre-commit 可跑该快速合约，避免等到整点调度+全量 pytest 才暴露。\n\n**Red→Green 验证提纲**\n1. **Red**：构造旧 manifest + 旧派生文件 fixture，运行 `--write` 后断言 manifest 已同步重建且 hash 匹配；当前实现失败。并发版本应能稳定复现 manifest 失配及尾部 4 用例假红。\n2. **Fix**：将 4 个派生文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 作为同一发布单元：先写 staging/临时文件并生成 manifest，再通过原子目录/指针切换或同一把跨进程锁提交；pytest 读取侧同样加锁或读取快照。禁止无 manifest 的部分写入。\n3. **Green**：合约测试通过；并发压力循环无中间态；全量 pytest 与整点任务重叠运行不再假红；故障注入（writer 中途 kill）后只保留完整旧版本或完整新版本。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

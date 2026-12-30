@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:22:27Z",
+ "item_id": "KB-META200",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "7398f5b7450533423df39e0452b13718f4bc585a8d67d973f0710ee3d99cb16c",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.435,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 387,
+   "completion_tokens": 1546,
+   "total_tokens": 1933
+  },
+  "text_source": "content",
+  "prompt_sha256": "544e0ab44f99a43d4becf044bb2cc756939167d3e946932f95ebf141861404ed",
+  "prompt_chars": 980,
+  "response_sha256": "ebbc08bffae2816f531554c9a3a7190d5b0fbb4f1eec29890a2fdc64fb21e1a9",
+  "response_chars": 634,
+  "text": "**根因假设**\n- 直接原因：R5 写回采用全账本范围的批量替换，未把“历史行不可回改”编码为可执行的写入边界，导致匹配到 §4S855「补记十一」等历史行也被改写。\n- 系统性原因：该约束此前只是纪律口号，缺少写入前 diff/哈希校验、CI 或 pre-commit 兜底，也未把 `shift_left fingerprint 2ddc342e` 的同类事故固化为回归用例，故只能靠人工发现回退并复发。\n\n**最早可拦截点（shift-left）**\n- 在 R5 批量替换生成写回候选之后、落盘/提交之前，对账本做行级 diff：任何冻结历史行的字节/哈希变化立即拒绝写回；批量替换范围应限定为当前可写行集合。\n- 同一不变量下沉到单测及 pre-commit/CI，作为第二道可执行检查，替代人工纪律。\n\n**红→绿验证大纲**\n1. **红**：新增回归测试，复现 R5 批量替换命中 §4S855 历史行，并覆盖 `shift_left fingerprint 2ddc342e` 同类模式；断言历史行保持不变或写回被拒绝。当前实现应失败。\n2. **绿**：实现历史行冻结清单/哈希与写回边界校验，批量替换不得跨入历史区；失败时明确报错并 fail-closed。重跑该测试转为通过。\n3. **回归**：补充正向用例（当前行仍可正常写回）、混合命中用例（含历史行即整体拒绝）、历史行零 diff 校验；在 CI 固化检查，确保后续不再依赖人工发现。",
+  "coverage": 0.88
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

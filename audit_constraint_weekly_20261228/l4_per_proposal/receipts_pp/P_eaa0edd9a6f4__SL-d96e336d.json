@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:19Z",
+ "item_id": "KB-AUDIT174",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "2a8173f9306bed2f5e6bdcf4ffd073bfe45bb9f45d869e68b8f66d21ab113a45",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.082,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 632,
+   "completion_tokens": 1280,
+   "total_tokens": 1912
+  },
+  "text_source": "content",
+  "prompt_sha256": "4dbba7a44fc96ca09a9c54e43ea1788c9c40d3e8c0f6b43d18fa335fc62b8609",
+  "prompt_chars": 1975,
+  "response_sha256": "bf343417e14c00ca4346d044e65544528e7dc76daf7237d7a910f058eb13b8cb",
+  "response_chars": 988,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应适配层字段回退不完整：只尝试 `reasoning`，未覆盖 DeepSeek 实际返回的 `reasoning_content`；当 HTTP 200 响应中正文仅落在 `reasoning_content` 时，提取结果 `text=None`。上层实验单元随后把 `None` 归类为 `empty_response`，将“解析/适配缺失”误判为“模型空响应”。需显式区分三层判据：HTTP 成功、可解析字段存在、最终文本有效，不能以 HTTP 200 替代提取成功。\n\n**最早可捕获检查（shift-left）**  \n在 vendor adapter 的离线契约测试/响应规范化入口左移：用录制的 DeepSeek 真实响应 fixture（200 JSON，含 `reasoning_content`，无 `reasoning`）直接调用 `propose`，断言字段回退与 `text` 提取结果；并在实验单元之前增加非空/字段来源检查。这样无需真实调用即可在 CI 最早发现“200 但 text=None”。\n\n**红→绿验证大纲**  \n1. **红**：新增 DeepSeek fixture，断言当前 `propose` 返回 `text=None` 且被标为 `empty_response`，确认复现。  \n2. **绿**：在显式供应商适配规则中加入 `reasoning_content` 回退候选，保持 `content`/既有字段优先级，避免覆盖有效正文；返回可解析文本或明确解析状态。  \n3. **回归**：  \n   - DeepSeek 仅 `reasoning_content` → 不再误判 `empty_response`；  \n   - 真正空响应仍判 `empty_response`；  \n   - 其他供应商 `reasoning` 字段不回归；  \n   - `content` 与 `reasoning_content` 并存时优先级正确；  \n   - 错误分类区分“字段缺失/解析失败”与“模型空响应”。  \n\n**判据情境显式化**：测试中分别断言“响应非空”“文本可提取”“实验有效输出”，避免同一响应在不同框架下结论反转。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

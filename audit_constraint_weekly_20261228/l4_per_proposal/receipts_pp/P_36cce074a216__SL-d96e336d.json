@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:50:18Z",
+ "item_id": "KB-SIM07",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "6a0217cea446d217b5a05eae4e15ccd0da9e68f021682eb1dc4f90c34cbefda3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.996,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 229,
+   "completion_tokens": 2285,
+   "total_tokens": 2514
+  },
+  "text_source": "content",
+  "prompt_sha256": "dfeb1f5cc6c4ccb37323d5aaede59864276fe81601d9ab2f3dafb82f30c71157",
+  "prompt_chars": 705,
+  "response_sha256": "9a28ca398d62d4742ed271b47bd991e55b2c3d1f2553fe5080e89cbe0875210f",
+  "response_chars": 1123,
+  "text": "**整改计划（中文）**\n\n1. **根因假设（可证伪）**  \n   `vendor_proposer.propose` 的响应归一化只回退读取 `reasoning`，未识别 DeepSeek 实际字段 `reasoning_content`。当 HTTP 200 但 `content` 为空/`None` 且无 `reasoning` 时，归一化返回 `text=None`，实验单元据此误判为 `empty_response`。  \n   证伪条件：用脱敏 fixture（HTTP 200、`content=null`、`reasoning_content=\"...\"`、无 `reasoning`）跑当前代码，若未复现 `text=None` 或未触发 `empty_response`，则该假设不成立，应继续检查实际包装层/字段路径。\n\n2. **最早可拦截检查（shift-left）**  \n   在 PR 阶段、实验单元之前，增加 **provider adapter 契约测试**：用真实录制的 DeepSeek 响应 fixture 断言归一化后 `text` 非空且等于 `reasoning_content`，并断言不会进入 `empty_response` 分支。同时校验响应体字段形状，记录实际出现的字段名；不能只看 HTTP 200。\n\n3. **red → green 验证大纲**\n   - **事前预测留痕**：先记录 `P1：当前代码对该 fixture 失败，text=None 且判 empty_response`；`P2：修复后 text=reasoning_content 且不判 empty_response`。\n   - **Red**：加入 fixture 和测试，修复前运行，记录实测结果；按“预测∩实测/预测”更新命中率。若 P1 落空，保留落空记录并检查实际解析路径。\n   - **修复**：在归一化层支持 `reasoning_content`（保留 `content` 优先，再回退 `reasoning_content`/`reasoning`），仅在归一化后为空时判 `empty_response`，并记录所选字段及可用字段名。\n   - **Green**：同一测试通过；补充回归用例：`content`-only、`reasoning`-only、`reasoning_content`-only、全空。全空仍应判 `empty_response`。\n   - **事后实测配对**：记录最终实测与 P1/P2 的命中/落空及意外发现，计算命中率，避免只写事后叙事。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

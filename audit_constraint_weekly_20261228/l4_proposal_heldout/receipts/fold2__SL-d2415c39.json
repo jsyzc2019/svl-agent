@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:53Z",
+ "fold": "fold2",
+ "task_id": "SL-d2415c39",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 8.426,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 189,
+    "completion_tokens": 1326,
+    "total_tokens": 1515
+   },
+   "text_source": "content",
+   "prompt_sha256": "5b8befa178339ff021df9c67ba83120d8d8c3cc5044fa464b2f0e1285050e9a7",
+   "prompt_chars": 521,
+   "response_sha256": "da55f74fb985959aedc2f98cb7274cd8e3be7d383e85f4b7444aaf9fab63d293",
+   "response_chars": 716,
+   "text": "**根因假设**  \n`baselines.json` 中顶层镜像与 `seven_piece` 同时承载同一组 SHA 钉，缺少唯一可信源和生成机制；消费方可能读取不同字段，更新时只能全仓手工/脚本散点替换，导致多轮同步、假红和误改历史行。同类缺陷复发说明缺少可复用的基线不变量校验。\n\n**最早可拦截检查（shift-left）**  \n在提交前/pre-merge CI 增加基线校验：\n- `baselines.json` schema 校验：顶层镜像与 `seven_piece` 必须逐项一致；禁止双写/冲突。\n- 生成物一致性校验：所有派生的 SHA 钉必须由唯一源生成，`update --dry-run` 后无未解释 diff。\n- 变更范围守卫：禁止直接手改生成区/历史行；diff 只允许命中预期文件与字段。\n- 将该检查注册为可复用规则，关联 `shift_left fingerprint 2ddc342e`，避免同类复发。\n\n**红→绿验证提纲**\n1. **红**：加入回归 fixture——顶层镜像与 `seven_piece` SHA 不一致、生成物过期、历史行被误改；运行校验应非零失败并定位字段/文件。\n2. **绿**：选定唯一源（建议 `seven_piece` 或新 canonical 字段），顶层镜像改为生成或删除；提供 `update-baselines` 生成器与只读校验器，禁止散点替换。\n3. 验证：唯一源更新后生成器一次同步全部派生位置；二次运行无 diff（幂等）；手工改镜像/生成区必失败；历史行误改必失败；~95 文件更新变为单命令且 diff 可审计；CI 全绿。",
+   "coverage": 0.7143
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 19.78,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15198,
+    "completion_tokens": 3290,
+    "total_tokens": 18488
+   },
+   "text_source": "content",
+   "prompt_sha256": "e802efc3d04998d688d040ec531c34258249446e9def1a6634df114706370e38",
+   "prompt_chars": 40447,
+   "response_sha256": "32d8c7c2b76623542f4fbecbcb5dbabab1ca0f5077ee447ccdcc075fd83ddbd0",
+   "response_chars": 1423,
+   "text": "**根因假设（优先归因到 Harness/生成校验 + Skill 流程，而非某次数据误改）**\n\n1. **单一事实源缺失**：`baselines.json` 顶层镜像与 `seven_piece` 是同一 SHA 基准的两处可写副本，但无键级所有权和派生关系；消费者可能读不同位置，导致必须“双处同步”。\n2. **变更方式错误**：流程允许全仓手工散点替换 SHA 钉，没有限定“只改目标键/目标行”，因此出现 ~95 文件、6 轮同步和一次历史行误改。\n3. **门禁只验结果、不验结构**：缺少重复定义 lint、生成物一致性、非目标行不可变、原子写入与幂等检查；部分测试 anchor/期望值可能由被测生成过程同源产出，形成“自证恒真”（anchor 存在 ≠ 内容有据）。\n4. **复发说明修的是实例不是框架**：`shift_left fingerprint 2ddc342e` 同类复发，说明上次未把检测器、生成器和运行手册一起修好；本次应按“框架逻辑”复盘，而不是继续手工修 95 个散点。删除任一镜像前须先扫消费者，低频但关键用途未确认时只能 verify/双读告警，不能直接删。\n\n**最早可捕获的 shift-left 检查**\n\n- **设计/首次写入前**：为 `baselines.json` 建键级所有权表；声明唯一源，另一处只允许由生成器派生；禁止双写。\n- **pre-commit 第一关**：运行 `generate --check`，检查：\n  - 顶层镜像与 `seven_piece` 语义等价且来源同一；\n  - 非生成文件中的 SHA 字面量禁止新增；\n  - 重复定义/多路径读取告警；\n  - diff guard：只允许目标键/目标行变化，历史行不可变。\n- **测试基准隔离**：expected/anchor 必须由独立冻结快照或外部哈希提供，不得由被测生成器同源生成；校验器自身要有红队用例，防字符串脆弱匹配、自命中、等价措辞漏判。\n\n**Red → Green 验证大纲**\n\n**Red（新门禁必须先失败，并给出精确文件/键/行）**\n1. 双处漂移夹具：只改顶层镜像或 `seven_piece` 一处 → 门禁红。\n2. 散点 SHA 夹具：非生成文件新增旧 SHA 钉 → 门禁红并提示单源引用。\n3. 历史行误改夹具：替换脚本运行中注入非目标历史行变化 → 门禁红/拒绝提交。\n4. 中断与重跑夹具：生成中途失败、重复运行 → 不得半状态放行，结果幂等。\n5. 自证锚夹具：生成器同时更新预期 anchor，但独立锚哈希不变 → 必须红，证明 anchor 未泄漏。\n6. 同类指纹回归：把 `2ddc342e` 同类模式加入回归集；校验器对等价措辞和注释自命中均能正确判定。\n\n**Green（修复后验收）**\n- 上述 Red 用例全部转绿；`generate --check` 0 diff；两次生成结果哈希一致。\n- 全仓只改单一事实源，一次生成传播到消费者；手工散点替换 0 次、同步轮次 ≤1、假红 0、历史行误改 0。\n- 退役镜像若未确认消费者，保持双读告警并标 verify，不直接删除。\n- 设置停止条件：连续约定次数（如 20 次变更/发布）无同类复发且指标达标才关闭；否则回到 Harness/Skill 归因继续修框架，不用继续加手工轮次。",
+   "coverage": 0.75
+  }
+ },
+ "delta_coverage": 0.035699999999999954,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

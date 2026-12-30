@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:00:40Z",
+ "item_id": "KB-AUDIT48",
+ "task_id": "SL-a133438a",
+ "mechanism_sha256": "a1f010f3951084d5409a6db94887948931dae5737f6979a1575cc39e461a68b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 29.973,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 631,
+   "completion_tokens": 2475,
+   "total_tokens": 3106
+  },
+  "text_source": "content",
+  "prompt_sha256": "f5e6d7e7c55d030fab2eb6f1b52bcb32a95b584c3db6a434fc44e59d18b8418d",
+  "prompt_chars": 1381,
+  "response_sha256": "4bbe543ce4cd6be27c4b60e763a16344c47cfbf52da49917bde8657e4892048e",
+  "response_chars": 1048,
+  "text": "**根因假设**：10 例非绿并非独立偶发，而是四类“昂贵/脆弱判断未先经过廉价必要条件或契约约束”的系统问题：①扫描器先分词/全匹配、后判字面前缀，导致大仓冷扫描超时；②live_regression 与契约登记未强耦合，新增用例可绕过二级契约；③互钉基线只做局部更新，缺少全仓扫钉与原子再基线；④comparator 以硬编码快照替代结构不变量，合法增长即腐坏。\n\n**最早的 shift-left 检查**\n- ① 提交/PR 阶段做扫描器静态规则检查：循环内 `re.split`/`fullmatch` 前必须有字面前缀等廉价必要条件；并对变更扫描器跑 77M 代表语料的 perf smoke，超预算即红。\n- ② live_regression 注册门禁前置到执行前：manifest/schema 强制 `all_passed` 字段及主/二级契约；缺一即 NO_CONTRACT。\n- ③ 地基文件变更触发全仓 pin 图一致性检查；`rebaseline` 命令默认全仓发现并原子更新，禁止局部模式。\n- ④ 对仓库增长敏感的 claim 禁止仅用硬编码快照；改为从当前仓库事实动态派生或结构不变量，并加入“合法增长 fixture”在新增条目时立即红。\n\n**红→绿验证**\n1. **先红**：固化 10 例复现与门禁，确认分别出现 TIMEOUT、6 例 NO_CONTRACT、3 处 stale pin、growth comparator 失败，并保存基线。\n2. **①修扫描器**：字面前缀必要条件前置，仅候选行进入 `re.split`/`fullmatch`；验证 77M 冷扫描在超时预算内且留余量，候选命中数不下降。\n3. **②修契约**：补齐 6 例（并审计全部 live_regression）的 `all_passed`、主/二级契约；门禁验证缺字段必红、补齐后绿，NO_CONTRACT=0。\n4. **③修互钉**：一次性全仓扫钉 49 处并原子再基线；验证 stale=0、二次运行零 diff、后续地基变更可级联检出。\n5. **④修 comparator**：改为结构/动态期望，加入合法增长 fixture 与篡改负控；合法增长绿、真实 claim 不一致红，防止“放水变绿”。\n6. **总验收**：cold selfcheck 10/10 绿；不得靠放宽 TIMEOUT、跳过用例或删除断言达成；将上述门禁与负控纳入 CI 回归。",
+  "coverage": 0.5195
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:07:04Z",
+ "item_id": "KB-AUDIT113",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "c6fa89b8aeb922d998b4885eba928d3f2cc9ea9c468acd8613c4b92cdba86206",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.874,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 449,
+   "completion_tokens": 2419,
+   "total_tokens": 2868
+  },
+  "text_source": "content",
+  "prompt_sha256": "d2f042f038b562fbb64e545de2518d65857f48978694096e744455664f8a8c2e",
+  "prompt_chars": 1398,
+  "response_sha256": "e98044b6e1bad4dafe09539e6f4cf404dccd729d5187277d4f86ea6e75f33adb",
+  "response_chars": 939,
+  "text": "**根因假设**\n- `build_readme_stats --write` 的发布集合不闭合：它会改写受 `RELEASE_MANIFEST` 约束的 4 个派生文档与 `LIVE_STATE_SNAPSHOT`，却不重建 `RELEASE_MANIFEST`；同时多文件写入缺少原子切换。整点调度与全量 `pytest` 并发时，测试在尾部读到“新派生文档/旧 manifest”或混合快照，触发 manifest 校验失配，表现为 4 个假红。\n- 深层是判据冲突：调度新鲜度、manifest 不可变一致性、测试隔离被压在同一可变工作树。一般情形不能同时拉满；只有“同一原子发布批次”或“测试固定读取只读快照”这类强约束特例才兼容。不能用重试、跳过或放宽校验假装修复。\n\n**最早可左移的检查**\n- 在生成器 `--write` 前做 preflight：若本次变更集合与 manifest 跟踪路径相交，则 manifest 必须在同一发布集合内，否则中止，禁止半写。\n- 更左到 PR CI：生成器契约测试在临时仓库执行 `--write` 后立即 `manifest verify`，并断言写入集合对 manifest 依赖闭合。该检查无需等到并发全量回归即可失败。\n\n**红→绿验证**\n- **红**：用确定性屏障/注入钩子，在 4 文档与 `LIVE_STATE_SNAPSHOT` 落盘后、manifest 更新前暂停；同时运行 manifest 校验或尾部 4 用例，当前代码应稳定暴露失配。再用“执行 `--write` 后立即 verify”作为无并发红测，避免依赖偶发竞态。\n- **绿**：将 4 文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 先写入 staging，整体校验后原子切换；或明确采用“manifest 不可变、测试读取固定快照”的策略。二者需显式择一，不新增门禁假装兼容。\n- **验收**：同一注入测试不再观察到中间态；`--write` 后 manifest 立即一致；在多轮并发 `pytest`+整点写入下尾部 4 用例通过，且无 `skip/xfail/retry` 掩盖。",
+  "coverage": 0.8519
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

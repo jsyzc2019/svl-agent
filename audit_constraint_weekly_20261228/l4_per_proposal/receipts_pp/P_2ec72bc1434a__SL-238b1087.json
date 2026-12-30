@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:08:21Z",
+ "item_id": "KB-AUDIT120",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "769e80974e64096f47334e6b041957bacce277ba77817eadc8753cb0fda9cdfb",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 23.122,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 593,
+   "completion_tokens": 2411,
+   "total_tokens": 3004
+  },
+  "text_source": "content",
+  "prompt_sha256": "f1e1768904fdefdabf8264e2d79a076401f748eace8ecd926f7e9003c2f8483e",
+  "prompt_chars": 2105,
+  "response_sha256": "11146d74f76b4fd0e3f98e7d81336fc3f0368889e370361ed2d19e420d2035ef",
+  "response_chars": 839,
+  "text": "**根因假设（多假设并行，避免事后单一归因）**\n- **直接因**：R5 写回批量替换按文本/模式匹配，未限定当前行或行 ID；历史区可写，误命中历史行 §4S855。\n- **控制因**：“历史行零回改”此前只是纪律口号，缺少写回前快照、差异门禁、历史行指纹/append-only 断言，导致只能人工发现后回退。\n- **复发因**：与 `shift_left fingerprint 2ddc342e` 同类，说明上次只做人工回退，未把约束固化为可执行检查。\n- **防事后重构**：写回前保留账本快照、历史行哈希和写回 manifest（目标行 ID、旧值哈希、新值、理由），作为预注册原始记录；区分“记错”与“被结果污染的重构”，不靠回忆判断。\n\n**最早可拦截检查（shift-left）**\n- 在 R5“生成批量替换候选 → 提交写回”之间加**预提交门禁**：对比写回前后快照，只允许 manifest 白名单中的当前行变更；历史行任何改写、删除、重排、补记均拒绝；先 dry-run 列出待改行。\n- 再左移到模板/PR 阶段：历史区标为不可变/append-only，批量替换不得内容匹配历史区；CI 断言历史行指纹不变。用可执行检查替代纪律口号。\n\n**红→绿验证**\n1. **Red**：构造含历史行 §4S855 与当前行的测试账本；执行会同时匹配两者的 R5 批量替换；断言历史行指纹/内容不变、仅白名单当前行变更。修复前应失败（历史行被误改或未被拒绝）。\n2. **Green**：加入历史区不可写、manifest 作用域、预提交 diff/指纹门禁；重跑同用例：历史行不变且替换被拒绝或仅当前行更新，无需人工回退；补充 `shift_left fingerprint 2ddc342e` 同类回归及允许当前行更新的正例。\n3. **证据**：保存写回前快照、候选 diff、门禁日志、写回后哈希；CI 由红转绿并阻断任何历史行 diff。",
+  "coverage": 0.8
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

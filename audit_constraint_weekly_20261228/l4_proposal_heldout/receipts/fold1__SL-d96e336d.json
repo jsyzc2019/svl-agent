@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:54:44Z",
+ "fold": "fold1",
+ "task_id": "SL-d96e336d",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 7.357,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 145,
+    "completion_tokens": 1330,
+    "total_tokens": 1475
+   },
+   "text_source": "content",
+   "prompt_sha256": "bb499ede4325a439b5aed57df0b6829d62cc3f7de465dbbf8ad065d7eeb9d827",
+   "prompt_chars": 488,
+   "response_sha256": "3c4ddbb68fb13a54557715989c258e6ceae7fb859a92b0d5b7a3aa065ddf6e33",
+   "response_chars": 1150,
+   "text": "### 根因假设\n- `vendor_proposer.propose` 的响应字段回退链只覆盖了 `reasoning`，未覆盖 DeepSeek 实际返回的 `reasoning_content`。\n- DeepSeek 返回 HTTP 200，但消息中没有可识别的 `content`/`reasoning`，提取逻辑得到 `text=None`。\n- 调用方把 `text=None` 直接归类为 `empty_response`，掩盖了“字段解析不匹配”的真实错误，导致实验单元误判。\n\n### 最早可发现该问题的检查（Shift-left）\n- 在适配器层增加**录制响应回放测试/契约测试**，放入 CI 的 PR 阶段，早于实验单元集成：\n  - 使用真实 DeepSeek HTTP 200 报文 fixture，其中包含 `choices[0].message.reasoning_content` 且无 `content`。\n  - 断言 `vendor_proposer.propose` 返回非空文本，而不是 `None`。\n- 同时增加响应解析契约校验：若无法从已知字段提取文本，应抛出明确的 `VendorResponseParseError`，不得静默返回 `None`。\n\n### Red → Green 验证大纲\n1. **Red：字段提取回归测试**\n   - 新增 fixture：DeepSeek 200 响应仅含 `reasoning_content`。\n   - 断言 `propose` 返回该内容，且不触发 `empty_response`。\n   - 当前实现因只读 `reasoning` 返回 `None`，测试失败。\n\n2. **Red：错误分类回归测试**\n   - 构造无 `content`、无 `reasoning_content`、无 `reasoning` 的响应。\n   - 断言抛出解析/契约错误，而不是返回 `None` 并被误判为 `empty_response`。\n   - 当前实现失败。\n\n3. **Green：修复实现**\n   - 更新回退字段链，加入 `reasoning_content`，并明确优先级与空值归一化。\n   - 提取结果为空时抛出带 vendor/字段信息的解析错误；仅真实空内容才映射为 `empty_response`。\n\n4. **回归与验收**\n   - 运行适配器单元测试与录制报文契约测试。\n   - 保留原有 `content`、`reasoning` 路径测试，确保兼容。\n   - 验证实验单元不再将 DeepSeek 正常推理响应误判为 `empty_response`。",
+   "coverage": 1.0
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 10.031,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 16582,
+    "completion_tokens": 1833,
+    "total_tokens": 18415
+   },
+   "text_source": "content",
+   "prompt_sha256": "3ffb953ab23624f23df4d711bacbd4a139938efe9fa8ba3a9e9056beba465510",
+   "prompt_chars": 45661,
+   "response_sha256": "5161fc234922d27800a381b6a761e9ad96d67723afb65dcd077a25055bbcec0d",
+   "response_chars": 1303,
+   "text": "**修复计划（中文）**\n\n1. **根因假设**\n   - `vendor_proposer.propose` 的响应归一化层字段契约与 DeepSeek 实际返回不一致：回退逻辑只读取 `reasoning`，未读取 DeepSeek 的 `reasoning_content`。\n   - HTTP 200 下 `content` 为空且可回退字段未被识别，导致归一化 `text=None`；下游实验单元把“协议/字段解析失败”误分类为 `empty_response`，掩盖真实错误。\n   - 次因：缺少供应商响应 schema 校验与字段缺失的显式错误类型。\n\n2. **最早可捕获的检查（Shift-left）**\n   - 在 `vendor_proposer` 的 HTTP 响应→归一化结果边界增加 **provider contract test**，使用 DeepSeek 真实/录制 200 fixture，断言 `content` 为空但 `reasoning_content` 非空时可提取文本，且不进入 `empty_response`。\n   - 增加 schema fail-fast：2xx 响应必须包含已支持文本字段之一；否则抛 `ResponseSchemaError`（携带 provider、响应键集合、finish_reason），不得静默返回 `text=None`。\n   - 该 contract test 必须挂入 `propose` 调用链/CI，避免成为未执行死测试（KB-AUDIT03）。\n\n3. **红→绿验证大纲**\n   - **红**：新增 fixture：DeepSeek HTTP 200，`message.content=null`、`message.reasoning_content=\"...\"`；当前实现返回 `text=None` 并被实验单元判 `empty_response`。测试应失败。\n   - **绿**：在适配器统一字段映射，支持 `content`，回退 `reasoning_content`，兼容旧 `reasoning`；记录 fallback 来源；无可提取字段时抛 schema 错误而非空文本。\n   - **回归矩阵**：\n     - `content` 非空 → 取 `content`\n     - `content` 空 + `reasoning_content` 非空 → 取 `reasoning_content`，不判 `empty_response`\n     - `content` 与 `reasoning_content` 均空 → 才可判 `empty_response`\n     - 未知/缺失字段 → `ResponseSchemaError`\n     - HTTP 非 200 → transport/provider 错误\n   - **端到端**：复跑原实验单元用例，确认同一条 HTTP 200 响应不再被误判为 `empty_response`。",
+   "coverage": 0.8889
+  }
+ },
+ "delta_coverage": -0.11109999999999998,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

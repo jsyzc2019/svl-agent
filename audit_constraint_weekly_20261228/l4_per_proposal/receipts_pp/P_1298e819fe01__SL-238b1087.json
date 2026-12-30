@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:44:03Z",
+ "item_id": "KB-T04",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "6fb0ad92ca35a12bd486fe9b73863135b3a3457c5f5372651420a55f7f4345d7",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.014,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 211,
+   "completion_tokens": 1790,
+   "total_tokens": 2001
+  },
+  "text_source": "content",
+  "prompt_sha256": "50b6d24a10db3423618ad030ba44988b879b7231cf7b42495041c6331d2cc150",
+  "prompt_chars": 639,
+  "response_sha256": "3a78b7db55523c39b55143086262876f87d0a1f274a02ed24c82d165f2ac9e4f",
+  "response_chars": 622,
+  "text": "**根因假设**：R5 写回路径的批量替换没有把作用域限制在可变区，历史行缺少可执行的不可变约束/哈希基线；“历史行零回改”只是纪律口号，且 `shift_left fingerprint 2ddc342e` 未沉淀为回归用例，导致同类问题复发，只能靠人工发现 §4S855 补记十一被误改后回退。\n\n**最早可拦截检查（shift-left）**：在写回变换的单元/契约测试阶段加入“历史行不变”断言：用含 `§4S855` 历史行的账本 fixture 执行批量替换，断言历史行字节/哈希不变，或写回被拒绝。运行时再加写回前快照比对作为最后闸门，但最早应由单测拦截。\n\n**红→绿验证 outline**：\n1. **红**：新增回归测试，构造会命中历史行 `§4S855` 的批量替换；断言历史行哈希不变/写回拒绝。当前代码应失败，复现误改。\n2. **绿**：实现历史行不可变标记或写回前后历史区哈希比对；发现历史行变更即中止并输出 diff/fingerprint；限定批量替换只作用于可变区。同一测试通过。\n3. **回归**：把 `2ddc342e` 同类场景也纳入用例集，跑全量账本写回测试，确认非历史行写入不受影响。\n4. **返工闭环**：闸门失败不能只报错，必须阻断写回并进入返工队列，携带 diff/fingerprint；修复后重跑同一红→绿用例，并将每次人工逃逸补成新回归用例。否则只是闸门序列，不是可持续自证系统。",
+  "coverage": 0.84
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

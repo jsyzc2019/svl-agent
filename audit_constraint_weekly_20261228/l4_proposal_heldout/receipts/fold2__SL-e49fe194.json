@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:24Z",
+ "fold": "fold2",
+ "task_id": "SL-e49fe194",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 7.37,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 130,
+    "completion_tokens": 1148,
+    "total_tokens": 1278
+   },
+   "text_source": "content",
+   "prompt_sha256": "6f456b002f724dd470550370dfac656d810223f176ffa02d329e7491e412415e",
+   "prompt_chars": 411,
+   "response_sha256": "a97a5295289a6b988325d5027d9c680b9d8bae75c3effcf8c681cff08a359297",
+   "response_chars": 556,
+   "text": "**根因假设**  \nshift-left 门禁只校验“修复后检查通过（green）”，没有校验“修复前检查失败（red）”；也未识别跳过、空断言、恒真检查或与缺陷无关的检查。因此“修复前就通过、修复后也通过”的假检查可被接受。\n\n**最早可拦截的 shift-left 检查**  \n在 PR/提交阶段的 pre-merge CI 中，对新增/修改的缺陷复现检查执行双基线校验：在修复前基线（父提交或回退修复补丁后的代码）上运行该检查，要求必须失败并产生预期失败原因；仅在修复后基线上要求通过。若修复前基线也通过，门禁直接拒绝。\n\n**red→green 验证 outline**  \n1. **Red**：检出修复前代码，运行缺陷复现检查，确认非跳过、非恒真，并因目标缺陷失败；保存失败日志/退出码。  \n2. **Green**：应用修复，运行同一检查，确认通过且无 skip/waiver。  \n3. **门禁负例验证**：用已知“修复前后都通过”的假检查验证门禁会拒绝，确保不会放行无 red 证据的变更。  \n4. **门禁正例验证**：用真实 red→green 变更验证可通过。  \n5. **固化规则**：CI 要求 red 证据与 green 结果绑定同一检查/提交范围；缺失或不匹配即失败。",
+   "coverage": 0.6154
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 13.266,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15139,
+    "completion_tokens": 2048,
+    "total_tokens": 17187
+   },
+   "text_source": "content",
+   "prompt_sha256": "26e866324c1e8d9e959bbb69a493c9e3c7c90c595886982c16804d5378cba8be",
+   "prompt_chars": 40337,
+   "response_sha256": "c44e58fd8dfbef98ffbc3cd1a0f50241f0c747f1e56d60d1652ccf447885e7d4",
+   "response_chars": 775,
+   "text": "**根因假设（归因 Harness，而非被测对象逻辑）**  \n- 门禁只验证“测试存在/修复后为绿”，未强制验证“同一测试在未修复基线上必须为红”，即缺少 **red-baseline 不变量**。  \n- 测试与生成/修复过程未隔离，可能发生基线泄漏（用修复后代码、缓存、已注入补丁或宽松断言自证通过），对应 KB-T03：anchor 存在 ≠ 内容有据。  \n- 门禁自身未被对抗验证（KB-E02），因此 `assert true`、no-op 测试或“修前修后都绿”的假检查会被误接受。  \n- 最早应在 shift-left 的“候选回归测试验收点”拦截，而不是等到合并后靠人工 review。  \n\n**最早可拦截检查（shift-left）**  \n在修复开始前/测试进入门禁前：锁定 **buggy 父提交 + 同一测试文件 hash + 干净隔离环境**，预跑候选回归测试，要求必须红且失败签名与缺陷匹配；否则直接拒绝。  \n\n**红→绿验证大纲**  \n1. **锁基线**：记录 buggy commit、测试文件 hash、依赖环境；禁止从修复分支取代码。  \n2. **验红**：在 baseline 上运行该测试，必须失败；断言/错误信息需指向目标缺陷，排除编译、环境、skip、超时等假红。  \n3. **验绿**：应用修复后运行同一测试，必须通过。  \n4. **复红 canary**：仅回退修复或注入等价缺陷，测试必须再次失败；恢复后再次通过。  \n5. **门禁自审（对抗）**：提交“修复前绿、修复后也绿”的假测试，门禁必须拒绝；提交真实回归测试，门禁必须接受。  \n6. **停止/阻断条件**：无红、红因不符、flaky/infra 失败、假检查未被拒 → 阻断合并；重试预算有限，禁止靠反复重跑掩盖。",
+   "coverage": 0.5385
+  }
+ },
+ "delta_coverage": -0.07689999999999997,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

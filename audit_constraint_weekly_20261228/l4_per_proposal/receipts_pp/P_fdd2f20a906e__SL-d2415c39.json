@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:46:19Z",
+ "item_id": "KB-E07",
+ "task_id": "SL-d2415c39",
+ "mechanism_sha256": "8f1e1fab1a160eb33af03d645a222d62736ae403a454183fad3e3699b73f7429",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 28.301,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 242,
+   "completion_tokens": 2855,
+   "total_tokens": 3097
+  },
+  "text_source": "content",
+  "prompt_sha256": "c4ff2162f7b3848dba2ed2157ed0434ea91136e685204039ea8d46a5948e0dc0",
+  "prompt_chars": 692,
+  "response_sha256": "28cee92840a5cc8ad1a8e4f72efd9420dd3393d5e318b9a046694a4dca56289e",
+  "response_chars": 1126,
+  "text": "### 根因假设\n- **同一事实双写**：`baselines.json` 顶层镜像与 `seven_piece` 同时可写，但没有唯一 canonical source；写回时需人工/脚本同步两处，导致漂移、6 轮同步和假红。\n- **SHA 钉手工散点替换**：SHA 不是从 manifest 生成/校验，而是全仓批量替换；缺少 diff 范围守卫，正则或批量替换越过目标条目，造成历史行误改。\n- **只修实例未修类**：`shift_left fingerprint 2ddc342e` 同类缺陷已复发，说明上次只钉住单点 fingerprint，未固化“单一事实源 + 生成式 SHA 钉 + 变更范围门禁”。\n\n### 最早可捕获检查（shift-left）\n在 **pre-commit / 最早 PR CI，任何 KB 写回之前** 加门禁：\n1. 解析 `baselines.json`：顶层与 `seven_piece` 不得同时声明同一 key；镜像必须由 canonical 生成且一致，否则失败。\n2. 扫描变更文件中的 SHA 字面量：仅允许生成区/白名单；手工散点 SHA 钉直接失败。\n3. 在临时 worktree 做 writeback dry-run（冻结时间戳）：断言只改预注册文件、历史行不可变、二次运行零 diff；缺失映射输出 `UNKNOWN` 并 fail-closed，禁止静默回退。\n\n### 红→绿验证大纲\n1. **预注册判据**（修复前记录 UTC 时间、commit、canonical 路径、允许触碰文件）：双源冲突=0；未授权 SHA 字面量=0；历史行 diff=0；假红=0；写回仅触碰预期生成文件；二次运行 diff=0；`UNKNOWN` 显式计数且阻断。\n2. **先红**：加入并运行失败用例——双源冲突 fixture、现存手工 SHA 钉扫描、dry-run 宽范围触碰、历史行误改、缺失映射必须 `UNKNOWN`；另设**盲测**用例集（由非实现者提供 held-out 条目/SHA）先跑红并留档。\n3. **再绿**：实现单一 canonical source；`seven_piece` 改为生成或移除；SHA 钉由 manifest 生成/校验；写回只做 entry-scoped patch；`UNKNOWN` 作为一等状态阻断。重跑红用例与盲测全绿。\n4. **时间戳门禁**：固定时间戳下二次写回零 diff；生成物时间戳不得早于源或在异常窗口外，否则拒绝。未满足预注册判据即标记 `UNKNOWN/blocked`，不得以“假红”或静默替换放行。",
+  "coverage": 0.75
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

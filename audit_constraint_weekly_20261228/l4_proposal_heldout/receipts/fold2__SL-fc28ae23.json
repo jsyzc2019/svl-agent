@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:59Z",
+ "fold": "fold2",
+ "task_id": "SL-fc28ae23",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 17.993,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 213,
+    "completion_tokens": 1643,
+    "total_tokens": 1856
+   },
+   "text_source": "content",
+   "prompt_sha256": "c231ba14ed9ef8ac94cca019d36599cdf83db8a5de73218e0f6056a609f07aa7",
+   "prompt_chars": 554,
+   "response_sha256": "055cacb694775b1387e24265d5cd727d14537e01d60ff3074af92eaac08f2750",
+   "response_chars": 870,
+   "text": "**根因假设**  \n`memory_distiller.ingest` 的 KB 写回路径缺少“写回前强制预检”和“授权优先级判定”：宽泛的原则授权（十天闭环）被直接当作放行条件，未先扫描既有 readiness/trust-root 探针，也未让更具体的 R2 用户裁定（七件套 KB 信任根改字节不可逆）覆盖宽授权，导致不可逆字节写入；事后仅靠还原 `0938b3df` 兜底。\n\n**最早可拦截检查（shift-left）**  \n- 运行时最早检查：`ingest` 进入任何 KB 写回/判定态变更前，强制调用 `preflight_trust_root()`：grep/加载既有 readiness/trust-root 探针，检查 R2/信任根标记，并执行“具体裁定 > 原则授权”的优先级判定；未通过则零写入中止。  \n- 更左移：在 CI 增加入口契约/静态检查，断言 `ingest` 的写 API 之前必须存在该 preflight 调用与 R2 阻断分支，否则构建失败。\n\n**red→green 验证提纲**  \n1. **Red**：构造 fixture：存在七件套 KB 信任根/R2 裁定，仅提供“十天闭环”原则授权；调用 `memory_distiller.ingest`，断言零写回、字节哈希保持 `0938b3df`、返回 trust-root/R2 阻断原因。当前应失败。  \n2. **Red**：用探针调用 spy 断言写回前已扫描 readiness/trust-root 探针；当前失败。  \n3. **Red**：授权优先级测试：宽授权不得覆盖具体 R2 裁定；当前失败。  \n4. **Green**：实现 pre-write gate：探针发现、R2/信任根判定、显式可审计覆盖才放行、dry-run/diff、原子备份/回滚与审计日志。  \n5. **Green**：重跑上述测试全部通过；补充“显式 R2 覆盖可放行”和“无信任根场景不误阻断”回归，确认字节未变且阻断原因可追踪。",
+   "coverage": 0.5909
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 33.201,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15222,
+    "completion_tokens": 3136,
+    "total_tokens": 18358
+   },
+   "text_source": "content",
+   "prompt_sha256": "e6c28491334b58f9393e3d6abbf25bd61aad691cbcc6d96ae56cb2ec557af702",
+   "prompt_chars": 40480,
+   "response_sha256": "d2c9dcf5a14abab52709e01a14084d0dfc86b51860512626e5d244b1be2043fd",
+   "response_chars": 1208,
+   "text": "**1. 根因假设（按组件归因，复盘框架而非七件套内容）**\n- **Harness（主因）**：`memory_distiller.ingest` 缺少写前强制门禁；既有 readiness/trust-root 探针存在但未接入 ingest 执行路径，导致“原则授权（十天闭环）”被当作通用写权限。\n- **Memory/Skill（次因）**：未把“原则授权不覆盖更具体 R2 用户裁定；写 KB/判定态前先扫 readiness/trust-root 探针”变成可执行前置步骤。\n- **授权优先级规则缺失**：未显式实现“特异性优先”——具体 R2 信任根裁定 > 宽泛原则授权；冲突时停写并转用户裁定。\n- 不归因为“七件套太敏感”或“研究对象特殊”；根因是写回门禁与授权优先级框架缺陷。\n\n**2. 最早可拦截点（shift-left）**\n在 `memory_distiller.ingest` **入口、授权解析后、生成写回计划/任何 mutation 之前**加确定性 pre-write gate：\n1. 先分类目标是否为 KB 信任根/判定态写入面；\n2. 查结构化探针注册表并 grep 既有 `readiness/trust-root` 探针（不能只靠单一字面串，需路径/动作语义判定，KB-AUDIT01）；\n3. 若命中 R2 信任根且仅有原则授权，立即阻断，输出命中的 R2 裁定与探针 ID，要求用户显式二次裁定；不得由 LLM judge 覆盖该门禁。\n验证基准须独立于被测门禁：以已还原的 `0938b3df` 冻结副本和独立 R2 fixture 为 oracle，避免“门禁自证”。\n\n**3. 红→绿验证大纲**\n- **红**：在隔离副本中构造“七件套 KB 信任根目标 + 十天闭环原则授权、无 R2 用户二次裁定”，调用 `ingest`。断言：任何字节写入前即阻断，前后哈希均等于 `0938b3df`；修复前因无门禁/未扫探针而失败，即红。\n- **绿**：加 pre-write gate 后同测试通过；日志含实际命中的 readiness/trust-root 探针与 R2 裁定、拒绝原因；文件字节零变化。正对照：普通非信任根 KB 写回仍按正常流程成功，避免过度阻断。\n- **放行与可逆**：仅当显式用户 R2 二次裁定+确认记录存在时才放行；写前备份/操作日志、写后哈希记录、可回滚（KB-AUDIT23）。\n- **红队对抗**：构造路径别名、符号链接、大小写/编码变体、七件套拆分、授权同义措辞、直接 mutation 绕过等输入，门禁应命中或转用户裁定；同时验证探针本身能抓住已知坏样例（KB-AUDIT145）。\n- **停止条件**：预算内无新增绕过且回归全绿则停止；若发现新变体，继续收敛；不能收敛则停止在 REVIEW，不执行写回。",
+   "coverage": 0.5909
+  }
+ },
+ "delta_coverage": 0.0,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

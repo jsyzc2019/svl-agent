@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:45Z",
+ "item_id": "KB-AUDIT165",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "d6ee957da0b26f2301cdbd378ad47dd1c98fb813ebe80636bafb567b98d06e36",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 13.18,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 582,
+   "completion_tokens": 1233,
+   "total_tokens": 1815
+  },
+  "text_source": "content",
+  "prompt_sha256": "36ca42190066d960f944625e0e158e19e66d52bf6fd28f2cd8b8af7edf158a7b",
+  "prompt_chars": 1558,
+  "response_sha256": "0ef0de8997acf9440088eb8cb012f0b23d4a197629fd2397bc519dfcddbf42a7",
+  "response_chars": 823,
+  "text": "**根因假设**  \n该测试把 B62 推送前的历史现场快照（23 批欠账、`last_section_pushed=826`）硬编码成期望，但未在测试内构造/隔离“推送前”状态。B62 已推送后，真实/共享现场 `pending_batch_count=0`，旧快照期望与当前现场冲突，导致全量 pytest 假红。本质是“上批推送漏网钉”和 PCC 快照式期望同族结构债：测试依赖一次性历史现场，而非显式前置条件与业务不变量。\n\n**最早可捕获的检查（shift-left）**  \n1. 测试 setup 增加前置不变量断言：运行前确认处于“B62 推送前”夹具状态；不满足则明确失败/跳过，不静默读取共享现场。  \n2. CI 增加测试静态检查/评审规则：禁止在用例中硬编码 `last_section_pushed`、`pending_batch_count` 等历史现场值作为期望；快照式期望必须由 fixture 构造或动态推导。  \n3. 在上一批推送合并门禁中运行该测试，确保推送动作不会改变其前置假设。\n\n**红→绿验证提纲**  \n- **红**：在当前 B62 已推送现场跑该测试及全量 pytest，复现失败并确认根因是 `pending_batch_count=0` 与硬编码旧快照冲突，而非业务逻辑缺陷。  \n- **绿**：将测试改为使用隔离 fixture 显式构造“B62 推送前：23 批欠账、`last_section_pushed=826`”，期望由该状态推导；另拆“推送后”场景断言 `pending_batch_count=0` 且 last 推进。  \n- **回归**：单测通过后跑同族测试与全量 pytest；分别在“未推送夹具”和“已推送现场”验证：前者覆盖欠账断言，后者不再假红。  \n- **验收**：不得仅把 23 改为 0 或把 826 改成新值；必须消除对真实历史现场的硬编码依赖。",
+  "coverage": 0.7333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

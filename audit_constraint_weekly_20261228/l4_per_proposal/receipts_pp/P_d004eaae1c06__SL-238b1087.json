@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:04:47Z",
+ "item_id": "KB-AUDIT101",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "0e44ba815f120b2a2ff3f4762f679571ae3ce9da4d2f9a67716f91c8bfef26b0",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 27.797,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 432,
+   "completion_tokens": 2535,
+   "total_tokens": 2967
+  },
+  "text_source": "content",
+  "prompt_sha256": "5c4377f6efd9d94c6f9478cd25812ffe74abe0ba75dafb299c2a7ba0f22f4613",
+  "prompt_chars": 1159,
+  "response_sha256": "ab79a287a2f5d684aa65cc355754fb9e2458fe8c2849ecf1a74478d96bbd4c74",
+  "response_chars": 811,
+  "text": "**根因假设**\n- R5 写回批量替换的作用域按“全账本/全文匹配”执行，未把历史行设为不可变保护区；落盘前没有 fail-closed 校验，pre-commit/CI 也没有对历史行做可执行 diff guard。于是“历史行零回改”只是纪律口号，不是可执行不变量，导致与 `shift_left fingerprint 2ddc342e` 同类问题复发。\n- 靠人工发现说明现有判据偏事后总览，缺逐行硬约束；单一“零回改”总分不能证明安全，需逐行哈希/allowlist/独立复核分层。\n\n**最早左移检查**\n- 最早应在“生成写回替换计划、尚未写文件”时逐行检查：历史保护区（含 §4S855）规范化内容哈希必须等于基线；任何替换命中历史行立即拒绝并报告行号、路径、前后哈希。若只能加一层，放在 pre-commit/CI 对 `git diff` 执行同规则；更左是在写回函数内加 assert。\n- 判据选择即结论选择：以“历史行哈希不变”为硬失败、作用域 allowlist 为第二判据、独立 diff 复核为第三判据；汇总 verdict 只作摘要，不作唯一结论。\n\n**红→绿验证**\n1. **红**：构造最小账本 fixture（历史行 §4S855 + 活跃 R5 行），重放事故批量替换及 `2ddc342e` 指纹案例；当前实现会改历史行或未拦截，测试失败并输出被改行哈希。加负控制：合法追加/更新当前行应通过。\n2. **修**：批量替换先分区历史/活跃，仅活跃区可写；未知或保护区 fail-closed；失败不落盘，写回原子化。\n3. **绿**：重放事故批次应被拒绝，§4S855 字节/哈希不变；合法批次通过。对多组批次变体、顺序和样本跑同一不变量，输出逐行 flags 与独立哈希复核，避免用单一总分或单一样本外推；将事故批次固化为回归语料，防止 `2ddc342e` 再复发。",
+  "coverage": 0.72
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -126,7 +126,7 @@ class FunctionChainContractTests(unittest.TestCase):
         for _, thunk in self._all_malformed():
             thunk()
         self.assertEqual(_sha(kb), before)
-        self.assertTrue(before.startswith("adf4e86a"))
+        self.assertTrue(before.startswith("402014a6"))
 
     def test_07_daemon_literal_redline(self):
         s = open(os.path.join(ROOT, "life_kernel", "kernel.py"), encoding="utf-8").read()

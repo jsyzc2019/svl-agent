@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:59:57Z",
+ "item_id": "KB-AUDIT45",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "a6dd68f26fcd3bc8196b1bb21394335294a431a74cd8480a7c6020c713deae62",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.717,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 456,
+   "completion_tokens": 1421,
+   "total_tokens": 1877
+  },
+  "text_source": "content",
+  "prompt_sha256": "161edfdd4683fd5ce3244fe19224ddd08add225ae83879124d72421dfd7c1a1b",
+  "prompt_chars": 1073,
+  "response_sha256": "384f16fe42b03d7c1d709c0b0ee8575f61b3b7c0c508e0dd89d0fb280414672e",
+  "response_chars": 962,
+  "text": "### 根因假设\n- `vendor_proposer.propose` 的响应提取逻辑只把 `reasoning` 当作回退字段，未覆盖 DeepSeek 实际返回的 `message.reasoning_content`，导致 `content=None` 且 `reasoning_content` 非空时仍提取为 `text=None`。\n- 提取层缺少“字段契约 + 非空文本”校验，`None` 被继续向下传，实验单元把解析失败误判为 `empty_response`，掩盖了适配器字段映射缺陷。\n\n### 最早可拦截检查（shift-left）\n- 在 vendor adapter 单元/契约测试层加入录制好的 DeepSeek HTTP 200 fixture：`choices[0].message.content=null`、`reasoning_content` 非空，断言 `propose()` 返回非空 `text`。该检查应在实验执行和真实 API 调用前于 CI 运行。\n- 运行时在 adapter 规范化边界增加 fail-fast 校验：遍历受支持字段后若仍无有效文本，返回结构化 `extraction/schema_error`，不要归为 `empty_response`；仅在确认响应确为空文本后才报 `empty_response`。\n\n### Red → Green 验证大纲\n1. **Red**：新增上述 DeepSeek fixture 测试，期望 `text` 等于 `reasoning_content`，当前实现失败并暴露 `text=None`；同时新增“所有可用字段缺失 ⇒ 结构化解析错误而非 `empty_response`”测试。\n2. **Green**：修正字段提取顺序/别名映射，覆盖 `content`、`reasoning_content` 及现有兼容字段；增加空值规范化与错误分类；记录实际命中的字段用于排查。\n3. **回归**：运行 adapter 契约测试矩阵（各 provider/字段组合）；验证真实空响应仍映射为 `empty_response`；回放实验单元确认不再出现 HTTP 200 却 `text=None` 的误判。",
+  "coverage": 0.8333
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

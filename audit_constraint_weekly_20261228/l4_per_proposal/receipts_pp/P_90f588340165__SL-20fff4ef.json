@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:48:15Z",
+ "item_id": "KB-R-FACT01",
+ "task_id": "SL-20fff4ef",
+ "mechanism_sha256": "fc7a1dc0aa736b9b2c06830f78f34e3a430260f50094000c355521bd98687a9d",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 18.862,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 297,
+   "completion_tokens": 1799,
+   "total_tokens": 2096
+  },
+  "text_source": "content",
+  "prompt_sha256": "d80c89122c69f066bff6d0c4402136d4487846b63626d53a5cff3d1c175ab941",
+  "prompt_chars": 824,
+  "response_sha256": "6ae7a0933e77bc02625ffce0d364250217c3199216767e8638779cbb5721658b",
+  "response_chars": 957,
+  "text": "**根因假设**  \n该测试把“某次历史现场快照”当成稳定前置条件：硬编码 B62 推送前应存在 23 批欠账、`last_section_pushed=826`，但共享/真实现场已被上一批推送清空为 `pending_batch_count=0`。本质是测试未自包含、依赖执行顺序和外部现场状态；断言使用绝对快照值而非显式构造的前置状态。与 PCC 快照式期望同族结构债，不是业务逻辑本身必然失败。\n\n**最早可捕获检查（shift-left）**  \n最早工程化检查点放在 **测试代码提交前的静态/评审检查**：禁止 heartbeat 推送类测试硬编码 `Bxx` 批次、`last_section_pushed` 等现场快照值，要求通过显式 fixture/factory 构造前置状态并事务隔离。运行时更早的兜底是测试 **arrange 后、act 前** 加前置条件守卫：若需 23 批欠账，则 setup 必须证明 `pending_batch_count==23 && last_section_pushed==826`，不满足立即失败并指向夹具问题。CI 再加单测随机顺序/干净库运行，可捕获共享现场依赖。\n\n**红→绿验证提纲**  \n1. **红**：在当前 B62 已推送现场运行原测试，确认失败为期望 23/826 而实际 `pending_batch_count=0`；再用随机顺序或独立库复现，证明是测试现场依赖。  \n2. **修**：测试改为自包含：用 fixture 显式构造“B62 推送前 23 批欠账、`last_section_pushed=826`”状态，事务/临时库隔离；执行推送；动态断言 `pending_batch_count` 从 23 变 0、游标推进及关闭结果，删除对全局现场的硬编码依赖。若无法构造，则改为基于实际前置状态计算相对期望，但优先显式构造。  \n3. **绿**：该测试单独运行、全量 pytest、随机顺序、重复运行均通过；空现场下不会假红，而是 setup 明确构造或快速失败。  \n4. **回归**：扫描同族“快照式期望”测试，统一改用 factory/隔离夹具；CI 增加静态规则或评审清单，防止再次硬编码 Bxx/游标快照。",
+  "coverage": 0.6667
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

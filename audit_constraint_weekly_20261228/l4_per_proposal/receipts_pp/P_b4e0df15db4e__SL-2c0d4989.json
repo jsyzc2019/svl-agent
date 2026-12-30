@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:56:14Z",
+ "item_id": "KB-AUDIT25",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "4ff73d2a10dedfeb5f7e61b5c97a0376fc21e94593e851393064ebfb02e583fd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 22.501,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 522,
+   "completion_tokens": 2256,
+   "total_tokens": 2778
+  },
+  "text_source": "content",
+  "prompt_sha256": "780cd084c0a7a7ba1ceb4a3ff31e7c46c2bbd3d595a77b80a0eb3274544fcc73",
+  "prompt_chars": 1659,
+  "response_sha256": "2d69e68945ac4ad85bdb38c5bca025cae80c779da59a442324d73df4229eeed5",
+  "response_chars": 1113,
+  "text": "**根因假设**\n\n`build_readme_stats --write` 与全量 pytest 共享同一工作区，但写入集合非事务：整点任务只更新 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，不重建/不原子发布 `RELEASE_MANIFEST`。pytest 在运行中若跨过整点，会读到“新派生文档/快照 + 旧 manifest”或反向的混合代际，触发 manifest 校验失配；尾部 4 个用例因此假红。本质是生成物一致性契约缺失 + 测试非隔离，而非用例逻辑问题。\n\n**最早可捕获检查（shift-left）**\n\n在 PR/CI 的快速契约测试中，用临时工作区执行 `build_readme_stats --write`，断言：\n1. 所有 manifest 覆盖的生成物都被一致更新；\n2. `RELEASE_MANIFEST` 与派生文档/快照的哈希、mtime 代际一致；\n3. 对启动后并发读取 manifest 的读者不产生中间态。\n\n该检查应早于全量 pytest 运行，并替代“只在整点并发时偶发失败”的晚发现方式。\n\n**红→绿验证提纲**\n\n1. **红：契约测试**  \n   临时目录预置旧 manifest/文档，执行 `build_readme_stats --write`，断言 manifest 被重建且所有条目匹配；当前实现应失败。\n\n2. **红：确定性并发测试**  \n   用 barrier/hook 在“派生文档已写、manifest 未更新”处暂停 writer，同时让 reader 校验 manifest；当前实现应稳定复现失配，避免依赖真实整点时序。\n\n3. **修复方向**  \n   - 将 `RELEASE_MANIFEST` 纳入同一生成事务：先写临时目录，manifest 最后生成，再原子切换目录/符号链接；或 `--write` 拒绝在 manifest 未同步时发布。  \n   - 测试与定时任务隔离：pytest 读取固定代际快照/独立工作区，或定时任务持有发布锁且不写测试工作区。  \n   - 禁止仅靠 pytest 重试或忽略 manifest mismatch 掩盖。\n\n4. **绿：回归与压力验证**  \n   - 上述契约与并发测试通过；  \n   - 模拟整点 writer 与全量 pytest 并发交错多轮，manifest 失配为 0；  \n   - 尾部 4 个用例在交错运行下稳定通过；  \n   - CI 固化该契约测试，防止未来新增 `--write` 模式再次漏更新 manifest。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

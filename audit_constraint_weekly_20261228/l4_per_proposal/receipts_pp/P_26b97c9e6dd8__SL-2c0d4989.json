@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:57:16Z",
+ "item_id": "KB-AUDIT30",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "7e295042f030b1d379326266bcfbf1ac43e6e3574bd60e1b3251b21fa506bacd",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 24.915,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 420,
+   "completion_tokens": 2346,
+   "total_tokens": 2766
+  },
+  "text_source": "content",
+  "prompt_sha256": "7a767401b7de12d20e3eb378c9a983c091478bccaccecb335f3d068636749070",
+  "prompt_chars": 1266,
+  "response_sha256": "698bd172945877292434c9777eebff67002a3dcf4d521eeb3d3c6f71abf1fd3a",
+  "response_chars": 970,
+  "text": "**根因假设**  \n`build_readme_stats --write` 的可写产物集合未对 `RELEASE_MANIFEST` 的输入依赖闭包：它只逐个覆盖 4 个派生文档和 `LIVE_STATE_SNAPSHOT`，未在同一事务/同一 generation 内重建并发布 `RELEASE_MANIFEST`。整点任务与全量 pytest 并发时，测试可能读到“文档已更新、manifest 仍旧”或反向的中间态；manifest 校验失配沿共享状态/缓存传播到尾部 4 个用例，形成并发竞态假红。不是业务断言错误。\n\n**最早可拦截检查（shift-left）**  \n在 PR CI 的生成器 plan/dry-run 阶段加契约测试：由单一依赖清单推导 `--write` 计划，断言任何 manifest 输入变更时 `RELEASE_MANIFEST` 必须同批重建，且所有输出属于同一快照/generation；同时校验“staged 生成→manifest 计算→原子发布”的发布契约。该检查应早于全量 pytest，能在缺少 manifest 重建时立即红灯。\n\n**red→green 验证**\n1. **Red**：加确定性回归测试，在写完首个派生文档后、manifest 重建前暂停；读者同时读取文档与 manifest，旧实现出现 mismatch 并红灯。再让 contract test 断言 dry-run 输出闭包含 `RELEASE_MANIFEST`，旧实现亦红灯。  \n2. **修复**：从同一输入快照生成全部文档、`LIVE_STATE_SNAPSHOT`、`RELEASE_MANIFEST` 到临时 generation 目录，计算完 manifest 后一次性原子切换发布指针；测试/读者每次运行只解析一个 generation；整点任务与测试避免共享可变工作树或使用互斥/隔离快照。  \n3. **Green**：上述红测转绿；故障注入中断发布后旧 generation 仍完整可读；重复运行“全量 pytest + 并发 `build_readme_stats --write`”压力验证，manifest 始终一致、尾部 4 用例稳定通过。不得靠重跑、跳过或降低校验掩盖。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

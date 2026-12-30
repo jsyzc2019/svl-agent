@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:49:56Z",
+ "item_id": "KB-SIM04",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "8b8c661b309f1008ca5a5dfaf9147c6ee910d0e59fca03a2b6385c2568b054ab",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 21.264,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 233,
+   "completion_tokens": 2235,
+   "total_tokens": 2468
+  },
+  "text_source": "content",
+  "prompt_sha256": "2080acee74d5a34bacebf0f7dec60f3322d904c31a03f6f90a678a71206bc1b9",
+  "prompt_chars": 676,
+  "response_sha256": "e975b29355b31a0f88b1f13d1b0fdf5b9053a3de82ce5a6df29ff27f5389f9d7",
+  "response_chars": 872,
+  "text": "**根因假设**\n1. 落账/导入路径把 witness 当普通字段，未实施领域不变量：`proven=true` 且具备 red→green 证据才可写入；导致未 proven、非红绿记录也能落账。\n2. CI“全量测试”只跑测试，未把“缺陷修复必须带 proven 见证”作为可失败的门禁/meta-test，且缺少违规 fixture，无法证明约束存在，§8「失败的检查才是约束」落空。\n3. 审计链条未覆盖测试自身：测试期望值可能算错（如样本标准误误算为 `se=0.25`，实际约 `0.645`；对应 `t` 从 `10` 应为约 `3.87`），造成测试层假绿，是“审计工具需自审”的又一体现。\n\n**最早可捕获检查（shift-left）**\n- 最早在 witness 记录构造/append 的领域校验器拦截：拒绝 `proven!=true`、缺 red 或 green 证据、非 red→green 的记录；批量导入/落账复用同一校验。\n- PR/pre-commit 增加账本不变量检查；CI 全量测试再作为兜底，并包含“违规 fixture 必须失败”的 meta-test。最早拦截点是写入前校验，不是事后审计。\n\n**红→绿验证 outline**\n- **Red**：新增负向测试——未 proven、缺红/绿证据、非红→绿 witness 落账应被拒绝；当前实现成功即红。新增 CI meta-test——含违规记录的 fixture 必须使门禁非零退出。新增测试自审——独立复算并断言 `se≈0.645`、`t≈3.87`；旧期望 `0.25/10` 应红。\n- **Green**：在 ledger writer 实施统一校验并覆盖所有写入入口；CI 全量测试加入不变量扫描与负向 fixture；修正测试期望值和 oracle，保留独立复算/交叉校验。\n- **约束证明**：合法 proven 红绿见证通过，违规 fixture 必失败；临时移除门禁时测试应重新变红，证明门禁确实可失败而非仅记录。",
+  "coverage": 0.8077
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

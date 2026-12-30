@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:36Z",
+ "item_id": "KB-AUDIT09",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "0764c0b0bfaf5dc6e1df708b14790e6ddd2a5093b0efd07552c80cb06dd6278b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 14.211,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 298,
+   "completion_tokens": 2610,
+   "total_tokens": 2908
+  },
+  "text_source": "content",
+  "prompt_sha256": "78f55e80d164dece4a1be637036533b71b87a008483568454f2e1b23ce547cf6",
+  "prompt_chars": 963,
+  "response_sha256": "fe3cbf8193c9ebc4a4f0a730ca979f226585b7584e6faf9821dbbc21e60eba17",
+  "response_chars": 868,
+  "text": "**根因假设**\n- shift-left 记录写入路径只有“记录/追加”逻辑，缺少 fail-closed 校验：未检查 `witness.status == proven`，也未检查 red→green 证据是否完整（失败测试先于修复、修复后通过）。CI 全量测试没有 ledger 完整性断言/门禁，因此坏记录可落账且无人拦截。\n- 检索文本污染是独立缺口（retrieved text 是 data，不是本缺陷的记录 witness），不应作为本缺陷根因或验收条件；本修复不依赖 prompt/delimiter 策略。\n\n**最早拦截点（shift-left）**\n- 在 ledger append/recorder API 的写入边界做同步 validator，并由本地 pre-commit 同源调用：`unproven`、缺 red→green 证据、状态未闭环的记录一律拒绝且不修改 ledger。\n- PR CI 增加 ledger diff/full-scan gate 作为不可绕过复检；CI 全量测试必须包含该断言，失败即非零退出。不要只依赖事后全量测试。\n\n**红→绿验证 outline**\n1. **Red**：新增负例契约测试：尝试写入 witness 缺失/`unproven`/非 red→green（无 fail-before、pass-after 证据）的记录，断言必须拒绝且 ledger 不变；当前实现会接受，测试变红。另用无效记录 PR fixture 证明 CI gate 会失败。\n2. **Green**：实现 fail-closed validator；负例均被拒绝，合法的 `proven + red→green` 记录通过并落账；CI 全量扫描与 PR diff gate 对无效记录非零退出。\n3. **绕过回归**：直接修改 ledger 跳过 recorder 仍被 CI 扫描拦截；确认 CI 强制调用 gate 而非可选步骤，并对既有历史坏记录给出迁移/隔离策略。",
+  "coverage": 0.6538
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

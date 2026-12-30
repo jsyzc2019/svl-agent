@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:16:09Z",
+ "item_id": "KB-AUDIT161",
+ "task_id": "SL-0d5a143b",
+ "mechanism_sha256": "07ed226de6ac24cfd44102e785338251cc6bad14558622fcf393769258cc5c89",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 19.485,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 564,
+   "completion_tokens": 1754,
+   "total_tokens": 2318
+  },
+  "text_source": "content",
+  "prompt_sha256": "b7ccfb3f8af5e0db7791e4e62c8bbf36c4052fdaa9620f21eaf03ed6764f67b3",
+  "prompt_chars": 1737,
+  "response_sha256": "ed7026f8c3dbadb3b41b15ba889d998641bb844107717045d51deb9ca5d4ac46",
+  "response_chars": 868,
+  "text": "## 根因假设\n不是单纯“评审者不够细心”，而是记录写入/CI 链路缺少**外部可诊断线索与可执行门禁**：ledger schema 未强制 witness 的 `proven` 与 red→green 证据，CI 全量测试只验证测试通过，不验证“缺陷修复必须带 proven 见证”。因此无效记录可落账且无人拦截，§8“失败的检查才是约束”落空。仅加提醒/评审规范无效，须在落账边界和 CI 中变成失败检查。\n\n## 最早可拦截点（shift-left）\n- **最早**：ledger 写入/更新 API 或 schema 校验层，在记录落库/提交前拒绝 `witness.status != proven` 或缺少 red→green 证据的记录。\n- **PR 前置**：pre-commit / PR 校验解析变更的 ledger 条目，缺证据直接失败。\n- **CI 全量测试**：增加 ledger 完整性门禁，任何新增/修改记录未带 proven 见证则 CI 失败；不能只是 warning。\n\n## 红→绿验证提纲\n1. **Red**：新增失败测试：写入 witness 为 `unproven`、`red_green=false` 或缺少修复前失败/修复后通过证据的记录；断言写入被拒且 CI 失败。当前实现应成功落账/CI 通过，形成红灯。\n2. **Green**：实现 schema 必填与证据联动校验：要求同一 witness 测试关联 `pre_fix_failure` 与 `post_fix_pass` 证据、`status=proven`；合法记录通过，非法记录拒绝并给出可操作错误。\n3. **CI 回归**：全量测试中强制运行 ledger gate；构造“仅填 status=proven 但无 red/green 证据”的反例必须失败，防止只查字段存在。\n4. **审计与区分力**：输出总体合规率与“真 proven / 伪或缺证据”区分结果；历史无效记录显式隔离/补证，不静默放过。",
+  "coverage": 0.7692
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

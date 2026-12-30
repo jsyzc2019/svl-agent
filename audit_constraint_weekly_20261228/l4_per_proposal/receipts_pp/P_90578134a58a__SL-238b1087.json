@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:11:15Z",
+ "item_id": "KB-AUDIT135",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "0dbe962e37dfc145da3eae5e304d561015aab646aa39bf18192a10223345aa71",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 26.318,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 564,
+   "completion_tokens": 2263,
+   "total_tokens": 2827
+  },
+  "text_source": "content",
+  "prompt_sha256": "9aa18aa7cd5f8554ed259502863efb35e30cc9b5755becee15cf9911f27533b2",
+  "prompt_chars": 1833,
+  "response_sha256": "86cbb3a14444b52f3e68c50a46c8f12d3d8278000c32522f108e3dcde484967c",
+  "response_chars": 840,
+  "text": "**根因假设**  \n“历史行零回改”目前只是纪律要求，缺少可执行的不变量。R5 写回使用批量替换时，作用域覆盖了整份账本而非仅当前追加区；历史行没有机器可校验的不可变边界，写回工具/预提交/CI 均未在变更前拦截。人工复核只能事后发现 §4S855 补记十一被误改，因此与 `shift_left fingerprint 2ddc342e` 同类复发。根因不是单次替换失误，而是“历史不可变”未被建模为可执行约束。\n\n**最早可捕获的检查（shift-left）**  \n最早应在**写回执行前**拦截：写回脚本在施加任何替换前，读取已提交账本快照，要求旧账本内容作为新账本的精确前缀；若账本格式不支持精确前缀，则用历史行/历史区段哈希清单校验。任何历史行字节变化立即拒绝写入，只允许尾部追加。  \n若写回路径无法前置，则退到**预提交钩子**做同一检查；CI 仅作最后防线，不是最早检查。批量替换本身应被限制为“生成追加补丁”，不得对历史区做全量文本替换。\n\n**红→绿验证提纲**  \n1. **红**：构造夹具，包含历史行 §4S855 与当前追加区；模拟 R5 批量替换改动该历史行；运行守护检查，预期应拒绝。实现前该用例失败（无检查或检查未拦截）。同时加入 `shift_left fingerprint 2ddc342e` 同类误改模式作为回归夹具。  \n2. **绿**：实现写回前不可变前缀/历史哈希检查；同一夹具下检查返回非零并给出被改历史行 ID，且写回不落盘。  \n3. **正向用例**：仅追加合法新行时检查通过，历史区哈希不变。  \n4. **集成**：预提交钩子调用同一检查；CI 再跑一次，确保绕过本地钩子仍被拦截。  \n5. **验收边界**：不把“新增检查会改变行为”当作可量化保证；测量非中性存在，但条件与幅度不可靠，因此只以可复现的红→绿证据验收。该检查把“零回改”从口号重建为机械不变量，但不宣称一次检查即可消除所有人工/工具异质性风险。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

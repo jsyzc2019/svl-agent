@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:53:39Z",
+ "item_id": "KB-AUDIT09",
+ "task_id": "SL-d96e336d",
+ "mechanism_sha256": "0764c0b0bfaf5dc6e1df708b14790e6ddd2a5093b0efd07552c80cb06dd6278b",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.065,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 286,
+   "completion_tokens": 1828,
+   "total_tokens": 2114
+  },
+  "text_source": "content",
+  "prompt_sha256": "e5f273e26d8c56830aad9e17f71a809300900328a2de7c669b3a5a1f0c1ec1c5",
+  "prompt_chars": 983,
+  "response_sha256": "64706141dfebd245fc39431f3756f05fc614fb08ba14b610eb73403cc9ebd15e",
+  "response_chars": 1133,
+  "text": "**根因假设**  \n`vendor_proposer.propose` 的响应归一化/回退逻辑存在字段契约错位：DeepSeek 返回 HTTP 200 时将推理内容放在 `reasoning_content`，代码却只回退读取 `reasoning`（或仅认 `content`），导致 `text=None`；实验单元随后把 `text=None` 误归类为 `empty_response`，掩盖了适配器 schema/字段映射错误。次级缺口是缺少 provider 响应契约测试与显式适配器错误分类。\n\n**最早可拦截的 shift-left 检查**  \n在 CI 的 vendor adapter 契约/单元测试层，用脱敏录制的 DeepSeek HTTP 200 fixture（包含 `reasoning_content`、无 `content`/`reasoning`）直接调用 `vendor_proposer.propose`，断言不得产生 `text=None`/`empty_response`：若允许回退则提取 `reasoning_content`；若不允许则抛出明确的 `adapter_schema_error`。这早于实验单元执行，应作为 provider 响应边界的 schema 校验。\n\n**Red→Green 验证提纲**  \n1. **Red**：新增上述 DeepSeek fixture 测试；运行定向测试，确认当前返回 `text=None` 并被判为 `empty_response`。  \n2. **Fix**：在响应归一化中按优先级显式映射 `content` → `reasoning_content` → 兼容旧 `reasoning`（如确需兼容）；均缺失时抛出类型化适配器错误，记录 provider/status/响应字段名但不泄露内容。实验单元不得将适配器 schema 错误归为 `empty_response`。  \n3. **Green**：重跑定向测试与 vendor 契约套件；补充回归：`content` 优先、`reasoning_content` 回退、两者缺失抛错、旧 `reasoning` 兼容。  \n4. **Gate**：将 DeepSeek 响应字段契约测试纳入 CI，防止字段名漂移再次静默变成空响应。\n\n注：所给 proposal guidance 针对 retrieved text/prompt injection 与 `GT.SOURCE_UNTRUSTED`，属于审计输入/入库拦截的独立缺口；本缺陷是 provider 响应字段映射问题，不应合并处理。",
+  "coverage": 0.7778
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

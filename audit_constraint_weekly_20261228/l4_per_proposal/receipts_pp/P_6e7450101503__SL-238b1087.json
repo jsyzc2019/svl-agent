@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T08:18:47Z",
+ "item_id": "KB-AUDIT176",
+ "task_id": "SL-238b1087",
+ "mechanism_sha256": "2462126fdfcde593f545aae449ddd25dd07e2acfc6817fbc1dc58f3b19860599",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 15.395,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 677,
+   "completion_tokens": 1377,
+   "total_tokens": 2054
+  },
+  "text_source": "content",
+  "prompt_sha256": "b9cc49d9d3a08008490ad3dd123047430b920f18b5abd120557af23549b39d62",
+  "prompt_chars": 1870,
+  "response_sha256": "678f17fcad3faad0090d6e930f6704e31a6831b6e4029bb3ab452511d6d2a90b",
+  "response_chars": 728,
+  "text": "## 根因假设\n不是“纪律执行不到位”，而是缺少可机器执行的不变量：**历史账本行不可变、写回只允许追加/限定修订**。批量替换按全文/宽匹配执行，未先区分历史行与新增补记区；现有流程没有历史行指纹基线或写回前的差异门禁，导致 §4S855 补记十一被误改，只能靠人工发现回退。与 `shift_left fingerprint 2ddc342e` 同类复发，说明检测仍在人工末端。\n\n## 最早可捕获的检查（左移）\n在**生成写回补丁/执行批量替换之前**做 dry-run 影响集检查，而不是事后 CI 或人工复核：\n\n- 固化历史行指纹：行内容 + 行序号 + 块 ID/补记 ID，形成基线 manifest。\n- 写回工具先计算将被替换的行集；若命中任何历史行，立即非零退出并打印行号、旧/新指纹。\n- 计数口径明确：分母=全部历史行，**任何非零变更即失败**；只允许在指定新增/补记区追加。\n- 提交前/CI 再跑同一检查作为第二道，防止绕过写回工具。\n\n## 红→绿验证提纲\n1. **红**：构造 fixture 复现“批量替换误改 §4S855 补记十一”，保留旧行指纹；运行新检查，预期失败并定位到具体历史行。\n2. **红（同类回归）**：加入 `shift_left fingerprint 2ddc342e` 同类误改样例，预期同样被拦截。\n3. **绿**：将写回逻辑改为 append-only 或限定补记区，重跑检查通过；历史行指纹零变更，仅新增行出现。\n4. **绿（审计）**：全量历史行指纹扫描 + 写回工具正负样本测试（仅新增通过、历史行替换失败）+ 一次人工回退演练，纳入 CI/测试清单，避免再次依赖人工发现。",
+  "coverage": 0.76
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

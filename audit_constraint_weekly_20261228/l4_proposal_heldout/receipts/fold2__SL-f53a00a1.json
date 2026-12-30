@@ -1,0 +1,58 @@
+{
+ "schema": "l4-heldout-unit/v1",
+ "ts": "2026-12-30T06:55:41Z",
+ "fold": "fold2",
+ "task_id": "SL-f53a00a1",
+ "arms": {
+  "baseline": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 7.284,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 277,
+    "completion_tokens": 1336,
+    "total_tokens": 1613
+   },
+   "text_source": "content",
+   "prompt_sha256": "6b09610946029ad527e351a791cb6acfa737e6f101e51dca970af6518541555f",
+   "prompt_chars": 761,
+   "response_sha256": "5109416b2c1aa31c0156d9855f24c02bd07f7872afd37c35bf19de86ca8eea9a",
+   "response_chars": 703,
+   "text": "- **根因假设**：`test_01_prereg_pre_lock` 直接对 `setUpClass` 共享的 `cls.prereg` 内 `frozen` 做原地写（`frozen[_k]=…`），未恢复；随后 `test_02_prereg_digest_intact_after_backfill` 从同一被污染的 `cls.prereg` 重算 digest，导致与锁定值不一致（`9bd919d2≠6158d095`），属于测试顺序耦合的假红，而非产品逻辑缺陷。\n- **最早可捕获点（shift-left）**：在 `test_01` 调用前后对 `cls.prereg` 做规范化快照并断言相等；或将共享 fixture 设为只读（如 `MappingProxyType`），任何原地写立即失败。CI 侧用随机/反序执行作为兜底。\n- **Red→green 验证**：\n  1. **Red**：先加“共享 fixture 未被修改”断言，按 `test_01 → test_02` 顺序运行，应失败并定位 `frozen` 被原地覆盖。\n  2. **Fix**：`test_01` 不写 `cls.prereg`；对 `frozen` 使用 `dict(cls.prereg[\"frozen\"])` 局部副本执行判据同步覆盖（若存在嵌套则 `deepcopy`），必要时在 `tearDown` 显式恢复。\n  3. **Green**：分别单跑两测试；再按正序、反序、随机顺序运行；确认重算 digest 回到锁定值 `6158d095`，且共享 fixture 快照前后一致。",
+   "coverage": 0.4902
+  },
+  "treatment": {
+   "status": "ok",
+   "http": 200,
+   "error": null,
+   "model": "deepseek-flash",
+   "latency_sec": 16.071,
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 15286,
+    "completion_tokens": 2716,
+    "total_tokens": 18002
+   },
+   "text_source": "content",
+   "prompt_sha256": "115d1b391a3b1dab487dc14ef702e4c535124c1157dd9b82f93650eb004042ad",
+   "prompt_chars": 40687,
+   "response_sha256": "8add289865a8ab7b7853e73602f6831a35e7d4528d824668a8e29eea6464649a",
+   "response_chars": 1161,
+   "text": "**根因假设（归因组件：Harness/测试夹具，不是 digest 算法）**  \n`setUpClass` 把预注册 JSON 作为类级可变对象 `cls.prereg` 共享给各测试；`test_01_prereg_pre_lock` 用 `frozen[_k]=…` 原地改写其中冻结值，`test_02_prereg_digest_intact_after_backfill` 又从同一被污染对象重算 digest 并对拍锁定值，导致测试顺序相关的假红（`9bd919d2≠6158d095`）。本质是“基准对象与生成/修改过程未隔离”及夹具所有权缺失；复盘应针对夹具隔离契约，而非把它当成 digest 算法缺陷。\n\n**Shift-left 最早检查**  \n1. **夹具加载即冻结基准**：`setUpClass` 后立即 `baseline = deepcopy(prereg)` 并计算 canonical JSON 的 `baseline_hash`；后续所有重算断言只读 `baseline`，不得从可变的 `cls.prereg` 重算。基准存在不等于基准未被污染，必须与修改过程隔离。  \n2. **提交前静态卡口**：AST/grep 检查测试代码中对 `cls.prereg` 或共享 fixture 的下标赋值；若目标不是来自 `deepcopy`/局部副本，直接阻断。  \n3. **运行时最早守护**：每个测试前记录共享对象哈希，测试后断言仍等于 `baseline_hash`；该检查应早于依赖重算的断言执行。\n\n**红→绿验证大纲**  \n1. **红**：先加“共享 fixture 哈希前后不变”守护断言，并逆序/固定 seed 随机顺序运行两测试；当前应红，证据应显示 `test_01` 后共享哈希漂移且 digest 不等。守护断言用结构化哈希/键值比较，不用单一字面串匹配。  \n2. **修复**：`test_01` 改为在 `local = deepcopy(cls.prereg)` 上覆盖（嵌套结构必须 deepcopy；浅 `dict()` 仅适用于无嵌套层），不得写 `cls`；`test_02` 从冻结 `baseline_snapshot` 重算。  \n3. **绿**：原顺序、逆序、固定 seed 随机顺序（设预算，如 20 轮/CI 5 分钟，任一先到即停）全部通过；每个测试后共享哈希不变，digest 与锁定值一致。  \n4. **对抗回归**：临时注入一个原地写 canary，确认守护会红；移除后恢复绿，保留 canary 失败记录，防止“自证恒真”。  \n5. **停止条件**：所有顺序与守护通过且无共享态漂移即停止；不无限重跑。",
+   "coverage": 0.549
+  }
+ },
+ "delta_coverage": 0.05880000000000002,
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}

@@ -1,0 +1,36 @@
+{
+ "schema": "l4b-treatment/v1",
+ "ts": "2026-12-30T07:55:38Z",
+ "item_id": "KB-AUDIT22",
+ "task_id": "SL-2c0d4989",
+ "mechanism_sha256": "eea4e3de01c86a1711c75ec7b5eb1aeb2c7149b233aef1e2af02239e12cd4de3",
+ "arm": {
+  "status": "ok",
+  "http": 200,
+  "error": null,
+  "model": "deepseek-flash",
+  "latency_sec": 16.327,
+  "finish_reason": "stop",
+  "usage": {
+   "prompt_tokens": 631,
+   "completion_tokens": 1537,
+   "total_tokens": 2168
+  },
+  "text_source": "content",
+  "prompt_sha256": "e07b6bacd2367b6453d7271c8eacc1cf639a0db127f951ca9472d2081a94d7f3",
+  "prompt_chars": 1977,
+  "response_sha256": "54b0b5cb4df924a884977d3a2581e119ca70234ba4ba506f73928fb3d45a4a50",
+  "response_chars": 1039,
+  "text": "**根因假设**\n`build_readme_stats --write` 的写入集合不闭合：整点任务只重写 4 个派生文档 + `LIVE_STATE_SNAPSHOT`，却没有在同一发布事务中重建 `RELEASE_MANIFEST`。`RELEASE_MANIFEST` 是这些派生文件的聚合校验/清单，而写入又是逐文件非原子替换；全量 `pytest` 并发读取时，会看到“新派生文档 + 旧 manifest”或部分写入状态，导致 manifest 中途失配，尾部 4 个用例假红。测试侧未隔离整点写者/缺少读写一致性约束放大了竞态。\n\n**最早可捕获检查（shift-left）**\n在生成器 API/PR 阶段加一个快速契约测试，而不是等全量 `pytest`：\n- 在临时目录执行 `build_readme_stats --write`，断言写入闭包：只要修改了 manifest 覆盖的任一文件，`RELEASE_MANIFEST` 必须同步重生成且校验通过；\n- 或静态枚举 `--write` 目标集合与 manifest 输入集合，发现“写了派生文档但未包含 manifest”立即失败；\n- 同时断言发布顺序为临时文件写入 + 原子 rename，manifest 最后发布/带版本切换。\n\n**Red→Green 验证大纲**\n1. **Red**：新增确定性并发测试——先执行 `--write`，在“派生文档已替换、manifest 未更新”的窗口让 reader 读取 manifest，断言现行实现出现 mismatch；契约测试也因 manifest 不在写入闭包而失败。\n2. **Green**：让 `build_readme_stats --write` 在同一事务中重建 `RELEASE_MANIFEST`：先在临时目录生成全部 4 文档、快照和 manifest，计算基于暂存内容的校验值，再原子替换；manifest 最后发布，必要时用锁/版本号保证读者只看到完整代际。整点调度与手工入口复用同一写路径。\n3. **回归**：定向并发测试、生成器契约测试转绿；在整点写者并发存在时跑全量 `pytest`，确认尾部 4 用例不再假红；检查运行前后 manifest 与派生文件一致，并把该契约检查加入 CI/pre-commit 防回归。\n\n该缺陷属于构建产物发布与调度并发一致性，不涉及策略演化记忆，故不套用上述四维框架。",
+  "coverage": 0.8889
+ },
+ "grading": "deterministic_lexical_coverage_primary_no_llm_grader",
+ "in_judgement_chain": false,
+ "auto_adopt_allowed": false,
+ "verdict_unchanged": true,
+ "consumed": false,
+ "is_gate_verdict": false,
+ "ambient_still_zero": true,
+ "enters_verdict": false,
+ "never_self_declare_L5": true
+}
