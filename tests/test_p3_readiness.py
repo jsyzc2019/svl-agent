@@ -36,7 +36,7 @@ class TestP3ArgumentReady(unittest.TestCase):
         v = P.kb_corroboration_view()
         self.assertEqual(v["item_id"], "P3-1")
         self.assertEqual(v["decision"], "ARGUMENT_READY_NO_BYTE")
-        self.assertEqual(v["total"], 525)  # §4S853-854 +6（LOOP-002）；§4S855 补记八 +4；补记十一 +4（KB-EXT-DAR01..04）；§4S856 补记一 +3（KB-EXT-BWS01..03，用户裁定写回）
+        self.assertEqual(v["total"], 631)  # §4S893 基线维护：525→631（mass-sweep 蒸馏写回 + 外部精研增量，显式条目驱动）
         self.assertGreaterEqual(v["corroboration_ratio"], v["corroboration_ratio_strict"])
         self.assertTrue(v["dual_view_already_exposed"])
         self.assertTrue(v["kb_in_seven_piece"])  # KB 字节仍属七件套

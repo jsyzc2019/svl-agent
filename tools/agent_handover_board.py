@@ -576,6 +576,11 @@ def _eval_m9(root, by_name):
         outcome = "GAP"
     elif ev is not None and par_has_evidence:
         outcome = "PASS"
+    elif ev is not None or par_has_evidence:
+        # §4S893 fail-closed 语义统一：任一门有真实事件即进入 GAP/PASS 判定域——
+        # 单门在场另一门缺席 = 如实 GAP（「应已获得真实输入判定」口径），缺失门
+        # 在 missing_input 如实写明；NO_LIVE_INPUT 只保留给两门全无事件现场。
+        outcome = "GAP"
     elif has_git and ev is None:
         outcome = "GAP"
     else:
@@ -587,7 +592,7 @@ def _eval_m9(root, by_name):
     return _row(9, "云端交接包 + 并行会话隔离", "handoff_packet / parallel_session_conflicts",
                 outcome, {"status": status}, evidence,
                 ["tools/agent_handover_collector.py"],
-                "" if outcome in ("PASS", "GAP") else "；".join(missing))
+                "" if outcome == "PASS" else "；".join(missing))
 
 
 def _eval_m10(root, by_name):

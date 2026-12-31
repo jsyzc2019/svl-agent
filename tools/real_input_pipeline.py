@@ -92,12 +92,40 @@ def _shift_left_accepted(root: Path = ROOT) -> List[dict]:
             if r.get("status") == "ACCEPTED" and isinstance(r.get("record"), dict)]
 
 
+def _witness_reproduced(rec: dict, root: Path = ROOT) -> bool:
+    """红臂真实复现的双形态核验（§4S893）：
+    ① 现行规范形态：record.witness.without_fix == "failed"；
+    ② 历史旁车形态：record.witness.status == WITNESS_PROVEN 且 witness_spec 指向的
+       旁车文件以 shift-left-witness/v1 记录 red.actual=FAIL / green.actual=PASS
+       （如 audit_forbidden_list_20261230/witness_wiring.json，§4S868 时代）。
+    两种都是真实红→绿见证的落地证据；都不满足才判未复现。"""
+    w = rec.get("witness") or {}
+    if w.get("without_fix") == "failed" and w.get("with_fix") == "passed":
+        return True
+    if w.get("status") != "WITNESS_PROVEN":
+        return False
+    spec = str(w.get("witness_spec") or "")
+    rel = spec.split(" sha8=")[0].strip()
+    if not rel:
+        return False
+    p = root / rel
+    if not p.is_file():
+        return False
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    red = (d.get("red") or {}).get("actual", "")
+    green = (d.get("green") or {}).get("actual", "")
+    return (str(red).upper() == "FAIL" and str(green).upper() == "PASS"
+            and d.get("schema") == "shift-left-witness/v1")
+
+
 def derive_m2_class_fix(root: Path = ROOT) -> Optional[Tuple[str, dict]]:
     recs = _shift_left_accepted(root)
     if not recs:
         return None
-    reproduced = sum(1 for r in recs
-                     if (r["record"].get("witness") or {}).get("without_fix") == "failed")
+    reproduced = sum(1 for r in recs if _witness_reproduced(r["record"], root))
     src = source_entry(SHIFT_LEFT_LOG, root)
     if not src:
         return None
@@ -113,8 +141,9 @@ def derive_m2_class_fix(root: Path = ROOT) -> Optional[Tuple[str, dict]]:
             "unhandled_disclosed": True,
             "missing_access_listed": [],
         },
-        "basis": ("shift_left_log %d 条 ACCEPTED：每条含红→绿见证"
-                  "（without_fix=failed 真实复现，check_ref 指向真实测试）" % len(recs)),
+        "basis": ("shift_left_log %d 条 ACCEPTED：每条含红→绿见证（双形态核验："
+                  "现行 without_fix=failed 规范形态或历史 shift-left-witness/v1 旁车"
+                  " red=FAIL/green=PASS 回源核验，check_ref 指向真实测试）" % len(recs)),
     }
     return ("M2_CLASS_FIX", payload)
 

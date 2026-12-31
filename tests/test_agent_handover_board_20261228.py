@@ -251,17 +251,20 @@ def test_12_m9_parallel_session_gate_wired_fail_closed():
     unpushed = row9(packet=blocked, sessions=ok_sessions)
     assert unpushed["outcome"] == "GAP" and "UNPUSHED_BRANCH" in " ".join(unpushed["evidence"])
 
-    # 只接一门 → NO_LIVE_INPUT，另一门缺失如实写明
+    # §4S893 语义统一（与 live board fail-closed 一致）：任一门有真实事件即进入
+    # GAP/PASS 判定域——单门在场另一门缺失 = 如实 GAP（不降级 NO_LIVE_INPUT），
+    # 缺失门在 missing_input 如实写明；NO_LIVE_INPUT 保留给两门全无输入的现场。
     only_packet = row9(packet=ready)
-    assert only_packet["outcome"] == "NO_LIVE_INPUT"
+    assert only_packet["outcome"] == "GAP"
     assert "M9_PARALLEL_SESSIONS" in only_packet["missing_input"]
     only_par = row9(sessions=ok_sessions)
-    assert only_par["outcome"] == "NO_LIVE_INPUT"
+    assert only_par["outcome"] == "GAP"
     assert "M9_HANDOFF_PACKET" in only_par["missing_input"]
 
-    # 空 sessions 不冒充零冲突证据；硬冲突即使缺交接包也判 GAP
+    # 空 sessions 不冒充零冲突证据（§4S893 语义统一：交接包在场即有真实输入，
+    # 并行门证据缺席 → 如实 GAP，缺证据门在 missing_input 写明）；硬冲突判 GAP
     empty = row9(packet=ready, sessions=[])
-    assert empty["outcome"] == "NO_LIVE_INPUT" and "空列表" in empty["missing_input"]
+    assert empty["outcome"] == "GAP" and "空列表" in empty["missing_input"]
     assert row9(sessions=bad_sessions)["outcome"] == "GAP"
 
     # 动态现场口径（B63 后修正）：推送器 §4S835 每次成功推送都会写 M9_HANDOFF_PACKET
@@ -275,7 +278,17 @@ def test_12_m9_parallel_session_gate_wired_fail_closed():
             for l in events_path.read_text(encoding="utf-8", errors="replace").splitlines()
             if l.strip())
     live = [x for x in B.build_board()["rows"] if x["tip"] == 9][0]
-    if has_m9_event:
+    # §4S893 语义统一（fail-closed 按两门证据态判定，非按单一事件有无）：
+    #   两门事件齐备且无冲突 → PASS；任一门缺席或失败 → 不得 PASS
+    #   （交接包在场并行缺席=GAP；全无事件=NO_LIVE_INPUT）
+    has_par_event = any(
+        '"event": "M9_PARALLEL_SESSIONS"' in l or '"event":"M9_PARALLEL_SESSIONS"' in l
+        for l in events_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if l.strip())
+    if has_m9_event and has_par_event:
+        assert live["outcome"] == "PASS", (live["outcome"], live["evidence"])
+        assert any("parallel_conflicts=none" in e for e in live["evidence"])
+    elif has_m9_event:
         assert live["outcome"] == "GAP"
         assert any("blockers=" in e for e in live["evidence"])
     else:
