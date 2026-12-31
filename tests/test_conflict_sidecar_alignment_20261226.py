@@ -54,7 +54,7 @@ def test_02_alignment_exact_and_no_quarantine_trace():
     assert man["no_conflict_quarantine"] is True
     assert man["no_historical_primary_artifact_mutation"] is True
     assert "preserved_conflicts" not in man and "no_conflict_sidecar_overwrite" not in man
-    assert man["attested_count"] == len(man["attested_files"]) == 515
+    assert man["attested_count"] == len(man["attested_files"]) == 558  # §4S893 认证维护：43 缺失旁车补录（attest-historical v1，主产物零改动）+ 新增 audit 目录 18 → tiers tier1 22/tier2 181、attested 515→558
     assert any(item["target"] == E.CONFLICT_ALIGN_TARGET for item in man["attested_files"])
     scan = E._attest_scan()
     assert scan["missing"] == [] and scan["mismatch"] == []
@@ -63,13 +63,13 @@ def test_02_alignment_exact_and_no_quarantine_trace():
     assert E.sha256_file(ROOT / E.CONFLICT_ALIGN_TARGET) == E.CONFLICT_ALIGN_CURRENT_SHA
     posture = E.historical_sidecar_posture()
     assert posture["ok"] is True and posture["conflicts"] == []
-    assert posture["conflict_quarantine"] is False and posture["attested_count"] == 515
+    assert posture["conflict_quarantine"] is False and posture["attested_count"] == 558
 
 
 def test_03_tiered_managed_and_full_panorama():
     m = E.discover_managed_dirs()
     # §4S837 新增 1 个 Tier-2 审计目录（每周制约普查固定目录，无外部一手锚点，不伪造 Tier-1）
-    assert m["tiers"] == {"tier1": 21, "tier2": 164}  # §4S840 新增 1 个 Tier-2 审计目录  # §4S839 新增 1 个 Tier-2 审计目录  # §4S851-855 再基线：新增 4 个 Tier-2 审计目录（蒸馏根治/样本库/WorldShop 评估/skill 消融）  # §4S855 补记五：+1（audit_toolchain_sufficiency_20261229）  # §4S855 补记六：+1（audit_arxiv_bbm_261236600_20261229）  # §4S855 补记七：+1（audit_hamel_benchmarks_20261229）  # §4S855 补记八：+1（audit_darwin_skill_20261230）  # §4S855 补记十三：+1（audit_pcc_dynamic_oracle_20261230）  # §4S855 补记十五：+1（audit_safari_beyond_warm_starts_20261230）  # §4S855 补记十五精确同步：+2（audit_safari_rsi_20261230 取料目录 + audit_safari_beyond_warm_starts_20261230 精研目录）
+    assert m["tiers"] == {"tier1": 22, "tier2": 181}  # §4S840 新增 1 个 Tier-2 审计目录  # §4S839 新增 1 个 Tier-2 审计目录  # §4S851-855 再基线：新增 4 个 Tier-2 审计目录（蒸馏根治/样本库/WorldShop 评估/skill 消融）  # §4S855 补记五：+1（audit_toolchain_sufficiency_20261229）  # §4S855 补记六：+1（audit_arxiv_bbm_261236600_20261229）  # §4S855 补记七：+1（audit_hamel_benchmarks_20261229）  # §4S855 补记八：+1（audit_darwin_skill_20261230）  # §4S855 补记十三：+1（audit_pcc_dynamic_oracle_20261230）  # §4S855 补记十五：+1（audit_safari_beyond_warm_starts_20261230）  # §4S855 补记十五精确同步：+2（audit_safari_rsi_20261230 取料目录 + audit_safari_beyond_warm_starts_20261230 精研目录）
     assert "conflict_quarantine" not in m
     assert E.CONFLICT_ALIGN_TARGET.rsplit("/", 1)[0] in m["tier2_historical_dirs"]
     assert E.sidecar_audit(*m["all_sidecar_managed_dirs"])["ok"] is True
@@ -132,7 +132,7 @@ def test_05_posture_refuses_revived_conflict_manifest(monkeypatch):
 def test_06_metrics_monotonic_and_invariants():
     m = E.metrics()
     assert m["subcommands"] == 12 and m["doctor_all_ok"] is True
-    assert m["tier1_managed_dirs"] == 21 and m["tier2_historical_dirs"] == 164  # §4S840 Tier-2 单调演进  # §4S855 补记五 +1  # §4S855 补记六：+1（audit_arxiv_bbm_261236600_20261229）  # §4S855 补记七：+1（audit_hamel_benchmarks_20261229）  # §4S855 补记八：+1（audit_darwin_skill_20261230）  # §4S855 补记十三：+1（audit_pcc_dynamic_oracle_20261230）  # §4S855 补记十五：+1（audit_safari_beyond_warm_starts_20261230）  # §4S855 补记十五精确同步：+2（audit_safari_rsi_20261230 取料目录 + audit_safari_beyond_warm_starts_20261230 精研目录）
+    assert m["tier1_managed_dirs"] == 22 and m["tier2_historical_dirs"] == 181  # §4S840 Tier-2 单调演进  # §4S855 补记五 +1  # §4S855 补记六：+1（audit_arxiv_bbm_261236600_20261229）  # §4S855 补记七：+1（audit_hamel_benchmarks_20261229）  # §4S855 补记八：+1（audit_darwin_skill_20261230）  # §4S855 补记十三：+1（audit_pcc_dynamic_oracle_20261230）  # §4S855 补记十五：+1（audit_safari_beyond_warm_starts_20261230）  # §4S855 补记十五精确同步：+2（audit_safari_rsi_20261230 取料目录 + audit_safari_beyond_warm_starts_20261230 精研目录）
     assert "conflict_quarantine" not in m
     assert m["sidecar_gaps_count"] == 0 and m["sidecars_checked"] >= 647
     assert E.frozen_five_check()["all_ok"] is True

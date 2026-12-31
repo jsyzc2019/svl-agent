@@ -172,6 +172,6 @@ def test_12_authority_seven_zero_side_effect():
     # 2026-12-29 用户裁定放行 KB 写回（§4S853-855）：knowledge_base_store.json 再基线
     # 0938b3df→adf4e86a（见 baselines.json _rebasing_20261229）；prereg 历史锁不动，此处覆盖。
     expected = dict(p["authority_seven_before"])
-    expected["knowledge_base_store.json"] = "402014a6346aa74cbad61baed94cd5fa140bf615f1368d780bc0fe9143aabc41"
+    expected["knowledge_base_store.json"] = "c2e6e9ff7cb64e47c9bde4794c8e711dff68e3743c761e3fa615fd4cf46344b2"
     for rel, sha in expected.items():
         assert _sha(os.path.join(ROOT, rel)) == sha, rel

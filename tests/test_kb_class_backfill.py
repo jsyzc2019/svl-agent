@@ -20,8 +20,12 @@ def test_01_no_empty_class():
 
 
 def test_02_all_classes_valid():
+    # 2026-12-31 扩枚举：改进三值 + 描述性类别登记表（封闭集合，见
+    # svagent/knowledge_base.VALID_IMPROVEMENT_CLASSES）；导入登记表而非字面元组，
+    # 登记表扩项时本测试自动跟随，未登记类别仍在此被抓。
+    from svagent.knowledge_base import VALID_IMPROVEMENT_CLASSES
     for x in _kb()["items"]:
-        assert x["improvement_class"] in ("fix", "vanity", "preserve")
+        assert x["improvement_class"] in VALID_IMPROVEMENT_CLASSES
 
 
 def test_03_prereg_hash_locked():
@@ -56,7 +60,10 @@ def test_05_boundary_case_and_novel_flagged():
 def test_06_kb_total_unchanged():
     # §4gx 回填后基线 494；§4gy +189 → 495；§4gz +190 → 496；§4ga +191 → 497；§4gb +192 → 498；§4hc +193 → 499。总数变化只由显式新条目驱动。§4S853-854 +KB-DIST-01..06 → 513。
     # §4he +KB-META194（裁定执行轮）→ 500；§4hf +KB-META195 → 501；§4hg +KB-META196 → 502；§4hi +KB-META197 → 503；§4ij +KB-META198 → 504；§4S1 +KB-META199 → 505；§4S2 +KB-META200 → 506；§4S3 +KB-META201 → 507。总数变化只由显式新条目驱动。§4S853-854 +KB-DIST-01..06 → 513。
-    assert len(_kb()["items"]) == 525  # §4S853-854 +KB-DIST-01..06（LOOP-002）；§4S855 补记八 +KB-EXT-EVAL01..04；补记十一 +KB-EXT-DAR01..04；§4S856 补记一 +KB-EXT-BWS01..03（用户裁定写回 Safari BWS 三增量）
+    # §4S893 基线维护（append-only 补记口径）：525 之后各批显式增量累计至 631
+    # （含 §4S887 mass-sweep 蒸馏写回 KB-UD-048..066 等 66 条 + 外部精研增量）。
+    # 总数变化只由显式新条目驱动，任何静默增删在此被抓。
+    assert len(_kb()["items"]) == 631
 
 
 def test_07_verdict_source_bytes_unchanged():

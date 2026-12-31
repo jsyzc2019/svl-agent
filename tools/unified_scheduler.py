@@ -42,6 +42,10 @@ CONSOLIDATION_HOUR = 3          # 夜间巩固轨道：每天 03:00（Asia/Shang
 WATCHDOG_BUCKET_HOURS = 3       # 心跳看门狗：每 3 小时一次
 MEMORY_CYCLE_HOUR = 4           # 记忆欠账可视：每天 04:00（与巩固 03:00 错峰）
 PUSH_WATCH_HOUR = 9             # 推送账期告警：每天 09:00
+PROPOSAL_ADJUDICATE_HOUR = 10   # 提案自主裁定：每天 10:00（告警之后执行）
+PUSH_EXECUTE_HOUR = 9           # 自主推送：每天 09:00（ROLE_ORDER 位于 push_watch 之后）
+CREDENTIAL_PROBE_HOUR = 8       # 凭据可用性探针：每天 08:00（改进计划#3，先于推送/裁定）
+ORDER_DISPATCH_HOUR = 11        # 工单自动派发：每天 11:00（改进计划#5，位于裁定 10:00 之后）
 
 ROLES = {
     "watchdog": {
@@ -83,9 +87,58 @@ ROLES = {
         "purpose": "推送账期到期告警（exit 1=应推未推，调度器如实上报，"
                    "推送本身仍走 PUSH_POLICY 双闸门）",
     },
+    # ── 极限自主运维（用户裁定 2026-12-30「仅保留删仓否决权，其余依本仓规范
+    #    自主执行」）：根治「只告警不执行」「待人裁定」两处人脑眼断链 ──
+    "proposal_adjudicate": {
+        "period": "daily",
+        "command": [sys.executable, "tools/autonomous_ops.py", "adjudicate"],
+        "side_effect": "append_decisions_ledger",
+        "purpose": "提案自主裁定：predicted_outcomes 对照 heartbeat contract_scan "
+                   "一手证据确定性核验（判据 prereg 分析前锁）；全兑现→accepted、"
+                   "违背→rejected、证据不足→held 不伪造。授权统一引用 "
+                   "user-裁定-2026-12-30 概括授权；不进判定链、不碰冻结面",
+    },
+    "push_execute": {
+        "period": "daily",
+        "command": [sys.executable, "tools/autonomous_ops.py", "push"],
+        "side_effect": "conditional_push_via_double_gate",
+        "purpose": "推送账期到期（push_due --check exit 1）才调 push_incremental "
+                   "自主推送（双闸门 LIVE_SELFCHECK_GREEN + SYNC_PLAN_SAFE 内建、"
+                   "禁 force、token 仅内存）；未到期 NOT_DUE、无凭据如实 "
+                   "NEEDS_CREDENTIALS，不因能推就推、不伪造",
+    },
+    # ── 改进计划（用户裁定 2026-12-31 12:46「授权你按改进计划推进」）#3/#5 ──
+    "credential_probe": {
+        "period": "daily",
+        "command": [sys.executable, "tools/local_credential_check.py"],
+        "side_effect": "readonly",
+        "purpose": "凭据可用性探针（改进计划#3）：每天 08:00 先于推送/裁定核查 "
+                   "/root/uploads 凭据通道在位性（只读）；缺失如实上报，"
+                   "下游增益差分/推送按 NEEDS_CREDENTIALS 降级不伪造",
+    },
+    "order_dispatch": {
+        "period": "daily",
+        "command": [sys.executable, "tools/ops_orchestrator.py", "dispatch"],
+        "side_effect": "advisor_dispatch_log",
+        "purpose": "工单自动派发（改进计划#5）：每天 11:00 取最新统筹工单，"
+                   "白名单内 advisor-only 只读/重建类工具自动执行，白名单外与"
+                   "写回类一律 DELEGATED 转月度任务/会话（六字段派发台账落账）",
+    },
+    # ── 评测变更级触发（评审建议#1，用户指令 2026-12-31 15:43；prereg c1052ad7）──
+    "change_eval": {
+        "period": "1h",
+        "command": [sys.executable, "tools/change_triggered_eval.py", "--run"],
+        "side_effect": "conditional_heldout_eval",
+        "purpose": "评测变更级触发（评审建议#1）：每小时核对机制面指纹"
+                   "（AGENTS.md + tools/*.py + 差分 corpus 输入），仅指纹变更才"
+                   "自动跑协议 e5b9fea1 全量 held-out 差分（评分口径零改动，"
+                   "event 点带 trigger 字段）；工具自带一日至多一次闸与"
+                   "needs_credentials 不推进基线的诚实边界；无变更零调用",
+    },
 }
 ROLE_ORDER = ("watchdog", "self_heal", "self_evolution", "consolidation",
-              "memory_cycle", "push_watch")
+              "memory_cycle", "credential_probe", "push_watch", "proposal_adjudicate",
+              "push_execute", "order_dispatch", "change_eval")
 EXPECTED_SIX = {"verdict_unchanged": True, "consumed": False, "is_gate_verdict": False,
                 "ambient_still_zero": True, "enters_verdict": False, "never_self_declare_L5": True}
 
@@ -117,9 +170,13 @@ def period_key(role: str, bj: datetime.datetime) -> str:
         return f"{bj.date().isoformat()}T{bj.hour // WATCHDOG_BUCKET_HOURS}"
     if role == "self_heal":
         return f"{bj.date().isoformat()}T{bj.hour}"
+    if role == "change_eval":
+        return f"{bj.date().isoformat()}T{bj.hour}"
     if role == "self_evolution":
         return night_key(bj)
-    if role in ("consolidation", "memory_cycle", "push_watch"):
+    if role in ("consolidation", "memory_cycle", "push_watch",
+                "proposal_adjudicate", "push_execute",
+                "credential_probe", "order_dispatch"):
         return bj.date().isoformat()
     raise ValueError("未知角色: " + str(role))
 
@@ -129,6 +186,8 @@ def due(role: str, bj: datetime.datetime) -> tuple:
     if role == "watchdog":
         return True, "3H_BUCKET"
     if role == "self_heal":
+        return True, "1H_BUCKET"
+    if role == "change_eval":
         return True, "1H_BUCKET"
     if role == "self_evolution":
         if not in_night_window(bj):
@@ -146,6 +205,22 @@ def due(role: str, bj: datetime.datetime) -> tuple:
         if bj.hour < PUSH_WATCH_HOUR:
             return False, "BEFORE_0900"
         return True, "AFTER_0900"
+    if role == "proposal_adjudicate":
+        if bj.hour < PROPOSAL_ADJUDICATE_HOUR:
+            return False, "BEFORE_1000"
+        return True, "AFTER_1000"
+    if role == "push_execute":
+        if bj.hour < PUSH_EXECUTE_HOUR:
+            return False, "BEFORE_0900"
+        return True, "AFTER_0900"
+    if role == "credential_probe":
+        if bj.hour < CREDENTIAL_PROBE_HOUR:
+            return False, "BEFORE_0800"
+        return True, "AFTER_0800"
+    if role == "order_dispatch":
+        if bj.hour < ORDER_DISPATCH_HOUR:
+            return False, "BEFORE_1100"
+        return True, "AFTER_1100"
     raise ValueError("未知角色: " + str(role))
 
 
@@ -199,6 +274,7 @@ def run_role(role: str, *, dry_run: bool = False, now=None,
     if dry_run:
         out["status"] = "DRY_RUN"
         return out
+    t0 = time.monotonic()
     try:
         proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
                               timeout=timeout)
@@ -206,16 +282,31 @@ def run_role(role: str, *, dry_run: bool = False, now=None,
         out["status"] = "OK" if proc.returncode == 0 else "FAILED"
         tail = (proc.stdout or "").strip().splitlines()
         out["detail"] = (tail[-1][:200] if tail else (proc.stderr or "").strip()[-200:] or None)
+        out["stdout_tail"] = (tail[-1][:200] if tail else None)
+        out["stderr_tail"] = ((proc.stderr or "").strip()[-200:] or None)
     except subprocess.TimeoutExpired:
         out["status"] = "TIMEOUT"
         out["detail"] = f"timeout after {timeout}s"
     except Exception as e:  # 调度器自身异常必须显式可见
         out["status"] = "ERROR"
         out["detail"] = type(e).__name__ + ":" + str(e)[:160]
+    out["duration_ms"] = int((time.monotonic() - t0) * 1000)
     rec = {"ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "role": role, "period_key": pk, "status": out["status"], "rc": out["rc"],
            "detail": out["detail"], "due_reason": reason, **_boundary()}
     append_state(rec)
+    # 评审建议#2（prereg 9a7cf75e）：runtime 结构化工件——exit code/耗时/失败归因，
+    # 供 ops_digest 第 6 侧消费（§15.2 工件落盘前必答谁消费它）；只记真实执行。
+    runtime_row = {"schema": "scheduler-runtime/v1", "ts": rec["ts"], "role": role,
+                   "period_key": pk, "status": out["status"], "rc": out["rc"],
+                   "duration_ms": out["duration_ms"],
+                   "stdout_tail": out.get("stdout_tail"),
+                   "stderr_tail": out.get("stderr_tail"),
+                   "due_reason": reason, "command": cmd[1:],
+                   "in_judgement_chain": False, "auto_adopt_allowed": False, **_boundary()}
+    runtime_path = ROOT / "life_kernel/data/scheduler_runtime.jsonl"
+    with runtime_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(runtime_row, ensure_ascii=False) + "\n")
     # §4S834 P1：真实调度执行后落 M10_SCHEDULED_RUN 证据事件（仅 evidence，不判维护 PASS）
     from tools import agent_handover_board as AHB
     AHB.emit_scheduler_event(state_path().parent / "agent_handover_events.jsonl",

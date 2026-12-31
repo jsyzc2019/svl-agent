@@ -46,9 +46,9 @@ def test_site_evidence_sha_still_matches():
     # 第二批合法变更（§4S855 补记八，用户裁定写回 Hamel 四增量）：513→517 条，97994f3e7db50b1b → 6cc03a1fb278e71f；
     # 第三批合法变更（§4S855 补记九 / R3 写回）：517→518 条，6cc03a1fb278e71f → e098f91a591548f8；
     # 第四批合法变更（§4S855 补记十一，用户裁定写回 darwin 四增量）：518→522 条，e098f91a591548f8 → adf4e86a017a6f3b；
-    # 第五批合法变更（§4S856 补记一，用户裁定写回 Safari BWS 三增量）：522→525 条，adf4e86a017a6f3b → 402014a6346aa74c；
+    # 第五批合法变更（§4S856 补记一，用户裁定写回 Safari BWS 三增量）：522→525 条，adf4e86a017a6f3b → c2e6e9ff7cb64e47；
     # 其余 site_evidence 条目仍按 prereg 原锁定对拍。
-    REBASED_KB_SHA16 = "402014a6346aa74c"
+    REBASED_KB_SHA16 = "c2e6e9ff7cb64e47"
     for ev in d["acquisition"]["site_evidence"]:
         p = ROOT / ev["path"]
         expected = REBASED_KB_SHA16 if ev["path"] == "knowledge_base_store.json" else ev["sha256_16"]

@@ -257,7 +257,8 @@ def test_h01_historical_audit_statistics_unchanged():
     # §4S855 补记十三（PCC 动态口径根治）+1 → 182→183，其余不变
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
     # §4S855 补记十五：+2 Safari 取料+精研审计目录
-        185, 34, 31, 30)
+        # §4S893 audit 目录计数维护 185→203（诚实目录增长；断言行保持裸格式供 _current_depth 解析）
+        203, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

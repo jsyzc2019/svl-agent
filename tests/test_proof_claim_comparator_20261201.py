@@ -65,10 +65,10 @@ class TestPreregIntegrity(unittest.TestCase):
                 continue
             # §4S853-855 用户裁定再基线（baselines.json _rebasing_20261229），历史锁不动
             if rel == "life_kernel/baselines.json":
-                sha = "8f24873e"
+                sha = "ad6d68c8"
             # §4S855 P0 根治：adversarial_criteria_audit 修互钉后再基线，历史锁不动
             if rel == "svagent/adversarial_criteria_audit.py":
-                sha = "23d0109a"
+                sha = "8f0cdde2"
             self.assertEqual(_sha8(rel), sha, rel)
 
     def test_04_known_facts_locked_no_tbd(self):

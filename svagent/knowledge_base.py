@@ -33,7 +33,12 @@ from typing import Any
 KIND_THINKING = "thinking_experience"     # 思考经验：怎么想、怎么搭框架
 KIND_REASONING = "reasoning_lesson"       # 推演教训：哪次推演踩了坑、正确机制是什么
 KIND_EXTERNAL = "external_insight"        # 外部高知：借来的经典机制（PDCA / SDT / IRL ...）
-KINDS = (KIND_THINKING, KIND_REASONING, KIND_EXTERNAL)
+# 2026-12-31 扩枚举（§4S893）：外部精研蒸馏批量写回引入的两类一手结论条目
+# （写回通路 tools/kb_mass_sweep.py；此前经直接 JSON 落盘绕过校验属缺陷，已左移守卫）
+KIND_AUDIT_FINDING = "audit_finding"      # 审计结论索引：按寻址复核一手，不替代一手
+KIND_EXTERNAL_FINDING = "external_finding"  # 外部一手学科判据（论文一手取证）
+KINDS = (KIND_THINKING, KIND_REASONING, KIND_EXTERNAL, KIND_AUDIT_FINDING,
+         KIND_EXTERNAL_FINDING)
 
 # 证据基础（防纯自证）：真实实验 > 审计/盲测 > 经典理论 > 纯推理
 EVIDENCE_EXPERIMENT = "experiment"        # 真实数据实验 / 盲测
@@ -45,6 +50,25 @@ EVIDENCE_REFLECTION = "reflection"        # 框架自我反省（最弱，须有
 CLASS_FIX = "fix"          # 真该改的方法缺陷
 CLASS_VANITY = "vanity"    # 虚假改进
 CLASS_PRESERVE = "preserve"  # 不该改、该守住的边界
+
+# 描述性类别（2026-12 外部精研批量写回引入，与改进三值正交）：
+# external_insight / external_finding / audit_finding 条目按内容主题归类的
+# 封闭登记表——非改进判定，仅主题索引。新增类别须先在此登记再写回（写回闸门）。
+CLASS_AUDIT_INDEX = "audit_index"                    # 审计结论索引条目（复用须按寻址复核一手）
+CLASS_EXTERNAL_DISCIPLINE = "external_discipline"    # 外部一手学科判据
+CLASS_DESCRIPTORS = (
+    "evaluation_evidence_boundary", "baseline_versioning", "trajectory_diagnostics",
+    "budget_differential", "margin_vs_noise_floor", "acceptance_layering",
+    "independent_expected_state", "discriminating_check_design",
+    "evidence_leveling_policy", "formalization_audit", "selfcheck_blindspot",
+    "attribution_discipline", "criterion_vs_practice_probe",
+    "search_vs_final_separation", "attribution_control_recipe",
+    "reuse_payback_rule", "dependency_triggered_checks",
+    CLASS_AUDIT_INDEX, CLASS_EXTERNAL_DISCIPLINE,
+)
+
+# 全部合法 improvement_class（封闭集合）：改进三值 + 描述性类别 + ""（未分类）
+VALID_IMPROVEMENT_CLASSES = (CLASS_FIX, CLASS_VANITY, CLASS_PRESERVE) + CLASS_DESCRIPTORS + ("",)
 
 
 @dataclass
@@ -69,10 +93,10 @@ class KnowledgeItem:
             raise ValueError("机制表述不能为空——知识库只收能说清机制的条目")
         if not self.timestamp:
             self.timestamp = datetime.now(timezone.utc).isoformat()
-        if self.improvement_class and self.improvement_class not in (
-            CLASS_FIX, CLASS_VANITY, CLASS_PRESERVE
-        ):
-            raise ValueError(f"未知改进分类 {self.improvement_class!r}")
+        if self.improvement_class and self.improvement_class not in VALID_IMPROVEMENT_CLASSES:
+            raise ValueError(
+                f"未知改进分类 {self.improvement_class!r}——须属改进三值"
+                f"(fix/vanity/preserve)、描述性类别登记表或空串；新类别须先登记 VALID_IMPROVEMENT_CLASSES")
         # §4S203 读取层容错：历史 KB 有 trigger 为 str、support 为非 list 的类型漂移。
         # 只在内存 normalize，不改磁盘 KB、不伪造佐证（数字 support 无法还原来源，丢弃）。
         if not isinstance(self.trigger, list):

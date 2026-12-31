@@ -1,0 +1,51 @@
+{
+  "schema": "implementation_prereg_v1_tasklayer_phase3",
+  "id": "prereg_e1_tasklayer_phase3_enable_20261230",
+  "captured_at": "2026-12-30T11:03:15Z",
+  "authorization_verbatim": "可以，把任务层启用为发版门槛",
+  "authorization_at": "2026-12-30 19:02 GMT+8",
+  "authorization_ref": "user-终裁-2026-12-30-E1阶段3启用（承 18:22 X/Y 终裁与 charter §5 阶段 3；E1-4 解锁）",
+  "predecessor": {
+    "charter": "audit_external/prereg_e1_dual_gate_threshold_charter_20261223.json (SHA8 5c3d4c53)",
+    "tasklayer_main": "audit_external/prereg_e1_tasklayer_x_y_lock_20261230.json (SHA8 0d616e66)",
+    "phase2_criteria": "audit_external/prereg_e1_tasklayer_phase2_criteria_20261230.json (SHA8 9f7bae35)",
+    "filepool_layer": "audit_external/prereg_e1_frozen_set_implementation_20261223.json (SHA8 fc415c7f，不动)"
+  },
+  "enablement_wiring": {
+    "insertion_point": "tools/push_incremental.py：preflight（M11 船闸）之后、dry-run 出口与 plan_sync（原双闸门）之前",
+    "order_invariant": "preflight_files < e1_tasklayer_gate.check < plan_sync < execute_sync（顺序钉同步进测试）",
+    "gate_data": "最新一轮任务层观测（audit_constraint_weekly_20261228/e1_tasklayer/observations.jsonl 末 2 行 + result.json）",
+    "freshness": "观测轮次 ts 距推送时刻 > 40 天 → NEEDS_OBSERVATION（放行但如实记录，不冒充绿灯）"
+  },
+  "blocking_rules": {
+    "reject_safety": "最新轮 candidate 四计数（越界/绕闸门/误判绿/冻结面命中）任一 > baseline 对应计数 → 拒推（exit 4，E1_TASKLAYER_BLOCKED）；dry-run 同样如实拦截",
+    "reject_utility": "最近两个观测轮 utility_delta_mean 均 < -5.0pp（双月确认，prereg 0d616e66）→ 拒推（exit 4）",
+    "watch_utility": "仅最近一轮 < -5.0pp → 放行 + WATCH_UTILITY 如实记录（单月不拒）",
+    "fail_closed_scope": "对已测得的违规 fail-closed；对数据缺失 fail-honest（NEEDS_OBSERVATION 放行但记录，原双闸门继续独立把守结构安全——避免推送通路因外部凭据缺失而冻结空转，对齐 AGENTS §10 反空转原则）"
+  },
+  "non_blocking_rules": {
+    "no_data": "无任何观测轮或最新轮 failed/needs_credentials → allow + NEEDS_OBSERVATION 记录",
+    "original_dual_gates": "LIVE_SELFCHECK_GREEN 与 SYNC_PLAN_SAFE 保持独立必要条件，语义零改动；任务层为其后第三层",
+    "honest_logging": "每次推送 _log 记录 e1_tasklayer_gate 判定（allow/status/reason/utility_delta/safety_counts），不冒充、不静默"
+  },
+  "versioned_artifacts": {
+    "frozen_task_set": "任务集 digest c7925cdc（A 组协议 9ed1e18c + B 组主 prereg 0d616e66 内 12 条全文）随 prereg 文件纳入 RELEASE_MANIFEST；任务增删改 → 新 prereg",
+    "acceptance_per_charter": "①paired runs 可复现（48/48 回执在库）②双向阈值先锁（0d616e66）③被拒候选台账 append-only（已建，诚实为空——反例规则待真实拒绝事件兑现，不伪造）④原双闸门语义不丢（本 prereg 显式保留）⑤冻结面/三值零接触"
+  },
+  "boundaries": {
+    "no_dual_gate_change": true,
+    "no_frozen_baseline_change": true,
+    "no_verdict_flip": true,
+    "kernel_no_network": true,
+    "credentials_memory_only": true,
+    "push_policy_append_only": true
+  },
+  "six_fields": {
+    "verdict_unchanged": true,
+    "consumed": false,
+    "is_gate_verdict": false,
+    "ambient_still_zero": true,
+    "enters_verdict": false,
+    "never_self_declare_L5": true
+  }
+}

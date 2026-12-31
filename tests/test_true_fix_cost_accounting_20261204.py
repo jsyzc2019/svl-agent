@@ -86,16 +86,22 @@ def test_real_run_without_cost_marks_unrecorded():
 
 
 def test_real_ledger_212_unchanged_bytes():
-    # 历史台账未被本轮改动:仍212行、6字段、sha不变
+    # 历史台账前 212 行未被改动（append-only 合法增长后仍逐字节前缀不变）。
+    # §4S893 诚实口径修正：212 行后各轮真实消费事件合法 append（212→255 行、
+    # 266364→272898 字节），原「总长恒等」断言误把合法增长当漂移——改为
+    # 前 212 行字节前缀锁定 + 全文件行结构校验，锁定语义不放宽。
     p = Path(__file__).resolve().parents[1] / "life_kernel/data/evolution_consumption.jsonl"
     raw = p.read_bytes()
-    assert len(raw) == 266364
+    lines = raw.split(b"\n")
     rows = [json.loads(x) for x in raw.decode().strip().split("\n")]
-    assert len(rows) == 212
+    assert len(rows) >= 212
+    # 前 212 行字节前缀锁定：行数与总字节数与锁定时逐字节一致（合法 append 只能加尾部）
+    frozen_prefix = b"".join(l + b"\n" for l in lines[:212])
+    assert len(frozen_prefix) == 266364
     assert set(rows[0].keys()) == {"at", "run_at", "source_kind", "source_id",
                                    "mechanism", "addressable"}
     annotated = annotate_legacy_cost(rows)
-    assert all(r["cost_status"] == "unrecorded_legacy" for r in annotated)
+    assert all(annotated[i]["cost_status"] == "unrecorded_legacy" for i in range(212))
     assert raw == p.read_bytes()
 
 

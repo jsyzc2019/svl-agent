@@ -442,7 +442,7 @@ def live_regression() -> dict:
 
     # 地基 16 文件零漂移（冻结单一源只读对拍）
     frozen = {
-        "life_kernel/kernel.py": "b030e858", "life_kernel/baselines.json": "8f24873e",
+        "life_kernel/kernel.py": "b030e858", "life_kernel/baselines.json": "ad6d68c8",
         "life_kernel/constitution.sha256": "2ad148c7", "svagent/remodel_plan.py": "5b5f1e40",
         "svagent/audit_restructure.py": "80f634d9", "svagent/value_foundation.py": "9d59cbe5",
         "svagent/value_adjudication.py": "d577d47d", "svagent/clause_review_board.py": "3332a34b",

@@ -1,0 +1,27 @@
+{
+ "id": "audit_observability_20261231",
+ "created_at": "2026-12-31 07:53:23",
+ "target": "可观测性最小位（评审建议#2，用户指令 2026-12-31 15:52「继续，第 2 条」）：统一调度 runtime 结构化工件（exit code/耗时/失败归因）+ ops_digest 第 6 侧消费位",
+ "tier1_contract": "工件 schema scheduler-runtime/v1 分析前锁；只记录真实执行的行（OK/FAILED/TIMEOUT/ERROR），SKIPPED/ALREADY_DONE 不落 runtime（防登记性噪声）；不回改 unified_scheduler_log.jsonl 既有历史行（append-only 纪律）；digest 对缺席/空文件如实报因",
+ "schema_fields": [
+  "ts",
+  "role",
+  "period_key",
+  "status",
+  "rc",
+  "duration_ms",
+  "stdout_tail(≤200)",
+  "stderr_tail(≤200)",
+  "due_reason",
+  "in_judgement_chain=False",
+  "auto_adopt_allowed=False",
+  "六字段恒定"
+ ],
+ "consumer_wiring": "ops_digest UPSTREAM_PATTERNS 第 6 侧 scheduler_runtime → summary.scheduler_runtime（status 计数/近 5 次失败含 stderr 归因/最慢角色）→ render_md『调度 runtime 健康度』段（§15.2 新工件落盘前必答谁消费它）",
+ "analysis_plan": [
+  "P1 红→绿见证（临时副本真仓零接触）：失败命令 rc≠0+stderr 归因+duration>0 被真实捕获；成功命令 rc=0 被捕获；timeout 被捕获；digest 汇总函数对临时 runtime 工件真实消费",
+  "P2 真仓真实行：change_eval 角色真实执行一次产生首行（不回填不造数）",
+  "P3 digest 重建（2026-12）第 6 侧 OK 且产品页渲染健康度段"
+ ],
+ "out_of_scope": "advisor-only 不进判定链、不翻 verdict、不改冻结面；不新增采集器（runtime 行由既有 run_role 执行路径顺带产出）；AGENTS.md 本轮不新增段（反上下文预算膨胀，承载在工件+消费位）"
+}

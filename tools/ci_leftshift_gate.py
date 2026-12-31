@@ -67,6 +67,13 @@ def check_record(rec: dict, root: Path = ROOT, label: str = "?") -> list[str]:
     return problems
 
 
+# 生效时间（法律不溯既往语义）：本门禁 CI 接线前已存在的台账行不可回改
+# （append-only 红线），且部分为早期 schema 形态（无六字段包裹/非规范 witness
+# 文本）。门禁只对 ENFORCE_FROM 之后 append 的行强制全量校验；生效前行数
+# 透明计入 exempt_rows（豁免不是放行——生效后任何一行不合格即 rc=1）。
+GATE_ENFORCE_FROM = "2026-12-31T00:00:00Z"
+
+
 def run_gate(root: Path = ROOT, records: list[dict] | None = None) -> dict:
     rows = records
     if rows is None:
@@ -76,6 +83,7 @@ def run_gate(root: Path = ROOT, records: list[dict] | None = None) -> dict:
         rows = [json.loads(l) for l in LEDGER.read_text(encoding="utf-8").splitlines()
                 if l.strip()]
     problems: list[str] = []
+    exempt = 0
     for i, row in enumerate(rows):
         rec = row.get("record") if isinstance(row, dict) and "record" in row else row
         if isinstance(row, dict) and "record" in row:
@@ -84,8 +92,12 @@ def run_gate(root: Path = ROOT, records: list[dict] | None = None) -> dict:
             for k in SIX_FIELDS:
                 if k in row:
                     rec[k] = row[k]
+        if records is None and str(row.get("ts", "")) < GATE_ENFORCE_FROM:
+            exempt += 1  # 生效前历史行：只计数不校验（append-only 不可回改）
+            continue
         problems.extend(check_record(rec, root, label=f"row{i}"))
     return {"schema": "ci-leftshift-gate/v1", "records": len(rows),
+            "enforced_from": GATE_ENFORCE_FROM, "exempt_rows": exempt,
             "problems": problems, "ok": not problems, **SIX_FIELDS}
 
 

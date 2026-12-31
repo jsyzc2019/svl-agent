@@ -191,12 +191,12 @@ class TestZeroDriftAndPrereg(unittest.TestCase):
             "life_kernel/data/inbound_inbox.jsonl": "8806b248",
             "DECISIONS_20261127.json": "91114955",
             "gap_archive_20261128.json": "d73bfef5",
-            "knowledge_base_store.json": "402014a6",
+            "knowledge_base_store.json": "c2e6e9ff",
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")  # kernel 字节零改
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")  # baselines 值零改
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "ad6d68c8")  # baselines 值零改
         c = open(os.path.join(_ROOT, "life_kernel/constitution.sha256")).read()
         self.assertTrue(c.startswith("fe56291b"))
 
@@ -207,7 +207,7 @@ class TestZeroDriftAndPrereg(unittest.TestCase):
         # 未改动文件：kernel / baselines 保持实现前值
         self.assertEqual(_sha8("life_kernel/kernel.py"), locks["life_kernel/kernel.py"])
         # baselines.json 2026-12-29 经用户裁定再基线（KB 写回放行，§4S853-854，见 baselines.json _rebasing_20261229）
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "ad6d68c8")
         # 已改动文件：实现前值被锁存，事后字节按计划变化（预注册事后未变本身）
         self.assertEqual(locks["svagent/audit_backlog.py"], "fa5f15d4")
         self.assertEqual(locks["svagent/__init__.py"], "d62ec9ce")

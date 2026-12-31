@@ -27,8 +27,18 @@ import unified_scheduler as US  # noqa: E402
 def test_01_roles_registered():
     assert "memory_cycle" in US.ROLES
     assert "push_watch" in US.ROLES
+    # §4S859：新增 proposal_adjudicate / push_execute（角色数 6→8，判据同步非放宽）
+    assert "proposal_adjudicate" in US.ROLES
+    assert "push_execute" in US.ROLES
+    # §4S893（§17/§18 改进计划机制化后续）：+credential_probe/order_dispatch/change_eval，
+    # 角色数 8→11（判据同步非放宽，原有八角色逐字保留）
+    assert "credential_probe" in US.ROLES
+    assert "order_dispatch" in US.ROLES
+    assert "change_eval" in US.ROLES
     assert US.ROLE_ORDER == ("watchdog", "self_heal", "self_evolution",
-                             "consolidation", "memory_cycle", "push_watch")
+                             "consolidation", "memory_cycle", "credential_probe",
+                             "push_watch", "proposal_adjudicate", "push_execute",
+                             "order_dispatch", "change_eval")
     # memory_cycle：只读报告，包装器命令
     mc = US.ROLES["memory_cycle"]
     assert mc["period"] == "daily"
@@ -39,6 +49,15 @@ def test_01_roles_registered():
     assert pw["period"] == "daily"
     assert pw["command"][1:] == ["tools/push_due.py", "--check"]
     assert pw["side_effect"] == "readonly"
+    # proposal_adjudicate：append 决策台账（事实核验，非自动采纳判定链）
+    pa = US.ROLES["proposal_adjudicate"]
+    assert pa["period"] == "daily"
+    assert pa["command"][1:] == ["tools/autonomous_ops.py", "adjudicate"]
+    # push_execute：条件推送（到期才推，双闸门内建）
+    pe = US.ROLES["push_execute"]
+    assert pe["period"] == "daily"
+    assert pe["command"][1:] == ["tools/autonomous_ops.py", "push"]
+    assert pe["side_effect"] == "conditional_push_via_double_gate"
 
 
 def test_02_period_key_and_due_offpeak():

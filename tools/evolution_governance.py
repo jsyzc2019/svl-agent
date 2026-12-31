@@ -439,6 +439,11 @@ KB_STORE_REL = "knowledge_base_store.json"
 # 既有分析前锁（现场读取，不自证）：research_kb_writeback_readiness_20261215 S2
 # 锁定 evolution_proposals.jsonl sha256_16=96a778a2e5690698，212 条全 status=proposed。
 HISTORICAL_LOCK_PREREG_REL = "research_kb_writeback_readiness_20261215/prereg.json"
+# §4S893 消费台账基线前缀：prereg_true_fix_shortboard_20261204 锁定前 212 行
+# （266364 字节）字节不变；此后各轮真实消费事件合法 append（append-only）。
+# 历史回放范围 = 基线前缀（212 条历史提案的闭包域）；基线后消费事件不属于
+# 「历史提案回放」范围，单独如实上报（post_baseline_*），不参与集合相等判定。
+REPLAY_CONSUMPTION_BASELINE_ROWS = 212
 
 REPLAY_CLASSES = ("REALIZED_IN_KB", "DRIFTED_MECHANISM", "NO_KB_ENTITY", "NO_CONSUMPTION_TRACE")
 # 只读回放的事实性分类判定（与本轮一手取证口径逐字一致）
@@ -516,7 +521,10 @@ def replay_historical_proposals(*, now=None) -> dict:
     """
     ts = _now_iso(now)
     props = _read_jsonl_rows(HISTORICAL_PROPOSALS_REL)
-    cons = _read_jsonl_rows(HISTORICAL_CONSUMPTION_REL)
+    cons_all = _read_jsonl_rows(HISTORICAL_CONSUMPTION_REL)
+    # §4S893：历史回放取 preregistered 基线前缀；后段真实消费单独上报不混入
+    cons = cons_all[:REPLAY_CONSUMPTION_BASELINE_ROWS]
+    cons_post = cons_all[REPLAY_CONSUMPTION_BASELINE_ROWS:]
     kb_p = os.path.join(ROOT, KB_STORE_REL)
     kb = json.load(open(kb_p, encoding="utf-8")) if os.path.isfile(kb_p) else {"items": []}
     kb_items = {it.get("item_id"): it for it in kb.get("items", []) if isinstance(it, dict)}
@@ -561,6 +569,10 @@ def replay_historical_proposals(*, now=None) -> dict:
         "schema": "evolution_governance_historical_replay_v1",
         "ts": ts, "read_only": True,
         "proposal_count": len(props), "consumption_count": len(cons),
+        "consumption_total_rows": len(cons_all),
+        "post_baseline_consumption_count": len(cons_post),
+        "post_baseline_consumption_ids": sorted({c.get("source_id") for c in cons_post
+                                                 if isinstance(c.get("source_id"), str)}),
         "kb_item_count": len(kb_items),
         "classification_counts": counts,
         "classification_rules": dict(REPLAY_CLASS_RULES),

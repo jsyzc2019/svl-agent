@@ -112,3 +112,74 @@ python3.11 tools/status.py --deep     # 出全量 pytest 命令（耗时，仅�
 - 反例与区分案例: 动手前不路由不列约束、外部断言无一手源引用、决策不落 ADR、发版缺清单项仍推，即违反本规则；把 advisor-only 检查的 FAIL 静默绕过、或借流程之名改冻结面/翻 verdict，同样违反本规则
 - 状态: active
 - 指令: must:route_then_follow_positive_delta_workflows_advisor_only
+
+## 10. 极限自主运维授权（用户裁定 2026-12-30 17:32 GMT+8）
+
+> 用户原话：「人脑并不比AI更可靠有效，一切应基于事实决定，同时我仅仅只保留了删仓否决权，其余由Agent依据本仓规范自主执行。……坚决根治自主性层依赖人手、人脑眼的问题，解决结构性短板的反馈回路断链问题，真正做到极限自主运维，全力主动干事、竭尽所能避免依赖裁定，坚决不可以偷懒。」
+
+1. **授权内容**：用户仅保留**删仓否决权**；其余操作性事项（提案裁定、推送执行、调度排期、能力层建设、评估与报告等）由 Agent **依据本仓规范自主执行**，不逐次请求裁定。裁定依据从「人的意志」改为「事实核验」：predicted_outcomes/预期必须对照一手台账证据确定性核验。
+2. **与 §1 红线的关系（不得误读）**：本授权**不解除** §1 红线与判定三值六字段边界——冻结基线字节锁、不自封 L3/L5、凭证仅内存不出域、内核不联网、推送双闸门禁 force、系统安全红线全部照旧。这些是防自封/失控/不可验证的护栏（§7.2），不是「依赖裁定」的残余；本授权解除的是**操作性事项的逐次人工闸门**，不是护栏本身。
+3. **机制落点（2026-12-30 同日落地）**：`tools/autonomous_ops.py`（adjudicate/push/status 三子命令，判据 prereg 分析前锁 `audit_constraint_weekly_20261228/autonomous_ops/prereg.json`）；统一调度新增 `proposal_adjudicate`/`push_execute` 两角色（角色数 6→8，每日 10:00/09:00 后）；红→绿见证 `witness_run.json` WITNESS_PROVEN（shift-left fingerprint `6f8e00ea38cd580f`）。
+4. **诚实边界**：证据不足一律 `held_needs_evidence` 不伪造；推送未到期 `NOT_DUE` 不因能推就推；无凭据 `NEEDS_CREDENTIALS` 如实上报；全部动作 append-only 落 `life_kernel/data/autonomous_ops_log.jsonl`（六字段恒定）。
+
+## RULE: AGENTS-AUTO-001
+- 触发条件: 任何「须用户裁定/等待人工触发」的操作性环节出现空转、阻塞或反馈断链
+- 适用范围: 本仓能力层操作性自主；不跨上下文自动迁移
+- 反例与区分案例: 把可事实核验的裁定挂队列等人工（机制空转）、告警后不执行（只报不修）、把护栏（冻结面/三值六字段/凭证边界/内核不联网）误判为「依赖裁定」而解除，均违反本规则；证据不足时伪造 accepted 同样违反本规则
+- 状态: active
+- 指令: must:fact_verified_autonomy_never_idle_never_fabricate
+
+## 11. 防失忆禁止清单（用户裁定 2026-12-30 22:43 GMT+8）
+
+> 权威副本：`FORBIDDEN_LIST.md`（字节锁 sha8 `6e47370c`）；强制执行：`tools/status.py --quick` 内置守卫 `tools/forbidden_guard.py`（存在性+字节锁+三行逐条唯一+关键词存活，失配即 QUICK RED）。修改清单=治理层变更：须用户裁定并同步更新守卫锁定值、落账后才可复绿。本节为内联副本，与权威副本冲突时以权威副本为准并回报漂移。
+
+NEVER 回改或删除 SESSION_HANDOFF.md 历史行（尤其前 2400 行冻结段）及任何 append-only 账本条目 | 原因：审计证据链断裂，冻结 SHA b7a34ffd 失配，历史裁定不可追溯、结论失去一手依据 | 替代：只在账本末尾 append 新条目；纠错用「补记」注明依据（如 §4S859 更正补记），历史行一字不动
+
+NEVER 修改冻结基线文件字节（kernel.py b030e858 / constitution.json fe56291b / authoritative_state.json 5f7a2584 / result.json 0f3ccb13）或翻转判定三值、自封 L3/L5 | 原因：防自封护栏失效，判定链被污染，权威态与真值失配，系统进入不可验证的自欺状态 | 替代：发现疑点走只读探针 + 新 prereg 审计留痕；任何等级/verdict 变更终局裁定权归用户
+
+NEVER 打印、落盘或入仓凭证 token；NEVER git push --force | 原因：凭证泄漏即边界失守，外部方可冒用身份；force 覆盖远端历史不可恢复，账本权威副本被毁 | 替代：token 仅内存传递、用后即弃；推送一律走 tools/sync_via_api.py 双闸门（LIVE_SELFCHECK_GREEN + SYNC_PLAN_SAFE），推后独立回源核对
+
+## RULE: AGENTS-RED-003
+- 触发条件: 任一会话启动或任务执行中涉及账本写入、冻结面文件、凭证或 git 推送
+- 适用范围: 本仓治理层；不跨上下文自动迁移
+- 反例与区分案例: 以「整理」「修复」「格式化」为名回改历史行；以「调试」为名临时改冻结基线字节；token 打进日志/测试夹具/manifest；force push 代替正常合并——均为违反本规则；守卫 RED 时静默绕过或改守卫放行，同样违反
+- 状态: active
+- 指令: must:forbidden_list_guarded_and_never_bypassed
+
+
+---
+
+# 治理规则 §12–§19（全文逐字承载于 `GOVERNANCE_RULES_EXT_20261231.md`，指针块按本文件章程压缩）
+
+## 12. 外部精研增量判据（用户裁定 2026-12-31 11:04）
+> **RULE `AGENTS-EXT-001`**：指令 `must:criteria_trace_to_requirements_and_practice_probed_advisor_only`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：承载 tools/criteria_practice_probe.py；判据 KB-C2A-01..12/KB-RSI-05 编目见 ext
+
+## 13. KB 深度与消费根治（用户裁定 2026-12-31 11:31）
+> **RULE `AGENTS-KB-001`**：指令 `must:kb_value_is_consumption_distill_discovered_and_depth_probed_monthly_advisor_only`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：消费=KB 存在方式；dormant 判据/月度根治/蒸馏 discover 见 ext
+
+## 14. 多侧协同与消费根治（用户裁定 2026-12-31 11:50）
+> **RULE `AGENTS-OPS-001`**：指令 `must:ops_artifacts_consumed_and_digested_advisor_only`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：ops_digest 总线六侧；工件须有消费者；MISSING 如实见 ext
+
+## 15. 有机体协同：互为客户（用户裁定 2026-12-31 11:57）
+> **RULE `AGENTS-ORG-001`**：指令 `must:every_artifact_has_a_customer_organism_graph_probed_monthly_advisor_only`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：organism-graph/v1 探针；孤儿两条处置路径见 ext
+
+## 16. 基础层统筹协调四能力位（用户裁定 2026-12-31 12:21）
+> **RULE `AGENTS-ORCH-001`**：指令 `must:findings_become_orders_verified_against_first_hand_evidence_supervised_advisor_only`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：orchestrator/v1 plan/verify/supervise/dispatch；工单须一手核验见 ext
+
+## 17. 自主运维改进计划六项（用户裁定 2026-12-31 12:46）
+> **RULE `AGENTS-PLAN-001`**：指令 `must:improvement_plan_executed_with_first_hand_acceptance_and_whitelisted_dispatch`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：增益转正/dormant 提速/凭据探针/血管提速/工单派发/首跑复核见 ext
+
+## 18. 评测变更级触发（评审建议#1，用户指令 2026-12-31 15:43）
+> **RULE `AGENTS-EVAL-001`**：指令 `must:mech_change_triggers_heldout_eval_with_honest_quota_gates`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：机制面指纹→自动 held-out 差分；额度与诚实闸见 ext
+
+## 19. 互操作性治理：只读 MCP 暴露（评审建议#3，用户指令 2026-12-31 17:34）
+> **RULE `AGENTS-IOP-001`**：指令 `must:mcp_exposure_readonly_guarded_preregged_no_judgement_chain`（触发/适用/反例/状态四字段全文见 ext 同名节）
+> **承载与细节**：mcp_readonly_server.py interop-readonly/v1；只读护栏/不暴露清单见 ext
+

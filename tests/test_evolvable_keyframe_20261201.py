@@ -53,8 +53,8 @@ class TestPreregLock(unittest.TestCase):
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
         # §4S853-855 用户裁定 KB 写回+再基线（baselines.json _rebasing_20261229），prereg 历史锁不动、现场期望值覆盖
         for _k, _v in list(frozen.items()):
-            if _k in {'life_kernel/baselines.json': '8f24873e', 'knowledge_base_store.json': '402014a6', 'svagent/boundary_attestation.py': '0ef76a08', 'svagent/evidence_quality_audit.py': '5a0fe45e', 'svagent/adversarial_criteria_audit.py': '23d0109a', 'svagent/foundation_anchor_consistency.py': '2980e7b7', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}:
-                frozen[_k] = {'life_kernel/baselines.json': '8f24873e', 'knowledge_base_store.json': '402014a6', 'svagent/boundary_attestation.py': '0ef76a08', 'svagent/evidence_quality_audit.py': '5a0fe45e', 'svagent/adversarial_criteria_audit.py': '23d0109a', 'svagent/foundation_anchor_consistency.py': '2980e7b7', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}[_k]
+            if _k in {'life_kernel/baselines.json': 'ad6d68c8', 'knowledge_base_store.json': 'c2e6e9ff', 'svagent/boundary_attestation.py': '935fe4fe', 'svagent/evidence_quality_audit.py': 'f269eca8', 'svagent/adversarial_criteria_audit.py': '8f0cdde2', 'svagent/foundation_anchor_consistency.py': '528cd486', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}:
+                frozen[_k] = {'life_kernel/baselines.json': 'ad6d68c8', 'knowledge_base_store.json': 'c2e6e9ff', 'svagent/boundary_attestation.py': '935fe4fe', 'svagent/evidence_quality_audit.py': 'f269eca8', 'svagent/adversarial_criteria_audit.py': '8f0cdde2', 'svagent/foundation_anchor_consistency.py': '528cd486', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}[_k]
         self.assertEqual(len(frozen), 7)
         for rel, sha in frozen.items():
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）

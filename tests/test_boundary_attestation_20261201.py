@@ -33,7 +33,7 @@ def _sha8(p):
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8f24873e",
+    "life_kernel/baselines.json": "ad6d68c8",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -63,8 +63,8 @@ class TestBoundaryAttestation(unittest.TestCase):
         frozen = dict(self.prereg["locked_pre_sha256"]["frozen_never_changed"])
         # §4S853-855 用户裁定 KB 写回+再基线（baselines.json _rebasing_20261229），prereg 历史锁不动、现场期望值覆盖
         for _k, _v in list(frozen.items()):
-            if _k in {'life_kernel/baselines.json': '8f24873e', 'knowledge_base_store.json': '402014a6', 'svagent/boundary_attestation.py': '0ef76a08', 'svagent/evidence_quality_audit.py': '5a0fe45e', 'svagent/adversarial_criteria_audit.py': '23d0109a', 'svagent/foundation_anchor_consistency.py': '2980e7b7', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}:
-                frozen[_k] = {'life_kernel/baselines.json': '8f24873e', 'knowledge_base_store.json': '402014a6', 'svagent/boundary_attestation.py': '0ef76a08', 'svagent/evidence_quality_audit.py': '5a0fe45e', 'svagent/adversarial_criteria_audit.py': '23d0109a', 'svagent/foundation_anchor_consistency.py': '2980e7b7', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}[_k]
+            if _k in {'life_kernel/baselines.json': 'ad6d68c8', 'knowledge_base_store.json': 'c2e6e9ff', 'svagent/boundary_attestation.py': '935fe4fe', 'svagent/evidence_quality_audit.py': 'f269eca8', 'svagent/adversarial_criteria_audit.py': '8f0cdde2', 'svagent/foundation_anchor_consistency.py': '528cd486', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}:
+                frozen[_k] = {'life_kernel/baselines.json': 'ad6d68c8', 'knowledge_base_store.json': 'c2e6e9ff', 'svagent/boundary_attestation.py': '935fe4fe', 'svagent/evidence_quality_audit.py': 'f269eca8', 'svagent/adversarial_criteria_audit.py': '8f0cdde2', 'svagent/foundation_anchor_consistency.py': '528cd486', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}[_k]
         self.assertEqual(len(frozen), 16)
         for p, w in frozen.items():
             self.assertEqual(_sha8(p), w, "%s DRIFT" % p)

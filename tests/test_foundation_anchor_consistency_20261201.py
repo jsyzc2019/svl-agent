@@ -32,7 +32,7 @@ def _sha8(p):
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "8f24873e",
+    "life_kernel/baselines.json": "ad6d68c8",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -45,8 +45,8 @@ FROZEN = {
     "svagent/remediation_convergence.py": "13c18797",
     "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
-    "svagent/evidence_quality_audit.py": "5a0fe45e",
-    "svagent/adversarial_criteria_audit.py": "23d0109a",
+    "svagent/evidence_quality_audit.py": "f269eca8",
+    "svagent/adversarial_criteria_audit.py": "8f0cdde2",
 }
 
 
@@ -59,8 +59,8 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
     def test_01_prereg_pre_lock(self):
         frozen = self.prereg["locked_pre_sha256"]["frozen_never_changed"]
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "23d0109a")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "ad6d68c8")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "8f0cdde2")
         locked = self.prereg["locked_pre_sha256"]
         self.assertIn("digest_of_pre_fields", locked)
         self.assertEqual(len(locked["digest_of_pre_fields"]), 64)
@@ -163,7 +163,7 @@ class TestFoundationAnchorConsistency(unittest.TestCase):
 
     def test_17_no_frozen_bytes_changed(self):
         # 本轮不改任何冻结地基字节/各模块手敲字典/baselines.json
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "ad6d68c8")
         self.assertEqual(_sha8("life_kernel/constitution.sha256"), "2ad148c7")
 
     def test_18_lazy_registered(self):

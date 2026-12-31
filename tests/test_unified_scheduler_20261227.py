@@ -21,16 +21,30 @@ def test_01_single_registry_three_roles():
     # §4S855 补记五（prereg fbc1c196 工具链充分性根治，判据同步非放宽）：
     # 新增 memory_cycle（记忆蒸馏/样本库欠账可视，永久项目 §9 零调度驱动根治）
     # 与 push_watch（推送账期告警），角色数 4→6；原有四角色判据逐字保留。
+    # §4S859（用户裁定 2026-12-30「仅保留删仓否决权，其余自主执行」）：
+    # 新增 proposal_adjudicate（提案自主裁定）与 push_execute（账期到期自主推送），
+    # 角色数 6→8；原有六角色判据逐字保留。
+    # §4S893（§17/§18 改进计划机制化后续）：新增 credential_probe（凭据可用性
+    # 探针）、order_dispatch（工单白名单派发）、change_eval（变更级评测），
+    # 角色数 8→11；原有八角色判据逐字保留。
     assert set(US.ROLES) == {"watchdog", "self_heal", "self_evolution",
-                             "consolidation", "memory_cycle", "push_watch"}
+                             "consolidation", "memory_cycle", "push_watch",
+                             "proposal_adjudicate", "push_execute",
+                             "credential_probe", "order_dispatch", "change_eval"}
     assert US.ROLE_ORDER == ("watchdog", "self_heal", "self_evolution",
-                             "consolidation", "memory_cycle", "push_watch")
+                             "consolidation", "memory_cycle", "credential_probe",
+                             "push_watch", "proposal_adjudicate", "push_execute",
+                             "order_dispatch", "change_eval")
     assert US.ROLES["watchdog"]["command"][1:] == ["tools/status.py", "--quick"]
     assert US.ROLES["self_evolution"]["command"][1:] == ["tools/heartbeat_evolution.py", "--run"]
     assert US.ROLES["consolidation"]["command"][1:] == ["tools/nightly_consolidation.py", "--persist"]
     assert US.ROLES["memory_cycle"]["side_effect"] == "readonly_report"
     assert US.ROLES["push_watch"]["side_effect"] == "readonly"
     assert US.ROLES["watchdog"]["side_effect"] == "readonly"
+    assert US.ROLES["proposal_adjudicate"]["command"][1:] == ["tools/autonomous_ops.py", "adjudicate"]
+    assert US.ROLES["proposal_adjudicate"]["side_effect"] == "append_decisions_ledger"
+    assert US.ROLES["push_execute"]["command"][1:] == ["tools/autonomous_ops.py", "push"]
+    assert US.ROLES["push_execute"]["side_effect"] == "conditional_push_via_double_gate"
 
 
 def test_02_period_keys_and_due_rules():

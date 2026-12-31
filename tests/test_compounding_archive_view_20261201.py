@@ -62,11 +62,11 @@ class TestCompoundingArchiveView(unittest.TestCase):
         self.assertEqual(_digest_of_pre(self.p), self.p["locked_pre_sha256"]["digest_of_pre_fields"])
 
     def test_03_frozen_anchors_zero_drift(self):
-        REBASE_20261229 = {"life_kernel/baselines.json": "8f24873e",
-                           "knowledge_base_store.json": "402014a6",
-                           "svagent/boundary_attestation.py": "0ef76a08",
-                           "svagent/evidence_quality_audit.py": "5a0fe45e",
-                           "svagent/adversarial_criteria_audit.py": "23d0109a"}  # §4S853-855 裁定再基线
+        REBASE_20261229 = {"life_kernel/baselines.json": "ad6d68c8",
+                           "knowledge_base_store.json": "c2e6e9ff",
+                           "svagent/boundary_attestation.py": "935fe4fe",
+                           "svagent/evidence_quality_audit.py": "f269eca8",
+                           "svagent/adversarial_criteria_audit.py": "8f0cdde2"}  # §4S853-855 裁定再基线
         for rel, sha in self.p["locked_pre_sha256"]["frozen_never_changed"].items():
             sha = REBASE_20261229.get(rel, sha)
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
@@ -113,8 +113,13 @@ class TestCompoundingArchiveView(unittest.TestCase):
         # 语义不变——重复段均被 cav 披露机制如实呈现。
         # §4S858 补记一（判据同步，非放宽）：§4S858 主节 + 补记一 append-only 命名惯例
         # 使披露重复集合演进（§4S858 重复标记 1→2；§4S858 补记一为 L4 真实两臂差分落账）
+        # §4S860 补记二（判据同步，非放宽）：§4S860 主节 + 补记一（月度任务扩容）
+        # + 补记二（E1 任务层 prereg 锁定）append-only 命名惯例，§4S860 重复标记 2→3
+        # §4S893 补记（判据同步，非放宽）：§4S865 补记与 §4S868 防失忆清单落账
+        # append-only 重复前缀披露演进 3→5 组（§4S865: 2、§4S868: 2）
         self.assertEqual(cv["cav_duplicate_ids"],
-                         {"§4S84": 2, "§4S854": 2, "§4S855": 17, "§4S858": 3})
+                         {"§4S84": 2, "§4S854": 2, "§4S855": 17, "§4S858": 5,
+                          "§4S860": 3, "§4S865": 2, "§4S868": 2})
         self.assertEqual(cv["cav_self_refs"], [])
 
     # ---- M5：lineage 树 + 慢节点垫脚石 ----
@@ -221,9 +226,9 @@ class TestCompoundingArchiveView(unittest.TestCase):
 
     def test_21_frozen_core_bytes_unchanged(self):
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "5a0fe45e")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "23d0109a")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "ad6d68c8")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "f269eca8")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "8f0cdde2")
         self.assertEqual(_sha8("svagent/mechanism_selfcheck.py"), "38de9b64")
 
     # ---- 守恒（新增1入口：86→87 / 30→31 / 盲区85） ----

@@ -139,7 +139,7 @@ def test_12_seven_piece_zero_side_effect(K):
         "life_kernel/data/inbound_inbox.jsonl": "8806b248",
         "DECISIONS_20261127.json": "91114955",
         "gap_archive_20261128.json": "d73bfef5",
-        "knowledge_base_store.json": "402014a6",
+        "knowledge_base_store.json": "c2e6e9ff",
     }
     for rel, prefix in expected.items():
         assert _sha(os.path.join(ROOT, rel)).startswith(prefix), rel

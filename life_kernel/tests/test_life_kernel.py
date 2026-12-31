@@ -54,7 +54,11 @@ def test_sense_reads_real_repo_state():
     s = K.sense()
     assert s["audit_dirs_count"] >= 60
     assert s["kb_count"] >= 195
-    assert set(s["kb_kinds"]).issubset({"reasoning_lesson", "external_insight", "thinking_experience"})
+    # §4S893 同步：KINDS 扩 audit_finding/external_finding（外部精研蒸馏两类一手
+    # 结论条目，svagent/knowledge_base.py 封闭登记表），判据同步非放宽
+    assert set(s["kb_kinds"]).issubset({"reasoning_lesson", "external_insight",
+                                        "thinking_experience", "audit_finding",
+                                        "external_finding"})
     assert len(s["topic_map"]) >= 10
     assert s["time_budget"] in {"morning", "afternoon", "evening"}
     assert s["timestamp"].endswith("Z")

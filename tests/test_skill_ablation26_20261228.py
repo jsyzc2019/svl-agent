@@ -149,7 +149,11 @@ def test_06_shift_left_witness_for_vendor_fix():
     rows = [json.loads(x) for x in ledger.read_text(encoding="utf-8").splitlines() if x.strip()]
     # §4S855：台账 append-only 持续追加（memory_distiller/selfcheck 根治等后续轮），
     # 改为按指纹定位本见证行——「已 append」语义不变，不再钉瞬时计数
-    mine = [r for r in rows if r.get("check", {}).get("fingerprint") == "15df556b1f1cbce0"]
+    # §4S893 容错：台账 append-only，历史行存在 check 为 str 的异型形态
+    # （§4S868 wiring-order-guard），不可回改历史行——过滤时跳过非 dict 行，
+    # 目标断言（指纹行内容逐字段核对）不变。
+    mine = [r for r in rows if isinstance(r.get("check"), dict)
+            and r["check"].get("fingerprint") == "15df556b1f1cbce0"]
     assert len(mine) == 1 and mine[0]["status"] == "ACCEPTED"
     assert any(r["status"] == "ACCEPTED" for r in rows)
     for r in rows:

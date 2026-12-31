@@ -40,8 +40,8 @@ class TestP3ArgumentReady(unittest.TestCase):
         self.assertGreaterEqual(v["corroboration_ratio"], v["corroboration_ratio_strict"])
         self.assertTrue(v["dual_view_already_exposed"])
         self.assertTrue(v["kb_in_seven_piece"])  # KB 字节仍属七件套
-        self.assertEqual(v["kb_sha8"], "402014a6")
-        self.assertEqual(_sha8("knowledge_base_store.json"), "402014a6")  # 用户裁定再基线（baselines.json _rebasing_20261229）
+        self.assertEqual(v["kb_sha8"], "c2e6e9ff")
+        self.assertEqual(_sha8("knowledge_base_store.json"), "c2e6e9ff")  # 用户裁定再基线（baselines.json _rebasing_20261229）
 
     def test_03_truth_round_split_no_byte(self):
         v = P.truth_round_view()
@@ -104,7 +104,7 @@ class TestByteZeroDrift(unittest.TestCase):
         expected = {
             "authoritative_state.json": "5f7a2584",
             "life_kernel/data/heartbeat_log.jsonl": "ea749f76",
-            "knowledge_base_store.json": "402014a6",
+            "knowledge_base_store.json": "c2e6e9ff",
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)

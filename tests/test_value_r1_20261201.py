@@ -238,12 +238,12 @@ class TestConservationAndZeroDrift(unittest.TestCase):
             "life_kernel/data/inbound_inbox.jsonl": "8806b248",
             "DECISIONS_20261127.json": "91114955",
             "gap_archive_20261128.json": "d73bfef5",
-            "knowledge_base_store.json": "402014a6",
+            "knowledge_base_store.json": "c2e6e9ff",
         }
         for rel, sha in expected.items():
             self.assertEqual(_sha8(rel), sha, rel)
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "ad6d68c8")
         self.assertEqual(_sha8("svagent/audit_backlog.py"), "ad593630")
         self.assertEqual(_sha8("svagent/append_only_integrity.py"), "a9d920c0")
         c = open(os.path.join(_ROOT, "life_kernel/constitution.sha256")).read()
@@ -255,7 +255,7 @@ class TestConservationAndZeroDrift(unittest.TestCase):
         # 本轮零改动文件的 pre 锁与现场一致
         self.assertEqual(_sha8("life_kernel/kernel.py"), locks["life_kernel/kernel.py"])
         # baselines.json 2026-12-29 用户裁定再基线（§4S853-855，见 baselines.json _rebasing_20261229）
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "8f24873e")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "ad6d68c8")
         self.assertEqual(locks["svagent/remodel_plan.py"], "1cf6176c")
         self.assertEqual(locks["svagent/__init__.py"], "12477df8")
         # 解释边界：授权接住，但语义翻转须逐项亲裁、不能由 agent 自我赋权

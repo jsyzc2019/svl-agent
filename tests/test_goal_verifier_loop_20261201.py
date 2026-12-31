@@ -54,14 +54,14 @@ class TestPreregLock(unittest.TestCase):
             # §4S853-855 用户裁定再基线覆盖（prereg 历史锁不动）：KERNEL 7.5.0 冻结基线重钉、
             # KB-DIST 写回再基线、P0 根治六模块、§4S851-855 台账诚实演进，精确同步不放宽
             if rel == 'life_kernel/kernel.py': sha = 'b030e858'
-            if rel == 'life_kernel/baselines.json': sha = '8f24873e'
-            if rel == 'knowledge_base_store.json': sha = '402014a6'
+            if rel == 'life_kernel/baselines.json': sha = 'ad6d68c8'
+            if rel == 'knowledge_base_store.json': sha = 'c2e6e9ff'
             if rel == 'svagent/mechanism_selfcheck.py': sha = '38de9b64'
             if rel == 'svagent/compounding_archive_view.py': sha = '673a2fa0'
-            if rel == 'svagent/boundary_attestation.py': sha = '0ef76a08'
-            if rel == 'svagent/evidence_quality_audit.py': sha = '5a0fe45e'
-            if rel == 'svagent/adversarial_criteria_audit.py': sha = '23d0109a'
-            if rel == 'svagent/foundation_anchor_consistency.py': sha = '2980e7b7'
+            if rel == 'svagent/boundary_attestation.py': sha = '935fe4fe'
+            if rel == 'svagent/evidence_quality_audit.py': sha = 'f269eca8'
+            if rel == 'svagent/adversarial_criteria_audit.py': sha = '8f0cdde2'
+            if rel == 'svagent/foundation_anchor_consistency.py': sha = '528cd486'
             if rel == 'svagent/secondary_contract.py': sha = '644fabaf'
             if rel == 'svagent/proof_claim_comparator.py': sha = '3acf962c'
             self.assertEqual(_sha8(rel), sha, rel)

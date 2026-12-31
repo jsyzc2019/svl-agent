@@ -276,7 +276,7 @@ def consistency_check() -> dict:
 def _foundation_snapshot() -> dict:
     """只读地基 17 文件 sha8，用于零漂移核验。"""
     paths = {
-        "life_kernel/kernel.py": "b030e858", "life_kernel/baselines.json": "8f24873e",
+        "life_kernel/kernel.py": "b030e858", "life_kernel/baselines.json": "ad6d68c8",
         "life_kernel/constitution.sha256": "2ad148c7", "svagent/remodel_plan.py": "5b5f1e40",
         "svagent/audit_restructure.py": "80f634d9", "svagent/value_foundation.py": "9d59cbe5",
         "svagent/value_adjudication.py": "d577d47d", "svagent/clause_review_board.py": "3332a34b",
@@ -284,7 +284,7 @@ def _foundation_snapshot() -> dict:
         "svagent/probe_registry.py": "b9a739f9", "svagent/remediation_convergence.py": "13c18797",
         "svagent/batch_mandate_adjudication.py": "ce394ce9", "svagent/ruling_intake.py": "1a62b439",
         "svagent/target_value_intake.py": None, "svagent/boundary_attestation.py": None,
-        "svagent/evidence_quality_audit.py": "5a0fe45e",
+        "svagent/evidence_quality_audit.py": "f269eca8",
     }
     drift = []
     for p, want in paths.items():

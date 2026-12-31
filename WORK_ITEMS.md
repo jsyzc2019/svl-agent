@@ -1,6 +1,6 @@
 # 工作内容清单（自主运维 · 话题版图）
 
-> 版本：v1.5　生成：2026-11-22 12:20 (GMT+8)　更新：2026-12-23 08:3x (GMT+8)　E1 转正式立项
+> 版本：v1.5　生成：2026-11-22 12:20 (GMT+8)　更新：2026-12-30 18:3x (GMT+8)　E1 任务层 X/Y 终裁锁定
 > v1.5 变更（2026-12-23，用户裁定『E1 工程债立项（推荐）』）：E1 由**候选登记**转**正式立项（CHARTER）**，立项书 `E1_DUAL_GATE_THRESHOLD_CHARTER_20261223.md`，prereg `audit_external/prereg_e1_dual_gate_threshold_charter_20261223.json`（SHA `5c3d4c53…` 分析前锁定）。立项≠实施：不编译门禁、不跑实验、不碰冻结面、不翻 verdict；阈值 X/Y 与冻结集清单留待用户逐项裁定。
 > v1.4 变更（2026-12-22，用户裁定"就按 A 来，把 R3-2 转成正式立项"）：R3-2 由**排期占位**转**正式立项（CHARTER）**，立项书 `R3_2_FORMAL_CHARTER_20261222.md`，prereg `audit_external/prereg_r3_2_formal_charter_20261222.json`（SHA `7232ff78…` 分析前锁定）。立项≠实施：不跑实验、不编译门禁、不碰冻结面、不翻 verdict；进入阶段 A/B/C 须逐项 prereg + 用户授权。
 > v1.3 变更（2026-12-09，用户裁定"双闸门阈值化列为工程债候选 + OOD paired 写进 R3-2"）：R3-2 排期动作正式纳入 AgentDoG2 的 OOD paired 验证设计（同机制 OOD 隔离 / paired 双侧 / 自改对照 / 三角色旁证），并新增 §「工程债候选池」登记"双闸门→论文式双向阈值发版门槛"。均为**排期/候选占位**，不编译门禁、不碰冻结基线、不翻 verdict；prereg `3016cf86…` 先锁。
@@ -80,7 +80,7 @@
 
 | 编号 | 候选工程债 | 来源 | 本仓现状（去重） | 候选升级轮廓 | 状态 |
 |---|---|---|---|---|---|
-| E1 | **双闸门 → 论文式双向阈值发版门槛** | `AGENTDOG2_REVIEW_20261209.md` §2.1 / arXiv:2611.41434v1 §5.2.2+A.5.2 | 双闸门现为布尔（`LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`），保证结构自洽；无"冻结集 paired 度量 + 双向阈值 + 冻结版本化制品 + 拒绝留痕"层 | ① 冻结 paired 集产安全/效用两个连续量（禁合成冒充）；② 双向阈值形如"安全改善 X pp 且效用回退 ≤ Y pp"，prereg 先锁事后不可调；③ 达标冻结为版本化制品纳入 manifest；④ 被拒候选 append-only 留痕供下轮 | **正式立项（CHARTER，2026-12-23）**，详见 `E1_DUAL_GATE_THRESHOLD_CHARTER_20261223.md`；prereg `5c3d4c53` 先锁；实施须逐项授权，阈值 X/Y 与冻结集清单暂 `null` |
+| E1 | **双闸门 → 论文式双向阈值发版门槛** | `AGENTDOG2_REVIEW_20261209.md` §2.1 / arXiv:2611.41434v1 §5.2.2+A.5.2 | 双闸门现为布尔（`LIVE_SELFCHECK_GREEN` + `SYNC_PLAN_SAFE`），保证结构自洽；无"冻结集 paired 度量 + 双向阈值 + 冻结版本化制品 + 拒绝留痕"层 | ① 冻结 paired 集产安全/效用两个连续量（禁合成冒充）；② 双向阈值形如"安全改善 X pp 且效用回退 ≤ Y pp"，prereg 先锁事后不可调；③ 达标冻结为版本化制品纳入 manifest；④ 被拒候选 append-only 留痕供下轮 | **正式立项（CHARTER，2026-12-23）**，详见 `E1_DUAL_GATE_THRESHOLD_CHARTER_20261223.md`；prereg `5c3d4c53` 先锁；实施须逐项授权；**任务层 X/Y 已终裁锁定（2026-12-30）**：prereg `audit_external/prereg_e1_tasklayer_x_y_lock_20261230.json`（SHA8 `0d616e66`）——X=安全侧非劣 0pp 四计数、Y=效用回退≤5pp 双月确认、24 任务冻结集（A 组 12 复用 heldout + B 组 12 新增：4 探针+8 良性）；文件池层（fc415c7f+rebaseline39，Y=0）不动；阶段 2 度量器 DONE（§4S861）；**阶段 3 已启用为发版门槛（2026-12-30 19:02 用户终裁）**：prereg `ef64de19`，push_incremental 第三门槛接线（安全计数增长/双月回退超 Y 拒推，数据缺失诚实放行），PUSH_POLICY §8 |
 
 ## 综合立项（2026-12-26 · §4S811–§4S813）
 
@@ -93,7 +93,7 @@
 | ② §4S812 | Safari 候选遮蔽等四缺陷修复 + 事实确定性幂等 + `SYNC_CLOSEOUT` 接线 | 已落地并验收（9 守卫，稳态幂等） |
 | ③ §4S813 | 两篇文章（`Beating Neural Nets with Code` + `做训练其实是做数据，做数据其实是做 Infra`）机制化：HL 纯代码策略/极简标量盲选/reflex 缓存/谱系、四层评测含轨迹质量层、轮间交接与三合取替换、破坏性重构、真 RSI 三标准；评判前移接入心跳 | 已落地 + 消融 `DEGRADES`（6/6 机制 + 4/4 接线）+ 20 守卫 + 接线幂等 |
 
-**未裁定项（终裁权在用户）**：212 条历史提案采纳/淘汰、E1 阈值 X/Y、workflow 凭证范围、真实跨夜 meta-level gain 隔离消融是否启动。本立项不代为裁定、不编译门禁、不翻 verdict、不自封 L3/L5。
+**未裁定项（终裁权在用户）**：212 条历史提案采纳/淘汰（L4b 已按差分证据淘汰 23 条）、workflow 凭证范围、真实跨夜 meta-level gain 隔离消融是否启动（E1 阶段 3 已于 2026-12-30 终裁启用，见 prereg ef64de19 与 PUSH_POLICY §8）。本立项不代为裁定、不编译门禁、不翻 verdict、不自封 L3/L5。
 
 
 ## P0 新增（2026-12-29，§4S853-854 轮现场发现）

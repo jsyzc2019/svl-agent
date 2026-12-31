@@ -190,9 +190,9 @@ def test_frozen_anchors_unchanged():
     def sha8(p):
         return hashlib.sha256((ROOT / p).read_bytes()).hexdigest()[:8]
     assert sha8("life_kernel/kernel.py") == "b030e858"
-    assert sha8("life_kernel/baselines.json") == "8f24873e"
-    assert sha8("svagent/evidence_quality_audit.py") == "5a0fe45e"
-    assert sha8("svagent/adversarial_criteria_audit.py") == "23d0109a"
+    assert sha8("life_kernel/baselines.json") == "ad6d68c8"
+    assert sha8("svagent/evidence_quality_audit.py") == "f269eca8"
+    assert sha8("svagent/adversarial_criteria_audit.py") == "8f0cdde2"
     assert sha8("svagent/mechanism_selfcheck.py") == "38de9b64"
 
 

@@ -264,11 +264,23 @@ def test_12_m9_parallel_session_gate_wired_fail_closed():
     assert empty["outcome"] == "NO_LIVE_INPUT" and "空列表" in empty["missing_input"]
     assert row9(sessions=bad_sessions)["outcome"] == "GAP"
 
-    # 现场口径不变：无事件 + 无 .git → NO_LIVE_INPUT，但明确报告并行门未接输入
+    # 动态现场口径（B63 后修正）：推送器 §4S835 每次成功推送都会写 M9_HANDOFF_PACKET
+    # 事件（committed=false 因推送后本地补记增量未提交）——门对真实事件 fail-closed
+    # 判 GAP 是正确行为；仅当事件台账确无该事件时才应 NO_LIVE_INPUT。
+    events_path = ROOT / "life_kernel/data/agent_handover_events.jsonl"
+    has_m9_event = False
+    if events_path.exists():
+        has_m9_event = any(
+            '"event": "M9_HANDOFF_PACKET"' in l or '"event":"M9_HANDOFF_PACKET"' in l
+            for l in events_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            if l.strip())
     live = [x for x in B.build_board()["rows"] if x["tip"] == 9][0]
-    assert live["outcome"] == "NO_LIVE_INPUT"
-    assert "parallel_session_event=absent" in live["evidence"]
-    assert "M9_PARALLEL_SESSIONS" in live["missing_input"]
+    if has_m9_event:
+        assert live["outcome"] == "GAP"
+        assert any("blockers=" in e for e in live["evidence"])
+    else:
+        assert live["outcome"] == "NO_LIVE_INPUT"
+        assert "M9_PARALLEL_SESSIONS" in live["missing_input"]
 
 
 def test_13_m9_handoff_packet_auto_emit_fail_closed(tmp_path):

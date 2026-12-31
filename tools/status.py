@@ -187,7 +187,12 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
                 and all(r.get("verdict") == "GAP_INCONCLUSIVE"
                         and r.get("auto_adopt_allowed") is False
                         for r in board["rows"]))
-    all_ok = frozen_ok and verdict["verdict_ok"] and auth_ok and manifest["ok"] and board_ok
+    # §4S868 防失忆禁止清单守卫：FORBIDDEN_LIST.md 字节锁+三行唯一性，失配即 RED（用户裁定 2026-12-30）
+    # §4S868-fix：计算必须位于 all_ok 之前（首版接线错序触发 UnboundLocalError，shift-left 红→绿见证见 audit_forbidden_list_20261230/witness_wiring.json）
+    from tools import forbidden_guard as FG
+    fguard = FG.check()
+    fguard_ok = fguard["ok"]
+    all_ok = frozen_ok and verdict["verdict_ok"] and auth_ok and manifest["ok"] and board_ok and fguard_ok
 
     # §4S835-rootfix：把「调度到期未执行」纳入开局一屏只读可见性，不并入 all_ok、不伪造执行
     from tools import unified_scheduler as US
@@ -196,6 +201,7 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
         "frozen": frozen, "frozen_ok": frozen_ok,
         "verdict": verdict, "authority": authority, "authority_ok": auth_ok,
         "manifest": manifest,
+        "forbidden_guard": fguard,
         "handover_board": {"rows": board["summary"]["rows"], "pass": board["summary"]["pass"],
                            "gap": board["summary"]["gap"],
                            "no_live_input": board["summary"]["no_live_input"],
@@ -215,6 +221,10 @@ def do_quick(verbose: bool = True) -> tuple[bool, dict]:
         print(f"  [{'OK' if auth_ok else 'FAIL'}] {authority}")
         print("── 发布 manifest ──")
         print(f"  [{'OK' if manifest['ok'] else 'FAIL'}] {manifest['detail']}")
+        print("── 防失忆禁止清单（FORBIDDEN_LIST.md，§4S868）──")
+        fg = detail["forbidden_guard"]
+        print(f"  [{'OK' if fg['ok'] else 'FAIL'}] sha8={fg.get('sha8')} "
+              f"checks={sum(1 for c in fg['checks'] if c['ok'])}/{len(fg['checks'])}")
         hb = detail["handover_board"]
         print("── 大任务承接 12 项看板 ──")
         print(f"  [{'OK' if hb['ok'] else 'FAIL'}] rows=12 PASS={hb['pass']} GAP={hb['gap']} "

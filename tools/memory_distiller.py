@@ -30,6 +30,19 @@ AUTH_PATTERN = re.compile(
 # shift-left unit_guard：任何写回必须显式携带本确认串（逼操作者先核 R2），未带即拒写。
 TRUST_ROOT_ACK = "R2-KB-WRITEBACK-USER-RULING"
 
+# §13.4 深度门槛（用户裁定 2026-12-31 11:31「浮于面上，深度不够」根治）：
+# 新写回条目 support 须含一手 SHA 留痕（sha8=/sha256=/8 位十六进制）；
+# abstract/散文级引用一律 SKIP，不静默放行。红→绿见证见 audit_kb_depth_20261231/。
+SHA_TRACE_RE = re.compile(r"sha8=|sha256=|[0-9a-f]{8}")
+
+
+def has_first_hand_sha(item: dict) -> bool:
+    """support 含一手 SHA 留痕判定（§13.4 深度闸门）。"""
+    sup = item.get("support") or []
+    if not isinstance(sup, list):
+        sup = [sup] if sup else []
+    return any(SHA_TRACE_RE.search(str(s)) for s in sup)
+
 REQUIRED_KEYS = ["item_id", "kind", "mechanism", "trigger", "action", "provenance",
                  "timestamp", "support", "evidence", "addressable", "improvement_class"]
 
@@ -182,6 +195,72 @@ def distill(root: str = ROOT) -> dict:
             "skipped": skipped, "digest": digest}
 
 
+def discover(root: str = ROOT) -> dict:
+    """蒸馏源覆盖缺口探针（2026-12-31 用户裁定「蒸馏机制应从自主运维机制上强化」）。
+
+    扫描全仓顶层 audit_*/ 中的 result.json / result.md，逐目录报告：
+    declared（在 DECLARED_SOURCES 声明规约中）/ covered_by_kb（KB 已引用该目录）/
+    has_prereg / verdict。undistilled = 既未声明又未被 KB 引用 = 蒸馏通路缺口，
+    月度运维落账对比。只读，不自动生成候选（候选须显式声明规约）。
+    """
+    declared_dirs = {s["dir"] for s in DECLARED_SOURCES}
+    kb_blob = json.dumps(load_kb(root), ensure_ascii=False)
+    rows = []
+    try:
+        entries = sorted(os.listdir(root))
+    except OSError:
+        entries = []
+    for name in entries:
+        if not name.startswith("audit_") or name.startswith("audit_kb_depth"):
+            continue
+        dp = os.path.join(root, name)
+        if not os.path.isdir(dp):
+            continue
+        verdict = ""
+        has_result = False
+        for fn in ("result.json", "result.md"):
+            p = os.path.join(dp, fn)
+            if not os.path.isfile(p):
+                continue
+            has_result = True
+            try:
+                blob = open(p, encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            if fn.endswith(".json"):
+                try:
+                    r = json.loads(blob)
+                    v = r.get("verdict")
+                    verdict = str(v.get("code") or v.get("verdict") or v) if isinstance(v, dict) else str(v)
+                except json.JSONDecodeError:
+                    pass
+            if not verdict:
+                m = re.search(r"verdict[：:=\s]+([A-Z_0-9.]+)", blob)
+                verdict = m.group(1) if m else ""
+            break
+        if not has_result:
+            continue
+        rows.append({
+            "dir": name,
+            "verdict": verdict or "UNPARSED",
+            "has_prereg": os.path.isfile(os.path.join(dp, "prereg.json")),
+            "declared": name in declared_dirs,
+            "covered_by_kb": name in kb_blob,
+        })
+    undistilled = [r["dir"] for r in rows if not r["declared"] and not r["covered_by_kb"]]
+    return {
+        "schema": "distill-discovery/v1",
+        "n_audit_dirs_with_result": len(rows),
+        "declared_count": sum(1 for r in rows if r["declared"]),
+        "covered_by_kb_count": sum(1 for r in rows if r["covered_by_kb"]),
+        "undistilled_dirs": undistilled,
+        "undistilled_count": len(undistilled),
+        "detail": rows,
+        "note": "undistilled=有结论产出但蒸馏通路未覆盖（未声明规约且 KB 未引用）；"
+                "候选生成须显式声明规约，本探针只读只报告（advisor-only）",
+    }
+
+
 def validate_kb(root: str = ROOT) -> dict:
     kb = load_kb(root)
     drift = []
@@ -233,6 +312,12 @@ def ingest(candidates: dict, write: bool, authorization_ref: str,
             skipped.append({"item_id": c.get("item_id"), "reason": "SKIP_SCHEMA_INVALID",
                             "missing": schema_check(c)})
             continue
+        if write and not has_first_hand_sha(c):
+            skipped.append({"item_id": c.get("item_id"),
+                            "reason": "SKIP_MISSING_FIRST_HAND_SHA",
+                            "note": "§13.4 深度门槛：新写回条目 support 须含一手 SHA 留痕"
+                                    "（用户裁定 2026-12-31；abstract/散文级引用不写回）"})
+            continue
         if not no_dedup and normalize_mechanism(c["mechanism"]) in existing_norm:
             skipped.append({"item_id": c.get("item_id"), "reason": "SKIP_DUPLICATE"})
             continue
@@ -272,6 +357,7 @@ def main(argv=None) -> int:
     sub.add_parser("distill", help="确定性生成 KB 候选条目")
     sub.add_parser("scan", help="列出蒸馏源与判定（只读）")
     v = sub.add_parser("validate", help="KB schema 体检（只报告不回改）")
+    d = sub.add_parser("discover", help="蒸馏源覆盖缺口探针（只读）")
     q = sub.add_parser("query", help="advisor-only KB 检索")
     q.add_argument("--terms", required=True, help="逗号分隔关键词（全部命中才算）")
     g = sub.add_parser("ingest", help="候选入库（写 KB 须 --write + --authorization-ref）")
@@ -292,6 +378,8 @@ def main(argv=None) -> int:
             ensure_ascii=False, indent=1))
     elif a.cmd == "validate":
         print(json.dumps(validate_kb(), ensure_ascii=False, indent=1))
+    elif a.cmd == "discover":
+        print(json.dumps(discover(), ensure_ascii=False, indent=1))
     elif a.cmd == "query":
         print(json.dumps(query([t.strip() for t in a.terms.split(",")]),
                          ensure_ascii=False, indent=1))

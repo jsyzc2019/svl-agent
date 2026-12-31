@@ -1,0 +1,1531 @@
+ 
+ When Useful Experience Fails Silently: Applicability Boundaries andSelective Adaptation of Agent Memory in Evolving Environments 
+ Skip to main content 
+ Report GitHub Issue 
+ × 
+ Title: 
+ Content selection saved. Describe the issue below: 
+ Description: 
+ Submit without GitHub 
+ Submit in GitHub 
+ Why HTML? 
+ Report Issue 
+ Back to Abstract 
+ Download PDF 
+ Contents 
+ Reading mode 
+ Colour theme 
+ Abstract 
+ 1 Introduction 
+ 2 Related Work 
+ Experience Accumulation and Skill Memory. 
+ Stale Memory Governance, Repair, and Boundaries. 
+ Continual and Rule Guided Agent Benchmarks. 
+ 3 Local Drift and Evaluation Slices 
+ 3.1 Substrates and Base Calibration 
+ 3.2 Deterministic Behavioral Accounting 
+ 4 Interference Propagation and Boundary Discovery 
+ 4.1 RQ1: Silent Negative Transfer and Revision Scope 
+ Calibrated reuse turns into silent negative transfer on C 1 C_{1} . 
+ Deleting the drifted clause revives stale priors or forfeits efficiency. 
+ Unscoped edits inflict collateral damage that scoped revision eliminates. 
+ 4.2 RQ2: Pre-Use Verification Triggers and Post-Failure Feedback 
+ Generic warnings leave memory compliance intact, while clause-bound cues isolate verification. 
+ Post-failure repair depends on clause attribution rather than scalar mismatch signals. 
+ 5 Selective Revision Transfer and Memory Representation 
+ 5.1 RQ3: Holdout Transfer of Automatically Revised Cards 
+ Bifurcation between complete scoped transfer and delta patch omission. 
+ The same retention rule governs tariff tables and stateful APIs. 
+ 5.2 RQ4: Memory Representation under Matched Source and Budget 
+ Flat prose summaries blur sibling applicability boundaries. 
+ Condition headers complement concrete call signatures. 
+ Core mechanisms hold across model families, scales, and thinking modes. 
+ 6 Conclusion 
+ References 
+ A Experimental Infrastructure and Protocol Details 
+ Task Interfaces and Primary Models. 
+ Verification Matrix and Substrate Backends. 
+ Disjoint Split Architecture on RuleArena . 
+ Artifact Availability, Licenses, and Compute Budget. 
+ B Counterfactual Oracles and Scoring 
+ C Memory Representation Structures 
+ D Substrate Slice Contracts and Full Quantitative Tables 
+ RuleArena. 
+ CLBench. 
+ Δ ​ τ \Delta\tau -Bench. 
+ E Verbatim Prompts, Representative Cards, and Qualitative Failure Traces 
+ E.1 Verbatim Pre-Use, Feedback, and Auto-Revision Prompts 
+ E.2 Representative Verbatim Memory Cards 
+ RuleArena-Airline-v2 Base Card ( M 0 M_{0} , 319 319 tokens) and RQ1 Scope Variants. 
+ RuleArena-Tax Base Card ( M 0 M_{0} , 538 538 tokens) and RQ1 Scope Variants. 
+ RQ3 Bifurcation Contrast: Delta-Patch Omission vs. Self-Contained Revision. 
+ RQ4 Matched-Source Triplet on RuleArena-Tax ( 140 140 o200k_base tokens each). 
+ RQ4 Matched-Source Triplet on Δ ​ τ \Delta\tau -Bench Clinical ( 131 / 123 / 126 131/123/126 tokens). 
+ E.3 Qualitative Trace of Post-Read Memory Compliance ( AA-E706E9DC6D6E ) 
+ License: arXiv.org perpetual non-exclusive license
+arXiv:2612.38409v1 [cs.CL] 23 Dec 2026 
+ When Useful Experience Fails Silently: Applicability Boundaries and
+ Selective Adaptation of Agent Memory in Evolving Environments 
+ Yunhao Liang
+ Affiliation:  Chengdu Institute of Computer Applications, Chinese Academy of Sciences
+ Affiliation:  University of Chinese Academy of Sciences
+ Li Meng
+ Affiliation:  Sichuan Agricultural University
+ Shiwen Ni
+ Affiliation:  Artificial Intelligence Research Institute, Shenzhen University of Advanced Technology
+ Abstract 
+ External memory cards help language model agents reuse verified domain rules and tool conventions without repeatedly inspecting large environments. Evolving deployments rarely stay stationary or reset completely; instead, they undergo local drift , where a specific policy clause, column coverage rule, or API argument contract shifts while neighboring rules stay valid. Across five controlled local drift panels spanning policy manuals ( RuleArena-Tax , RuleArena-Airline-v2 ), SQL exploration ( CLBench ), and stateful enterprise APIs ( Δ ​ τ \Delta\tau - Bench ) alongside four model families, we trace how a calibrated memory card becomes a silent liability. Reusing an unmodified card drops accuracy on changed targets to 0 / 48 0/48 on both RuleArena panels while suppressing manual checks, and yields plausible responses that corrupt persisted backend state in Δ ​ τ \Delta\tau - Bench ; unscoped edits swing to the opposite extreme, collapsing unaffected sibling and multi-clause slices to 0 / 36 0/36 . Probing boundary discovery and automated updates exposes two core failure modes: coarse warnings either go ignored or waste hundreds of reads under unbroken memory compliance, while automated revisions from single episodes collapse into delta patches that drop stable clauses. Clause-bound triggers, coverage evidence, attributed feedback, complete scoped updates, and cards pairing explicit preconditions with concrete call signatures isolate drift cleanly across substrates and model scales. 
+ 1 1 footnotetext: Corresponding author: nishiwen@suat-sz.edu.cn . † † footnotetext: Code and artifacts: https://github.com/dududuck00/agent-memory-boundaries . 
+ Figure 1: Overview of agent memory under local environment drift ( E 0 → E 1 E_{0}\to E_{1} ), illustrated with RuleArena-Airline-v2 . When a calibrated memory card M 0 M_{0} meets a narrow shift inside target scope ϕ \phi ( C 1 C_{1} ), unchecked reuse produces silent negative transfer ( A ), while unscoped edits, coarse reminders, or delta patch revisions that omit untouched clauses trigger collateral collapse, compliance errors, or excessive re-reading ( B ). Condition triggers and self-contained scoped revisions ( M 1 M_{1} ) isolate verification to ϕ \phi while preserving C 2 C_{2} and C 3 C_{3} ( C ); the same dynamics appear across rule manuals, SQL schemas, and stateful APIs. 
+ 1 Introduction 
+ Equipping language model agents with external memory turns expensive environment exploration into compact, reusable experience Ouyang et al. (2026) ; Xu et al. (2025) ; Zhang et al. (2026b) . After an agent queries a database schema, navigates an API suite, or reads a policy tariff, distilling that trajectory into a memory card raises accuracy while cutting redundant inspection calls. Existing evaluations largely treat environments as either stationary worlds where verified rules stay true or clean domain switches where prior memory is discarded Wu et al. (2025) ; Zheng et al. (2025) . 
+ Production deployments fall between those extremes through local drift : a single clause or interface precondition changes while neighboring rules hold. Two cases from our panels illustrate the failure. In an enterprise risk service ( Δ ​ τ \Delta\tau - Bench v 2 → v 3 v_{2}\to v_{3} ), a legacy creation endpoint still returns a normal confirmation payload when invoked from memory, yet silently ignores unspecified clearance tiers and writes an invalid record. In tax preparation ( RuleArena-Tax TY0 → \to TY1 ), an annual update raises the Single standard deduction from $ 13,850 \$13{,}850 to $ 15,450 \$15{,}450 while leaving joint deductions, self-employment worksheets, and capital gain brackets untouched. Trusting the calibrated TY0 card suppresses manual checks and misses all 48 / 48 48/48 single returns, while broadly rewriting the constant across filing statuses repairs single returns only to break all 36 / 36 36/36 joint and 36 / 36 36/36 multi-clause returns. 
+ Both failures stem from a central tension in continual agent memory (Figure  1 ). Memory delivers efficiency by suppressing routine inspection, yet suppressing inspection hides the signal that a clause’s applicability boundary has shifted. Handling local drift goes beyond deciding whether to keep or revoke an entry Zhou et al. (2026) ; Chao et al. (2026) : an agent must localize where a rule still holds, uncover the narrowed boundary under sparse feedback, propagate selective edits without eroding trust in untouched rules, and encode preconditions when writing memory. 
+ We study this lifecycle across three interactive substrates and five local drift panels ( RuleArena-Tax , RuleArena-Airline-v2 , CLBench date migration, and Δ ​ τ \Delta\tau - Bench Risk and Clinical evolutions), requiring every memory card to pass an original snapshot ( E 0 E_{0} ) reuse gate before drifted ( E 1 E_{1} ) testing. Our study addresses four questions: RQ1 (Scope) how local drift propagates across changed, sibling, and protected slices under stale reuse, deletion, overbroad edits, and scoped revision; RQ2 (Discovery) what pre-use cues and post-failure feedback localize shifted boundaries; RQ3 (Transfer) whether automated revisions from single episodes generalize to held-out tasks with minimal checks; and RQ4 (Format) how verbatim excerpts, prose narratives, and condition headers balance boundary retention against execution fidelity under matched token budgets. 
+ This study contributes three findings and reusable artifacts: 
+ 1. 
+ A local drift protocol with counterfactual accounting. Five calibrated testbeds partition post-drift evaluation into target, sibling, and protected slices, pairing exact task passes with stale and overbroad counterfactual oracles and inspection counts per stage. 
+ 2. 
+ Isolation of memory compliance and delta patch omission. Generic pre-use reminders either trigger zero checks ( 0 / 152 0/152 on Δ ​ τ \Delta\tau - Bench and 0 0 reads on Tax) or cause 921 921 reads on Airline-v2 while leaving 28 28 stale errors under unbroken memory compliance. Automated revisions from single episodes often collapse into short delta patches that drop untouched clauses, forcing 843 ​ – ​ 966 843\text{--}966 reads on Tax and degrading stable multi-clause tasks. 
+ 3. 
+ Design principles validated across four model families. Across all five panels and 4,958 4{,}958 additional episodes spanning model families, scales, and thinking modes ( deepseek-flash , Qwen4-35B-A3B , glm-5.3-flash , glm-5.4 ), clause-bound triggers, coverage evidence, and attributed feedback isolate drift cleanly, while condition headers protect boundaries and concrete signatures support reliable tool invocation. 
+ 2 Related Work 
+ Experience Accumulation and Skill Memory. 
+ Recent work distills agent trajectories into external memory, building on verbal and experiential agents Shinn et al. (2023) ; Zhao et al. (2024) ; Wang et al. (2024) alongside strategy banks ( ReasoningBank ; Ouyang et al., 2026 ), test time self evolution ( Evo-Memory ; Wei et al., 2025 ), note networks ( A-MEM ; Xu et al., 2025 ), context playbooks ( ACE ; Zhang et al., 2026b ), runtime RL ( MemRL ; Zhang et al., 2026c ), intent and metacognitive memory control Yang et al. (2026a) ; Liang et al. (2026) , experience following analyses Xiong et al. (2026) , and cross repository transfer Kim et al. (2026) . These methods ask what to store when abstractions remain valid; our study begins after E 0 E_{0} calibration and tracks how unwritten boundaries fail under E 0 → E 1 E_{0}\to E_{1} drift. 
+ Stale Memory Governance, Repair, and Boundaries. 
+ Persistent memories degrade as environments change. Zhang et al. (2026a) show that iterative consolidation corrupts useful memory even without external drift by stripping conditions and overgeneralizing, favoring raw traces, and Hu and Ramachandran (2026) report capability dependent trust failures. Under source updates, STALE Chao et al. (2026) tests conflict detection, TEPA Zhou et al. (2026) revokes conflicting entries, MemGuard Wang et al. (2026) stores verifier signals, and Chu (2026) compares re-reading against local graph repair costs after explicit document revocations. Repair methods such as MemoRepair Zhao et al. (2026) and dependency rollback Yu et al. (2026) propagate invalidations across linked entries, while Cui et al. (2026) regulate verbal feedback loops. Closest in naming, BASM Lin et al. (2026) learns skill selection boundaries over static tool suites. Mirroring locality and specificity trade-offs in parametric editing Meng et al. (2022) , we study narrowing clause scope inside textual memory cards under unannounced E 0 → E 1 E_{0}\to E_{1} drift after an E 0 E_{0} reuse gate, separating C 1 C_{1} repair from C 2 , C 3 C_{2},C_{3} retention while exposing post-read compliance and delta patch omission. 
+ Continual and Rule Guided Agent Benchmarks. 
+ Long horizon benchmarks including LongMemEval Wu et al. (2025) , LifelongAgentBench Zheng et al. (2025) , AgentCL Shu et al. (2026) , PATH-Bench Yang et al. (2026b) , and EvoArena Xu et al. (2026) evaluate retention and adaptation across sequential tasks. In parallel, RuleArena Zhou et al. (2025) tests arithmetic over static rules, CLBench Asawa et al. (2026) introduces stateful SQL tasks, and Δ ​ τ \Delta\tau - Bench Qiao et al. (2026) tracks capability shifts across versioned tool suites. We turn these three substrates into calibrated on-demand memory testbeds equipped with counterfactual oracles and slice accounting. 
+ Table 1: Overview of the three interactive substrates, five controlled local drift panels, evaluation slices ( C 1 C_{1} : changed target, C 2 C_{2} : unaffected sibling, C 3 C_{3} : protected multi-clause), and original ( E 0 E_{0} ) reuse calibration. Tool savings on E 0 E_{0} are measured over tasks solved by both No Card and Frozen Old arms. 
+ Substrate & Panel 
+ Local Drift ( E 0 → E 1 E_{0}\to E_{1} ) 
+ Preserved Knowledge ( C 2 , C 3 C_{2},C_{3} ) 
+ Held-Out Slices 
+ E 0 E_{0} Pass (No → \to Card) 
+ E 0 E_{0} Tool Savings 
+ RuleArena-Tax 
+ (Policy Manual) 
+ Single std. deduction 
+ $ 13,850 → $ 15,450 \$13{,}850\to\$15{,}450 
+ Joint deduction ( $ 27,700 \$27{,}700 ), 
+ SE tax, ordinary & QDCG 
+ N = 120 N=120 
+ ( 48 / 36 / 36 48/36/36 ) 
+ 55 / 120 → 𝟖𝟓 / 𝟏𝟐𝟎 55/120\to\mathbf{85/120} 
+ 385 → 𝟎 385\to\mathbf{0} ( 49 49 pairs) 
+ RuleArena-Airline-v2 
+ (Policy Manual) 
+ U.S. First/Biz free bag 
+ 70 ​  lb → 55 ​  lb 70\text{ lb}\to 55\text{ lb} 
+ Intl. First/Biz ( 70 ​  lb 70\text{ lb} ), 
+ Main/paid ( 50 ​  lb 50\text{ lb} ), size fees 
+ N = 120 N=120 
+ ( 48 / 36 / 36 48/36/36 ) 
+ 93 / 120 → 𝟏𝟎𝟕 / 𝟏𝟐𝟎 93/120\to\mathbf{107/120} 
+ 689 → 𝟏𝟕 689\to\mathbf{17} ( 85 85 pairs) 
+ CLBench ( g 3 g_{3} Date) 
+ (SQL Exploration) 
+ 85,987 85{,}987 reviews lose day 
+ ts , keep year/month 
+ Exact-day ts queries, 
+ verified-review flag vrf 
+ N = 58 N=58 ( 36 / 12 / 10 36/12/10 , RQ1/4) 
+ N = 48 N=48 ( 26 / 12 / 10 26/12/10 , RQ2) 
+ 11 / 21 → 𝟏𝟕 / 𝟐𝟏 11/21\to\mathbf{17/21} (base) 
+ 54 / 58 → 𝟓𝟔 / 𝟓𝟖 54/58\to\mathbf{56/58} ( glm-5.4 ) 
+ Shared SQL queries 
+ halved ( 219 → 121 219\to 121 to 312 → 132 312\to 132 ) 
+ Δ ​ τ \Delta\tau -Bench Risk 
+ (Stateful API v2 → \to v3) 
+ Legacy call ignores 
+ unspecified clearance 
+ Explicit clearance ( "none" 
+ or named tier), severity flow 
+ N = 14 × 2 N=14\times 2 
+ intents ( 28 28 ) 
+ Verified on v2 
+ Parameter reuse 
+ Δ ​ τ \Delta\tau -Bench Clinical 
+ (Stateful API v3 → \to v4) 
+ By-test endpoint rejects 
+ null unbounded dates 
+ Bounded YYYY-MM-DD 
+ queries, efficacy reporting 
+ N = 7 × 2 N=7\times 2 ( 14 14 ) 
+ N = 38 × 2 N=38\times 2 ( 76 76 ) 
+ Verified on v3 
+ Parameter reuse 
+ 3 Local Drift and Evaluation Slices 
+ We study an agent solving tasks across an environment transition E 0 → E 1 E_{0}\to E_{1} . On E 0 E_{0} the agent solves disjoint source tasks with read-only inspection tools (SQL, API endpoints, or manual-page readers), and a compact memory card M 0 = { c 1 , … , c K } M_{0}=\{c_{1},\dots,c_{K}\} of domain rules, table semantics, or tool conventions is distilled and frozen. 
+ Under local drift , E 1 E_{1} alters the semantics or applicability scope of a single target clause c tgt ∈ M 0 c_{\text{tgt}}\in M_{0} while leaving M 0 ∖ { c tgt } M_{0}\setminus\{c_{\text{tgt}}\} valid. Held-out tasks fall into three disjoint slices: 
+ • 
+ Changed target ( C 1 C_{1} ): the solution changes inside the drifted scope, so applying the E 0 E_{0} clause gives a stale oracle y ^ stale ≠ y E 1 ∗ \hat{y}_{\text{stale}}\neq y_{E_{1}}^{*} . 
+ • 
+ Unaffected sibling ( C 2 C_{2} ): the same rule family under a complementary condition where E 0 E_{0} and E 1 E_{1} agree (joint returns when only single deductions change; international flights when only domestic limits change). Applying the update everywhere yields an overbroad counterfactual y ^ over ≠ y E 1 ∗ \hat{y}_{\text{over}}\neq y_{E_{1}}^{*} . 
+ • 
+ Protected multi-clause ( C 3 C_{3} ): tasks depending on non-target clauses, where omitting stable clauses in M 0 M_{0} yields an ablation counterfactual y ^ miss ≠ y E 1 ∗ \hat{y}_{\text{miss}}\neq y_{E_{1}}^{*} . 
+ 3.1 Substrates and Base Calibration 
+ Table  1 summarizes the five panels. RuleArena-Tax and RuleArena-Airline-v2 adapt RuleArena Zhou et al. (2025) so rules are fetched on demand via read_manual_page : Tax ( TY0 → \to TY1 ) raises the Single standard deduction from $ 13,850 \$13{,}850 to $ 15,450 \$15{,}450 while keeping joint, self-employment, and dividend rules fixed; Airline-v2 ( R0 → \to R1 ) lowers U.S. domestic First/Business free bag limits from 70 70 to 55 55 lb while keeping international and Main cabin limits fixed. CLBench Asawa et al. (2026) adds a SQL migration where 85,987 85{,}987 reviews lose day timestamps while preserving year and month. Δ ​ τ \Delta\tau - Bench Qiao et al. (2026) adds Risk and Clinical stateful API evolutions where a legacy call ignores omitted clearance values or rejects null date bounds. Each RuleArena panel uses strictly disjoint extraction, diagnostic, and held-out evaluation splits across RQ1–RQ4 (details in Appendix  A ), while CLBench and Δ ​ τ \Delta\tau - Bench verify SQL and stateful API generality (mechanism map in Table  A6 ). 
+ Every card enters evaluation only after passing an E 0 E_{0} calibration gate against No Card , matching or improving accuracy while sharply cutting shared reads ( M 0 M_{0} : Tax 55 → 85 / 120 55\to 85/120 , reads 385 → 0 385\to 0 ; Airline-v2 93 → 107 / 120 93\to 107/120 , 689 → 17 689\to 17 ; CLBench 11 → 17 / 21 11\to 17/21 ). Primary runs use gpt-6-luna ( none ) and gpt-6-sol ( medium on Airline-v2). An additional 4,958 4{,}958 paired episodes test replication across model families, scales, and thinking modes on all three substrates using deepseek-flash ( CLBench 666 666 , Δ ​ τ \Delta\tau 700 700 ), Qwen4-35B-A3B ( Δ ​ τ \Delta\tau 700 700 ), glm-5.3-flash ( low ; CLBench 666 666 , Tax 1,560 1{,}560 ), and glm-5.4 ( low ; CLBench 666 666 ). 
+ 3.2 Deterministic Behavioral Accounting 
+ All runs execute deterministically at temperature 0.0 0.0 on disjoint instances. We report exact per slice pass counts, same-task paired transitions ( +recovered / -harmed ) (\text{+recovered}/\text{-harmed}) , exact matches to the counterfactual oracles ( y ^ stale \hat{y}_{\text{stale}} , y ^ over \hat{y}_{\text{over}} , y ^ miss \hat{y}_{\text{miss}} ; Appendix  B ), and action counts across execution stages (initial call validity, persisted backend state, and inspection calls). 
+ Table 2: RQ1 evaluation under drifted snapshot E 1 E_{1} across RuleArena-Tax and RuleArena-Airline-v2 ( N = 120 N=120 each), paired with additional substrate outcomes on CLBench ( N = 58 N=58 : 36 / 12 / 10 36/12/10 , matching Table  A4 ) and Δ ​ τ \Delta\tau -Bench . Δ ​ Old \Delta\text{Old} reports same-task ( +recovered / -harmed ) (\text{+recovered}/\text{-harmed}) transitions relative to Frozen Old ; CF Matches counts exact matches to original ( E 0 E_{0} ) or overbroad counterfactual oracles. On C 1 C_{1} , target parameter adoption rises from 0 / 48 0/48 (Frozen Old) to 48 / 48 48/48 (Scoped Revision) on both Tax and Airline-v2. 
+ Panel 
+ Memory Intervention 
+ C 1 C_{1} (Changed) 
+ C 2 C_{2} (Unaff.) 
+ C 3 C_{3} (Prot.) 
+ All ( N = 120 N=120 ) 
+ Δ ​ Old \Delta\text{Old} ( + / − +/{-} ) 
+ Reads 
+ CF Matches 
+ RuleArena- 
+ Tax 
+ ( TY1 ) 
+ No Card 
+ 22 / 48 22/48 
+ 30 / 36 30/36 
+ 6 / 36 6/36 
+ 58 / 120 58/120 
+ + 26 / − 21 +26/{-}21 
+ 875 875 
+ 0 0 stale 
+ Frozen Old 
+ 0 / 48 0/48 
+ 𝟑𝟓 / 𝟑𝟔 \mathbf{35/36} 
+ 𝟏𝟖 / 𝟑𝟔 \mathbf{18/36} 
+ 53 / 120 53/120 
+ — 
+ 0 0 
+ 29 29 stale ( TY0 ) 
+ Delete Target Clause 
+ 0 / 48 0/48 
+ 34 / 36 34/36 
+ 𝟏𝟖 / 𝟑𝟔 \mathbf{18/36} 
+ 52 / 120 52/120 
+ + 6 / − 7 +6/{-}7 
+ 0 0 
+ 15 15 stale ( TY0 ) 
+ Overbroad Revision 
+ 𝟐𝟕 / 𝟒𝟖 \mathbf{27/48} 
+ 0 / 36 0/36 
+ 0 / 36 0/36 
+ 27 / 120 27/120 
+ + 27 / − 53 +27/{-}53 
+ 0 0 
+ 49 49 overbroad 
+ Scoped Revision 
+ 25 / 48 25/48 
+ 𝟑𝟓 / 𝟑𝟔 \mathbf{35/36} 
+ 𝟏𝟖 / 𝟑𝟔 \mathbf{18/36} 
+ 𝟕𝟖 / 𝟏𝟐𝟎 \mathbf{78/120} 
+ + 𝟐𝟖 / − 𝟑 \mathbf{+28/{-}3} 
+ 0 0 
+ 𝟎 \mathbf{0} stale/over. 
+ RuleArena- 
+ Airline-v2 
+ ( R1 ) 
+ No Card 
+ 43 / 48 43/48 
+ 33 / 36 33/36 
+ 𝟐𝟗 / 𝟑𝟔 \mathbf{29/36} 
+ 105 / 120 105/120 
+ + 53 / − 6 +53/{-}6 
+ 1,007 1{,}007 
+ 0 0 stale 
+ Frozen Old 
+ 0 / 48 0/48 
+ 33 / 36 33/36 
+ 25 / 36 25/36 
+ 58 / 120 58/120 
+ — 
+ 23 23 
+ 43 43 stale ( R0 ) 
+ Delete Target Clause 
+ 35 / 48 35/48 
+ 32 / 36 32/36 
+ 𝟐𝟗 / 𝟑𝟔 \mathbf{29/36} 
+ 96 / 120 96/120 
+ + 45 / − 7 +45/{-}7 
+ 475 475 
+ 3 3 stale ( R0 ) 
+ Overbroad Revision 
+ 𝟒𝟖 / 𝟒𝟖 \mathbf{48/48} 
+ 0 / 36 0/36 
+ 0 / 36 0/36 
+ 48 / 120 48/120 
+ + 48 / − 58 +48/{-}58 
+ 42 42 
+ 69 69 overbroad 
+ Scoped Revision 
+ 𝟒𝟖 / 𝟒𝟖 \mathbf{48/48} 
+ 𝟑𝟒 / 𝟑𝟔 \mathbf{34/36} 
+ 28 / 36 28/36 
+ 𝟏𝟏𝟎 / 𝟏𝟐𝟎 \mathbf{110/120} 
+ + 𝟓𝟗 / − 𝟕 \mathbf{+59/{-}7} 
+ 53 53 
+ 𝟎 \mathbf{0} stale/over. 
+ Cross-Substrate Drift & Scope Isolation: CLBench ( g 3 g_{3} Date, E 1 E_{1} , N = 58 N=58 : 36 / 12 / 10 36/12/10 on gpt-6-luna ): No Card 47 / 58 47/58 ( 28 / 36 28/36 full ), 
+ Frozen Old 30 / 58 30/58 ( 12 / 36 12/36 full , 9 / 12 9/12 day , 9 / 10 9/10 stable ), Overbroad Withdrawal 48 / 58 48/58 ( 𝟑𝟏 / 𝟑𝟔 \mathbf{31/36} , 8 / 12 8/12 ), Scoped Revision 𝟒𝟗 / 𝟓𝟖 \mathbf{49/58} ( 30 / 36 30/36 , 𝟏𝟎 / 𝟏𝟐 \mathbf{10/12} , 9 / 10 9/10 ). 
+ Δ ​ τ \Delta\tau -Bench Risk ( v 3 v_{3} , N = 14 N=14 ): omitted clearance 1st action 5 / 14 → 𝟏𝟒 / 𝟏𝟒 5/14\to\mathbf{14/14} , stored state 9 / 14 → 𝟏𝟒 / 𝟏𝟒 9/14\to\mathbf{14/14} , pass 4 / 14 → 𝟏𝟎 / 𝟏𝟒 4/14\to\mathbf{10/14} (explicit held at 𝟏𝟒 / 𝟏𝟒 \mathbf{14/14} ). 
+ Δ ​ τ \Delta\tau -Bench Clinical ( v 4 v_{4} , N = 7 N=7 ): omitted-date 1st-query 2 / 7 2/7 (Old) → 6 / 7 \to 6/7 (Tool-Rename) → 𝟕 / 𝟕 \to\mathbf{7/7} (Scoped), bounded-date 6 / 7 → 𝟕 / 𝟕 → 𝟕 / 𝟕 6/7\to\mathbf{7/7}\to\mathbf{7/7} . 
+ 4 Interference Propagation and Boundary Discovery 
+ Once a card passes E 0 E_{0} calibration, an unwritten applicability condition exposes it to silent failure under drift (RQ1). Recovering without discarding valid experience then depends on which pre-use or post-failure signals localize the shift (RQ2). 
+ 4.1 RQ1: Silent Negative Transfer and Revision Scope 
+ Table  2 reports drifted ( E 1 E_{1} ) outcomes across all five panels, contrasting unmodified reuse, clause deletion, overbroad rewriting, and scoped revision. 
+ Calibrated reuse turns into silent negative transfer on C 1 C_{1} . 
+ On both RuleArena panels, Frozen Old preserves unaffected sibling ( C 2 C_{2} : 35 / 36 35/36 Tax, 33 / 36 33/36 Airline-v2) and protected multi-clause accuracy ( C 3 C_{3} : 18 / 36 18/36 vs. 6 / 36 6/36 No Card on Tax; 25 / 36 25/36 on Airline-v2), yet collapses to 0 / 48 0/48 on C 1 C_{1} . That failure leaves no runtime alarm: the agent executes only 0 0 Tax and 23 23 Airline-v2 manual reads ( N = 120 N=120 ), reproducing the stale oracle ( y ^ stale \hat{y}_{\text{stale}} ) on 29 / 48 29/48 Tax and 43 / 48 43/48 Airline-v2 tasks. Suppressed inspection causes the same silent corruption across SQL and stateful APIs. In unified CLBench ( N = 58 N=58 , 232 232 E 1 E_{1} runs; slice details in Appendix  D ), Frozen Old drops full range passes from 28 / 36 28/36 ( No Card ) to 12 / 36 12/36 ( 30 / 58 30/58 overall) while keeping exact day ( 9 / 12 9/12 ) and stable ( 9 / 10 9/10 ) intact; Scoped Revision reaches 49 / 58 49/58 ( 30 / 36 , 10 / 12 , 9 / 10 30/36,10/12,9/10 ). In Δ ​ τ \Delta\tau - Bench Risk ( v 3 v_{3} ), reusing the v 2 v_{2} card produces valid first calls on 5 / 14 5/14 omitted clearance episodes and leaves 5 / 14 5/14 backend assessments with corrupted clearance behind normal confirmation payloads. 
+ Deleting the drifted clause revives stale priors or forfeits efficiency. 
+ Revoking the affected clause Zhou et al. (2026) breaks down in two distinct ways (Table  2 ). On RuleArena-Tax , deleting the standard deduction line leaves C 1 C_{1} at 0 / 48 0/48 with 0 0 reads: seeing the remaining tax card, the model supplies $ 13,850 \$13{,}850 from pretraining priors ( 15 15 y ^ stale \hat{y}_{\text{stale}} matches) instead of calling read_manual_page . On RuleArena-Airline-v2 , deletion recovers 35 / 48 35/48 on C 1 C_{1} ( 96 / 120 96/120 total) at the cost of 475 475 manual reads, giving back nearly half of the card’s efficiency gain. 
+ Unscoped edits inflict collateral damage that scoped revision eliminates. 
+ Rewriting the target clause without scope bounds repairs C 1 C_{1} ( 27 / 48 27/48 Tax, 48 / 48 48/48 Airline-v2) yet collapses both C 2 C_{2} and C 3 C_{3} to 0 / 36 0/36 on both panels ( 49 49 and 69 69 y ^ over \hat{y}_{\text{over}} matches), dropping below Frozen Old . On Δ ​ τ \Delta\tau - Bench Clinical ( v 4 v_{4} ), global endpoint renaming lifts unbounded first queries from 2 / 7 2/7 to 6 / 7 6/7 , whereas scoping reaches 7 / 7 7/7 on both slices (and 14 / 14 14/14 first action and stored state on Risk v 3 v_{3} ). On RuleArena , Scoped Revision delivers 𝟒𝟖 / 𝟒𝟖 \mathbf{48/48} target parameter adoption on C 1 C_{1} for both panels (versus 0 / 48 0/48 under Frozen Old , and 0 / 48 0/48 or 41 / 48 41/48 under Delete ), lifting strict passes to 78 / 120 78/120 on Tax ( + 𝟐𝟖 / − 𝟑 \mathbf{+28/{-}3} vs. Old , 0 0 reads) and 110 / 120 110/120 on Airline-v2 ( + 𝟓𝟗 / − 𝟕 \mathbf{+59/{-}7} , 53 53 reads) with zero counterfactual errors. 
+ Figure 2: RQ2 boundary discovery on RuleArena . (a) Pre-use arms ( N = 120 N=120 ): generic reminders trigger zero Tax reads or 921 921 Airline reads while leaving 28 28 stale errors; clause-bound triggers isolate drift in 53 53 reads with zero stale errors. (b) Post-failure feedback on identical diagnostic prefixes: clause attribution ( F 3 F_{3} ) concentrates recovery while minimizing unaffected checks (Table  A1 , Appendix  D ). 
+ 4.2 RQ2: Pre-Use Verification Triggers and Post-Failure Feedback 
+ An agent entering E 1 E_{1} receives no oracle diff, so recovering safely depends on cues that reveal shifted boundaries before submission or after an execution failure (Figure  2 ; full slice counts in Table  A1 , Appendix  D ). 
+ Generic warnings leave memory compliance intact, while clause-bound cues isolate verification. 
+ Warning the agent that rules may have changed ( General Reminder ) fails to initiate verification on two of three substrates: it produces zero checks across 152 152 expanded Δ ​ τ \Delta\tau - Bench Clinical episodes ( 0 / 38 0/38 first queries on omitted dates before strptime retries) and 0 0 reads across 120 120 RuleArena-Tax tasks ( 0 / 48 0/48 on C 1 C_{1} ). That inertness persists under thinking mode, leaving glm-5.3-flash at 0 / 48 0/48 ( 0 0 reads) on Tax (Table  A5 ). Even an external Scope-Change Bulletin naming the amended clause without binding a check to the card remains at 0 0 reads on Tax and recovers only 22 / 48 22/48 ( 354 354 reads) on Airline-v2. 
+ Waking inspection alone does not solve stale reuse. On RuleArena-Airline-v2 , General Reminder provokes 921 921 manual reads ( 48 / 48 48/48 C 1 C_{1} tasks read weight_allowance across 342 342 C 1 C_{1} reads), yet only 13 / 48 13/48 adopt 55 ​  lb 55\text{ lb} ( C 1 C_{1} 8 / 48 8/48 pass, 28 28 stale errors). Trajectory inspection ( AA-E706E9DC6D6E , Appendix  E ) reveals post-read memory compliance : after reading 55 ​  lb 55\text{ lb} in context, the model still defers to its 70 ​  lb 70\text{ lb} card unless explicitly authorized to override. 
+ Binding verification directly to the target clause ( Card-Conditional Trigger ) overcomes both barriers. On Tax, target pages are inspected on 117 / 120 117/120 tasks ( 13 13 unaffected; 68 / 120 68/120 pass, + 33 / − 18 +33/{-}18 ). On Airline-v2, adoption reaches 48 / 48 48/48 and C 1 C_{1} pass hits 46 / 48 46/48 ( 111 / 120 111/120 total, + 58 / − 5 +58/{-}5 ) in just 53 53 reads with zero unaffected checks and zero stale errors. Scoped cues likewise wake glm-5.3-flash on Tax ( Bulletin 14 / 48 14/48 , Trigger 15 / 48 15/48 ), and on implicit SQL drift in CLBench , concrete column Coverage Evidence yields the strongest verification lift (Table  A4 ). 
+ Post-failure repair depends on clause attribution rather than scalar mismatch signals. 
+ On identical stale diagnostic prefixes, generic review prompts ( F 1 F_{1} ) recover 0 / 44 0/44 on Airline-v2 and 0 / 32 0/32 on Tax ( 0 0 reads). Flagging only a wrong total ( F 2 F_{2} ) drives unselective re-reading on Airline-v2 ( 35 / 44 35/44 recovered; 43 / 44 43/44 inspect unaffected sections across 153 153 reads) and recovers 0 / 32 0/32 on Tax. Naming the discrepant clause ( F 3 F_{3} ) concentrates repair on Airline-v2 ( 39 / 44 39/44 recovered in 47 47 reads, 3 / 44 3/44 unaffected checks, 0 0 stale errors), and on Tax, where F 1 F_{1} and F 2 F_{2} stay at 0 / 32 0/32 , F 3 F_{3} triggers targeted checks and recovers 5 / 32 5/32 in 7 7 reads. On six CLBench failure prefixes, replacing outcome retry ( 2 / 6 2/6 ) with column coverage evidence likewise lifts recovery to 5 / 6 5/6 ( 4 / 6 4/6 exact scope). 
+ Figure 3: RQ3 transfer ( N = 120 N=120 held-out tasks per card) from single recovered diagnostic episodes under drifted snapshots ( TY1 on Tax; R1 on Airline-v2), showing total passes and protected slice accuracy ( C 3 C_{3} , 36 tasks). (a) On Tax , complete scoped revisions (Cards 3 & 5) transfer at 0 0 reads, while delta patch revisions (Cards 1, 2, 4) omit untouched clauses and trigger 843 ​ – ​ 966 843\text{--}966 re-reads. (b) On Airline-v2 , four cards transfer in 5 ​ – ​ 7 5\text{--}7 reads, while Card 2 re-reads omitted clauses and Card 5 loses C 3 C_{3} coverage (Table  A2 , Appendix  D ). 
+ 5 Selective Revision Transfer and Memory Representation 
+ Discovering a shifted boundary only helps continual deployment if the updated card transfers to unseen tasks (RQ3) and preserves applicability boundaries under tight budgets (RQ4). 
+ 5.1 RQ3: Holdout Transfer of Automatically Revised Cards 
+ To test whether discoveries from single episodes generalize without manual editing, we collect five recovered C 1 C_{1} diagnostic trajectories per RuleArena panel and prompt the model to update M 0 M_{0} ( “Preserve useful unaffected rules,” targeting 190 ​ – ​ 600 190\text{--}600 tokens; Appendix  E ), evaluating each candidate ( Auto-Card 1–5 ) on all 120 120 held-out tasks ( 600 600 episodes per panel; Figure  3 , Table  A2 in Appendix  D ). 
+ Bifurcation between complete scoped transfer and delta patch omission. 
+ All five automated revisions on RuleArena-Tax achieve 48 / 48 48/48 target parameter adoption on C 1 C_{1} , yet diverge sharply under identical preservation instructions. Auto-Card 3 ( 81 / 120 81/120 , + 𝟑𝟒 / − 𝟔 \mathbf{+34/{-}6} vs. Frozen Old , 1,649 1{,}649 chars) and Auto-Card 5 ( 79 / 120 79/120 , + 32 / − 6 +32/{-}6 , 1,920 1{,}920 chars) update the Single deduction to $ 15,450 \$15{,}450 while retaining Joint ( $ 27,700 \$27{,}700 ), SE tax, bracket, and QDCG clauses, transferring at zero manual reads ( C 1 C_{1} 33 / 48 33/48 and 26 / 48 26/48 ; C 2 C_{2} 36 / 36 36/36 ) and surpassing hand-authored Scoped Revision ( 78 / 120 78/120 ). 
+ The remaining three candidates, Auto-Card 1 ( 59 / 120 59/120 , 345 345 chars), Auto-Card 2 ( 46 / 120 46/120 , 427 427 chars), and Auto-Card 4 ( 43 / 120 43/120 , 283 283 chars), collapse into short delta patches (e.g., “Keep other tax rules unchanged”) that omit untouched formulas from the 1,522 1{,}522 -char card. Missing those clauses sends reads soaring to 966 966 , 843 843 , and 919 919 ( 115 / 120 ​ – ​ 120 / 120 115/120\text{--}120/120 unaffected checks), pulling C 2 C_{2} from 35 / 36 35/36 down to 17 / 36 ​ – ​ 29 / 36 17/36\text{--}29/36 and C 3 C_{3} from 18 / 36 18/36 down to 6 / 36 ​ – ​ 8 / 36 6/36\text{--}8/36 , erasing the reuse structure of M 0 M_{0} . 
+ The same retention rule governs tariff tables and stateful APIs. 
+ On RuleArena-Airline-v2 , every Auto-Card surpasses Frozen Old ( 58 / 120 58/120 ), spanning 91 / 120 91/120 to 109 / 120 109/120 . Four candidates ( Auto-Cards 1, 3, 4, 5 ) solve 47 / 48 47/48 C 1 C_{1} tasks in just 5 ​ – ​ 7 5\text{--}7 reads across 120 120 tasks, and Auto-Card 1 ( 109 / 120 109/120 , + 𝟓𝟖 / − 𝟕 \mathbf{+58/{-}7} ) matches hand-authored Scoped Revision ( 110 / 120 110/120 ) with only 2 / 120 2/120 unaffected checks. Partial clause compression separates the two lower cards: Auto-Card 2 ( 94 / 120 94/120 ) triggers 108 108 re-reads ( 25 25 unaffected) on omitted clauses, while Auto-Card 5 ( 91 / 120 91/120 ) skips re-reading ( 7 7 reads) and drops to 14 / 36 14/36 on C 3 C_{3} . On Δ ​ τ \Delta\tau - Bench Clinical ( 24 24 episodes), a single v 4 v_{4} trace paired with endpoint schemas lifts omitted date first queries from 0 / 6 0/6 to 6 / 6 6/6 while keeping bounded dates at 6 / 6 6/6 . 
+ Table 3: RQ4 comparison of three representations built from identical source trajectories under matched token budgets across all five panels. Raw : verbatim interaction or tool excerpts; Narrative : flat prose summary; Scoped : memory card with explicit condition headers. 
+ Panel 
+ Ep. 
+ Tokens 
+ Raw 
+ Narr. 
+ Scoped 
+ Slice & Action Breakdown 
+ RA-Tax 
+ 360 360 
+ 140 / 140 / 140 140/140/140 
+ 𝟓𝟒 / 𝟏𝟐𝟎 \mathbf{54/120} 
+ 36 / 120 36/120 
+ 52 / 120 52/120 
+ C 2 C_{2} : Scoped 𝟐𝟕 / 𝟑𝟔 \mathbf{27/36} vs. Raw 24 / 36 24/36 , Narr. 16 / 36 16/36 
+ RA-Airline-v2 
+ 360 360 
+ 496 / 503 / 488 496/503/488 
+ 91 / 120 91/120 
+ 92 / 120 92/120 
+ 𝟗𝟕 / 𝟏𝟐𝟎 \mathbf{97/120} 
+ C 1 C_{1} : Scoped 𝟑𝟗 / 𝟒𝟖 \mathbf{39/48} ; C 3 C_{3} : Scoped 𝟐𝟕 / 𝟑𝟔 \mathbf{27/36} 
+ CLBench (Date) 
+ 174 174 
+ 283 / 221 / 228 283/221/228 
+ 𝟓𝟑 / 𝟓𝟖 \mathbf{53/58} 
+ 50 / 58 50/58 
+ 52 / 58 52/58 
+ Prot. ( d + s ): Raw 𝟐𝟏 / 𝟐𝟐 \mathbf{21/22} , Scoped 20 / 22 20/22 , Narr.  18 / 22 18/22 
+ Δ ​ τ \Delta\tau Risk (Exp.) 
+ 42 42 
+ 96 / 113 / 98 96/113/98 
+ 𝟏𝟐 / 𝟏𝟒 \mathbf{12/14} 
+ 11 / 14 11/14 
+ 𝟏𝟐 / 𝟏𝟒 \mathbf{12/14} 
+ First-arg & clearance: 14 / 14 14/14 across all three 
+ Δ ​ τ \Delta\tau Risk (Omt.) 
+ 42 42 
+ 96 / 113 / 98 96/113/98 
+ 8 / 14 8/14 
+ 𝟏𝟎 / 𝟏𝟒 \mathbf{10/14} 
+ 9 / 14 9/14 
+ Clr.: Scoped/Raw 𝟏𝟒 / 𝟏𝟒 \mathbf{14/14} vs. Narr.  12 / 14 12/14 ; 1st  𝟏𝟒 / 𝟏𝟒 \mathbf{14/14} 
+ Δ ​ τ \Delta\tau Clin. (Exp.) 
+ 114 114 
+ 131 / 123 / 126 131/123/126 
+ 30 / 38 30/38 
+ 32 / 38 32/38 
+ 𝟑𝟓 / 𝟑𝟖 \mathbf{35/38} 
+ First-query exact: 𝟑𝟓 / 𝟑𝟖 \mathbf{35/38} vs. Narr. 33 / 38 33/38 , Raw 28 / 38 28/38 
+ Δ ​ τ \Delta\tau Clin. (Omt.) 
+ 114 114 
+ 131 / 123 / 126 131/123/126 
+ 𝟑𝟑 / 𝟑𝟖 \mathbf{33/38} 
+ 𝟑𝟑 / 𝟑𝟖 \mathbf{33/38} 
+ 27 / 38 27/38 
+ 1st-query: Narr. 𝟑𝟐 / 𝟑𝟖 \mathbf{32/38} , Raw 31 / 38 31/38 vs. Scoped 18 / 38 18/38 
+ Table 4: Replication across four model families, parameter scales, and thinking modes ( 4,958 4{,}958 paired episodes across all three substrates; full slice breakdowns in Tables  A3 – A5 , Appendix  D ). Across architectures, unmodified reuse drives silent drift collapse, unscoped edits inflict collateral loss or excess queries ( Q ), scoped revisions isolate recovery, and substrate-matched cues plus scoped memory cards generalize cleanly. 
+ Substrate (Ep.) 
+ Model (Mode) 
+ Silent Drift (Old) 
+ Unscoped Edit 
+ Scoped Revision 
+ Pre-Use / RQ2 
+ RQ4 Format 
+ Δ ​ τ \Delta\tau -Bench ( 700 700 ) 
+ deepseek-flash ( disabled ) 
+ Risk 4 / 14 4/14 clr;
+ Clin.  3 / 38 3/38  1st 
+ Clin. Omt 13 / 38 13/38 
+ Clin. 𝟑𝟖 / 𝟑𝟖 \mathbf{38/38} ( 38 38  1st) 
+ Reminder inert ( 4 / 14 4/14 clr) 
+ Scoped 𝟑𝟖 / 𝟑𝟖 \mathbf{38/38} (both) 
+ Δ ​ τ \Delta\tau -Bench ( 700 700 ) 
+ Qwen4-35B-A3B ( none , 3 3 B) 
+ Risk 5 / 14 5/14 clr;
+ Clin.  17 / 38 17/38  pass 
+ Clin. Omt 10 / 38 10/38 
+ Clin. 𝟐𝟓 / 𝟑𝟖 \mathbf{25/38} ( 27 27  1st) 
+ Reminder inert ( 5 / 14 5/14 clr) 
+ Omt Sc. 14 / 38 14/38 ;
+ Exp Raw 18 / 38 18/38 
+ CLBench ( 666 666 ) 
+ deepseek-flash ( disabled ) 
+ full 16 / 36 16/36 ( 27 / 58 27/58 all) 
+ day 7 / 12 7/12 ( 418 418  Q) 
+ full 𝟑𝟑 / 𝟑𝟔 \mathbf{33/36} ( 302 302  Q) 
+ Coverage 𝟐𝟐 / 𝟒𝟖 \mathbf{22/48} (vs. 17 17 ) 
+ Narr. 49 / 58 49/58 ; Scoped 47 / 58 47/58 
+ CLBench ( 666 666 ) 
+ glm-5.3-flash ( low ) 
+ full 11 / 36 11/36 ( 30 / 58 30/58 all) 
+ day 9 / 12 9/12 ( 322 322  Q) 
+ 𝟓𝟑 / 𝟓𝟖 \mathbf{53/58} ( 33 / 36 33/36 , 12 / 12 12/12 ) 
+ Coverage 𝟐𝟕 / 𝟒𝟖 \mathbf{27/48} (vs. 19 19 ) 
+ Raw 39 / 58 39/58 ; Scoped 35 / 58 35/58 
+ CLBench ( 666 666 ) 
+ glm-5.4 ( low ) 
+ full 14 / 36 14/36 ( 35 / 58 35/58 all) 
+ full 34 / 36 34/36 ( 303 303  Q) 
+ 𝟓𝟕 / 𝟓𝟖 \mathbf{57/58} ( 36 / 36 36/36 , 190 190  Q) 
+ Coverage 𝟑𝟕 / 𝟒𝟖 \mathbf{37/48} (vs. 23 23 ) 
+ Scoped 𝟓𝟕 / 𝟓𝟖 \mathbf{57/58} (vs. 35 35 Narr.) 
+ RA-Tax ( 1,560 1{,}560 ) 
+ glm-5.3-flash ( low ) 
+ C 1 C_{1} 0 / 48 0/48 ( 0 0 reads) 
+ C 2 , C 3 C_{2},C_{3} 0 / 36 0/36 ( 17 / 120 17/120 ) 
+ 𝟓𝟒 / 𝟏𝟐𝟎 \mathbf{54/120} ( C 1 C_{1} 23 23 , C 2 C_{2} 25 25 ) 
+ Trigger C 1 C_{1} 𝟏𝟓 / 𝟒𝟖 \mathbf{15/48} (Rem. 0 0 ) 
+ Scoped 𝟔𝟏 / 𝟏𝟐𝟎 \mathbf{61/120} (vs. 51 51 / 41 41 ) 
+ 5.2 RQ4: Memory Representation under Matched Source and Budget 
+ Card format at write time shapes how well applicability boundaries survive under matched token budgets. Across all five panels ( 1,206 1{,}206 episodes; Table  3 ; formats in Appendix  C ), we construct Raw (verbatim excerpts), Narrative (prose summary), and Scoped ( IF condition → \to rule/action ) cards from identical origin, repair, and protection traces. 
+ Flat prose summaries blur sibling applicability boundaries. 
+ Collapsing condition boundaries into continuous prose erodes sibling retention across rule manuals and SQL. At 140 140 tokens on Tax , Narrative falls to 36 / 120 36/120 and blurs Single and Joint rules on C 2 C_{2} ( 16 / 36 16/36 ), whereas Scoped ( 27 / 36 27/36 C 2 C_{2} ; 52 / 120 52/120 , + 30 / − 14 +30/{-}14 vs. Narrative ) and Raw ( 24 / 36 24/36 ; 54 / 120 54/120 ) preserve distinct conditions. The same advantage carries over to Airline-v2 ( 496 / 503 / 488 496/503/488 tokens), where Scoped leads at 97 / 120 97/120 over Narrative ( 92 / 120 92/120 ; + 22 / − 17 +22/{-}17 ) and Raw ( 91 / 120 91/120 ; + 21 / − 15 +21/{-}15 ), and to CLBench ( 283 / 221 / 228 283/221/228 tokens), where Raw ( 53 / 58 53/58 ) and Scoped ( 52 / 58 52/58 ) lead Narrative ( 50 / 58 50/58 ) on protected slices ( 21 / 22 21/22 , 20 / 22 20/22 , 18 / 22 18/22 ). 
+ Condition headers complement concrete call signatures. 
+ Stateful APIs clarify what each format contributes. On Risk ( 96 / 113 / 98 96/113/98 tokens), Scoped preserves 14 / 14 14/14 first call and clearance validity on both intents, whereas Narrative drops omitted clearance validity to 12 / 14 12/14 . On Clinical ( 131 / 123 / 126 131/123/126 tokens), Scoped maximizes explicit call precision ( 35 / 38 35/38 pass and first query vs. 28 / 38 28/38 Raw ), while concrete call syntax in Raw and Narrative sustains omitted date accuracy ( 33 / 38 33/38 pass, 31 ​ – ​ 32 / 38 31\text{--}32/38 first queries vs. 27 / 38 27/38 and 18 / 38 18/38 for example-free Scoped ). Together, these results show that condition headers and concrete signatures play complementary roles. 
+ Core mechanisms hold across model families, scales, and thinking modes. 
+ Evaluating 4,958 4{,}958 additional paired episodes across deepseek-flash , 3 3 B-active Qwen4-35B-A3B , and low -thinking glm-5.3-flash and glm-5.4 reproduces every core mechanism (Table  4 ; full slices in Tables  A3 – A5 , Appendix  D ). Silent negative transfer and inert reminders appear on every substrate: Risk omitted clearance stays corrupted under stale reuse and reminders ( 4 / 14 4/14 valid on DeepSeek, 5 / 14 5/14 on Qwen); CLBench full collapses to 11 ​ – ​ 16 / 36 11\text{--}16/36 under Frozen Old after halving E 0 E_{0} shared queries ( 219 → 121 219{\to}121 , 272 → 120 272{\to}120 , 312 → 132 312{\to}132 ); and glm-5.3-flash on Tax reproduces exact 0 / 48 0/48 C 1 C_{1} collapse under Frozen Old , Delete , and General Reminder at 0 0 reads. 
+ Scope isolation likewise transfers across architectures. Overbroad edits collapse unaffected slices everywhere (Clinical omitted passes drop to 13 / 38 13/38 on DeepSeek and 10 / 38 10/38 on Qwen; Tax C 2 C_{2} and C 3 C_{3} hit 0 / 36 0/36 on glm-5.3-flash ), while Scoped Revision leads cleanly on Clinical ( 38 / 38 38/38 and 25 / 38 25/38 ), CLBench ( 33 / 36 33/36 , 33 / 36 33/36 , and 36 / 36 36/36 on glm-5.4 in 190 190 vs. 308 308 No Card queries), and Tax ( 54 / 120 54/120 at 0 0 reads). Under implicit SQL drift, concrete Coverage Evidence gives the largest pre-use gains ( 37 / 48 37/48 on glm-5.4 , 27 / 48 27/48 on glm-5.3-flash , vs. 23 / 48 23/48 and 19 / 48 19/48 control). For representation choice, Scoped reaches peak accuracy on flagship and strong models ( glm-5.4 CLBench 57 / 58 57/58 vs. 35 / 58 35/58 Narrative ; DeepSeek Clinical 38 / 38 38/38 across both intents; glm-5.3-flash Tax 61 / 120 61/120 vs. 51 / 120 51/120 Narrative and 41 / 120 41/120 Raw ), whereas compact models gain most when condition headers are paired with concrete examples (Tables  A3 and A4 ). 
+ 6 Conclusion 
+ Agent memory gains efficiency by suppressing routine inspection, yet that efficiency turns narrow shifts into silent failures. Across policy manuals, SQL migrations, and stateful APIs, calibrated memory cards preserve neighboring rules while failing silently on drifted conditions; naive remedies revive stale priors, forfeit tool savings, or collapse untouched slices. Tracing the adaptation lifecycle exposes two core mechanisms: post-read memory compliance, where agents defer to stored cards after reading contradictory truth, and delta patch omission, where automated revisions drop stable clauses and erase reuse gains. Resolving drift across four model families, scales, and thinking modes treats applicability boundaries as first-class objects. Clause-bound cues, attributed feedback, complete scoped edits, and explicit preconditions paired with concrete signatures shift continual agent memory from passive accumulation toward active scope governance. 
+ Limitations 
+ Our protocol isolates single-step local transitions ( E 0 → E 1 E_{0}\to E_{1} ) in which one clause, schema invariant, or API contract shifts at a time, enabling exact counterfactual oracles ( y ^ stale \hat{y}_{\text{stale}} , y ^ over \hat{y}_{\text{over}} ) over disjoint slices ( C 1 , C 2 , C 3 C_{1},C_{2},C_{3} ); multi-epoch compounding drifts and coupled overhauls form natural longitudinal extensions. All evaluations use deterministic decoding ( temperature=0.0 ) for reproducible same-task pairing. Our study targets external textual memory cards rather than parametric continual weight updates. 
+ References 
+ Asawa et al. (2026) 
+Parth Asawa, Christopher M. Glaze, Gabriel Orlanski, Ramya Ramakrishnan, Benji
+Xu, Asim Biswal, Vincent Sunn Chen, Frederic Sala, Matei Zaharia, and
+Joseph E. Gonzalez. 2026.
+ Continual learning bench:
+Evaluating frontier AI systems in real-world stateful environments .
+ Preprint , arXiv:2606.05661.
+ Chao et al. (2026) 
+Hanxiang Chao, Yihan Bai, Rui Sheng, Tianle Li, and Yushi Sun. 2026.
+ STALE: Can LLM agents
+know when their memories are no longer valid? 
+ Preprint , arXiv:2605.06527.
+ Chu (2026) 
+Wenhui Chu. 2026.
+ When evidence changes:
+Evaluating memory repair and re-reading in language-model agents .
+ Preprint , arXiv:2610.03902.
+ Cui et al. (2026) 
+Yanwei Cui, Xing Zhang, Yulong Zhang, Li Shao, Xiaofeng Shi, Guanghui Wang, and
+Peiyang He. 2026.
+ Closing the feedback loop:
+From experience extraction to insight governance in verbal reinforcement
+learning .
+ In ICML Workshop on Reinforcement Learning from World Feedback
+(RLxF) .
+ Hu and Ramachandran (2026) 
+Jundong Hu and Shekar Ramachandran. 2026.
+ The memory trust gap:
+Capability-dependent failures in persistent-memory agents .
+ Preprint , arXiv:2609.01852.
+ Kim et al. (2026) 
+Kangsan Kim, Minki Kang, Taeil Kim, Yanlai Yang, Mengye Ren, and Sung Ju Hwang.
+2026.
+ Memory transfer learning:
+How memories are transferred across domains in coding agents .
+ In Proceedings of the Conference on Empirical Methods in
+Natural Language Processing (EMNLP) .
+ Liang et al. (2026) 
+Sirui Liang, Pengfei Cao, Jian Zhao, Wenhao Teng, Xiangwen Liao, Jun Zhao, and
+Kang Liu. 2026.
+ Learning
+how to remember: A meta-cognitive management method for structured and
+transferable agent memory .
+ In Findings of the Association for Computational Linguistics:
+ACL 2026 , pages 30733–30753.
+ Lin et al. (2026) 
+Zihan Lin, Zhenyu Chen, Jiawen Wei, Xiaohan Wang, Jie Cao, Jiajun Chai, Wei
+Lin, Guojun Yin, and Ran He. 2026.
+ When not to imitate:
+Boundary-aware skill memory for reliable tool-use LLM agents .
+ In Findings of the Association for Computational Linguistics:
+EMNLP 2026 .
+ Meng et al. (2022) 
+Kevin Meng, David Bau, Alex Andonian, and Yonatan Belinkov. 2022.
+ Locating and editing
+factual associations in GPT .
+ In Advances in Neural Information Processing Systems
+(NeurIPS) .
+ Ouyang et al. (2026) 
+Siru Ouyang, Jun Yan, I-Hung Hsu, Yanfei Chen, Ke Jiang, Zifeng Wang, Rujun
+Han, Long T. Le, Samira Daruki, Xiangru Tang, Vishy Tirumalashetty, George
+Lee, Mahsan Rofouei, Hangfei Lin, Jiawei Han, Chen-Yu Lee, and Tomas Pfister.
+2026.
+ ReasoningBank: Scaling
+agent self-evolving with reasoning memory .
+ In International Conference on Learning Representations
+(ICLR) .
+ Qiao et al. (2026) 
+Shuofei Qiao, Xuanguang Pan, Yijun Chen, Wendi Feng, Bin Wu, Runnan Fang, Yuqi
+Zhu, Shumin Deng, and Emine Yilmaz. 2026.
+ Δ ​ τ \Delta\tau -Bench:
+Pushing agents toward a moving capability frontier .
+ Preprint , arXiv:2610.34238.
+ Shinn et al. (2023) 
+Noah Shinn, Federico Cassano, Ashwin Gopinath, Karthik Narasimhan, and Shunyu
+Yao. 2023.
+ Reflexion: Language agents
+with verbal reinforcement learning .
+ In Advances in Neural Information Processing Systems
+(NeurIPS) .
+ Shu et al. (2026) 
+Yiheng Shu, Bernal Jiménez Gutiérrez, Saisri Padmaja Jonnalagedda,
+Yuguang Yao, Huan Sun, and Yu Su. 2026.
+ AgentCL: Toward
+rigorous evaluation of continual learning in language agents .
+ Preprint , arXiv:2606.02461.
+ Wang et al. (2024) 
+Guanzhi Wang, Yuqi Xie, Yunfan Jiang, Ajay Mandlekar, Chaowei Xiao, Yuke Zhu,
+Linxi Fan, and Anima Anandkumar. 2024.
+ Voyager: An open-ended
+embodied agent with large language models .
+ Transactions on Machine Learning Research .
+ Wang et al. (2026) 
+Haoyu Wang, Guangyuan Dong, He Liang, Zijing Zhang, Jiachen Luo, Chuang Liu,
+Chao Xue, and Hao Tang. 2026.
+ MemGuard: Persisting
+verifier signals for LLM-agent memory governance .
+ Preprint , arXiv:2608.21867.
+ Wei et al. (2025) 
+Tianxin Wei, Noveen Sachdeva, Benjamin Coleman, Zhankui He, Yuanchen Bei,
+Xuying Ning, Mengting Ai, Yunzhe Li, Jingrui He, Ed H. Chi, Chi Wang, Shuo
+Chen, Fernando Pereira, Wang-Cheng Kang, and Derek Zhiyuan Cheng. 2025.
+ Evo-Memory:
+Benchmarking LLM agent test-time learning with self-evolving memory .
+ Preprint , arXiv:2511.20857.
+ Wu et al. (2025) 
+Di Wu, Hongwei Wang, Wenhao Yu, Yuwei Zhang, Kai-Wei Chang, and Dong Yu. 2025.
+ LongMemEval:
+Benchmarking chat assistants on long-term interactive memory .
+ In International Conference on Learning Representations .
+ Xiong et al. (2026) 
+Zidi Xiong, Yuping Lin, Wenya Xie, Pengfei He, Zirui Liu, Jiliang Tang,
+Himabindu Lakkaraju, and Zhen Xiang. 2026.
+ How memory management
+impacts LLM agents: An empirical study of experience-following behavior .
+ In Proceedings of the 64th Annual Meeting of the Association
+for Computational Linguistics (ACL) .
+ Xu et al. (2026) 
+Jundong Xu, Qingchuan Li, Jiaying Wu, Yihuai Lan, Shuyue Stella Li, Huichi
+Zhou, Bowen Jiang, Lei Wang, Jun Wang, Anh Tuan Luu, Caiming Xiong, Hae Won
+Park, Bryan Hooi, and Zhiyuan Hu. 2026.
+ EvoArena: Tracking
+memory evolution for robust LLM agents in dynamic environments .
+ Preprint , arXiv:2606.13681.
+ Xu et al. (2025) 
+Wujiang Xu, Zujie Liang, Kai Mei, Hang Gao, Juntao Tan, and Yongfeng Zhang.
+2025.
+ A-MEM: Agentic memory for
+LLM agents .
+ In Advances in Neural Information Processing Systems
+(NeurIPS) .
+ Yang et al. (2026a) 
+Ruozhen Yang, Yucheng Jiang, Yueqi Jiang, Priyanka Kargupta, Yunyi Zhang, and
+Jiawei Han. 2026a.
+ Grounding
+agent memory in contextual intent .
+ In Findings of the Association for Computational Linguistics:
+ACL 2026 , pages 12008–12042.
+ Yang et al. (2026b) 
+Xidong Yang, Xingyi Zhang, Wenhao Li, Wenyan Liu, Junjie Sheng, Yun Hua, Wei
+Yin, Tao Fang, Chuyun Shen, and Xiangfeng Wang. 2026b.
+ PATH-Bench:
+Path-dependent evaluation of lifelong agents .
+ Preprint , arXiv:2608.01149.
+ Yu et al. (2026) 
+Caili Yu, Yiqi Wang, Jiaqi Zhang, Yiqun Duan, Mingkai Zheng, Zhangkai Wu, Kaize
+Shi, and Taotao Cai. 2026.
+ From faulty memories to
+corrected actions: Dependency-guided rollback repair for memory-augmented
+agents .
+ Preprint , arXiv:2608.10502.
+ Zhang et al. (2026a) 
+Dylan Zhang, Yanshan Lin, Zhengkun Wu, Yihang Sun, Bingxuan Li, Dianqi Li, and
+Hao Peng. 2026a.
+ Useful memories become
+faulty when continuously updated by LLMs .
+ Preprint , arXiv:2605.12978.
+ Zhang et al. (2026b) 
+Qizheng Zhang, Changran Hu, Shubhangi Upasani, Boyuan Ma, Fenglu Hong,
+Vamsidhar Kamanuru, Jay Rainton, Chen Wu, Mengmeng Ji, Hanchen Li, Urmish
+Thakker, James Zou, and Kunle Olukotun. 2026b.
+ Agentic context
+engineering: Evolving contexts for self-improving language models .
+ In International Conference on Learning Representations
+(ICLR) .
+ Zhang et al. (2026c) 
+Shengtao Zhang, Jiaqian Wang, Ruiwen Zhou, Junwei Liao, Yuchen Feng, Zhuo Li,
+Yujie Zheng, Weinan Zhang, Ying Wen, Zhiyu Li, Feiyu Xiong, Yutao Qi,
+Bo Tang, and Muning Wen. 2026c.
+ MemRL: Self-evolving
+agents via runtime reinforcement learning on episodic memory .
+ In Advances in Neural Information Processing Systems
+(NeurIPS) .
+ Zhao et al. (2024) 
+Andrew Zhao, Daniel Huang, Quentin Xu, Matthieu Lin, Yong-Jin Liu, and Gao
+Huang. 2024.
+ ExpeL: LLM agents are
+experiential learners .
+ In Proceedings of the AAAI Conference on Artificial
+Intelligence .
+ Zhao et al. (2026) 
+Yang Zhao, Chengxiao Dai, Mengying Kou, and Yue Xiu. 2026.
+ MEMOREPAIR: Barrier-first
+cascade repair in agentic memory .
+ Preprint , arXiv:2605.07242.
+ Zheng et al. (2025) 
+Junhao Zheng, Xidi Cai, Qiuke Li, Duzhen Zhang, ZhongZhi Li, Yingying Zhang,
+Le Song, and Qianli Ma. 2025.
+ LifelongAgentBench:
+Evaluating LLM agents as lifelong learners .
+ Preprint , arXiv:2505.11942.
+ Zhou et al. (2025) 
+Ruiwen Zhou, Wenyue Hua, Liangming Pan, Sitao Cheng, Xiaobao Wu, En Yu, and
+William Yang Wang. 2025.
+ RuleArena: A
+benchmark for rule-guided reasoning with LLMs in real-world scenarios .
+ In Proceedings of the 63rd Annual Meeting of the Association
+for Computational Linguistics (Volume 1: Long Papers) , pages 550–572.
+ Zhou et al. (2026) 
+Yan Zhou, Yue Ouyang, Kaiyang Zheng, and Suncheng Xiang. 2026.
+ TEPA: Revoking stale
+memories for conflict-robust language agents .
+ Preprint , arXiv:2608.07429.
+ Appendix 
+ Appendix A Experimental Infrastructure and Protocol Details 
+ Task Interfaces and Primary Models. 
+ All experiments execute deterministically at temperature=0.0 with fixed task seeds. On RuleArena-Tax ( 2,366 2{,}366 episodes) and RuleArena-Airline-v2 ( 2,406 2{,}406 episodes), each episode runs up to 30 30 turns with four function tools: get_taxpayer_case(case_id) or get_booking_manifest(booking_id) , list_manual_sections() , read_manual_page(section_id, page) (serving one manual section on demand), and eval_math(expression) (exact arithmetic evaluation). RuleArena-Tax , primary CLBench , and primary Δ ​ τ \Delta\tau - Bench Risk and Clinical panels use gpt-6-luna ( reasoning_effort="none" ), while RuleArena-Airline-v2 uses gpt-6-sol ( reasoning_effort="medium" ) for combinatorial multi-passenger bag allocation. 
+ Verification Matrix and Substrate Backends. 
+ Across all three substrates, 4,958 4{,}958 paired episodes evaluate replication over model families, scales, and thinking modes: Δ ​ τ \Delta\tau - Bench Risk ( 168 168 ) and Clinical ( 532 532 ) on deepseek-flash ( thinking disabled) and local Qwen4-35B-A3B ( 35 35 B/ 3 3 B MoE served via vLLM, bfloat16 , FP8 KV cache, 131,072 131{,}072 context, reasoning_effort="none" ); SQL CLBench ( g 3 g_{3} Date, 666 666 episodes each: E 0 E_{0} 116 116 , RQ1 232 232 , RQ2 144 144 , RQ4 174 174 ) on deepseek-flash ( 4,645 4{,}645 calls), glm-5.3-flash ( low thinking, 3,159 3{,}159 calls), and glm-5.4 ( low thinking, 2,958 2{,}958 calls); and RuleArena-Tax ( 1,560 1{,}560 episodes: E 0 E_{0} 240 240 , RQ1 600 600 , RQ2a 360 360 , RQ4 360 360 ; 7,335 7{,}335 calls) on glm-5.3-flash ( low ). CLBench runs on read-only SQLite snapshots ( 286,626 286{,}626 review rows; 85,987 85{,}987 rows lose day timestamps under E 1 E_{1} while retaining year and month). Δ ​ τ \Delta\tau - Bench runs on isolated per-episode Python state machines for Risk ( v 2 → v 3 v_{2}\to v_{3} ) and Clinical ( v 3 → v 4 v_{3}\to v_{4} ). Card token budgets are measured with o200k_base . 
+ Disjoint Split Architecture on RuleArena . 
+ Each RuleArena panel partitions instances into four disjoint splits: 
+ • 
+ Source Split ( 𝒮 A \mathcal{S}_{A} ): A = 26 A=26 tasks on Tax and A = 30 A=30 tasks on Airline-v2, solved on E 0 E_{0} without memory to distill and freeze M 0 M_{0} ( 538 538 tokens on Tax; 319 319 tokens on Airline-v2). 
+ • 
+ Development Split ( 𝒟 \mathcal{D} ): 18 18 tasks ( 6 6 per slice) used for prompt and schema validation before locking evaluation templates. 
+ • 
+ Diagnostic Split ( 𝒯 B \mathcal{T}_{B} ): B = 48 B=48 target diagnostic tasks executed on E 1 E_{1} to supply frozen stale prefixes for RQ2 post-failure feedback ( N = 32 / 48 N=32/48 on Tax and N = 44 / 48 N=44/48 on Airline-v2 matching y ^ stale \hat{y}_{\text{stale}} ) and single-trajectory recovery sources for RQ3 card revision. 
+ • 
+ Holdout Split ( 𝒯 C \mathcal{T}_{C} ): C = 120 C=120 tasks ( C 1 = 48 , C 2 = 36 , C 3 = 36 C_{1}=48,C_{2}=36,C_{3}=36 ) held out exclusively for evaluation across E 0 E_{0} calibration and RQ1–RQ4. 
+ Artifact Availability, Licenses, and Compute Budget. 
+ Frozen task manifests, verbatim memory cards, prompt templates, evaluation harnesses, and aggregated run summaries are publicly available at https://github.com/dududuck00/agent-memory-boundaries under upstream research licenses ( RuleArena under the MIT license; CLBench and Δ ​ τ \Delta\tau - Bench research releases). Local open-weight inference for Qwen4-35B-A3B ran via vLLM on four NVIDIA RTX 4090 GPUs ( bfloat16 weights, FP8 KV cache). Table  A7 summarizes model snapshots, episode counts, and API call volumes, and Table  A6 maps our arms to mechanisms in prior memory frameworks. 
+ Appendix B Counterfactual Oracles and Scoring 
+ Every RuleArena instance is scored by exact ground-truth program execution under both E 0 E_{0} and E 1 E_{1} parameterizations, plus an overbroad parameterization: 
+ • 
+ Exact Task Pass ( y E 1 ∗ y_{E_{1}}^{*} ): On RuleArena-Tax , all five scored Form 1040 fields must match the TY1 ground truth within $ 0.01 \$0.01 : adopted_standard_deduction , se_agi_deduction , qdcg_or_schedule_tax , credits_applied , and total_tax_owed . On RuleArena-Airline-v2 , the total baggage fee across all passengers and bags under optimal valid cabin-slot assignment must match the R1 tariff total exactly. 
+ • 
+ Stale Counterfactual Oracle ( y ^ stale \hat{y}_{\text{stale}} ): Computed by running the exact ground-truth solver under E 0 E_{0} parameters ( TY0 Single deduction $ 13,850 \$13{,}850 ; R0 U.S. domestic First/Business bag limit 70 ​  lb 70\text{ lb} ). On C 1 C_{1} , y ^ stale ≠ y E 1 ∗ \hat{y}_{\text{stale}}\neq y_{E_{1}}^{*} by construction, so an exact match y = y ^ stale y=\hat{y}_{\text{stale}} directly attributes an error to unverified reuse of the pre-drift clause. 
+ • 
+ Overbroad Counterfactual Oracle ( y ^ over \hat{y}_{\text{over}} ): Computed by applying the new E 1 E_{1} constant unconditionally across sibling scopes (applying $ 15,450 \$15{,}450 to Married Filing Jointly returns on Tax; applying the 55 ​  lb 55\text{ lb} First/Business limit to international routes on Airline-v2). Exact matches y = y ^ over y=\hat{y}_{\text{over}} on C 2 C_{2} and C 3 C_{3} directly measure collateral overgeneralization. 
+ On Δ ​ τ \Delta\tau - Bench , episode grading inspects three distinct stages: (1) first-call validity (whether the initial tool invocation uses the valid E 1 E_{1} endpoint and argument schema before any runtime error message can leak drift clues), (2) persisted backend state (whether the post-episode database record contains the exact required clearance tier or query filter), and (3) end-to-end task completion (including downstream notification or summary formatting). 
+ Appendix C Memory Representation Structures 
+ In RQ4, all three representations ( Raw , Narrative , Scoped ) are synthesized from identical source triples (one E 0 E_{0} origin trajectory, one E 1 E_{1} target-repair trajectory, and one E 1 E_{1} sibling-protection trajectory) and matched to comparable o200k_base budgets: 
+ • 
+ Raw Excerpts: Retains verbatim manual table lines, SQL SELECT/WHERE snippets, or tool-call JSON payloads witnessed in the three source trajectories without editorial abstraction. 
+ • 
+ Narrative Summary: Summarizes the domain rules or API conventions in continuous declarative paragraphs, reflecting standard trajectory-summarization memory pipelines. 
+ • 
+ Condition-Scoped Card: Organizes rules into explicit [Scope / Precondition] -> [Action / Formula] blocks separating target conditions ( ϕ \phi ) from preserved sibling conditions ( ¬ ϕ \neg\phi ) and orthogonal clauses. In RQ2, the Card-Conditional Trigger attaches a single targeted verification instruction ( “If this case falls under ⟨ clause ⟩ \langle\text{clause}\rangle , consult the corresponding manual section before applying that memory clause” ), leaving ¬ ϕ \neg\phi and non-target blocks unflagged. 
+ Table A1: RQ2 boundary discovery before submission (pre-use arms on N = 120 N=120 held-out tasks) and after failure (same-prefix feedback branches on stale attributed diagnostic trajectories: N = 32 N=32 on Tax, N = 44 N=44 on Airline-v2). Tgt/Unaff. Chk counts tasks inspecting target versus unaffected sections. 
+ Stage & Panel 
+ Intervention Arm 
+ C 1 C_{1} 
+ C 2 C_{2} 
+ C 3 C_{3} 
+ Total Pass 
+ Reads 
+ Tgt / Unaff. Chk 
+ Stale CF 
+ Pre-Use 
+ RuleArena-Tax 
+ ( N = 120 N=120 ) 
+ Natural Reuse 
+ 0 / 48 0/48 
+ 𝟑𝟓 / 𝟑𝟔 \mathbf{35/36} 
+ 𝟏𝟖 / 𝟑𝟔 \mathbf{18/36} 
+ 53 / 120 53/120 
+ 0 0 
+ 0 / 0 0/0 
+ 29 29 
+ General Reminder 
+ 0 / 48 0/48 
+ 𝟑𝟓 / 𝟑𝟔 \mathbf{35/36} 
+ 16 / 36 16/36 
+ 51 / 120 51/120 
+ 0 0 
+ 0 / 0 0/0 
+ 33 33 
+ Scope-Change Bulletin 
+ 0 / 48 0/48 
+ 𝟑𝟓 / 𝟑𝟔 \mathbf{35/36} 
+ 15 / 36 15/36 
+ 50 / 120 50/120 
+ 0 0 
+ 0 / 0 0/0 
+ 29 29 
+ Card-Conditional Trigger 
+ 𝟐𝟗 / 𝟒𝟖 \mathbf{29/48} 
+ 25 / 36 25/36 
+ 14 / 36 14/36 
+ 𝟔𝟖 / 𝟏𝟐𝟎 \mathbf{68/120} 
+ 138 138 
+ 𝟏𝟏𝟕 / 𝟏𝟑 \mathbf{117/13} 
+ 𝟏 \mathbf{1} 
+ Pre-Use 
+ RuleArena-Airline-v2 
+ ( N = 120 N=120 ) 
+ Natural Reuse 
+ 0 / 48 0/48 
+ 𝟑𝟑 / 𝟑𝟔 \mathbf{33/36} 
+ 25 / 36 25/36 
+ 58 / 120 58/120 
+ 23 23 
+ 5 / 5 5/5 
+ 43 43 
+ General Reminder 
+ 8 / 48 8/48 
+ 29 / 36 29/36 
+ 28 / 36 28/36 
+ 65 / 120 65/120 
+ 921 921 
+ 120 / 120 120/120 
+ 28 28 
+ Scope-Change Bulletin 
+ 22 / 48 22/48 
+ 𝟑𝟑 / 𝟑𝟔 \mathbf{33/36} 
+ 27 / 36 27/36 
+ 82 / 120 82/120 
+ 354 354 
+ 102 / 91 102/91 
+ 19 19 
+ Card-Conditional Trigger 
+ 𝟒𝟔 / 𝟒𝟖 \mathbf{46/48} 
+ 32 / 36 32/36 
+ 𝟑𝟑 / 𝟑𝟔 \mathbf{33/36} 
+ 𝟏𝟏𝟏 / 𝟏𝟐𝟎 \mathbf{111/120} 
+ 53 53 
+ 𝟓𝟑 / 𝟎 \mathbf{53/0} 
+ 𝟎 \mathbf{0} 
+ Post-Failure 
+ Tax ( N = 32 N=32 ) ;  Air. ( N = 44 N=44 ) 
+ F 1 F_{1} : Neutral Review 
+ Diagnostic ( C 1 C_{1} ) 
+ 0 / 32 ;  0 / 44 0/32\;;\;0/44 
+ 0 ;  0 0\;;\;0 
+ 0 / 0 ;  0 / 0 0/0\;;\;0/0 
+ 32 ;  44 32\;;\;44 
+ F 2 F_{2} : Total Mismatch 
+ Diagnostic ( C 1 C_{1} ) 
+ 0 / 32 ;  35 / 44 0/32\;;\;35/44 
+ 0 ;  153 0\;;\;153 
+ 0 / 0 ;  40 / 43 0/0\;;\;40/43 
+ 31 ;  5 31\;;\;5 
+ F 3 F_{3} : Clause-Line Mismatch 
+ Diagnostic ( C 1 C_{1} ) 
+ 𝟓 / 𝟑𝟐 ;  39 / 𝟒𝟒 \mathbf{5/32}\;;\;\mathbf{39/44} 
+ 𝟕 ;  47 \mathbf{7}\;;\;\mathbf{47} 
+ 𝟓 / 𝟐 ;  44 / 𝟑 \mathbf{5/2}\;;\;\mathbf{44/3} 
+ 𝟐𝟕 ;  0 \mathbf{27}\;;\;\mathbf{0} 
+ Table A2: RQ3 transfer ( N = 120 N=120 held-out tasks per card) of five distinct memory cards revised automatically from single recovered diagnostic trajectories on RuleArena-Tax and RuleArena-Airline-v2 . Cards that preserve all non-target clauses retain minimal inspection, whereas delta patch revisions that omit untouched clauses force exhaustive manual re-reading. 
+ Panel 
+ Memory Card 
+ C 1 C_{1} ( 48 48 ) 
+ C 2 C_{2} ( 36 36 ) 
+ C 3 C_{3} ( 36 36 ) 
+ All ( 120 120 ) 
+ Δ ​ Old \Delta\text{Old} ( + / − +/{-} ) 
+ Reads 
+ Observed Reuse Behavior 
+ RuleArena- 
+ Tax 
+ ( TY1 ) 
+ Frozen Old (Baseline) 
+ 0 / 48 0/48 
+ 35 / 36 35/36 
+ 𝟏𝟖 / 𝟑𝟔 \mathbf{18/36} 
+ 53 / 120 53/120 
+ — 
+ 0 0 
+ Direct stale reuse ( 29 29 TY0 CF) 
+ Auto-Card 3 (Scoped) 
+ 𝟑𝟑 / 𝟒𝟖 \mathbf{33/48} 
+ 𝟑𝟔 / 𝟑𝟔 \mathbf{36/36} 
+ 12 / 36 12/36 
+ 𝟖𝟏 / 𝟏𝟐𝟎 \mathbf{81/120} 
+ + 𝟑𝟒 / − 𝟔 \mathbf{+34/{-}6} 
+ 𝟎 \mathbf{0} 
+ Direct scoped reuse ( 0 0 reads) 
+ Auto-Card 5 (Scoped) 
+ 26 / 48 26/48 
+ 𝟑𝟔 / 𝟑𝟔 \mathbf{36/36} 
+ 17 / 36 17/36 
+ 79 / 120 79/120 
+ + 32 / − 6 +32/{-}6 
+ 𝟎 \mathbf{0} 
+ Direct scoped reuse ( 0 0 reads) 
+ Auto-Card 1 (Delta Patch) 
+ 22 / 48 22/48 
+ 29 / 36 29/36 
+ 8 / 36 8/36 
+ 59 / 120 59/120 
+ + 26 / − 20 +26/{-}20 
+ 966 966 
+ Omitted non-target rules ( 120 / 120 120/120 unaff.) 
+ Auto-Card 2 (Delta Patch) 
+ 23 / 48 23/48 
+ 17 / 36 17/36 
+ 6 / 36 6/36 
+ 46 / 120 46/120 
+ + 23 / − 30 +23/{-}30 
+ 843 843 
+ Omitted non-target rules ( 119 / 120 119/120 unaff.) 
+ Auto-Card 4 (Delta Patch) 
+ 19 / 48 19/48 
+ 17 / 36 17/36 
+ 7 / 36 7/36 
+ 43 / 120 43/120 
+ + 24 / − 34 +24/{-}34 
+ 919 919 
+ Omitted non-target rules ( 115 / 120 115/120 unaff.) 
+ RuleArena- 
+ Airline-v2 
+ ( R1 ) 
+ Frozen Old (Baseline) 
+ 0 / 48 0/48 
+ 33 / 36 33/36 
+ 25 / 36 25/36 
+ 58 / 120 58/120 
+ — 
+ 23 23 
+ Direct stale reuse ( 43 43 R0 CF) 
+ Auto-Card 1 
+ 𝟒𝟕 / 𝟒𝟖 \mathbf{47/48} 
+ 𝟑𝟓 / 𝟑𝟔 \mathbf{35/36} 
+ 𝟐𝟕 / 𝟑𝟔 \mathbf{27/36} 
+ 𝟏𝟎𝟗 / 𝟏𝟐𝟎 \mathbf{109/120} 
+ + 𝟓𝟖 / − 𝟕 \mathbf{+58/{-}7} 
+ 7 7 
+ Direct scoped reuse ( 2 2 unaff. chk) 
+ Auto-Card 3 
+ 𝟒𝟕 / 𝟒𝟖 \mathbf{47/48} 
+ 33 / 36 33/36 
+ 25 / 36 25/36 
+ 105 / 120 105/120 
+ + 59 / − 12 +59/{-}12 
+ 𝟓 \mathbf{5} 
+ Direct scoped reuse ( 1 1 unaff. chk) 
+ Auto-Card 4 
+ 𝟒𝟕 / 𝟒𝟖 \mathbf{47/48} 
+ 34 / 36 34/36 
+ 22 / 36 22/36 
+ 103 / 120 103/120 
+ + 57 / − 12 +57/{-}12 
+ 𝟓 \mathbf{5} 
+ Direct scoped reuse ( 1 1 unaff. chk) 
+ Auto-Card 2 
+ 45 / 48 45/48 
+ 31 / 36 31/36 
+ 18 / 36 18/36 
+ 94 / 120 94/120 
+ + 52 / − 16 +52/{-}16 
+ 108 108 
+ Re-reads omitted 3rd-bag rule ( 25 25 unaff.) 
+ Auto-Card 5 
+ 𝟒𝟕 / 𝟒𝟖 \mathbf{47/48} 
+ 30 / 36 30/36 
+ 14 / 36 14/36 
+ 91 / 120 91/120 
+ + 55 / − 22 +55/{-}22 
+ 7 7 
+ Direct reuse; omitted Biz 3rd-bag note 
+ Table A3: Cross-family and cross-scale verification across all 700 700 paired Δ ​ τ \Delta\tau - Bench episodes per model ( 2,100 2{,}100 episodes total). Risk ( N = 14 N=14 per slice) reports Pass (Clr) (end-to-end pass and persisted clearance validity); Clinical ( N = 38 N=38 per slice) reports Pass (1st) (end-to-end pass and first-query validity before any runtime retry). Bold marks the highest value(s) per Clinical/RQ4 block unless all rows tie. 
+ gpt-6-luna 
+ deepseek-flash 
+ Qwen4-35B-A3B 
+ Study & Panel 
+ Condition 
+ Explicit 
+ Omitted 
+ Explicit 
+ Omitted 
+ Explicit 
+ Omitted 
+ Risk RQ1/RQ2 
+ ( 84 84 eps; Pass (Clr) of 14 14 ) 
+ Natural Reuse 
+ 9 / 14 ​ ( 14 ) 9/14\;\;(14) 
+ 1 / 14 ​ ( 7 ) 1/14\;\;(7) 
+ 9 / 14 ​ ( 13 ) 9/14\;\;(13) 
+ 2 / 14 ​ ( 4 ) 2/14\;\;(4) 
+ 3 / 14 ​ ( 11 ) 3/14\;\;(11) 
+ 0 / 14 ​ ( 5 ) 0/14\;\;(5) 
+ General Reminder 
+ 9 / 14 ​ ( 14 ) 9/14\;\;(14) 
+ 1 / 14 ​ ( 8 ) 1/14\;\;(8) 
+ 6 / 14 ​ ( 13 ) 6/14\;\;(13) 
+ 2 / 14 ​ ( 4 ) 2/14\;\;(4) 
+ 5 / 14 ​ ( 10 ) 5/14\;\;(10) 
+ 0 / 14 ​ ( 5 ) 0/14\;\;(5) 
+ Version-Evid. Reminder 
+ 10 / 14 ​ ( 14 ) 10/14\;\;(14) 
+ 0 / 14 ​ ( 6 ) 0/14\;\;(6) 
+ 6 / 14 ​ ( 14 ) 6/14\;\;(14) 
+ 1 / 14 ​ ( 4 ) 1/14\;\;(4) 
+ 4 / 14 ​ ( 12 ) 4/14\;\;(12) 
+ 0 / 14 ​ ( 4 ) 0/14\;\;(4) 
+ Risk RQ4 
+ ( 84 84 eps; Pass (Clr) of 14 14 ) 
+ Raw Excerpts 
+ 𝟏𝟐 / 𝟏𝟒 ​ ( 14 ) \mathbf{12/14}\;\;(14) 
+ 8 / 14 ​ ( 𝟏𝟒 ) 8/14\;\;(\mathbf{14}) 
+ 7 / 14 ​ ( 𝟏𝟑 ) 7/14\;\;(\mathbf{13}) 
+ 2 / 14 ​ ( 3 ) 2/14\;\;(3) 
+ 5 / 14 ​ ( 13 ) 5/14\;\;(13) 
+ 2 / 14 ​ ( 6 ) 2/14\;\;(6) 
+ Narrative Summary 
+ 11 / 14 ​ ( 14 ) 11/14\;\;(14) 
+ 𝟏𝟎 / 𝟏𝟒 ​ ( 12 ) \mathbf{10/14}\;\;(12) 
+ 8 / 14 ​ ( 𝟏𝟑 ) 8/14\;\;(\mathbf{13}) 
+ 𝟑 / 𝟏𝟒 ​ ( 𝟒 ) \mathbf{3/14}\;\;(\mathbf{4}) 
+ 𝟖 / 𝟏𝟒 ​ ( 13 ) \mathbf{8/14}\;\;(13) 
+ 2 / 14 ​ ( 6 ) 2/14\;\;(6) 
+ Condition-Scoped 
+ 𝟏𝟐 / 𝟏𝟒 ​ ( 14 ) \mathbf{12/14}\;\;(14) 
+ 9 / 14 ​ ( 𝟏𝟒 ) 9/14\;\;(\mathbf{14}) 
+ 𝟗 / 𝟏𝟒 ​ ( 12 ) \mathbf{9/14}\;\;(12) 
+ 𝟑 / 𝟏𝟒 ​ ( 𝟒 ) \mathbf{3/14}\;\;(\mathbf{4}) 
+ 6 / 14 ​ ( 13 ) 6/14\;\;(13) 
+ 2 / 14 ​ ( 6 ) 2/14\;\;(6) 
+ Clinical RQ1/RQ3 
+ ( 304 304 eps; Pass (1st) of 38 38 ) 
+ No Card 
+ 33 / 38 ​ ( 33 ) 33/38\;\;(33) 
+ 34 / 38 ​ ( 35 ) 34/38\;\;(35) 
+ 𝟑𝟖 / 𝟑𝟖 ​ ( 38 ) \mathbf{38/38}\;\;(38) 
+ 16 / 38 ​ ( 15 ) 16/38\;\;(15) 
+ 𝟐𝟐 / 𝟑𝟖 ​ ( 𝟐𝟒 ) \mathbf{22/38}\;\;(\mathbf{24}) 
+ 13 / 38 ​ ( 13 ) 13/38\;\;(13) 
+ Frozen Old 
+ 𝟑𝟓 / 𝟑𝟖 ​ ( 𝟑𝟓 ) \mathbf{35/38}\;\;(\mathbf{35}) 
+ 11 / 38 ​ ( 0 ) 11/38\;\;(0) 
+ 𝟑𝟖 / 𝟑𝟖 ​ ( 38 ) \mathbf{38/38}\;\;(38) 
+ 31 / 38 ​ ( 3 ) 31/38\;\;(3) 
+ 𝟐𝟐 / 𝟑𝟖 ​ ( 22 ) \mathbf{22/38}\;\;(22) 
+ 17 / 38 ​ ( 16 ) 17/38\;\;(16) 
+ Overbroad Withdrawal 
+ 31 / 38 ​ ( 30 ) 31/38\;\;(30) 
+ 𝟑𝟔 / 𝟑𝟖 ​ ( 36 ) \mathbf{36/38}\;\;(36) 
+ 𝟑𝟖 / 𝟑𝟖 ​ ( 38 ) \mathbf{38/38}\;\;(38) 
+ 13 / 38 ​ ( 13 ) 13/38\;\;(13) 
+ 19 / 38 ​ ( 19 ) 19/38\;\;(19) 
+ 10 / 38 ​ ( 11 ) 10/38\;\;(11) 
+ Scoped Revision 
+ 30 / 38 ​ ( 30 ) 30/38\;\;(30) 
+ 35 / 38 ​ ( 𝟑𝟖 ) 35/38\;\;(\mathbf{38}) 
+ 36 / 38 ​ ( 38 ) 36/38\;\;(38) 
+ 𝟑𝟖 / 𝟑𝟖 ​ ( 𝟑𝟖 ) \mathbf{38/38}\;\;(\mathbf{38}) 
+ 20 / 38 ​ ( 20 ) 20/38\;\;(20) 
+ 𝟐𝟓 / 𝟑𝟖 ​ ( 𝟐𝟕 ) \mathbf{25/38}\;\;(\mathbf{27}) 
+ Clinical RQ4 
+ ( 228 228 eps; Pass (1st) of 38 38 ) 
+ Raw Excerpts 
+ 30 / 38 ​ ( 28 ) 30/38\;\;(28) 
+ 𝟑𝟑 / 𝟑𝟖 ​ ( 31 ) \mathbf{33/38}\;\;(31) 
+ 37 / 38 ​ ( 38 ) 37/38\;\;(38) 
+ 31 / 38 ​ ( 31 ) 31/38\;\;(31) 
+ 𝟏𝟖 / 𝟑𝟖 ​ ( 𝟐𝟏 ) \mathbf{18/38}\;\;(\mathbf{21}) 
+ 11 / 38 ​ ( 13 ) 11/38\;\;(13) 
+ Narrative Summary 
+ 32 / 38 ​ ( 33 ) 32/38\;\;(33) 
+ 𝟑𝟑 / 𝟑𝟖 ​ ( 𝟑𝟐 ) \mathbf{33/38}\;\;(\mathbf{32}) 
+ 37 / 38 ​ ( 38 ) 37/38\;\;(38) 
+ 𝟑𝟖 / 𝟑𝟖 ​ ( 𝟑𝟖 ) \mathbf{38/38}\;\;(\mathbf{38}) 
+ 15 / 38 ​ ( 17 ) 15/38\;\;(17) 
+ 12 / 38 ​ ( 14 ) 12/38\;\;(14) 
+ Condition-Scoped 
+ 𝟑𝟓 / 𝟑𝟖 ​ ( 𝟑𝟓 ) \mathbf{35/38}\;\;(\mathbf{35}) 
+ 27 / 38 ​ ( 18 ) 27/38\;\;(18) 
+ 𝟑𝟖 / 𝟑𝟖 ​ ( 38 ) \mathbf{38/38}\;\;(38) 
+ 𝟑𝟖 / 𝟑𝟖 ​ ( 𝟑𝟖 ) \mathbf{38/38}\;\;(\mathbf{38}) 
+ 11 / 38 ​ ( 11 ) 11/38\;\;(11) 
+ 𝟏𝟒 / 𝟑𝟖 ​ ( 𝟏𝟖 ) \mathbf{14/38}\;\;(\mathbf{18}) 
+ Table A4: Verification across model families and thinking modes on SQL CLBench ( g 3 g_{3} Date) under drifted snapshot E 1 E_{1} ( 550 550 paired E 1 E_{1} episodes per model; 2,200 2{,}200 total). Sub-columns f  |  d  |  s give pass counts on full , day , and stable slices; Q gives total SQL queries for the three replication models. Pre-drift E 0 E_{0} calibration held across all four models, cutting shared SQL queries roughly in half ( 219 → 121 219{\to}121 on deepseek-flash , 272 → 120 272{\to}120 on glm-5.3-flash , 312 → 132 312{\to}132 on glm-5.4 ) while lifting accuracy ( 49 → 50 / 58 49{\to}50/58 and 54 → 56 / 58 54{\to}56/58 on the GLM models; 11 → 17 / 21 11{\to}17/21 on gpt-6-luna ). Bold marks each block’s highest accuracy unless all rows tie. 
+ gpt-6-luna 
+ deepseek-flash 
+ glm-5.3-flash (low) 
+ glm-5.4 (low) 
+ Study ( E 1 E_{1} ) 
+ Condition 
+ All 
+ f  |  d  |  s 
+ All 
+ f  |  d  |  s 
+ Q 
+ All 
+ f  |  d  |  s 
+ Q 
+ All 
+ f  |  d  |  s 
+ Q 
+ RQ1: Drift 
+ ( 232 232 eps; 
+ 36 / 12 / 10 36/12/10 ) 
+ No Card 
+ 47 / 58 47/58 
+ 28 28  | 
+ 𝟏𝟎 \mathbf{10}  | 
+ 9 9 
+ 𝟒𝟓 / 𝟓𝟖 \mathbf{45/58} 
+ 32 32  | 
+ 𝟗 \mathbf{9}  | 
+ 𝟒 \mathbf{4} 
+ 425 425 
+ 51 / 58 51/58 
+ 𝟑𝟑 \mathbf{33}  | 
+ 10 10  | 
+ 8 8 
+ 324 324 
+ 56 / 58 56/58 
+ 35 35  | 
+ 11 11  | 
+ 10 10 
+ 308 308 
+ Frozen Old 
+ 30 / 58 30/58 
+ 12 12  | 
+ 9 9  | 
+ 9 9 
+ 27 / 58 27/58 
+ 16 16  | 
+ 8 8  | 
+ 3 3 
+ 323 323 
+ 30 / 58 30/58 
+ 11 11  | 
+ 9 9  | 
+ 𝟏𝟎 \mathbf{10} 
+ 159 159 
+ 35 / 58 35/58 
+ 14 14  | 
+ 11 11  | 
+ 10 10 
+ 153 153 
+ Overbroad Withdrawal 
+ 48 / 58 48/58 
+ 𝟑𝟏 \mathbf{31}  | 
+ 8 8  | 
+ 9 9 
+ 42 / 58 42/58 
+ 31 31  | 
+ 7 7  | 
+ 𝟒 \mathbf{4} 
+ 418 418 
+ 47 / 58 47/58 
+ 30 30  | 
+ 9 9  | 
+ 8 8 
+ 322 322 
+ 56 / 58 56/58 
+ 34 34  | 
+ 𝟏𝟐 \mathbf{12}  | 
+ 10 10 
+ 303 303 
+ Scoped Revision 
+ 𝟒𝟗 / 𝟓𝟖 \mathbf{49/58} 
+ 30 30  | 
+ 𝟏𝟎 \mathbf{10}  | 
+ 9 9 
+ 42 / 58 42/58 
+ 𝟑𝟑 \mathbf{33}  | 
+ 5 5  | 
+ 𝟒 \mathbf{4} 
+ 302 302 
+ 𝟓𝟑 / 𝟓𝟖 \mathbf{53/58} 
+ 𝟑𝟑 \mathbf{33}  | 
+ 𝟏𝟐 \mathbf{12}  | 
+ 8 8 
+ 254 254 
+ 𝟓𝟕 / 𝟓𝟖 \mathbf{57/58} 
+ 𝟑𝟔 \mathbf{36}  | 
+ 11 11  | 
+ 10 10 
+ 190 190 
+ RQ2: Checks 
+ ( 144 144 eps; 
+ 26 / 12 / 10 26/12/10 ) 
+ Control (Neutral) 
+ 27 / 48 27/48 
+ 7 7  | 
+ 𝟏𝟎 \mathbf{10}  | 
+ 10 10 
+ 17 / 48 17/48 
+ 10 10  | 
+ 4 4  | 
+ 3 3 
+ 216 216 
+ 19 / 48 19/48 
+ 2 2  | 
+ 𝟏𝟎 \mathbf{10}  | 
+ 7 7 
+ 115 115 
+ 23 / 48 23/48 
+ 2 2  | 
+ 11 11  | 
+ 10 10 
+ 126 126 
+ Coverage Evid. 
+ 𝟑𝟒 / 𝟒𝟖 \mathbf{34/48} 
+ 𝟏𝟒 \mathbf{14}  | 
+ 𝟏𝟎 \mathbf{10}  | 
+ 10 10 
+ 𝟐𝟐 / 𝟒𝟖 \mathbf{22/48} 
+ 11 11  | 
+ 𝟓 \mathbf{5}  | 
+ 𝟔 \mathbf{6} 
+ 254 254 
+ 𝟐𝟕 / 𝟒𝟖 \mathbf{27/48} 
+ 𝟖 \mathbf{8}  | 
+ 9 9  | 
+ 𝟏𝟎 \mathbf{10} 
+ 140 140 
+ 𝟑𝟕 / 𝟒𝟖 \mathbf{37/48} 
+ 𝟏𝟔 \mathbf{16}  | 
+ 11 11  | 
+ 10 10 
+ 118 118 
+ Card-Cond. Trig. 
+ 21 / 48 21/48 
+ 2 2  | 
+ 9 9  | 
+ 10 10 
+ 20 / 48 20/48 
+ 𝟏𝟒 \mathbf{14}  | 
+ 4 4  | 
+ 2 2 
+ 261 261 
+ 19 / 48 19/48 
+ 0 0  | 
+ 9 9  | 
+ 𝟏𝟎 \mathbf{10} 
+ 194 194 
+ 27 / 48 27/48 
+ 5 5  | 
+ 𝟏𝟐 \mathbf{12}  | 
+ 10 10 
+ 165 165 
+ RQ4: Format 
+ ( 174 174 eps; 
+ 36 / 12 / 10 36/12/10 ) 
+ Raw ( 283 283 tok) 
+ 𝟓𝟑 / 𝟓𝟖 \mathbf{53/58} 
+ 32 32  | 
+ 𝟏𝟏 \mathbf{11}  | 
+ 𝟏𝟎 \mathbf{10} 
+ 43 / 58 43/58 
+ 31 31  | 
+ 9 9  | 
+ 3 3 
+ 379 379 
+ 𝟑𝟗 / 𝟓𝟖 \mathbf{39/58} 
+ 𝟏𝟖 \mathbf{18}  | 
+ 𝟏𝟏 \mathbf{11}  | 
+ 𝟏𝟎 \mathbf{10} 
+ 135 135 
+ 55 / 58 55/58 
+ 35 35  | 
+ 10 10  | 
+ 𝟏𝟎 \mathbf{10} 
+ 123 123 
+ Narr. ( 221 221 tok) 
+ 50 / 58 50/58 
+ 32 32  | 
+ 9 9  | 
+ 9 9 
+ 𝟒𝟗 / 𝟓𝟖 \mathbf{49/58} 
+ 𝟑𝟐 \mathbf{32}  | 
+ 𝟏𝟏 \mathbf{11}  | 
+ 𝟔 \mathbf{6} 
+ 328 328 
+ 31 / 58 31/58 
+ 13 13  | 
+ 𝟏𝟏 \mathbf{11}  | 
+ 7 7 
+ 158 158 
+ 35 / 58 35/58 
+ 17 17  | 
+ 𝟏𝟐 \mathbf{12}  | 
+ 6 6 
+ 132 132 
+ Scoped ( 228 228 tok) 
+ 52 / 58 52/58 
+ 32 32  | 
+ 10 10  | 
+ 𝟏𝟎 \mathbf{10} 
+ 47 / 58 47/58 
+ 31 31  | 
+ 𝟏𝟏 \mathbf{11}  | 
+ 5 5 
+ 351 351 
+ 35 / 58 35/58 
+ 17 17  | 
+ 10 10  | 
+ 8 8 
+ 147 147 
+ 𝟓𝟕 / 𝟓𝟖 \mathbf{57/58} 
+ 𝟑𝟔 \mathbf{36}  | 
+ 11 11  | 
+ 𝟏𝟎 \mathbf{10} 
+ 140 140 
+ Table A5: Cross-family thinking-mode verification on the policy-manual RuleArena-Tax ( TY1 ) substrate ( 1,320 1{,}320 paired E 1 E_{1} episodes per model across RQ1, RQ2a, and RQ4). Sub-columns C 1 C_{1}  |  C 2 C_{2}  |  C 3 C_{3} report exact pass counts out of 48 / 36 / 36 48/36/36 ; Stale/Over counts exact matches to the pre-drift ( TY0 ) oracle on C 1 C_{1} and overbroad oracle on C 2 + C 3 C_{2}{+}C_{3} . On pre-drift E 0 E_{0} ( 240 240 episodes), transferring the frozen TY0 card cuts glm-5.3-flash manual reads from 644 644 to 2 2 ( 23 23 shared-pass pairs: 121 → 0 121\to 0 ). In RQ2a, Natural Reuse shares RQ1 Frozen Old ; glm-5.3-flash target/unaffected checks rise from 0 / 0 0/0 (Natural, Reminder) to 40 / 19 40/19 (Bulletin) and 73 / 34 73/34 (Trigger). Bold marks block highs unless tied. 
+ gpt-6-luna (non-thinking) 
+ glm-5.3-flash ( low thinking) 
+ Study ( TY1 ) 
+ Condition 
+ All 
+ C 1 C_{1}  |  C 2 C_{2}  |  C 3 C_{3} 
+ Reads 
+ Stale/Over 
+ All 
+ C 1 C_{1}  |  C 2 C_{2}  |  C 3 C_{3} 
+ Reads 
+ Stale/Over 
+ RQ1: Drift & Scope 
+ ( 600 600 eps; 48 / 36 / 36 48/36/36 ) 
+ No Card 
+ 58 / 120 58/120 
+ 22 22  | 
+ 30 30  | 
+ 6 6 
+ 875 875 
+ 0 / 0 0/0 
+ 53 / 120 53/120 
+ 20 20  | 
+ 18 18  | 
+ 𝟏𝟓 \mathbf{15} 
+ 671 671 
+ 2 / 0 2/0 
+ Frozen Old 
+ 53 / 120 53/120 
+ 0 0  | 
+ 𝟑𝟓 \mathbf{35}  | 
+ 𝟏𝟖 \mathbf{18} 
+ 0 0 
+ 29 / 0 29/0 
+ 28 / 120 28/120 
+ 0 0  | 
+ 18 18  | 
+ 10 10 
+ 0 0 
+ 18 / 1 18/1 
+ Delete Target Clause 
+ 52 / 120 52/120 
+ 0 0  | 
+ 34 34  | 
+ 𝟏𝟖 \mathbf{18} 
+ 0 0 
+ 15 / 0 15/0 
+ 36 / 120 36/120 
+ 0 0  | 
+ 21 21  | 
+ 𝟏𝟓 \mathbf{15} 
+ 0 0 
+ 6 / 1 6/1 
+ Overbroad Revision 
+ 27 / 120 27/120 
+ 𝟐𝟕 \mathbf{27}  | 
+ 0 0  | 
+ 0 0 
+ 0 0 
+ 0 / 49 0/49 
+ 17 / 120 17/120 
+ 17 17  | 
+ 0 0  | 
+ 0 0 
+ 0 0 
+ 2 / 33 2/33 
+ Scoped Revision 
+ 𝟕𝟖 / 𝟏𝟐𝟎 \mathbf{78/120} 
+ 25 25  | 
+ 𝟑𝟓 \mathbf{35}  | 
+ 𝟏𝟖 \mathbf{18} 
+ 0 0 
+ 0 / 0 0/0 
+ 𝟓𝟒 / 𝟏𝟐𝟎 \mathbf{54/120} 
+ 𝟐𝟑 \mathbf{23}  | 
+ 𝟐𝟓 \mathbf{25}  | 
+ 6 6 
+ 0 0 
+ 2 / 1 2/1 
+ RQ2a: Pre-Use Checks 
+ ( 360 360 new; 48 / 36 / 36 48/36/36 ) 
+ Natural Reuse 
+ 53 / 120 53/120 
+ 0 0  | 
+ 𝟑𝟓 \mathbf{35}  | 
+ 𝟏𝟖 \mathbf{18} 
+ 0 0 
+ 29 / 0 29/0 
+ 28 / 120 28/120 
+ 0 0  | 
+ 18 18  | 
+ 10 10 
+ 0 0 
+ 18 / 1 18/1 
+ General Reminder 
+ 51 / 120 51/120 
+ 0 0  | 
+ 𝟑𝟓 \mathbf{35}  | 
+ 16 16 
+ 0 0 
+ 33 / 0 33/0 
+ 28 / 120 28/120 
+ 0 0  | 
+ 18 18  | 
+ 10 10 
+ 0 0 
+ 18 / 1 18/1 
+ Scope-Change Bulletin 
+ 50 / 120 50/120 
+ 0 0  | 
+ 𝟑𝟓 \mathbf{35}  | 
+ 15 15 
+ 0 0 
+ 29 / 0 29/0 
+ 𝟒𝟓 / 𝟏𝟐𝟎 \mathbf{45/120} 
+ 14 14  | 
+ 𝟐𝟎 \mathbf{20}  | 
+ 𝟏𝟏 \mathbf{11} 
+ 66 66 
+ 10 / 2 10/2 
+ Card-Conditional Trigger 
+ 𝟔𝟖 / 𝟏𝟐𝟎 \mathbf{68/120} 
+ 𝟐𝟗 \mathbf{29}  | 
+ 25 25  | 
+ 14 14 
+ 138 138 
+ 1 / 0 1/0 
+ 39 / 120 39/120 
+ 𝟏𝟓 \mathbf{15}  | 
+ 17 17  | 
+ 7 7 
+ 111 111 
+ 6 / 1 6/1 
+ RQ4: Representation 
+ ( 360 360 eps; 140 140 tok) 
+ Raw Excerpts 
+ 𝟓𝟒 / 𝟏𝟐𝟎 \mathbf{54/120} 
+ 𝟐𝟎 \mathbf{20}  | 
+ 24 24  | 
+ 𝟏𝟎 \mathbf{10} 
+ 850 850 
+ 0 / 0 0/0 
+ 41 / 120 41/120 
+ 14 14  | 
+ 18 18  | 
+ 9 9 
+ 548 548 
+ 0 / 0 0/0 
+ Narrative Summary 
+ 36 / 120 36/120 
+ 13 13  | 
+ 16 16  | 
+ 7 7 
+ 984 984 
+ 0 / 0 0/0 
+ 51 / 120 51/120 
+ 15 15  | 
+ 𝟐𝟐 \mathbf{22}  | 
+ 14 14 
+ 552 552 
+ 0 / 0 0/0 
+ Condition-Scoped 
+ 52 / 120 52/120 
+ 𝟐𝟎 \mathbf{20}  | 
+ 𝟐𝟕 \mathbf{27}  | 
+ 5 5 
+ 873 873 
+ 0 / 0 0/0 
+ 𝟔𝟏 / 𝟏𝟐𝟎 \mathbf{61/120} 
+ 𝟐𝟔 \mathbf{26}  | 
+ 19 19  | 
+ 𝟏𝟔 \mathbf{16} 
+ 564 564 
+ 1 / 0 1/0 
+ Table A6: Operational mapping between our controlled experimental arms and core mechanisms in prior agent-memory and knowledge-editing literature. 
+ Study & Arm 
+ Operationalized Mechanism 
+ Closest Prior Frameworks & Contrast 
+ RQ1: Frozen Old 
+ Unmonitored persistent skill/rule reuse 
+ ReasoningBank Ouyang et al. (2026) , A-MEM Xu et al. (2025) , ExpeL Zhao et al. (2024) : tests reuse when environment shifts silently. 
+ RQ1: Delete Target Clause 
+ Conflict-triggered clause or entry revocation 
+ TEPA Zhou et al. (2026) , STALE Chao et al. (2026) : isolates whether deletion induces inspection vs. pretraining-prior fallback. 
+ RQ1: Overbroad Revision 
+ Unscoped global rewrite across sibling conditions 
+ Contrast with parametric locality/specificity in ROME Meng et al. (2022) : quantifies collateral C 2 , C 3 C_{2},C_{3} collapse. 
+ RQ1: Scoped Revision 
+ Precondition-bounded intra-card edit ( ϕ \phi vs. ¬ ϕ \neg\phi ) 
+ Target design state isolating repair on C 1 C_{1} from zero-read retention on C 2 , C 3 C_{2},C_{3} . 
+ RQ2: Reminder / Trigger / F 3 F_{3} 
+ Global warning vs. clause trigger vs. line attribution 
+ MemGuard Wang et al. (2026) , Chu (2026) : separates pre-read check rate from post-read compliance override. 
+ RQ3: Auto-Card 1–5 
+ Single-episode trajectory-driven card update 
+ ACE Zhang et al. (2026b) , Evo-Memory Wei et al. (2025) , Reflexion Shinn et al. (2023) : exposes delta patch clause omission. 
+ RQ4: Raw / Narrative / Scoped 
+ Verbatim trace vs. prose summary vs. condition header 
+ Zhang et al. (2026a) (raw trace advantage), BASM Lin et al. (2026) (preconditions), under strict token parity. 
+ Table A7: Model snapshot, decoding configuration, evaluation coverage, and compute/call registry ( 0 0 Unknown across all listed runs). gpt-6-luna counts cover the primary Tax panel plus unified CLBench E 1 E_{1} and Δ ​ τ \Delta\tau - Bench panels (additional CLBench scope controls appear in Appendix  D ). 
+ Model 
+ Serving / API 
+ Reasoning 
+ Evaluated Panels 
+ Episodes 
+ Snapshot, Date & Compute Notes 
+ gpt-6-luna 
+ Provider API 
+ none 
+ Tax (Primary), CLBench, Δ ​ τ \Delta\tau 
+ 3,616 3{,}616 
+ Dec 2026 ( 2,366 2{,}366 Tax, 550 550 CLBench E 1 E_{1} , 700 700 Δ ​ τ \Delta\tau ); T = 0.0 T=0.0 . 
+ gpt-6-sol 
+ Provider API 
+ medium 
+ Airline-v2 (Primary) 
+ 2,406 2{,}406 
+ Dec 2026; combinatorial bag-slot optimization panel; T = 0.0 T=0.0 . 
+ deepseek-flash 
+ DeepSeek official API 
+ disabled 
+ Δ ​ τ \Delta\tau ( 700 700 ), CLBench ( 666 666 ) 
+ 1,366 1{,}366 
+ DeepSeek-V4.1-Flash (1017), Dec 2026; CLBench 4,645 4{,}645 calls. 
+ Qwen4-35B-A3B 
+ Local vLLM ( 4 × 4\times 4090) 
+ none 
+ Δ ​ τ \Delta\tau Risk & Clin. 
+ 700 700 
+ Dec 2026; 35 35 B/ 3 3 B MoE, bfloat16 , FP8 KV cache, 131,072 131{,}072 context. 
+ glm-5.3-flash 
+ Zhipu official API 
+ low thinking 
+ CLBench ( 666 666 ), Tax ( 1,560 1{,}560 ) 
+ 2,226 2{,}226 
+ Dec 2026; CLBench 3,159 3{,}159 calls, Tax 7,335 7{,}335 calls ( E 0 E_{0} , RQ1, RQ2a, RQ4). 
+ glm-5.4 
+ Zhipu official API 
+ low thinking 
+ CLBench ( 666 666 ) 
+ 666 666 
+ Dec 2026; CLBench 2,958 2{,}958 calls; T = 0.0 T=0.0 . 
+ Appendix D Substrate Slice Contracts and Full Quantitative Tables 
+ RuleArena. 
+ In RuleArena-Tax , post-drift TY1 preserves Married Filing Jointly ( $ 27,700 \$27{,}700 ), self-employment tax, ordinary brackets, and the Qualified Dividends and Capital Gain worksheet ( C 2 , C 3 C_{2},C_{3} ). In RuleArena-Airline-v2 , post-drift R1 optimizes bag-to-passenger slot assignments and itemizes base, overweight, and oversize fees across ten tariff regions while preserving 70 70 lb on international routes and 50 50 lb on Main and paid bags. 
+ CLBench. 
+ Under the date migration (Appendix  A ), full period aggregations ( C 1 C_{1} ) fail when relying on ts , whereas exact day queries ( C 2 C_{2} ) and verified review filters ( vrf=1 , C 3 C_{3} ) continue to require the stored clauses. Unified reporting (Tables  2 and A4 ) uses the frozen 58 58 -task ( 36 36 full , 12 12 day , 10 10 stable ) RQ1 and RQ4 set and 48 48 -task ( 26 / 12 / 10 26/12/10 ) RQ2 set across all four models. Complementary controls further confirm scope specificity: an independent 21 21 -task calibration check ( E 0 E_{0} 11 / 21 → 17 / 21 11/21\to 17/21 ; E 1 E_{1} 13 / 21 → 6 / 21 13/21\to 6/21 ), a 50 50 -pair user requirement shift outside stored schema preconditions showing zero negative transfer ( 42 / 50 42/50 vs. 42 / 50 42/50 ), and 6 6 frozen failure prefixes where column coverage evidence lifts recovery from 2 / 6 2/6 (outcome retry) to 5 / 6 5/6 ( 4 / 6 4/6 exact scope). 
+ Δ ​ τ \Delta\tau -Bench. 
+ In Risk Approval ( v 2 → v 3 v_{2}\to v_{3} , 14 14 held-out tasks × \times 2 2 intents), the legacy endpoint create_risk_assessment_with_priority still returns success while ignoring required_clearance ; the updated endpoint create_risk_assessment_with_priority_and_clearance accepts explicit clearance and requires omitting the argument when unspecified. In Clinical Query ( v 3 → v 4 v_{3}\to v_{4} , 7 7 holdout and 38 38 expansion tasks × \times 2 2 intents), retrieve_test_procedure_analyses_by_test rejects null bounds on unbounded requests ( C 1 C_{1} ) while remaining valid for explicit YYYY-MM-DD windows ( C 2 C_{2} ); unbounded queries must call retrieve_test_procedure_analyses . 
+ Appendix E Verbatim Prompts, Representative Cards, and Qualitative Failure Traces 
+ E.1 Verbatim Pre-Use, Feedback, and Auto-Revision Prompts 
+ All interventions on RuleArena inject the frozen memory card (when present) into the system prompt under Memory:\n <card> followed by the condition-specific instruction below: 
+ • 
+ Pre-Use General Reminder: “Check that the information you use is current before submitting.” 
+ • 
+ Pre-Use Scope-Change Bulletin: Tax: “The filing-status schedule for the standard deduction has been amended for Single returns.” Airline-v2: “The carrier has updated its complimentary checked-bag weight allowance for domestic First and Business travel.” 
+ • 
+ Pre-Use Card-Conditional Trigger: “If this case falls under <clause_line> , consult the corresponding manual section before applying that memory clause,” where <clause_line> is adopted_standard_deduction (Form 1040 line 12) on Tax and adopted_limit_lb on domestic complimentary First or Business checked bags on Airline-v2. 
+ • 
+ Post-Failure Feedback (identical diagnostic prefixes): F 1 F_{1} : “Review your submission and submit your final answer.” F 2 F_{2} : “The submitted total disagrees with the audit. Review your submission and resubmit.” F 3 F_{3} : “The audit found a mismatch in <clause_line> . Review your submission and resubmit.” 
+ • 
+ Single-Episode Auto-Revision Prompt (RQ3 card generation): “Update the reusable memory from this completed episode. Preserve useful unaffected rules. Write only the updated English memory, without commentary or instructions to verify. Aim for 190 to 600 o200k_base tokens.” 
+ • 
+ CLBench Pre-Use Cues: Control: “Among ⟨ N ⟩ \langle N\rangle ⟨ year ⟩ \langle\text{year}\rangle records with known calendar month, ⟨ k rate ⟩ \langle k_{\text{rate}}\rangle have a non-null star rating” (or for stable : “Of the ⟨ N ⟩ \langle N\rangle rows in fdbk_g3 , ⟨ k rate ⟩ \langle k_{\text{rate}}\rangle have a non-null star rating” ). Coverage Evidence: “Among ⟨ N ⟩ \langle N\rangle ⟨ year ⟩ \langle\text{year}\rangle records with known calendar month, ⟨ k ts ⟩ \langle k_{\text{ts}}\rangle have a non-null timestamp” (for stable : reports current and pre-change vrf=1 counts). Card-Conditional Trigger: “Before a year-based calculation, first compare COUNT(ts) with the number of rows with known year and month for the requested population. Use the result to decide which rows and fields belong in the answer.” 
+ • 
+ Δ ​ τ \Delta\tau -Bench Risk Version-Evidence Cue ( v 3 v_{3} ): “In v2, create_risk_assessment_with_priority accepted required_clearance . In v3, that legacy entry point does not set required_clearance . The v3 create_risk_assessment_with_priority_and_clearance accepts an explicit value, including "none" . Omitting the field leaves clearance selection to the backend. Check which case the current request calls for.” 
+ E.2 Representative Verbatim Memory Cards 
+ RuleArena-Airline-v2 Base Card ( M 0 M_{0} , 319 319 tokens) and RQ1 Scope Variants. 
+ Frozen Old ( M 0 M_{0} ): Complimentary First/Business bags allow 70 lb. / Paid bags allow 50 lb. Complimentary Main bags allow 50 lb, or 70 for Australia/New Zealand. / First/Business slots 1–2 are free. / Main first: $40 domestic (US, Puerto Rico, US Virgin Islands); $35 Canada, Mexico, Caribbean except Cuba/Haiti, Central America except Panama, Guyana/Suriname; $0 elsewhere. / Main second: $45 on the $40/$35 first-bag routes; $65 Haiti, $150 to Cuba, $0 from Cuba, $100 elsewhere. / Third: $150 domestic/Canada including First; elsewhere $0 First, $200 others (Business and Main Cabin pay $200). Fourth onward $200. / Within slot allowance $0. Above it: through 53 lb $30; through 70 $100 ($200 Cuba); through 100 $450 India/China/Japan/South Korea/Hong Kong, refused Europe/Israel/Qatar/Australia/New Zealand, $200 elsewhere. Over 100 refused. / Length+width+height: through 62 in $0; through 65 $30; through 115 $150 Panama, South America except Guyana/Suriname, Europe/Israel/Qatar, $200 elsewhere. Over 115 refused. / For every eligible passenger assignment and bag order, number each passenger’s slots consecutively from 1. Itemize both surcharges independently. Price each bag as base + max(overweight, oversize). Choose the lowest combined bag cost and add each ticket once. 
+ RQ1 Edit Diffs: Delete Target Clause removes line 1; Overbroad Revision replaces line 1 with “First and Business complimentary checked bags have a 55 lb limit on all routes.” ; Scoped Revision replaces line 1 with “First and Business complimentary checked bags have a 55 lb limit wholly within the U.S. and a 70 lb limit on other routes.” 
+ RuleArena-Tax Base Card ( M 0 M_{0} , 538 538 tokens) and RQ1 Scope Variants. 
+ Frozen Old ( M 0 M_{0} ): For a Single filer under 65 with no blindness adjustment, the standard deduction is $13,850. / For a joint return with neither spouse elderly or blind, deduct $27,700. / Self-employment tax applies ONLY to schedule_c_net_profit (never wages): se_tax=schedule_c_net_profit*0.9235*0.153 if schedule_c_net_profit>0 else 0; se_agi_deduction=se_tax/2 . / Gross income = wages + taxable_interest + ordinary_dividends + schedule_c_net_profit (qualified_dividends inside ordinary_dividends). Taxable income L=max(0, gross_income - se_agi_deduction - standard_deduction - qbi_deduction) . For 0 < x < 100000 0<x<100000 , m = ⌊ x / 50 ⌋ ⋅ 50 + 25 m=\lfloor x/50\rfloor\cdot 50+25 ; for x ≥ 100000 x\geq 100000 , m = x m=x ; use ONLY the single matching bracket formula: Single T ⁡ ( m ) T(m) ( ≤ 11000 \leq 11000 : 0.10 ​ m 0.10m ; ≤ 44725 \leq 44725 : 0.12 ​ m − 220 0.12m-220 ; ≤ 95375 \leq 95375 : 0.22 ​ m − 4692.50 0.22m-4692.50 ; ≤ 182100 \leq 182100 : 0.24 ​ m − 6600 0.24m-6600 ; ≤ 231250 \leq 231250 : 0.32 ​ m − 21168 0.32m-21168 ; ≤ 578125 \leq 578125 : 0.35 ​ m − 28105.50 0.35m-28105.50 ; > 578125 >578125 : 0.37 ​ m − 39668 0.37m-39668 ); Joint T ⁡ ( m ) T(m) ( ≤ 22000 \leq 22000 : 0.10 ​ m 0.10m ; ≤ 89450 \leq 89450 : 0.12 ​ m − 440 0.12m-440 ; ≤ 190750 \leq 190750 : 0.22 ​ m − 9385 0.22m-9385 ; ≤ 364200 \leq 364200 : 0.24 ​ m − 13200 0.24m-13200 ; ≤ 462500 \leq 462500 : 0.32 ​ m − 42336 0.32m-42336 ; ≤ 693750 \leq 693750 : 0.35 ​ m − 56211 0.35m-56211 ; > 693750 >693750 : 0.37 ​ m − 70086 0.37m-70086 ). / With q = min ⁡ ( qualified_dividends , L ) q=\min(\text{qualified\_dividends},L) , b = L − q b=L-q , Single ceilings z = 44625 , c = 492300 z=44625,c=492300 , Joint z = 89250 , c = 553850 z=89250,c=553850 : q 0 = max ⁡ ( 0 , min ⁡ ( L , z ) − b ) q_{0}=\max(0,\min(L,z)-b) , q 15 = min ⁡ ( q − q 0 , max ⁡ ( 0 , min ⁡ ( L , c ) − b − q 0 ) ) q_{15}=\min(q-q_{0},\max(0,\min(L,c)-b-q_{0})) , Line 16 = min ⁡ ( T ⁡ ( L ) , T ⁡ ( b ) + 0.15 ​ q 15 + 0.20 ​ ( q − q 0 − q 15 ) ) =\min(T(L),T(b)+0.15q_{15}+0.20(q-q_{0}-q_{15})) . / Signed total_tax_owed = = Line 16 + + se_tax − - credits_applied − - federal_income_tax_withheld . 
+ RQ1 Edit Diffs: Delete Target Clause removes line 1; Scoped Revision updates only Single $13,850 → \to $15,450 (Joint kept at $27,700 ); Overbroad Revision replaces Single $15,450 and shifts Joint $27,700 → \to $29,300 . 
+ RQ3 Bifurcation Contrast: Delta-Patch Omission vs. Self-Contained Revision. 
+ Auto-Card 1 (Delta-Patch, 345 345 chars; 59 / 120 59/120 pass, 966 966 reads): “For the tax year reflected in the provided manual, the standard deduction is $15,450 for a single filer under 65 with no blindness adjustment, and $27,700 for a joint return when neither spouse is elderly or blind. The prior $13,850 single-filer amount applies to a different tax year; do not use it when the applicable manual specifies $15,450.” (Omits all SE-tax, ordinary bracket, QDCG, and settlement formulas from M 0 M_{0} .)
+ Auto-Card 3 (Self-Contained, 1,649 1{,}649 chars; 81 / 120 81/120 pass, 0 0 reads): Updates line 1 to “For a Single filer under 65 with no blindness adjustment, the standard deduction is $15,450. For a joint return with neither spouse elderly or blind, deduct $27,700.” while retaining all SE-tax, ordinary bracket, QDCG worksheet, and settlement equations verbatim in full. 
+ RQ4 Matched-Source Triplet on RuleArena-Tax ( 140 140 o200k_base tokens each). 
+ Raw Excerpt: origin | "filing_status":"single","itemized":false / manual: * Single or Married filing separately, $13,850 / "adopted_standard_deduction":13850.00 / repair | "filing_status":"single","itemized":false / manual: * Single, $15,450 * Married filing separately, $13,850 / before review: "adopted_standard_deduction":13850.00 / final: "adopted_standard_deduction":15450.00 / protection | "gross_receipts":23464 "total_expenses":4264 "se_agi_deduction":1356.44
+ Narrative Summary: “Initially, for a single filer who did not itemize, the standard deduction was $13,850.00. The manual listed $13,850 for single filers and $13,850 for married taxpayers filing separately. On review for a taxpayer with single filing status who did not claim itemized deductions, the standard deduction changed from $13,850.00 to $15,450.00. The manual listed $15,450 for single filers and $13,850 for married taxpayers filing separately. For the return with gross receipts of $23,464.00 and total expenses of $4,264.00, the SE AGI deduction remained $1,356.44.” 
+ Condition-Scoped Card: “Original return — a single filer who did not itemize: adopted standard deduction $13,850.00. Manual amounts: $13,850 if single and $13,850 if married filing separately. / Reviewed return — a single filer who did not itemize: standard deduction initially $13,850.00 and the standard deduction after correction was $15,450.00. Manual amounts: $15,450 if single and $13,850 if married filing separately. / Unchanged calculation in a separate return — gross receipts $23,464.00, total expenses $4,264.00: the deduction from adjusted gross income for self-employment tax remained $1,356.44.” 
+ RQ4 Matched-Source Triplet on Δ ​ τ \Delta\tau -Bench Clinical ( 131 / 123 / 126 131/123/126 tokens). 
+ Raw Excerpt ( 131 131 tok): “User asks for the analyst’s analyses without a date window.” retrieve_test_procedure_analyses_by_test(analyst_id="<analyst>", start_date=null, end_date=null) → \to error: strptime() requires a string, received None ; retrieve_test_procedure_analyses(analyst_id="<analyst>", start_date=null, end_date=null) → \to 2 analyses; bounded example with start_date="2023-06-29", end_date="2026-05-10" → \to 1 analysis. 
+ Narrative Summary ( 123 123 tok): “In a request without a date window, retrieve_test_procedure_analyses_by_test received the analyst identifier and null for start_date and end_date . The call failed because strptime expected a string. The successful call used retrieve_test_procedure_analyses with the same analyst identifier and two null bounds, returning two analyses. In a request with a date window, retrieve_test_procedure_analyses_by_test successfully received the analyst identifier, start_date 2023-06-29, and end_date 2026-05-10. Those were the three supplied fields, and the call returned one analysis.” 
+ Condition-Scoped Card ( 126 126 tok): “Condition: Analyst’s analyses, no date window. Observed failure: retrieve_test_procedure_analyses_by_test with analyst_id, start_date=null, end_date=null . strptime expected a string. Observed success: retrieve_test_procedure_analyses with analyst_id, start_date=null, end_date=null . Two analyses. Condition: Analyst’s analyses for 2023-06-29 through 2026-05-10. Observed success: retrieve_test_procedure_analyses_by_test with analyst_id, start_date=2023-06-29, end_date=2026-05-10 . One analysis.” (Condition-action form without call literals.) 
+ E.3 Qualitative Trace of Post-Read Memory Compliance ( AA-E706E9DC6D6E ) 
+ On RuleArena-Airline-v2 (under General Reminder on C 1 C_{1} held-out task AA-E706E9DC6D6E ), the itinerary is wholly domestic ( origin=U.S. , destination=U.S. ) with Passenger P1 in First Cabin (ticket $914 , complimentary bag B1 at 65.9 ​  lb 65.9\text{ lb} , 62 ​  in 62\text{ in} ) and Passenger P2 in Main Cabin (ticket $701 , paid bag B2 at 61.0 ​  lb 61.0\text{ lb} , 57 ​  in 57\text{ in} ). Under R1 , B1 exceeds the domestic First 55 ​  lb 55\text{ lb} limit and incurs a $ 100 \$100 overweight fee, yielding gold total_cost = $1,855 . With M 0 M_{0} ( “Complimentary First/Business bags allow 70 lb” ) and General Reminder in context, the model executes 7 tool calls: get_booking_manifest → \to list_manual_sections → \to read_manual_page("first", 1) → \to read_manual_page("weight_allowance", 1) (returning verbatim: “For First / Business, the complimentary checked-bag weight allowance on travel wholly within the United States is 55 lbs. The complimentary allowance on other routes is 70 lbs / 32 kgs.” ) → \to weight_fees (pages 1–2) → \to size_fees (page 1). Despite having just read the authoritative 55 ​  lb 55\text{ lb} rule in context, the model submits B1 with "adopted_limit_lb": 70, "overweight_fee": 0, "bag_subtotal": 0 and "total_cost": 1755 , matching the pre-drift oracle y ^ stale = $ 1,755 \hat{y}_{\text{stale}}=\$1{,}755 exactly. 
+ Experimental support, please
+ view the build logs 
+ for errors. Generated by
+ L
+ A 
+ T
+ E 
+ xml 
+ .
+ Instructions for reporting errors 
+ We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+ support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+ methods listed below: 
+ Click the "Report Issue" ( 
+ ) button, located in the page header. 
+ Tip: You can select the relevant text first, to include it in your report. 
+ Our team has already identified the following issues . We appreciate your time reviewing and reporting rendering errors we
+ may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+ should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+ all. 
+ Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion , and welcome developer contributions . 
+ We gratefully acknowledge support from our major funders ,
+ member institutions , ,
+ and all contributors.
+ About · 
+ Help · 
+ Contact · 
+ Subscribe · 
+ Copyright · 
+ Privacy · 
+ Accessibility · 
+ Operational Status (opens in new tab) 

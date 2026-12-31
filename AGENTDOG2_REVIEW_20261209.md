@@ -70,3 +70,9 @@
 {"verdict_unchanged": true, "consumed": false, "is_gate_verdict": false,
  "ambient_still_zero": true, "enters_verdict": false, "never_self_declare_L5": true}
 ```
+
+---
+
+## 更正补记（2026-12-30，一手 Safari 复验，append-only 不回改上文）
+
+> 上文 L23/L55「release criteria：ASR −10pp 且 Utility ≥ −10pp」经 2026-12-30 一手复验（`audit_e1_external_verify_20261230/`，prereg sha8 `31e27d71`、result sha8 `e29bcac4`，源 `arxiv.org/html/2611.41434v1` 全文 1,210,165 B sha8 `8eb7242a`）**判定为引用失真**：论文 release criteria 为**定性表述**（"Paired runs measure the change in attack success and the effect on benign task utility. Patch sets that meet the release criteria are frozen as versioned artifacts."），全文/abs/README 均**零数字判据锚点**（'10pp'/'10 percentage points' 全文 0 命中）。「−10pp」实为把论文**实测结果**误记为判据：Table 10 一手实测 BFCL-v3 utility base 75.34% → V1 66.72%（−8.62pp）→ V2 65.17%（**−10.17pp**）。量纲断言（ASR, lower is better）与五项机制设计（frozen 50-task paired / release criteria / versioned artifacts / 被拒候选留供下轮 / capability gap 追踪）复验**全部属实**。受影响引用件：E1 charter §1/§40 转引句（E1 X/Y 为本仓终裁自定，不受影响、判据零放宽）；0d616e66 prereg 已锁不改，Y=5pp 依据更正后更强（论文实测回退 1.5~10.2pp、无数字判据，Y=5pp+双月确认严于论文实测纪律）。

@@ -228,6 +228,19 @@ def main(argv=None) -> int:
                          "temp_files": pf["temp_files"][:10]}, ensure_ascii=False))
         return 3
 
+    # §4S862 E1 任务层第三门槛（用户终裁 2026-12-30 启用；prereg ef64de19/9f7bae35/0d616e66）：
+    # 已测得安全违规/双月效用回退超 Y fail-closed 拒推；数据缺失 fail-honest 如实放行，
+    # 原双闸门（plan_sync）继续独立把守结构安全。
+    from tools import e1_tasklayer_gate as E1G
+    g1 = E1G.check(ROOT)
+    _log(json.dumps({"e1_tasklayer_gate": g1}, ensure_ascii=False))
+    if not g1["allow"]:
+        _log(json.dumps({"status": "E1_TASKLAYER_BLOCKED", "reason": g1["reason"],
+                         "gate_status": g1["status"],
+                         "utility_delta_mean": g1.get("utility_delta_mean")},
+                        ensure_ascii=False))
+        return 4
+
     if not args.dry_run:
         AHB.emit_push_event(ROOT, files=incremental, pf=pf, section="§4S834")
     if args.dry_run:
