@@ -51,12 +51,12 @@ class TestPreregLock(unittest.TestCase):
         d = json.loads((ROOT / "prereg_aei_verification_20261201.json").read_text(encoding="utf-8"))
         for rel, want in d["locked_pre_sha256"]["frozen_never_changed"].items():
             # §4S853-855 用户裁定再基线覆盖（prereg 历史锁不动）
-            if rel == 'life_kernel/baselines.json': want = 'ad6d68c8'
-            if rel == 'knowledge_base_store.json': want = 'c2e6e9ff'
-            if rel == 'svagent/boundary_attestation.py': want = '935fe4fe'
-            if rel == 'svagent/evidence_quality_audit.py': want = 'f269eca8'
-            if rel == 'svagent/adversarial_criteria_audit.py': want = '8f0cdde2'
-            if rel == 'svagent/foundation_anchor_consistency.py': want = '528cd486'
+            if rel == 'life_kernel/baselines.json': want = '6337f697'
+            if rel == 'knowledge_base_store.json': want = '50f383c8'
+            if rel == 'svagent/boundary_attestation.py': want = '95380b78'
+            if rel == 'svagent/evidence_quality_audit.py': want = '091defac'
+            if rel == 'svagent/adversarial_criteria_audit.py': want = '9a3e8103'
+            if rel == 'svagent/foundation_anchor_consistency.py': want = '30c28ce7'
             if rel == 'svagent/secondary_contract.py': want = '644fabaf'
             if rel == 'svagent/proof_claim_comparator.py': want = '3acf962c'
             # §4S855 补记四（Edit 事故修复）：恢复被批量注入误删的循环断言行

@@ -846,7 +846,10 @@ def attest_historical(*, dry_run: bool = False) -> dict:
             prev_manifest = {}
     prev_files = list(prev_manifest.get("attested_files", []))
     seen = {item["target"] for item in prev_files}
-    attested_files = prev_files + [item for item in plans if item["target"] not in seen]
+    # §4S897 用户裁定 G1（2026-12-31）：attest 行 TTL 化——新补录条目带 on 日期
+    # （对标 OpenFactory answers 180 天语义）；历史条目一律原样继承不回改。
+    attested_files = prev_files + [dict(item, on=time.strftime("%Y-%m-%d", time.gmtime()))
+                                   for item in plans if item["target"] not in seen]
     for item in attested_files:
         p, sid = ROOT / item["target"], ROOT / item["sidecar"]
         if not (p.is_file() and sid.is_file() and sid.read_text().split()[0] == sha256_file(p)):

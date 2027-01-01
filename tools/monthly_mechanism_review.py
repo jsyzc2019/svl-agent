@@ -57,6 +57,23 @@ def _sha8(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:8]
 
 
+def _local_month(ts: str, offset_hours: int = 8) -> str | None:
+    """台账 UTC ISO 时间戳折算 Asia/Shanghai 后的 YYYY-MM；无法解析返回 None（不伪造月份归属）。"""
+    try:
+        dt = datetime.datetime.strptime(str(ts)[:19], "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return None
+    dt = dt + datetime.timedelta(hours=offset_hours)
+    return f"{dt.year}-{dt.month:02d}"
+
+
+def _shift_neg_finding(count: int) -> str:
+    """否定断言文案必须随 count 派生，禁止写死『无记录』与计数自相矛盾。"""
+    if count == 0:
+        return "当月无自动强制 CI 门禁记录（本工具不替代 CI 检查）"
+    return f"当月 shift-left 落账 {count} 条（落账≠CI 强制门禁，本工具不替代 CI 检查）"
+
+
 def _neg_assertion(tool: str, coverage: str, finding: str, count: int) -> dict:
     return {"tool": tool, "coverage": coverage, "finding": finding, "count": count,
             "negative_assertion_coverage_declared": True}
@@ -74,7 +91,7 @@ def collect(year_month: str | None = None) -> dict:
     baselines = json.loads((ROOT / "life_kernel/baselines.json").read_text(encoding="utf-8"))
     base_sha8 = _sha8(ROOT / "life_kernel/baselines.json")
     dist = _load_jsonl("life_kernel/data/distillation_log.jsonl")
-    dist_month = [r for r in dist if r.get("ts", "").startswith(ym)]
+    dist_month = [r for r in dist if _local_month(r.get("ts", "")) == ym]
     dist_added = sum(len(r.get("added_item_ids") or []) for r in dist_month)
     dist_retracted = sum(1 for r in dist_month if r.get("event") == "WRITEBACK_RETRACTED")
 
@@ -87,7 +104,7 @@ def collect(year_month: str | None = None) -> dict:
     prop_status = dict(collections.Counter(r.get("status") for r in proposals))
     dec_action = dict(collections.Counter(r.get("decision") for r in decisions))
     adopt_status = dict(collections.Counter(r.get("status") for r in adoptions))
-    gov_month = [r for r in gov if str(r.get("ts", "")).startswith(ym)]
+    gov_month = [r for r in gov if _local_month(str(r.get("ts", ""))) == ym]
     unaddressed = sum(1 for r in consumption if r.get("addressable") is False)
 
     # --- 夜间自进化 / Safari / 统一调度 / 巩固 ---
@@ -96,6 +113,7 @@ def collect(year_month: str | None = None) -> dict:
     sched = _load_jsonl("life_kernel/data/unified_scheduler_log.jsonl")
     daemon = _load_jsonl("life_kernel/data/daemon_cycle_log.jsonl")
     shift = _load_jsonl("life_kernel/data/shift_left_log.jsonl")
+    shift_month = sum(1 for r in shift if _local_month(r.get("ts", "")) == ym)
     gain = _load_jsonl("life_kernel/data/gain_attribution_samples.jsonl")
     exp_use = _load_jsonl("life_kernel/data/experience_use.jsonl")
     selfheal = _load_jsonl("life_kernel/data/heartbeat_self_heal_log.jsonl")
@@ -129,14 +147,14 @@ def collect(year_month: str | None = None) -> dict:
 
     # --- 否定断言显式工具与覆盖声明 ---
     neg = [
-        _neg_assertion("jsonl 全量扫描 evolution_proposals.jsonl（212 行）",
+        _neg_assertion(f"jsonl 全量扫描 evolution_proposals.jsonl（{len(proposals)} 行）",
                        "所有 source_kind=knowledge_base 提案；不含 PR/人工临时提案",
                        "自动提案状态仍全为 proposed（0 条自动采纳）",
                        sum(1 for r in proposals if r.get("status") == "proposed")),
-        _neg_assertion("jsonl 扫描 shift_left_log.jsonl 全量",
+        _neg_assertion(f"jsonl 扫描 shift_left_log.jsonl 全量（{len(shift)} 行）",
                        "所有已显式落账的 shift-left 记录；未落账缺陷不会被本工具捕获",
-                       "当月无自动强制 CI 门禁记录（本工具不替代 CI 检查）",
-                       sum(1 for r in shift if r.get("ts", "").startswith(ym))),
+                       _shift_neg_finding(shift_month),
+                       shift_month),
         _neg_assertion("tools/status.py --quick 冻结面字节对拍",
                        "kernel/宪法/权威态/result/账本前 2400 行五项",
                        "冻结五件套是否漂移以 status.py --quick 现场结果为准",
@@ -181,7 +199,7 @@ def collect(year_month: str | None = None) -> dict:
             "unified_scheduler_failed": sum(1 for r in sched if r.get("status") == "FAILED"),
             "daemon_ticks": len(daemon),
             "shift_left_records_total": len(shift),
-            "shift_left_records_month": sum(1 for r in shift if r.get("ts", "").startswith(ym)),
+            "shift_left_records_month": shift_month,
             "gain_attribution_samples": len(gain),
             "experience_use_records": len(exp_use),
             "self_heal_records": len(selfheal),

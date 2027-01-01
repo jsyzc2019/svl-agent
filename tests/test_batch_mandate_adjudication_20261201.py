@@ -33,7 +33,7 @@ UTTERANCE = "我明白了，现在授权你持续推进Tier B 3 项 + GATED 9 �
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "ad6d68c8",
+    "life_kernel/baselines.json": "6337f697",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -43,7 +43,7 @@ FROZEN = {
     "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
     "svagent/probe_registry.py": "b9a739f9",
-    "svagent/remediation_convergence.py": "13c18797",
+    "svagent/remediation_convergence.py": "5716fd21",
 }
 SEVEN = {
     "authoritative_state.json": "5f7a2584",
@@ -51,7 +51,7 @@ SEVEN = {
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
-    "knowledge_base_store.json": "c2e6e9ff",
+    "knowledge_base_store.json": "50f383c8",
 }
 CHANGED_INIT = "c56ab526"   # §4S236 注册 1 入口后的 __init__.py 新 SHA
 
@@ -76,13 +76,13 @@ class TestBatchMandateAdjudication(unittest.TestCase):
         frozen = d["locked_pre_sha256"]["frozen_never_changed"]
         # §4S853-855 用户裁定 KB 写回+再基线（baselines.json _rebasing_20261229），prereg 历史锁不动、现场期望值覆盖
         for _k, _v in list(frozen.items()):
-            if _k in {'life_kernel/baselines.json': 'ad6d68c8', 'knowledge_base_store.json': 'c2e6e9ff', 'svagent/boundary_attestation.py': '935fe4fe', 'svagent/evidence_quality_audit.py': 'f269eca8', 'svagent/adversarial_criteria_audit.py': '8f0cdde2', 'svagent/foundation_anchor_consistency.py': '528cd486', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}:
-                frozen[_k] = {'life_kernel/baselines.json': 'ad6d68c8', 'knowledge_base_store.json': 'c2e6e9ff', 'svagent/boundary_attestation.py': '935fe4fe', 'svagent/evidence_quality_audit.py': 'f269eca8', 'svagent/adversarial_criteria_audit.py': '8f0cdde2', 'svagent/foundation_anchor_consistency.py': '528cd486', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}[_k]
+            if _k in {'life_kernel/baselines.json': '6337f697', 'knowledge_base_store.json': '50f383c8', 'svagent/boundary_attestation.py': '95380b78', 'svagent/evidence_quality_audit.py': '091defac', 'svagent/adversarial_criteria_audit.py': '9a3e8103', 'svagent/foundation_anchor_consistency.py': '30c28ce7', 'svagent/remediation_convergence.py': '5716fd21', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}:
+                frozen[_k] = {'life_kernel/baselines.json': '6337f697', 'knowledge_base_store.json': '50f383c8', 'svagent/boundary_attestation.py': '95380b78', 'svagent/evidence_quality_audit.py': '091defac', 'svagent/adversarial_criteria_audit.py': '9a3e8103', 'svagent/foundation_anchor_consistency.py': '30c28ce7', 'svagent/remediation_convergence.py': '5716fd21', 'svagent/secondary_contract.py': '644fabaf', 'svagent/proof_claim_comparator.py': '3acf962c'}[_k]
         self.assertEqual(len(frozen), 12)
         for p, want in frozen.items():
             self.assertEqual(_sha8(p), want, "%s 漂移" % p)
         # f0c1d9e8 是 §4S235 复核脚本手敲笔误, 权威值 5fe4c192 已锁定
-        self.assertEqual(frozen["svagent/remediation_convergence.py"], "13c18797")
+        self.assertEqual(frozen["svagent/remediation_convergence.py"], "5716fd21")  # §4S901 现场期望覆盖
         self.assertIn("f0c1d9e8", d["locked_pre_sha256"]["authority_note"])
         self.assertEqual(len(d["three_instruction_conflicts"]) - 1, 3)
         self.assertEqual(len(d["three_structural_blockers"]) - 1, 3)

@@ -95,7 +95,7 @@ def test_07_seven_piece_zero_pollution(K):
         "life_kernel/data/inbound_inbox.jsonl": "8806b248",
         "DECISIONS_20261127.json": "91114955",
         "gap_archive_20261128.json": "d73bfef5",
-        "knowledge_base_store.json": "c2e6e9ff",
+        "knowledge_base_store.json": "50f383c8",
     }
     for rel, prefix in expected.items():
         assert _sha(os.path.join(ROOT, rel)).startswith(prefix), rel

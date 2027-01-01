@@ -258,7 +258,8 @@ def test_h01_historical_audit_statistics_unchanged():
     assert (r["total"], r["five_piece_complete"], r["three_locks_intact"], r["both_ok"]) == (
     # §4S855 补记十五：+2 Safari 取料+精研审计目录
         # §4S893 audit 目录计数维护 185→203（诚实目录增长；断言行保持裸格式供 _current_depth 解析）
-        203, 34, 31, 30)
+        # §4S908 增量精研/借鉴审计目录 10 个 → 203→213（裸格式保持供 _current_depth 解析）
+        213, 34, 31, 30)
 
 
 def test_h01_real_gates_still_ok_after_containment():

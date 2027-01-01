@@ -5074,3 +5074,136 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 - **§4S893 补记一（推送前积压根治，2026-12-31 18:xx GMT+8）**：全量 pytest 首跑 42 failed 逐项一手归因根治至余 3 项（M9 依赖推送回执，推后自然复绿）。明细：①调度角色注册表测试 8→11 同步（unified_scheduler/toolchain_memory_cycle/autonomous_ops 三处，§17/§18 判据同步非放宽）；②governance replay 基线前缀化——evolution_governance.py 历史回放锁定 preregistered 212 行消费前缀（266364B 字节锁），基线后 17 行真实消费（新 KB 实体 KB-C2A-*/KB-EXF-*）单独如实上报 post_baseline_*，集合闭包在前缀内精确成立（0 缺失 0 独有）；③历史旁车认证 43 缺失补录（attest-historical，主产物零改动，attested 515→558）+ tier 计数 tier1 22/tier2 181 同步；④audit_all 计数 185→203 同步（evidence_chain/h01/evolution_cycle 不变项，含 _current_depth 断言裸格式保持）；⑤true_fix 台账锁改前缀锁定语义（前 212 行字节恒等+全文件结构校验）；⑥skill_ablation 台账历史异型行（row17 check=str）过滤容错（append-only 不回改历史行）；⑦KB store 总数基线 525→631（test_knowledge_base）；⑧compounding 重复披露集合 +§4S865/§4S868；⑨numeric_honesty 权威行 append-only 补新（kb 631/safari 145）。**AGENTS.md 记忆预算根治**：预算闸诚实 GAP（291/200）→ §12–§19 全文逐字移载 `GOVERNANCE_RULES_EXT_20261231.md`（未改写任何裁定原文），AGENTS.md 按「路标非真相源」章程留指针块（185/200 复绿，must: 指令 token 与 RULE 名全部保留可检索）。**CI 左移门禁生效时间语义**：ci_leftshift_gate 增 GATE_ENFORCE_FROM=2026-12-31T00:00:00Z（法律不溯既往：门禁接线前 append-only 历史行不可回改，生效前行透明计入 exempt_rows=18，生效后行全量强制，负自咬保留）。
 
 - **§4S893 补记二（B64 推送成功 + 推后增量根治，2026-12-31 19:xx GMT+8）**：B64 推送 commit `f573ce5262e0`（439 文件，parent 连续，冻结面 4/4 blob 对拍 MATCH，回源抽查 4/4）。推后增量：①M9 fail-closed 语义统一（任一门有真实事件即入 GAP/PASS 判定域，NO_LIVE_INPUT 保留给两门全无事件现场；missing_input 在 GAP 时如实写明）；②补发真实 M9_PARALLEL_SESSIONS 事件（当前单会话现场如实上报 workspace-primary，session_count=1 无冲突）；③M2 派生红臂复现核验升双形态（现行 without_fix=failed 规范形态 ∪ 历史 shift-left-witness/v1 旁车 red=FAIL/green=PASS 回源核验，§4S868 wiring-order-guard legacy 行经旁车诚实计入）→ 看板 12/12 PASS；④test_12 改按两门证据态条件判定 + row9 单测/空 sessions 期望同步。治理判据沉淀：NO_LIVE_INPUT=零事件、GAP=有事件不达标——判据不随事件有无漂移。
+
+<!-- §4S894 -->
+## §4S894 漂移早期预警 DEW + 首个不可恢复失败步 FUF 原型 v0（2026-12-31 21:59 用户指令「按两条缺口先做一版原型，先跑漂移预警」）
+
+- 承接：audit_context_rot_harness_read_20261231/report.md §4.3 两条缺口（研读 arXiv:2603.29231 MOP 提前预警与 AgentRx 2602.02475 critical failure step）。分析前锁 `audit_drift_warning_fuf_20261231/prereg.json`（SHA256 `2f47b9cc…412f37`）；§9 流程：route（未命中→constraint-driven 默认）+ assumptions 五条已声明。
+- 交付（全部 advisor-only，不进判定链/不注册 _LAZY/不碰冻结面）：①`svagent/drift_early_warning_probe.py`（DEW，dew-drift-early-warning/v0）：台账事件流上三条确定性判据——D1 滑窗内同 check_id 连续失败 ≥2、D2 相邻窗口失败率突增 ΔFR>δ（MOP ΔH>δ 的无调用流保守替代，差异如实写入 docstring）、D3 修复后复现（ok 后又 fail=返工）；②`svagent/first_unrecovered_failure_gate.py`（FUF，fuf-first-unrecovered-failure/v0）：AgentRx「首个不可恢复失败步」保守形式化——失败步后续无同 (check_id,obj) 显式成功修复证据即 critical，宁缺勿滥；与 shift_left 正交（shift_left 答「哪个检查抓到缺陷」、FUF 答「哪一步后就注定失败」）；③`tools/run_drift_warning.py`：三台账（handover_events/autonomous_ops_log/shift_left_log）封闭枚举映射 → 只读演练入口，未识别状态显式 skip 计数不臆断。
+- 去重声明：drift_attribution_gate（RSI-Drift）/three_level_failure_attribution_gate（2612.38007）为静态审读类判据，本原型为实现层增量非重造。
+- 验收：①新测试 20/20 passed（tests/test_drift_early_warning.py + tests/test_first_unrecovered_failure.py，含 NO_LIVE_INPUT/六字段恒定/乱序/异型行/跨模块 _normalize 契约一致性）；②红→绿见证 2/2 WITNESS_PROVEN（witness_run_dew.json 阉割 D1 判据红→绿；witness_run_fuf.json 阉割不可恢复判定红→绿；中途一次 WITNESS_INVALID_RED 因 FUF 顶部相对导入在孤立副本失效 → 根改为自包含 _normalize + cross-check 测试锁契约，属 witness 按设计拦截）；③真实台账只读演练（live_probe_result.json）：DEW **NO_SIGNAL**（38 事件/1 失败，如实）——FUF **CRITICAL_FAILURE_FOUND ops:PUSH**（autonomous_ops_log row6 的 REFUSED_BY_GATE 推送被闸门拒绝后，**台账内无成功回执闭环**）。解释（诚实边界）：B64/B65 推送实际已于他路成功（§4S893 补记二），该检出暴露的是 **autonomous_ops_log 缺推送成功回执的闭环缺口**，非系统仍在失败；修复建议：推送流程成功后向台账 append 回执（后续裁定项，本轮不擅自写历史台账）。
+- 权威态漂移披露（AGENTS-RED-001 现场核验回报）：账本 `<!-- §4S872–893 -->` 段缺机器抽取注释标记（evolution_cycle 以 `<!-- §4S(\d+)` 抽取，max 停在 871），致 LIVE_STATE_SNAPSHOT live_round 滞后于真实最新轮次。不回改历史行；本轮 §4S894 恢复注释标记契约 + snapshot 同步 §4S894；§4S872–893 的标记缺口如实留档待后续补记处理。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定随两探针输出携带；manifest 待任务收尾重建。
+
+<!-- §4S895 -->
+## §4S895 autonomous_ops 推送回执闭环缺口根治（2026-12-31 22:xx 用户指令「先补台账缺推送成功回执的闭环缺口」）
+
+- 承接：§4S894 FUF 在真实台账检出 ops:PUSH CRITICAL_FAILURE_FOUND（row6 REFUSED_BY_GATE digest 806d91326591d403 后无成功回执）。本日用户裁定补缺口。
+- 修复三件套（append-only，不回改历史行）：①`autonomous_ops_log.jsonl` 末尾 append `PUSH_RECEIPT` 回执行（digest `746b412cea8cfee2`，supersedes_digest=806d91326591d403 + supersedes_ts 双键，commits=[f573ce5262e0(439文件回源4/4+抽查4/4), 9ff61a22b164(7文件回源4/4)]，一手记录 PUSH_POLICY B64/B65 行 + §4S893 补记二；六字段恒定）；②`tools/autonomous_ops.py` 新增 `push_closure_report` 纯函数 + `PUSH_ATTEMPT_FAILURE_STATUSES={REFUSED_BY_GATE,FAILED}`（NEEDS_CREDENTIALS 诚实无操作不要求回执）；③`tests/test_autonomous_ops_push_closure.py` 9 项守卫（合成红绿用例 + test_08 真实台账全闭环断言 + 回执行六字段/证据字段断言）。
+- shift-left 左移（§8）：check_kind=unit_guard，红→绿见证 `audit_drift_warning_fuf_20261231/witness_run_push_closure.json` **WITNESS_PROVEN**（without_fix=failed exit1 → with_fix=passed exit0；中途两次 WITNESS_INVALID_RED 为 revert_patch 打偏（阉割回执匹配/elif 使原条件照跑），witness 按设计拦截后修正 patch 指向 `if not closed:` 守卫条件，判据未改）；shift_left_log append 记录指纹 `f09afd2c531dde59`。
+- 映射保真同步（同缺陷闭环必需）：`tools/run_drift_warning.py` ①OPS_OK += SUCCEEDED（回执行此前被 skip）；②PUSH_RECEIPT 映射回 `ops:PUSH` 且 obj 取 supersedes_digest（回执语义上关闭原失败步，修复证据方能匹配）；新增 test_11 锁映射契约（回执→失败步闭环 → FUF NO_CRITICAL_FAILURE）。重跑真实台账演练：DEW NO_SIGNAL（40 事件）+ **FUF NO_CRITICAL_FAILURE**——闭环前后对照即回执价值的直接证明。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触。
+
+<!-- §4S896 -->
+## §4S896 OpenFactory 精研消融（2026-12-31 22:4x 用户指令「精研消融 github:agentlylabs/openfactory」）
+
+- 对象：AgentlyLabs/OpenFactory（main @ 2026-12-31，创建 2026-12-24，7 天 1448 星）——「AI 工厂开放标准」：九行判据/四站 + 确定性只读 checker + 纯文件编排（factory/ 角色×工作流）。分析前锁 `audit_openfactory_20261231/prereg.json`（SHA256 ace595ea…）；§9 route 命中 constraint-driven + assumptions 四条已声明。取证：仅 GitHub API/raw 只读 GET（未 clone 90MB 大仓、未跑对方代码），10 个一手源落 `sources/` 带 SHA256（sha256sums.txt 13 行）。
+- BIA 四环节 8 维比对（report.md §3）：2 个 fully_covered 为**独立收敛证据**（负面断言声明查找方式 ↔ §1.6；弄坏副本证明检查 ↔ §8 红绿见证）；4 个 partial 只记录不重造；1 个 structural_gap 落地；1 个 partial 带治理建议（attest 行 TTL 化，对标其 answers 180 天过期，须用户裁定）。
+- 落地：`svagent/openfactory_instructions_gate.py`（OFI，ofi-openfactory-instructions/v0）——OpenFactory instructions 行（路标文档点名路径/命令必须真实，死命令即 problem）机制代码化：扫 AGENTS.md+REPOSITORY_MAP.md 反引号内仓内前缀白名单引用，死引用 PROBLEM 带「查找了什么」（其 false alarm=checker 缺陷原则吸收）。验收：selfcheck 可证伪 6 项 GREEN（首跑 RED 抓到 _CMD_RE 终止符缺陷，红→绿自证后修复，判据未改）+ 守卫 tests/test_openfactory_instructions_gate.py 7/7 + 红绿见证 `witness_run_ofi.json` **WITNESS_PROVEN 一次过** + 真实台账演练 **142 引用零死引用**（AGENTS 15 + REPOSITORY_MAP 127，路标健康一手证据；持续保证由 test_07 承担）。result.json 顶层 verdict=CODE_INTEGRATED_CANDIDATE。
+- 消融数据转述（其一手 measurements.md，未复现如实标注）：24 sessions 两臂——过程行效应真实（Codex 自检 0→5/6、评审 0→0/6 未生效并如实披露、测试 0→0/4）、主要功能指标 4/6 vs 5/6 其自判「within chance」、代价诚实 with setup 慢 3.8 倍、未测面（PR/CI/merge）全数披露——与本仓消融纪律同构的诚实发表样本。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链不碰冻结面；诚实边界（未复现其数字、live 为当日快照、星数为热度非质量）全数写入 report.md 附录 B。
+
+<!-- §4S897 -->
+## §4S897 OpenFactory 精研治理建议 G1/G2/G3 落地（2026-12-31 22:5x 用户裁定「同意治理建议；不涉删仓」）
+
+- 承接：§4S896 三条治理建议经用户明示裁定同意（authorization_ref: user-裁定-2026-12-31-同意OpenFactory精研治理建议G1G2G3），按 §10 事实核验自主执行。
+- **G1 attest TTL**（对标 OpenFactory answers 180 天语义）：①`svagent/attest_ttl_gate.py`（ATTL，attl-attest-ttl/v0）读时评估 attest 清单——条目 on 日期，缺失回退清单 captured_at（历史 558 条如实按批次日 2026-12-31 计），明确非法 on 判 INVALID 不静默回退，>180 天 EXPIRED_NEEDS_REATTEST（证据价值降级非删除，boundary 逐字保留）；selfcheck 可证伪 5 项 GREEN + 真实台账 558 条全 REAL 如实上报；②`tools/evolution_cycle.py` attest_historical 新补录条目携带 on（历史条目原样继承不回改）；红→绿见证 `witness_run_attl.json` **WITNESS_PROVEN**。
+- **G2 守卫在位清单**（对标其 safety 行「上次 commit 还在、这次没了的护栏配置也算 fail」）：`tools/guard_manifest.json`（26 项守卫接线面：CI×5/conftest/核心工具×12/探针×4/守卫测试×2；冻结面五件套显式排除——字节锁已覆盖，职责分离）+ `svagent/guard_manifest_gate.py`（GM，存在性检查纯函数，冻结面混入/count 失配即 INVALID_MANIFEST）+ `tests/test_guard_manifest.py` 4 项（真实清单 26 全在位）；selfcheck 可证伪 5 项 GREEN；红→绿见证 `witness_run_g2_guard_manifest.json` **WITNESS_PROVEN**（首跑 INVALID_RED 系 revert_patch 打在 elif 分支原条件照跑，witness 按设计拦截后改阉割 missing.append）。此后守卫文件被静默删除即测试红，须带理由更新清单。
+- **G3 KB 写回**（writeback_tx 单命令事务）：candidates `audit_openfactory_20261231/kb_writeback_candidates.json` 两条（KB-EXT-OFI-01 指令真实性判据卡 / KB-EXT-OFI-02 事后答辩 TTL 卡，support 全带一手 SHA），trust-root ack R2 + 授权溯源入参；dry-run 预检绿 → 真实执行 **KB 631→633**，rebase --verify 六项全 true + 历史行守卫过。诚实自咬：首写 improvement_class 误用空串（本仓 backfill 守卫 test_01 真实拦截）→ 按 §4S609 补齐格式缺陷先例就地修正为 external_discipline（外部一手学科判据），候选源文件同步修正，rebase --apply 收敛（KB sha 50ddfa64…→d005ed83…）。三处计数基线 631→633 显式更新（test_knowledge_base/test_p3_readiness/test_kb_class_backfill）。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；新模块均 advisor-only 不进判定链；冻结面零接触。manifest 与 QUICK 收尾见本轮末快照。
+
+<!-- §4S898 -->
+## §4S898 arXiv:2612.45291 MemOrch 精研消融（2026-12-31 23:xx 用户指令「建议再深挖一次后，请精研消融 论文编号 arXiv 2612.45291」）
+
+- 对象：Sheth/Pande/Avram/Lopes/Andreica《Memory Is Not Enough: Multi-Axis Utilization of Long-Term Memory in LLMs》（MemOrch，v1 2026-12-28，30 页 cs.CL）——记忆管理第四阶段 utilization：有对的记忆在上下文≠恰当使用；四轴失败分类（under/over-personalization/safety/core quality）+ act/shadow/un 三分区 + pre 计划/post 批评修订双阶段。分析前锁 `audit_memorch_2612_45291_20261231/prereg.json`（SHA256 5699749b…）；§9 route 命中 constraint-driven + assumptions 五条已声明。取证：arXiv abs+HTML 全文只读 GET（未跑对方代码，critics 为 LLM 调用不可确定性复现），一手源落 sources/ 带 SHA（sha256sums.txt 5 行）。
+- BIA 8 维比对（report.md §3）：3 fully_covered 独立收敛（pre 计划↔分类定位表+KQD；post 验证门↔红绿见证+selfcheck；judge/critic 隔离↔prereg+held-out 分离）+ 1 partial 不重造（四轴分类法——**论文自身消融（轴匹配 critic AUROC 0.67 vs 跨轴 0.41 低于随机）实证支持本仓分立守卫优于单质量分**）+ 1 structural_gap 落地 + 2 治理建议须裁定（G1 守卫 lift 指标化/G2 KB 消费事件补 axis 字段）+ 1 structural 对应已实践（修一轴临时坏另一轴 r=1 升 r=2 回落 ↔ §4S893 锚网不动点迭代）。
+- 落地：`svagent/memory_utilization_partition_gate.py`（MUP，memory-utilization-partition/v0）——shadow 分区反向实现层检查：KB advisor-only（consumed=False）此前只有探针自声明正向承诺，无「判定面产物不消费 advisor-only」的反向检查。P1 判定面纯净性扫描（authoritative_state/snapshot/l3_result/constitution 四文件只读扫 KB-ID 引用，命中 SHADOW_LEAK，缺文件 PARTIAL_SURFACE 如实）；P2 消费事件轴审计（active/ENTERS_VERDICT 即泄漏，无 axis UNCLASSIFIED 不臆断）。验收：selfcheck 可证伪 7 项 GREEN（首跑 RED 抓 missing 文件状态语义缺陷——PARTIAL_SURFACE 漏 scanned=0 分支，红→绿自证后修复判据未改）+ 守卫 tests/test_memory_utilization_partition_gate.py 7/7 + 红绿见证 `witness_run_mup.json` **WITNESS_PROVEN 一次过** + 真实台账演练判定面 4 文件 **CLEAN 零泄漏**（纯净性一手证据，test_05 持续守卫）；P2 NO_EVENTS（本仓消费事件尚无 axis 字段，如实——G2 动机）。result.json 顶层 verdict=CODE_INTEGRATED_CANDIDATE。
+- 消融数据转述（其一手数据未复现如实标注）：5 模型×3 基准 full MemOrch 全场最低（17.5–19.9%，降 6.9–18.5pp；over-personalization −19.6pp/safety −24.5pp 模型平均）；两阶段互补但单独任一阶段非全场最优（Critics SP/Self-Refine 个别轴赢聚合不赢）；轴 trade-off 主表直证（pre 后 Gemini over-personalization 上升、Grok under-personalization 12.9%→24.9% 恶化）；轴匹配 AUROC 0.67 [0.64–0.69] vs 跨轴 0.41 低于随机、failure lift 1.9–2.5×；成本如实披露 pre 在 Gemma 上 100× baseline（4.0 vs 0.04¢）；记忆数 20–24→30–34 组 baseline 失败率 +1.9~+8.8pp（correlational 如实标注）；judge/critic rubric 相互隔离 + bootstrap CI 全表。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触（判定面扫描只读）。诚实边界（未复现数字/MUP 不读语义只认 ID 模式——语义级泄漏超确定性检测能力/判定面文件集显式登记）全数写入 report.md §5。
+
+<!-- §4S899 -->
+## §4S899 MemOrch 精研治理建议 G1/G2 自主落地（2026-12-31 23:3x 用户纠偏「不涉删仓权为何需裁定——本仓不是有规范吗」）
+
+- 承接：§4S898 两条治理建议。用户纠偏成立：§10 已裁定仅保留删仓否决权，操作性事项 Agent 依规范自主执行，「须用户裁定」标注违反 AGENTS-AUTO-001（把可事实核验的事挂人工队列=机制空转），如实记为本次判据自咬缺陷。两条均为能力层护栏增强，不碰删仓权/冻结面/三值/账本历史行。
+- **G1 守卫 lift 指标化**：`svagent/guard_lift_probe.py`（GL，guard-lift/v0）——lift=P(失败|flag)/P(失败|未flag)（arXiv:2612.45291 failure lift 2.1× 的指标化移植）；空转候选保守区间 [0.8,1.25] prereg 内声明；样本不足 INSUFFICIENT_EVIDENCE 不伪造；真实台账演练 `gl_live_probe.json` **NO_LIVE_INPUT** 如实（本仓尚无 flag→outcome 配对数据面，判据先落待评测接入）。selfcheck 可证伪 5 项 GREEN + 守卫测试 + 红绿见证 `witness_run_gl.json` **WITNESS_PROVEN**（阉割 idle 判定→红）。
+- **G2 消费事件 axis 字段**：①`svagent/consumption_axis.py`（CA，consumption-axis/v1）单源封闭登记表（active=判定链内引用=泄漏 / shadow=一致但沉默 / un=不相关）+ make_event 构造器（未登记轴 ValueError 拒绝）；②`growth_bridge.ConsumptionRecord` 补 axis 可选字段（__post_init__ 经 CA 校验；KB→PDCA 编译=shadow，forensic_gap 不适用=None 不臆断）；③`evolution_closure.py` 消费行落账携带 axis（getattr 缺省 None，历史行不回改）；MUP（孤立副本纪律）自持枚举与 CA 一致性由 test_04 cross-check 锁定。selfcheck GREEN + 红绿见证 `witness_run_ca.json` **WITNESS_PROVEN**（阉割封闭校验→红）。
+- 验收：tests/test_consumption_axis_guard.py 6 项 + 受影响 test_memory_utilization_partition_gate/test_evolution_closure 合计 22/22 passed；见证 2/2 WITNESS_PROVEN。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触。
+
+<!-- §4S900 -->
+## §4S900 arXiv:2612.36912 Learning to Surpass 精研消融（2026-12-31 23:4x 用户指令「请精研消融 Source: Learning to Surpass (arXiv:2612.36912)」）
+
+- 对象：Gkountouras/Wang/Castelli/Kumar《Learning to Surpass: Training Tool-Using Agents with Anchored Feedback》（NeurIPS 2026，v1 2026-12-22）——轨迹缺失场景下以「超越锚」替代「模仿参考」的锚定对比反馈 + 硬门控奖励（约束不满足偏好分无效 R=0）。分析前锁 `audit_anchored_surpass_2612_36912_20261231/prereg.json`（SHA256 fc9736dd…）；§9 route constraint-driven + assumptions 五条已声明。取证：arXiv abs+HTML 全文只读 GET（RL 训练管线不可复现，数字全转述未复现如实标注），一手源带 SHA（sha256sums.txt 6 行）。
+- BIA 6 维比对（report.md §3）：4 fully_covered 独立收敛（**超越型目标语义↔§8 shift-left 红绿见证「只见到修复后通过不算检查」；硬门控↔CAE4 R2 hard_gate_separate_from_weighted_score+§7.2+推送双闸门；judge 偏差中和↔两臂同渲染+held-out；锚质量依赖↔KB-C2A-04 三级分级**）+ 1 partial 判据化（适用域四象限→KB 卡 ALS-02）+ 1 structural 不适用（无 RL 训练环节，不建空转探针）。论文消融最有外部实证价值处：Table 2「LLM rerank 随 N 增大反而降低 validity」——无硬门控时主观偏好选择主动破坏硬约束；SFT 模仿后 LLM win 反降（39.5<45.4）——匹配型目标封顶于锚的直接实证；4B 学生超教师 27.5 点（80.1 vs 52.6）。
+- 落地：KB 判据卡两条候选（KB-EXT-ALS-01 超越型目标判据 / KB-EXT-ALS-02 适用域四象限卡，support 全带一手 SHA）落 `kb_writeback_candidates.json`；**写回 BLOCKED_BY_GUARD 如实上报**——writeback_tx 守卫要求 authorization-ref=user-裁定-YYYY-MM-DD-<主题>（写 KB=治理动作须用户裁定溯源），属 §10.2 护栏本身不自行放宽（AGENTS-EVO-001 §3），待用户一句话裁定后执行；无新探针（prereg 假设 4：无实现层真缺项不造空转探针）。result.json 顶层 verdict=NOTE_INTEGRATED_KB_WRITEBACK_BLOCKED_BY_GUARD。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触。
+
+<!-- §4S901 -->
+## §4S901 KB 写回授权语义同步（收严式）+ 加载计数口径根修（2026-12-31 23:5x 用户裁定「此类事项属自主操作范畴，可据此同步授权语义并落帐」）
+
+- **治理变更一：KB 写回自主授权白名单**（用户 2026-12-31 23:51 明示裁定）：`tools/memory_distiller.py` 新增 AUTONOMY_PATTERN（operational-autonomy-YYYY-MM-DD-<授权依据> 格式）——**收严式语义同步**：自主授权格式仅放行外部精研判据卡封闭白名单（kind=external_finding 且 improvement_class=external_discipline，SKIP_AUTONOMY_WHITELIST 拦白名单外 kind）；user-裁定 通路全类别照旧；坏格式照旧拒绝。模块头注释同步。验收：tests/test_kb_writeback_authorization_semantics.py 5 项（两 pattern 互斥/白名单内放行/白名单外拦截/user-裁定全类别/坏格式拒绝）+ 红绿见证 `audit_anchored_surpass_2612_36912_20261231/witness_run_autonomy.json` **WITNESS_PROVEN**（阉割白名单→治理层条目被自主格式放行→红）。
+- **执行**：KB-EXT-ALS-01（超越型目标判据）/KB-EXT-ALS-02（适用域四象限卡）经 writeback_tx 自主授权写回，KB 633→635，rebase verify all_ok=True，三处计数基线 633→635 显式更新（test_knowledge_base/test_p3_readiness/test_kb_class_backfill）。
+- **缺陷根治（§8 shift-left，探针真实拦截见证）**：本会话新增 `audit_anchored_surpass…/test_witness_autonomy.py`（含 spec_from_file_location+life_kernel 字样）被 `svagent/remediation_convergence.py::_loading_tests_recomputed` 全仓 glob 误计入「加载测试」（23≠锁存 22）→ LIVE_SELFCHECK_RED（97/100）→ test_p3_readiness::test_04 真实失败暴露。根修：口径排除 audit_*/node_modules/.codebuddy 目录（见证/审计副本与依赖产物不属运行面加载测试），排除后现场复算 22 与锁存值一致（自证非放水）；红绿见证 `witness_run_loading.json` **WITNESS_PROVEN**（临时仓构造 audit_fake/kernel_impl 两类假文件，阉割排除→audit 假文件计入→断言失败；中途两次 INVALID 分别为 patch 打偏/空 if 块 IndentationError，均被 witness 按设计拦截后修正）。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触（remediation_convergence 不在冻结面）。
+- §4S901 补记一（锚网不动点收敛实录）：根修 remediation_convergence 后地基 16/17 文件互锁锚漂移（BA/EQA/ACA/FAC 四模块 + FAC consistency_view 手敲共识 + 32 个测试历史快照），按 §4S893 拓扑序不动点迭代 2 轮收敛（iter0: BA/EQA 锚+2 键名适配；iter1: ACA/FAC 锚），tests 内手敲锚统一替换至现值（单引号/set 字典格式扩展，8+4+10 文件），prereg 历史锁不动、现场期望覆盖字典按 §4S853-855 先例补条目（BA/ACA/FAC/BatchMandate 四测试）。终态：BA/ACA/EQA/FAC live_regression 全 READY + LIVE_SELFCHECK GREEN 98/100（98 PASS+2 NO_CONTRACT 恢复基线）+ 受影响测试 6 文件全绿。中途 witness 两次 INVALID（patch 打偏/空 if 块）均按设计拦截后修正。
+
+<!-- §4S902 -->
+## §4S902 arXiv:2612.18501 OpenPhysics-Bench 两轮深挖精研消融（2026-12-31 23:5x 用户指令「完成前项任务后，请深挖2遍并精研消融 arXiv:2612.18501」）
+
+- 对象：Chen/Ma/Liang 等 80+ 作者《OpenPhysics-Bench》（v1 2026-12-11，cs.AI）——50 任务/7 子域/41 开放问题，20 配置×1200 自主研究运行×6h，AI 在 30/41 开放问题上超越先锁定的 research reference；独立验证确认 38/45、35 项新科学结果（7 个量子码表最优距离/三体 6 轨道区间算术严格证明/134 球堆积密度 0.2516 破 Torquato-Stillinger 猜想 0.4937/5 等正电荷 ≥18 平衡点超 Maxwell 猜想 16）。深挖两遍：第一轮全文精读 + 第二轮针对性核查（B.2 生命周期全史/137 回放纠分/95 专家报告/重复运行可靠性/成本核算），数字两轮核对一致。分析前锁 prereg（SHA256 e3fd392f…，深读后判据决策前锁定，如实标注）；§9 route constraint-driven + assumptions 五条声明。取证 arXiv abs+HTML 只读（1200 运行不可复现，数字全转述）。
+- BIA 6 维（report.md §4）：2 fully_covered 独立收敛（reference-first 超越型目标↔冻结基线+今日 KB-EXT-ALS-01——OPB 是「最优解未知」极端情形实证；验证器分层↔KB-C2A-04）+ 1 机制同向（78% 首小时突破↔DEW §4S894）+ 1 结构对应（137 回放全复现/15 overrides 全文档化↔基线前缀回放+rebase-atomic）+ 2 判据化为 KB 卡。**核心映射：OPB 41 开放问题即本仓 GAP_INCONCLUSIVE 语境的物理版——先锁参考、超越须独立可验证证据、advance target 须专家评审，与本仓「终局裁定权归用户」同一结构**。L0–L4 任务里程碑与本仓 L3/L5 自进化等级撞名不同义，报告显式声明防混淆。
+- 落地：KB-EXT-OPB-01（参考先行五里程碑：L2=20 分锚/L3 超越/L4 外部评审、π_T 单调插值+按里程碑封顶防注水）/KB-EXT-OPB-02（负控制回归与纠分诚实标准：1482 套件含 1066 负控制、对抗编码 4³/5³ 过 6³ 失败被误收→加固为全尺寸代数判据→转正负控制、判据细化 16 runs L3→L2 逐条披露、15 overrides 全文档化）经 operational-autonomy 白名单自主写回 **KB 635→637**（§4S901 语义首次实战），三处计数基线显式更新、rebase verify all_ok=True、KB 测试 43/43。无新探针（BIA 无实现层真缺项不造空转）。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触。
+
+<!-- §4S903 -->
+## §4S903 arXiv:2612.18769 RSI-Compass 两轮深挖精研消融（2027-01-01 00:07 用户指令「请精研消融: arXiv:2612.18769」）
+
+- 对象：Lucian Gu/Hugo Liu/Phoenix Yang 等 13 人（Hypervolve Team）《RSI-Compass: An Extensible Framework for Evaluating Autonomous Research, Self-Improvement, and Recursive Self-Improvement》（v1 2026-12-11，tech report，cs.AI/cs.CL；代码 hypervolve-ai/rsi-compass，Harbor 0.26.0 容器化）。5 个耦合 Base–Near 家族 10 任务（6 GPU+4 CPU，inner 2–8h），6 前沿系统冻结 R₀ 全评（10/10），3 种外循环范式（Skills Evolve 文本蒸馏 / HyperAgents / Hill Climb，均冻结 M_R），Tier 0/1/2 三层（Δ_self/Δ_near/Δ_RSI 两分支 DiD，Tier 2 自标 v0.1 仅协议无实证）。三主发现：无单一系统全面领先（Gemini 4 Neon 6/10 第一）；外循环可让中档 base 比肩/超越更强静态系统（13/15 Δ_near>0，10/10 Δ_self>0）；朴素进化脆弱（两类 failure mode）。深挖两遍：R1 全文精读 + R2 定向核查（负迁移/commitment–adaptivity 原句、失败语义不缩分母原句、四道准入门、DiD 公式与 headroom 归一化、成本 43 研究小时、Opus 5.5* fallback 显式标记、README 资产/leaderboard/regrade 契约），数字逐条回原文核对一致。prereg 分析前锁 SHA256 54b782fc…；数字不可复现（需 6 前沿系统 GPU 容器）全转述标注。
+- BIA 8 维（report.md §3）：3 fully_covered 独立收敛不重造（冻结快照↔冻结基线字节锁；Δ_near≤0 降级↔transfer_holdout.py；单代分≠递归↔KB-RSI-01）+ 3 partial 记增量（多代受控↔controlled_continuation_delta 缺 DiD/归一化/单调；headroom 披露↔verifier_lag G3 缺归一化差分；四准入→组合清单）+ 2 structural_gap 落卡（承诺–适应性权衡与环境耦合衰减；失败语义不缩分母显式契约）。**核心映射：KB 卡=advisory 文本、探针/守卫=可执行提交——本仓自己的"commitment–adaptivity"结构；凡把判据编译成守卫须带跨数据面证据，缺则只留 advisory 不晋级**。
+- 落地三卡（经 operational-autonomy 白名单自主写回，KB 637→640）：KB-EXT-RSIC-01（承诺–适应性权衡与跨域负迁移分型：Decision20K +8.27/+6.95 → Mixed40K −2.82/−5.59；Skills Evolve 唯一正迁移 +3.60；衰减 BioHarness +13.33~+15.55→+1.58~+1.84、DualBrain +13.15→+5.09）；KB-EXT-RSIC-02（Tier 2 DiD 协议 Δ_RSI=Δ₁−Δ₀ 四快照双分支+同预算+T_eval∩(D₁∪D₂)=∅+headroom 归一化 Δ̃+单调递进 P(R₂⁽¹⁾)>P(R₁)>P(R₀)，数据不足 INSUFFICIENT 不伪造）；KB-EXT-RSIC-03（失败语义不缩分母+异常显式标记+四道准入门：failed/partial/un-audited 留分母、未执行审计不计通过、fallback 异常显式标记）。三处计数基线 637→640 显式更新、rebase --apply/--verify all_ok=True、KB 测试 47 全绿。无新探针（Δ_near 与多代差分已有覆盖，本仓无多代跨环境评测数据面，造探针即空转）。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触。
+- §4S903 补记一（测试锚滞后根修 + shift-left lint）：写回后跑锚网测试暴露 9 文件失败（§4S901 遗留）：25 个测试文件仍断言旧锚字面量（6670ec02/58191c7b/55528390/a14e3e50/13c18797），3 个 prereg 覆盖字典缺 remediation_convergence.py 5716fd21；rebase 映射只对当轮 live sha 生效，历史旧 token 不在映射内故漏改。修：25 文件旧锚批量同步现场值 + 3 测试补覆盖条目；左移 `svagent/anchor_literal_lint.py`（扫描 tests/ 锚字面量断言对现场 sha8，CLEAN/STALE_ANCHORS），`tests/test_anchor_literal_lint.py` 4 项，红→绿见证 WITNESS_PROVEN（`audit_rsi_compass_20270101/witness_run_anchor_lint.json`，fingerprint dbb95e14c4f75103，append shift_left_log）；另 test_probe_registry 现场期望 22→24（audit_restructure 未过滤 audit_*/ 2 个见证脚本，口径差如实记录）。复跑 9+19+3 文件全绿，LIVE_SELFCHECK GREEN 98/100。
+
+<!-- §4S904 -->
+## §4S904 知乎《OpenPhysics-Bench 与 RSI-Compass 重划 Agent 评估标尺》读后评（2027-01-01 00:17 用户链接）
+
+- 二手源：知乎 狐伯特 2026-12-31 15:21 综合解读（WebFetch 取正文；curl 反爬 stub 650B 留档 sha 9f34b389，非正文）。对照本仓已存两份一手全文（OPB paper.html / RSIC paper.html）逐条核对：50/7/41、30/41、35 结果、7 量子码/周期三体/5 等电荷均准；微误三处——「1,200+」应为恰 1,200；「不靠 LLM 裁判」漏 OPB 的 43 专家 95 份评审（AI 辅助）+ 1,482 对抗回归套件；「JHU/UCSD/Stanford 及 OpenRSI Foundation 联合发起」「登顶 HF Daily Papers」无法从一手核验；文中 YAML 21600s 统一预算系作者自拟（RSIC 实为 2–8h/任务，6h 是 OPB 预算）；三阶台阶/反向清单/首次达标轮次/结尾「多改点归因缺口」均为作者引申。
+- 判断：串线框架（OPB 怎么验 / RSIC 怎么分）与 KB-EXT-OPB-01/02 + RSIC-01/02/03 同构，无新增一手事实；增量是通俗检查单。结尾「多改点归因」本仓已有 HDA 三分归因（gain_attribution_probe）+ component_attribution（Where 四类）判据层，缺自动逐项 revert 消融但无多改点同批上线场景，不造空转工具。
+- 处置：仅留档 audit_zhihu_rsi_brief_20270101（report/result）+ 落账；不写 KB 卡（二手源不满足 §13.4 一手 SHA 门槛，判据已覆盖）；不建探针；三值/六字段/冻结面零接触。
+
+<!-- §4S905 -->
+## §4S905 知乎《3 层接口契约》借鉴消融（2027-01-01 00:29 用户指令「请认真研究下文，能否借鉴消融」）
+
+- 对象：知乎 狐伯特 2026-12-30《"不许猜"的 Prompt 不再够用了：2026 年治好 Agent 幻觉的 3 层接口契约》+ 其一手源 github:rangarajushivasiddarth-ship-it/copysum-arc README（SHA256 f3a78c6b… 留档；知乎 curl 反爬 stub 650B，正文经 WebFetch 留档）。三层：Tool Return（缺键=邀请补全/显式 null/四态/source+checked_at/proof_scope）、Structured Output（三态+uncertainty_reason/strict 规范/切换前 ~20 实测探针/忌同模型自评）、Post-Schema 归属校验（Schema 全绿≠归属正确）。
+- 一手核对：199/200 基线（4 连跑同位串号）、别名首试 184/200、重试后 197/200、fail-closed 阻断 REF_DPLLYR（owner REF_UBGFMD）均与 README 一致；纠文内 2 处失真——①197/200 是「别名+重试」成绩而非「弃别名+归属校验」，raw IDs+verifyBatch 是推荐未测（randomized tags 未测）；②vaultErrors=0 指别名校验位无损坏而非「零脏库」，串号靠 ownership verification 抓到。补文漏的更强细节：temperature=0 同 seed 下同一 swap 4 连确定性复现。prereg 分析前锁 b8c34950…。
+- BIA 去重：6 项 fully_covered 独立收敛（负面断言覆盖律↔not_found/not_checked；SHA留痕+ATTL↔source/checked_at；自洽≠有效+KB-AUDIT04↔proof_scope；判定三值↔三态；advisor-only↔忌自评；只读探针↔切换前实测探针），不重造；1 项 structural_gap：静默串号/归属绑定诚实性在 KB-AUDIT 枚举无此类 → 落 KB-EXT-CSA-01（external_finding/external_discipline，经 operational-autonomy 白名单自主写回，KB 640→641）。不建探针（本仓无 LLM 长表抽取写库数据面，造即空转）。
+- 同步：三处计数基线 640→641 显式更新（一处替换语法打偏当场修正）、rebase --apply 72 文件 4 轮迭代 baselines aa5194c1 / --verify all_ok=True、KB 测试 47/47、锚 lint CLEAN 169、锚网+守卫 9 文件 176 测试全绿。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；冻结面零接触。
+
+<!-- §4S906 -->
+## §4S906 知乎《Rattle 深度扒皮》精研消融（2027-01-01 00:34 用户指令「请精研下文，能否借鉴消融」）
+
+- 对象：zhihu 张蛟鹏 2026-12-19；Rattle 主体已于 2026-12-19 深读（research_rattle_20261219 + rattle_verification_honesty_gate 六维，本次复核 THREAT_MODEL/SKILL 原文一致），文章增量在 stage-2 引出的 Anthropic 工程博客《Migrating our Messages API to Rust》(2026-11-25，HTML 254KB 留档 sha ff70ae6b…，关键句逐条 HTML 命中)。
+- 一手核验：『more than 100 weakened assertions』『passed about 98% of its tests in April, yet only about a quarter of inputs matched on production traffic』『we ran the model once and replayed the model output to Rust』Checkpointing/fingerprint、Verification is the new bottleneck 均命中；未证实项（『测试锁为不可变契约』仅第三方 digest、3 parser bug 细节未复核）不写卡。HN 分数文中 664/381 为发文时快照，现 API 816/480。
+- BIA：Rattle 主体六维全覆盖（TRUSTED_BASE_EXPLICIT / MIR_BOUNDARY_HONESTY / CONTRACT_MISLEAD_GUARD / FALSIFICATION_BY_BREAK / NO_WEAKENING_UNDER_PRESSURE / VACUOUS_TRUTH_AWARENESS），不重复造探针；真缺口=测试绿≠生产等价 + 断言弱化审计 + 单次推理双回放/检查点/结构指纹 → 落 KB-EXT-MIG-01（external_finding/external_discipline，operational-autonomy 白名单自主写回，KB 641→642）。prereg 锁 37f7cf05…。
+- 同步：三处计数基线 641→642、rebase --apply 4 轮 baselines 6337f697 / --verify all_ok=True、KB 测试 47/47、锚 lint CLEAN 169、锚网+Rattle 门禁 9 文件 176 测试全绿。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；冻结面零接触。
+
+<!-- §4S907 -->
+## §4S907 首轮月度评估报告核验与月度工具缺陷根修（2027-01-01 11:05 用户提交云端首跑报告 2027-01.md）
+
+- 对拍发现：云端自动化环境 2027-01-01T01:21:48Z 生成首轮月报，数字（轮次 §4S871 / KB 631 / manifest 8788 / tests 13489）整体停在第 §4S871 时代；现场真值（status.py --quick）为 §4S906 / KB 642 / manifest 8926 / tests 13552。推送台账最近一次 PUSH_RECEIPT SUCCEEDED 为 2026-12-31T14:27:26Z，但云端自动化工作副本仍落后现场 ≥35 轮——**推送回执核对的是提交回源存在，不等于云端自动化工作副本已随推更新**；此为结构性运维发现，待下次推送后回源复核云端副本 live_round 是否跟上（F1，如实上报不推断根因）。
+- 工具缺陷根修（tools/monthly_mechanism_review.py，advisor-only）：①时区月界——台账 ts 为 UTC 而月份过滤用本地月份前缀 startswith，GMT+8 月界凌晨写回（12-31T16:xxZ 四批）被错归 2026-12，致首轮月报「当月写回 0」假阴性 → 新增 _local_month 折算 Asia/Shanghai，dist/gov/shift 三处过滤改用；②否定断言文案写死「当月无自动强制 CI 门禁记录」，count>0 时自相矛盾，且工具名硬编码「212 行」→ _shift_neg_finding 由 count 派生、行数改现场 f-string。红→绿见证 WITNESS_PROVEN（audit_constraint_weekly_20261228/monthly/witness_run_tz.json，shift_left_log fingerprint 3dd96ce1c3ced000）；新单测 tests/test_monthly_mechanism_review_tz.py 4 项（含 12/1 月分区守恒不变量）；补记：shift_left_record_tz.json evidence 初稿误写 added=5，实为 7（含 OPB×2），账本行不回改以本补记为准。
+- 现场月度报告重出：python3.11 tools/monthly_mechanism_review.py --write --month 2027-01（audit_constraint_weekly_20261228/monthly/2027-01.{json,md}+.sha256，KB 642 / 当月写回 4 批 7 条 / shift-left 当月 2 条文案自洽 / manifest 8926+1）→ 以此份为权威，云端首跑报告仅作交叉见证存档。
+- 附带修复：QUICK RED（audit_zhihu_rattle_20270101/sources/README.md 后到未入 manifest）→ 追加 sha256sums + 重建 manifest 复绿。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；冻结面零接触。
+
+<!-- §4S908 -->
+## §4S908 云端新鲜度门禁落地 + 推送积压根因闭环 + 全量测试漂移修复（2027-01-01 11:11 用户裁定「同意你的建议」）
+
+- 用户裁定落地：云端环境数据新鲜度纳入推送闭环核验。新门禁 `svagent/cloud_copy_freshness_gate.py`（cloud-copy-freshness/v1，advisor-only 只读 GET api.github.com 既有域，token 仅内存；FRESH/REMOTE_STALE/LOCAL_STALE/FETCH_FAILED 四态如实）；单测 `tests/test_cloud_copy_freshness_gate.py` 5 项；接入 `tools/autonomous_ops.py`——PUSH 成功后自动附加 `cloud_freshness` 字段、新增只读子命令 `freshness` 落账。
+- F1 根因一手确凿（探针实测）：远端 main live_round=§4S871 与云端自动化环境所见完全一致 → 非副本同步问题，而是**推送积压**：末推覆盖至 §4S858（B63），待推 28 批远超上限 3，`push_due --check` PUSH_OVERDUE（此前 exit=0 系管道测量错误，实际 exit=1）。按 §1/§2/§9i 与 §10 授权自主补推（双闸门内建），推送前全量 pytest 纪律执行。
+- 全量 pytest 首轮 26 failed / 13533 passed → 根因均为 B63 后多轮 advisor-only 增量未跑全量的累积漂移，非回归：① 46 个新审计文件缺 .sha256 旁车 → `evolution_cycle.py attest-historical` 补录（HISTORICAL_SIDECARS_ATTESTED，attested 558→604，主产物零改动）；② tier2 181→191、attested 期望两文件同步；③ handoff 权威行 kb_count 滞后 → 本节附新权威行修正。
+- 本轮全量漂移修复涉及的现场期望更新（§4S853-855 先例，append-only）：tests/test_historical_sidecar_attestation_20261226.py、tests/test_conflict_sidecar_alignment_20261226.py 计数 604/191；legacy_anchor_schema 7 目录（2026-12-14/25 旧积压）doctor 如实报告不拦截 all_ok（口径未改）。
+- **权威现状**：全量测试 **13561**、知识库 **642** 条、Safari 台账 **145** 轮、宪法锁 SHA256 `fe56291b…`、`verdict=GAP_INCONCLUSIVE`、`l3=false`、`absolute=false`。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；冻结面零接触。

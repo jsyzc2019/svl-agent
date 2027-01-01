@@ -26,7 +26,7 @@ from typing import Any
 from .knowledge_base import KnowledgeBase
 from . import growth_bridge
 
-KB_BASELINE_PREFIX = "c2e6e9ff"  # 2026-12-31 合法再基线（§4S893 枚举闸门修复批次，原 402014a6；§4S853-854 原 0938b3df）
+KB_BASELINE_PREFIX = "50f383c8"  # 2026-12-31 合法再基线（§4S893 枚举闸门修复批次，原 402014a6；§4S853-854 原 0938b3df）
 
 
 def _now() -> str:
@@ -231,6 +231,8 @@ def run_evolution_closure(
         "at": c.injected_at, "run_at": ts,
         "source_kind": c.source_kind, "source_id": c.source_id,
         "mechanism": c.mechanism, "addressable": c.addressable,
+        # §4S899 G2：消费轴（§4S898 G2）；旧 record/forensic_gap 无 axis 如实 None
+        "axis": getattr(c, "axis", None),
         **cost_f,
     } for c in merged.consumption]
     cycle_rows = [{

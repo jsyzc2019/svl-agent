@@ -63,7 +63,7 @@ def test_06_kb_total_unchanged():
     # §4S893 基线维护（append-only 补记口径）：525 之后各批显式增量累计至 631
     # （含 §4S887 mass-sweep 蒸馏写回 KB-UD-048..066 等 66 条 + 外部精研增量）。
     # 总数变化只由显式新条目驱动，任何静默增删在此被抓。
-    assert len(_kb()["items"]) == 631
+    assert len(_kb()["items"]) == 642  # §4S905 基线维护：637→640（arXiv:2612.18769 RSIC 三判据卡自主写回）  # §4S902 基线维护：635→637（OPB 判据卡写回）  # §4S897 基线维护：631→633（G3 用户裁定写回）
 
 
 def test_07_verdict_source_bytes_unchanged():

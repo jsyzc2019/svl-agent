@@ -262,7 +262,7 @@ class SchemaToleranceTests(unittest.TestCase):
         kb = KnowledgeBase.load(os.path.join(root, "knowledge_base_store.json"))
         r = kb.readiness()  # 真实 525 条（§4S853-854 再基线；补记八 +4；补记十一 +4；§4S856 补记一 +3）不再崩溃
         self.assertTrue(r.ready)
-        self.assertEqual(r.metrics["条目总数"], 631)  # §4S893 基线维护：525→631（mass-sweep 蒸馏写回 + 外部精研增量，显式条目驱动）
+        self.assertEqual(r.metrics["条目总数"], 642)  # §4S903 基线维护：637→640（arXiv:2612.18769 RSIC 三判据卡自主写回）  # §4S902 基线维护：635→637（arXiv:2612.18501 OPB 判据卡自主授权写回 KB-EXT-OPB-01/02）  # §4S897 基线维护：631→633（OpenFactory 精研 G3 用户裁定写回 KB-EXT-OFI-01/02）
         self.assertGreaterEqual(r.metrics["佐证占比"], 0.4)
 
 

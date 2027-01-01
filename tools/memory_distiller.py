@@ -8,7 +8,8 @@
 
 边界（advisor-only，D8）：
   - 不进判定链、不碰冻结面、六字段恒定、auto_adopt_allowed=False、终裁权归用户
-  - 写 KB 仅经 `ingest --write` + 合法 authorization_ref（user-裁定-YYYY-MM-DD-…）
+  - 写 KB 仅经 `ingest --write` + 合法 authorization_ref（user-裁定-YYYY-MM-DD-… 或
+    operational-autonomy-YYYY-MM-DD-<授权依据>，后者 §4S901 起仅放行外部精研判据卡白名单）
   - 确定性：distill 输出对同一 result.json 恒同（无时钟/随机；ts 只在 ingest 日志层）
 """
 from __future__ import annotations
@@ -26,6 +27,13 @@ KB_REL = "knowledge_base_store.json"
 LOG_REL = "life_kernel/data/distillation_log.jsonl"
 AUTH_PATTERN = re.compile(
     r"^user-裁定-(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[-\S]*$")
+# §4S901 治理变更（用户裁定 2026-12-31 23:51「此类事项属自主操作范畴，可据此同步
+# 授权语义并落帐」）：外部精研判据卡写回可自主——operational-autonomy 格式，
+# 但收严为封闭白名单：仅 kind=external_finding 且 improvement_class=external_discipline
+# 的候选放行；其余 kind（判据/治理层/机制改写）仍须 user-裁定，不放宽。
+AUTONOMY_PATTERN = re.compile(
+    r"^operational-autonomy-(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])-\S")
+AUTONOMY_ALLOWED = ("external_finding", "external_discipline")
 # R2 用户裁定（svagent/p3_readiness.py:79）：改 KB 字节即断七件套信任根、不可逆。
 # shift-left unit_guard：任何写回必须显式携带本确认串（逼操作者先核 R2），未带即拒写。
 TRUST_ROOT_ACK = "R2-KB-WRITEBACK-USER-RULING"
@@ -298,9 +306,14 @@ def ingest(candidates: dict, write: bool, authorization_ref: str,
             "R2 信任根确认缺失：knowledge_base_store.json 是七件套信任根，"
             "改字节不可逆（svagent/p3_readiness.py:79，用户裁定）。"
             f"写回须显式 --trust-root-ack \"{TRUST_ROOT_ACK}\" 并已有用户对写回的明示裁定。")
-    if write and not (authorization_ref and AUTH_PATTERN.match(authorization_ref)):
+    if write and not (authorization_ref and
+                      (AUTH_PATTERN.match(authorization_ref) or
+                       AUTONOMY_PATTERN.match(authorization_ref))):
         raise SystemExit("authorization-ref 必须形如 user-裁定-YYYY-MM-DD-<主题>"
-                         "（写 KB 是治理动作，须用户裁定溯源）")
+                         " 或 operational-autonomy-YYYY-MM-DD-<授权依据>"
+                         "（写 KB 是治理动作，须可溯源授权）")
+    autonomy_mode = bool(write and authorization_ref and
+                         AUTONOMY_PATTERN.match(authorization_ref))
     kb = load_kb(root)
     kb_path = os.path.join(root, KB_REL)
     kb_sha_before = _sha256_file(KB_REL, root)
@@ -323,6 +336,14 @@ def ingest(candidates: dict, write: bool, authorization_ref: str,
             continue
         if c["item_id"] in existing_ids:
             skipped.append({"item_id": c["item_id"], "reason": "SKIP_ID_COLLISION"})
+            continue
+        if autonomy_mode and (c.get("kind") != AUTONOMY_ALLOWED[0]
+                              or c.get("improvement_class") != AUTONOMY_ALLOWED[1]):
+            skipped.append({"item_id": c["item_id"],
+                            "reason": "SKIP_AUTONOMY_WHITELIST",
+                            "note": "§4S901：operational-autonomy 授权仅放行外部精研判据卡"
+                                    "（kind=external_finding + improvement_class=external_discipline）；"
+                                    "其余 kind 须 user-裁定溯源"})
             continue
         added.append(c)
         existing_norm.add(normalize_mechanism(c["mechanism"]))

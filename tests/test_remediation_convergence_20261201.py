@@ -27,7 +27,7 @@ MODULE = "svagent/remediation_convergence.py"
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "ad6d68c8",
+    "life_kernel/baselines.json": "6337f697",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -44,7 +44,7 @@ SEVEN = {
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
-    "knowledge_base_store.json": "c2e6e9ff",
+    "knowledge_base_store.json": "50f383c8",
 }
 CHANGED_INIT = "c56ab526"   # §4S234 注册 1 入口后的 __init__.py 新 SHA
 
@@ -75,7 +75,7 @@ class TestRemediationConvergence(unittest.TestCase):
         for p, want in frozen.items():
             if p == "life_kernel/baselines.json":
                 # 2026-12-29 用户裁定再基线（§4S853-855，baselines.json _rebasing_20261229）
-                want = "ad6d68c8"
+                want = "6337f697"
             self.assertEqual(_sha8(p), want, "%s DRIFT" % p)
         self.assertEqual(d["gated_unlocked_this_round"], 0)
         self.assertEqual(len(d["gated_9_still_gated"]), 9)

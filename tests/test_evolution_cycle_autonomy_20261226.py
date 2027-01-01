@@ -125,7 +125,9 @@ def test_06_a3_ledger_append_negative(tmp_path, monkeypatch):
 
 def test_07_a3_real_ledger_append_conserved():
     raw = (ROOT / "SESSION_HANDOFF.md").read_text(encoding="utf-8")
-    rounds = [int(s) for s in __import__("re").findall(r"<!-- §4S(\d+)", raw)]
+    # §4S908 根修：原宽松 regex 对账本散文内嵌字面量（如 §4S894 权威漂移披露引用
+    # `<!-- §4S872–893 -->`）假阳性致乱序误报；真章节 marker 恒在行首，锚定行首即消除
+    rounds = [int(s) for s in __import__("re").findall(r"(?m)^<!-- §4S(\d+)", raw)]
     assert rounds == sorted(rounds)  # 历史账本允许同章节多点 append，不回改历史
     assert rounds[-1] >= 804
     with (ROOT / "SESSION_HANDOFF.md").open("rb") as fh:

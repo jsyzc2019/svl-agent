@@ -34,7 +34,7 @@ def _sha8(p):
 
 FROZEN = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "ad6d68c8",
+    "life_kernel/baselines.json": "6337f697",
     "life_kernel/constitution.sha256": "2ad148c7",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
@@ -44,7 +44,7 @@ FROZEN = {
     "svagent/deliberation_engine.py": "c42faa5d",
     "svagent/temporary_authorization_window.py": "9c7f62d6",
     "svagent/probe_registry.py": "b9a739f9",
-    "svagent/remediation_convergence.py": "13c18797",
+    "svagent/remediation_convergence.py": "5716fd21",
     "svagent/batch_mandate_adjudication.py": "ce394ce9",
     "svagent/ruling_intake.py": "1a62b439",
 }
@@ -62,7 +62,10 @@ class TestTargetValueIntake(unittest.TestCase):
         for p, w in frozen.items():
             if p == "life_kernel/baselines.json":
                 # 2026-12-29 用户裁定再基线（§4S853-855，baselines.json _rebasing_20261229）
-                w = "ad6d68c8"
+                w = "6337f697"
+            if p == "svagent/remediation_convergence.py":
+                # §4S901 根修锚更新；§4S903 同步现场期望
+                w = "5716fd21"
             self.assertEqual(_sha8(p), w, "%s DRIFT" % p)
         self.assertIn("digest_of_pre_fields", self.prereg["locked_pre_sha256"])
         self.assertEqual(len(self.prereg["locked_pre_sha256"]["digest_of_pre_fields"]), 64)

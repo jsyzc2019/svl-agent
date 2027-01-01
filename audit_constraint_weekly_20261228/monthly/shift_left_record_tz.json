@@ -1,0 +1,14 @@
+{
+  "defect": "月度机制评估工具两缺陷：①时区月界——台账 ts 为 UTC 而月份过滤用本地月份前缀 startswith，GMT+8 月界凌晨写回（2026-12-31T16:33Z 等 5 张卡）被错归 2026-12，导致 2027-01 首轮月报『当月写回 0』假阴性；②否定断言文案写死『当月无自动强制 CI 门禁记录』，count>0 时与计数自相矛盾，且工具名硬编码『212 行』",
+  "caught_at": "首轮月度评估报告人工对拍现场（KB 642/manifest 8926/轮次 §4S906）发现当月写回 0 与 distillation_log 不符；实跑 pytest tests/test_monthly_mechanism_review_tz.py 分区不变量暴露",
+  "check_kind": "unit_guard",
+  "check_ref": "tools/monthly_mechanism_review.py::_local_month/_shift_neg_finding + tests/test_monthly_mechanism_review_tz.py（4 项，含 12/1 月分区守恒不变量）；红→绿见证 audit_constraint_weekly_20261228/monthly/witness_run_tz.json",
+  "witness": {
+    "without_fix": "failed",
+    "with_fix": "passed",
+    "source": "tools/shift_left.py witness --spec audit_constraint_weekly_20261228/monthly/witness_spec_tz.json"
+  },
+  "fix_ref": "①_local_month 把 UTC ts 折算 Asia/Shanghai（+8h）再取 YYYY-MM，dist/gov/shift 三处过滤改用；②_shift_neg_finding 由 count 派生文案，提案扫描工具行数改为现场 f-string；collect 月分区由测试守恒不变量锁定",
+  "earliest_possible_kind": "unit_guard",
+  "evidence": "witness_run_tz.json（without_fix=failed → with_fix=passed）；修复后 collect('2027-01').distillation_writes_month=4/added=7（OPB×2+RSIC×3+CSA+MIG）与台账一致（初稿误写 5，§4S907 补记更正）"
+}

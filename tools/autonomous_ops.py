@@ -75,6 +75,42 @@ def _append_ops_log(rec: dict) -> None:
         fh.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
 
 
+# ────────────────────── 推送回执闭环检查（§4S895，2026-12-31 用户裁定补缺口） ──────────────────────
+# 缺陷史：FUF 探针（svagent/first_unrecovered_failure_gate.py）在真实台账上检出
+# ops:PUSH REFUSED_BY_GATE 行后无成功回执闭环（audit_drift_warning_fuf_20261231/
+# live_probe_result.json）。修复=①台账 append PUSH_RECEIPT 回执；②本检查左移为
+# unit_guard，红→绿见证见 audit_drift_warning_fuf_20261231/witness_run_push_closure.json。
+
+# 视为「已尝试推送但未成功」的状态（NEEDS_CREDENTIALS 是诚实无操作，不要求回执）
+PUSH_ATTEMPT_FAILURE_STATUSES = frozenset({"REFUSED_BY_GATE", "FAILED"})
+
+
+def push_closure_report(rows: list) -> list:
+    """PUSH 失败行必须有后续 PUSH_RECEIPT 成功回执闭环（append-only 补记，不回改历史行）。
+
+    匹配规则：回执 supersedes_digest == 失败行 digest，或 supersedes_ts == 失败行 ts
+    （两键任一命中即闭环；digest 为权威键，ts 为历史行缺 digest 时的兜底键）。
+    返回未闭环失败行列表（含 row 索引与定位信息）；空列表 = 全部闭环。
+    """
+    receipts: set = set()
+    for r in rows:
+        if r.get("action") == "PUSH_RECEIPT" and r.get("status") == "SUCCEEDED":
+            if r.get("supersedes_digest"):
+                receipts.add(("digest", r["supersedes_digest"]))
+            if r.get("supersedes_ts"):
+                receipts.add(("ts", r["supersedes_ts"]))
+    out = []
+    for i, r in enumerate(rows):
+        if r.get("action") == "PUSH" and r.get("status") in PUSH_ATTEMPT_FAILURE_STATUSES:
+            closed = (("digest", r.get("digest")) in receipts if r.get("digest")
+                      else False) or (("ts", r.get("ts")) in receipts if r.get("ts")
+                                      else False)
+            if not closed:
+                out.append({"row": i, "ts": r.get("ts"), "digest": r.get("digest"),
+                            "status": r.get("status"), "reason": "PUSH_FAILURE_NOT_CLOSED"})
+    return out
+
+
 # ────────────────────────── 证据抽取（一手台账，只读） ──────────────────────────
 
 def contract_scan_timeline() -> list:
@@ -212,6 +248,33 @@ def cmd_adjudicate(args) -> int:
 
 # ────────────────────────── ② 自主推送 ──────────────────────────
 
+def _cloud_freshness_fields():
+    """推送后云端副本新鲜度核验（§4S908 用户裁定）；token 仅内存不打印，失败如实上报。"""
+    tok_path = Path("/root/uploads/1797239083756135096-svl-pat-write.txt")
+    if not tok_path.exists():
+        return {"cloud_freshness": "NEEDS_CREDENTIALS"}
+    try:
+        sys.path.insert(0, str(ROOT))
+        from svagent import cloud_copy_freshness_gate as CFG
+        r = CFG.probe("jsyzc2019/svl-agent", tok_path.read_text(encoding="utf-8").strip())
+        return {"cloud_freshness": r["status"],
+                "cloud_local_live_round": r.get("local_live_round"),
+                "cloud_remote_live_round": r.get("remote_live_round"),
+                "cloud_freshness_error": r.get("error")}
+    except Exception as e:  # noqa: BLE001
+        return {"cloud_freshness": "PROBE_ERROR", "cloud_freshness_error": str(e)}
+
+
+def cmd_freshness(args) -> int:
+    """只读探针：本地权威快照 vs 远端 main LIVE_STATE_SNAPSHOT live_round（advisor-only）。"""
+    out = _cloud_freshness_fields()
+    rec = {"schema": "autonomous-ops/v1", "ts": _now(), "action": "FRESHNESS",
+           **out, "digest": _sha(["FRESHNESS", _now()]), **SIX_FIELDS}
+    _append_ops_log(rec)
+    print(json.dumps(rec, ensure_ascii=False))
+    return 0
+
+
 def cmd_push(args) -> int:
     """账期到期→自主推送（push_incremental 双闸门内建）；否则如实四态。"""
     chk = subprocess.run([sys.executable, "tools/push_due.py", "--check"],
@@ -241,6 +304,9 @@ def cmd_push(args) -> int:
            "rc": run.returncode,
            "tail": (run.stdout or run.stderr)[-400:],
            "digest": _sha(["PUSH", run.returncode, _now()]), **SIX_FIELDS}
+    if ok:
+        # §4S908 用户裁定：推送闭环必须附加云端副本新鲜度核验（回执≠云端工作副本已更新）
+        rec.update(_cloud_freshness_fields())
     _append_ops_log(rec)
     print(json.dumps(rec, ensure_ascii=False))
     return 0 if ok else 4
@@ -438,6 +504,8 @@ def main(argv=None) -> int:
     a5.add_argument("--authorization-ref", default=None)
     a5.add_argument("--dry-run", action="store_true")
     a5.set_defaults(fn=cmd_review_queues)
+    a6 = sub.add_parser("freshness", help="只读探针：云端副本新鲜度（§4S908 用户裁定，advisor-only）")
+    a6.set_defaults(fn=cmd_freshness)
     args = ap.parse_args(argv)
     return args.fn(args)
 

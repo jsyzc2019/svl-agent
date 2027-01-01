@@ -66,7 +66,9 @@ def test_02_frozen_five_and_invariants_live():
     # §4S855 补记八：+1 审计目录（darwin-skill 精研消融）→ 181→182
     # §4S893：2026-12-31 新增 18 个审计目录（互操作/变更评测/可观测/KB 深度/器官图/
     # Safari expfail/companion 等）→ total 185→203（诚实目录增长，其余不变项逐字保留）
-    assert inv["audit_all_exact"] == [203, 34, 31, 30]
+    # §4S908：§4S894-907 增量精研/借鉴审计目录 10 个（memorch/anchored_surpass/
+    # openphysics/rsi_compass/zhihu 三篇/drift_fuf 等）→ total 203→213（现场精确同步）
+    assert inv["audit_all_exact"] == [213, 34, 31, 30]
     assert inv["gap_schema_exact"] == {
         "total_question_marks": 13, "NO_TOPLEVEL_VERDICT": 13,
         "misread_count": 0, "misread_rate": 0.0}
@@ -157,7 +159,7 @@ def _rebased_plan_path(tmp_path):
     monkeypatch），负向路径仍由 test_09 守护。"""
     plan = json.loads(CURRENT_PLAN.read_text(encoding="utf-8"))
     plan["expected_before"] = {
-        "audit_all_exact": [203, 34, 31, 30],  # §4S893：+18（2026-12-31 诚实目录增长，基线随现场精确同步）
+        "audit_all_exact": [213, 34, 31, 30],  # §4S893：+18 → §4S908：+10（audit_all 203→213，基线随现场精确同步）
         "gap_schema_exact": {"total_question_marks": 13, "NO_TOPLEVEL_VERDICT": 13,
                              "misread_count": 0, "misread_rate": 0.0},
         "decision_digest_exact": {"gap_clusters": 42, "total_decisions": 44}}

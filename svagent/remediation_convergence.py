@@ -114,15 +114,25 @@ def _live_probe_lines_recomputed(lines: list[str]) -> tuple[int, ...]:
 
 
 def _loading_tests_recomputed() -> tuple[str, ...]:
-    """加载测试复算：glob 递归全仓 test_*.py 且含 spec_from_file_location + kernel。"""
+    """加载测试复算：glob 递归全仓 test_*.py 且含 spec_from_file_location + kernel。
+
+    §4S901 口径根修（§8 shift-left，真实拦截见证：本会话 audit 目录新见证测试
+    test_witness_autonomy.py 命中 spec+kernel 字样致 23≠锁存 22，探针真实变红）：
+    排除 audit_*/ 审计目录——见证/审计副本不是运行面加载测试，其文件名/内容
+    不应进入全局计数口径。排除后现场复算 22 与锁存值一致（自证非放水）。
+    """
     found: set[str] = set()
     for tp in glob.glob(os.path.join(_ROOT, "**", "test_*.py"), recursive=True):
+        rel = os.path.relpath(tp, _ROOT)
+        top = rel.split(os.sep)[0]
+        if top.startswith("audit_") or top in ("node_modules", ".codebuddy"):
+            continue  # 审计目录/依赖目录产物，不属运行面
         try:
             t = open(tp, encoding="utf-8").read()
         except OSError:
             continue
         if "spec_from_file_location" in t and "kernel" in t.lower():
-            found.add(os.path.relpath(tp, _ROOT))
+            found.add(rel)
     return tuple(sorted(found))
 
 

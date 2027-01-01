@@ -24,11 +24,11 @@ SEVEN = {
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
-    "knowledge_base_store.json": "c2e6e9ff",
+    "knowledge_base_store.json": "50f383c8",
 }
 FOUNDATION = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "ad6d68c8",
+    "life_kernel/baselines.json": "6337f697",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
     "svagent/value_foundation.py": "9d59cbe5",
@@ -104,9 +104,12 @@ class TestR3ProbeRegistry(unittest.TestCase):
         self.assertEqual(r["pr_historical_snapshot"]["source_self_probes"], 11)
         self.assertEqual(r["pr_historical_snapshot"]["source_loading_tests"], 20)
         self.assertEqual(r["pr_live_measurement"]["source_self_probes"], 7)
-        self.assertEqual(r["pr_live_measurement"]["source_loading_tests"], 22)
+        # §4S903 现场期望同步：audit_restructure.kernel_dependency_map 未做 audit_*/ 过滤，
+        # 审计目录 2 个见证脚本命中 loader 启发式计入 → 22→24；
+        # 与 remediation_convergence 的过滤口径（22）并存，差异来源如实记录而非抹平
+        self.assertEqual(r["pr_live_measurement"]["source_loading_tests"], 24)
         self.assertEqual(r["pr_delta_probes"], -4)
-        self.assertEqual(r["pr_delta_loading_tests"], 2)
+        self.assertEqual(r["pr_delta_loading_tests"], 4)
         self.assertEqual(r["pr_verdict_on_caliber"], "NOT_ADJUDICATED")
         self.assertIs(r["pr_history_anchor_not_rewritten"], True)
         self.assertIs(r["pr_not_a_pass"], True)
@@ -248,8 +251,8 @@ class TestR3ProbeRegistry(unittest.TestCase):
         self.assertIn("PREGISTERED_PRIOR_TO_IMPLEMENTATION", d["decision"] +
                       d.get("verification", {}).get("_status", "") +
                       d.get("locked_post_sha256", {}).get("_status", ""))
-        REBASE_20261229 = {"life_kernel/baselines.json": "ad6d68c8",
-                           "knowledge_base_store.json": "c2e6e9ff"}  # §4S853-855 裁定再基线
+        REBASE_20261229 = {"life_kernel/baselines.json": "6337f697",
+                           "knowledge_base_store.json": "50f383c8"}  # §4S853-855 裁定再基线
         for p, want in d["baseline_locks"]["foundation_zero_change"].items():
             self.assertEqual(_sha8(p), REBASE_20261229.get(p, want), "pre 锁与现场不符: " + p)
         for p, want in d["baseline_locks"]["seven_piece"].items():

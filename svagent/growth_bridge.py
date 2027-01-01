@@ -37,6 +37,15 @@ class ConsumptionRecord:
     injected_at: str
     addressable: bool
     accepted_by_pdca: bool | None = None   # 注入时未知，运行后可回填
+    # §4S899 G2：消费轴（arXiv:2612.45291 act/shadow/un 分区；KB→PDCA 编译为
+    # 能力层 shadow——行为一致但判定链不消费）。forensic_gap 非 KB 条目，
+    # axis 不适用保持默认 None（消费方如实计 UNCLASSIFIED，不臆断）。
+    axis: str | None = None
+
+    def __post_init__(self):
+        from .consumption_axis import validate_axis
+        if self.axis is not None:
+            object.__setattr__(self, "axis", validate_axis(self.axis))
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -86,6 +95,7 @@ def kb_to_opportunities(kb: KnowledgeBase) -> BridgeReport:
         report.consumption.append(ConsumptionRecord(
             source_kind="knowledge_base", source_id=it.item_id,
             mechanism=it.mechanism, injected_at=_now(), addressable=True,
+            axis="shadow",
         ))
     report.note = (
         f"从 KB 搬运 {len(report.opportunities)} 条 addressable+fix 机制进 PDCA 机会；"

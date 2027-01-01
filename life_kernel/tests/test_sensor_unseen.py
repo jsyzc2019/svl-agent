@@ -28,7 +28,7 @@ SEVEN = [
 # 交接账 §4S93 前的权威态七件套基线哈希
 SEVEN_BASELINE = [
     "5f7a2584", "2ad148c7", "8806b248",  # F3: heartbeat_log ea749f76 移出冻结集
-    "91114955", "d73bfef5", "c2e6e9ff",
+    "91114955", "d73bfef5", "50f383c8",
 ]
 
 

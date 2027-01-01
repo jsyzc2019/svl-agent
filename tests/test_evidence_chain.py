@@ -233,7 +233,8 @@ def test_audit_all_counts():
     # audit_observability_20261231/audit_safari_expfail_20261231/audit_coding2anything 系列/
     # audit_kb_depth_20261231/audit_symbiosis_20261231/audit_constraint_weekly 月报等）
     # → total 185→203，其余不变（诚实目录增长，非回归）
-    assert a["total"] == 203
+    # §4S908：§4S894-907 增量审计目录 10 个 → 203→213（与 test_h01 裸断言同步供 _current_depth 解析）
+    assert a["total"] == 213
     assert a["five_piece_complete"] == 34
     assert a["three_locks_intact"] == 31
     assert 0 < a["three_locks_intact"] <= a["total"]
