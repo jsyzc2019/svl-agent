@@ -5207,3 +5207,20 @@ Safari 实跑（MANUAL 不占夜间配额，当前 21:44 未入夜，窗口 22:0
 - 本轮全量漂移修复涉及的现场期望更新（§4S853-855 先例，append-only）：tests/test_historical_sidecar_attestation_20261226.py、tests/test_conflict_sidecar_alignment_20261226.py 计数 604/191；legacy_anchor_schema 7 目录（2026-12-14/25 旧积压）doctor 如实报告不拦截 all_ok（口径未改）。
 - **权威现状**：全量测试 **13561**、知识库 **642** 条、Safari 台账 **145** 轮、宪法锁 SHA256 `fe56291b…`、`verdict=GAP_INCONCLUSIVE`、`l3=false`、`absolute=false`。
 - 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；冻结面零接触。
+- §4S908 补记一（推送执行与闭环）：全量 pytest 三轮 26→11→0 failed（13559 passed/2 skipped/13 subtests，12m53s）；修复明细：①46 缺失旁车 attest-historical 补录 attested 558→604；②tier2 181→191 与 attested 期望两文件同步；③audit_all_exact 203→213 三处测试期望同步（evolution_cycle/h01/evidence_chain，_current_depth 两处一致性约束暴露 test_evidence_chain 第三处）；④test_07 章节 marker regex 行首锚定根修（散文内嵌 `<!-- §4S872–893 -->` 字面量假阳性，历史行不回改）；⑤KB 权威行 642 修正 numeric_honesty。自主推送 PUSHED commit `e7ecf0fc57d8` parent `52d656590765` 292 文件双闸门 SYNC_PLAN_SAFE；**cloud_freshness=FRESH（local==remote==§4S908）**——用户裁定的新鲜度闭环机制首次真实运行即验证通过。PUSH_POLICY B65 行 append-only 落账。
+- §4S908 补记二（push_due 基线对齐）：B65 仅表格行时 push_due 仍判末推 B63（粗体补记段优先解析）→ 按 B47/B48 先例补粗体「B65 推送结果补记」块；push_due 复核 `[PUSH_NOT_DUE] 末推 B65 (e7ecf0fc57d8 / 覆盖至 §4S908) · 待推 0 批`；manifest 8985、QUICK GREEN。
+
+<!-- §4S909 -->
+## §4S909 调度沙箱报告双写落地（2027-01-01 12:35 用户裁定「同意你的根治建议」）
+
+- 背景：§4S907 F1 证实调度沙箱报告走「调度沙箱→用户转发→本仓」人工断链；本节前共享目录核验确认两沙箱无共享文件系统（挂载表 NFS/9P/CIFS/virtiofs 零命中，全部为本沙箱私有 overlay/块设备），文件级互通不存在。
+- 落地（用户裁定 2027-01-01「报告双写」）：四条报告型自动化 prompt 各追加「报告双写」终步——a) `python3.11 tools/autonomous_ops.py push` 将本轮新增工件按双闸门推送回远端 main（NOT_DUE 如实记录、不因能推就推，由统一调度 push_execute 按账期消化）；b) 报告/摘要全文存资料库「我的资料」（Markdown，带日期主题文件名）。①月度机制执行评估（新 ID 22310887 替代 22187235）②十天闭环届满执行报告（22310897 替代 22052657）③每周制约普查（22310937 替代 22031427）④每周增益差分数据点（22310967 替代 22253605）。旧 ID 已删、无重复执行、排期不变；两条通道任一失败须如实报因不静默（写入 prompt）。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；冻结面零接触。
+
+<!-- §4S910 -->
+## §4S910 每周增益差分数据点（2027-01-01 14:20 调度任务；报告双写）
+
+- 凭据与通道：local_credential_check 3/3 注册凭据在位（SHA/权限/位置合规、leak_guard 全 false）；但 `vendor_proposer.channel_status('deepseek')` 一手探测 HTTP 402 `insufficient_balance_error` → UNAVAILABLE。按裁定「无凭据如实记 needs_credentials，不伪造数据点」，`gain_curve_monthly.py --run`（协议 e5b9fea1）append-only 写入 2027-01 点 `needs_credentials`（delta=None，24 次两臂调用未执行）。
+- 本周 delta=None；与上月差分：上月 2026-12 月度点 -0.0191（24/24 ok，corpus_size=189），本周无有效 delta 不可比；与上周差分：上周 12-31 event 点 chg-20261231T0748 -0.0144（24/24 ok），本周无有效 delta 不可比。
+- 根因审计触发：否。累计连续 Δ≤0 有效数据点 2 个（-0.0191、-0.0144）<3；needs_credentials 无 delta 不计入 Δ≤0 序列。不自行改 corpus/评分口径（口径变更须新 prereg）。
+- 判定边界：三值 GAP_INCONCLUSIVE / l3=false / absolute=false 未触碰；六字段恒定；advisor-only 不进判定链；冻结面零接触。
