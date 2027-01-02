@@ -31,9 +31,17 @@ def sha8_of(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
 
 
-def scan_tools() -> dict:
-    tools_dir = REPO / "tools"
-    src = {p.name: p.read_text(errors="replace") for p in sorted(tools_dir.glob("*.py"))}
+_GLOB_ARTIFACT = re.compile(r'''["']([\w/.\-]*\*[\w/.\-]*\.(?:json|jsonl|md))["']''')
+
+
+def analyze(src: dict) -> dict:
+    """纯函数核：src={工具名:源码文本}，产出器官图指标（确定性可复现）。
+
+    producer 侧：write 上下文中的精确工件串或 glob 型（带 *）工件串均登记；
+    consumer 侧：精确串命中或 fnmatch(工件, glob) 命中均计消费
+    （修复 §4S942 如实记录的覆盖缺口：MCP glob 型消费此前不入图）。
+    """
+    import fnmatch
     producer_of: dict[str, set] = {}
     for name, s in src.items():
         for m in re.finditer(r'''["']([\w/.\-]+\.(?:json|jsonl|md))["']''', s):
@@ -41,11 +49,22 @@ def scan_tools() -> dict:
             ctx = s[max(0, m.start() - 300): m.start() + 300]
             if re.search(r'\.write|open\(.*["\']w|write_text|json\.dump|append', ctx):
                 producer_of.setdefault(pth, set()).add(name)
+        for m in _GLOB_ARTIFACT.finditer(s):
+            pat = m.group(1)
+            ctx = s[max(0, m.start() - 300): m.start() + 300]
+            if re.search(r'\.write|open\(.*["\']w|write_text|json\.dump|append', ctx):
+                producer_of.setdefault(pat, set()).add(name)
     consumer_of = {}
     for pth in producer_of:
-        consumer_of[pth] = {
-            n for n, s in src.items() if f'"{pth}"' in s or f"'{pth}'" in s
-        }
+        cons = set()
+        for n, s in src.items():
+            if f'"{pth}"' in s or f"'{pth}'" in s:
+                cons.add(n)
+                continue
+            if _GLOB_ARTIFACT.search(s) and any(
+                    fnmatch.fnmatchcase(pth, m.group(1)) for m in _GLOB_ARTIFACT.finditer(s)):
+                cons.add(n)
+        consumer_of[pth] = cons
     edges = []          # (producer_tool, consumer_tool, artifact)
     orphan_artifacts = []
     self_only = []
@@ -66,10 +85,8 @@ def scan_tools() -> dict:
     producers_set = {n for prods in producer_of.values() for n in prods}
     consumers_set = {e["consumer"] for e in edges}
     consumers_all = set()
-    for n, s in src.items():
-        for pth in producer_of:
-            if f'"{pth}"' in s or f"'{pth}'" in s:
-                consumers_all.add(n)
+    for cons in consumer_of.values():
+        consumers_all |= cons
     isolated = sorted(
         n for n in src
         if n not in producers_set and n not in consumers_all
@@ -99,6 +116,13 @@ def scan_tools() -> dict:
         "isolated_tools": isolated,
         "edges": edges,
     }
+
+
+def scan_tools() -> dict:
+    """I/O 壳：读 tools/*.py 源码后交 analyze 纯函数核。"""
+    tools_dir = REPO / "tools"
+    src = {p.name: p.read_text(errors="replace") for p in sorted(tools_dir.glob("*.py"))}
+    return analyze(src)
 
 
 def main(argv=None) -> int:

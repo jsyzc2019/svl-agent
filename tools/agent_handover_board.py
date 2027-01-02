@@ -35,7 +35,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools import agent_handover_gates as G  # noqa: E402
+try:
+    from tools import agent_handover_gates as G  # noqa: E402
+except ImportError:
+    # shift_left witness 把本模块复制为临时目录的 target_gate.py 单文件加载，
+    # 无 tools 包上下文（§4S918）；仓内运行恒有包上下文，门函数全部经 G 调用
+    # 会立刻 AttributeError 暴露，不会静默降级。scan_content 不依赖 G。
+    G = None
 
 SCHEMA = "agent-handover-board/v1"
 
@@ -119,10 +125,28 @@ def incremental_files(root: Path) -> dict:
             "baseline_files": len(base_map)}
 
 
+def is_third_party_evidence_snapshot(rel: str) -> bool:
+    """第三方上游仓的取证快照（audit_*/sources/**）：字节冻结、身份由
+    sources/sha256sums.txt 锁定，非本仓代码。其上游公开测试夹具里的假
+    token 样本（如 CCA sanitizer.test.ts 的 ghp_ fixture）会触发本仓
+    凭证泄漏的假阳性（§4S918 实测）；对这类路径跳过内容扫描并显式
+    计入 skipped（THIRD_PARTY_EVIDENCE_SNAPSHOT），本仓自有文件扫描
+    覆盖不变。"""
+    parts = rel.replace("\\", "/").split("/")
+    return (
+        len(parts) >= 3
+        and parts[0].startswith("audit_")
+        and parts[1] == "sources"
+    )
+
+
 def scan_content(root: Path, files: list[str], max_bytes: int = _MAX_SCAN_BYTES) -> dict:
     """对 push 集做**内容级**凭据扫描（不是只查文件名）。返回扫描覆盖与命中。"""
     findings, skipped, scanned = [], [], 0
     for rel in files:
+        if is_third_party_evidence_snapshot(rel):
+            skipped.append({"path": rel, "reason": "THIRD_PARTY_EVIDENCE_SNAPSHOT"})
+            continue
         p = root / rel
         if not p.is_file():
             skipped.append({"path": rel, "reason": "NOT_A_FILE"})

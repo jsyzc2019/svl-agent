@@ -1,0 +1,52 @@
+defaults:
+  - standard
+
+# Both the reader and encoder projections use the retrieval learning rate.
+learning_rates:
+  retrieval: 1e-4
+  embed: 1e-5
+  main: 1e-5
+
+training_stages:
+  # Stage 0: Align retrieval with document supervision only.
+  # The warmup length is fixed across runs of
+  # different lengths so LR-ablation results aren't confounded by schedule shape.
+  - trainable_params: [".*retrieval_.*"]
+    max_step: 5000
+    ce_weight: 0.0
+    warmup_steps: 500
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1
+
+  # Stage 1: Unfreeze the document encoder.
+  - trainable_params: [".*retrieval_.*", ".*embed_model.*"]
+    max_step: 10000
+    ce_weight: 0.0
+    warmup_steps: 500
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1
+
+  # Stage 2: Unfreeze embed model, full aux losses
+  - trainable_params: [".*retrieval_.*", ".*embed_model.*"]
+    max_step: 15000
+    ce_weight: 1.0
+    warmup_steps: 500
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1
+
+  # Stage 3: Fine-tune with cosine decay LR.
+  # warmup_steps=8000 was chosen as a clean round number close to the previous
+  # 0.1 fraction at 100k steps (=8500); pin it so a shorter recipe doesn't
+  # silently give the main model less warmup.
+  - trainable_params: [".*retrieval_.*", ".*embed_model.*", ".*main_model.*"]
+    max_step: ${trainer.steps}
+    ce_weight: 1.0
+    lr_schedule: cosine
+    min_lr: 0.0
+    warmup_steps: 8000
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1

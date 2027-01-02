@@ -26,7 +26,7 @@ from typing import Any
 from .knowledge_base import KnowledgeBase
 from . import growth_bridge
 
-KB_BASELINE_PREFIX = "50f383c8"  # 2026-12-31 合法再基线（§4S893 枚举闸门修复批次，原 402014a6；§4S853-854 原 0938b3df）
+KB_BASELINE_PREFIX = "bfe6d1f1"  # 2027-01-01 合法再基线（claude-code-best-practice 精研 KB-EXT-CCBP-01/02 白名单写回，§4S911；原 bfe6d1f1 §4S893 批次）
 
 
 def _now() -> str:

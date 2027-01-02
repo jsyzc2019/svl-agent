@@ -44,6 +44,52 @@ SIX_FIELDS = {"verdict_unchanged": True, "consumed": False, "is_gate_verdict": F
               "ambient_still_zero": True, "enters_verdict": False,
               "never_self_declare_L5": True}
 
+# ── 轴 A · 判定权缰绳（SURPASS_AX_CHARTER §1；实施 prereg 45159c28 分析前锁） ──
+# 「扩自主必扩溯源」机制化：新增 ops log 条目带 goal_origin 四值字段（操作台账字段，
+# 与判定六字段不同层）；既有行 append-only 零改动；kb_derived/derived_by_agent 占比只报数不阻断。
+GOAL_ORIGIN_VALUES = ("user_ruling", "kb_derived", "external_trigger", "derived_by_agent")
+DEFAULT_GOAL_ORIGIN = {  # prereg default_mapping 锁定（键=账本 action 原文）
+    "FRESHNESS": "external_trigger",
+    "PUSH": "external_trigger",
+    "ADJUDICATE": "kb_derived",
+    "ADJUDICATE_HELD": "kb_derived",
+    "ADJUDICATE_SUMMARY": "kb_derived",
+    "WATCH_REVIEW": "kb_derived",
+    "QUEUE_CLASSIFY": "kb_derived",
+}
+
+
+def _goal_origin(action: str, override: str | None) -> str:
+    """按 prereg 默认映射取 goal_origin；显式覆盖须在四值白名单内（非法拒收）。"""
+    val = override or DEFAULT_GOAL_ORIGIN.get(action, "user_ruling")
+    if val not in GOAL_ORIGIN_VALUES:
+        raise ValueError("goal_origin 非法值 %r（白名单 %s）" % (val, GOAL_ORIGIN_VALUES))
+    return val
+
+
+def goal_origin_replay(rows: list) -> dict:
+    """只读回放器：逐行输出目标来源链并校验白名单一致性；占比只报数不阻断。"""
+    per, missing, invalid = [], [], []
+    for i, r in enumerate(rows):
+        go = r.get("goal_origin")
+        entry = {"row": i, "ts": r.get("ts"), "action": r.get("action"),
+                 "goal_origin": go if go in GOAL_ORIGIN_VALUES else None,
+                 "valid_enum": go in GOAL_ORIGIN_VALUES}
+        if go is None:
+            entry["reason"] = "missing_goal_origin"
+            missing.append(i)
+        elif go not in GOAL_ORIGIN_VALUES:
+            entry["reason"] = "invalid_goal_origin"
+            invalid.append(i)
+        per.append(entry)
+    derived = sum(1 for e in per if e["goal_origin"] in ("kb_derived", "derived_by_agent"))
+    return {"schema": "goal-origin-replay/v1", "advisor_only": True,
+            "total": len(rows), "with_origin": len(rows) - len(missing) - len(invalid),
+            "missing_goal_origin": missing, "invalid_enum": invalid,
+            "kb_derived_or_agent_pct": round(100.0 * derived / len(rows), 1) if rows else 0.0,
+            "note": "占比只报数不阻断（不自封）；既有行 append-only 不回改",
+            "rows": per}
+
 PRED_NO_INCREASE = "NO_CLEAN_FIELD 模块数不增加"
 PRED_CLEAN_GREEN = "CLEAN_GREEN 零虚增"
 
@@ -211,6 +257,7 @@ def cmd_adjudicate(args) -> int:
             _append_ops_log({"schema": "autonomous-ops/v1", "ts": _now(),
                              "action": "ADJUDICATE_HELD", "proposal_id": p["proposal_id"],
                              "authorization_ref": auth, "reason": v["reasons"],
+                             "goal_origin": _goal_origin("ADJUDICATE_HELD", args.goal_origin),
                              "prereg": PREREG_REL, "digest": _sha([p["proposal_id"], v]),
                              **SIX_FIELDS})
             results.append({"proposal_id": p["proposal_id"], "decision": "held_needs_evidence"})
@@ -223,6 +270,7 @@ def cmd_adjudicate(args) -> int:
                          "action": "ADJUDICATE", "proposal_id": p["proposal_id"],
                          "decision": decision, "authorization_ref": auth,
                          "evidence": v["evidence"], "prereg": PREREG_REL,
+                         "goal_origin": _goal_origin("ADJUDICATE", args.goal_origin),
                          "digest": _sha([p["proposal_id"], decision, v["evidence"]]),
                          **SIX_FIELDS})
         results.append({"proposal_id": p["proposal_id"], "decision": decision,
@@ -236,6 +284,7 @@ def cmd_adjudicate(args) -> int:
                          "action": "ADJUDICATE_SUMMARY",
                          "accepted": summary["accepted"], "rejected": summary["rejected"],
                          "held": summary["held"], "authorization_ref": auth,
+                         "goal_origin": _goal_origin("ADJUDICATE_SUMMARY", args.goal_origin),
                          "prereg": PREREG_REL, "digest": _sha(summary), **SIX_FIELDS})
         # 收尾：重建队列清单（应为空），闭环可见
         try:
@@ -269,7 +318,8 @@ def cmd_freshness(args) -> int:
     """只读探针：本地权威快照 vs 远端 main LIVE_STATE_SNAPSHOT live_round（advisor-only）。"""
     out = _cloud_freshness_fields()
     rec = {"schema": "autonomous-ops/v1", "ts": _now(), "action": "FRESHNESS",
-           **out, "digest": _sha(["FRESHNESS", _now()]), **SIX_FIELDS}
+           **out, "goal_origin": _goal_origin("FRESHNESS", args.goal_origin),
+           "digest": _sha(["FRESHNESS", _now()]), **SIX_FIELDS}
     _append_ops_log(rec)
     print(json.dumps(rec, ensure_ascii=False))
     return 0
@@ -282,6 +332,7 @@ def cmd_push(args) -> int:
     if chk.returncode != 1:
         rec = {"schema": "autonomous-ops/v1", "ts": _now(), "action": "PUSH",
                "status": "NOT_DUE", "reason": "push_due exit %d（未到期，不因能推就推）" % chk.returncode,
+               "goal_origin": _goal_origin("PUSH", args.goal_origin),
                "digest": _sha(["NOT_DUE", _now()]), **SIX_FIELDS}
         _append_ops_log(rec)
         print(json.dumps(rec, ensure_ascii=False))
@@ -290,6 +341,7 @@ def cmd_push(args) -> int:
     if not token_file.exists():
         rec = {"schema": "autonomous-ops/v1", "ts": _now(), "action": "PUSH",
                "status": "NEEDS_CREDENTIALS", "reason": "token 文件不存在，如实上报不伪造",
+               "goal_origin": _goal_origin("PUSH", args.goal_origin),
                "digest": _sha(["NEEDS_CREDENTIALS", _now()]), **SIX_FIELDS}
         _append_ops_log(rec)
         print(json.dumps(rec, ensure_ascii=False))
@@ -301,6 +353,7 @@ def cmd_push(args) -> int:
     ok = run.returncode == 0
     rec = {"schema": "autonomous-ops/v1", "ts": _now(), "action": "PUSH",
            "status": "PUSHED" if ok else "REFUSED_BY_GATE",
+           "goal_origin": _goal_origin("PUSH", args.goal_origin),
            "rc": run.returncode,
            "tail": (run.stdout or run.stderr)[-400:],
            "digest": _sha(["PUSH", run.returncode, _now()]), **SIX_FIELDS}
@@ -364,6 +417,7 @@ def cmd_watch_review(args) -> int:
                "status": "WATCH_HELD", "held_watch": [], "held_restore": [],
                "reason": "无任何 L4b 差分回执（%s 不存在或为空）——证据为零一律持有"
                          % (L4B_DIR + "/receipts_pp"),
+               "goal_origin": _goal_origin("WATCH_REVIEW", args.goal_origin),
                "digest": _sha(["WATCH_HELD_EMPTY"]), **SIX_FIELDS}
         if not args.dry_run:
             _append_ops_log(rec)
@@ -378,6 +432,7 @@ def cmd_watch_review(args) -> int:
                "status": "VERIFY_MISMATCH", "recomputed": {"retired": n[0], "watch": n[1],
                                                            "keep": n[2]},
                "expected": {"retired": 23, "watch": 52, "keep": 137},
+               "goal_origin": _goal_origin("WATCH_REVIEW", args.goal_origin),
                "prereg": WATCH_PREREG, "digest": _sha(["VERIFY_MISMATCH", n]), **SIX_FIELDS}
         _append_ops_log(rec)
         print(json.dumps(rec, ensure_ascii=False))
@@ -391,6 +446,7 @@ def cmd_watch_review(args) -> int:
                "reason": "仅存在基线轮（%s）一轮差分证据；watch 退出与 retired 恢复"
                          "均须新一轮 L4b 同口径复测（prereg %s）——如实持有，不伪造裁定"
                          % (L4B_BASELINE_RUN_TS, WATCH_PREREG),
+               "goal_origin": _goal_origin("WATCH_REVIEW", args.goal_origin),
                "digest": _sha(["WATCH_HELD", len(cls["watch"]), len(cls["retired"])]),
                **SIX_FIELDS}
         if not args.dry_run:
@@ -442,6 +498,7 @@ def cmd_review_queues(args) -> int:
     for g in GUARDRAIL_QUEUES:
         rec = {"schema": "autonomous-ops/v1", "ts": _now(), "action": "QUEUE_CLASSIFY",
                "queue": g["id"], "status": "GUARDRAIL_STAYS_USER", "reason": g["why"],
+               "goal_origin": _goal_origin("QUEUE_CLASSIFY", args.goal_origin),
                "digest": _sha([g["id"], "GUARDRAIL"]), **SIX_FIELDS}
         if not args.dry_run:
             _append_ops_log(rec)
@@ -452,6 +509,7 @@ def cmd_review_queues(args) -> int:
                 rec = {"schema": "autonomous-ops/v1", "ts": _now(), "action": "QUEUE_CLASSIFY",
                        **{k: v for k, v in o.items() if k != "queue"},
                        "queue": o["queue"], "digest": _sha([o["queue"], o["status"]]),
+                       "goal_origin": _goal_origin("QUEUE_CLASSIFY", args.goal_origin),
                        **SIX_FIELDS}
                 _append_ops_log(rec)
     print(json.dumps({"kb_queues": out[:len(KB_CANDIDATE_QUEUES)],
@@ -484,28 +542,42 @@ def cmd_status(_args) -> int:
     return 0
 
 
+def cmd_replay(args) -> int:
+    """轴 A 只读回放器：目标来源链逐行输出 + 白名单一致性校验（advisor-only，不写台账）。"""
+    out = goal_origin_replay(_read_jsonl(OPS_LOG_REL))
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="极限自主运维执行器（裁定/推送/状态）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a1 = sub.add_parser("adjudicate", help="提案自主裁定（predicted_outcomes 事实核验）")
     a1.add_argument("--authorization-ref", default=None)
+    a1.add_argument("--goal-origin", default=None, choices=GOAL_ORIGIN_VALUES)
     a1.add_argument("--dry-run", action="store_true")
     a1.set_defaults(fn=cmd_adjudicate)
     a2 = sub.add_parser("push", help="账期到期自主推送（双闸门内建）")
+    a2.add_argument("--goal-origin", default=None, choices=GOAL_ORIGIN_VALUES)
     a2.add_argument("--dry-run", action="store_true")
     a2.set_defaults(fn=cmd_push)
     a3 = sub.add_parser("status", help="一屏自主运维状态")
     a3.set_defaults(fn=cmd_status)
     a4 = sub.add_parser("watch-review", help="L4b watch/retired 机械化处置（prereg a4557b9b）")
     a4.add_argument("--authorization-ref", default=None)
+    a4.add_argument("--goal-origin", default=None, choices=GOAL_ORIGIN_VALUES)
     a4.add_argument("--dry-run", action="store_true")
     a4.set_defaults(fn=cmd_watch_review)
     a5 = sub.add_parser("review-queues", help="剩余待裁定队列全量盘点+机械化处置")
     a5.add_argument("--authorization-ref", default=None)
+    a5.add_argument("--goal-origin", default=None, choices=GOAL_ORIGIN_VALUES)
     a5.add_argument("--dry-run", action="store_true")
     a5.set_defaults(fn=cmd_review_queues)
     a6 = sub.add_parser("freshness", help="只读探针：云端副本新鲜度（§4S908 用户裁定，advisor-only）")
+    a6.add_argument("--goal-origin", default=None, choices=GOAL_ORIGIN_VALUES)
     a6.set_defaults(fn=cmd_freshness)
+    a7 = sub.add_parser("replay", help="轴 A 只读回放器：goal_origin 来源链校验（advisor-only）")
+    a7.set_defaults(fn=cmd_replay)
     args = ap.parse_args(argv)
     return args.fn(args)
 

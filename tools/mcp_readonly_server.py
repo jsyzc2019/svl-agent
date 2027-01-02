@@ -44,6 +44,9 @@ MANAGED_ARTIFACTS = [
     ("orchestrator_log", "life_kernel/data/orchestrator_log.jsonl", "工单核验台账"),
     ("organism_graph", "audit_symbiosis_*/organism_graph.json", "器官图协同健康度"),
     ("scheduler_runtime", "life_kernel/data/scheduler_runtime.jsonl", "调度 runtime 台账"),
+    ("loop_bench_report", "audit_surpass_axes_20270102/loop_bench_run*.json", "轴B 证据在环基准报告"),
+    ("goal_origin_replay_snapshot", "audit_surpass_axes_20270102/goal_origin_replay_snapshot.json", "轴A 目标来源链快照"),
+    ("dispatch_records", "life_kernel/data/dispatch_records.jsonl", "轴C 派发记录台账（KB 引用段）"),
 ]
 
 
@@ -189,6 +192,37 @@ def tool_get_organism_graph(args: dict) -> dict:
                       "orphan_artifacts": body.get("orphan_artifacts")}, src)
 
 
+def tool_get_loop_bench_report(args: dict) -> dict:
+    """轴B：最新 loop-bench 四维基准报告（只读）。"""
+    d, source = _load_artifact("audit_surpass_axes_20270102/loop_bench_run*.json")
+    if d is None:
+        return _response({"status": "MISSING",
+                          "note": "loop-bench 首跑报告缺席（tools/loop_bench.py 可复现）"},
+                         source=None)
+    return _response({"status": "OK", "report": {"schema": d.get("schema"),
+                     "n_tasks": d.get("n_tasks"), "overall_score": d.get("overall_score"),
+                     "per_dim_mean": d.get("per_dim_mean"), "robust": d.get("robust")}},
+                     source=source)
+
+
+def tool_get_goal_origin_replay(args: dict) -> dict:
+    """轴A：目标来源链只读重算（现场 replay，不写台账）。"""
+    from tools.autonomous_ops import OPS_LOG_REL, _read_jsonl, goal_origin_replay
+    rep = goal_origin_replay(_read_jsonl(OPS_LOG_REL))
+    return _response({"status": "OK", "replay": {k: v for k, v in rep.items()
+                      if k != "rows"}, "note": "占比只报数不阻断（不自封）"})
+
+
+def tool_get_dispatch_consumption(args: dict) -> dict:
+    """轴C：派发 KB 引用段消费率三档（referenced/adopted/re_referenced）。"""
+    rows = _load_jsonl("life_kernel/data/dispatch_records.jsonl")
+    if not rows:
+        return _response({"status": "MISSING",
+                          "note": "尚无派发记录台账（通路就绪：tools/dispatch_template.py），MISSING 如实"})
+    from tools.dispatch_template import consumption_tiers
+    return _response({"status": "OK", "consumption": consumption_tiers(rows)})
+
+
 def tool_list_exposed_artifacts(args: dict) -> dict:
     rows = []
     for name, pattern, role in MANAGED_ARTIFACTS:
@@ -211,6 +245,15 @@ TOOLS = [
     {"name": "get_organism_graph",
      "description": "读取有机体器官图量化：孤儿工件/孤立工具/互为客户对/orphan_rate。只读。",
      "inputSchema": {"type": "object", "properties": {}, "required": []}},
+    {"name": "get_loop_bench_report",
+     "description": "读取最新证据在环基准报告（loop-bench/v1）：四维评分/任务集/Robust 口径。只读。",
+     "inputSchema": {"type": "object", "properties": {}, "required": []}},
+    {"name": "get_goal_origin_replay",
+     "description": "目标来源链只读重算（goal-origin-replay/v1）：ops 台账逐条 goal_origin 校验与占比报数。只读。",
+     "inputSchema": {"type": "object", "properties": {}, "required": []}},
+    {"name": "get_dispatch_consumption",
+     "description": "派发记录 KB 引用段消费率三档（referenced/adopted/re_referenced）。只读。",
+     "inputSchema": {"type": "object", "properties": {}, "required": []}},
     {"name": "list_exposed_artifacts",
      "description": "能力发现目录：列出本 server 全部可消费的受管工件及 path+sha8。只读。",
      "inputSchema": {"type": "object", "properties": {}, "required": []}},
@@ -221,6 +264,9 @@ TOOL_IMPL = {
     "list_orchestrator_orders": tool_list_orchestrator_orders,
     "get_organism_graph": tool_get_organism_graph,
     "list_exposed_artifacts": tool_list_exposed_artifacts,
+    "get_loop_bench_report": tool_get_loop_bench_report,
+    "get_goal_origin_replay": tool_get_goal_origin_replay,
+    "get_dispatch_consumption": tool_get_dispatch_consumption,
 }
 
 

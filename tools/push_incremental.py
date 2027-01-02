@@ -228,6 +228,26 @@ def main(argv=None) -> int:
                          "temp_files": pf["temp_files"][:10]}, ensure_ascii=False))
         return 3
 
+    # §4S944 推送密钥闸（GitHub 推送保护实况实证后左移；fail-closed 双路）：
+    # 第三方素材夹具假 token → 剔除+append-only 台账；其余路径命中 → 整体拒推不静默。
+    from tools import push_secret_gate as PSG
+    tg = PSG.classify(ROOT, incremental)
+    if tg["blocked"]:
+        _log(json.dumps({"status": "SECRET_GATE_BLOCKED",
+                         "blocked": tg["blocked"][:10],
+                         "note": "真实凭据泄漏处置：拒推并上报，绝不静默排除"},
+                        ensure_ascii=False))
+        return 3
+    if tg["excluded"]:
+        PSG.append_exclusions(ROOT, [PSG.exclusion_record(e, "third-party fixture secrets")
+                                     for e in tg["excluded"]])
+        incremental = tg["remaining"]
+        _log(json.dumps({"status": "SECRET_GATE_EXCLUDED",
+                         "excluded_count": len(tg["excluded"]),
+                         "excluded": [e["path"] for e in tg["excluded"]][:20],
+                         "note": "远端保真度缺口如实记录于 push_exclusions.jsonl"},
+                        ensure_ascii=False))
+
     # §4S862 E1 任务层第三门槛（用户终裁 2026-12-30 启用；prereg ef64de19/9f7bae35/0d616e66）：
     # 已测得安全违规/双月效用回退超 Y fail-closed 拒推；数据缺失 fail-honest 如实放行，
     # 原双闸门（plan_sync）继续独立把守结构安全。

@@ -1,0 +1,64 @@
+[project]
+name = "relay-lm"
+version = "0.1.0"
+description = "Retrieval layers for joint language modeling and retrieval"
+readme = "README.md"
+# FlashInfer uses array.array[int] when vLLM starts tensor-parallel workers.
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "jax>=0.8.0,<=0.8.1",
+    "optax==0.2.9",
+    "orbax-checkpoint==0.12.13",
+    "transformers==5.19.0",
+    "huggingface-hub",
+    "safetensors",
+    "hydra-core>=1.3",
+    "omegaconf",
+    "numpy",
+    "tqdm",
+    "python-dotenv",
+    "ml-dtypes",
+    "datasets==5.0.1",
+    "grain==0.2.19",
+    "pyarrow",
+    "wandb",
+    "gcsfs",
+    "google-cloud-storage",
+    "google-crc32c",
+    "requests",
+    "trl==0.29.1",
+]
+
+[project.entry-points."vllm.general_plugins"]
+relay = "inference.vllm:register"
+
+[dependency-groups]
+gpu = [
+    # Match RL300. JAX 0.8.1 produced tokens outside the sampling support on H100.
+    "jax[cuda13]==0.8.0",
+    "vllm==0.28.0",
+    "cuvs-cu13==26.10.0",
+    "rmm-cu13==26.10.0",
+    "cupy-cuda13x",
+    "peft",
+]
+tpu = ["jax[tpu]==0.8.1"]
+test = ["pytest>=8", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "ablations", "baselines", "benchmarks", "configs", "data", "inference",
+    "relay_harness", "retrieval_layer", "train", "utils",
+]
+
+[tool.uv]
+default-groups = ["gpu"]
+conflicts = [[{group="gpu"}, {group="tpu"}]]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

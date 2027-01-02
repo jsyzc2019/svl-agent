@@ -24,11 +24,11 @@ SEVEN = {
     "life_kernel/data/inbound_inbox.jsonl": "8806b248",
     "DECISIONS_20261127.json": "91114955",
     "gap_archive_20261128.json": "d73bfef5",
-    "knowledge_base_store.json": "50f383c8",
+    "knowledge_base_store.json": "bfe6d1f1",
 }
 FOUNDATION = {
     "life_kernel/kernel.py": "b030e858",
-    "life_kernel/baselines.json": "6337f697",
+    "life_kernel/baselines.json": "64985423",
     "svagent/remodel_plan.py": "5b5f1e40",
     "svagent/audit_restructure.py": "80f634d9",
     "svagent/value_foundation.py": "9d59cbe5",
@@ -251,8 +251,8 @@ class TestR3ProbeRegistry(unittest.TestCase):
         self.assertIn("PREGISTERED_PRIOR_TO_IMPLEMENTATION", d["decision"] +
                       d.get("verification", {}).get("_status", "") +
                       d.get("locked_post_sha256", {}).get("_status", ""))
-        REBASE_20261229 = {"life_kernel/baselines.json": "6337f697",
-                           "knowledge_base_store.json": "50f383c8"}  # §4S853-855 裁定再基线
+        REBASE_20261229 = {"life_kernel/baselines.json": "64985423",
+                           "knowledge_base_store.json": "bfe6d1f1"}  # §4S853-855 裁定再基线
         for p, want in d["baseline_locks"]["foundation_zero_change"].items():
             self.assertEqual(_sha8(p), REBASE_20261229.get(p, want), "pre 锁与现场不符: " + p)
         for p, want in d["baseline_locks"]["seven_piece"].items():

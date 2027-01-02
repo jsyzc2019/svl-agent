@@ -1,0 +1,105 @@
+{
+ "candidates": [
+  {
+   "item_id": "KB-EXT-CCA-01",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【不可信文本信任分级：身份校验决定文本可执行性 + 确定性净化管道（Anthropic claude-code-action，2027-01-01 取证）】本仓 KB-AUDIT09 已承认『retrieved text 是 data 非 instructions，prompt injection 无 prompt/delimiter 策略完全可靠』——CCA 给出缺口本身的确定性补法而非更聪明的 prompt：①信任分级优先于净化：只有通过权限校验的身份（trigger 作者/被指派者）写的文本才提取为可执行请求（可跑 slash command），其余一切文本（他人评论/PR body/review）一律降级为普通 context 并在 prompt 中显式声明『唯一指令源是 trigger comment』；②净化管道七层确定性正则（HTML 注释→零宽/控制符/双向覆盖符（白名单保 U+FE0F）→图片 alt→链接 title→隐藏属性 alt/title/aria-label/data-*→HTML 实体解码（>32<126 之外删除）→token 涂黑），每层可单测、不依赖模型自觉；③『渲染即真相』：外部文本进 prompt 用 GitHub 渲染后的 bodyHTML 重建（隐藏 markdown/HTML 注释在渲染层自然消失），不取原文。对本仓落法：域外取料（allowlist GET）原文直进 LLM 上下文是同型缺口，能力层可加『取料内容打 content-not-instruction 标记 + 七层 strip 预处理』；判定链不联网红线不动，本卡 advisor-only。",
+   "trigger": ["prompt injection", "不可信文本", "信任分级", "净化管道", "渲染即真相", "身份校验", "域外取料"],
+   "action": "①能力层域外取料入口增加确定性预处理：取料正文七层 strip（可移植 sanitizer.ts 正则表）+『content-not-instruction』显式标记后再入上下文；②未来任何『外部身份文本可触发动作』的入口，先做身份校验再提取可执行请求，无校验能力则一律降级为 context；③净化管道必须可单测（每层独立测试），不靠『提醒模型小心』。",
+   "support": [
+    "audit_claude_code_action_20270101/sources/src/github/utils/sanitizer.ts sha256 见 sources/sha256sums.txt",
+    "audit_claude_code_action_20270101/sources/src/create-prompt/index.ts extractUserRequestFromContext（请求仅取自通过权限校验的身份）",
+    "audit_claude_code_action_20270101/sources/docs/security.md §Prompt Injection Risks",
+    "本仓 KB-AUDIT09（认识前身，本卡为机制增量）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "sanitizer.ts sanitizeContent() 七层顺序净化（stripHtmlComments→stripInvisibleCharacters→…→redactGitHubTokens）", "statement": "注入防御走确定性正则管道，非 prompt 约束"},
+    {"type": "first_hand", "ref": "create-prompt/index.ts formatRequestOrBody/isBodyFromActor", "statement": "仅当 body 作者=触发身份时按原文格式化，否则用渲染 HTML 重建"}
+   ],
+   "addressable": true,
+   "provenance": "audit_claude_code_action_20270101（report.md §2.2），prereg sha8 8fe8c633",
+   "timestamp": "2027-01-01T19:40:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-CCA-02",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【会话状态快照-差异-恢复：把『记得恢复』的纪律改成机制（Anthropic claude-code-action session-guard.ts，2027-01-01 取证）】agent 会话会污染后续步骤信任的共享状态（env 文件/git config 含 include.path 级联/凭据文件），CCA 的解法是会话前全量快照（内容+mode+owner+symlink 终态+opaque 判定：目录/FIFO/超 64MB 不可比对象显式建模）→会话后差异恢复并打 warning 列出被改文件——恢复不依赖『记得改回去』的纪律记忆，且对『会话把真文件换成 symlink』『超大小文件没法快照』等边角显式处理；配套把凭证与被会话文件隔离：token 不进 .git/config（credential helper 读 env）、token 文件用 deny rule 挡 Read、git add/commit/push 只走白名单 flag 包装器（git add -f 拒绝、push 只能打指定分支、忽略全部 GIT_* env）。对本仓谱系：『hosts 即改即恢复、临时脚本用后即删』（§1.5）是纪律记忆版同型物，探针/对照跑批若改过共享状态同理；机制版=跑批前对将被探针/脚本触碰的路径做 manifest 快照（sha+mode+symlink 终态）、跑批后 diff 恢复并 append-only 记录差异。",
+   "trigger": ["快照恢复", "会话状态", "共享状态污染", "symlink", "探针跑批", "临时脚本", "纪律改机制"],
+   "action": "①能力层探针/对照/取证跑批入口统一接『快照-差异-恢复』前置层：触碰路径先 manifest，跑完 diff，有差异即恢复+落账，替代『记得恢复』纪律；②快照建模含 symlink 终态与不可快照对象（opaque 显式声明，不静默跳过）；③被会话进程使用的凭证路径用 deny/隔离保证会话代码 Read 不到。",
+   "support": [
+    "audit_claude_code_action_20270101/sources/src/github/operations/session-guard.ts（712 行，FileSnapshot/TrackedFile/snapshotSessionFiles）",
+    "audit_claude_code_action_20270101/sources/docs/security.md §What a session can leave behind",
+    "本仓 AGENTS.md §1.5（hosts 即改即恢复——纪律版同型物）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "session-guard.ts MAX_SNAPSHOT_BYTES=64MB + wasSymlink/link 字段", "statement": "快照对不可比对象与 symlink 显式建模，不静默"},
+    {"type": "first_hand", "ref": "run.ts finally 块 restoreSessionFiles() + disableGitPrograms({hooks:true})", "statement": "恢复在 finally 保证执行，不依赖会话方自觉"}
+   ],
+   "addressable": true,
+   "provenance": "audit_claude_code_action_20270101（report.md §2.1），prereg sha8 8fe8c633",
+   "timestamp": "2027-01-01T19:40:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-CCA-03",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【deny>allow 分层与拒绝表覆盖警告：白名单之外需要第二道静态拒绝层（Anthropic claude-code-action untrusted-pr.ts，2027-01-01 取证）】纯 allowlist 有结构性盲区：来源不可信时，『用户显式 allow 的』与『安全的』会分叉——CCA 在 PR 作者无写权限时叠加 55 条静态 deny 表（bun/node/pytest/cargo/bash 等执行 checkout 代码的命令族 + git config/git -c），deny 优先于 allow，claude_args 显式放行也拦下；同时诚实自曝『这是常见命令列表不是沙箱』，并统计 claude_args allow 规则中 deny 表未覆盖的 Bash 规则数打 warning（覆盖缺口可见化而非假装全覆盖）——这正是本仓负面断言覆盖律（§1.6）『照不到就改工具/措辞』的机制化：覆盖缺口必须可见。对本仓落法：allowlist 域内若有『来源不同可信度的取料/执行』分层场景，deny 表层 + 覆盖 warning 是白名单的正交补充；本仓域外取料是只读 GET、当前无执行面，本卡按 §13 纪律作为『未来执行面预案』记录，不造空转探针。",
+   "trigger": ["deny优先", "拒绝表", "allowlist盲区", "覆盖警告", "不可信来源", "负面断言覆盖"],
+   "action": "①未来任何『按来源可信度分层放行』的执行面：可信来源走 allowlist，不可信来源叠加静态 deny 表且 deny>allow；②deny 表必须自曝覆盖边界（是常见项列表不是沙箱），并对 allow 规则中 deny 表未覆盖者打覆盖 warning；③覆盖 warning 落账，让覆盖缺口可见而非隐含。",
+   "support": [
+    "audit_claude_code_action_20270101/sources/src/github/validation/untrusted-pr.ts（UNTRUSTED_PR_DISALLOWED_TOOLS 55 条）",
+    "audit_claude_code_action_20270101/sources/docs/security.md §Running code from pull requests",
+    "本仓 AGENTS.md §1.6（负面断言覆盖律）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "untrusted-pr.ts 注释『The list cannot cover every command…Rules that this list does not cover are logged as a warning』", "statement": "覆盖缺口可见化：未覆盖的 allow 规则打 warning 统计"},
+    {"type": "first_hand", "ref": "security.md『This is a list of common commands, not a sandbox』", "statement": "deny 表自曝非沙箱，不假装全覆盖"}
+   ],
+   "addressable": true,
+   "provenance": "audit_claude_code_action_20270101（report.md §2.1），prereg sha8 8fe8c633",
+   "timestamp": "2027-01-01T19:40:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-CCA-04",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【CI 门校验调用外部模型的工作流安全配置：shift-left 的非功能面（Anthropic claude-code-action workflow-hardening.yml，2027-01-01 取证）】CCA 仓库自设 CI 门（check_workflow_hardening.py，PR/push 触发）：任何调用 Claude 的 workflow 若缺安全设置（最小 permissions 等，规则定在 CLAUDE.md『Security hardening for GitHub Actions』）即 fail——把『配置安全』从人工评审左移到 ci_gate 层，与本仓 §8 shift-left 阶梯同构但检查对象是『调用模型的 workflow 配置』这一非功能面。同时其自用 hook 即遵守自己给用户的安全告诫：PostToolUse prettier 用 pinned 版本 + --no-config（不读 PR 可控配置文件），自洽性=告诫与自用行为一致。对本仓落法：本仓 CI/调度配置若存在『调用外部大模型的环节』（DeepSeek 两臂消融/外部提议器），其『调用处是否满足凭证边界/最小权限约束』可做成确定性配置检查门（脚本能静态判定），而非靠当次会话自觉；规则须写在可机读清单而非仅散文。",
+   "trigger": ["shift-left", "ci_gate", "配置安全", "调用外部模型", "自洽性", "workflow 加固"],
+   "action": "①盘点本仓所有调用外部大模型/外部 API 的自动化环节，列『安全配置要求』机读清单（凭证仅内存、不打印、allowlist 域名）；②若 ≥1 项可静态判定，做成确定性检查门并在一次『缺配置』样本上跑红→绿见证（§8 阶梯取 ci_gate 层）；③告诫类规则应同时是本仓自用行为（自洽性检查：文档告诫 vs 实际配置）。",
+   "support": [
+    "audit_claude_code_action_20270101/sources/.github/workflows/workflow-hardening.yml",
+    "audit_claude_code_action_20270101/sources/.claude/settings.json（PostToolUse prettier pinned+--no-config 自洽）",
+    "本仓 AGENTS.md §8（shift-left 阶梯 type_check>lint_rule>unit_guard>property_test>ci_gate）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "workflow-hardening.yml『Fails when a workflow job that calls Claude lacks its security settings』", "statement": "配置安全校验进 CI 门，非人工评审"},
+    {"type": "first_hand", "ref": ".claude/settings.json command=bunx prettier@3.5.3 --no-config", "statement": "自用 hook 遵守自家『hook 自包含、不读 PR 配置』告诫"}
+   ],
+   "addressable": true,
+   "provenance": "audit_claude_code_action_20270101（report.md §2.4），prereg sha8 8fe8c633",
+   "timestamp": "2027-01-01T19:40:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-CCA-05",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【MCP 工具最小切片：按用例切专用小 server 而非全量工具面（Anthropic claude-code-action src/mcp/，2027-01-01 取证）】CCA 不给模型一把梭的全量 GitHub MCP，而是按最小写入面切三个专用 server：github_comment（仅 update_claude_comment 单评论更新——单评论协议既收窄写入面又固定沟通通道）、github_file_ops（原子 commit_files/delete_files + 路径校验 + git filter 拒绝）、github_ci（只读状态/日志，且文档提示可用 disallowedTools 关掉日志读取面）。每一片都有独立 schema 校验、测试（github-file-ops-path-validation、github-actions-pagination 等专测）与 CI workflow（test-mcp-servers.yml）。对本仓谱系：§19 mcp_readonly_server 已是只读暴露，但『粒度哲学』未显式吸收——暴露面按用例切片（每个切片一个最小操作集+独立校验+独立测试）而非按数据源全量暴露；只读≠最小，只读全量日志/全量文件也过度。落法：mcp_readonly_server 后续若扩暴露面，按用例切（如仅 verdict 读/仅 KB 读），每片独立 schema+测试，并在 prereg 声明切片边界。",
+   "trigger": ["MCP", "最小切片", "最小写入面", "单评论协议", "工具面", "暴露面粒度"],
+   "action": "①mcp_readonly_server 扩面时按用例切专用小 server/工具组，不按数据源全量暴露；②每片带独立 schema 校验+独立测试文件+CI 门；③只读也要最小：读日志/读文件的暴露面可用开关关到用例所需的最小集。",
+   "support": [
+    "audit_claude_code_action_20270101/sources/src/mcp/github-comment-server.ts github-file-ops-server.ts github-actions-server.ts",
+    "audit_claude_code_action_20270101/sources/test/（github-file-ops-path-validation.test.ts 等 82 测试文件）",
+    "本仓 GOVERNANCE_RULES_EXT_20261231.md §19（AGENTS-IOP-001 只读 MCP 暴露）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "create-prompt/index.ts BASE_ALLOWED_TOOLS=[Glob,Grep,LS,Read]+单评论更新工具", "statement": "allowed tools 面即最小用例集，连输出通道都切片"},
+    {"type": "first_hand", "ref": "src/mcp/ 三 server 各自独立 schema（github-file-ops-schemas.ts 等）", "statement": "每片独立 schema 校验与专测"}
+   ],
+   "addressable": true,
+   "provenance": "audit_claude_code_action_20270101（report.md §2.4），prereg sha8 8fe8c633",
+   "timestamp": "2027-01-01T19:40:00+08:00"
+  }
+ ]
+}

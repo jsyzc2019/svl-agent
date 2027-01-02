@@ -1,0 +1,84 @@
+{
+ "candidates": [
+  {
+   "item_id": "KB-EXT-RL01",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "梯度可达性是检索/管道质量的根因判据：检索器与其消费者是否共享同一优化信号。RAG 的 top-k 离散选择切断梯度，生成损失无法穿过被拼进上下文的 passage 文本反传给检索器，故 RA-DIT 只能两阶段、Search-R1 只能学 query；ReLay（arXiv:2612.44477 一手全文）把检索做成插入 LLM 的稀疏交叉注意力，top-k 仍离散但梯度经注意力权重与被选 KV 条目直抵文档编码器——RL 阶段端到端比冻结编码器高 13.11pp 平滑奖励、正类注意力质量高 6.59%。判据操作化：任何『A 产出、B 消费』的两段式系统，若 B 的反馈无法影响 A 的参数/规则，A 只能靠外部对齐间接适配，终局质量上限受此约束",
+   "trigger": "审读或设计检索/工具选择/记忆写入等『离散选择+下游消费』结构时；或发现两阶段适配（先调 A 再调 B）收益饱和时",
+   "action": "检查反馈路径能否穿过离散选择点（可微替代/直通估计/把选择并入可学习接口）；不可穿越时至少让 RL 类奖励同时作用于两侧；本仓同型：优化信号与消费端脱节场景（KB-AUDIT08 相邻）先判梯度可达性再决定适配策略",
+   "provenance": "arXiv:2612.44477 全文一手（PDF sha8 4a2352b0）+ github.com/rohunagrawal/retrieval-layers 192 文件一手源码（manifest sha8 1b221214）；2027-01-01 取证",
+   "timestamp": "2027-01-01T23:55:00+08:00",
+   "support": [
+    "论文表 4（70.49 vs 63.41 平均）、图 5（RL 曲线端到端 vs frozen encoder 13.11pp）、表 8（冻结消融 acc 14.1-17.0 vs 默认 21.1，positive mass 0.019-0.062 vs 0.248）、相关工作表 1 六维对照",
+    "一手 SHA 留痕：论文 PDF sha8=4a2352b0（paper.txt sha8=e158156d）；仓 sources manifest sha8=1b221214（192 文件）；prereg sha8=43903e25"
+   ],
+   "evidence": "第一手",
+   "addressable": "agent_persistence.optimization_signal"
+  },
+  {
+   "item_id": "KB-EXT-RL02",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "代理指标权重治理有量化反例：ReLay 的 document-access loss（InfoNCE 式监督正类文档注意力质量）全程必需（移除后 positive mass<0.001、准确率掉 7.2pp），但权重 λ=1.0 时正类注意力质量升至 0.315（默认 0.1 时 0.248）而答案准确率反从 21.1% 降至 16.9%——代理指标推到极致伤害最终目标。配套证据：dense 读取比 top-64 稀疏读取低 3.4pp（证据稀释：大量小权重干扰累积成可观读取质量，硬性 top-k 排除干扰更优）",
+   "trigger": "为中间质量信号（注意力/命中率/覆盖率等代理指标）调权重时；或发现『代理指标持续上升而最终指标停滞/回落』时",
+   "action": "代理指标损失恒设权重且远小于主目标（ReLay 最优 0.1）；扫权重时同时记录代理值与终局值，若代理↑终局↓立即回退；禁止把代理指标本身设为奖励/终局判据（呼应 KB-ASC-02『启发式须标注代理指标』与 KB-AUDIT101『判据/度量选择即结论选择』）",
+   "provenance": "arXiv:2612.44477 附录 F.4/F.5 一手（PDF sha8 4a2352b0）；2027-01-01 取证",
+   "timestamp": "2027-01-01T23:55:00+08:00",
+   "support": [
+    "论文表 9（Off 13.9/0.000、0→16.3/0.033、0.01→16.9/0.075、0.1→21.1/0.248、1.0→16.9/0.315）、表 10（top-64 21.1 vs dense 17.7）、图 10",
+    "一手 SHA 留痕：论文 PDF sha8=4a2352b0（paper.txt sha8=e158156d）；仓 sources manifest sha8=1b221214（192 文件）；prereg sha8=43903e25"
+   ],
+   "evidence": "第一手",
+   "addressable": "evaluation.proxy_metric_governance"
+  },
+  {
+   "item_id": "KB-EXT-RL03",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "检索式记忆 vs 压缩式记忆的首个受控量化对比：ReLay Harness 把完成的上下文窗口原样编码进 KV bank（不摘要、可回溯原 token、按需检索读取），与摘要压缩（Claude Code compaction prompt）在 BEAM 1M 真实对话上对比——teacher-forced per-turn NLL 0.664 vs 0.711，且更新记忆耗时减半（5.6 vs 13.1 min/对话）。摘要是有损压缩，信息被摘要即不可回溯；检索式保留原样。本仓 SESSION_HANDOFF『流水账越滚越弱、权威态行停旧数字』的根因（AGENTS.md 开头）正是压缩式 handoff 的同型问题，本仓已独立用『路标 vs 真相源+现场核验（status.py）』架构得出同型结论，ReLay 提供了量化对照",
+   "trigger": "设计或审读 agent 长对话/跨会话记忆机制（compaction/摘要/瘦身）时；或发现记忆摘要与原始记录不一致、摘要覆盖过期状态时",
+   "action": "长程记忆优先『原样保留+索引+按需检索』而非『摘要替换』；若必须压缩，压缩产物只作路标不作真相源，真相一律回原始记录现场核验（本仓 status.py 模式）；对记忆机制做 NLL/召回类量化对比而非直觉取舍",
+   "provenance": "arXiv:2612.44477 §4.5 + 图 7 一手（PDF sha8 4a2352b0）+ 仓 relay_harness/chat/session.py（139 行）一手；2027-01-01 取证",
+   "timestamp": "2027-01-01T23:55:00+08:00",
+   "support": [
+    "论文图 7（NLL 0.664/0.711、5.6/13.1min）、§4.5 正文、仓 README（ReLay Harness /new /quit 会话）；BEAM 1M 为外部对话基准",
+    "一手 SHA 留痕：论文 PDF sha8=4a2352b0（paper.txt sha8=e158156d）；仓 sources manifest sha8=1b221214（192 文件）；prereg sha8=43903e25"
+   ],
+   "evidence": "第一手",
+   "addressable": "agent_memory.retrieval_vs_compaction"
+  },
+  {
+   "item_id": "KB-EXT-RL04",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "消融结论可采信的下限=三训练种子±样本标准差：ReLay 附录 F 的 10 组消融（位置 11 层/冻结组合/损失权重 5 档/阶段消融/单多层/token vs chunk）全部报告 mean±sample std，并诚实呈现噪声边缘排序（如 layer 33 18.9±1.0 与 layer 30 18.5±1.3 差异在噪声内仍被排序表述为『总体随深度升』）。多条结论推翻直觉：多层检索接口不增反降（34/35 双层 19.0 vs 单层 21.1）、chunk 级每头读 1024 值不如 token 级读 64 值（20.6 vs 21.1）",
+   "trigger": "报告或采信任何消融/差分/对照结论时；尤其单跑结论拟作为决策依据时",
+   "action": "消融/差分结论至少 3 个随机种子并报样本标准差；差异 <1 个标准差的组对只作『不可区分』表述，不作排序结论；本仓 held-out 差分与 prereg 判据消融参照此下限补种子方差（当前多为单跑，如实记为待补）",
+   "provenance": "arXiv:2612.44477 附录 F.1-F.9 一手（PDF sha8 4a2352b0）；2027-01-01 取证",
+   "timestamp": "2027-01-01T23:55:00+08:00",
+   "support": [
+    "论文表 7-14 全部带 ±std；F.1 声明『three training seeds unless otherwise noted』；表 7 layer 34 21.1±1.6 为 11 位置中唯一显著高出者",
+    "一手 SHA 留痕：论文 PDF sha8=4a2352b0（paper.txt sha8=e158156d）；仓 sources manifest sha8=1b221214（192 文件）；prereg sha8=43903e25"
+   ],
+   "evidence": "第一手",
+   "addressable": "evaluation.ablation_variance_floor"
+  },
+  {
+   "item_id": "KB-EXT-RL05",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "优势声明的口径纪律与发布可复现性张力（双重诚实边界）：①ReLay『Pareto-dominates RAG』是平均口径——HotpotQA 单项 RAG@20 82.55>ReLay 78.26，优势主要来自 2Wiki（82.16 vs 65.10）与 MuSiQue（51.04 vs 42.19）；SFT 后 ReLay 44.70 仍落后 RAG@20 57.55，靠 RL 翻盘（论文如实呈现训练曲线）。②仓 TODO.md release checklist 第 3/4 条明确计划发布时删除 tests/ 与 baselines/ 目录——与『code/data/checkpoints 全公开』的复现主张并存，构成发布整洁 vs 可复现性的显式张力",
+   "trigger": "对外声明『全面超越/支配』类优势时；或为发布/交付整理仓库、裁剪目录时",
+   "action": "优势声明须同时给出聚合口径（平均/单项/Pareto 定义）与最强单项反例；『X 后仍落后、靠 Y 翻盘』的过程性事实一并披露；发布裁剪任何目录前先过可复现性影响评估——测试与基线代码是复现主张的承重件，删除须在 README 声明替代复现路径或降级复现声明",
+   "provenance": "arXiv:2612.44477 表 4 分项+图 5 一手（PDF sha8 4a2352b0）+ 仓 TODO.md 一手（manifest sha8 1b221214）；2027-01-01 取证",
+   "timestamp": "2027-01-01T23:55:00+08:00",
+   "support": [
+    "论文表 4 HotpotQA 节（82.55±0.90 vs 78.26±1.13）、平均节（57.55→44.70 SFT 段）、图 5 左（SFT 起点 44.70）；仓 TODO.md 原文『[ ] Remove the tests/ folder. [ ] Remove the baselines/ folder.』",
+    "一手 SHA 留痕：论文 PDF sha8=4a2352b0（paper.txt sha8=e158156d）；仓 sources manifest sha8=1b221214（192 文件）；prereg sha8=43903e25"
+   ],
+   "evidence": "第一手",
+   "addressable": "publication.claim_scope_discipline"
+  }
+ ]
+}

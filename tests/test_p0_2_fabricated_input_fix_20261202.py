@@ -108,7 +108,7 @@ class P02FixTests(unittest.TestCase):
         before = hashlib.sha256(open(kb, "rb").read()).hexdigest()[:12]
         r = self.e2e()
         self.assertEqual(hashlib.sha256(open(kb, "rb").read()).hexdigest()[:12], before)
-        self.assertTrue(before.startswith("50f383c8"))
+        self.assertTrue(before.startswith("bfe6d1f1"))
         self.assertTrue(r["verdict_unchanged"])
         self.assertFalse(r["consumed"])
         self.assertFalse(r["is_gate_verdict"])

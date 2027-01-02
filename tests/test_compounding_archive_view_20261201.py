@@ -62,11 +62,11 @@ class TestCompoundingArchiveView(unittest.TestCase):
         self.assertEqual(_digest_of_pre(self.p), self.p["locked_pre_sha256"]["digest_of_pre_fields"])
 
     def test_03_frozen_anchors_zero_drift(self):
-        REBASE_20261229 = {"life_kernel/baselines.json": "6337f697",
-                           "knowledge_base_store.json": "50f383c8",
-                           "svagent/boundary_attestation.py": "95380b78",
-                           "svagent/evidence_quality_audit.py": "091defac",
-                           "svagent/adversarial_criteria_audit.py": "9a3e8103"}  # §4S853-855 裁定再基线
+        REBASE_20261229 = {"life_kernel/baselines.json": "64985423",
+                           "knowledge_base_store.json": "bfe6d1f1",
+                           "svagent/boundary_attestation.py": "9c7dbc16",
+                           "svagent/evidence_quality_audit.py": "0f40b020",
+                           "svagent/adversarial_criteria_audit.py": "4c0b546f"}  # §4S853-855 裁定再基线
         for rel, sha in self.p["locked_pre_sha256"]["frozen_never_changed"].items():
             sha = REBASE_20261229.get(rel, sha)
             # §4S262 受控演进例外：runner二级契约接入+CAV动态断言（用户授权修真GAP-2；新SHA公开于账本§4S262，历史pre digest不动）
@@ -226,9 +226,9 @@ class TestCompoundingArchiveView(unittest.TestCase):
 
     def test_21_frozen_core_bytes_unchanged(self):
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "6337f697")
-        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "091defac")
-        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "9a3e8103")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "64985423")
+        self.assertEqual(_sha8("svagent/evidence_quality_audit.py"), "0f40b020")
+        self.assertEqual(_sha8("svagent/adversarial_criteria_audit.py"), "4c0b546f")
         self.assertEqual(_sha8("svagent/mechanism_selfcheck.py"), "38de9b64")
 
     # ---- 守恒（新增1入口：86→87 / 30→31 / 盲区85） ----

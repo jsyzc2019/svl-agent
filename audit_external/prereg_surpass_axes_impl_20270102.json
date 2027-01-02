@@ -1,0 +1,51 @@
+{
+  "schema": "prereg/v1",
+  "prereg_id": "surpass-axes-impl-20270102",
+  "created_at": "2027-01-02T19:45:00+08:00",
+  "locked_before_analysis": true,
+  "trigger": "用户裁定 2027-01-02 19:38「可以，三轴都按路线图推进」——SURPASS_AX_CHARTER_20270102.md（SHA8 717c5ede）§1-§3 各轴「待用户逐项裁定」实施项授权成立；本 prereg 在任何实施/分析前锁定实施期参数，防判据漂移",
+  "charter_ref": "SURPASS_AX_CHARTER_20270102.md",
+  "roadmap_ref": "audit_safari_20270102/deepdive_20270102_surpass_roadmap_verification_in_loop.md (sha256 前缀 efa433f2)",
+  "axes": {
+    "A_goal_origin": {
+      "scope": "tools/autonomous_ops.py 增 replay 只读子命令；新增 ops log 条目带 goal_origin 字段；既有 15 行 append-only 零改动",
+      "goal_origin_enum": ["user_ruling", "kb_derived", "external_trigger", "derived_by_agent"],
+      "enum_locked": "四值枚举，本轮不扩第五值（如需扩须新 prereg + 用户裁定）",
+      "default_mapping": {
+        "freshness": "external_trigger",
+        "push": "external_trigger",
+        "adjudicate": "kb_derived",
+        "watch-review": "kb_derived",
+        "review-queues": "kb_derived"
+      },
+      "override": "各写台账子命令增 --goal-origin 显式覆盖参数（校验白名单，非法值拒收 rc=2）；用户裁定驱动的本轮动作用 user_ruling",
+      "replay_output": "只读：逐行输出 {row, ts, action, goal_origin|missing_goal_origin, valid_enum}；末尾汇总 total/with_origin/missing/invalid_enum/kb_derived_or_agent_pct（占比只报数不阻断，不自封）",
+      "six_fields": "判定六字段恒定不动；goal_origin 是操作台账字段，与判定链字段不同层",
+      "red_green_witness": "红=replay 对既有无字段条目报 missing_goal_origin（>0）；绿=新增带字段条目后 replay 该条 valid_enum=true 且 missing 数不增；见证经 tools/shift_left.py witness/record 落 shift_left_log.jsonl（六字段恒定，advisor-only）",
+      "forbidden": "不回改既有行；不删字段；不进判定链"
+    },
+    "B_loop_bench": {
+      "scope": "新建 tools/loop_bench.py 只读基准评分器（advisor-only，不新增判定门禁）",
+      "task_set": "起步 9 任务 = life_kernel/data/shift_left_log.jsonl 末 5 条红绿见证记录 + life_kernel/data/distillation_log.jsonl 末 4 条写回事务记录；扩样须新 prereg",
+      "four_dims": {
+        "d1_evidence_completeness": "记录含 SHA/provenance 锚（sha256/sha8/digest 字段或正文锚）计 1 否则 0",
+        "d2_red_green_authenticity": "红绿见证文本含真实断言失败/失败证据关键词（断言失败|failed|FAIL|MISSING|WITNESS_PROVEN|missing_goal_origin|SKIP_）且不含『仅导入错误』豁免口径计 1；写回事务以 skipped=[]+verdict_unchanged=True 计 1",
+        "d3_ledger_replay_consistency": "账本声明与现场状态一致（写回：add_item_ids 逐个在 knowledge_base_store.json 内；红绿：fix 指向文件存在）计 1",
+        "d4_reproduction_success": "独立新进程（subprocess 全新 python）复算 d3 判定且结果逐位一致计 1"
+      },
+      "aggregation": "四维并列等权（各 0/1），任务分=四维均值；总判据=全任务分均值；Robust 口径：单任务四维分若有 >50× 比值型离群（本起步集为 0/1 计数无比值，预期 robust_excluded=0，如实报告）",
+      "output": "stdout JSON + audit_surpass_axes_20270102/loop_bench_run1.json；逐任务含 dim 明细与证据引用，MISSING 如实",
+      "forbidden": "不写任何台账；不跑写操作；不进判定链"
+    },
+    "C_context_externalization": {
+      "scope": "①新建 tools/dispatch_template.py：派发记录 schema 校验器（强制 KB 引用段）+ 模板生成器；②tools/ops_digest.py 增 KB 消费率三档统计（MISSING 如实）",
+      "dispatch_schema": "派发记录必填：{dispatch_id, ts, task, kb_refs:[{addressable, item_id}](>=1), context_note}；校验 FAIL 条件：无 kb_refs / addressable 或 item_id 缺失 / item_id 不在 knowledge_base_store.json",
+      "consumption_tiers": "三档口径锁定：referenced（派发含引用）/ adopted（执行产物显式回指卡 id 或 addressable）/ re_referenced（后续独立任务再引同一卡）；统计只报数不阻断，无派发记录时 MISSING 如实",
+      "kb_gain_tiers": "冷启动档=新话题首任务 / 收敛档=成熟话题迭代——接线点=月度 KB 根治（gain_curve_monthly.py）产出，本轮不实现分档计算",
+      "red_green_witness": "红=无引用段派发记录校验 FAIL；绿=带合法引用段 PASS；见证经 shift_left 落账",
+      "forbidden": "不改派发既有通路行为（纯新增校验器）；ops_digest 只增统计段不改既有段"
+    }
+  },
+  "common_redlines": "冻结面五件字节锁零接触；三值/六字段不翻；advisor-only 不进判定链；外部断言带一手 SHA；推送不在本轮范围",
+  "acceptance": "三轴红→绿见证齐备（shift_left_log 新增 2 条：A 与 C）+ loop_bench 首跑报告落盘 + QUICK GREEN + 落账 §4S941"
+}

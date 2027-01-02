@@ -63,7 +63,7 @@ def test_06_kb_total_unchanged():
     # §4S893 基线维护（append-only 补记口径）：525 之后各批显式增量累计至 631
     # （含 §4S887 mass-sweep 蒸馏写回 KB-UD-048..066 等 66 条 + 外部精研增量）。
     # 总数变化只由显式新条目驱动，任何静默增删在此被抓。
-    assert len(_kb()["items"]) == 642  # §4S905 基线维护：637→640（arXiv:2612.18769 RSIC 三判据卡自主写回）  # §4S902 基线维护：635→637（OPB 判据卡写回）  # §4S897 基线维护：631→633（G3 用户裁定写回）
+    assert len(_kb()["items"]) == 683   # §4S922 补记 基线维护：675→683（Safari 连续一小时续猎 KB-EXT-SAF06..13）# §4S922 基线维护：670→675（Safari 一小时 KB-EXT-SAF01..05 自主写回）# §4S921 基线维护：665→670（Retrieval-Layers 精研 KB-EXT-RL01..05 自主写回）# §4S919 基线维护：660→665（App-Store-Compliance 精研 KB-EXT-ASC-01..05 自主写回）  # §4S918 基线维护：655→660（Claude-Code-Action 精研 KB-EXT-CCA-01..05 自主写回）  # §4S917 基线维护：654→655（SMAT 第二轮 KB-EXT-SMAT-03 自主写回）  # §4S916 基线维护：652→654（SMAT 精研 KB-EXT-SMAT-01/02 自主写回）  # §4S915 基线维护：650→652（imcodes 第三轮对比消融 KB-EXT-IMC-05/06 自主写回）  # §4S914 基线维护：648→650（imcodes 第二轮深挖 KB-EXT-IMC-03/04 自主写回）  # §4S913 基线维护：646→648（imcodes 精研 KB-EXT-IMC-01/02 自主写回）  # §4S912 基线维护：644→646（Finance-Last-Exam 精研 KB-EXT-FLE-01/02 自主写回）  # §4S911 基线维护：642→644（claude-code-best-practice 精研 KB-EXT-CCBP-01/02 自主写回）  # §4S905 基线维护：637→640（arXiv:2612.18769 RSIC 三判据卡自主写回）  # §4S902 基线维护：635→637（OPB 判据卡写回）  # §4S897 基线维护：631→633（G3 用户裁定写回）
 
 
 def test_07_verdict_source_bytes_unchanged():

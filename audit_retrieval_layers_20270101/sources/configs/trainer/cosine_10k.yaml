@@ -1,0 +1,53 @@
+# Short ablation recipe: 10k steps, stages 1k/1k/1k/7k, 100-step warmup at every stage,
+# AdamW b1=0.9 / b2=0.98.
+#
+# Warmup vs b2: cold Adam moments want ~2/(1-b2) steps of warmup. b2=0.98 => ~100 steps, which
+# is what makes the 100-step per-stage warmup consistent (under the default b2=0.999 it would be
+# ~2000). The stage-transition count reset (trainer.py) re-runs bias correction on carried-over
+# moments; with b2=0.98 that artifact also decays within ~100 steps.
+#
+defaults:
+  - staged
+  - _self_
+
+steps: 10000
+adam_b1: 0.9
+adam_b2: 0.98
+# 10k-step run: checkpoint every 1k so a preemption loses at most 1k steps (and every stage
+# boundary gets a checkpoint).
+checkpoint_interval: 1000
+
+training_stages:
+  - trainable_params: [".*retrieval_.*"]
+    max_step: 1000
+    ce_weight: 0.0
+    warmup_steps: 100
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1
+
+  - trainable_params: [".*retrieval_.*", ".*embed_model.*"]
+    max_step: 2000
+    ce_weight: 0.0
+    warmup_steps: 100
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1
+
+  - trainable_params: [".*retrieval_.*", ".*embed_model.*"]
+    max_step: 3000
+    ce_weight: 1.0
+    warmup_steps: 100
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1
+
+  - trainable_params: [".*retrieval_.*", ".*embed_model.*", ".*main_model.*"]
+    max_step: ${trainer.steps}
+    ce_weight: 1.0
+    lr_schedule: cosine
+    warmup_steps: 100
+    min_lr: 1.0e-5
+    aux_losses:
+      doc_access_loss:
+        weight: 0.1

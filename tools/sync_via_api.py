@@ -120,8 +120,20 @@ class GitHubAPI:
                          {"content": base64.b64encode(raw).decode(), "encoding": "base64"})
 
     def create_tree(self, base_tree: str, items: list) -> dict:
-        return self._req("POST", "/repos/%s/git/trees" % self.repo,
-                         {"base_tree": base_tree, "tree": items})
+        try:
+            return self._req("POST", "/repos/%s/git/trees" % self.repo,
+                             {"base_tree": base_tree, "tree": items})
+        except Exception as e:  # §4S944 观测性：tree 422 必须带响应体与条目特征
+            body = ""
+            resp = getattr(e, "fp", None)
+            if resp is not None:
+                try:
+                    body = resp.read().decode(errors="replace")[:400]
+                except Exception:
+                    pass
+            dup = len(items) - len({i["path"] for i in items if "path" in i})
+            raise SyncRefused("create_tree 失败: entries=%d dup_paths=%d %s %s"
+                              % (len(items), dup, e, body)) from e
 
     def create_commit(self, message: str, tree: str, parents: list) -> dict:
         return self._req("POST", "/repos/%s/git/commits" % self.repo,
@@ -412,7 +424,18 @@ def execute_sync(api: GitHubAPI, plan: dict, message: str, workers: int = 8) -> 
 
     def _one(entry):
         path, raw = entry
-        blob = api.create_blob(raw)
+        try:
+            blob = api.create_blob(raw)
+        except Exception as e:  # 观测性：HTTPError 必须带路径与响应体，否则 422 无法定位
+            body = ""
+            resp = getattr(e, "fp", None)  # urllib HTTPError
+            if resp is not None:
+                try:
+                    body = resp.read().decode(errors="replace")[:300]
+                except Exception:
+                    pass
+            raise SyncRefused("create_blob 失败: %s (%d bytes) %s %s"
+                              % (path, len(raw), e, body)) from e
         expected = git_blob_sha(raw)
         if blob["sha"] != expected:
             raise SyncRefused("blob SHA 对拍失败: %s (got %s / want %s)"

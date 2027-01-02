@@ -1,0 +1,143 @@
+{
+  "name": "imcodes",
+  "version": "0.1.2",
+  "description": "A chat interface for AI coding agents — control Claude Code, Codex, Gemini CLI, OpenCode from browser and mobile",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/im4codes/imcodes"
+  },
+  "bin": {
+    "imcodes": "./dist/src/index.js",
+    "imcodes-launch": "./bin/imcodes-launch.sh",
+    "imcodes-launch-preflight": "./dist/src/util/windows-launch-preflight.mjs"
+  },
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "exports": {
+    ".": "./dist/src/index.js",
+    "./sdk": {
+      "types": "./dist/src/sdk/index.d.ts",
+      "default": "./dist/src/sdk/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "config/",
+    "bin/",
+    "LICENSE",
+    "COMMERCIAL-LICENSE.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "postbuild": "node scripts/copy-worker-bootstraps.mjs && node scripts/copy-computer-use-helper.mjs --dist && node scripts/copy-edge-helper.mjs && node scripts/mark-bin-executable.mjs && node scripts/build-guide-docs.mjs && node scripts/build-manifest.mjs",
+    "prepack": "node scripts/strip-onnxruntime-gpu.mjs",
+    "postpack": "node scripts/restore-package-json-after-pack.mjs",
+    "dev": "tsx src/index.ts",
+    "repair:embedding": "tsx src/util/postinstall-sharp-repair.ts --repair-checkout",
+    "start": "node dist/index.ts",
+    "test": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run",
+    "lint:no-sync-context-store": "node scripts/lint-no-sync-context-store.mjs",
+    "lint:max-lines-ratchet": "node scripts/check-max-lines-ratchet.mjs",
+    "lint:max-lines-ratchet:prune": "node scripts/check-max-lines-ratchet.mjs --prune",
+    "test:unit": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --minWorkers=1 --maxWorkers=3 --project daemon",
+    "test:unit:macos": "node scripts/run-vitest-macos.mjs --minWorkers=1 --maxWorkers=2 --project daemon",
+    "test:unit:macos:core": "node scripts/run-vitest-macos.mjs --config vitest.macos.config.ts --minWorkers=1 --maxWorkers=2 --project daemon-macos-core",
+    "test:unit:macos:remote-desktop": "node scripts/run-vitest-macos.mjs --config vitest.macos.config.ts --minWorkers=1 --maxWorkers=2 --project daemon-macos-remote-desktop",
+    "test:server": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --project server",
+    "test:web": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --project web",
+    "test:e2e": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --project e2e",
+    "test:integration": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts",
+    "test:preview-dist": "node scripts/run-preview-dist-smoke.mjs",
+    "test:grok-acp-smoke": "node scripts/smoke-grok-acp.mjs",
+    "test:grok-auth-smoke": "tsx scripts/smoke-grok-sdk-auth.ts",
+    "smoke:agy-sdk": "tsx scripts/smoke-agy-sdk.ts",
+    "test:coverage": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --coverage --coverage.reporter=text --coverage.reporter=html --coverage.reporter=json --coverage.reporter=json-summary --testTimeout=120000 --hookTimeout=120000 --teardownTimeout=60000 --minWorkers=1 --maxWorkers=3 --project daemon --project web --project server && node scripts/write-coverage-summary.mjs && node scripts/check-coverage-thresholds.mjs",
+    "test:coverage:ci": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --coverage --testTimeout=120000 --hookTimeout=120000 --teardownTimeout=60000 --minWorkers=1 --maxWorkers=3 --project daemon --project web --project server",
+    "coverage:merge": "node scripts/merge-coverage.mjs",
+    "coverage:summary": "node scripts/write-coverage-summary.mjs",
+    "coverage:check": "node scripts/check-coverage-thresholds.mjs",
+    "test:watch": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "typecheck:legacy": "tsc6 --noEmit",
+    "trace:daemon": "node scripts/trace-daemon-latency.mjs",
+    "prepublishOnly": "npm run build && npm run test:unit && npm run test:server && npm run test:web",
+    "prepare": "husky",
+    "bench:memory": "tsx bench/memory-pipeline.bench.ts",
+    "build:node-exe": "node scripts/build-node-exe.mjs",
+    "build:daemon-runtime": "node scripts/build-daemon-runtime.mjs",
+    "package:macos-remote-desktop": "node --import tsx scripts/macos-remote-desktop-release-guard.ts package",
+    "check:node-exe-deps": "node scripts/check-node-exe-deps.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^2.12.0",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.330",
+    "@anthropic-ai/sdk": "^0.104.2",
+    "@anthropic-ai/tokenizer": "^0.0.4",
+    "@huggingface/transformers": "^4.3.2",
+    "@microsoft/copilot-sdk": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@muse-code/sdk": "^1.4.25",
+    "@opencode-ai/sdk": "^1.19.6",
+    "@opencode/sdk": "^2.4.2",
+    "add-mcp": "2.4.1",
+    "commander": "^12.1.0",
+    "croner": "^10.0.1",
+    "fzf": "^0.5.2",
+    "pino": "^9.5.0",
+    "pino-pretty": "^13.2.0",
+    "sharp": "^0.35.5",
+    "ws": "^8.23.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@qoder-ai/qoder-agent-sdk": "1.0.61",
+    "@types/node": "^24.19.1",
+    "@types/ws": "^8.18.2",
+    "@typescript-eslint/eslint-plugin": "^8.71.1",
+    "@typescript-eslint/parser": "^8.71.1",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/coverage-v8": "^3.2.7",
+    "eslint": "^9.39.5",
+    "hono": "^4.13.20",
+    "husky": "^9.1.7",
+    "jsdom": "^28.1.0",
+    "lint-staged": "^16.3.4",
+    "open-computer-use": "1.1.4",
+    "postject": "1.0.0-alpha.6",
+    "tsx": "^4.23.15",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^3.2.7"
+  },
+  "lint-staged": {
+    "**/*": "grep -qvE 'API_KEY|SECRET|PASSWORD|TOKEN|PRIVATE_KEY' || (echo 'Error: Potential sensitive information detected in your commit!' && exit 1)"
+  },
+  "optionalDependencies": {
+    "node-datachannel": "^0.32.3",
+    "node-pty": "^1.1.0"
+  },
+  "overrides": {
+    "onnxruntime-node": "1.20.1",
+    "@opencode/core": {
+      "@anthropic-ai/claude-agent-sdk": "$@anthropic-ai/claude-agent-sdk"
+    }
+  },
+  "bundleDependencies": [
+    "@huggingface/transformers"
+  ],
+  "peerDependencies": {
+    "@qoder-ai/qoder-agent-sdk": "1.0.61"
+  },
+  "peerDependenciesMeta": {
+    "@qoder-ai/qoder-agent-sdk": {
+      "optional": true
+    }
+  }
+}

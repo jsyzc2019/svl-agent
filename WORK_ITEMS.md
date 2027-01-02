@@ -103,3 +103,51 @@
 | **mechanism_selfcheck 存量 10 例非绿（LIVE_SELFCHECK_RED，早于 §4S853）** | A/B 探针：KB 旧字节（0938b3df）与新字节（97994f3e）下均为 10 例非绿（NO_CONTRACT 6 例『仅边界守卫』、ERROR 3 例『二级契约健康字段不匹配』、TIMEOUT 1 例 boundary_attestation >10s）；本任务同步基线后 88→90/100 | 逐例根因分类：注册表缺登记（NO_CONTRACT）→ 补二级契约登记或修 all_passed 字段；ERROR 三例查健康字段口径；TIMEOUT 查 boundary_attestation 耗时。根治后 test_architecture_remodel::test_17 恢复绿 |
 
 **P0 处置更新（2026-12-29 §4S855）**：mechanism_selfcheck 存量 10 例非绿已根治——TIMEOUT 1 例（扫描器前缀预检优化，语义 5413 文件对拍零差异、31.6s→3.4s）、NO_CONTRACT 6 例（显式二级契约登记）、地基互钉陈旧 3 例（全仓 49 处陈旧钉一次性再基线）+ proof_claim_comparator 快照期望同步；LIVE_SELFCHECK_GREEN 100/100，test_17 恢复绿。遗留结构债：①地基互钉网络每次再基线需全仓扫钉（本轮已机制化扫描脚本）；②proof_claim_comparator 快照式期望随仓库增长腐坏（待机制化为动态口径，须新 prereg）。
+
+## P1 新增（2027-01-02，§4S923 Safari Round3 现场发现）
+
+| 工作项 | 一手证据 | 下一步 |
+|---|---|---|
+| **writeback_tx.py --dry-run 语义与命名不符** | §4S923 实测：dry-run 输出 note 明示「dry_run: 跳过 manifest 重建（写回本体已执行）」，KB 683→692 本体写入已发生；随后正式运行 delta=0 判 ok=False（写回实际成功但工具返回失败信号）；distillation_log 完整记录 added 9 条 | 按 §8 shift-left 走红→绿见证修复：dry-run 应真正只读（对比计划输出），或改名 --plan；修复后 tools/shift_left.py witness 登记 without_fix=failed/with_fix=passed；修复前使用者须知：dry-run 即提交（当前以补记形式缓解） |
+
+## SURPASS-AX 三轴正式立项（2027-01-02，§4S940，用户裁定「可以，三轴立项，按路线图写回草案」）
+
+> 性质：**正式立项（CHARTER）**，立项≠实施：不编译判定门禁、不跑评测实验、不碰冻结面、不翻 verdict；各轴进入实施须逐项 prereg + 用户授权。立项书 `SURPASS_AX_CHARTER_20270102.md`（SHA8 `717c5ede`），prereg `audit_external/prereg_surpass_axes_charter_20270102.json`（SHA8 `09bb849e`）分析前锁定。依据：`audit_safari_20270102/deepdive_20270102_surpass_roadmap_verification_in_loop.md`（SHA8 `efa433f2`）。
+
+| 轴 | 归属 | 判据（口径已锁） | 待用户逐项裁定 |
+|---|---|---|---|
+| **A 判定权缰绳**（goal-origin 溯源） | P0 自组织生长/自运维 | autonomous_ops_log 新增条目带 goal_origin 四值字段（append-only）+ --replay 只读回放器；红→绿=旧条目 missing_goal_origin 红/新条目绿；占比只报数不阻断 | 枚举是否扩第五值；回放器输出格式 |
+| **B 证据在环基准**（loop-bench） | P1 独立验证域 | 四维评分：证据完整性/红绿真实性/账本回放一致性/复现成功率，并列+Robust(s>50×剔除)；起步 9 任务（5 红绿+4 写回）扩样新 prereg；三档总判据=内证/对照/外证 | 任务集清单与冻结；四维权重与聚合参数；对照档裸循环基线构造 |
+| **C 上下文外部化**（KB 卡+工单为上下文单元） | P0 记忆治理/上下文工程 | 派发模板强制 KB 引用段（addressable+卡id）+ 消费率进 ops_digest 且区分引用/用上；KB 增益分档=冷启动/收敛随月度根治产出 | 派发模板 schema；消费率三档口径；分档报告接线点 |
+
+共性红线：新增工具全 advisor-only 不进判定链；Willison 语料 C 级事件不进判据；扩自主必扩溯源；外证档=工件有仓外消费者（§14/§15，MISSING 如实）。
+
+## SURPASS-AX 三轴实施落地（2027-01-02 §4S941，用户裁定「可以，三轴都按路线图推进」）
+
+| 轴 | 落地物 | 红→绿见证 | 状态 |
+|---|---|---|---|
+| A 判定权缰绳 | tools/autonomous_ops.py：GOAL_ORIGIN_VALUES 四值白名单 + goal_origin_replay 回放器 + replay 子命令 + 12 写台账调用点全注入 goal_origin | witness_run_A.json WITNESS_PROVEN + tests/test_surpass_axes_goal_origin.py 7 passed | **内证绿** |
+| B 证据在环基准 | tools/loop_bench.py（只读四维评分）：首跑 9 任务 overall 0.9722（d1/d2/d4=1.0，d3=0.8889——早期记录未落 fix 路径的真实账本缺口如实计 0） | 无 revert 见证（新建工具非缺陷修复，守卫=首跑报告可复现） | **内证绿** |
+| C 上下文外部化 | tools/dispatch_template.py（强制 KB 引用段校验+模板+三档消费率）+ ops_digest.py dispatch_kb_consumption 侧 | witness_run_C.json WITNESS_PROVEN + tests/test_surpass_axes_dispatch_template.py 4 passed | **内证绿** |
+
+实施 prereg：audit_external/prereg_surpass_axes_impl_20270102.json（SHA8 45159c28）分析前锁。对照档（裸循环 vs 全链 held-out 差分）与外证档（仓外消费者）未启动，须新 prereg + 用户授权。派发记录台账 dispatch_records.jsonl 尚无真实记录——MISSING 如实，不硬造。
+
+## SURPASS-AX 后续事项推进（2027-01-02 §4S942，用户裁定「推进后续事项」，prereg efe49692 分析前锁）
+
+| 事项 | 落地物 | 结果 |
+|---|---|---|
+| §4S938 教训左移（草案期 SHA 门禁） | tests/test_kb_candidate_draft_sha.py（扫描全部候选草案文件）+ witness_run_draft_sha.json WITNESS_PROVEN（revert=从当日被拦截实物剥离 SHA） | shift_left 记录 APPENDED（指纹 53283b7c） |
+| 对照档（裸循环 vs 全链） | tools/contrast_bench.py seeded-replay 差分（3 任务=A/C/S4S915，临时副本零污染） | 裸臂逃逸 100%+回放一致性 0%；全链臂检出 3/3、rework 3 步、逃逸 0%、一致性 100%；报告 loop_bench 同目录 contrast_bench_run1.json |
+| 外证档第一步 | mcp_readonly_server.py 增 3 只读工具（get_loop_bench_report/get_goal_origin_replay/get_dispatch_consumption）+ MANAGED_ARTIFACTS 增 3 项 | 实机全通（dispatch MISSING 如实）；organism-graph 复跑：三轴工件消费边未入图——探针按精确路径串匹配、glob 型消费不计入，**覆盖缺口如实记录**（真实消费者=守卫测试+MCP 通道），不硬造边 |
+
+诚实边界：对照档为 seeded replay 非 held-out 泛化（prereg 锁定）；外证档完整判据=真实仓外消费者，仍 MISSING；organism-graph 探针 glob 覆盖缺口为后续左移候选。
+
+## SURPASS-AX 下一步推进（2027-01-02 §4S943，用户裁定「推进下一步工作」，prereg 0f53c931 分析前锁）
+
+| 事项 | 落地物 | 结果 |
+|---|---|---|
+| 探针 glob 覆盖缺口左移（§4S942 挂起候选） | tools/symbiosis_probe.py 拆 analyze 纯函数核+生产/消费双侧 fnmatch；tools/loop_bench.py 声明 DEFAULT_REPORT_REL 工件常量 | witness_run_probe_glob WITNESS_PROVEN + tests/test_surpass_probe_glob.py 2 passed；shift_left 记录 APPENDED（指纹 107c5bd7）；仓内 loop_bench→mcp_readonly_server 边入图（edges 298→303） |
+| 对照档 held-out 扩样 | tools/contrast_bench.py --heldout（菜单化突变：MU-A/MU-B，golden-contract 守卫，运行期施加，临时副本零污染） | 2 任务三轮全稳：bare 逃逸 100%、full 检出→rework 3 步→逃逸 0%→复现一致；报告 contrast_heldout_run1.json（SHA8 68b9f957）；诚实边界=菜单化突变回放仍非未来自然任务泛化 |
+| 外证档消费者就绪工件 | standalone/loop_bench_kit/（自包含评分器+README+sample+SHA256SUMS）+ loop_bench.py --root 参数 | kit 端到端自检 rc=0（--root 消费、无杂散写入）；真实仓外消费者仍 MISSING 如实 |
+
+中途由永久守卫真实拦截 1 次回归（loop_bench 工件路径改拼接式→探针边丢失）：即改声明式常量复绿，正式见证 witness_run_lb_declared_path WITNESS_PROVEN，shift_left 记录 APPENDED（指纹 4269a2ad）——左移检查首次在真实开发流中当场抓 bug。

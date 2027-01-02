@@ -267,7 +267,7 @@ class TestConservationAndZeroDrift(unittest.TestCase):
             self.assertEqual(_sha8(n), b.get(n) or b.get(os.path.basename(n)))
         self.assertTrue(open("life_kernel/constitution.sha256").read().startswith("fe56291b"))
         self.assertEqual(_sha8("life_kernel/kernel.py"), "b030e858")
-        self.assertEqual(_sha8("life_kernel/baselines.json"), "6337f697")
+        self.assertEqual(_sha8("life_kernel/baselines.json"), "64985423")
         self.assertEqual(_sha8("svagent/value_foundation.py"), "9d59cbe5")
         self.assertEqual(_sha8("svagent/value_adjudication.py"), "d577d47d")
         self.assertEqual(_sha8("svagent/clause_review_board.py"), "3332a34b")

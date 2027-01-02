@@ -35,6 +35,7 @@ UPSTREAM_PATTERNS = [
     ("gain_curve", "audit_constraint_weekly_20261228/gain_curve/curve.jsonl"),
     ("organism_graph", "audit_symbiosis_*/organism_graph.json"),
     ("scheduler_runtime", "life_kernel/data/scheduler_runtime.jsonl"),
+    ("dispatch_records", "life_kernel/data/dispatch_records.jsonl"),
 ]
 
 
@@ -156,6 +157,27 @@ def collect(month=None):
                 "note": "调度 runtime 结构化工件（prereg 9a7cf75e，评审建议#2）",
             }
     artifacts.append(_art("scheduler_runtime", UPSTREAM_PATTERNS[5][1], p, month))
+
+    # 轴 C · 上下文外部化：KB 引用段消费率三档（prereg 45159c28；只报数不阻断）
+    p = _pick_latest("life_kernel/data/dispatch_records.jsonl")
+    if p:
+        rows = []
+        with open(p, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    try:
+                        rows.append(json.loads(line))
+                    except json.JSONDecodeError:
+                        continue
+        if rows:
+            sys.path.insert(0, ROOT)
+            from tools.dispatch_template import consumption_tiers
+            summary["dispatch_kb_consumption"] = consumption_tiers(rows)
+    else:
+        summary["dispatch_kb_consumption"] = {
+            "status": "MISSING",
+            "log": "life_kernel/data/dispatch_records.jsonl",
+            "note": "尚无派发记录台账（轴 C 通路就绪：tools/dispatch_template.py），如实 MISSING 不硬造"}
 
     summary["internal_distill_gap"] = _internal_distill_gap(month)
     return artifacts, summary

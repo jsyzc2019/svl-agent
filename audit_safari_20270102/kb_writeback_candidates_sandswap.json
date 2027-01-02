@@ -1,0 +1,39 @@
+{
+ "schema": "kb-writeback-candidates/v1",
+ "note": "候选草案（sandswap tinyVM 精研消融产物），未写回、待用户裁定",
+ "provenance_root": "audit_safari_20270102/deepdive_20270102_sandswap_tinyvm_ablation.md sha256 61be82757b70f6a25b07ca9f63712916bf6d9c442ccfc47d441e3b74a2ed06a9",
+ "candidates": [
+  {
+   "item_id": "KB-EXT-SAF43",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【不可证明的释放即销毁：资源复用以『释放完成可证明』为前提，证明失败宁可销毁不可带疑复用（arXiv:2612.29884v2 Sandswap，2026-12 一手技术报告+开源实现）】原文：『If swap-out cannot be proven complete, the tinyVM is destroyed rather than reused』——多租户 tinyVM 池中，租户状态卸载（swap-out）若无法证明完成，该 VM 直接销毁并从池补充，绝不复用；配套 zero-residue 回收链（kill 进程树/unmount 全部挂载/drop caches/扫内核对象与死 socket），声称 scrubbed tinyVM 与新启动对下一租户 memory-indistinguishable。核心不变量 one SandFS per tinyVM 在四个执行点强制（集群放置/节点租约/Warden mount gate/客内 chroot），swap 严格顺序执行（filter before mount, stale mount out before filter swap, guest unmount before filter clear）。",
+   "trigger": "本仓任何涉及『资源/状态复用』的机制设计时（KB 写回、快照、会话恢复、脚本缓存）；评估守卫 fail-closed 设计时",
+   "action": "本仓对齐：①与 SAF24（监控器须 fail-closed）、forbidden_guard『失配即 QUICK RED』同构的基建版——本仓推：状态释放（如写回事务中途失败）不可证明完成时，宁可整事务作废（回滚/重跑）不可部分复用；writeback_tx 单事务+六检查 verify 即此模式；②关键不变量多执行点强制=本仓 KB 计数三处同步同构，新不变量落地时须声明≥2 个独立执行点；③『memory-indistinguishable』类无残留断言须配残留探针（负面断言覆盖律：说无残留须声明用什么查）——本仓可借鉴为：凡声称清理完成的状态清理脚本，须附可执行的残留检查而非口头保证",
+   "provenance": "arXiv:2612.29884v2 §3.4/§6（Sandswap: Compute-Disk Decoupled tinyVM Pooling，Huang & Luo 2026-12）全文 WebFetch + github.com/ChaoyiHuang/sandswap（33 stars/BSL 1.1/v0.1.3-beta，1,426 文件树）2027-01-02（精研 deepdive_20270102_sandswap_tinyvm_ablation.md）",
+   "timestamp": "2027-01-02T18:02:36+08:00",
+   "support": [
+    "论文原文：fail-closed 销毁条款、四点不变量强制、严格 swap 顺序、zero-residue 回收链、§6 四层隔离表（每层按内层可能失效来写）",
+    "一手 SHA 留痕：deepdive_20270102_sandswap_tinyvm_ablation.md sha256 前缀 61be8275"
+   ],
+   "evidence": "第一手",
+   "addressable": "infra.unprovable_release_destroys_not_reuses"
+  },
+  {
+   "item_id": "KB-EXT-SAF44",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【两个 99% 的合流：同一营销数字下两个不同论题被压成一句——比率断言的分子分母口径须显式声明（arXiv:2612.29884v2 及其知乎传播链 2026-11/12，一手对照）】知乎问题句『AI Agent 跑在专属 microVM 里 99% 时间在空转等 LLM』的 99% = 沙箱生命周期中闲置等待占比（闲置成本论题）；sandswap 论文正文的 99% = 『over 99% of compute time can be spent swapping state rather than doing agent work』= 恢复开销 ÷ 实际工作（570ms÷1.3ms≈438×，恢复路径论题）。两论题在传播中合流为同一句『99% 浪费』。论文自身的证据结构：n=1 单次 Claude Code 迹（54.61s，GLM-5.4）推广到全称断言；对照数字（E2B ~570ms/Agent Substrate <500ms）为公开参考值『不重测』（跨系统非受控）；作者自认『即使 Sandswap 开销归零 agent loop 只缩短 <0.1%，瓶颈是 LLM 推理』——结论的意义在密度池化（1.37ms 使 183 reuses/s 可能）而非单次加速。",
+   "trigger": "本仓落账任何比率类断言（XX%）到 KB/账本/报告时；评估外部主张时；设计 benchmark 对照时",
+   "action": "本仓对齐：①与 SAF37（指标组合矩阵）互补：彼管单指标极端值失效、此管同名数字下论题偷换——本仓比率断言落 KB/账本须写明分子/分母/样本量三件套；②n=1 迹推广全称断言=证据分级的基建版：单篇一手正文（A 级取文）内的过强主张不等于结论成立，落卡时 mechanism 栏写样本结构；③跨系统用『公开参考值不重测』=诚实但非受控——本仓引用外部数字须标注『未在本环境复测』；④『自认开销归零也无意义』的自削弱条款值得学习：sandswap 论文在 §5 主动写明自身 overhead 对 loop 时长贡献 <0.1%，把价值主张准确锚定在池化密度——本仓报告也应在显著位置写清『本机制对最终指标的贡献边界』",
+   "provenance": "知乎问题页（question/2105998937832285004，2026-11-24，回答正文反爬不可达已声明）+ arXiv:2612.29884v2 全文（abstract/§1/§4.2/§5 对照）2027-01-02（精研 deepdive_20270102_sandswap_tinyvm_ablation.md）",
+   "timestamp": "2027-01-02T18:02:36+08:00",
+   "support": [
+    "论文原文：abstract『over 99% of compute time can be spent swapping state rather than doing agent work』；§5『Even eliminating Sandswap-layer overhead entirely would shorten the agent loop by less than 0.1%』；Table 3 注『we use these as public reference points and do not re-benchmark them here』",
+    "一手 SHA 留痕：deepdive_20270102_sandswap_tinyvm_ablation.md sha256 前缀 61be8275"
+   ],
+   "evidence": "第一手",
+   "addressable": "evaluation.ratio_claims_require_numerator_denominator_caliber"
+  }
+ ]
+}

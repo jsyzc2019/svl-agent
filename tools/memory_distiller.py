@@ -136,6 +136,13 @@ def schema_check(item: dict) -> list[str]:
     return [k for k in REQUIRED_KEYS if k not in item]
 
 
+def unknown_field_check(item: dict) -> list[str]:
+    """§4S915 shift-left 根修：schema 门只查必填不拒未知键，导致 KB-EXT-IMC-05/06
+    写回携带 title/created_at 脏字段入主档，KnowledgeItem.__init__ 拒绝构造并级联
+    三项自检 ERROR。未知键一律拒收——候选字段集必须恰为 REQUIRED_KEYS。"""
+    return [k for k in item if k not in REQUIRED_KEYS]
+
+
 def _result_verdict_string(r: dict) -> str:
     v = r.get("verdict")
     if isinstance(v, dict):
@@ -274,8 +281,10 @@ def validate_kb(root: str = ROOT) -> dict:
     drift = []
     for it in kb["items"]:
         missing = schema_check(it)
-        if missing:
-            drift.append({"item_id": it.get("item_id"), "missing": missing})
+        unknown = unknown_field_check(it)
+        if missing or unknown:
+            drift.append({"item_id": it.get("item_id"),
+                          "missing": missing, "unknown": unknown})
     return {"schema": "kb-schema-report/v1", "total": len(kb["items"]),
             "schema_clean": len(kb["items"]) - len(drift), "schema_drift": len(drift),
             "drift_sample": drift[:20],
@@ -324,6 +333,14 @@ def ingest(candidates: dict, write: bool, authorization_ref: str,
         if schema_check(c):
             skipped.append({"item_id": c.get("item_id"), "reason": "SKIP_SCHEMA_INVALID",
                             "missing": schema_check(c)})
+            continue
+        unknown = unknown_field_check(c)
+        if unknown:
+            skipped.append({"item_id": c.get("item_id"),
+                            "reason": "SKIP_SCHEMA_UNKNOWN_FIELDS",
+                            "unknown": unknown,
+                            "note": "§4S915 根修：候选字段集必须恰为 11 必填键，未知键一律拒收"
+                                    "（脏字段入主档会破坏 KnowledgeItem 构造并级联自检）"})
             continue
         if write and not has_first_hand_sha(c):
             skipped.append({"item_id": c.get("item_id"),

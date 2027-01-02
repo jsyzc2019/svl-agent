@@ -1,0 +1,1814 @@
+                                         Preprint
+
+
+
+
+                                         R ETRIEVAL L AYERS : FAST E ND - TO -E ND R ETRIEVAL
+                                         WITH S PARSE ATTENTION
+
+                                          Rohun Agrawal1,3∗ † Hongfei Zhang1∗ Venkata Anoop Suhas Kumar Morisetty1
+                                          Kuan Heng Lin1 Mihir Agarwal1 Aleksander Holynski1 Davis Wertheimer2
+                                          Naigang Wang2 Pavel Izmailov3 Micah Goldblum1†
+                                          1                              2          3
+                                              Columbia University            IBM        New York University
+
+
+
+                                                                                          A BSTRACT
+arXiv:2612.44477v1 [cs.CL] 28 Dec 2026
+
+
+
+
+                                                    Language model applications commonly require handling massive amounts of
+                                                    external information such as when querying internal documentation, reasoning
+                                                    over codebases, or personalizing responses based on past user interaction history.
+                                                    Retrieval-augmented generation (RAG) is the dominant mechanism for ground-
+                                                    ing models in such external information. However, standard RAG frameworks
+                                                    are post-hoc scaffolds around the model, using a brittle lookup that cannot be
+                                                    trained end-to-end. Furthermore, RAG incurs significant computational overhead
+                                                    from prefilling large volumes of text, slowing down subsequent generation by in-
+                                                    creasing the context length. To address these limitations, we introduce Retrieval
+                                                    Layers, end-to-end learnable sparse cross-attention layers that conduct fast lookup
+                                                    of external text in latent space, rather than prefilling retrieved text into the model’s
+                                                    context. Retrieval Layers can be integrated into existing language models with mi-
+                                                    nor post-training cost. We insert a Retrieval Layer into an off-the-shelf Qwen3-4B
+                                                    model and fine-tune it with custom SFT and RL datasets to produce ReLay-LM.
+                                                    On challenging multi-hop QA benchmarks, ReLay-LM achieves higher accuracy
+                                                    than vanilla and post-trained RAG while reducing per-query time to first token
+                                                    by more than a factor of 3. We also show strong performance on long conversa-
+                                                    tion recall and demonstrate that Retrieval Layers can extend needle-in-a-haystack
+                                                    retrieval to 32M tokens.1
+
+                                                          micah-lab-columbia.github.io/retrieval-layers/
+
+
+                                         1        I NTRODUCTION
+
+                                         Large language models (LLMs) increasingly reason over large, evolving corpora of information, in-
+                                         cluding internal documentation, codebases, and user interaction histories. These corpora can exceed
+                                         an LLM’s context window or change too frequently for fine-tuning to keep a model’s parameters
+                                         up to date [7]. Currently, retrieval-augmented generation (RAG) [24] is the dominant approach for
+                                         filling this gap. RAG retrieves a subset of the corpus that is relevant to a query and concatenates the
+                                         retrieved text to the LLM’s context. The LLM must then compute keys and values of all the concate-
+                                         nated text for use in subsequent generation. This prefilling process incurs an expensive quadratic
+                                         attention cost. Furthermore, this large addition to the key-value (KV) cache increases peak memory
+                                         usage and slows down the generation of future tokens.
+                                         In agentic settings, where the LLM must keep track of the conversation, tool traces, and intermedi-
+                                         ate reasoning, concatenating retrieved tokens only further exacerbates the issue of limited context
+                                         sizes [32]. The prefill cost of RAG is also particularly apparent in multi-hop reasoning, where the
+                                         LLM must sequentially retrieve evidence from many documents to answer a query, often accumu-
+                                         lating a large volume of tokens into its context [48].
+                                              ∗
+                                                Equal contribution.
+                                              †
+                                                Corresponding authors: rohun.agrawal@columbia.edu and micah.g@columbia.edu.
+                                              1
+                                                We release all code, data, and checkpoints.
+
+
+                                                                                               1
+Preprint
+
+
+
+
+                                  Multi-hop QA                                  BEAM-IE (1M)
+                                                                   50
+                70                                                 40
+Accuracy (%)
+                60                                                 30
+                                                        K=20       20
+                50                                                 10
+                                K=2
+                40                                                  0
+                     10    20     30      40       50     60            10    30                100           300
+                                Per-query TTFT (ms)                           End-to-end latency (s)
+                                       RULER NIAH
+               100                                                                 ReLay-LM
+                                                                                   RAG@K (SFT + RL)
+                80                                                                 RAG@K
+Accuracy (%)
+
+
+
+
+                60                                                                 Qwen3.5-4B
+                40                                                                 Qwen3-4B
+                                                                                   SnapKV 32x (Qwen3-4B)
+                20                                                                 Memory Sparse Attention (MSA)
+                 0                                                                 MSA (w/o retrieval harness)
+                      8K        64K         512K         4M             32M
+                                       Context tokens
+
+
+Figure 1: ReLay-LM achieves superior performance on multi-hop QA, long conversation fact
+recall, and needle-in-a-haystack tasks. (Top left) Average multi-hop QA accuracy across Hot-
+potQA [48], MuSiQue [40], and 2WikiMultihopQA [12] against per-query TTFT. By avoiding doc-
+ument prefill, ReLay-LM Pareto-dominates RAG under comparable training setups. (Top right)
+BEAM information extraction (BEAM-IE) [39] accuracy on the 1M-token split against end-to-end
+latency. ReLay-LM, post-trained from Qwen3-4B, achieves superior performance on both axes
+compared to parameter-matched dense, compressed, hybrid, and sparse attention baselines. (Bot-
+tom left) Mean accuracy across RULER [13] needle-in-a-haystack tasks against context length.
+ReLay-LM successfully retrieves needles up to context lengths of 32M using only two H100s. Full
+results are reported in Appendices B, C and D.
+
+
+
+
+RAG faces an accuracy-efficiency tradeoff. On the one hand, we can retrieve more information
+to improve recall, but on the other hand, retrieving more incurs the quadratically increasing prefill
+cost [38]. Traditionally, this tradeoff has been addressed by improving the quality of the retrieval
+pipeline to achieve high recall while retrieving fewer documents. In most RAG deployments, the
+retrieval pipeline uses an embedding model to perform top-k embedding-based search between the
+query and a corpus of passages [17]. Typically, the embedding model is trained independently of
+the LLM that uses the retrieved passages. This post-hoc application may lead to incompatibility be-
+tween the retrieval process and the LLM’s reasoning [36]. In principle, an end-to-end differentiable
+retrieval system could allow optimizing the LLM and retrieval system jointly, given adequate data
+and compute. Most retrieval pipelines are not end-to-end differentiable because gradients cannot
+flow backward through the text of the retrieved passages that are concatenated to the LLM’s context.
+Previous work on training the retrieval process end-to-end, such as REALM [10], Atlas [14], and
+ImpRAG [51], can require jointly pretraining the LLM and encoder models and densely attend to
+passages retrieved from a single round of retrieval. Not only are some of these approaches imprac-
+tical for modern pretraining procedures, but the cost of dense attention also limits the number of
+documents the model can efficiently access during generation. A recent attempt, Memory Sparse
+Attention (MSA) [5], uses sparse attention over compressed document latent embeddings to retrieve
+passages, but still mostly relies on prefilling retrieved passages into the context.
+To address the accuracy-efficiency tradeoff and non-differentiability of RAG, we introduce Retrieval
+Layers, sparse attention layers that cross-attend to a KV bank produced by an end-to-end learned
+encoder. Retrieval Layers offer the following advantages over existing retrieval systems:
+
+
+                                                               2
+Preprint
+
+
+
+
+RAG                                                                      ReLay-LM
+
+     Corpus      Question            Prefill                                  Corpus         Question        LLM
+
+
+                                                                             Encoder
+ Embedding      Embedding
+                                                      LLM
+  Model          Model
+                                                                              KV Bank                     Retrieval Layer
+
+
+                 Similarity          Top-\(k\)                                                Top-\(k\)
+    Vector DB                                                                                 values
+                  Search           passages           Answer                                                 Answer
+
+                              Forward            Training gradient           Per-query forward pass
+                       Text        Vector representations            Model        Trained       Frozen
+
+
+
+
+Figure 2: ReLay-LM replaces RAG’s slow and memory-intensive prefill with fast and end-to-
+end learnable top-k attention. At inference, both methods encode the corpus once. RAG embeds
+each question, retrieves the top-k passages, and prefills their tokens with the question. ReLay-LM
+passes only the question to the LLM. At each token, the Retrieval Layer attends to selected entries in
+the shared KV bank. During training, gradients (dashed arrows) stop at the discrete passage tokens
+in RAG but reach the encoder through the KV bank in ReLay-LM.
+
+
+• End-to-end retrieval training. The Retrieval Layer encoder can be jointly trained with the
+  LLM, allowing us to directly optimize for better document-grounded QA performance. During
+  SFT, we introduce a document-access loss to further encourage strong retrieval. We find that
+  end-to-end training increases the gains of RL.
+• Fast and memory-efficient. Retrieval Layers avoid the document-prefilling cost of RAG and re-
+  duce the document KV cache size while adding minimal inference overhead. We can pre-compute
+  the KV bank offline for all the documents of a corpus and eliminate the need to prefill retrieved
+  documents alongside their queries. The sparse top-k attention ensures low inference overhead by
+  taking advantage of fast approximate nearest neighbor search algorithms. Furthermore, we em-
+  ploy only a single Retrieval Layer, significantly reducing the required document KV cache size.
+• Easy integration into existing models. Retrieval Layers can be inserted into any model, in prin-
+  ciple even non-language models, without modifying other parts of the architecture. We propose a
+  lightweight post-training recipe that aims to preserve the reasoning ability of an existing reasoning
+  model.
+
+We call a model that is post-trained with a Retrieval Layer a Retrieval Layer Language Model
+(ReLay-LM). On challenging multi-hop QA tasks, pre-computing the corpus KV bank allows
+ReLay-LM to Pareto-dominate RAG in terms of accuracy against per-query time to first token
+(TTFT). ReLay-LM’s strong retrieval ability also extends beyond document-grounded QA to long-
+context conversation recall. On the information extraction subset of BEAM 1M [39], ReLay-LM,
+which is post-trained from Qwen3-4B, achieves higher accuracy and lower end-to-end latency than
+MSA, Qwen3-4B, and Qwen3.5-4B. Moreover, we introduce ReLay Harness as an agent memory
+framework for continuous conversations that uses the Retrieval Layer as an alternative to context
+compaction. Compared to Claude Code’s compaction harness, ReLay Harness spends significantly
+less time updating the conversation memory while maintaining lower per-turn NLL on BEAM 1M
+conversations.
+
+2      R ELATED W ORK
+Systems that couple LLMs with large corpora must balance the size of the corpus they can handle,
+the per-query cost of prefilling retrieved information, the memory demands of excessively adding to
+the KV cache, whether the retrieval process is learned end-to-end, the frequency at which informa-
+tion is retrieved, and the efficiency of attending to that retrieved information. Table 1 compares how
+existing methods handle each.
+
+
+                                                             3
+Preprint
+
+
+
+
+                                              External No document Reduced Jointly trained Per-token Sparse
+Category
+                                               corpus     prefill  KV cache   retrieval     lookup attention
+RAG Variants [7, 9, 11, 15, 17, 26, 38, 41]     ✓          ✗          ✗           ✗          ✗         ✗
+End-to-End RAG [10, 14, 24, 51]                 ✓          ✗          ∼           ✓          ✗         ✗
+Cross-Attention RAG [3, 6, 49]                  ✓          ✓          ∼           ✗          ✗         ✗
+Memory Layers [2, 23]                           ✗          ✓          ✓           ✓          ✓         ✓
+External Memory Models [5, 43]                  ✓          ∼          ✓           ∼          ∼         ✓
+KV Cache Compression [20, 25]                   ✗          ∼          ✓           ✗          ✗         ✗
+Recurrent Models [8, 18]                        ✗          ✗          ✓           ✗          ✗         ✗
+ReLay-LM (ours)                                 ✓          ✓          ✓           ✓           ✓        ✓
+
+Table 1: Comparison of retrieval, memory, and long-context methods. Within each category, ✓ denotes
+that methods hold the property consistently, ∼ denotes that only some hold that property, and ✗ denotes that
+none hold that property.
+
+
+2.1    R ETRIEVAL -AUGMENTED G ENERATION
+
+Conventional in-context RAG [7] retrieves the top-k passages from a large corpus and places them in
+the LLM’s context, so retrieving more passages can improve recall but also increases the quadratic
+prefill cost. Developments that raise recall at a fixed retrieval budget include improved passage
+embeddings [17, 19, 28] and reranking [29]. Multi-hop questions [48] make this tradeoff harder.
+Agentic methods interleave reasoning with retrieval [15, 41], and graph-based methods traverse
+links between passages [9, 11], but both add costly retrieval rounds and prefill more text. To reduce
+this prefill cost, RETRO [3], CEPE [49], and DecoupledRAG [6] use cross-attention to read encoded
+passages. These methods still attend densely to the retrieved representations and keep the passage
+retriever fixed.
+
+2.2    E ND - TO -E ND L EARNED R ETRIEVAL
+
+In most RAG systems, passages are selected by a top-k operation and inserted into the LLM’s context
+as discrete tokens. Thus, the LLM’s generation loss cannot backpropagate through the prefilled
+passages to jointly train the passage embedding model with the LLM. In this case, fine-tuning the
+LLM to improve retrieval quality reduces to optimizing the retrieval query. Search-R1 trains the
+LLM to generate better queries for a fixed retriever [15]. RA-DIT [26] adapts an existing LLM and
+its retriever, but in two separate stages: it first fine-tunes the LLM to use retrieved passages placed
+in its context, then fine-tunes only the retriever’s query encoder toward the passages that the LLM
+prefers. The retriever therefore learns from the LLM’s preferences rather than from its generation
+loss. A denser training signal can lead to better compatibility between the retrieval process and the
+LLM’s reasoning and allow us to directly optimize for better QA performance.
+The original RAG work [24] and REALM [10] train their retrievers end-to-end by treating the
+retrieved document as a latent variable and marginalizing over the top-k candidates. However,
+marginalizing over the candidate passages incurs the computational cost of evaluating the LLM for
+each retrieved passage. Atlas [14] jointly trains a retriever with a Fusion-in-Decoder model that pro-
+cesses documents independently. REALM and Atlas conduct expensive continued pretraining of the
+language model together with its retrieval components. ReLay-LM instead adds a Retrieval Layer to
+an off-the-shelf LLM with intentionally lightweight SFT and RL procedures. ImpRAG [51] jointly
+trains a single LLM as both retriever and reader: its lower layers embed the query and the passages
+for retrieval, and its middle layers cross-attend to the retrieved passages, which are re-encoded for
+each query. However, ImpRAG, like the original RAG work and Atlas, performs only one round
+of retrieval and densely attends to the retrieved passages. This can hinder multi-hop reasoning and
+limit the number of documents these models can read without slowing decoding. ReLay-LM uses
+a top-k lookup to sparsely attend to large corpora, allowing it to efficiently switch between reading
+different documents across the entire corpus.
+This sparse top-k lookup is inspired by memory layers [2, 23], which retrieve from trainable key-
+value parameters learned during pretraining. LongMem [43] caches the keys and values computed
+by a frozen LLM and trains a side network that retrieves chunks of this cache and attends to their
+tokens. Memory Sparse Attention (MSA) [5] also implements sparse attention over latent document
+representations end-to-end, but it mean-pools every 64 tokens of its bank, requires continued pre-
+
+
+                                                           4
+Preprint
+
+
+
+
+      CoT + Answer                           Retrieval Layer                                                    Key-Value Bank
+                                                                                                                   Values \(\mathbf{v}_j\)
+ Transformer Blocks        \(\mathbf{W}_O\)                ×                                                                                                             \(\mathbf{W}_V\)
+                                                                 softmax
+
+          MLP                                      Top-\(k\)
+                                                                                                                     Keys \(\mathbf{k}_j\)
+
+            +                                              ×                                                                                                             \(\mathbf{W}_K\)
+                                                                 \(\mathbf{q}_{t,n}\)                                Concat
+      Self Attention                               \(\mathbf{W}_{Q,n}\)                                                                                              Bidirectional
+                                                                                            \(E_\phi\)                \(E_\phi\)             ⋯   \(E_\phi\)
+                                                                                                                                                                     Encoder
+ Transformer Blocks                                                                                                                          ⋯                       Tokens
+                                \(\mathbf{x}_t\)
+          Query                                                                             \(\mathcal{D}_1\)         \(\mathcal{D}_2\)      ⋯   \(\mathcal{D}_D\)   Documents
+
+
+
+
+Figure 3: ReLay-LM’s architecture. We insert a Retrieval Layer after the 35th self-attention layer
+of Qwen3-4B. The bidirectional encoder encodes each document independently into key and value
+vectors stored in the key-value (KV) bank. The Retrieval Layer then attends to the KV bank through
+multi-query top-k attention via a fast approximate top-k search algorithm [31], with the result added
+to the residual stream.
+
+
+training before SFT, and depends heavily on its inference-time retrieval harness, Memory Interleave.
+The harness appends the retrieved documents’ text to the context at full prefill cost and breaks end-
+to-end differentiability. Retrieval Layers keep token-level keys and values, select individual tokens
+at every decoding step, and never prefill retrieved text.
+
+2.3     L ONG C ONTEXT
+
+Long-context methods aim to improve the ability of LLMs to reason over large amounts of informa-
+tion directly in the context. Yet these methods remain bounded by their maximum effective context
+length and require the entire corpus to be prefilled before generation. State-space [8] and linear-
+attention models [18] compress long sequences into recurrent states that allow for faster decoding.
+KV cache compression methods summarize or prune an already prefilled context [20, 25], which
+can increase peak memory consumption. These methods are applied post hoc rather than learned
+end-to-end. Retrieval Layers instead avoid ever prefilling large amounts of retrieved information
+and conduct fast sparse attention over a KV bank that can grow independently of the LLM’s context
+window.
+
+
+3      R ETRIEVAL L AYERS
+
+In corpus-grounded QA, a model is given a question q and a document collection D and must
+generate an answer y grounded in the relevant documents of D. ReLay-LM does this in two steps.
+First, a smaller bidirectional encoder maps every token of every document to a hidden state. These
+hidden states are concatenated into a key-value (KV) bank that is computed once per corpus and re-
+used across queries. Second, a Retrieval Layer inserted into the LLM sparsely attends to this bank
+with top-k attention. The result is then added to the residual stream, and we conduct the remainder
+of the forward pass as usual (Section 3.1).
+We train ReLay-LM end-to-end in two main stages. The first is supervised fine-tuning (SFT), which
+teaches the model to read from the bank with the help of a document-access loss that promotes at-
+tending to the relevant documents (Section 3.2.2). SFT is followed by reinforcement learning (RL),
+which refines retrieval on questions that require combining several documents (Section 3.2.3). Be-
+cause the document encoder and the LLM are trained jointly, each training example must pair a
+question and answer with a reasoning trace, the relevant documents, and hard negatives. We con-
+struct these training examples by building custom datasets for the SFT and RL stages (Section 3.2.1).
+We illustrate the Retrieval Layer architecture in Figure 3 and the training recipe in Figure 4.
+
+
+                                                                                        5
+Preprint
+
+
+
+
+3.1     A RCHITECTURE
+
+Key-value bank. Let D = (D1 , . . . , DD ) be a document collection, where each document is a
+sequence of tokens Di = (di,s )D s=1 . A bidirectional encoder Eϕ encodes each document indepen-
+                                  i
+
+               Di
+dently, (hi,s )s=1 = Eϕ (Di ), and every token hidden state is projected into a key ki,s = WK hi,s
+and value vi,s = WV hi,s . Concatenating the sequences of key-value pairs across documents gives
+the key-value (KV) bank
+                                  D
+                                 ⨁︂ (︁                 )︁Di  (︁         )︁M
+                            B=           (ki,s , vi,s ) s=1 = (kj , vj ) j=1 ,                     (1)
+                                 i=1
+                                        ∑︁D
+where ⊕ denotes concatenation and M = i=1 Di is the total number of tokens over all documents.
+We encode each document with its own positional embedding and not with corpus-wide positional
+embeddings, as doing so removes the long-context degradation of RoPE [4] when attending over
+the whole bank. Furthermore, in cases where only a subset of the corpus is used per query, the
+documents do not need to be re-encoded, thus reducing end-to-end latency.
+
+Retrieval Layer. We insert the Retrieval Layer after the ℓ-th self-attention layer. Given the resid-
+ual state xt at position t, the Retrieval Layer reads from the KV bank through multi-query top-k
+attention. First, for each query head n, we compute cross-attention logits between each query vector
+qt,n and each document key vector kj :
+                                                (︁                       )︁
+                              qt,n = RMSNorm WQ,n RMSNorm(xt ) ,                                 (2)
+                                                          √︁
+                            at,n,j = q⊤
+                                      t,n RMSNorm(kj ) / dk ,                                    (3)
+where dk is the dimensionality of the key and query vectors. Then, we extract the indices of the k
+best-scoring KV bank entries and compute the weighted sum of their values per head
+                             It,n = SelectTopkIndices at,n,j ,                                     (4)
+                                                j
+                                      ∑︁                        (︁ at,n,j )︁
+                             rt,n =      j∈It,n softmaxj∈It,n       T          vj ,                (5)
+where T is the retrieval attention temperature (Appendix F.7). Lastly, we merge the weighted sums
+for each head and add the result to the residual stream
+                                  xt ← xt + WO [rt,1 ; . . . ; rt,N ].                             (6)
+Note that although the top-k selection is discrete, gradients from the language-modeling objective
+propagate through the attention weights and the selected key-value entries to the document encoder.
+
+Approximate Nearest Neighbor (ANN) Search. Naively finding the top-k keys requires scoring
+all M bank entries for each query head, making search linear in the bank size. Approximate nearest
+neighbor (ANN) methods avoid this exhaustive scan by indexing the keys; graph-based methods
+connect nearby keys and traverse these links toward promising candidates, examining only a subset
+of the bank. This can achieve sublinear search time in practice, at the cost of approximate rather than
+exact top-k retrieval. We use CAGRA [31], which is designed for GPU-efficient graph construction
+and search.
+
+3.2     T RAINING R ECIPE
+
+3.2.1      DATA
+Training the encoder and the LLM end-to-end places two demands on the model: first, finding the
+most relevant subset of bank tokens among potentially similar-looking text, and second, reasoning
+about the retrieved information to answer complex queries. For retrieval, it is common practice to
+introduce hard negative distractors that are semantically very similar to the positive document [46].
+Each training sample is therefore a tuple (q, D+ , D− , c, y): a question, its positive documents, hard
+negatives, a reasoning trace, and an answer.
+We collect questions, positive documents, and answers from seven existing sources. The largest
+is the document-grounded QA data of Nemotron [30], from which we extract the Science-QA and
+
+
+                                                     6
+Preprint
+
+
+
+
+                                   Supervised Fine-Tuning                                                                                           Reinforcement Learning
+                                          LM loss \(\mathcal{L}_\mathrm{LM}\)          Access loss \(\mathcal{L}_\mathrm{access}\)      Binary Judge Reward
+
+    CoT + Answer                          CoT + Answer                                          QK Logits                                   CoT + Answer            GT Answer
+
+
+                                          Qwen3-4B                                                KV Bank                                   Qwen3-4B                 KV Bank
+    Qwen3-4B                                  Retrieval                                                                                          Retrieval
+                                               Layer                                                                                              Layer
+                                                                                               Encoder                                                              Encoder
+
+
+ Positive docs \(\mathcal{D}^+\)            Question \(q\)                                     \(\mathcal{D}^+ \cup \mathcal{D}^-\)             Question \(q\)      Full corpus
+
+                                   Text                     Vector representations                                  Model             Trained            Frozen
+
+
+
+
+Figure 4: SFT and RL training recipes for ReLay-LM. (Left) To generate CoT traces and answers
+for SFT, we input positive documents D+ and questions to a frozen Qwen3-4B, keeping traces whose
+answers match the ground-truth (GT) answer. ReLay-LM is trained on these traces with a language-
+modeling loss, plus a document-access loss on the query-key (QK) logits that promotes attending
+to positive (+) over negative (−) document tokens in the KV bank. (Right) During RL, the KV
+bank holds the full corpus, and both losses are replaced by a binary reward from an LLM judge that
+compares the final answer with the GT answer.
+
+
+Diverse-QA splits. We add the training splits of MS-MARCO [1], SQuAD [35], Natural Ques-
+tions [21], HotpotQA [48], and TriviaQA [16]. In total, we use 801M tokens of Chain-of-Thought
+(CoT) supervision and 5.09B tokens of documents. To elicit the ability to chain evidence across
+many documents, we also synthesize multi-hop questions. We sample relation chains as random
+walks over the DBpedia 2022 Wikipedia knowledge graph and attach to each hop a Wikipedia para-
+graph that states it. An LLM then phrases the chain as a question and gives its answer. We include
+additional details of our SFT dataset in Appendix A.1.
+We construct the remaining two elements of a sample ourselves. Hard negatives should be docu-
+ments that a retriever would plausibly confuse with the evidence, so for every question we retrieve
+the top-k documents with Qwen3-Embedding-0.6B [52] and, after de-duplication with D+ , keep
+them as D− . Since we aim to post-train an existing LLM that is already a strong reasoning model,
+we must run SFT on reasoning traces that preserve the quality and style of its reasoning. These
+reasoning traces must also elicit the behavior of extracting important information from the positive
+documents and reasoning about the information to answer the question. Thus, for each (q, D+ , y)
+triple, we take the same LLM we plan to post-train and prompt it with the query and positive doc-
+uments. After verifying that the predicted answer matches the positive answer y, we extract the
+Chain-of-Thought [44] that produced the answer and save it as c. For the reinforcement learn-
+ing stage, we use the training splits of the multi-hop datasets HotpotQA [48], MuSiQue [40], and
+2WikiMultihopQA [12], whose short answers can be accurately verified by an LLM judge.
+
+3.2.2          L OSS
+
+We train with a cross-entropy language-modeling loss LLM plus a document-access loss,
+
+                                                                            L = λLM LLM + λacc Laccess .                                                                       (7)
+
+To supplement LLM , we take advantage of labeled positive documents to provide supervision over all
+the bank tokens simultaneously using a contrastive document-access loss inspired by InfoNCE [42].
+Consider a batch of B QA samples. Sample b comes with labeled relevant (positive) documents Db+
+and curated hard negatives Db− (Section 3.2.1). We construct a shared KV bank B from all positive
+and negative documents in the batch following Equation (1). For sample b, let Pb denote the set
+of bank indices corresponding to tokens from its positive documents Db+ . We treat all remaining
+entries as negatives, including those from the sample’s own hard negatives and the documents of the
+other B − 1 samples.
+
+
+                                                                                              7
+Preprint
+
+
+
+
+                                    Multi-hop QA train accuracy                                                    Positive document attention mass
+                                                                                                          80
+                         0.8
+                                                                                                          75
+
+
+
+
+                                                                                     Attention Mass (%)
+    Correctness reward   0.7                                                                              70
+                         0.6                                                                              65
+
+                         0.5                                                                              60
+                                                                                                          55
+                         0.4
+                                                                                                          50
+                         0.3                                                                              45
+                               0    60      120          180   240        300                                  0      60      120           180   240   300
+                                                  Step                                                                               Step
+
+                                         ReLay-LM (end-to-end)             ReLay-LM (frozen encoder)                                  RAG@20
+
+
+
+
+Figure 5: ReLay-LM benefits more from RL than RAG@20 and achieves better accuracy and
+retrieval when trained end-to-end. (Left) Multi-hop QA correctness reward over the course of
+RL training. Bold lines show 64-step exponential moving averages. (Right) Percentage of attention
+mass on each query’s positive documents under teacher forcing, averaged over the three multi-hop
+QA benchmarks and evaluated every 60 steps.
+
+Let ab,t,n,j be the score between the query of head n at generation position t of sample b and bank
+token j, taken before top-k selection, and let Rb be the set of non-masked generation positions. The
+attention mass assigned to positive documents under a dense softmax over the entire KV bank is
+                                              ∑︁          (︁        )︁
+                                    +            j∈Pb exp ab,t,n,j
+                                   pb,t,n = ∑︁M          (︁        )︁ ,                           (8)
+                                                  j=1 exp ab,t,n,j
+and the document-access loss averages the negative logarithm of this mass over query heads and
+non-masked response tokens,
+                                                                                     B     N
+                                                                      1             ∑︂ ∑︂ ∑︂
+                                              Laccess = −            ∑︁                                               log p+
+                                                                                                                           b,t,n .                       (9)
+                                                               N·     b |Rb |       b=1 t∈Rb n=1
+Thus, the document-access loss encourages the Retrieval Layer to assign more attention mass to
+positive documents.
+
+3.2.3                          T RAINING S TAGES
+We first use supervised fine-tuning (SFT) to teach the model to retrieve supporting evidence and use
+it in document-grounded reasoning, then use reinforcement learning (RL) to jointly refine retrieval
+and reasoning for answer correctness. The LLM and document encoder are initialized from existing
+trained models, while the Retrieval Layer that joins them is initialized from scratch. Training all the
+components at once would let large gradients from the fresh Retrieval Layer disturb both pretrained
+models. Following the staged recipe of vision-language models like LLaVA [27], we introduce
+trainable components and learning signals one at a time during SFT. This procedure is followed by
+reinforcement learning with verifiable rewards [37]. We employ DAPO [50] on the training splits
+of HotpotQA [48], MuSiQue [40], and 2WikiMultihopQA [12]. For each benchmark, the KV bank
+contains its entire document corpus, so the policy learns to select evidence from the full corpus
+when generating reasoning and answers. The binary reward is produced by an LLM judge that only
+compares the final answer with the ground truth. We turn off Laccess in this stage, so retrieval is
+shaped only by whether it leads to the correct answer. Appendix A.2 provides specific details on the
+training stages.
+
+4                  R ESULTS
+We evaluate the accuracy and efficiency of ReLay-LM on tasks that require retrieving evidence
+from large corpora or long contexts. We study two settings: multi-hop question answering, where
+
+
+                                                                                8
+Preprint
+
+
+
+
+                                  Time to first token                                             Decode throughput
+                     103
+                                                                                     300
+                     102
+Latency (s)
+
+
+
+
+                                                                          Tokens/s
+                     101                                                             200
+
+                     100                                                             100
+                    10−1
+                                                                                       0
+                           8K   32K 128K 512K      2M      8M   32M                        8K   32K 128K 512K      2M      8M   32M
+                                  Evidence size (tokens)                                          Evidence size (tokens)
+
+                                     GPU memory
+Peak memory (GiB)
+
+
+
+
+                     150                                                                         ReLay-LM (CAGRA)
+                                                                                                 ReLay-LM (CAGRA) + setup
+                     100                                                                         ReLay-LM (exact)
+                                                                                                 ReLay-LM (exact) + encoding
+                      50
+                                                                                                 Qwen3-4B
+                                                                                                 Qwen3.5-4B
+                       0
+                           8K   32K 128K 512K      2M      8M   32M
+                                  Evidence size (tokens)
+
+
+
+Figure 6: Superior scaling of ReLay-LM’s serving costs compared to in-context baselines. Serv-
+ing cost versus evidence size: TTFT (top left), decode throughput (top right), and peak GPU memory
+(bottom left). Evidence is prompt tokens for full-context models and bank tokens for ReLay-LM.
+Dashed curves add the cost of building the bank and CAGRA [31] index at request time.
+
+
+the model must combine evidence from several documents in a large corpus, and long-context infor-
+mation extraction, where an answer lies in a long conversation or document. Figure 1 summarizes
+the results. We also study the scaling of ReLay-LM’s serving costs and show that ReLay-LM can
+be used as a memory mechanism for continuous conversations. We report architecture and training
+ablations in Appendix F.
+
+4.1                   E XPERIMENTAL S ETUP
+
+ReLay-LM initializes its LLM from Qwen3-4B [47], with one Retrieval Layer inserted after the 35th
+self-attention layer, and its document encoder from Qwen3-Embedding-0.6B [52]. The Retrieval
+Layer uses four query heads, one KV head, 1,024-dimensional keys and values, and top-64 retrieval.
+See Appendix A for details about the SFT/RL datasets, training hyperparameters, and ReLay-LM’s
+inference procedure.
+We evaluate multi-hop QA using HotpotQA [48], MuSiQue [40], and 2WikiMultihopQA [12]. For
+each benchmark, we evaluate using the validation split. We compare to a RAG baseline that uses
+Qwen3-4B with Qwen3-Embedding-0.6B as the embedding model, both as released and after train-
+ing Qwen3-4B on the same SFT and RL data as ReLay-LM. See Appendix B.1 for more details
+of the RAG baseline setup. For recall from long conversations, we use the information-extraction
+questions of BEAM [39] at lengths varying from 128K to 1M tokens. We compare to full-context
+dense attention (Qwen3-4B), full-context hybrid attention (Qwen3.5-4B [34]), KV cache compres-
+sion (SnapKV [25] using Qwen3-4B), and sparse attention (MSA-4B with and without its retrieval
+harness). For retrieval from long documents, we use the SA1–SA3 tasks of RULER [13] from 8K
+to 32M tokens, and compare CAGRA and exact top-k retrieval against full-context Qwen3-4B and
+Qwen3.5-4B. See Appendices C.1 and D.1 for more details about the long-context experimental
+setups. We detail the LLM judge setup in Appendix G.
+
+4.2                   M ULTI - HOP QA
+
+As shown in Figure 1 (top left), ReLay-LM Pareto-dominates RAG in terms of average multi-hop
+QA accuracy and per-query TTFT. For RAG, prefilling more retrieved documents yields diminishing
+
+
+                                                                      9
+Preprint
+
+
+
+
+                              ReLay Harness                                              BEAM 1M
+               Live context              Retrieval Layer KV bank               ReLay Harness
+
+                   C1                                                          Claude Code compaction
+
+                                                                            Average Per-turn NLL
+
+                   C2               C1                                                              0.664
+ Continuous                                                                                             0.711
+Conversation
+                   C3               C1        C2
+                                                                            Cumulative Memory Update Time
+
+                                                                                        5.6 min
+                   CN               C1        C2    C3        •••   C N−1                               13.1 min
+
+
+
+
+Figure 7: ReLay Harness achieves lower per-turn NLL and faster memory updates than sum-
+mary compaction. (Left) ReLay Harness encodes each context window Ci to the KV bank once
+it is completed. (Right) Using ReLay-LM as the backbone for both methods, we compare ReLay
+Harness against summary compaction using Claude Code’s compaction prompt. Across BEAM 1M
+conversations, ReLay Harness achieves lower teacher-forced negative log-likelihood (NLL) per as-
+sistant turn while spending less than half as much time updating conversation memory.
+
+
+accuracy gains while increasingly raising per-query TTFT. With a pre-computed KV bank of the
+entire corpus, ReLay-LM prefills only the question and can use the tokens it generates at one hop
+to retrieve evidence for the next. Thus, ReLay-LM significantly outperforms RAG@20 under a
+comparable SFT/RL setup (70.49% vs. 63.41%) while achieving 3.29x lower TTFT. This reduction
+in TTFT comes at the minor cost of an 8.8% decrease in decoding throughput due to per-token
+retrieval.
+In Figure 5, we see that ReLay-LM benefits substantially more from RL than RAG@20. After
+SFT and before RL, ReLay-LM underperforms RAG@20 on multi-hop QA accuracy (44.70%
+vs. 54.04%). Then, over the course of RL, ReLay-LM’s training correctness reward surpasses
+RAG@20’s, and its lead continues to widen. While RL can only teach the LLM in RAG to better
+utilize the retrieved documents, ReLay-LM jointly optimizes retrieval and generation using a single
+reward based on answer correctness. To isolate the contribution of jointly training the document
+encoder, we repeat RL with the encoder frozen. By the end of RL, the end-to-end trained ReLay-
+LM achieves a 13.11% higher smoothed correctness reward. To investigate whether jointly training
+the document encoder improves retrieval, we measure the attention mass assigned to each query’s
+positive documents as a proxy for retrieval quality. End-to-end training increases this attention mass
+by 6.59% relative to freezing the encoder.
+
+4.3   L ONG C ONTEXT
+
+As shown in Figure 1 (top right), ReLay-LM Pareto-dominates all evaluated baselines in terms of
+BEAM-IE accuracy and end-to-end latency at 1M tokens. This advantage persists even when con-
+structing the KV bank from scratch for each query. As conversation length increases, the accuracy
+of full-context methods deteriorates substantially faster than that of ReLay-LM. For example, in-
+creasing conversation length from 256K to 1M tokens reduces Qwen3.5-4B’s accuracy by 39.05
+percentage points, compared to only 5.71 percentage points for ReLay-LM (see Table 5). At 1M
+tokens, ReLay-LM outperforms the strongest baseline, MSA-4B with its retrieval harness, by 11.43
+percentage points while achieving 34% lower end-to-end latency.
+On RULER, ReLay-LM maintains nearly constant needle-in-a-haystack retrieval accuracy as context
+length increases from 8K to 32M tokens (Figure 1, bottom left). The accuracy of both full-context
+baselines deteriorates rapidly as context length increases. ReLay-LM independently encodes chunks
+of the context into its KV bank, allowing it to retrieve information well beyond the LLM’s native
+context window. Even at 32M tokens, ReLay-LM achieves 95.83% accuracy using exact top-k
+retrieval and 92.71% using CAGRA, requiring only two H100 GPUs.
+
+
+                                                         10
+Preprint
+
+
+
+
+4.4   I NFERENCE C OST S CALING
+
+We next measure how ReLay-LM’s serving cost scales with the amount of evidence, compared to
+placing the same evidence in the context of Qwen3-4B or Qwen3.5-4B. Figure 6 reports TTFT,
+decode throughput, and peak GPU memory on two H100 GPUs as evidence grows to 32M to-
+kens, for ReLay-LM with both exact top-k search and approximate top-k search with CAGRA [31].
+Appendix E describes the benchmark setup.
+For TTFT (top left), ReLay-LM stays nearly flat across the whole range when the bank is pre-
+computed, since it prefills only the question, whereas full-context TTFT grows superlinearly.
+Qwen3.5-4B’s hybrid linear attention slows this growth relative to Qwen3-4B, but its remaining
+full-attention layers still make prefill grow faster than linearly. When the bank must be built at re-
+quest time, the TTFT of ReLay-LM with exact top-k retrieval grows approximately linearly with
+evidence size and remains lower than that of full-context baselines at every evaluated size. CAGRA
+incurs additional index construction overhead, which can be amortized across multiple queries or
+long generations. For decode throughput (top right), exact top-k search scores every bank slot at
+each step, so its throughput falls as the bank grows, though far more slowly than full-context de-
+coding. Approximate search gives up some throughput on small banks but stays flat through 32M
+tokens. Full-context throughput drops quickly for Qwen3-4B, which attends over its entire KV cache
+at every step; linear attention slows, but does not stop, this decline for Qwen3.5-4B. For memory
+(bottom left), full-context models cache keys and values for the evidence in each of their attention
+layers, so Qwen3-4B runs out of memory beyond 1M tokens and Qwen3.5-4B beyond 4M tokens.
+ReLay-LM stores a single key and value per evidence token for one layer, so it serves up to 32M
+tokens on the same two GPUs.
+
+4.5   R E L AY H ARNESS FOR C ONTINUOUS C ONVERSATIONS
+
+To sustain a conversation beyond the LLM’s context window, an agent needs a way to remember
+earlier turns. Claude Code, for example, uses context compaction to carry a summary of earlier turns
+into the next window. Building on ReLay-LM’s strong performance on BEAM-IE (Section 4.3),
+we introduce the ReLay Harness, which stores past turns in the Retrieval Layer’s KV bank as the
+conversation unfolds. When the context window reaches Qwen3-4B’s native maximum context
+length, ReLay-LM finishes the current turn, encodes the window, and appends its keys and values
+to the bank (Figure 7, left). The conversation continues in a fresh window. At each decoding step,
+ReLay-LM can use the user’s question and its reply so far to retrieve relevant details from any earlier
+window.
+We compare ReLay-LM using the ReLay Harness against ReLay-LM with an empty KV bank using
+Claude Code’s compaction prompt and harness. For each method, we step through the reference
+conversations in BEAM 1M, computing the mean negative log-likelihood (NLL) per token of each
+assistant turn and updating the conversation memory accordingly. For the ReLay Harness, updat-
+ing the memory includes encoding the completed context window and rebuilding the CAGRA in-
+dex. For Claude Code’s compaction harness, memory updates include running the summarization
+prompt. As shown in Figure 7 (right), the ReLay Harness achieves lower per-turn NLL than sum-
+mary compaction. On average, the ReLay Harness spends less than half as much time updating
+conversation memory as compaction (5.6 vs. 13.1 minutes total per conversation).
+
+5     C ONCLUSION
+We introduce Retrieval Layers, which enable LLMs to retrieve information from large corpora
+through sparse top-k attention without prefilling retrieved text. We train the document encoder,
+Retrieval Layer, and LLM end-to-end. On multi-hop QA, ReLay-LM Pareto-dominates vanilla and
+post-trained RAG in terms of accuracy and per-query TTFT. On BEAM-IE at 1M tokens, ReLay-LM
+achieves higher accuracy and lower end-to-end latency than all evaluated baselines. It also main-
+tains high needle-in-a-haystack retrieval accuracy up to 32M tokens. Because retrieving at every
+decoding step reduces throughput, future work could let the model decide when and how much to
+retrieve. Multimodal encoders could also extend Retrieval Layers to images, video, and audio.
+
+
+
+
+                                                  11
+Preprint
+
+
+
+
+ACKNOWLEDGMENTS
+
+MG and RA received generous support from IBM. RA is also supported by the NSF Graduate Re-
+search Fellowship. This work was also supported by Google’s TPU Research Cloud (TRC) program.
+We thank Andrew Tang and Alex N. Wang for helpful discussions.
+
+
+R EFERENCES
+ [1] Payal Bajaj, Daniel Campos, Nick Craswell, Li Deng, Jianfeng Gao, Xiaodong Liu, Rangan
+     Majumder, Andrew McNamara, Bhaskar Mitra, Tri Nguyen, Mir Rosenberg, Xia Song, Alina
+     Stoica, Saurabh Tiwary, and Tong Wang. Ms marco: A human generated machine reading
+     comprehension dataset, 2018. URL https://arxiv.org/abs/1611.09268.
+
+ [2] Vincent-Pierre Berges, Barlas Oguz, Daniel Haziza, Wen-Tau Yih, Luke Zettlemoyer, and
+     Gargi Ghosh. Memory layers at scale. In Proceedings of the 42nd International Conference
+     on Machine Learning, volume 267 of Proceedings of Machine Learning Research, pp. 3831–
+     3842. PMLR, 2025. URL https://proceedings.mlr.press/v267/berges25a.
+     html.
+
+ [3] Sebastian Borgeaud, Arthur Mensch, Jordan Hoffmann, Trevor Cai, Eliza Rutherford, Katie
+     Millican, George Bm Van Den Driessche, Jean-Baptiste Lespiau, Bogdan Damoc, Aidan
+     Clark, Diego De Las Casas, Aurelia Guy, Jacob Menick, Roman Ring, Tom Hennigan, Saf-
+     fron Huang, Loren Maggiore, Chris Jones, Albin Cassirer, Andy Brock, Michela Paganini,
+     Geoffrey Irving, Oriol Vinyals, Simon Osindero, Karen Simonyan, Jack Rae, Erich Elsen, and
+     Laurent Sifre. Improving language models by retrieving from trillions of tokens. In Kama-
+     lika Chaudhuri, Stefanie Jegelka, Le Song, Csaba Szepesvari, Gang Niu, and Sivan Sabato
+     (eds.), Proceedings of the 39th International Conference on Machine Learning, volume 162
+     of Proceedings of Machine Learning Research, pp. 2206–2240. PMLR, 17–23 Jul 2022. URL
+     https://proceedings.mlr.press/v162/borgeaud22a.html.
+
+ [4] Shouyuan Chen, Sherman Wong, Liangjian Chen, and Yuandong Tian. Extending con-
+     text window of large language models via positional interpolation, 2023. URL https:
+     //arxiv.org/abs/2306.15595.
+
+ [5] Yu Chen, Runkai Chen, Sheng Yi, Xinda Zhao, Xiaohong Li, Jianjin Zhang, Jun Sun, Chuanrui
+     Hu, Yunyun Han, Lidong Bing, Yafeng Deng, and Tianqiao Chen. MSA: Memory sparse
+     attention for efficient end-to-end memory model scaling to 100M tokens, 2026. URL https:
+     //arxiv.org/abs/2603.23516.
+
+ [6] Qian Dong, Qingyao Ai, Hongning Wang, Yiding Liu, Haitao Li, Weihang Su, Yiqun Liu, Tat-
+     Seng Chua, and Shaoping Ma. Decoupling knowledge and context: An efficient and effective
+     retrieval augmented generation framework via cross attention. In Proceedings of the ACM on
+     Web Conference 2025, WWW ’25, pp. 4386–4395, New York, NY, USA, 2025. Association
+     for Computing Machinery. ISBN 9798400712746. doi: 10.1145/3696410.3714608. URL
+     https://doi.org/10.1145/3696410.3714608.
+
+ [7] Yunfan Gao, Yun Xiong, Xinyu Gao, Kangxiang Jia, Jinliu Pan, Yuxi Bi, Yi Dai, Jiawei Sun,
+     Meng Wang, and Haofen Wang. Retrieval-augmented generation for large language models:
+     A survey, 2024. URL https://arxiv.org/abs/2312.10997.
+
+ [8] Albert Gu and Tri Dao. Mamba: Linear-time sequence modeling with selective state spaces.
+     In First Conference on Language Modeling, 2024. URL https://openreview.net/
+     forum?id=tEYskw1VY2.
+
+ [9] Bernal Jiménez Gutiérrez, Yiheng Shu, Yu Gu, Michihiro Yasunaga, and Yu Su. Hip-
+     poRAG: Neurobiologically inspired long-term memory for large language models. In The
+     Thirty-eighth Annual Conference on Neural Information Processing Systems, 2024. URL
+     https://openreview.net/forum?id=hkujvAPVsg.
+
+
+                                              12
+Preprint
+
+
+
+
+[10] Kelvin Guu, Kenton Lee, Zora Tung, Panupong Pasupat, and Mingwei Chang. Retrieval
+     augmented language model pre-training. In Hal Daumé III and Aarti Singh (eds.), Pro-
+     ceedings of the 37th International Conference on Machine Learning, volume 119 of Pro-
+     ceedings of Machine Learning Research, pp. 3929–3938. PMLR, 13–18 Jul 2020. URL
+     https://proceedings.mlr.press/v119/guu20a.html.
+
+[11] Haoyu Han, Yu Wang, Harry Shomer, Kai Guo, Jiayuan Ding, Yongjia Lei, Mahantesh Ha-
+     lappanavar, Ryan A. Rossi, Subhabrata Mukherjee, Xianfeng Tang, Qi He, Zhigang Hua,
+     Bo Long, Tong Zhao, Neil Shah, Amin Javari, Yinglong Xia, and Jiliang Tang. Retrieval-
+     augmented generation with graphs (GraphRAG), 2025. URL https://arxiv.org/abs/
+     2501.00309.
+
+[12] Xanh Ho, Anh-Khoa Duong Nguyen, Saku Sugawara, and Akiko Aizawa. Constructing a
+     multi-hop QA dataset for comprehensive evaluation of reasoning steps. In Donia Scott, Nuria
+     Bel, and Chengqing Zong (eds.), Proceedings of the 28th International Conference on Compu-
+     tational Linguistics, pp. 6609–6625, Barcelona, Spain (Online), December 2020. International
+     Committee on Computational Linguistics. doi: 10.18653/v1/2020.coling-main.580. URL
+     https://aclanthology.org/2020.coling-main.580/.
+
+[13] Cheng-Ping Hsieh, Simeng Sun, Samuel Kriman, Shantanu Acharya, Dima Rekesh, Fei Jia,
+     and Boris Ginsburg. RULER: What’s the real context size of your long-context language
+     models? In First Conference on Language Modeling, 2024. URL https://openreview.
+     net/forum?id=kIoBbc76Sy.
+
+[14] Gautier Izacard, Patrick Lewis, Maria Lomeli, Lucas Hosseini, Fabio Petroni, Timo Schick,
+     Jane Dwivedi-Yu, Armand Joulin, Sebastian Riedel, and Edouard Grave. Atlas: Few-shot
+     learning with retrieval augmented language models. Journal of Machine Learning Research,
+     24(251):1–43, 2023. URL http://jmlr.org/papers/v24/23-0037.html.
+
+[15] Bowen Jin, Hansi Zeng, Zhenrui Yue, Jinsung Yoon, Sercan O Arik, Dong Wang, Hamed
+     Zamani, and Jiawei Han. Search-r1: Training LLMs to reason and leverage search engines with
+     reinforcement learning. In Second Conference on Language Modeling, 2025. URL https:
+     //openreview.net/forum?id=Rwhi91ideu.
+
+[16] Mandar Joshi, Eunsol Choi, Daniel Weld, and Luke Zettlemoyer. TriviaQA: A large scale
+     distantly supervised challenge dataset for reading comprehension. In Regina Barzilay and
+     Min-Yen Kan (eds.), Proceedings of the 55th Annual Meeting of the Association for Com-
+     putational Linguistics (Volume 1: Long Papers), pp. 1601–1611, Vancouver, Canada, July
+     2017. Association for Computational Linguistics. doi: 10.18653/v1/P17-1147. URL https:
+     //aclanthology.org/P17-1147/.
+
+[17] Vladimir Karpukhin, Barlas Oguz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov,
+     Danqi Chen, and Wen-tau Yih. Dense passage retrieval for open-domain question answering.
+     In Bonnie Webber, Trevor Cohn, Yulan He, and Yang Liu (eds.), Proceedings of the 2020
+     Conference on Empirical Methods in Natural Language Processing (EMNLP), pp. 6769–6781,
+     Online, November 2020. Association for Computational Linguistics. doi: 10.18653/v1/2020.
+     emnlp-main.550. URL https://aclanthology.org/2020.emnlp-main.550/.
+
+[18] Angelos Katharopoulos, Apoorv Vyas, Nikolaos Pappas, and François Fleuret. Transformers
+     are RNNs: Fast autoregressive transformers with linear attention. In Hal Daumé III and Aarti
+     Singh (eds.), Proceedings of the 37th International Conference on Machine Learning, volume
+     119 of Proceedings of Machine Learning Research, pp. 5156–5165. PMLR, 13–18 Jul 2020.
+     URL https://proceedings.mlr.press/v119/katharopoulos20a.html.
+
+[19] Omar Khattab and Matei Zaharia. ColBERT: Efficient and effective passage search via contex-
+     tualized late interaction over BERT. In Proceedings of the 43rd International ACM SIGIR Con-
+     ference on Research and Development in Information Retrieval, SIGIR ’20, pp. 39–48, New
+     York, NY, USA, 2020. Association for Computing Machinery. ISBN 9781450380164. doi:
+     10.1145/3397271.3401075. URL https://doi.org/10.1145/3397271.3401075.
+
+
+                                               13
+Preprint
+
+
+
+
+[20] Jang-Hyun Kim, Jinuk Kim, Sangwoo Kwon, Jae W. Lee, Sangdoo Yun, and Hyun Oh Song.
+     KVzip: Query-agnostic KV cache compression with context reconstruction. In The Thirty-
+     ninth Annual Conference on Neural Information Processing Systems, 2025. URL https:
+     //openreview.net/forum?id=JFygzwx8SJ.
+[21] Tom Kwiatkowski, Jennimaria Palomaki, Olivia Redfield, Michael Collins, Ankur Parikh,
+     Chris Alberti, Danielle Epstein, Illia Polosukhin, Jacob Devlin, Kenton Lee, Kristina
+     Toutanova, Llion Jones, Matthew Kelcey, Ming-Wei Chang, Andrew M. Dai, Jakob Uszko-
+     reit, Quoc Le, and Slav Petrov. Natural questions: A benchmark for question answering re-
+     search. Transactions of the Association for Computational Linguistics, 7:452–466, 2019. doi:
+     10.1162/tacl a 00276. URL https://aclanthology.org/Q19-1026/.
+[22] Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu,
+     Joseph Gonzalez, Hao Zhang, and Ion Stoica. Efficient memory management for large lan-
+     guage model serving with pagedattention. In Proceedings of the 29th Symposium on Oper-
+     ating Systems Principles, SOSP ’23, pp. 611–626, New York, NY, USA, 2023. Association
+     for Computing Machinery. ISBN 9798400702297. doi: 10.1145/3600006.3613165. URL
+     https://doi.org/10.1145/3600006.3613165.
+[23] Guillaume Lample, Alexandre Sablayrolles, Marc' Aurelio Ranzato, Ludovic Denoyer,
+     and Herve Jegou.      Large memory layers with product keys.       In H. Wallach,
+     H. Larochelle, A. Beygelzimer, F. d'Alché-Buc, E. Fox, and R. Garnett (eds.), Ad-
+     vances in Neural Information Processing Systems, volume 32. Curran Associates, Inc.,
+     2019. URL https://proceedings.neurips.cc/paper_files/paper/2019/
+     file/9d8df73a3cfbf3c5b47bc9b50f214aff-Paper.pdf.
+[24] Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Na-
+     man Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, Sebastian Riedel,
+     and Douwe Kiela. Retrieval-augmented generation for knowledge-intensive nlp tasks. In
+     H. Larochelle, M. Ranzato, R. Hadsell, M.F. Balcan, and H. Lin (eds.), Advances in Neu-
+     ral Information Processing Systems, volume 33, pp. 9459–9474. Curran Associates, Inc.,
+     2020. URL https://proceedings.neurips.cc/paper_files/paper/2020/
+     file/6b493230205f780e1bc26945df7481e5-Paper.pdf.
+[25] Yuhong Li, Yingbing Huang, Bowen Yang, Bharat Venkitesh, Acyr Locatelli, Hanchen Ye,
+     Tianle Cai, Patrick Lewis, and Deming Chen. Snapkv: Llm knows what you are looking for
+     before generation. In A. Globerson, L. Mackey, D. Belgrave, A. Fan, U. Paquet, J. Tomczak,
+     and C. Zhang (eds.), Advances in Neural Information Processing Systems, volume 37,
+     pp. 22947–22970. Curran Associates, Inc., 2024. doi: 10.52202/079017-0722. URL
+     https://proceedings.neurips.cc/paper_files/paper/2024/file/
+     28ab418242603e0f7323e54185d19bde-Paper-Conference.pdf.
+[26] Xi Victoria Lin, Xilun Chen, Mingda Chen, Weijia Shi, Maria Lomeli, Rich James, Pedro
+     Rodriguez, Jacob Kahn, Gergely Szilvasy, Mike Lewis, Luke Zettlemoyer, and Scott Yih.
+     RA-DIT: Retrieval-augmented dual instruction tuning. In The Twelfth International Confer-
+     ence on Learning Representations, 2024. URL https://openreview.net/forum?
+     id=22OTbutug9.
+[27] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee.           Visual instruc-
+     tion tuning.  In A. Oh, T. Naumann, A. Globerson, K. Saenko, M. Hardt, and
+     S. Levine (eds.), Advances in Neural Information Processing Systems, volume 36,
+     pp. 34892–34916. Curran Associates, Inc., 2023. doi: 10.52202/075280-1516. URL
+     https://proceedings.neurips.cc/paper_files/paper/2023/file/
+     6dcf277ea32ce3288914faf369fe6de0-Paper-Conference.pdf.
+[28] Arvind Neelakantan, Tao Xu, Raul Puri, Alec Radford, Jesse Michael Han, Jerry Tworek, Qim-
+     ing Yuan, Nikolas Tezak, Jong Wook Kim, Chris Hallacy, Johannes Heidecke, Pranav Shyam,
+     Boris Power, Tyna Eloundou Nekoul, Girish Sastry, Gretchen Krueger, David Schnurr, Fe-
+     lipe Petroski Such, Kenny Hsu, Madeleine Thompson, Tabarak Khan, Toki Sherbakov, Joanne
+     Jang, Peter Welinder, and Lilian Weng. Text and code embeddings by contrastive pre-training,
+     2022. URL https://arxiv.org/abs/2201.10005.
+
+
+                                               14
+Preprint
+
+
+
+
+[29] Rodrigo Nogueira and Kyunghyun Cho.    Passage re-ranking with BERT.                CoRR,
+     abs/1901.04085, 2019. URL http://arxiv.org/abs/1901.04085.
+
+[30] NVIDIA. NVIDIA Nemotron Nano 2: An accurate and efficient hybrid Mamba-Transformer
+     reasoning model, 2025. URL https://arxiv.org/abs/2508.14444.
+
+[31] Hiroyuki Ootomo, Akira Naruse, Corey Nolet, Ray Wang, Tamas Feher, and Yong Wang. CA-
+     GRA: Highly parallel graph construction and approximate nearest neighbor search for GPUs.
+     In 2024 IEEE 40th International Conference on Data Engineering (ICDE), pp. 4236–4247.
+     IEEE, 2024. doi: 10.1109/ICDE60146.2024.00323. URL https://doi.org/10.1109/
+     ICDE60146.2024.00323.
+
+[32] Charles Packer, Sarah Wooders, Kevin Lin, Vivian Fang, Shishir G. Patil, Ion Stoica, and
+     Joseph E. Gonzalez. MemGPT: Towards LLMs as operating systems. arXiv preprint
+     arXiv:2310.08560v2, 2024. URL https://arxiv.org/abs/2310.08560v2.
+
+[33] Bowen Peng, Jeffrey Quesnelle, Honglu Fan, and Enrico Shippole. YaRN: Efficient con-
+     text window extension of large language models. In The Twelfth International Conference
+     on Learning Representations, 2024. URL https://openreview.net/forum?id=
+     wHBfxhZu1u.
+
+[34] Qwen Team. Qwen3.5: Towards native multimodal agents, February 2026. URL https:
+     //qwen.ai/blog?id=qwen3.5. Checkpoint: https://huggingface.co/Qwen/
+     Qwen3.5-4B.
+
+[35] Pranav Rajpurkar, Jian Zhang, Konstantin Lopyrev, and Percy Liang. SQuAD: 100,000+ ques-
+     tions for machine comprehension of text. In Jian Su, Kevin Duh, and Xavier Carreras (eds.),
+     Proceedings of the 2016 Conference on Empirical Methods in Natural Language Processing,
+     pp. 2383–2392, Austin, Texas, November 2016. Association for Computational Linguistics.
+     doi: 10.18653/v1/D16-1264. URL https://aclanthology.org/D16-1264/.
+
+[36] Korbinian Randl, Guido Rocchietti, Aron Henriksson, Ziawasch Abedjan, Tony Lindgren,
+     and John Pavlopoulos. Quantifying retriever-generator alignment in RAG with local expla-
+     nations. In Hung-Yi Lee, Sunipa Dev, Jessy Li, and Desmond Elliott (eds.), Findings of the
+     Association for Computational Linguistics: EMNLP 2026, pp. 52217–52241, Budapest, Hun-
+     gary, October 2026. Association for Computational Linguistics. ISBN 979-8-89176-462-0.
+     doi: 10.18653/2026.findings-emnlp.2433. URL https://aclanthology.org/2026.
+     findings-emnlp.2433/.
+
+[37] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang,
+     Mingchuan Zhang, Y. K. Li, Y. Wu, and Daya Guo. Deepseekmath: Pushing the limits of math-
+     ematical reasoning in open language models, 2024. URL https://arxiv.org/abs/
+     2402.03300.
+
+[38] Chihiro Taguchi, Seiji Maekawa, and Nikita Bhutani. Efficient context selection for long-
+     context QA: No tuning, no iteration, just adaptive-k. In Christos Christodoulopoulos, Tan-
+     moy Chakraborty, Carolyn Rose, and Violet Peng (eds.), Proceedings of the 2025 Confer-
+     ence on Empirical Methods in Natural Language Processing, pp. 20105–20130, Suzhou,
+     China, November 2025. Association for Computational Linguistics. ISBN 979-8-89176-332-6.
+     doi: 10.18653/v1/2025.emnlp-main.1017. URL https://aclanthology.org/2025.
+     emnlp-main.1017/.
+
+[39] Mohammad Tavakoli, Alireza Salemi, Carrie Ye, Mohamed Abdalla, Hamed Zamani, and
+     J. Ross Mitchell. Beyond a million tokens: Benchmarking and enhancing long-term memory
+     in LLMs. In The Fourteenth International Conference on Learning Representations, 2026.
+     URL https://openreview.net/forum?id=y59hf5lrMn.
+
+[40] Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. MuSiQue:
+     Multihop questions via single-hop question composition. Transactions of the Association for
+     Computational Linguistics, 10:539–554, 2022. doi: 10.1162/tacl a 00475. URL https:
+     //aclanthology.org/2022.tacl-1.31/.
+
+
+                                              15
+Preprint
+
+
+
+
+[41] Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. Interleav-
+     ing retrieval with chain-of-thought reasoning for knowledge-intensive multi-step questions.
+     In Anna Rogers, Jordan Boyd-Graber, and Naoaki Okazaki (eds.), Proceedings of the 61st
+     Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Pa-
+     pers), pp. 10014–10037, Toronto, Canada, July 2023. Association for Computational Linguis-
+     tics. doi: 10.18653/v1/2023.acl-long.557. URL https://aclanthology.org/2023.
+     acl-long.557/.
+[42] Aaron van den Oord, Yazhe Li, and Oriol Vinyals. Representation learning with contrastive
+     predictive coding, 2019. URL https://arxiv.org/abs/1807.03748.
+[43] Weizhi Wang, Li Dong, Hao Cheng, Xiaodong Liu, Xifeng Yan, Jianfeng Gao, and Furu Wei.
+     Augmenting language models with long-term memory. In Thirty-seventh Conference on Neu-
+     ral Information Processing Systems, 2023. URL https://openreview.net/forum?
+     id=BryMFPQ4L6.
+[44] Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, brian ichter, Fei Xia, Ed H. Chi,
+     Quoc V Le, and Denny Zhou. Chain of thought prompting elicits reasoning in large language
+     models. In Alice H. Oh, Alekh Agarwal, Danielle Belgrave, and Kyunghyun Cho (eds.), Ad-
+     vances in Neural Information Processing Systems, 2022. URL https://openreview.
+     net/forum?id=_VjQlMeSB_J.
+[45] Jason Wei, Karina Nguyen, Hyung Won Chung, Yunxin Joy Jiao, Spencer Papay, Amelia
+     Glaese, John Schulman, and William Fedus. Measuring short-form factuality in large language
+     models, 2024. URL https://arxiv.org/abs/2411.04368.
+[46] Lee Xiong, Chenyan Xiong, Ye Li, Kwok-Fung Tang, Jialin Liu, Paul N. Bennett, Junaid
+     Ahmed, and Arnold Overwijk. Approximate nearest neighbor negative contrastive learning for
+     dense text retrieval. In International Conference on Learning Representations, 2021. URL
+     https://openreview.net/forum?id=zeFrfgyZln.
+[47] An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu,
+     Chang Gao, Chengen Huang, Chenxu Lv, Chujie Zheng, Dayiheng Liu, Fan Zhou, Fei Huang,
+     Feng Hu, Hao Ge, Haoran Wei, Huan Lin, Jialong Tang, Jian Yang, Jianhong Tu, Jianwei
+     Zhang, Jianxin Yang, Jiaxi Yang, Jing Zhou, Jingren Zhou, Junyang Lin, Kai Dang, Keqin
+     Bao, Kexin Yang, Le Yu, Lianghao Deng, Mei Li, Mingfeng Xue, Mingze Li, Pei Zhang, Peng
+     Wang, Qin Zhu, Rui Men, Ruize Gao, Shixuan Liu, Shuang Luo, Tianhao Li, Tianyi Tang,
+     Wenbiao Yin, Xingzhang Ren, Xinyu Wang, Xinyu Zhang, Xuancheng Ren, Yang Fan, Yang
+     Su, Yichang Zhang, Yinger Zhang, Yu Wan, Yuqiong Liu, Zekun Wang, Zeyu Cui, Zhenru
+     Zhang, Zhipeng Zhou, and Zihan Qiu. Qwen3 technical report, 2025. URL https://
+     arxiv.org/abs/2505.09388.
+[48] Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Bengio, William Cohen, Ruslan Salakhutdi-
+     nov, and Christopher D. Manning. HotpotQA: A dataset for diverse, explainable multi-hop
+     question answering. In Ellen Riloff, David Chiang, Julia Hockenmaier, and Jun’ichi Tsujii
+     (eds.), Proceedings of the 2018 Conference on Empirical Methods in Natural Language Pro-
+     cessing, pp. 2369–2380, Brussels, Belgium, October-November 2018. Association for Compu-
+     tational Linguistics. doi: 10.18653/v1/D18-1259. URL https://aclanthology.org/
+     D18-1259/.
+[49] Howard Yen, Tianyu Gao, and Danqi Chen. Long-context language modeling with parallel
+     context encoding. In Lun-Wei Ku, Andre Martins, and Vivek Srikumar (eds.), Proceedings of
+     the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long
+     Papers), pp. 2588–2610, Bangkok, Thailand, August 2024. Association for Computational
+     Linguistics. doi: 10.18653/v1/2024.acl-long.142. URL https://aclanthology.org/
+     2024.acl-long.142/.
+[50] Qiying Yu, Zheng Zhang, Ruofei Zhu, Yufeng Yuan, Xiaochen Zuo, Yu Yue, Weinan Dai,
+     Tiantian Fan, Gaohong Liu, Juncai Liu, Lingjun Liu, Xin Liu, Haibin Lin, Zhiqi Lin, Bole
+     Ma, Guangming Sheng, Yuxuan Tong, Chi Zhang, Mofan Zhang, Ru Zhang, Wang Zhang,
+     Hang Zhu, Jinhua Zhu, Jiaze Chen, Jiangjie Chen, Chengyi Wang, Hongli Yu, Yuxuan Song,
+     Xiangpeng Wei, Hao Zhou, Jingjing Liu, Wei-Ying Ma, Ya-Qin Zhang, Lin Yan, Yonghui Wu,
+
+
+                                              16
+Preprint
+
+
+
+
+     and Mingxuan Wang. DAPO: An open-source LLM reinforcement learning system at scale. In
+     The Thirty-ninth Annual Conference on Neural Information Processing Systems, 2025. URL
+     https://openreview.net/forum?id=2a36EMSSTp.
+[51] Wenzheng Zhang, Xi Victoria Lin, Karl Stratos, Wen-tau Yih, and Mingda Chen. ImpRAG:
+     Retrieval-augmented generation with implicit queries. In Christos Christodoulopoulos, Tan-
+     moy Chakraborty, Carolyn Rose, and Violet Peng (eds.), Findings of the Association for Com-
+     putational Linguistics: EMNLP 2025, pp. 8888–8900, Suzhou, China, November 2025. As-
+     sociation for Computational Linguistics. ISBN 979-8-89176-335-7. doi: 10.18653/v1/2025.
+     findings-emnlp.472. URL https://aclanthology.org/2025.findings-emnlp.
+     472/.
+[52] Yanzhao Zhang, Mingxin Li, Dingkun Long, Xin Zhang, Huan Lin, Baosong Yang, Pengjun
+     Xie, An Yang, Dayiheng Liu, Junyang Lin, Fei Huang, and Jingren Zhou. Qwen3 embedding:
+     Advancing text embedding and reranking through foundation models, 2025. URL https:
+     //arxiv.org/abs/2506.05176.
+
+
+
+
+                                              17
+Preprint
+
+
+
+
+A PPENDIX
+
+A Additional Implementation Details                                                                 19
+  A.1 Training Data . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+  A.2 Training Stages . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+  A.3 Inference . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+B Multi-hop QA Details and Results                                                                  20
+  B.1 Setup . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+  B.2 Results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+C BEAM Details and Results                                                                          22
+  C.1 Setup . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+  C.2 Results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+D RULER Details and Results                                                                         23
+  D.1 Setup . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+  D.2 Results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+E Inference Cost Scaling Setup                                                                       23
+F Ablations                                                                                           23
+  F.1   Setup . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+  F.2   Retrieval Layer Position. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 24
+  F.3   End-to-End Training . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 24
+  F.4   Document-Access Loss . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+  F.5   Sparse versus Dense Lookup . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+  F.6   Training Stages . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+  F.7   Retrieval Attention Temperature . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+  F.8   Multiple Retrieval Layers . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+  F.9   Token-Level versus Chunk-Level Retrieval . . . . . . . . . . . . . . . . . . . . . . . 27
+G LLM Judge Setup                                                                                    28
+
+
+
+
+                                                  18
+Preprint
+
+
+
+
+A      A DDITIONAL I MPLEMENTATION D ETAILS
+
+A.1     T RAINING DATA
+
+Table 2 details the data mixture we use for the SFT stage of post-training. During RL, we rotate
+between questions from all three multi-hop QA datasets. The corpus sizes are 1.37M tokens for
+HotpotQA (9,811 documents), 1.43M tokens for MuSiQue (11,656 documents), and 727,652 tokens
+for 2WikiMultihopQA (6,119 documents).
+
+
+                                Table 2: SFT training data composition.
+                                                                  CoT + answer Document          Total
+           Source                                         Rows
+                                                                         tokens   tokens       tokens
+           Science Document QA                          400,000        215.97M     1.94B   2.16B
+           Diverse Document QA (hard-neg, think)        400,000        204.56M     2.29B   2.49B
+           Wikipedia Multi-hop QA (custom)              400,000        216.80M   599.60M 816.40M
+           MS-MARCO                                     240,257        115.56M    84.33M 199.89M
+           TriviaQA                                      28,932          9.20M    89.92M 99.12M
+           Natural Questions                             47,457         11.44M    27.29M 38.73M
+           SQuAD                                         41,862         17.04M    35.75M 52.79M
+           HotpotQA                                      41,492         10.04M    23.28M 33.32M
+           Total                                   1,600,000           800.61M        5.09B    5.89B
+
+
+
+A.2     T RAINING S TAGES
+
+Table 3 details the four SFT stages and the RL stage. During RL, we train LoRA adapters on the
+attention and MLP projections of both the encoder and LLM, together with the Retrieval Layer. The
+base encoder and LLM weights remain frozen. The encoder-side projections that write keys and
+values to the bank use the encoder learning rate. Each step samples 16 rollouts per question for 32
+questions from one benchmark. DAPO uses lower and upper clipping ratios of 0.2 and 0.28 and a
+soft overlong penalty with a 384-token cache and weight 0.2.
+
+
+Table 3: ReLay-LM training stages. Let ψ, ϕ, and θ denote the Retrieval Layer, document encoder,
+and LLM parameters, respectively.
+                                                             SFT                                 RL
+                                    Stage 1   Stage 2        Stage 3       Stage 4             Stage 5
+    Algorithm / Optimizer                               SFT / AdamW                       DAPO / AdamW
+    Steps                             5K       5K             5K             85K                300
+    Trainable parameters               ψ       ψ, ϕ           ψ, ϕ          ψ, ϕ, θ       ψ, ϕLoRA , θLoRA
+    LoRA rank / α                                             –                                64 / 32
+    λLM                               0        0        1             1                           –
+    λacc                             0.1      0.1      0.1           0.1                          0
+    ψ Peak LR                      1×10−4 1×10−4 1×10−4           1×10−4                       3×10−5
+                                                  −5       −5
+    ϕ Peak LR                         –     1×10     1×10         1×10−5                       1×10−4
+    θ Peak LR                         –        –        –         1×10−5                       3×10−5
+    LR warmup steps                  500      500      500         8,000                          5
+    LR schedule                    Constant Constant Constant Cosine Decay to 0                Constant
+    Batch size                        16           16    16              16                        32
+    Rollouts per question              –           –      –               –                        16
+    Maximum answer token length                         512                                     1,024
+    KV bank size                       Up to 4,096 document tokens per question               Full corpus
+
+
+                                                        19
+Preprint
+
+
+
+
+A.3    I NFERENCE
+
+KV bank construction. We split the corpus for each task into chunks of at most 256 tokens and
+encode each chunk independently with the bidirectional document encoder. Padding is masked
+and excluded from the bank. For multi-hop QA, each benchmark has its own KV bank, which
+is built once and shared by every question. For the matched BEAM benchmark, we rebuild each
+conversation’s KV bank for every timed request. For RULER, each question has its own KV bank.
+
+Sparse Top-k Lookup. Each of the four query heads of the Retrieval Layer selects its top-k bank
+entries in two steps. First, CAGRA [31] searches a graph index over the bank keys and returns a
+set of candidates. Second, we rerank the candidates by their exact inner-product scores against the
+stored bank keys and keep the top k. The index graph is built with NN-descent at graph degree
+64 (intermediate degree 128). For RULER, the index stores INT8 keys and search data, with FP32
+per-row key scales and FP16 values, and uses an internal list of 2,048, width 4, and 180 random
+samplings. For multi-hop QA and BEAM, the index uses BF16 bank keys and values and FP16
+search data, with an internal list of 256, width 14, and one random sampling. In all cases, the index
+uses multi-CTA search, team size 16, automatic iteration counts, and reranks 256 candidates to the
+top 64.
+
+Serving. We serve ReLay-LM with a custom vLLM [22] implementation of the Retrieval Layer.
+Multi-hop QA runs on a single H100 80GB GPU. The matched BEAM benchmark uses four H100
+80GB GPUs per request. RULER runs on two H100 80GB GPUs: vLLM shards the LLM weights
+with standard tensor parallelism, and we shard the bank by rows. Each GPU stores a contiguous half
+of the bank’s keys and values, with their per-row scales, and builds its own CAGRA index over that
+half. The Retrieval Layer’s weights and queries are replicated on both GPUs, and both indices use
+the same INT8 quantization scale, computed as a maximum across the two GPUs. At each position,
+each GPU searches and reranks its own half and keeps its local top 64 entries. The GPUs then all-
+gather only these scores to select the global top 64 and compute the softmax over them, and each
+GPU computes the weighted sum of its own selected values, which is combined with an all-reduce.
+Generation uses temperature 0.6, top-p 0.95, top-k 20, and at most 4,096 output tokens.
+
+B     M ULTI - HOP QA D ETAILS AND R ESULTS
+B.1   S ETUP
+
+RAG retrieval and prompting. We split each corpus into 256-token chunks, keeping at most
+the first four chunks of each document, as in the ReLay-LM bank, and embed every chunk once
+with last-token pooling. For each question, we embed the question, rank the chunks by cosine
+similarity, and place the top K chunks in the reader’s prompt as [Document:] blocks, followed
+by the question. At evaluation, we sweep K ∈ {2, 3, 5, 10, 20}, retrieve from the same corpora as
+ReLay-LM, and use the same generation settings as ReLay-LM (Appendix A.3) with a 12,288-token
+context.
+
+RAG SFT and RL. We fine-tune Qwen3-4B on the same SFT data as ReLay-LM (Appendix A.1).
+For each sample, we place the positive chunks and the hard negatives (up to 16 chunks) into the
+prompt in a shuffled order, followed by the question. The target is the existing reasoning trace and
+answer, and the cross-entropy loss is applied to response tokens only. We train for 100K steps with
+a peak learning rate of 1 × 10−5 , 8K warmup steps, and cosine decay to zero. All other training
+hyperparameters match ReLay-LM’s SFT (Table 3). Starting from the SFT checkpoint, we apply
+DAPO to rank-64 LoRA adapters on the reader’s attention and MLP projections. RAG@20 uses the
+same 300-step schedule, reader learning rate, batch size, and rollout settings as ReLay-LM (Table 3).
+The embedding retriever stays fixed and supplies the top 20 chunks from the benchmark corpus for
+the reader’s prompt.
+
+B.2   R ESULTS
+
+Table 4 compares accuracy and serving costs for ReLay-LM and the RAG variants across the multi-
+hop benchmarks and retrieval budgets.
+
+
+                                                 20
+Preprint
+
+
+
+
+  Table 4: Multi-hop QA accuracy and serving cost across reader training and retrieval budgets.
+                                              Accuracy          TTFT     Throughput
+                       Method        K
+                                                   (%)           (ms)        (tok/s)
+                       HotpotQA
+                       Qwen3-4B RAG 2     67.84 ± 1.37   31.83 ± 0.08   200.7 ± 0.0
+                                     3    73.05 ± 1.03   31.92 ± 0.07   200.4 ± 0.1
+                                     5    76.43 ± 1.48   33.02 ± 0.20   199.7 ± 0.1
+                                     10   81.51 ± 0.60   39.77 ± 0.25   198.1 ± 0.1
+                                     20   82.55 ± 0.90   60.05 ± 0.09   195.0 ± 0.1
+                       SFT RAG       2    66.93 ± 0.98   31.94 ± 0.22   201.0 ± 0.1
+                                     3    67.19 ± 1.79   32.18 ± 0.06   200.7 ± 0.1
+                                     5    72.79 ± 0.90   33.15 ± 0.18   200.1 ± 0.1
+                                     10   78.39 ± 0.98   39.55 ± 0.07   198.1 ± 0.1
+                                     20   79.04 ± 0.23   59.77 ± 0.13   195.1 ± 0.1
+                       SFT+RL RAG    2    68.36 ± 0.68   32.47 ± 0.06   202.1 ± 0.0
+                                     3    74.22 ± 0.78   32.69 ± 0.11   201.8 ± 0.0
+                                     5    79.30 ± 1.03   33.59 ± 0.15   201.1 ± 0.0
+                                     10   80.99 ± 2.83   40.22 ± 0.14   199.2 ± 0.0
+                                     20   82.94 ± 1.48   60.37 ± 0.03   196.1 ± 0.0
+                       ReLay-LM-SFT –     63.93 ± 3.37   16.96 ± 0.29   179.2 ± 0.2
+                       ReLay-LM      –    78.26 ± 1.13   18.05 ± 0.09   177.6 ± 0.2
+                       MuSiQue
+                       Qwen3-4B RAG 2     22.79 ± 0.23   32.09 ± 0.20   200.8 ± 0.0
+                                     3    27.99 ± 1.37   32.39 ± 0.27   200.5 ± 0.0
+                                     5    31.38 ± 0.81   33.24 ± 0.13   199.9 ± 0.0
+                                     10   34.64 ± 0.23   39.27 ± 0.10   198.1 ± 0.0
+                                     20   37.24 ± 1.58   56.37 ± 0.10   195.3 ± 0.0
+                       SFT RAG       2    23.57 ± 0.45   32.51 ± 0.30   202.2 ± 0.1
+                                     3    23.83 ± 1.41   32.89 ± 0.12   201.9 ± 0.0
+                                     5    23.96 ± 1.26   33.56 ± 0.14   201.3 ± 0.0
+                                     10   28.12 ± 1.17   39.68 ± 0.16   199.4 ± 0.0
+                                     20   27.73 ± 2.07   56.89 ± 0.16   196.7 ± 0.0
+                       SFT+RL RAG    2    28.65 ± 0.81   31.82 ± 0.30   200.5 ± 0.0
+                                     3    33.59 ± 1.17   32.07 ± 0.26   200.2 ± 0.0
+                                     5    37.37 ± 0.60   32.94 ± 0.24   199.6 ± 0.0
+                                     10   41.80 ± 1.03   39.35 ± 0.09   198.0 ± 0.0
+                                     20   42.19 ± 1.03   56.59 ± 0.05   195.2 ± 0.1
+                       ReLay-LM-SFT –     22.01 ± 0.98   18.05 ± 0.02   181.3 ± 0.1
+                       ReLay-LM      –    51.04 ± 2.60   17.04 ± 0.16   177.5 ± 0.3
+                       2WikiMultihopQA
+                       Qwen3-4B RAG 2     46.09 ± 0.39   32.50 ± 0.04   202.4 ± 0.1
+                                     3    47.14 ± 1.93   32.86 ± 0.10   202.1 ± 0.0
+                                     5    49.87 ± 0.81   33.84 ± 0.12   201.4 ± 0.1
+                                     10   51.17 ± 2.38   39.04 ± 0.17   199.8 ± 0.0
+                                     20   52.86 ± 0.45   56.48 ± 0.09   197.0 ± 0.1
+                       SFT RAG       2    46.35 ± 1.26   31.87 ± 0.16   200.8 ± 0.1
+                                     3    49.22 ± 0.39   32.17 ± 0.20   200.5 ± 0.1
+                                     5    47.40 ± 1.97   33.12 ± 0.28   199.8 ± 0.1
+                                     10   54.95 ± 0.81   38.59 ± 0.15   198.4 ± 0.1
+                                     20   55.34 ± 0.81   56.21 ± 0.22   195.6 ± 0.1
+                       SFT+RL RAG    2    55.99 ± 0.90   32.14 ± 0.24   201.2 ± 0.0
+                                     3    57.55 ± 1.58   32.31 ± 0.10   200.9 ± 0.0
+                                     5    61.98 ± 0.60   33.43 ± 0.03   200.3 ± 0.0
+                                     10   63.15 ± 1.19   38.74 ± 0.06   198.6 ± 0.0
+                                     20   65.10 ± 1.26   55.86 ± 0.12   195.7 ± 0.0
+                       ReLay-LM-SFT –     48.18 ± 1.48   16.45 ± 0.07   181.0 ± 0.1
+                       ReLay-LM      –    82.16 ± 1.19   17.45 ± 0.15   180.4 ± 0.1
+                       Average
+                       Qwen3-4B RAG 2     45.57 ± 0.57   32.14 ± 0.06   201.3 ± 0.0
+                                     3    49.39 ± 0.91   32.39 ± 0.05   201.0 ± 0.0
+                                     5    52.56 ± 0.08   33.37 ± 0.07   200.4 ± 0.0
+                                     10   55.77 ± 0.62   39.36 ± 0.08   198.7 ± 0.0
+                                     20   57.55 ± 0.91   57.63 ± 0.05   195.8 ± 0.0
+                       SFT RAG       2    45.62 ± 0.40   32.11 ± 0.07   201.3 ± 0.0
+                                     3    46.74 ± 0.78   32.41 ± 0.04   201.0 ± 0.0
+                                     5    48.05 ± 0.98   33.28 ± 0.15   200.4 ± 0.0
+                                     10   53.82 ± 0.98   39.27 ± 0.03   198.6 ± 0.0
+                                     20   54.04 ± 0.90   57.63 ± 0.15   195.8 ± 0.0
+                       SFT+RL RAG    2    51.00 ± 0.53   32.14 ± 0.18   201.3 ± 0.0
+                                     3    55.12 ± 0.80   32.36 ± 0.11   201.0 ± 0.0
+                                     5    59.55 ± 0.49   33.32 ± 0.05   200.3 ± 0.0
+                                     10   61.98 ± 0.98   39.43 ± 0.05   198.6 ± 0.0
+                                     20   63.41 ± 1.16   57.61 ± 0.04   195.7 ± 0.0
+                       ReLay-LM-SFT –     44.70 ± 1.54   17.15 ± 0.11   180.5 ± 0.1
+                       ReLay-LM      –    70.49 ± 0.89   17.51 ± 0.08   178.5 ± 0.0
+
+
+
+
+                                                  21
+Preprint
+
+
+
+
+C     BEAM D ETAILS AND R ESULTS
+C.1   S ETUP
+
+Baselines. We compare ReLay-LM to three kinds of baselines. The full-context baselines are
+Qwen3-4B and Qwen3.5-4B, which read the entire conversation in their prompt. Both Qwen3-
+4B and Qwen3.5-4B extend their context with YaRN [33]. As a KV cache compression baseline,
+SnapKV [25] prefills the full conversation with Qwen3-4B and then keeps 1/32 of its KV cache,
+selected once over the whole input. Finally, MSA-4B is a sparse-attention baseline that retrieves
+from an encoded memory of the conversation. We evaluate MSA-4B with and without its retrieval
+harness, Memory Interleave. The harness alternates between adding retrieved documents to the
+context and regenerating the answer for up to four model calls. Without the harness, MSA-4B
+answers directly after a single retrieval. All baselines use the same sampling settings as ReLay-LM.
+
+Split. We use BEAM’s information-extraction questions because each asks for a specific fact
+stated somewhere in the conversation, so answering requires locating a few relevant turns within
+a very long input. This is the retrieval problem the Retrieval Layer is designed for, while BEAM’s
+other categories, such as summarization and instruction following, test abilities other than retrieval.
+
+C.2   R ESULTS
+
+Table 5 compares information extraction accuracy and serving costs for ReLay-LM and the baselines
+on BEAM conversations from 128K to 1M tokens in length.
+
+
+               Table 5: BEAM information-extraction results from 128K to 1M tokens.
+                                                    Accuracy     TTFT Decode End-to-end
+           Length Method
+                                                         (%)       (s)    (s)        (s)
+           128K     ReLay-LM                            47.01    5.267 4.037          9.304
+                    ReLay-LM-SFT                        38.46    5.280 8.859         14.139
+                    Qwen3-4B                            39.32    3.334 5.338          8.672
+                    Qwen3.5-4B                          53.85    1.613 10.898        12.511
+                    SnapKV 32x (Qwen3-4B)               36.75    3.887 8.214         12.101
+                    Memory Sparse Attention (MSA)       46.15    2.582 3.205          6.052
+                    MSA (w/o retrieval harness)          3.42    2.597 1.828          4.424
+           256K     ReLay-LM                            48.57    5.969 5.843         11.813
+                    ReLay-LM-SFT                        35.24    5.969 6.868         12.838
+                    Qwen3-4B                            14.29   10.723 27.810        38.533
+                    Qwen3.5-4B                          57.14    4.020 13.442        17.461
+                    SnapKV 32x (Qwen3-4B)               25.71   11.597 9.041         20.638
+                    Memory Sparse Attention (MSA)       29.52    5.113 3.560          8.949
+                    MSA (w/o retrieval harness)          3.33    5.046 2.460          7.506
+           512K     ReLay-LM                            47.62    7.524 5.599         13.122
+                    ReLay-LM-SFT                        32.86    7.546 7.672         15.218
+                    Qwen3-4B                             0.00   38.698 42.143        80.841
+                    Qwen3.5-4B                          32.38   11.830 18.534        30.364
+                    SnapKV 32x (Qwen3-4B)                8.10   40.753 19.539        60.293
+                    Memory Sparse Attention (MSA)       29.05    9.864 3.062         13.187
+                    MSA (w/o retrieval harness)          1.90    9.889 3.270         13.159
+           1M       ReLay-LM                            42.86 10.067 5.563          15.630
+                    ReLay-LM-SFT                        30.00 10.678 8.416          19.094
+                    Qwen3-4B                             0.00 153.451 77.494       230.945
+                    Qwen3.5-4B                          18.10 38.620 29.761         68.380
+                    SnapKV 32x (Qwen3-4B)                1.43 155.251 46.639       201.890
+                    Memory Sparse Attention (MSA)       31.43 20.027 3.369          23.678
+                    MSA (w/o retrieval harness)          0.95 20.041 2.962          23.003
+
+
+
+                                                  22
+Preprint
+
+
+
+
+D     RULER D ETAILS AND R ESULTS
+D.1    S ETUP
+
+Baselines. We compare ReLay-LM to full-context baselines of Qwen3-4B and Qwen3.5-4B to
+evaluate the difference between finding a needle in a Retrieval Layer and finding it in the native KV
+cache. Both full-context baselines use YaRN [33] for context extension.
+
+D.2    R ESULTS
+
+Table 6 reports mean RULER accuracy across SA1–SA3 for each method and context length from
+8K to 32M tokens.
+
+    Table 6: Mean RULER accuracy (%) across SA1–SA3. OOM indicates a GPU memory limit.
+                              ReLay-LM      ReLay-LM
+                    Context   (CAGRA)      (exact top-k)   Qwen3-4B   Qwen3.5-4B
+                    8K             96.35          96.88      100.00         99.48
+                    16K            96.88          97.40      100.00         97.92
+                    32K            96.35          97.40       97.92         96.88
+                    64K            96.35          95.83       95.83         87.50
+                    128K           97.40          97.40       91.15         81.77
+                    256K           97.92          97.40       36.46         70.83
+                    512K           96.35          96.35        0.00         44.79
+                    1M             95.31          96.35        0.00         19.27
+                    2M             98.96          98.96       OOM            5.21
+                    4M             94.79          93.75       OOM            1.04
+                    8M             97.92          97.92       OOM           OOM
+                    16M            97.92          97.92       OOM           OOM
+                    32M            92.71          95.83       OOM           OOM
+
+
+
+E     I NFERENCE C OST S CALING S ETUP
+We benchmark inference cost on two H100 80GB GPUs with a tensor parallelism of 2 and a batch
+size of 1. Evidence consists of random token sequences ranging from 4K to 32M tokens. Each re-
+quest generates 128 tokens using greedy decoding. ReLay-LM receives a 128-token prompt and ac-
+cesses the evidence through its KV bank; full-context baselines receive the evidence in their prompts.
+We compare exact retrieval and CAGRA search.
+We measure TTFT from request submission to the first generated token, decoding throughput over
+the remaining 127 token intervals, and peak memory summed across both GPUs, including bank and
+index construction. Solid curves assume a pre-computed bank, and dashed curves include evidence
+preparation at request time, all reported as medians.
+
+F     A BLATIONS
+F.1   S ETUP
+
+Training ablations. The default is the ReLay-LM architecture of Section 4.1, with the Retrieval
+Layer at layer 34 (layers are 0-indexed, so this is the 35th of Qwen3-4B’s 36 layers). To afford
+several training seeds, we shorten SFT from 100K to 10K steps and skip RL. The four stages of
+Table 3 run for 1K, 1K, 1K, and 7K steps, with 100 warmup steps per stage. Other hyperparameters
+(such as learning rates) and the trainable parameters match the default setup.
+Table metrics. Accuracy is judge accuracy averaged over HotpotQA, 2WikiMultihopQA, and
+MuSiQue. Positive mass is the fraction of retrieval attention assigned to positive documents, av-
+eraged over the same benchmarks.
+
+
+
+                                                  23
+Preprint
+
+
+
+
+Training seeds. For training ablations, we report the mean ± sample standard deviation across three
+training seeds unless otherwise noted.
+
+F.2   R ETRIEVAL L AYER P OSITION
+
+Layer 34 is the best of the eleven positions we test (Figure 8 and Table 7). It outperforms every other
+layer by 2.2–10.8 percentage points in accuracy. Positive attention mass generally increases with
+depth and peaks at layers 34 and 35. One possible interpretation is that later hidden states encode
+more of the computation over the question and preceding reasoning, allowing the Retrieval Layer to
+form more selective queries. We observe that layer 35 achieves similar retrieval quality to layer 34
+but lower answer accuracy. Inserting at layer 34 leaves an additional Transformer block to integrate
+the retrieved evidence before prediction. We believe that layer 34 strikes a balance between forming
+an informative retrieval query and retaining sufficient computation to use the retrieved information.
+
+                              ReLay-LM default (layer 34)               Ablated variant
+
+                             Judge accuracy                             Positive mass
+                                                          0.25
+                  20%
+                                                          0.20
+
+                                                          0.15
+                  15%
+                                                          0.10
+
+                  10%                                     0.05
+                      9
+                     18
+                     27
+                     28
+                     29
+                     30
+                     31
+                     32
+                     33
+                     34
+                     35
+
+
+
+
+                                                              9
+                                                             18
+                                                             27
+                                                             28
+                                                             29
+                                                             30
+                                                             31
+                                                             32
+                                                             33
+                                                             34
+                                                             35
+                          Retrieval Layer position                  Retrieval Layer position
+
+
+Figure 8: Effect of Retrieval Layer position on multi-hop QA accuracy (left) and positive-document
+attention mass (right).
+
+
+
+        Table 7: Effect of Retrieval Layer position (0-indexed), with all other settings fixed.
+                                 Layer Accuracy (%)              Positive mass
+                                 9           14.6 ± 0.4 0.129 ± 0.001
+                                 18          10.3 ± 0.2 0.060 ± 0.003
+                                 27          17.5 ± 0.8 0.125 ± 0.005
+                                 28          16.8 ± 0.2 0.120 ± 0.002
+                                 29          18.4 ± 1.0 0.138 ± 0.007
+                                 30          18.5 ± 1.3 0.137 ± 0.005
+                                 31          18.8 ± 0.8 0.142 ± 0.005
+                                 32          18.7 ± 1.7 0.157 ± 0.012
+                                 33          18.9 ± 1.0 0.171 ± 0.010
+                                 34         21.1 ± 1.6 0.248 ± 0.007
+                                 35          18.7 ± 1.8 0.253 ± 0.009
+
+
+F.3   E ND - TO -E ND T RAINING
+
+Many prior methods freeze different components, including the retriever in RETRO [3] and the back-
+bone in LongMem and DecoupledRAG [6, 43]. Motivated by these different adaptation choices, we
+freeze components within ReLay-LM to isolate the benefit of adapting both backbones and demon-
+strate the advantages of training end-to-end. Freezing one or both backbones reduces accuracy by
+4.1–7.0 percentage points and reduces positive mass from 0.248 to 0.019–0.062 (Figure 9 and Ta-
+ble 8). Training the Retrieval Layer alone therefore does not recover the evidence concentration
+achieved by jointly adapting the encoder and LLM.
+
+
+                                                     24
+Preprint
+
+
+
+
+                                    ReLay-LM default             Ablated variant
+
+                               Judge accuracy                          Positive mass
+                                                         0.25
+                  22%
+                                                         0.20
+                  20%
+                                                         0.15
+                  18%
+                                                         0.10
+                  16%
+                                                         0.05
+                  14%
+
+                        None    LLM Encoder Both                None    LLM Encoder Both
+                               Frozen backbone                         Frozen backbone
+
+
+
+Figure 9: Effect of freezing the encoder or LLM on multi-hop QA accuracy (left) and positive-
+document attention mass (right). The Retrieval Layer remains trainable.
+
+
+
+                                   Table 8: Frozen backbone ablation.
+                        Variant                    Accuracy (%)          Positive mass
+                        Default                     21.1 ± 1.6 0.248 ± 0.007
+                        Frozen LLM                   17.0 ± 0.8 0.062 ± 0.001
+                        Frozen encoder               14.1 ± 0.7 0.041 ± 0.001
+                        Frozen encoder + LLM         14.9 ± 0.8 0.019 ± 0.001
+
+
+F.4   D OCUMENT-ACCESS L OSS
+
+The document-access loss supervises which slots the Retrieval Layer retrieves (Section 3.2.2). Train-
+ing stages 1–2 train with it alone at λacc = 0.1. We vary its weight in stages 3–4, where it is added
+to LLM , and, in a separate run (“Off”), remove it from every stage.
+The document-access loss is needed throughout training (Figure 10 and Table 9). Removing it
+from every stage leaves positive mass below 0.001 and reduces accuracy by 7.2 percentage points.
+Applying it only during alignment, then setting λacc = 0 in stages 3–4, reduces positive mass from
+0.248 to 0.033 and accuracy by 4.8 percentage points. A weight of 0.01 also yields lower positive
+mass (0.075) and loses 4.2 percentage points. Increasing the weight to 1.0 raises positive mass to
+0.315 but lowers answer accuracy to 16.9%, showing that stronger evidence concentration alone
+does not guarantee better answers. The default weight of 0.1 gives the highest accuracy.
+
+
+
+
+                                                    25
+Preprint
+
+
+
+
+                              ReLay-LM default (λacc = 0.1)                 Ablated variant
+
+                              Judge accuracy                               Positive mass
+                  22%                                        0.3
+
+                  20%
+                                                             0.2
+                  18%
+
+                  16%                                        0.1
+
+                  14%
+                                                             0.0
+                        Off    0     0.01   0.1   1.0                Off    0   0.01   0.1    1.0
+                          Access-loss weight λacc                      Access-loss weight λacc
+
+
+
+Figure 10: Effect of document-access loss weight on multi-hop QA accuracy (left) and positive-
+document attention mass (right). Weights apply in stages 3–4; Off removes the loss from every
+stage.
+
+
+
+                               Table 9: Document-access loss ablation.
+                                    λacc Accuracy (%)              Positive mass
+                                    Off       13.9 ± 0.7 0.000 ± 0.000
+                                    0         16.3 ± 1.9 0.033 ± 0.002
+                                    0.01      16.9 ± 1.0 0.075 ± 0.004
+                                    0.1      21.1 ± 1.6 0.248 ± 0.007
+                                    1.0       16.9 ± 1.8 0.315 ± 0.001
+
+
+F.5   S PARSE VERSUS D ENSE L OOKUP
+
+Encoder–decoder retrieval models such as RETRO and Atlas [3, 14] attend to every encoded token,
+whereas the Retrieval Layer reads only the top-64 tokens per head. We train a dense variant that does
+not perform top-k selection. Dense retrieval loses 3.4 percentage points and assigns less attention to
+positive documents than the default sparse read (Table 10). This is consistent with evidence dilution:
+small attention weights on many distractor tokens accumulate into substantial read mass, whereas
+top-64 selection excludes most distractors.
+
+
+            Table 10: Top-64 sparse attention versus dense attention over the full bank.
+                                   Variant Accuracy (%)             Positive mass
+                                   Top-64     21.1 ± 1.6 0.248 ± 0.007
+                                   Dense       17.7 ± 1.8 0.167 ± 0.010
+
+
+F.6   T RAINING S TAGES
+
+Our training recipe aligns the Retrieval Layer (stage 1) and then the encoder (stage 2) with the access
+loss alone, adds LLM in stage 3, and unfreezes the LLM in stage 4 (Table 3). We remove each of the
+first three stages one at a time, giving its 1K steps to stage 4. We also train every component with
+both losses in a single 10K-step stage. Removing any one stage slightly lowers accuracy.
+
+
+
+
+                                                        26
+Preprint
+
+
+
+
+Table 11: Effect of removing individual training stages or training all components in a single stage.
+                             Variant            Accuracy (%)    Positive mass
+                             Default             21.1 ± 1.6 0.248 ± 0.007
+                             Single stage         19.3 ± 0.5 0.233 ± 0.023
+                             No stage 1           19.4 ± 1.5 0.242 ± 0.017
+                             No stage 2           20.7 ± 0.7 0.252 ± 0.002
+                             No stage 3           19.9 ± 1.1 0.254 ± 0.010
+
+
+F.7   R ETRIEVAL ATTENTION T EMPERATURE
+
+Motivated by attention-temperature scaling in context-extension methods such as YaRN [33], we
+vary the retrieval attention temperature T in Equation (5) at inference. This changes the weights
+used to combine the retrieved values while leaving top-k selection unchanged. We perform a coarse
+sweep on the RL training dataset and find that T = 0.75 yields the highest average multi-hop QA
+accuracy.
+
+
+       Table 12: Multi-hop QA accuracy with varying inference-time retrieval temperature.
+                                            T       Accuracy (%)
+                                            1.0   74.87 ± 0.60
+                                            0.75 75.91 ± 0.60
+                                            0.5   75.43 ± 0.42
+                                            0.25 72.96 ± 0.53
+
+
+F.8   M ULTIPLE R ETRIEVAL L AYERS
+
+Prior architectures such as CEPE, ImpRAG, and DecoupledRAG integrate external representations
+at multiple decoder layers [6, 49, 51]. We test whether additional Retrieval Layers improve per-
+formance. Each added layer has its own retrieval projections and reads top 64 tokens per head,
+increasing model capacity and the total retrieval budget.
+We find that additional retrieval capacity does not automatically translate into better retrieval or
+accuracy (Table 13). We observe that the largest accuracy losses occur when retrieval is spread
+across depth, accompanied by a sharp reduction in positive mass. Under our training recipe, a single
+late retrieval interface is sufficient.
+
+      Table 13: One versus multiple Retrieval Layers, each retrieving top-64 values per head.
+                              Layers        Accuracy (%)       Positive mass
+                              34                21.1 ± 1.6 0.248 ± 0.007
+                              34, 35             19.0 ± 1.9 0.228 ± 0.011
+                              33, 34, 35         18.4 ± 1.5 0.202 ± 0.004
+                              9, 18, 34          11.3 ± 1.3 0.067 ± 0.004
+                              18, 34             12.9 ± 1.2 0.065 ± 0.003
+
+
+F.9   T OKEN -L EVEL VERSUS C HUNK -L EVEL R ETRIEVAL
+
+Motivated by chunk-level retrieval methods such as ImpRAG and DecoupledRAG [6, 51], we test
+the efficacy of chunk-level retrieval with a chunk-level variant of ReLay-LM. We mean-pool the
+search keys of each 256-token chunk, select c chunks per head, and attend densely to their token-
+level keys and values. This variant reads 256c values per head at each decoding step, compared with
+64 for the default token-level lookup.
+
+
+
+                                                      27
+Preprint
+
+
+
+
+Table 14 compares accuracy at each read budget. Token-level lookup achieved the highest observed
+accuracy (21.1%) while reading 64 values per head per decoding step. The best-performing chunk-
+level variant achieves 20.6% while reading 1,024 values per head per step.
+
+
+Table 14: Chunk-level lookup with pooled 256-token keys, followed by dense attention over the
+selected chunks. Retrieval budgets are per head and decoding step.
+                                                Values retrieved
+                        Variant                                  Accuracy (%)
+                                                       per head
+                        Token keys and values               64    21.1 ± 1.6
+                        c=1                                256     14.0 ± 1.0
+                        c=2                                512     18.6 ± 0.3
+                        c=4                              1,024     20.6 ± 2.3
+                        c=5                              1,280     18.8 ± 0.2
+
+
+
+G    LLM J UDGE S ETUP
+We grade the multi-hop QA and BEAM answers with Claude Sonnet 5.5 as an LLM judge, using
+the same prompt and scoring rule for every method. We use the SimpleQA grading prompt [45],
+which labels each answer as correct, incorrect, or not attempted based on semantic agreement with
+the reference answer, and ask the judge to return its label in a fixed format, retrying outputs that
+cannot be parsed. Accuracy is the fraction of all questions graded correct.
+
+
+
+
+                                                  28
+

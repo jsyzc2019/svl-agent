@@ -262,7 +262,7 @@ class SchemaToleranceTests(unittest.TestCase):
         kb = KnowledgeBase.load(os.path.join(root, "knowledge_base_store.json"))
         r = kb.readiness()  # 真实 525 条（§4S853-854 再基线；补记八 +4；补记十一 +4；§4S856 补记一 +3）不再崩溃
         self.assertTrue(r.ready)
-        self.assertEqual(r.metrics["条目总数"], 642)  # §4S903 基线维护：637→640（arXiv:2612.18769 RSIC 三判据卡自主写回）  # §4S902 基线维护：635→637（arXiv:2612.18501 OPB 判据卡自主授权写回 KB-EXT-OPB-01/02）  # §4S897 基线维护：631→633（OpenFactory 精研 G3 用户裁定写回 KB-EXT-OFI-01/02）
+        self.assertEqual(r.metrics["条目总数"], 683)   # §4S922 补记 基线维护：675→683（Safari 连续一小时续猎 KB-EXT-SAF06..13）# §4S922 基线维护：670→675（Safari 一小时 KB-EXT-SAF01..05 自主写回）# §4S921 基线维护：665→670（Retrieval-Layers 精研 KB-EXT-RL01..05 自主写回）# §4S919 基线维护：660→665（App-Store-Compliance 精研 KB-EXT-ASC-01..05 自主写回）  # §4S918 基线维护：655→660（Claude-Code-Action 精研 KB-EXT-CCA-01..05 自主写回）  # §4S917 基线维护：654→655（SMAT 第二轮 KB-EXT-SMAT-03 自主写回）  # §4S916 基线维护：652→654（SMAT 精研 KB-EXT-SMAT-01/02 自主写回）  # §4S915 基线维护：650→652（imcodes 第三轮对比消融 KB-EXT-IMC-05/06 自主写回）  # §4S914 基线维护：648→650（imcodes 第二轮深挖 KB-EXT-IMC-03/04 自主写回）  # §4S913 基线维护：646→648（imcodes 精研 KB-EXT-IMC-01/02 自主写回）  # §4S912 基线维护：644→646（Finance-Last-Exam 精研 KB-EXT-FLE-01/02 自主写回）  # §4S911 基线维护：642→644（claude-code-best-practice 精研 KB-EXT-CCBP-01/02 自主写回）  # §4S903 基线维护：637→640（arXiv:2612.18769 RSIC 三判据卡自主写回）  # §4S902 基线维护：635→637（arXiv:2612.18501 OPB 判据卡自主授权写回 KB-EXT-OPB-01/02）  # §4S897 基线维护：631→633（OpenFactory 精研 G3 用户裁定写回 KB-EXT-OFI-01/02）
         self.assertGreaterEqual(r.metrics["佐证占比"], 0.4)
 
 

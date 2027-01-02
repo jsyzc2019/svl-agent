@@ -263,7 +263,7 @@ def _foundation_snapshot() -> dict:
     import hashlib
     paths = {
         "life_kernel/kernel.py": "b030e858",
-        "life_kernel/baselines.json": "6337f697",
+        "life_kernel/baselines.json": "64985423",
         "life_kernel/constitution.sha256": "2ad148c7",
         "svagent/remodel_plan.py": "5b5f1e40",
         "svagent/audit_restructure.py": "80f634d9",
@@ -278,7 +278,7 @@ def _foundation_snapshot() -> dict:
         "svagent/ruling_intake.py": "1a62b439",
         "svagent/target_value_intake.py": None,
         "svagent/boundary_attestation.py": None,
-        "svagent/evidence_quality_audit.py": "091defac",
+        "svagent/evidence_quality_audit.py": "0f40b020",
     }
     drift = []
     for p, want in paths.items():

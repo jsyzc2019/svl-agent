@@ -1,0 +1,42 @@
+defaults:
+  - _self_
+
+evals: {}
+
+steps: 100000
+weight_decay: 0.1
+# AdamW betas. 0.9/0.999 = optax defaults (what every run before these keys existed used).
+adam_b1: 0.9
+adam_b2: 0.999
+clip_grad_norm: 1.0
+ce_weight: 0.1
+
+checkpoint_interval: 10000
+# Orbax keeps only the last N checkpoints, so a checkpoint stays evaluable for
+# N * checkpoint_interval steps. Raise it when checkpointing frequently, or an eval box loses
+max_to_keep: 4
+log_interval: 100
+
+# Abort after this many CONSECUTIVE non-finite samples (sampled at log_interval, so the default 50
+# = ~5000 steps at log_interval=100). A persistent NaN grad freezes weights AND opt_state, so Adam's
+# count never advances and the LR stays pinned at the schedule's init_value — the run looks alive
+nan_abort_after_samples: 50
+
+tp_devices: 1
+resume_from: null
+
+use_wandb: false
+wandb_project: "relay-lm"
+# null => wandb generates a fresh id per launch (legacy behaviour). "auto" => a deterministic id
+# derived from the run name, which (a) lets an eval box attach to this same run and log eval/*
+# beside train/*, and (b) makes a preemption-resume continue one curve instead of opening a second
+# run. Only set it on runs with a stable explicit trainer.run_name — otherwise re-running a config
+wandb_run_id: null
+# Set YYYY-MM-DD-HH-MM-SS explicitly to share a run directory across workers.
+run_start_time: null
+
+aux_losses:
+  doc_access_loss:
+    enabled: true
+    weight: 0.1
+    temperature: 1.0

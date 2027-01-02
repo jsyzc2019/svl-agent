@@ -1,0 +1,104 @@
+{
+ "candidates": [
+  {
+   "item_id": "KB-EXT-ASC-01",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【三态结论退出码：把负面断言覆盖律从措辞纪律机制化为退出码约定（mjmirza/app-store-compliance，2027-01-01 一手取证，知乎文章为二手断言源且 12 项数字断言全部核验一致）】对方门禁只有三种退出：0=CLEAR（扫了且无 critical）、1=NOT CHECKED（根本没扫成：无工程目录/写不了扫描文件）、2=BLOCKED——没有第四种。核心句『No scan buffer means no scan. Say so rather than end CLEAR on an empty file list.』：若只有通过/拦截两态，「没扫到工程」和「扫了没发现」在 CI 里长得一样=假通过，所以未知是独立结论且在 CI 中当失败（『Treat it as a failure in CI, never as a pass』）。配套细节：①显式路径不是目录=typo，说清楚并 exit 1（『a path that was not read is never a pass』）；②grep_q 包装修掉 grep -q 命中即退导致 pipefail 下 SIGPIPE 把命中翻转成未命中的静默失效（命中变未命中正是负面断言覆盖律要防的翻转）；③日期读不出来时输出『freshness not checked』而不是安静当没事。对本仓谱系：负面断言覆盖律（§1.6）已有纪律但未机制化为工具层退出码约定；本仓 tools 当前无 grep -q 用法（实测 grep 暴露面小，预防性判据如实标注），但『未知=独立结论』可进工具规范：任何扫描/检查类工具的返回必须三分（通过/未知/拦截）且未知不得当通过。",
+   "trigger": ["退出码", "NOT CHECKED", "未知非通过", "假通过", "pipefail", "SIGPIPE", "命中翻转", "负面断言覆盖律"],
+   "action": "①新工具约定：扫描/检查类工具返回三分（通过/未知/拦截），未知态独立编码且 CI/调度链中当失败；②shell 工具引入 grep -q 时必须走读全输入的包装（grep_q 模式）并有测试覆盖『命中不被 pipefail 翻转』；③输入无效/路径不存在时输出原因并归未知态，不得静默输出 CLEAR。",
+   "support": [
+    "audit_appstore_compliance_20270101/sources/agent-os/hooks/app-store-compliance-guard.sh（10,929 行，grep_q 定义与 NOT CHECKED 分支，sha256 见 sources/sha256sums.txt）",
+    "audit_appstore_compliance_20270101/sources/docs/WHAT-THE-SCAN-PROVES.md §7（退出码表：0/1/2 无第四种）",
+    "本仓 AGENTS.md §1.6 负面断言覆盖律（纪律版同型物）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "WHAT-THE-SCAN-PROVES.md §7 表格 + guard.sh 行8 grep_q 注释『Reads all its input. grep -q stops early...』", "statement": "未知是独立结论、CI 中当失败；grep -q 命中翻转陷阱被显式修掉"},
+    {"type": "first_hand", "ref": "guard.sh 行30-31『a path that was not read is never a pass』exit 1", "statement": "没读到≠通过，机制化为退出码"}
+   ],
+   "addressable": true,
+   "provenance": "audit_appstore_compliance_20270101（report.md §2.1），prereg sha8 20b47fd6",
+   "timestamp": "2027-01-01T20:20:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-ASC-02",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【counterSignals 反证信号进规则 schema：误报治理的 schema 级机制（mjmirza/app-store-compliance，2027-01-01 一手取证）】128 条驳回模式中 52 条带 counterSignals——『出现了反而说明没问题的信号』，与正向 signals 并列存进规则 JSON schema，检测时先查正向命中再查反证信号降误报。例：APPLE-PRIVACY-MANIFEST-MISSING 正向信号是 NSFileManager/UserDefaults/Firebase 等 SDK 名，反证信号是 PrivacyInfo.xcprivacy/NSPrivacyAccessedAPITypes（清单文件在场=没问题）。启发式规则（IONIC-4.2-THIN-WRAPPER 数原生插件<2）诚实标注为代理指标（heuristic），只提示人工复核不作终局判决。对本仓谱系：本仓守卫/锚断言只有正向断言，误报治理靠人（§4S918 船闸假阳性根修是事后打补丁——第三方夹具路径就是反证上下文，若 schema 有反证信号位则前置消解）；KB-META18/KB-AUDIT53 记录过『过度保守准入规则误判』的同型痛，本卡给 schema 级解法：每条机器检测规则可携带反证信号列表+启发式规则强制标注代理指标属性。",
+   "trigger": ["counterSignals", "反证信号", "误报", "降误报", "代理指标", "启发式标注", "守卫 schema"],
+   "action": "①能力层新增机器检测规则时，schema 预留 counterSignals 字段：检测到正向命中后先查反证信号，反证在场则降级为提示不拦截；②启发式/代理指标规则强制标注属性（heuristic: true）并在输出中如实标注，不混入事实型判定；③§4S918 船闸类假阳性的根治可从路径级特判升级为 schema 级反证信号（如 sources/ 下的测试夹具模式）。",
+   "support": [
+    "audit_appstore_compliance_20270101/sources/data/rejection-patterns.json（128 条，52 条 counterSignals，一手统计）",
+    "audit_appstore_compliance_20270101/sources/docs/WHAT-THE-SCAN-PROVES.md §1/§5（启发式=代理指标非判决）",
+    "本仓 life_kernel/data/shift_left_log.jsonl §4S918 船闸假阳性根修记录（事后补丁对照）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "rejection-patterns.json APPLE-PRIVACY-MANIFEST-MISSING signals vs counterSignals", "statement": "反证信号与正向信号并列进 schema，检测时先反证后拦截"},
+    {"type": "first_hand", "ref": "WHAT-THE-SCAN-PROVES.md §5 表（启发式标 Scan, heuristic）", "statement": "代理指标规则诚实标注，不作终局判决"}
+   ],
+   "addressable": true,
+   "provenance": "audit_appstore_compliance_20270101（report.md §2.2），prereg sha8 20b47fd6",
+   "timestamp": "2027-01-01T20:20:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-ASC-03",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【人证契约文件：把『我确认过了』变成带时间戳可过期会阻塞的记录（mjmirza/app-store-compliance，2027-01-01 一手取证）】机器扫不到的一半（演示账号/隐私标签对真实流量/内购可达性）做成 .app-review-readiness.json 契约：七项检查各填 pass/fail/n/a/todo，规则刻意收紧——①fail 永拦（与缺用途字符串同待遇）；②enforce:true 时 todo 也拦（CI 用）；③文件存在但读不出来永拦，理由直白：读不出来就看不到里面的 fail，无法证明的东西不能当成没有（覆盖坏 JSON/BOM/UTF-16/32 兼容/断链/无 python3）；④n/a 必须在 notes 给理由；⑤隐私标签检查永不接受 n/a；⑥checked_on 超 30 天/缺失/未来日期都标记——『上个月的构建上的通过，对这次提交说明不了任何事』。配套豁免受控通道：waiver 只覆盖一条规则在一个文件（同规则其他文件、其他规则照拦）、≤180 天过期、过期/拼错行豁免无效且被点名；hook 模式默认不读豁免文件（工程内文件 AI 工具自己可能改写），须显式环境变量且不写进 AI 可编辑 settings；Fleet 只认独立签名账本（finding ID+严重等级+文件+理由+证据+复核人+过期日），两个同处豁免互相抵消。对本仓谱系：本仓裁定留档有『记录 vs 执行』缺口先例（KB-META195 裁定回执），governance_boundary_exception_lock.json 有例外锁概念；本卡增量=①裁定/确认带 checked_on 式时效（过期失效而非永久有效）；②例外文件不可读时按拦截处理（无法证明≠没有）；③AI 可写文件不作豁免载体。",
+   "trigger": ["人证契约", "checked_on", "时效过期", "n/a 理由", "unreadable 永拦", "受控豁免", "AI 可写文件", "裁定时效"],
+   "action": "①本仓裁定/例外记录引入时效字段（如 valid_until）：超期记录消费时降级为『待复核』而非当有效证据；②例外/豁免文件读取失败时按拦截处理并如实报告，不得跳过；③豁免载体不得放在 Agent 可编辑路径（对齐 advisor-only：豁免须用户侧显式通道）；④n/a 式声明必须带理由字段，无理由视为未声明。",
+   "support": [
+    "audit_appstore_compliance_20270101/sources/docs/WHAT-THE-SCAN-PROVES.md §1（readiness 规则全表）+ §7（waiver 规则）",
+    "audit_appstore_compliance_20270101/sources/templates/app-review-readiness.json",
+    "本仓 KB-META195（裁定留档回执缺口先例）+ life_kernel/data/governance_boundary_exception_lock.json（例外锁同构物）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "WHAT-THE-SCAN-PROVES.md §1『A readiness file that exists but cannot be read always blocks... a fail inside it cannot be seen』", "statement": "unreadable 永拦：无法证明的不能当成没有"},
+    {"type": "first_hand", "ref": "§7『A hook does not read the waiver file... the AI tool it guards can write that file just before it submits』", "statement": "AI 可写文件不作豁免载体，须显式用户侧环境变量"}
+   ],
+   "addressable": true,
+   "provenance": "audit_appstore_compliance_20270101（report.md §2.3/§2.4），prereg sha8 20b47fd6",
+   "timestamp": "2027-01-01T20:20:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-ASC-04",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【对照 URL 指纹核引用真实性：soft-404 检测+三分类不误判（mjmirza/app-store-compliance scripts/verify-citations.py，2027-01-01 一手取证）】外部引用核验不能只看 HTTP 200：developer.apple.com/support.google.com 对任意未知 ID 返回 200 通用索引页——对方的解法是先请求一个故意编造的对照 URL（SOFT404_PROBES 每主机一条），拿响应指纹（哈希），真实链接的指纹与对照一致即判伪造引用；比状态码检查严一个数量级。同时三分类防另一方向误判：401/403/405/429 归『bot 拦截』（真内容拒自动化，BLOCKED_CODES）、5xx/超时归『主机故障』（TRANSIENT_CODES 出 warning）——『把读不到当成造假』和『把造假当成读到』两个方向的误判都被堵。配套引用分级信任表（TRUST：官方域/权威媒体分级）。对本仓谱系：本仓 KB external_finding 的 provenance 记一手 SHA（落盘文件可验），但对外部 URL 引用真实性无核验机制；域外取料（allowlist GET）拿到 200 就当真内容——同型 soft-404 风险存在（allowlist 域名也可能对未知路径返回通用页）。KB-EXT-EVAL01 记录过『第三方判据被审对象』的认识，本卡给可移植机制。",
+   "trigger": ["引用核验", "soft-404", "对照指纹", "伪造引用", "bot 拦截", "allowlist 取料", "provenance"],
+   "action": "①KB/报告的外部 URL 引用若需强核验，采用对照指纹法：每主机预置一条伪造对照 URL，响应指纹一致即判伪造；②取料/核验脚本的失败分类三分：伪造（指纹命中）/bot 拦截（401/403/405/429，真内容拒自动化）/主机故障（5xx+超时出警告），不把读不到误判为造假也不把造假误判为读到；③allowlist 域内取料若遇通用索引页形态（任意路径同指纹）应降级为『未取到实质内容』。",
+   "support": [
+    "audit_appstore_compliance_20270101/sources/scripts/verify-citations.py（SOFT404_PROBES/BLOCKED_CODES/TRANSIENT_CODES/TRUST 全部在位，sha256 见 sources/sha256sums.txt）",
+    "本仓 KB-EXT-EVAL01（第三方判据可信度三件套——认识前身）",
+    "本仓域外取料 allowlist 机制（§2 已放开范围）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "verify-citations.py 注释『An HTTP 200 is not proof: some hosts serve a generic index for any unknown id』+ SOFT404_PROBES 对照 URL 表", "statement": "对照指纹法核引用真实性，非状态码检查"},
+    {"type": "first_hand", "ref": "verify-citations.py BLOCKED_CODES 注释『Treating these as dead would make the gate noise, and a noisy gate gets disabled』", "statement": "bot 拦截单列防门禁噪音化"}
+   ],
+   "addressable": true,
+   "provenance": "audit_appstore_compliance_20270101（report.md §2.5），prereg sha8 20b47fd6",
+   "timestamp": "2027-01-01T20:20:00+08:00"
+  },
+  {
+   "item_id": "KB-EXT-ASC-05",
+   "kind": "external_finding",
+   "improvement_class": "external_discipline",
+   "mechanism": "【规则新鲜度窗口：把快照日期印进每次输出+过期告警+『一条新记录盖不掉旧记录』（mjmirza/app-store-compliance，2027-01-01 一手取证）】静态规则会过期，对方的解法不是后台自动更新而是把新鲜度印进每次运行：输出首行打印规则包版本+122 条来源的最早/最新核实日期+超窗（60 天）来源计数——『one fresh record cannot hide old ones』（一条新盖旧记录藏不住旧记录过期）；最新来源也超窗时输出 Rule pack STALE 并给更新命令；日期读不出来时输出『freshness not checked』而非安静当没事；窗口可环境变量调。来源计数实现是直接 grep 数据文件的 verified_on 字段——新鲜度不是声明而是可核对计数。每条规则另带 added/last_changed 日期（128/128 全带）。对本仓谱系：KB 条目有 timestamp、dormant 有月度根治判据（§13），但消费面无『每次消费时打印新鲜度+过期告警』——advisor 检索命中旧条目时不知道它多旧；本卡落法：KB query/消费入口可带新鲜度行（最早/最新条目 timestamp+超窗计数，超窗降级提示），月度根治（§13）作为 STALE 后续动作衔接。",
+   "trigger": ["新鲜度", "verified_on", "STALE", "快照日期", "超窗计数", "KB 消费", "dormant"],
+   "action": "①KB 消费入口（query/检索）输出新鲜度行：命中条目的最早/最新 timestamp+超窗计数；②设新鲜度窗口（如 90 天），超窗条目降级提示『可能过期』不静默当现行；③窗口值可配置；④与 §13 dormant 月度根治衔接：STALE 告警的条目进入当月根治候选清单。",
+   "support": [
+    "audit_appstore_compliance_20270101/sources/agent-os/hooks/app-store-compliance-guard.sh 行10460-10499（Rule pack 新鲜度输出全分支）",
+    "audit_appstore_compliance_20270101/sources/docs/WHAT-THE-SCAN-PROVES.md §2",
+    "本仓 AGENTS.md §13（KB 深度与消费根治，dormant 月度判据）"
+   ],
+   "evidence": [
+    {"type": "first_hand", "ref": "guard.sh 行10494『$old of $total dated sources were last verified more than $stale days ago』+ 行10497『freshness not checked』分支", "statement": "超窗计数逐条可见、读不出日期如实说未检查"},
+    {"type": "first_hand", "ref": "WHAT-THE-SCAN-PROVES.md §2『one fresh record cannot hide old ones』", "statement": "最早+最新日期并报，新记录盖不掉旧记录"}
+   ],
+   "addressable": true,
+   "provenance": "audit_appstore_compliance_20270101（report.md §2.6），prereg sha8 20b47fd6",
+   "timestamp": "2027-01-01T20:20:00+08:00"
+  }
+ ]
+}

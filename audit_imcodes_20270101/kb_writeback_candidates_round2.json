@@ -1,0 +1,60 @@
+{
+  "candidates": [
+    {
+      "item_id": "KB-EXT-IMC-03",
+      "kind": "external_finding",
+      "addressable": true,
+      "improvement_class": "external_discipline",
+      "mechanism": "审计收敛契约 v1 全景（imcodes shared/audit-convergence.ts，第二轮深读取证）：整套契约由一次真实失败的字段证据凝练——『一个受监督特性跑了 14 轮审计、4 次部署失败：severity 未定义导致 P3/P4 各占一轮；多数 REWORK 是最小点修又引入同不变量兄弟缺陷；切片逐个审计；两次 PASS 建在生产随即打脸的证据上』——据此固化八组条款：①P0..P4 严重级定义且 P0 不可丢弃（normalize 对空/畸形配置一律回退 ['P0']，配置永远无法把 P0 摘掉或什么都不 block）；②verdict 定义对称（REWORK=至少一个 blocking 级发现，PASS=无 blocking 级发现，非 blocking 一律记 follow-up 不触发重审；brief 不得抬高门槛 briefMayNotRaiseBar）；③反挑剔边界（antiNitpick）：不得为凑 REWORK 制造/夸大发现、不得为达 blocking 升级定级；验收型 P0 须引用确切验收条款并证明未满足；**授权的故意产品行为（无人值守自动化/迁移/自动升级/精简默认）属产品裁量，不得作 P0 政策异议——但真实非预期安全缺陷（凭据泄漏/路径穿越/注入/越权/数据损坏）永远保持 P0**；④证据完备性=P0：执行者验证须覆盖被触碰子系统+跨文件守卫套件，只跑 1-2 个精选编辑过的测试文件=证据不完整直接 block PASS（P0），审计员默认不重复跑全量；审计员执行仅限『证据缺失或一个具体可信怀疑』且限界（单测试文件/单 mutant、maxWorkers<=2、秒到分钟级）——有怀疑就自己跑小检查并说明，不为请求检查而 REWORK；⑤修复纪律：修整类不变量在全部受影响实例（forbid 最小点修）+ 类覆盖反例测试 + 复审修 delta+全 blocking 类闭合；⑥切片合并审计（14 轮教训的直接反条款）；⑦契约体只在受管会话稳定系统提示注册一次，审计/复审/修复消息只带 contractRef（契约 ID+参数）——token 经济且散文永不漂移（原文：derived, so prose can never drift from the blocking set）；⑧非发现政策（NON_FINDING）：发明需求/扩大范围/无证据推测/纯吹毛求疵不是发现。对本仓 KB-EXT-IMC-01（verdict-not-applied 回路）的全景级增量：把『为何一个审计循环会空转』的全部根因条款化。",
+      "trigger": [
+        "审计收敛",
+        "严重级定义",
+        "反挑剔",
+        "证据完备性",
+        "类级修复",
+        "切片审计",
+        "契约引用",
+        "P0不可丢弃",
+        "点修",
+        "审计空转"
+      ],
+      "action": "①本仓任何 LLM 审计循环设计：严重级定义+blocking 集非丢弃归一化+verdict 对称定义+反挑剔边界四件套齐备才投入运行；②证据完备性硬门槛——验证覆盖被触碰面而非精选文件，覆盖不足按最高级 block 不放行；③修复按不变量类不按点，复审审 delta+闭合全部 blocking 类；④长契约走『系统提示注册一次+消息只带引用』防散文漂移；⑤契约条款须能追溯到真实失败案例（无字段证据不新增条款）。",
+      "provenance": "github.com/im4codes/imcodes checked_2027-01-01 第二轮（shared/audit-convergence.ts 全文一手直读，等级 A-一手）",
+      "timestamp": "2027-01-01T10:05:00+00:00",
+      "support": [
+        "audit_imcodes_20270101/sources/imcodes/shared/audit-convergence.ts sha256=bd7d80df567e1aa8002573144d24930db497a4371744ab420ed0817d152dfad4",
+        "audit_imcodes_20270101/sources/imcodes/shared/peer-audit.ts sha256=a57e390dbbff14ff0ab4998e84d73e7df4008d21f8c27bd42a0586ad40f26657（版本化信封+严格入站解析器+隔离规则）",
+        "audit_imcodes_20270101/prereg_round2.json sha8=0074922d",
+        "14 轮/4 次部署失败为原文自述字段证据，本仓未独立复现，如实标注"
+      ],
+      "evidence": "audit"
+    },
+    {
+      "item_id": "KB-EXT-IMC-04",
+      "kind": "external_finding",
+      "addressable": true,
+      "improvement_class": "external_discipline",
+      "mechanism": "远端执行不确定语义与分阶段升级验证（imcodes machine-exec-client.ts + posix-upgrade-script.ts，第二轮深读取证）：①远端命令执行的结局是显式 union 且**永不坍缩**——『did not run（可安全重试）/ indeterminate（不确定）/ 真实结果』三态可区分：严格解码器对任何歧义（fetch 拒绝、非 2xx、协议/版本错、非法 outcome/reason、禁用/缺失结果字段、超限 body）一律映射 dispatched_no_result=INDETERMINATE 而**绝不映射 not_dispatched，因为命令可能已经跑过**——对『可能已执行』与『确认未执行』的语义区分是重试安全的根基（本仓负面断言覆盖律『不把没查到说成没有』的远端执行域精确实例化：歧义时禁作负面断言）；响应体按共享字节上限读取，防被劫持端点撑爆缓冲；②自升级走分阶段安装（staged install）：装好后**先验证后切换**（bins 在位/入口可执行/版本核对；验证助手 exit 0 但未产出 staged 包=『把 exit 0 不带版本视为助手实际什么都没验证』）；**exit 0 单独不作成功证据**（原文：never trust the exit code alone）+ 磁盘不足不改任何东西 + 旧尝试目录由下一次尝试清理（非定时器）+ 失败回滚重启服务。对本仓含义：自主运维的远端/后台动作（推送、调度派发、再基线）须区分『未执行可重试』『执行了结果未知』『已确认成功』三态并按最坏态处理歧义；成功判定须产物在场而非仅退出码。",
+      "trigger": [
+        "不确定语义",
+        "INDETERMINATE",
+        "重试安全",
+        "远端执行",
+        "分阶段安装",
+        "先验证后切换",
+        "exit 0",
+        "退出码不信任",
+        "outcome union"
+      ],
+      "action": "①凡远端/异步动作：结局建模为显式 union（not_run 可重试 / indeterminate / result），歧义一律归 indeterminate 不作负面断言，重试前先查幂等标记防重复执行；②凡自更新/切换基线类动作：分阶段安装+先验证后切换，验证器必须产出可检工件，exit 0 无工件=失败；③磁盘/资源预检不过就整体不改；④回滚路径先建后动，切换后健康检查不过即回滚。",
+      "provenance": "github.com/im4codes/imcodes checked_2027-01-01 第二轮（src/daemon/machine-exec-client.ts、src/util/posix-upgrade-script.ts 一手直读，等级 A-一手）",
+      "timestamp": "2027-01-01T10:08:00+00:00",
+      "support": [
+        "audit_imcodes_20270101/sources/imcodes/src/daemon/machine-exec-client.ts sha256=177fa20e2dd6386c3670bf1326b2da5177e1826e9bdb66c3f1eb12059a311f82（文件头 Trust-boundary rules 一手确认）",
+        "audit_imcodes_20270101/sources/imcodes/src/util/posix-upgrade-script.ts sha256=786a5d948dd3d997f67f666a73644918cd5fb053e342b5cc7c235f728fffbb73（step 2.5 验证与 exit-0 不信任条款一手确认）",
+        "audit_imcodes_20270101/prereg_round2.json sha8=0074922d"
+      ],
+      "evidence": "audit"
+    }
+  ]
+}

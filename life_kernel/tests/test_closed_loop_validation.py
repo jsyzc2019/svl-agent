@@ -26,7 +26,7 @@ SEVEN = [
 ]
 SEVEN_BASELINE = [
     "5f7a2584", "2ad148c7", "8806b248",  # F3: heartbeat_log ea749f76 移出冻结集
-    "91114955", "d73bfef5", "50f383c8",
+    "91114955", "d73bfef5", "bfe6d1f1",
 ]
 
 

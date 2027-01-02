@@ -46,7 +46,7 @@ class BrainE2ETests(unittest.TestCase):
         before = _sha(kb)
         self.e2e()
         self.assertEqual(_sha(kb), before, "端到端跑不得改写 KB 权威态")
-        self.assertTrue(before.startswith("50f383c8"))
+        self.assertTrue(before.startswith("bfe6d1f1"))
 
     def test_05_negative_injection_flag_gap(self):
         r = self.e2e(_inject_fail={"sense"})
